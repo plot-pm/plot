@@ -27,20 +27,20 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-reconcile-scan.sh');
 
-const ctx = [];
-const tmp = (tag) => {
+const ctx: string[] = [];
+const tmp = (tag: string) => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), `plot-${tag}-`));
   ctx.push(d);
   return d;
 };
 after(() => { for (const d of ctx) fs.rmSync(d, { recursive: true, force: true }); });
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 // A repository with one branch, `feature/old-merge`, ahead of main and with no
 // open PR — the shape section 3 must decide "merged" or "orphan" about. The
 // host's merged-PR page never lists it: it merged before the newest page.
-let repo;
+let repo: string;
 before(() => {
   const t = tmp('bbcut');
   const origin = path.join(t, 'origin.git');
@@ -51,7 +51,7 @@ before(() => {
   git(repo, 'config', 'user.name', 'Plot Test');
   git(repo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -88,7 +88,7 @@ before(() => {
 // site in plot-host.sh pipes its output through `jq -c '.values // []'`, so a
 // bare array here would make that filter throw "Cannot index array with
 // string" rather than silently read as empty.
-const envelope = (rows) => JSON.stringify({ values: rows });
+const envelope = (rows: { state: string; source: { branch: { name: string; }; }; }[]|{ id: number; state: string; source: { branch: { name: string; }; }; destination: { branch: { name: string; }; }; merge_commit: { hash: string; }; updated_on: string; }[]) => JSON.stringify({ values: rows });
 
 const stubBb = ({ rows, branchAnswer = 'merged' } = {}) => {
   const dir = tmp('bbcut-bb');
@@ -170,11 +170,11 @@ esac
   };
 };
 
-const branchQueryCalls = (stub) =>
-  stub.calls().filter((l) => l.includes('q=') && l.includes('old-merge'));
+const branchQueryCalls = (stub: { dir?: string; calls: any; }) =>
+  stub.calls().filter((l: string|string[]) => l.includes('q=') && l.includes('old-merge'));
 
 let scanTmpdir;
-const runScan = (stub, extraEnv = {}) => {
+const runScan = (stub: { dir: any; calls?: () => string[]; }, extraEnv = {}) => {
   scanTmpdir ??= tmp('bbcut-tmpdir');
   const env = {
     ...process.env,
@@ -187,7 +187,7 @@ const runScan = (stub, extraEnv = {}) => {
   return execFileSync('bash', [scan, '--no-fetch'], { encoding: 'utf8', cwd: repo, env });
 };
 
-const section = (report, n) => report.split(`== ${n}. `)[1].split('\n== ')[0];
+const section = (report: string, n: string) => report.split(`== ${n}. `)[1].split('\n== ')[0];
 
 test('bitbucket: a 50-row merged page reclassifies a branch past it as merged, with the truncation note', () => {
   const stub = stubBb({ rows: 50, branchAnswer: 'merged' });

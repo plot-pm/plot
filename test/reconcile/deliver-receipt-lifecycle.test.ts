@@ -22,13 +22,14 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { WithImplicitCoercion } from 'node:buffer';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const deliver = path.resolve(here, '../../skills/plot/scripts/plot-deliver.sh');
 const receiptSh = path.resolve(here, '../../skills/plot/scripts/plot-state-receipt.sh');
 
 /** The git blob oid of a string, `git hash-object --stdin`'s algorithm. */
-const gitBlobOid = (content) => {
+const gitBlobOid = (content: WithImplicitCoercion<string>) => {
   const bytes = Buffer.from(content, 'utf8');
   const hash = createHash('sha1');
   hash.update(`blob ${bytes.length}\0`);
@@ -36,20 +37,20 @@ const gitBlobOid = (content) => {
   return hash.digest('hex');
 };
 
-const stateReceiptFile = (dir, relPath) =>
+const stateReceiptFile = (dir: string, relPath: string) =>
   path.join(dir, '.plot', 'state', 'state-receipts', gitBlobOid(relPath));
 
-const actionReceiptFile = (dir, action) => path.join(dir, '.plot', 'state', 'action-receipts', action);
+const actionReceiptFile = (dir: string, action: string) => path.join(dir, '.plot', 'state', 'action-receipts', action);
 
 // Every path this file creates: the directory `mkdtempSync` returned and the
 // bare remote beside it. Removed by exact path, never by a glob.
-const made = [];
+const made: string[] = [];
 after(() => {
   for (const p of made) fs.rmSync(p, { recursive: true, force: true });
 });
 
 /** A whole repo with one plan, the shape the deliver-phase tests already use. */
-const makeRepo = (planBody, { rejectPush = false } = {}) => {
+const makeRepo = (planBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>, { rejectPush = false } = {}) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-deliver-receipt-'));
   const remote = `${dir}-remote.git`;
   made.push(dir, remote);
@@ -78,7 +79,7 @@ const makeRepo = (planBody, { rejectPush = false } = {}) => {
   return { dir, remote, rel };
 };
 
-const run = (dir, args) => {
+const run = (dir: string, args: string[]) => {
   try {
     const out = execFileSync('bash', [deliver, ...args], {
       cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],

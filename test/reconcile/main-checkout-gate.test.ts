@@ -22,9 +22,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const bundle = path.join(repoRoot, 'skills', 'plot', 'scripts', 'board', 'plot-gate.mjs');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const temps = [];
+const temps: string[] = [];
 after(() => {
   for (const t of temps) fs.rmSync(t, { recursive: true, force: true, maxRetries: 3 });
 });
@@ -34,7 +34,7 @@ before(() => {
 });
 
 /** A bare origin plus a `main` checkout clone, with a desk worktree attached. */
-const makeEstate = (label) => {
+const makeEstate = (label: string) => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `plot-maingate-${label}-`)));
   temps.push(tmp);
   const origin = path.join(tmp, 'origin.git');
@@ -59,7 +59,7 @@ const makeEstate = (label) => {
  * The environment with PLOT_UNATTENDED set to `value`, or removed where `value`
  * is undefined, and PLOT_MAIN_CHECKOUT_WRITER set to `writer` or removed.
  */
-const envWith = (value, writer) => {
+const envWith = (value: string|undefined, writer: string|undefined) => {
   const env = { ...process.env };
   delete env.PLOT_UNATTENDED;
   delete env.PLOT_MAIN_CHECKOUT_WRITER;
@@ -77,7 +77,7 @@ const MAIN_WRITER = envWith('1', '1');
  * hangs this bundle indefinitely (reproduced standalone outside this test, on
  * Node 24) — writing to `child.stdin` directly does not.
  */
-const runGateBundle = (cwd, command, env) =>
+const runGateBundle = (cwd: string, command: string, env: { [x: string]: string|undefined; }) =>
   new Promise((resolvePromise) => {
     const child = execFile('node', [bundle, '--all'], { cwd, encoding: 'utf8', env }, (error, _stdout, stderr) => {
       resolvePromise({ code: error ? error.code : 0, stderr: stderr ?? '' });

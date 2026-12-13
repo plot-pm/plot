@@ -17,8 +17,8 @@ import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -44,9 +44,9 @@ const repo = ({ files = {} } = {}) => {
   const tmp = scratch('plot-bundle-commit-gate-');
   const dir = path.join(tmp, 'repo');
   mkdirSync(dir, { recursive: true });
-  const sh = (c) => execSync(c, { cwd: dir, stdio: 'pipe' });
+  const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
   sh('git init -q -b main && git config user.email t@t && git config user.name t && git config commit.gpgsign false');
-  const write = (rel, body) => {
+  const write = (rel: string, body: unknown) => {
     const full = path.join(dir, rel);
     mkdirSync(path.dirname(full), { recursive: true });
     writeFileSync(full, body);
@@ -66,7 +66,7 @@ const repo = ({ files = {} } = {}) => {
   return { dir, sh };
 };
 
-const run = (dir, command = 'git commit -m x') =>
+const run = (dir: string, command = 'git commit -m x') =>
   spawnSync('bash', [gate], { cwd: dir, input: JSON.stringify({ tool_input: { command } }), encoding: 'utf8' });
 
 test('bundle-commit gate: staging a changed bundle is refused and names the restore', () => {
@@ -166,13 +166,13 @@ test('bundle-commit gate: a deleted bundle is not refused', () => {
 const checkScript = path.join(here, '..', '..', 'scripts', 'check-no-bundle-diff.sh');
 const BUNDLE = 'skills/plot/scripts/board/board-server.mjs';
 
-const commitBundle = (sh, dir, body, message) => {
+const commitBundle = (sh: { (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (arg0: string): void; }, dir: string, body: string|NodeJS.ArrayBufferView<ArrayBufferLike>, message: string) => {
   writeFileSync(path.join(dir, BUNDLE), body);
   sh(`git add -A && git commit -qm "${message}"`);
 };
 
 // `git merge-base origin/main HEAD [MERGE_HEAD]`, resolved without the gate.
-const baseOf = (sh) => {
+const baseOf = (sh: (arg0: string) => { (): any; new(): any; toString: { (): string; new(): any; }; }) => {
   const merging = (() => {
     try {
       return sh('git rev-parse -q --verify MERGE_HEAD').toString().trim();
@@ -185,7 +185,7 @@ const baseOf = (sh) => {
 
 // Runs the gate on the staged state, commits it regardless, and asks CI's
 // script. Returns whether each side was clean.
-const verdicts = (dir, sh) => {
+const verdicts = (dir: string, sh: { (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (arg0: string): void; }) => {
   const base = baseOf(sh);
   const gateAllows = run(dir).status === 0;
   sh('git commit -qm candidate');
@@ -196,7 +196,7 @@ const verdicts = (dir, sh) => {
 // main moves on by one commit holding `body` for the bundle; `origin/main`
 // follows. Built with plumbing and a private index, so the working tree and
 // the staged state under test stay as they are.
-const advanceMain = (sh, dir, body) => {
+const advanceMain = (sh: { (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (arg0: string): { (): any; new(): any; toString: { (): string; new(): any; }; }; }, dir: string, body: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   writeFileSync(path.join(dir, '.git', 'advance-body'), body);
   const index = path.join(dir, '.git', 'advance-index');
   const env = `GIT_INDEX_FILE="${index}"`;
@@ -262,7 +262,7 @@ test('bundle-commit gate and CI agree: a merge of main into a sprint takes main\
   sh('git update-ref refs/remotes/origin/sprint HEAD');
   advanceMain(sh, dir, 'main copy\n');
   sh('git checkout -q -b sync && git merge --no-commit --no-ff origin/main');
-  const ciAt = (base) => spawnSync('bash', [checkScript, dir, 'HEAD', base], { encoding: 'utf8' });
+  const ciAt = (base: string) => spawnSync('bash', [checkScript, dir, 'HEAD', base], { encoding: 'utf8' });
   const { gateAllows } = verdicts(dir, sh);
   assert.equal(gateAllows, true, 'main\'s copy equals the merge base with origin/main');
   assert.equal(ciAt('origin/main').status, 0, 'CI with no base argument reads the merge clean');

@@ -26,11 +26,11 @@ const repoRoot = path.join(here, '..', '..');
 const install = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-install-prompt.sh');
 const template = path.join(repoRoot, 'skills', 'plot', 'templates', 'worker-prompt.sh');
 
-let tmp;
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+let tmp: fs.PathLike;
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /** Run the installer in `cwd`; never throws, so the outcome word is readable. */
-const run = (cwd, ...args) => {
+const run = (cwd: string, ...args: (string|undefined)[]) => {
   try {
     return { code: 0, out: execFileSync('bash', [install, ...args], { encoding: 'utf8', cwd, stdio: ['ignore', 'pipe', 'pipe'] }) };
   } catch (e) {
@@ -46,7 +46,7 @@ const freshRepo = (hub = '# Hub\n') => {
   return r;
 };
 
-const prompt = (r) => path.join(r, '.plot', 'worker-prompt.sh');
+const prompt = (r: string) => path.join(r, '.plot', 'worker-prompt.sh');
 
 before(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-prompt-install-')); });
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -86,7 +86,7 @@ test('template: carries the invocation and no session decision of its own', () =
 // person's answer sits below every earlier finding. Measured 2026-11-15: an
 // agent read the first 40 lines, found only an old restart entry and stayed
 // blocked. The prompt names the answer's heading only when the loop passes one.
-const promptText = (file, heading, amendment) => {
+const promptText = (file: string, heading: string|undefined, amendment: string|undefined) => {
   const fake = path.join(tmp, 'fake-harness');
   fs.writeFileSync(fake, '#!/usr/bin/env bash\nprintf \'%s\\n\' "$@"\n', { mode: 0o755 });
   const env = { ...process.env, PLOT_HARNESS: fake, PLOT_BRANCH: 'feature/x', PLOT_SESSION_ID: '' };
@@ -238,7 +238,7 @@ test('this estate\'s own prompt handles a second slice', () => {
 // not resolve there. The render runs with a temp directory as cwd, because a
 // run from this repository's root resolves the old relative path too.
 const scriptsDir = path.join(repoRoot, 'skills', 'plot', 'scripts');
-const renderElsewhere = (scriptDir) => {
+const renderElsewhere = (scriptDir: string) => {
   const cwd = fs.mkdtempSync(path.join(tmp, 'adopter-'));
   const fake = path.join(tmp, 'fake-harness');
   fs.writeFileSync(fake, '#!/usr/bin/env bash\nprintf \'%s\\n\' "$@"\n', { mode: 0o755 });

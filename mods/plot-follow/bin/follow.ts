@@ -29,7 +29,7 @@
 // The reading's fields are those of readingOf and slotOf in
 // hooks/follow-channel.ts.
 import { createHash } from 'node:crypto';
-import { closeSync, lstatSync, mkdirSync, openSync, readdirSync, realpathSync, statSync, unlinkSync } from 'node:fs';
+import { closeSync, lstatSync, mkdirSync, openSync, readdirSync, realpathSync, statSync, unlinkSync, type PathLike } from 'node:fs';
 import { connect } from 'node:net';
 import { join, resolve } from 'node:path';
 
@@ -61,7 +61,7 @@ const prune = () => {
 };
 
 /** Whether this follower won the reading's lease; a `clear` is never claimed. */
-const claim = (finding) => {
+const claim = (finding: { finding: any; monitor?: any; branch?: any; since?: any; evidence?: any; }) => {
   if (!finding || finding.finding === 'clear') return false;
   const { monitor, branch, finding: name, since, evidence } = finding;
   const key = createHash('sha256').update(JSON.stringify([monitor, branch, name, since, evidence])).digest('hex');
@@ -77,14 +77,14 @@ const claim = (finding) => {
 };
 
 /** The line as relayed: a finding or a welcome carries its claim. */
-const relay = (message) => {
+const relay = (message: { type: string; finding: any; current: any; }) => {
   if (message.type === 'finding') return { ...message, claimed: claim(message.finding) };
   if (message.type === 'welcome') return { ...message, claimed: (message.current ?? []).map(claim) };
   return message;
 };
 
 /** The channel's socket path for `given`, or an Error naming a refused per-user directory. */
-const channelAddress = (given) => {
+const channelAddress = (given: PathLike) => {
   let real;
   try {
     real = realpathSync(given);

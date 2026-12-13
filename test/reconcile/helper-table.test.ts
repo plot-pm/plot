@@ -15,7 +15,7 @@ const script = path.join(here, '..', '..', 'scripts', 'check-helper-table.sh');
 const README = 'skills/plot/scripts/README.md';
 const BUILD = 'packages/board/build.ts';
 
-const git = (cwd, ...args) => {
+const git = (cwd: string, ...args: string[]) => {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
   assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
   return r.stdout.trim();
@@ -33,10 +33,10 @@ const BUILD_TEXT = [
   '',
 ].join('\n');
 
-const row = (name) => `| \`${name}\` | Does a thing |\n`;
-const readme = (...names) => `# Helper Scripts\n\n| Script | Purpose |\n|---|---|\n${names.map(row).join('')}`;
+const row = (name: any) => `| \`${name}\` | Does a thing |\n`;
+const readme = (...names: string[]) => `# Helper Scripts\n\n| Script | Purpose |\n|---|---|\n${names.map(row).join('')}`;
 
-const write = (work, file, text) => {
+const write = (work: string, file: string, text: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   mkdirSync(path.dirname(path.join(work, file)), { recursive: true });
   writeFileSync(path.join(work, file), text);
 };
@@ -57,7 +57,7 @@ const fixture = ({ build = BUILD_TEXT, rows = ['a.sh'] } = {}) => {
 };
 
 /** Baseline 0, so any shipped script without a row fails the gate. */
-const run = (work) => {
+const run = (work: string) => {
   const r = spawnSync('bash', [script, work], {
     encoding: 'utf8',
     env: { ...process.env, PLOT_HELPER_ROW_BASELINE: '0' },
@@ -65,7 +65,7 @@ const run = (work) => {
   return { status: r.status, out: r.stdout + r.stderr };
 };
 
-const withFixture = (fn, options) => () => {
+const withFixture = (fn: { (work: any): void; (work: any): void; (work: any): void; (work: any): void; (work: any): void; (work: any): void; (work: any): void; (work: any): void; (work: any): void; (arg0: string): void; }, options: { build?: string|undefined; rows?: string[]|undefined; }|undefined) => () => {
   const work = fixture(options);
   try {
     fn(work);
@@ -74,19 +74,19 @@ const withFixture = (fn, options) => () => {
   }
 };
 
-test('a declared bundle with no row and no tracked file fails, naming it', withFixture((work) => {
+test('a declared bundle with no row and no tracked file fails, naming it', withFixture((work: any) => {
   const r = run(work);
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /board\/plot-new\.mjs/);
 }));
 
-test('the same declared bundle with its row passes', withFixture((work) => {
+test('the same declared bundle with its row passes', withFixture((work: any) => {
   const r = run(work);
   assert.equal(r.status, 0, r.out);
   assert.match(r.out, /0 of 2 shipped scripts lack a row/);
 }, { rows: ['a.sh', 'board/plot-new.mjs'] }));
 
-test('a bundle both declared and tracked counts once', withFixture((work) => {
+test('a bundle both declared and tracked counts once', withFixture((work: any) => {
   write(work, 'skills/plot/scripts/board/plot-new.mjs', '// built\n');
   git(work, 'add', '-A');
   git(work, 'commit', '-q', '-m', 'built');
@@ -95,7 +95,7 @@ test('a bundle both declared and tracked counts once', withFixture((work) => {
   assert.match(r.out, /0 of 2 shipped scripts lack a row/);
 }, { rows: ['a.sh', 'board/plot-new.mjs'] }));
 
-test('a tracked bundle that build.ts does not declare still counts', withFixture((work) => {
+test('a tracked bundle that build.ts does not declare still counts', withFixture((work: any) => {
   write(work, 'skills/plot/scripts/board/plot-old.mjs', '// built\n');
   git(work, 'add', '-A');
   git(work, 'commit', '-q', '-m', 'built');
@@ -104,13 +104,13 @@ test('a tracked bundle that build.ts does not declare still counts', withFixture
   assert.match(r.out, /board\/plot-old\.mjs/);
 }, { rows: ['a.sh', 'board/plot-new.mjs'] }));
 
-test('an absent build.ts fails', withFixture((work) => {
+test('an absent build.ts fails', withFixture((work: any) => {
   const r = run(work);
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /::error::.*build\.ts is absent at HEAD/);
 }, { build: null }));
 
-test('a build.ts that declares nothing parseable fails', withFixture((work) => {
+test('a build.ts that declares nothing parseable fails', withFixture((work: any) => {
   const r = run(work);
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /::error::.*declares no bundle this gate can parse/);
@@ -125,13 +125,13 @@ const COPIED_BUILD = [
   '',
 ].join('\n');
 
-test('a bundle the build copies from another package, with no row, fails naming it', withFixture((work) => {
+test('a bundle the build copies from another package, with no row, fails naming it', withFixture((work: any) => {
   const r = run(work);
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /board\/plot-copied\.mjs/);
 }, { build: COPIED_BUILD, rows: ['a.sh', 'board/plot-new.mjs'] }));
 
-test('a copied bundle with its row passes', withFixture((work) => {
+test('a copied bundle with its row passes', withFixture((work: any) => {
   const r = run(work);
   assert.equal(r.status, 0, r.out);
   assert.match(r.out, /0 of 3 shipped scripts lack a row/);
@@ -148,7 +148,7 @@ const WRAPPED_BUILD = [
   '',
 ].join('\n');
 
-test('a shipped declaration wrapped over several lines, with no row, fails naming it', withFixture((work) => {
+test('a shipped declaration wrapped over several lines, with no row, fails naming it', withFixture((work: any) => {
   const r = run(work);
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /board\/plot-wrapped\.mjs/);

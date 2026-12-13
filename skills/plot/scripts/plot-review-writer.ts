@@ -34,12 +34,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { appJwt, appKeyPath, call, validAppId } from './plot-github-app.ts';
 
-const refuse = (message) => {
+const refuse = (message: string) => {
   process.stderr.write(`plot-review-writer: ${message}\n`);
   process.exit(4);
 };
 
-const git = (...args) => {
+const git = (...args: string[]) => {
   try {
     return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   } catch {
@@ -54,7 +54,7 @@ const defaultRef = () => {
 };
 
 /** The value of `key` inside a `## Plot Config` section, or null. */
-const configValueOf = (text, key) => {
+const configValueOf = (text: string, key: any) => {
   let inSection = false;
   const pattern = new RegExp(`^\\s*(?:[-*]\\s+)?(?:\\*\\*)?${key}:(?:\\*\\*)?\\s*(.*)$`, 'i');
   for (const line of text.split('\n')) {
@@ -74,7 +74,7 @@ if (!ref && bitbucket) process.exit(0);
 if (!ref) refuse('no origin/<default> ref to read `Review app` from');
 
 /** The committed value of `key` on `ref`: CLAUDE.md first, then AGENTS.md; null where neither declares it. */
-const committed = (key) => {
+const committed = (key: string) => {
   for (const file of ['CLAUDE.md', 'AGENTS.md']) {
     const text = git('show', `${ref}:${file}`);
     const value = text === null ? null : configValueOf(text, key);

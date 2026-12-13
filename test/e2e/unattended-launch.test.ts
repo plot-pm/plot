@@ -29,7 +29,7 @@ import { makeSandbox, runScript, sh, REPO_ROOT, SCRIPTS, staffDesk } from './hel
 const PLAN_CONFIG = '- **Plan directory:** docs/plans/\n- **Active index:** docs/plans/active/\n';
 
 /** An approved single-wave plan on origin, so dispatch has something eligible. */
-function dispatchablePlan(work, { slug = 'unattended-flow', date = '2026-08-19' } = {}) {
+function dispatchablePlan(work: string, { slug = 'unattended-flow', date = '2026-08-19' } = {}) {
   const rel = `docs/plans/${date}-${slug}.md`;
   fs.mkdirSync(path.join(work, 'docs', 'plans', 'active'), { recursive: true });
   fs.mkdirSync(path.join(work, 'docs', 'plans', 'delivered'), { recursive: true });
@@ -75,7 +75,7 @@ function dispatchablePlan(work, { slug = 'unattended-flow', date = '2026-08-19' 
  * `prefix` is what a repo puts in front of its command. Passing '' models the
  * pre-wave-2 config, which is how this test proves it can see the difference.
  */
-function recorderConfig(dumpFile, prefix = 'PLOT_UNATTENDED=1 ') {
+function recorderConfig(dumpFile: string, prefix = 'PLOT_UNATTENDED=1 ') {
   // The dump is written beside its name and RENAMED into place. `env > dump`
   // creates the file empty before `env` runs, and the poll below waits only for
   // the file to exist, so a slow `env` let it read an empty dump. A rename is
@@ -95,7 +95,7 @@ function cleanEnvForDispatch() {
 }
 
 /** Dispatch one worker in a fresh sandbox and return the environment it got. */
-function launchAndCaptureEnv(name, prefix) {
+function launchAndCaptureEnv(name: string, prefix: string|undefined) {
   const sb = makeSandbox({ name, config: '' });
   const dump = path.join(sb.root, 'worker-env.txt');
   fs.writeFileSync(
@@ -233,7 +233,7 @@ test('PLOT_UNATTENDED does not convert a refusal into a pass', () => {
     sh(sb.work, 'git add src.txt');
 
     // The gate is a PreToolUse hook: JSON on stdin, exit 2 blocks.
-    const runGateWith = (env) => {
+    const runGateWith = (env: NodeJS.ProcessEnv|undefined) => {
       try {
         execFileSync('bash', [path.join(SCRIPTS, 'plot-phase-gate.sh')], {
           cwd: sb.work,

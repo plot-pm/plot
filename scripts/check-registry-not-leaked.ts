@@ -103,7 +103,7 @@ if (!fs.existsSync(registry)) {
 // while a recorded desk path reads `/private/var/folders/…` — the same
 // directory through a symlink. A raw string compare misses every fixture on
 // this platform, which is the one the defect was measured on.
-const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+const real = (p: fs.PathLike) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
 
 // "THE SYSTEM TEMP DIRECTORY" IS A SET HERE, NOT A PATH. On macOS `os.tmpdir()`
 // is the per-user `/var/folders/…/T`, and `/tmp` is a SEPARATE temp root
@@ -118,8 +118,8 @@ const tmpRoots = [...new Set(
     .filter((p) => fs.existsSync(p))
     .map(real),
 )];
-const under = (p, dir) => p === dir || p.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
-const inTemp = (p) => tmpRoots.some((dir) => under(p, dir));
+const under = (p: string, dir: string) => p === dir || p.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
+const inTemp = (p: string) => tmpRoots.some((dir) => under(p, dir));
 
 const leaked = [];
 for (const name of fs.readdirSync(registry).filter((n) => n.endsWith('.json'))) {

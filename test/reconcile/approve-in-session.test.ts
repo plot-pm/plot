@@ -23,13 +23,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const approve = path.join(SCRIPTS, 'plot-approve.sh');
 
-let tmp, origin, repo;
+let tmp: fs.PathLike, origin, repo: string;
 
-function git(cwd, ...args) {
+function git(cwd: any, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
-function run(args, { cwd = repo, expectFail = false, env = {} } = {}) {
+function run(args: string[], { cwd = repo, expectFail = false, env = {} } = {}) {
   try {
     // `PLOT_UNATTENDED=1` MAY ALREADY BE SET IN THE AMBIENT ENVIRONMENT this
     // suite runs under (a fleet worker's own loop sets it for itself), which
@@ -94,7 +94,7 @@ function planOnMain(rel = 'docs/plans/2026-10-02-approve-me-is.md') {
 function refreshMain() {
   git(repo, 'fetch', '-q', 'origin', 'main');
 }
-function tsvRows(file) {
+function tsvRows(file: string) {
   const p = path.join(repo, '.plot', 'state', file);
   if (!fs.existsSync(p)) return [];
   return fs.readFileSync(p, 'utf8').trim().split('\n').filter(Boolean);

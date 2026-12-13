@@ -24,7 +24,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-ancestry-decisions.sh');
 
-const run = (root) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
+const run = (root: string) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
 
 /**
  * A throwaway tree holding one shell file with one ancestry call.
@@ -33,7 +33,7 @@ const run = (root) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
  * the fixture puts its file where production code lives — checking a fixture in
  * a directory the gate ignores would prove nothing about the gate.
  */
-function treeWith(body) {
+function treeWith(body: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-ancestry-'));
   mkdirSync(path.join(dir, 'skills', 'plot', 'scripts'), { recursive: true });
   writeFileSync(path.join(dir, 'skills', 'plot', 'scripts', 'demo.sh'), body);

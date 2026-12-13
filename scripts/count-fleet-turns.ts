@@ -56,7 +56,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 /** Where the runtime keeps a checkout's transcripts — mirrors `transcriptDirFor` in `slice-spend-file.ts`. */
-export const transcriptDirFor = (checkout, home) =>
+export const transcriptDirFor = (checkout: string, home: string) =>
   join(home, '.claude', 'projects', resolve(checkout).replace(/[/.]/g, '-'));
 
 /**
@@ -68,7 +68,7 @@ export const transcriptDirFor = (checkout, home) =>
  * @param worktreeRoot - the desks' parent directory, `<checkout>/.worktrees` by default.
  * @returns the directories that exist, the checkout's own first.
  */
-export const fleetTranscriptDirs = (checkout, home, worktreeRoot = join(checkout, '.worktrees')) => {
+export const fleetTranscriptDirs = (checkout: string, home: string, worktreeRoot = join(checkout, '.worktrees')) => {
   const projects = join(home, '.claude', 'projects');
   const deskPrefix = `${transcriptDirFor(worktreeRoot, home).split('/').at(-1)}-`;
   let names = [];
@@ -89,16 +89,16 @@ export const POLL_REFUSAL_PREFIX = 'plot: poll refused';
 export const FLEET_ENTRYPOINTS = ['sdk-cli', 'sdk-ts'];
 
 /** A command's basename, stripping any leading path. */
-const wordBasename = (word) => word.split('/').at(-1) ?? word;
+const wordBasename = (word: string) => word.split('/').at(-1) ?? word;
 
 /** The reporting-only shape one Bash segment's words take, or `null` where it is not poll-shaped. */
-const bashSegmentShape = (words) => {
+const bashSegmentShape = (words: string|any[]) => {
   const first = wordBasename(words[0] ?? '');
   const args = words.slice(1);
   if (first === 'true' && args.length === 0) return 'true';
   if (first === 'sleep') return 'sleep';
   if (first === 'cat' || first === 'tail' || first === 'head' || first === 'less') {
-    if (args.some((a) => /\/tasks\/[^/]+\.output$/.test(a))) return 'task-output cat';
+    if (args.some((a: string) => /\/tasks\/[^/]+\.output$/.test(a))) return 'task-output cat';
   }
   if (first === 'ps') return 'ps';
   if (first === 'gh' && args[0] === 'run' && args[1] === 'watch') return 'CI read';
@@ -107,9 +107,9 @@ const bashSegmentShape = (words) => {
 };
 
 /** The reporting-only poll shape a Bash command's FIRST segment takes, or `null`. */
-const bashPollShape = (command) => {
+const bashPollShape = (command: string) => {
   const first = command.split(/\n|&&|\|\||;|\|/)[0] ?? '';
-  const words = first.trim().split(/\s+/).filter((w) => w !== '');
+  const words = first.trim().split(/\s+/).filter((w: string) => w !== '');
   if (words.length === 0) return null;
   return bashSegmentShape(words);
 };
@@ -122,7 +122,7 @@ const bashPollShape = (command) => {
  * the per-shape tally, after the real transcript already recorded whether
  * the rule refused it.
  */
-export const classifyPoll = (block) => {
+export const classifyPoll = (block: { type: any; name: any; id?: string; input: any; }) => {
   if (block?.type !== 'tool_use') return null;
   if (block.name === 'ScheduleWakeup') return 'ScheduleWakeup';
   if (block.name === 'ListAgents') return 'ListAgents';
@@ -133,13 +133,13 @@ export const classifyPoll = (block) => {
 };
 
 /** A tool_result's content as text. */
-const resultText = (block) => (typeof block.content === 'string' ? block.content : JSON.stringify(block.content ?? ''));
+const resultText = (block: { content: any; }) => (typeof block.content === 'string' ? block.content : JSON.stringify(block.content ?? ''));
 
 /** Whether one tool result is a refused poll — the only test; everything else polling-shaped is completed. */
-const isRefusedResult = (text) => text.includes(POLL_REFUSAL_PREFIX);
+const isRefusedResult = (text: string|string[]) => text.includes(POLL_REFUSAL_PREFIX);
 
 /** Whether one tool_use block writes the `PLOT-BLOCKED.md` marker. */
-const writesBlockedMarker = (block) => {
+const writesBlockedMarker = (block: { type: string; input: { file_path: any; command: any; }; name: string; }) => {
   if (block?.type !== 'tool_use') return false;
   const file = block.input?.file_path;
   if ((block.name === 'Write' || block.name === 'Edit') && typeof file === 'string') return /(^|\/)PLOT-BLOCKED\.md$/.test(file);
@@ -148,7 +148,7 @@ const writesBlockedMarker = (block) => {
 };
 
 /** One API response's weighted tokens and context, from its `usage`. */
-const turnOf = (usage, model) => ({
+const turnOf = (usage: { input_tokens: any; output_tokens: any; cache_creation_input_tokens: any; cache_read_input_tokens: any; }, model: any) => ({
   weightedTokens:
     (usage.input_tokens ?? 0) +
     (usage.output_tokens ?? 0) +
@@ -168,7 +168,7 @@ const turnOf = (usage, model) => ({
  * this keeps one turn per `message.id`, read from its last line, and counts a
  * line without an id as its own turn.
  */
-const parseSession = (text) => {
+const parseSession = (text: string) => {
   let entrypoint = null;
   let sessionId = null;
   let gitBranch = null;
@@ -223,7 +223,7 @@ const parseSession = (text) => {
  * fleet one (`FLEET_ENTRYPOINTS`) or an unparseable file. The inverse of
  * `count-master-diagnosis.ts`'s `countSession`, which keeps `cli`.
  */
-export const readFleetSession = (text) => {
+export const readFleetSession = (text: string) => {
   const session = parseSession(text);
   if (session === null) return null;
   if (!FLEET_ENTRYPOINTS.includes(session.entrypoint)) return null;
@@ -237,7 +237,7 @@ export const readFleetSession = (text) => {
  * @param sdkSessionIds - the session ids on the slice-spend record's run lines.
  * @returns `sdk` for a session id on a run line or an `sdk-ts` entrypoint, `command` for `sdk-cli`.
  */
-export const sessionRunner = (session, sdkSessionIds) => {
+export const sessionRunner = (session: { sessionId: any; entrypoint: any; }, sdkSessionIds: Set<unknown>) => {
   if (session.sessionId !== null && sdkSessionIds.has(session.sessionId)) return 'sdk';
   if (session.entrypoint === 'sdk-ts') return 'sdk';
   if (session.entrypoint === 'sdk-cli') return 'command';
@@ -245,16 +245,16 @@ export const sessionRunner = (session, sdkSessionIds) => {
 };
 
 /** The largest context one session's turns read; 0 for a session with none. */
-const peakContextOf = (turns) => turns.reduce((max, t) => Math.max(max, t.peakContext), 0);
+const peakContextOf = (turns: any[]) => turns.reduce((max: number, t: { peakContext: number; }) => Math.max(max, t.peakContext), 0);
 
 /** Sum of weighted tokens across a session's turns. */
-const sumWeighted = (turns) => turns.reduce((s, t) => s + t.weightedTokens, 0);
+const sumWeighted = (turns: any[]) => turns.reduce((s: any, t: { weightedTokens: any; }) => s + t.weightedTokens, 0);
 
 /**
  * Whether one run line's figures are all zero — a run that did not start.
  * Mirrors `isZeroedRun` in `slice-spend-record.ts`.
  */
-const isZeroedRun = (run) =>
+const isZeroedRun = (run: { costUsd: number; models: any; }) =>
   run.costUsd === 0 &&
   Object.values(run.models ?? {}).every((m) => Object.values(m).every((v) => v === 0));
 
@@ -263,17 +263,17 @@ const isZeroedRun = (run) =>
  * `sessionIncrease` in `slice-spend-record.ts`. See the module header for
  * why this is a declared duplicate rather than an import.
  */
-const sessionIncrease = (runs) => {
+const sessionIncrease = (runs: any) => {
   const models = {};
   let costUsd = 0;
   let previous = null;
-  const addTokens = (into, add) => {
+  const addTokens = (into: { inputTokens: any; outputTokens: any; cacheCreationTokens: any; cacheReadTokens: any; }, add: unknown) => {
     into.inputTokens = (into.inputTokens ?? 0) + (add.inputTokens ?? 0);
     into.outputTokens = (into.outputTokens ?? 0) + (add.outputTokens ?? 0);
     into.cacheCreationTokens = (into.cacheCreationTokens ?? 0) + (add.cacheCreationTokens ?? 0);
     into.cacheReadTokens = (into.cacheReadTokens ?? 0) + (add.cacheReadTokens ?? 0);
   };
-  const subtract = (spend, prior) => ({
+  const subtract = (spend: unknown, prior: { inputTokens: any; outputTokens: any; cacheCreationTokens: any; cacheReadTokens: any; }) => ({
     inputTokens: Math.max(0, (spend.inputTokens ?? 0) - (prior.inputTokens ?? 0)),
     outputTokens: Math.max(0, (spend.outputTokens ?? 0) - (prior.outputTokens ?? 0)),
     cacheCreationTokens: Math.max(0, (spend.cacheCreationTokens ?? 0) - (prior.cacheCreationTokens ?? 0)),
@@ -304,7 +304,7 @@ const sessionIncrease = (runs) => {
 };
 
 /** Weighted tokens (cache read at 1/10) summed across a model-keyed token map. */
-const weightedFromModels = (models) =>
+const weightedFromModels = (models: { [s: string]: unknown; }|ArrayLike<unknown>) =>
   Object.values(models).reduce(
     (sum, t) =>
       sum + (t.inputTokens ?? 0) + (t.outputTokens ?? 0) + (t.cacheCreationTokens ?? 0) + (t.cacheReadTokens ?? 0) / 10,
@@ -324,7 +324,7 @@ const weightedFromModels = (models) =>
  * @returns `{ sealed, straddling }` — `sealed` maps branch -> { runner, weightedTokens, turns, runs, at };
  *   `runs` is the run-line session count on `sdk` and `null` on `command`, whose seal names none.
  */
-export const sealedSlices = (lines) => {
+export const sealedSlices = (lines: string[]) => {
   const bySession = new Map(); // branch -> sessionId -> run[]
   const seals = new Map(); // branch -> newest seal
   const runAt = new Map(); // branch -> newest run `at`
@@ -395,10 +395,10 @@ export const sealedSlices = (lines) => {
 };
 
 /** Turns summed over every run line of a branch — a run line's `turns` is per run, never cumulative. */
-const runTurns = (perSession) => [...perSession.values()].flat().reduce((sum, run) => sum + (run.turns ?? 0), 0);
+const runTurns = (perSession: any[]) => [...perSession.values()].flat().reduce((sum, run) => sum + (run.turns ?? 0), 0);
 
 /** A `command` slice's entry from its newest seal line. */
-const sealEntry = (seal) => ({
+const sealEntry = (seal: { tokens: any; turns: any; at: any; }) => ({
   runner: 'command',
   weightedTokens: weightedFromModels({ seal: seal.tokens }),
   turns: seal.turns ?? null,
@@ -407,7 +407,7 @@ const sealEntry = (seal) => ({
 });
 
 /** Median of a numeric array; `null` for an empty array. */
-export const median = (values) => {
+export const median = (values: string|any[]) => {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
@@ -416,7 +416,7 @@ export const median = (values) => {
 
 
 /** The percentile `p` (0..1) of a numeric array, nearest rank; `null` for an empty array. */
-const percentile = (values, p) => {
+const percentile = (values: string|any[], p: number) => {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
@@ -431,7 +431,7 @@ const percentile = (values, p) => {
  * @param env - the environment to read the override from.
  * @returns `{ path, lines }`; `lines` is `null` where the file cannot be read.
  */
-export const readSpendRecord = (checkout, env = process.env) => {
+export const readSpendRecord = (checkout: string, env = process.env) => {
   const override = env.PLOT_SLICE_SPEND_HOME;
   let dir = null;
   if (override !== undefined && override !== '') {
@@ -453,7 +453,7 @@ export const readSpendRecord = (checkout, env = process.env) => {
 };
 
 /** The session ids on the record's run lines — each one an `sdk` session. */
-export const sdkSessionIdsOf = (lines) => {
+export const sdkSessionIdsOf = (lines: string[]|null) => {
   const ids = new Set();
   for (const line of lines ?? []) {
     try {
@@ -473,7 +473,7 @@ const emptyRunnerBucket = () => ({ sessions: 0, turns: 0, weightedTokens: 0, pea
 const emptyRunners = () => Object.fromEntries(RUNNERS.map((runner) => [runner, emptyRunnerBucket()]));
 
 /** Adds one session to a runner bucket. */
-const addSession = (bucket, session) => {
+const addSession = (bucket: { sessions: any; turns: any; weightedTokens: any; peakContextSum: any; runTurns: any; polls: any; }, session: { entrypoint?: any; sessionId?: any; gitBranch?: any; firstAt?: any; blocked?: boolean; turns: any; polls: any; }) => {
   bucket.sessions += 1;
   bucket.turns += session.turns.length;
   bucket.runTurns.push(session.turns.length);
@@ -498,7 +498,7 @@ const addSession = (bucket, session) => {
  *   AN EMPTY WINDOW IS UNMEASURED, NEVER ZERO. `sessions` lists each session's
  *   runner, branch, turns and marker, for the slice reading.
  */
-export const countWindow = (transcriptDirs, since, until, runnerOf) => {
+export const countWindow = (transcriptDirs: string|string[], since: number|Date, until: number|Date, runnerOf: { (session: any): "command"|"sdk"|null; (): string; (): string; (): string; (): string; (): null; (): string; (s: any): "command"|"sdk"|null; (arg0: { entrypoint: any; sessionId: any; gitBranch: any; firstAt: any; blocked: boolean; turns: any[]; polls: { shape: any; refused: any; }[]; }): string; }) => {
   const dirs = Array.isArray(transcriptDirs) ? transcriptDirs : [transcriptDirs];
   const byRunner = emptyRunners();
   const byDay = {};
@@ -540,10 +540,10 @@ export const countWindow = (transcriptDirs, since, until, runnerOf) => {
 };
 
 /** Total completed polls across every shape in a runner bucket. */
-export const completedPolls = (bucket) => Object.values(bucket.polls).reduce((s, p) => s + p.completed, 0);
+export const completedPolls = (bucket: { sessions?: number; turns?: number; weightedTokens?: number; peakContextSum?: number; runTurns?: never[]; polls: any; }) => Object.values(bucket.polls).reduce((s, p) => s + p.completed, 0);
 
 /** Total refused polls across every shape in a runner bucket. */
-export const refusedPolls = (bucket) => Object.values(bucket.polls).reduce((s, p) => s + p.refused, 0);
+export const refusedPolls = (bucket: { sessions?: number; turns?: number; weightedTokens?: number; peakContextSum?: number; runTurns?: never[]; polls: any; }) => Object.values(bucket.polls).reduce((s, p) => s + p.refused, 0);
 
 /**
  * The PR number each branch's plan line names, from `→ #N` in `## Slices`.
@@ -551,7 +551,7 @@ export const refusedPolls = (bucket) => Object.values(bucket.polls).reduce((s, p
  * @param planText - the plans' text, concatenated.
  * @returns branch -> PR number; the last line naming a branch wins.
  */
-export const prNumbersFromPlans = (planText) => {
+export const prNumbersFromPlans = (planText: string) => {
   const numbers = new Map();
   for (const match of planText.matchAll(/^\s*-\s*`([^`]+)`[^\n]*?→\s*#(\d+)/gm)) numbers.set(match[1], Number(match[2]));
   return numbers;
@@ -561,7 +561,7 @@ export const prNumbersFromPlans = (planText) => {
  * The PR number a commit subject on the default branch names, for both host
  * forms: a squash subject ending `(#N)` and `Merge pull request #N from …`.
  */
-export const prNumberOfSubject = (subject) => {
+export const prNumberOfSubject = (subject: string) => {
   const squash = /\(#(\d+)\)\s*$/.exec(subject);
   if (squash) return Number(squash[1]);
   const merge = /^Merge pull request #(\d+)\b/.exec(subject);
@@ -574,8 +574,8 @@ export const prNumberOfSubject = (subject) => {
  *
  * @returns branch -> changed lines; a branch with no PR or no commit is absent.
  */
-const changedLinesOf = (checkout, branches, ref) => {
-  const git = (args) => execFileSync('git', args, { cwd: checkout, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+const changedLinesOf = (checkout: string, branches: any[], ref: string) => {
+  const git = (args: any[]|readonly string[]) => execFileSync('git', args, { cwd: checkout, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   const sizes = new Map();
   let plans = '';
   let subjects = '';
@@ -624,10 +624,10 @@ export const MIN_GROUP_SLICES = 5;
  * @param sdkWindowEmpty - true when the SDK side has zero sealed slices — reported as "no SDK window", never "0 completed polls" as if that were evidence.
  * @returns the per-group figures, each condition's answer (`null` where unmeasured) and `barHolds`.
  */
-export const compareBar = (baselineSlices, sdkSlices, sdkPollsCompleted, sdkWindowEmpty) => {
+export const compareBar = (baselineSlices: any[], sdkSlices: any[], sdkPollsCompleted: unknown, sdkWindowEmpty: boolean) => {
   const groups = [
-    { key: 'small', label: '≤200 changed lines', test: (s) => s.changedLines <= 200 },
-    { key: 'large', label: '>200 changed lines', test: (s) => s.changedLines > 200 },
+    { key: 'small', label: '≤200 changed lines', test: (s: { changedLines: number; }) => s.changedLines <= 200 },
+    { key: 'large', label: '>200 changed lines', test: (s: { changedLines: number; }) => s.changedLines > 200 },
   ];
 
   const byGroup = {};
@@ -635,14 +635,14 @@ export const compareBar = (baselineSlices, sdkSlices, sdkPollsCompleted, sdkWind
     const base = baselineSlices.filter(group.test);
     const sdk = sdkSlices.filter(group.test);
     const tooFew = base.length < MIN_GROUP_SLICES || sdk.length < MIN_GROUP_SLICES;
-    const baseMedian = median(base.map((s) => s.weightedTokens));
-    const sdkMedian = median(sdk.map((s) => s.weightedTokens));
+    const baseMedian = median(base.map((s: { weightedTokens: any; }) => s.weightedTokens));
+    const sdkMedian = median(sdk.map((s: { weightedTokens: any; }) => s.weightedTokens));
     byGroup[group.key] = {
       label: group.label,
       baselineCount: base.length,
       sdkCount: sdk.length,
-      baselineBranches: base.map((s) => s.branch),
-      sdkBranches: sdk.map((s) => s.branch),
+      baselineBranches: base.map((s: { branch: any; }) => s.branch),
+      sdkBranches: sdk.map((s: { branch: any; }) => s.branch),
       baselineMedian: baseMedian,
       sdkMedian,
       tooFew,
@@ -651,7 +651,7 @@ export const compareBar = (baselineSlices, sdkSlices, sdkPollsCompleted, sdkWind
     };
   }
 
-  const shareAtPerson = (slices) => (slices.length === 0 ? null : slices.filter((s) => s.endedAtPerson).length / slices.length);
+  const shareAtPerson = (slices: { length: number; filter: (arg0: (s: any) => any) => { (): any; new(): any; length: number; }; }) => (slices.length === 0 ? null : slices.filter((s: { endedAtPerson: any; }) => s.endedAtPerson).length / slices.length);
   const baselineShare = shareAtPerson(baselineSlices);
   const sdkShare = shareAtPerson(sdkSlices);
   const baselineEmpty = baselineSlices.length === 0;
@@ -693,7 +693,7 @@ export const compareBar = (baselineSlices, sdkSlices, sdkPollsCompleted, sdkWind
  * @param sessions - every fleet session read, for the `PLOT-BLOCKED.md` marker.
  * @returns `{ slices, unsized }` — `unsized` names the slices with no size, which no group counts.
  */
-export const sideSlices = (sealed, runner, since, until, sizes, sessions) => {
+export const sideSlices = (sealed: Map<any,any>, runner: string, since: number|Date, until: number|Date, sizes: Map<any,any>, sessions: any[]) => {
   const slices = [];
   const unsized = [];
   for (const [branch, entry] of sealed) {
@@ -708,28 +708,28 @@ export const sideSlices = (sealed, runner, since, until, sizes, sessions) => {
       branch,
       weightedTokens: entry.weightedTokens,
       changedLines: sizes.get(branch),
-      endedAtPerson: sessions.some((s) => s.branch === branch && s.blocked),
+      endedAtPerson: sessions.some((s: { branch: any; blocked: any; }) => s.branch === branch && s.blocked),
     });
   }
   return { slices, unsized };
 };
 
-const fmtK = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : `${Math.round(n)}`);
+const fmtK = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : `${Math.round(n)}`);
 
 /** One runner's line of the per-day table, or `null` for a runner with no session. */
-const formatRow = (day, runner, bucket) =>
+const formatRow = (day: string, runner: string, bucket: { sessions: number; turns: number; peakContextSum: number; weightedTokens: any; }) =>
   bucket.sessions === 0
     ? null
     : `| ${day} | ${runner} | ${bucket.sessions} | ${Math.round(bucket.turns / bucket.sessions)} | ${fmtK(bucket.peakContextSum / bucket.sessions)} | ${fmtK(bucket.weightedTokens)} | ${completedPolls(bucket)} | ${refusedPolls(bucket)} |`;
 
 /** The turns-per-run line for one runner. */
-const formatRuns = (runner, bucket) =>
+const formatRuns = (runner: string, bucket: { sessions: number; runTurns: { filter: (arg0: (t: any) => boolean) => { (): any; new(): any; length: any; }; }; }) =>
   bucket.sessions === 0
     ? `  ${runner}: no runs`
-    : `  ${runner}: ${bucket.sessions} runs, median ${median(bucket.runTurns)}, p90 ${percentile(bucket.runTurns, 0.9)}, max ${Math.max(...bucket.runTurns)}, ${bucket.runTurns.filter((t) => t > 150).length} above 150`;
+    : `  ${runner}: ${bucket.sessions} runs, median ${median(bucket.runTurns)}, p90 ${percentile(bucket.runTurns, 0.9)}, max ${Math.max(...bucket.runTurns)}, ${bucket.runTurns.filter((t: number) => t > 150).length} above 150`;
 
 /** The report for one window: the per-day table, turns per run, poll shapes, and its sealed slices. */
-export const formatReport = (label, report, sealedInWindow) => {
+export const formatReport = (label: string, report: { measured: any; byRunner: any; byDay: any; sessions?: { runner: any; branch: any; turns: number; blocked: boolean; }[]; }, sealedInWindow: string|any[]) => {
   if (!report.measured) return `${label}: unmeasured (no fleet session started in this window)`;
   const lines = [
     `${label}:`,
@@ -759,9 +759,9 @@ export const formatReport = (label, report, sealedInWindow) => {
 };
 
 /** The bar's comparison as text, naming every slice counted on each side. */
-export const formatCompare = (compare, baselineUnsized, sdkUnsized) => {
+export const formatCompare = (compare: { byGroup: any; baselineEmpty: any; baselineTooSmall: any; sdkWindowEmpty: any; sdkTooSmall: any; sdkPollsCompleted: any; pollsMet: any; baselineShareAtPerson: any; sdkShareAtPerson: any; shareMet: any; barHolds: any; }, baselineUnsized: any[], sdkUnsized: any[]) => {
   const lines = ['bar comparison:'];
-  const count = (group) => group.baselineCount + group.sdkCount;
+  const count = (group: unknown) => group.baselineCount + group.sdkCount;
   const base = Object.values(compare.byGroup).reduce((s, g) => s + g.baselineCount, 0);
   const sdk = Object.values(compare.byGroup).reduce((s, g) => s + g.sdkCount, 0);
   lines.push(`  baseline: ${compare.baselineEmpty ? 'no baseline' : `${base} sized slices`}${compare.baselineTooSmall ? ` — too small (fewer than ${MIN_WINDOW_SLICES})` : ''}`);
@@ -792,16 +792,16 @@ const USAGE = [
 ].join('\n');
 
 /** The sources one run reads: transcript directories, the spend record, and each session's runner. */
-const sourcesFor = (checkout, worktreeRoot) => {
+const sourcesFor = (checkout: string, worktreeRoot: string|undefined) => {
   const home = process.env.PLOT_TRANSCRIPT_HOME ?? homedir();
   const dirs = fleetTranscriptDirs(checkout, home, worktreeRoot);
   const record = readSpendRecord(checkout);
   const sdkIds = sdkSessionIdsOf(record.lines);
-  return { dirs, record, runnerOf: (session) => sessionRunner(session, sdkIds) };
+  return { dirs, record, runnerOf: (session: any) => sessionRunner(session, sdkIds) };
 };
 
 /** The sealed slices whose seal or newest run falls in one window. */
-const sealedIn = (sealed, since, until) =>
+const sealedIn = (sealed: Map<any,any>, since: number|Date, until: number|Date) =>
   [...sealed].filter(([, entry]) => new Date(entry.at) >= since && new Date(entry.at) < until).sort((a, b) => a[1].at.localeCompare(b[1].at));
 
 const main = () => {

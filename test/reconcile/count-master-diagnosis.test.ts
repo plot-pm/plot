@@ -14,8 +14,8 @@ import {
   transcriptDirFor,
 } from '../../scripts/count-master-diagnosis.ts';
 
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -24,10 +24,10 @@ after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-const line = (obj) => JSON.stringify(obj) + '\n';
+const line = (obj: { type: string; entrypoint: string; message: { role: string; content: { type: string; id: string; name: string; input: { command: any; }; }[]; }|{ role: string; content: { type: string; tool_use_id: string; content: any; }[]; }; }) => JSON.stringify(obj) + '\n';
 
 /** A minimal `cli` session line pair: one Bash call, one result. */
-const cliTurn = (command, resultText, { entrypoint = 'cli' } = {}) =>
+const cliTurn = (command: string, resultText: string, { entrypoint = 'cli' } = {}) =>
   line({
     type: 'assistant',
     entrypoint,

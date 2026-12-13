@@ -21,13 +21,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { makeSandbox, sh, SCRIPTS, instantiatePlan, flipState } from './helpers.ts';
+import type { URL } from 'node:url';
 
 const SPIKE = 'feature/the-spike';
 const REST = 'feature/the-rest';
 const SHARED_SPIKE = 'feature/shared-spike';
 const SHARED_SIBLING = 'feature/shared-sibling';
 
-let sb, asked, briefStub;
+let sb: { work: any; cleanup: any; root?: string; origin?: string; }, asked: string|number|URL|Buffer<ArrayBufferLike>, briefStub;
 
 /** The environment every script runs under: no worker's leftovers. */
 const env = () => {
@@ -38,7 +39,7 @@ const env = () => {
 };
 
 /** Runs a shipped script; returns its exit code and both streams. */
-const run = (file, args) => {
+const run = (file: string, args: any[]) => {
   const [cmd, argv] = file.endsWith('.mjs') ? ['node', [file, ...args]] : ['bash', [file, ...args]];
   try {
     const stdout = execFileSync(cmd, argv, { cwd: sb.work, env: env(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -48,12 +49,12 @@ const run = (file, args) => {
   }
 };
 
-const scan = (...args) => run(path.join(SCRIPTS, 'plot-fleet-scan.sh'), ['--offline', ...args]);
-const dispatch = (...args) => run(path.join(SCRIPTS, 'plot-dispatch.sh'), ['--offline', ...args]);
-const lines = (text) => text.split('\n').map((l) => l.trim()).filter(Boolean);
+const scan = (...args: string[]) => run(path.join(SCRIPTS, 'plot-fleet-scan.sh'), ['--offline', ...args]);
+const dispatch = (...args: string[]) => run(path.join(SCRIPTS, 'plot-dispatch.sh'), ['--offline', ...args]);
+const lines = (text: string) => text.split('\n').map((l: string) => l.trim()).filter(Boolean);
 
 /** A Design plan reviewed in-session, with the given `## Slices` body, pushed to origin. */
-const designPlan = (slug, slices) => {
+const designPlan = (slug: string, slices: string) => {
   const rel = instantiatePlan(sb.work, {
     date: '2026-10-12', slug, title: slug,
     fields: { Type: 'feature', Review: 'in-session', Impl: 'own branches' },
@@ -66,7 +67,7 @@ const designPlan = (slug, slices) => {
   return rel;
 };
 
-const approveSpike = (slug) => {
+const approveSpike = (slug: string) => {
   const out = run(path.join(SCRIPTS, 'board', 'plot-approve.mjs'), ['--spike', '--who', 'alice', slug]);
   assert.equal(out.code, 0, `${out.stdout}\n${out.stderr}`);
   sh(sb.work, 'git checkout -q main && git pull -q --ff-only origin main');
@@ -162,7 +163,7 @@ test('phase gate: a commit passes on the approved spike branch and refuses on a 
   const file = path.join(sb.work, 'docs/plans/2026-10-12-spiked.md');
   sh(sb.work, 'git checkout -q -f main && git pull -q --ff-only origin main');
   const approved = fs.readFileSync(file, 'utf8');
-  const publish = (text) => {
+  const publish = (text: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     sh(sb.work, 'git checkout -q -f main');
     fs.writeFileSync(file, text);
     sh(sb.work, 'git add docs/plans && git commit -qm plan && git push -q origin main');

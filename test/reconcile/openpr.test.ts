@@ -23,13 +23,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const openPr = path.join(SCRIPTS, 'plot-open-pr.sh');
 
-let tmp, origin, repo, stubDir, statePath;
+let tmp: fs.PathLike, origin: string, repo: string, stubDir: fs.PathLike, statePath: fs.PathOrFileDescriptor;
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
-function run(args, { cwd = repo, expectFail = false } = {}) {
+function run(args: string[], { cwd = repo, expectFail = false } = {}) {
   // Stderr is redirected to a file rather than captured, because a SUCCESSFUL
   // run's stderr is a property under test here: the marker notice goes to the
   // operator's terminal on a run that opens the PR and exits 0.
@@ -55,7 +55,7 @@ function run(args, { cwd = repo, expectFail = false } = {}) {
 }
 
 /** The stubbed host's view of the world — which PRs exist, and on which heads. */
-function setHostState(s) {
+function setHostState(s: { prs: never[]|{ number: number; title: string; state: string; head: string; }[]|{ number: number; title: string; state: string; head: string; }[]|{ number: number; title: string; state: string; head: string; }[]|{ number: number; title: string; state: string; head: string; }[]|{ number: number; title: string; state: string; head: string; }[]|{ number: number; title: string; state: string; head: string; }[]; }) {
   fs.writeFileSync(statePath, JSON.stringify(s));
 }
 

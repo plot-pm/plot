@@ -18,7 +18,7 @@ const check = path.join(repoRoot, 'scripts', 'check-changeset-packages.sh');
 const OPEN = '<!' + '--';
 const CLOSE = '--' + '>';
 
-const run = (root) => spawnSync('bash', [check, root], { encoding: 'utf8' });
+const run = (root: string) => spawnSync('bash', [check, root], { encoding: 'utf8' });
 
 /**
  * A changeset with the root at `level` and one skill bumped at `skillLevel`.
@@ -27,7 +27,7 @@ const run = (root) => spawnSync('bash', [check, root], { encoding: 'utf8' });
  * @param skillLevel - the level of the one skill in the bumps block.
  * @returns the file's full contents.
  */
-const changeset = (level, skillLevel) =>
+const changeset = (level: string, skillLevel: string) =>
   [
     '---',
     `'fixture-root': ${level}`,
@@ -49,7 +49,7 @@ const changeset = (level, skillLevel) =>
  * @param text - the changeset's contents.
  * @returns the fixture root.
  */
-const treeWith = (text) => {
+const treeWith = (text: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-changeset-floor-'));
   writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'fixture-root' }));
   mkdirSync(path.join(dir, '.changeset'));

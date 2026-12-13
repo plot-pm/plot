@@ -25,11 +25,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const helper = path.join(here, '..', '..', 'packages', 'domain', 'corpus', 'pin-clone.ts');
 const { PIN, PIN_STEPS, pinClone } = await import(pathToFileURL(helper).href);
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd }).trim();
-const rmTree = (dir) => fs.rmSync(dir, { recursive: true, force: true });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd }).trim();
+const rmTree = (dir: fs.PathLike) => fs.rmSync(dir, { recursive: true, force: true });
 
 /** A bare origin with two branches, and a checkout of it with `origin/HEAD` set: the stand-in for ROOT. */
-const sharedRepo = (label) => {
+const sharedRepo = (label: string) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), `plot-corpus-shared-${label}-`));
   const origin = path.join(root, 'origin.git');
   const work = path.join(root, 'work');
@@ -49,16 +49,16 @@ const sharedRepo = (label) => {
 };
 
 /** Every ref of a repository with its target, symrefs spelled out: one string to compare. */
-const refList = (cwd) => git(cwd, 'for-each-ref', '--format=%(refname) %(objectname) %(symref)');
+const refList = (cwd: string) => git(cwd, 'for-each-ref', '--format=%(refname) %(objectname) %(symref)');
 
-const symref = (cwd) => git(cwd, 'symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD');
+const symref = (cwd: string) => git(cwd, 'symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD');
 
 /**
  * Runs `pinClone(work)` in a child process under `under`. With `stopAt`, the
  * child blocks after that step and is killed with SIGKILL, so the kill lands
  * exactly between two steps rather than at a timed guess.
  */
-const runPin = (work, under, { stopAt } = {}) =>
+const runPin = (work: string, under: string, { stopAt } = {}) =>
   new Promise((resolve) => {
     const program = `
       const { pinClone } = await import(${JSON.stringify(pathToFileURL(helper).href)});

@@ -26,13 +26,13 @@ const ONE_OPEN = '2026-08-21-one-wave-open.md';
 const DELIVERED = '2026-08-21-already-delivered.md';
 const WITH_DEFERRED = '2026-08-21-merged-with-deferred.md';
 
-const approvedPlan = (title) => `# ${title}
+const approvedPlan = (title: string) => `# ${title}
 ## Status
 - **Phase:** Approved
 - **Type:** bug
 `;
 
-const deliveredPlan = (title) => `# ${title}
+const deliveredPlan = (title: string) => `# ${title}
 ## Status
 - **Phase:** Delivered
 - **Type:** bug
@@ -52,15 +52,15 @@ function makeRepo() {
   return { tmp, cleanup: () => rmTree(tmp) };
 }
 
-const branch = (name, state) => ({ branch: name, state, deferred: state === 'deferred', claimed: '' });
-const oneWave = (name, verdict, branches) => ({ name, verdict, branches });
+const branch = (name: string, state: string) => ({ branch: name, state, deferred: state === 'deferred', claimed: '' });
+const oneWave = (name: string, verdict: string, branches: { branch: any; state: any; deferred: boolean; claimed: string; }[]) => ({ name, verdict, branches });
 
 /**
  * Plant a pulse describing the four plans' branch states by hand, so the served
  * board is a function of the states below and nothing else. Paired with a scan
  * that cannot succeed, this is the only source the server has.
  */
-function plantBridge(repo) {
+function plantBridge(repo: string) {
   const file = path.join(repo, BRIDGE);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const plans = [
@@ -112,11 +112,11 @@ function makeBrokenScan() {
   return { dir, cleanup: () => rmTree(dir) };
 }
 
-const cardIn = (board, phase, name) =>
-  board.columns.find((c) => c.phase === phase)?.cards.find((k) => path.basename(k.path) === name);
+const cardIn = (board: { columns: any[]; }, phase: string, name: string) =>
+  board.columns.find((c: { phase: any; }) => c.phase === phase)?.cards.find((k: { path: string; }) => path.basename(k.path) === name);
 
 describe('merged waves reach the phase after Development on their own', () => {
-  let fixture, broken, server, board;
+  let fixture: { tmp: any; cleanup: any; }, broken: { dir: any; cleanup: any; }, server: unknown, board: unknown;
 
   before(async () => {
     fixture = makeRepo();

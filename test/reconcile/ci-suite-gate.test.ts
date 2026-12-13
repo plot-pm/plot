@@ -15,7 +15,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const gate = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-controller-gate.sh');
 
-const made = [];
+const made: string[] = [];
 after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -25,7 +25,7 @@ const estate = () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-ci-suite-gate-'));
   made.push(root);
   const repo = path.join(root, 'repo');
-  const git = (...args) => execFileSync('git', args, { stdio: 'ignore' });
+  const git = (...args: string[]) => execFileSync('git', args, { stdio: 'ignore' });
   git('init', '-q', '-b', 'main', repo);
   git('-C', repo, 'config', 'user.email', 'test@example.com');
   git('-C', repo, 'config', 'user.name', 'Test');
@@ -41,7 +41,7 @@ const estate = () => {
   return { repo, desk };
 };
 
-const ask = (cwd, command, unattended = true) => {
+const ask = (cwd: string, command: string, unattended = true) => {
   const env = { ...process.env };
   delete env.PLOT_REPO_ROOT;
   if (unattended) env.PLOT_UNATTENDED = '1';

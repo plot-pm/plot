@@ -48,7 +48,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const loop = path.join(scripts, 'plot-worker-loop.sh');
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
@@ -58,7 +58,7 @@ function git(cwd, ...args) {
  * Config. No plan exists, so after an honest finish the loop's `--next` scan
  * exits non-zero and the loop ends cleanly — exactly one pass.
  */
-function fixture(label, boundSeconds, bodySh) {
+function fixture(label: string, boundSeconds: string|number, bodySh: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
   // Each fixture gets its OWN parent directory, and the worktree sits inside it.
   //
   // The hop check at the bottom of this file counts `plot-wt-*` entries beside
@@ -101,7 +101,7 @@ function fixture(label, boundSeconds, bodySh) {
  * — a leaked `plot-wloop-*` in the shared tmp root is what this file's hop
  * check reads as a hop.
  */
-function discard(dir) {
+function discard(dir: string) {
   fs.rmSync(path.dirname(dir), { recursive: true, force: true });
 }
 
@@ -117,7 +117,7 @@ function discard(dir) {
  * Without a SEPARATE commit that touches a file, every idle-aimed test here
  * would be testing the no-commits refusal instead of the finding it names.
  */
-function makeIdleDeskReady(dir) {
+function makeIdleDeskReady(dir: string) {
   // `origin/main` stands in for a real remote, exactly as `workeridle.test.ts`
   // does it — `plot_worker_has_commits` only needs the ref to exist.
   git(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
@@ -140,12 +140,12 @@ const ownGroups = new Set();
  * `child.kill()` reaches only the leader. Tolerant of an already-dead group,
  * because both the timeout path and the exit path call it.
  */
-function killGroup(pid, signal) {
+function killGroup(pid: number|undefined, signal: string|number|undefined) {
   if (!pid) return;
   try { process.kill(-pid, signal); } catch { /* already gone */ }
 }
 
-function runLoop(cwd, { env = {}, killAfterMs = 0, signal = 'SIGTERM', script = loop } = {}) {
+function runLoop(cwd: string, { env = {}, killAfterMs = 0, signal = 'SIGTERM', script = loop } = {}) {
   return new Promise((resolve) => {
     // `detached` MAKES THE LOOP A PROCESS-GROUP LEADER, so it can be killed as
     // a GROUP. Without it the loop shares the runner's group, `child.kill()`
@@ -183,7 +183,7 @@ function runLoop(cwd, { env = {}, killAfterMs = 0, signal = 'SIGTERM', script = 
     let stderr = '';
     child.stdout.on('data', (d) => { stdout += d; });
     child.stderr.on('data', (d) => { stderr += d; });
-    let timer;
+    let timer: string|number|NodeJS.Timeout|undefined;
     if (killAfterMs > 0) {
       timer = setTimeout(() => killGroup(child.pid, signal), killAfterMs);
     }
@@ -259,7 +259,7 @@ function runLoop(cwd, { env = {}, killAfterMs = 0, signal = 'SIGTERM', script = 
  * @param r the resolved `runLoop` result
  * @param why what the caller is really asserting, for the failure message
  */
-function assertRanToItsOwnEnd(r, why) {
+function assertRanToItsOwnEnd(r: unknown, why: string) {
   assert.match(r.stderr, /free on /,
     `${why} — the agent must have reported itself free, meaning its prompt finished: ${r.stderr}`);
   assert.doesNotMatch(r.stderr, /the agent went quiet on /,
@@ -274,7 +274,7 @@ function assertRanToItsOwnEnd(r, why) {
 // a leaked prompt or watchdog. A unique per-test duration keeps tests from
 // seeing each other's; `ownGroups` keeps this file from seeing a `sleep` in a
 // group it did not start.
-const ownSleeps = (secs) => {
+const ownSleeps = (secs: any) => {
   const ps = spawnSync('ps', ['-A', '-o', 'pid=,pgid=,command='], { encoding: 'utf8' });
   const wanted = new RegExp(`(^|[\\s/])sleep ${secs}(\\s|$)`);
   return (ps.stdout ?? '').split('\n')
@@ -282,11 +282,11 @@ const ownSleeps = (secs) => {
     .filter((m) => m && ownGroups.has(Number(m[2])) && wanted.test(m[3]));
 };
 
-const sleepCount = (secs) => ownSleeps(secs).length;
+const sleepCount = (secs: number) => ownSleeps(secs).length;
 
 // SIGKILLs every `sleep <secs>` left in a process group this file started.
 // A `sleep` in any other group belongs to another test or to the machine.
-const reap = (secs) => {
+const reap = (secs: number) => {
   for (const m of ownSleeps(secs)) {
     try { process.kill(Number(m[1]), 'SIGKILL'); } catch { /* already gone */ }
   }
@@ -309,7 +309,7 @@ test('worker-loop: sleepCount counts only sleeps inside ownGroups', async () => 
   assert.equal(sleepCount(secs), 0, 'a group removed from ownGroups is no longer counted');
 });
 
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const wait = (ms: number|undefined) => new Promise((r) => setTimeout(r, ms));
 
 // Item 1 — a prompt that never returns is ended by the bound, and the log says
 // so. The stub sleeps 47s under a 1s bound; the loop must exit ~1s later, non-
@@ -403,7 +403,7 @@ test('worker-loop: the bound fires with timeout(1)/gtimeout absent from PATH', s
   // USABLE, not merely findable. The shim IS on PATH — `command -v` finds it —
   // so the sanity check must ask whether it WORKS, which is what the loop's own
   // capability probe asks. Running it exits 127, the shell's own "cannot run".
-  const usable = (bin) => {
+  const usable = (bin: string) => {
     try { execFileSync('bash', ['-c', `${bin} 1 true`], { env: { PATH: sanitized } }); return true; }
     catch { return false; }
   };
@@ -519,7 +519,7 @@ test('worker-loop: no stray sleep after the loop itself is killed', serial, asyn
  * test that agreed with the loop but not with that default would pass while
  * the fleet stayed broken.
  */
-function publishFinding(dir, finding, { monitor = 'WorkerMonitor', file } = {}) {
+function publishFinding(dir: string, finding: string, { monitor = 'WorkerMonitor', file } = {}) {
   const now = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
   const line = JSON.stringify({
     monitor,
@@ -945,7 +945,7 @@ test('worker-loop: no stray sleeps after an idle ending', serial, async () => {
 const DECLARATION = '.plot-worker.envelope.json';
 
 /** Read a desk's declaration, or null when it has none. */
-function declarationOf(dir) {
+function declarationOf(dir: string) {
   const file = path.join(dir, DECLARATION);
   if (!fs.existsSync(file)) return null;
   return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -1127,7 +1127,7 @@ test('worker-loop: no declaration is written for a branch the loop cannot name',
  *
  * Returns the home path; the caller discards it.
  */
-function transcriptHome(dir, { hasTranscript }) {
+function transcriptHome(dir: string, { hasTranscript }: { hasTranscript: boolean; }) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-tqhome-'));
   if (hasTranscript) {
     const slug = dir.replace(/[/.]/g, '-');
@@ -1168,7 +1168,7 @@ function transcriptHome(dir, { hasTranscript }) {
  *
  * Returns the home path; the caller discards it.
  */
-function agedTranscriptHome(dir, ageSeconds, sessionId) {
+function agedTranscriptHome(dir: string, ageSeconds: number, sessionId: string) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-tqhome-aged-'));
   const slug = dir.replace(/[/.]/g, '-');
   const d = path.join(home, '.claude', 'projects', slug);
@@ -1176,7 +1176,7 @@ function agedTranscriptHome(dir, ageSeconds, sessionId) {
   const transcript = path.join(d, `${sessionId}.jsonl`);
   fs.writeFileSync(transcript, '{"type":"user"}\n');
   const past = new Date(Date.now() - ageSeconds * 1000);
-  const p2 = (n) => String(n).padStart(2, '0');
+  const p2 = (n: number) => String(n).padStart(2, '0');
   const stamp = `${past.getFullYear()}${p2(past.getMonth() + 1)}${p2(past.getDate())}` +
     `${p2(past.getHours())}${p2(past.getMinutes())}.${p2(past.getSeconds())}`;
   execFileSync('touch', ['-t', stamp, transcript]);
@@ -1529,7 +1529,7 @@ test('worker-loop: a hop on the create path moves the watcher to the new desk', 
         const transcript = path.join(d, `${resumeId}.jsonl`);
         fs.writeFileSync(transcript, '{"type":"user"}\n');
         const past = new Date(Date.now() - 4000 * 1000);
-        const p2 = (n) => String(n).padStart(2, '0');
+        const p2 = (n: number) => String(n).padStart(2, '0');
         const stamp = `${past.getFullYear()}${p2(past.getMonth() + 1)}${p2(past.getDate())}` +
           `${p2(past.getHours())}${p2(past.getMinutes())}.${p2(past.getSeconds())}`;
         execFileSync('touch', ['-t', stamp, transcript]);
@@ -1699,7 +1699,7 @@ test('worker-loop: a hand-started loop with no manifest at all keeps waiting', s
 // manifest KEEPS its branch, which is the assertion a naive implementation —
 // one that checked only after the hop — would pass without.
 
-const manifestFixture = (t, branch) => {
+const manifestFixture = (t: string, branch: string) => {
   const manifest = path.join(t, 'manifest.json');
   fs.writeFileSync(manifest, JSON.stringify({ branch, worktree: t }));
   return manifest;
@@ -1713,7 +1713,7 @@ const manifestFixture = (t, branch) => {
  * the transcript has a turn on the branch, so with these homes an absent record
  * means the loop never reached `record_slice_spend`.
  */
-const spendHomes = (dir, branch) => {
+const spendHomes = (dir: string, branch: string) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-wloop-spend-'));
   const projects = path.join(root, 'transcripts', '.claude', 'projects', dir.replace(/[/.]/g, '-'));
   fs.mkdirSync(projects, { recursive: true });
@@ -1880,7 +1880,7 @@ test('worker-loop: each holding-work ending adds one line to endings.jsonl', ser
  *
  * Returns `{ parent, t, script }`; `discard(t)` removes all of it.
  */
-const checksFixture = (label, prompt) => {
+const checksFixture = (label: string, prompt: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), `plot-wloop-${label}-`));
   const origin = path.join(parent, 'origin.git');
   const t = path.join(parent, 'wt');
@@ -1909,7 +1909,7 @@ const checksFixture = (label, prompt) => {
 };
 
 /** The env every checks-wait run shares: a short wait and no fleet outlook. */
-const checksEnv = (manifest, extra = {}) => ({
+const checksEnv = (manifest: string, extra = {}) => ({
   PLOT_MANIFEST_FILE: manifest,
   PLOT_SLUG: '',
   PLOT_CHECKS_WAIT_SECONDS: '3',
@@ -1922,7 +1922,7 @@ const checksEnv = (manifest, extra = {}) => ({
  * `plot-host.sh run-for-sha` answers from — the `BuildPort` fixture the loop
  * reads for its checks wait.
  */
-const buildRunLine = (conclusion) => [
+const buildRunLine = (conclusion: string) => [
   'sha=$(git -C "$PLOT_WORKTREE" rev-parse HEAD)',
   'mkdir -p "$PLOT_WORKTREE/../runs"',
   `printf '{"sha":"%s","status":"completed","conclusion":"${conclusion}","url":"https://ci/run/1"}\\n' "$sha" > "$PLOT_WORKTREE/../runs/$sha"`,
@@ -1935,7 +1935,7 @@ const failedBuild = () => buildRunLine('failure');
  * The manifest for a checks fixture, named by its session as dispatch names
  * it: the JS loop clears a sealed slice's assignment in `<session>.json`.
  */
-const checksManifest = (parent, t) => {
+const checksManifest = (parent: string, t: string) => {
   const manifest = path.join(parent, 'checks-session.json');
   fs.writeFileSync(manifest, JSON.stringify({ session: 'checks-session', branch: 'bug/x', worktree: t }));
   return manifest;
@@ -1950,8 +1950,8 @@ test('worker-loop: a corrected prompt that pushes its fix reaches the checks wai
   // again. PASS 2 commits and pushes a fix and leaves the correction file
   // where the loop put it. The desk then holds nothing but the loop's own file,
   // so the loop must wait for the checks on the new head and seal the slice.
-  const passes = (p) => path.join(p, 'passes');
-  const prompt = (parent) => [
+  const passes = (p: string) => path.join(p, 'passes');
+  const prompt = (parent: string) => [
     `n=$(( $(cat ${JSON.stringify(passes(parent))} 2>/dev/null || echo 0) + 1 )); echo "$n" > ${JSON.stringify(passes(parent))}`,
     `[ -f "$PLOT_WORKTREE/PLOT-CORRECTION.md" ] && cp "$PLOT_WORKTREE/PLOT-CORRECTION.md" ${JSON.stringify(parent)}/correction-seen-$n.md`,
     'echo "pass $n" > "$PLOT_WORKTREE/work.txt"',

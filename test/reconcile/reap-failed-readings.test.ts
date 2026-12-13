@@ -10,7 +10,7 @@
 // are never edited or linked.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -20,10 +20,10 @@ import { restPullsAsPrList } from './rest-pulls-shim.ts';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scriptsSrc = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const tmps = [];
-const sleepers = [];
+const tmps: string[] = [];
+const sleepers: ChildProcess[] = [];
 after(() => {
   for (const child of sleepers) child.kill();
   for (const t of tmps) fs.rmSync(t, { recursive: true, force: true });
@@ -52,7 +52,7 @@ const makeRepo = () => {
  * A `gh` answering `pr list` from a table and `repo view` with `defaultBranch`
  * when one is given; every other call fails.
  */
-const stubGh = (tmp, prs, { defaultBranch = '' } = {}) => {
+const stubGh = (tmp: string, prs: { [x: number]: { mergedAt: string; number: number; headRefOid: any; }[]; }, { defaultBranch = '' } = {}) => {
   const bin = path.join(tmp, 'bin');
   fs.mkdirSync(bin, { recursive: true });
   fs.writeFileSync(path.join(bin, 'gh'), `#!/usr/bin/env node
@@ -74,10 +74,10 @@ process.stdout.write(JSON.stringify(all));
   return bin;
 };
 
-const merged = (branch, head) => ({ [branch]: [{ mergedAt: '2026-10-01T10:00:00Z', number: 900, headRefOid: head }] });
+const merged = (branch: string, head: string) => ({ [branch]: [{ mergedAt: '2026-10-01T10:00:00Z', number: 900, headRefOid: head }] });
 
 /** A dispatch desk on `branch` with one pushed commit; returns its path and head. */
-const desk = (repo, branch, pid = '') => {
+const desk = (repo: string, branch: string|NodeJS.ArrayBufferView<ArrayBufferLike>, pid = '') => {
   const wt = path.join(path.dirname(repo), 'plot-wt-' + branch.replace(/\//g, '-'));
   git(repo, 'worktree', 'add', '-q', '-b', branch, wt);
   fs.writeFileSync(path.join(wt, 'work.txt'), branch);
@@ -89,7 +89,7 @@ const desk = (repo, branch, pid = '') => {
 };
 
 /** A copy of the shipped scripts with `override` appended to `script`, so one function fails. */
-const scriptsWith = (tmp, script, override) => {
+const scriptsWith = (tmp: string, script: string, override: string) => {
   const dir = path.join(tmp, 'scripts');
   fs.cpSync(scriptsSrc, dir, { recursive: true });
   fs.appendFileSync(path.join(dir, script), `\n${override}\n`);
@@ -101,7 +101,7 @@ const scriptsWith = (tmp, script, override) => {
  * passes `--yes` runs a `--dry-run` pass first to produce that record — a bare
  * `--yes` with no record acts on nothing.
  */
-const runReap = (cwd, bin, scripts, ...args) => {
+const runReap = (cwd: string, bin: string, scripts: string, ...args: string[]) => {
   const opts = {
     encoding: 'utf8',
     cwd,
@@ -117,7 +117,7 @@ const runReap = (cwd, bin, scripts, ...args) => {
   return execFileSync('bash', [script, ...args], opts);
 };
 
-const lineFor = (out, branch) => out.split('\n').find((l) => l.includes(` ${branch} `)) ?? '';
+const lineFor = (out: string, branch: string) => out.split('\n').find((l: string|string[]) => l.includes(` ${branch} `)) ?? '';
 
 test('a branch that is an ancestor of the checked-out branch, with no PR, is kept when origin/HEAD is unset', () => {
   const { tmp, repo } = makeRepo();
@@ -204,7 +204,7 @@ test('the desk the reaper runs from is never reaped', () => {
 });
 
 /** Runs one dry run and answers its exit code, stdout and stderr; `runReap` throws on a non-zero exit. */
-const dryRun = (cwd, bin, env = {}) => {
+const dryRun = (cwd: string, bin: string, env = {}) => {
   const run = spawnSync('bash', [path.join(scriptsSrc, 'plot-reap.sh'), '--dry-run'], {
     encoding: 'utf8',
     cwd,

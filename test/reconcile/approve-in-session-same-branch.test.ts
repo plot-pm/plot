@@ -40,12 +40,12 @@ const PLAN = `# Books here
 - \`${WORK}\` — the work
 `;
 
-const made = [];
+const made: string[] = [];
 after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-const run = (repo, args) => {
+const run = (repo: string, args: string[]) => {
   const env = { ...process.env };
   delete env.PLOT_UNATTENDED;
   delete env.PLOT_REPO_ROOT;
@@ -90,10 +90,10 @@ const onMain = () => {
   return repo;
 };
 
-const originMain = (repo) => git(repo, 'ls-remote', 'origin', 'refs/heads/main').split('\t')[0];
+const originMain = (repo: string) => git(repo, 'ls-remote', 'origin', 'refs/heads/main').split('\t')[0];
 
 /** Booking worktrees under the desk root, and worktrees git still lists beyond the checkout. */
-const bookings = (repo) => {
+const bookings = (repo: string) => {
   const desk = path.join(repo, '.worktrees');
   const dirs = fs.existsSync(desk) ? fs.readdirSync(desk).filter((d) => d.startsWith('.plot-approve-')) : [];
   const listed = git(repo, 'worktree', 'list', '--porcelain').split('\n').filter((l) => l.startsWith('worktree ')).length;

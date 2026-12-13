@@ -24,10 +24,10 @@ const parser = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-plan-meta.
 
 const TEMPLATES = ['skills/plot/templates/plan.md', '.plot/templates/plan.md'];
 
-const read = (rel) => readFileSync(path.join(repoRoot, rel), 'utf8');
+const read = (rel: string) => readFileSync(path.join(repoRoot, rel), 'utf8');
 
 /** The lines of the `## Slices` section, up to the next `## ` heading, with 1-based line numbers. */
-const slicesSection = (rel) => {
+const slicesSection = (rel: string) => {
   const lines = read(rel).split('\n');
   const start = lines.findIndex((l) => /^## Slices\b/.test(l));
   assert.ok(start >= 0, `${rel} has no ## Slices section`);
@@ -37,7 +37,7 @@ const slicesSection = (rel) => {
 };
 
 /** The `## Slices` section as one string with runs of whitespace collapsed, so a sentence reads across wrapped lines. */
-const slicesProse = (rel) => slicesSection(rel).map((l) => l.text).join(' ').replace(/\s+/g, ' ');
+const slicesProse = (rel: string) => slicesSection(rel).map((l) => l.text).join(' ').replace(/\s+/g, ' ');
 
 test('templates: no Slices line says wave outside inline code or a cohort-marked line', () => {
   const offenders = TEMPLATES.flatMap((rel) =>
@@ -81,7 +81,7 @@ test('templates: the Slices guidance drops the numbered-heading advice', () => {
 });
 
 /** Parse one template with two slices appended before `## Notes`; the exit code is checked by execFileSync. */
-const parseFromTemplate = (rel) => {
+const parseFromTemplate = (rel: string) => {
   const slices = '### Tracer\n\n- `docs/fixture-tracer`\n\n### Second\n\n- `docs/fixture-second` <!-- waits: docs/other -->\n\n';
   const src = read(rel).replace(/^## Notes/m, `${slices}## Notes`);
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-templates-say-slice-'));
@@ -102,7 +102,7 @@ test('templates: plot-plan-meta.sh parses a plan from each template with the sam
     const meta = parseFromTemplate(rel);
     assert.deepEqual(meta.branches, ['docs/fixture-second', 'docs/fixture-tracer', 'feature/<slug>'], rel);
     assert.deepEqual(
-      meta.waves.map((w) => [w.name, w.branches.map((b) => b.branch)]),
+      meta.waves.map((w: { name: any; branches: any[]; }) => [w.name, w.branches.map((b: { branch: any; }) => b.branch)]),
       [['', ['feature/<slug>']], ['Tracer', ['docs/fixture-tracer']], ['Second', ['docs/fixture-second']]],
       rel,
     );

@@ -48,7 +48,7 @@ const budget = path.join(scripts, 'plot-budget.sh');
 // module reaches it — measured here as `ReferenceError: Cannot access
 // 'tempPaths' before initialization`. The list hangs off the function object,
 // which exists from the first line of the module.
-function trackTemp(dir) {
+function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
@@ -89,7 +89,7 @@ function makeGh({ json = '{}', fail = null, stderr = '' } = {}) {
 }
 
 /** Runs the adapter with a stubbed host and a private record. */
-function runHost(args, { home, stub, env = {} } = {}) {
+function runHost(args: string[], { home, stub, env = {} } = {}) {
   const res = spawnSync('bash', [adapter, ...args], {
     encoding: 'utf8',
     env: {
@@ -105,14 +105,14 @@ function runHost(args, { home, stub, env = {} } = {}) {
 }
 
 /** The record's lines, or [] where nothing has been written. */
-function recordLines(home) {
+function recordLines(home: string) {
   const file = path.join(home, 'budget.tsv');
   if (!existsSync(file)) return [];
   return readFileSync(file, 'utf8').split('\n').filter((line) => line !== '');
 }
 
 /** How many host calls the stub actually saw. */
-function callCount(stub) {
+function callCount(stub: { dir?: any; calls: any; }) {
   if (!existsSync(stub.calls)) return 0;
   return readFileSync(stub.calls, 'utf8').split('\n').filter((line) => line !== '').length;
 }
@@ -123,7 +123,7 @@ function callCount(stub) {
  * Sourced rather than executed, which is the file's own contract: it defines
  * functions and does nothing else on load.
  */
-function inBudget(home, snippet, env = {}) {
+function inBudget(home: any, snippet: string, env = {}) {
   const res = spawnSync('bash', ['-c', `. "${budget}"\n${snippet}`], {
     encoding: 'utf8',
     env: { ...process.env, PLOT_BUDGET_HOME: home, ...env },
@@ -454,7 +454,7 @@ test('budget: the rate is derived over the window, not the whole file', () => {
   const home = makeHome();
   const now = 1_788_269_670_000;
   const file = path.join(home, 'budget.tsv');
-  const line = (at) => `b1\tgithub\tjwloka\tapi\t${at}\t1\t-\t-\t-\tunknown`;
+  const line = (at: number) => `b1\tgithub\tjwloka\tapi\t${at}\t1\t-\t-\t-\tunknown`;
   writeFileSync(
     file,
     [
@@ -478,7 +478,7 @@ test('budget: a reset already passed starts the window, one still ahead does not
   const home = makeHome();
   const now = 1_788_269_670_000;
   const file = path.join(home, 'budget.tsv');
-  const line = (at, reset) => `b1\tgithub\tjwloka\tapi\t${at}\t1\t-\t-\t${reset}\tunknown`;
+  const line = (at: number, reset: number) => `b1\tgithub\tjwloka\tapi\t${at}\t1\t-\t-\t${reset}\tunknown`;
   const future = now + 30 * 60 * 1000;
   writeFileSync(
     file,
@@ -726,7 +726,7 @@ test('budget: an account nobody could resolve is recorded, not dropped', () => {
 //    ceiling, so a different limit gives a different bound.
 
 /** Sources `plot-budget.sh` and runs one expression against a record home. */
-function budgetShell(home, script) {
+function budgetShell(home: any, script: string) {
   return spawnSync('bash', ['-c', `. "${budget}"\n${script}`], {
     encoding: 'utf8',
     env: { ...process.env, PLOT_BUDGET_HOME: home },
@@ -904,7 +904,7 @@ test('the bound is a quotient of the record ceiling, with no seven compiled in',
  * sourcing: `budget_rate` calls `budget_rate_read` by name, so replacing the
  * name at source time is what puts the counter on the path the memo guards.
  */
-function countingReads(home, snippet, env = {}) {
+function countingReads(home: string, snippet: string, env = {}) {
   const counter = path.join(home, 'reads.count');
   writeFileSync(counter, '');
   const res = spawnSync('bash', ['-c', `
@@ -919,7 +919,7 @@ function countingReads(home, snippet, env = {}) {
 }
 
 /** A ledger with a distinct `limit` per bucket, so a mixed-up key is visible. */
-function writeBucketedRecord(home, at) {
+function writeBucketedRecord(home: string, at: number) {
   writeFileSync(path.join(home, 'budget.tsv'), [
     `b1\tgithub\tjwloka\tcore\t${at}\t1\t5000\t4990\t-\tactual`,
     `b1\tgithub\tjwloka\tgraphql\t${at}\t1\t900\t12\t-\tactual`,

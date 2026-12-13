@@ -14,8 +14,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -25,16 +25,16 @@ after(() => { for (const dir of made) fs.rmSync(dir, { recursive: true, force: t
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-reconcile-scan.sh');
 
-let tmp, repo, report;
+let tmp: fs.PathLike, repo: string, report: string;
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
-const write = (rel, content) => {
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const write = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   const p = path.join(repo, rel);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, content);
 };
 // Split the report by its `== N. … ==` headings, as scan.test.ts does.
-const splitSections = (text) => {
+const splitSections = (text: string) => {
   const out = {};
   let cur = null;
   for (const line of text.split('\n')) {
@@ -142,14 +142,14 @@ test('a design-phase plan double-linked names its own reason for having no fix c
     sections['1'],
     /2026-01-03-design-both\.md — phase 'Design' but linked in both plans\/active\/ and plans\/delivered\/ \(no unambiguous fix — Design names neither index\)/,
   );
-  const planLine = sections['1'].split('\n').findIndex((l) => l.includes('2026-01-03-design-both.md'));
+  const planLine = sections['1'].split('\n').findIndex((l: string|string[]) => l.includes('2026-01-03-design-both.md'));
   assert.ok(!sections['1'].split('\n')[planLine + 1]?.includes('fix:'),
     'a phase outside both lists still prints no fix: line — picking one would guess');
 });
 
 test('the double-link case appears once per plan, not twice', () => {
   const sections = splitSections(report);
-  const hits = (name) => sections['1'].split('\n').filter((l) => l.includes(name)).length;
+  const hits = (name: string) => sections['1'].split('\n').filter((l: string|any[]) => l.includes(name)).length;
   assert.equal(hits('2026-01-01-released-both.md'), 1);
   assert.equal(hits('2026-01-02-draft-both.md'), 1);
   assert.equal(hits('2026-01-03-design-both.md'), 1);

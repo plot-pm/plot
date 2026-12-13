@@ -11,7 +11,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -21,32 +21,32 @@ const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const scan = path.join(scripts, 'plot-fleet-scan.sh');
 const bundle = path.join(scripts, 'board', 'plot-scan-walk.mjs');
 
-const created = [];
+const created: string[] = [];
 process.on('exit', () => { for (const dir of created) fs.rmSync(dir, { recursive: true, force: true }); });
-const tmpDir = (tag) => {
+const tmpDir = (tag: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `plot-${tag}-`));
   created.push(dir);
   return dir;
 };
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 const MASKED = new Set(['changed_ago_seconds', 'changed_at']);
-const normalise = (value) => {
+const normalise = (value: unknown) => {
   if (Array.isArray(value)) return value.map(normalise);
   if (value === null || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value).filter(([k]) => !MASKED.has(k)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, normalise(v)]));
 };
 
-let repo;
-let ghLog;
-let binDir;
+let repo: string;
+let ghLog: string|number|URL|Buffer<ArrayBufferLike>;
+let binDir: fs.PathLike;
 
 const env = () => {
   const e = { ...process.env, PATH: `${binDir}${path.delimiter}${process.env.PATH}` };
   for (const k of ['PLOT_REPO_ROOT', 'PLOT_UNATTENDED', 'PLOT_PR_LISTING', 'PLOT_TERMINAL_CACHE', 'GH_TOKEN', 'GITHUB_TOKEN']) delete e[k];
   return e;
 };
-const run = (...args) => spawnSync('bash', [scan, ...args], { encoding: 'utf8', cwd: repo, env: env() });
+const run = (...args: string[]) => spawnSync('bash', [scan, ...args], { encoding: 'utf8', cwd: repo, env: env() });
 
 before(() => {
   assert.ok(fs.existsSync(bundle), `${bundle} is missing: run \`pnpm build:board\` first`);
@@ -62,7 +62,7 @@ before(() => {
   git(repo, 'config', 'user.email', 'test@example.invalid');
   git(repo, 'config', 'user.name', 'Plot Test');
   git(repo, 'config', 'commit.gpgsign', 'false');
-  const write = (rel, content) => {
+  const write = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -128,8 +128,8 @@ test('scan-walk: --loose --next answers with status 0 or 1', () => {
   assert.ok(r.status === 0 || r.status === 1, r.stderr);
 });
 
-const planLines = (stdout) => stdout.split('\n').filter((l) => l.startsWith('{"kind":"plan"')).map((l) => normalise(JSON.parse(l).plan));
-const readingLine = (stdout) => stdout.split('\n').filter((l) => l.startsWith('{"kind":"reading"')).map((l) => normalise(JSON.parse(l).reading));
+const planLines = (stdout: string) => stdout.split('\n').filter((l: string) => l.startsWith('{"kind":"plan"')).map((l: string) => normalise(JSON.parse(l).plan));
+const readingLine = (stdout: string) => stdout.split('\n').filter((l: string) => l.startsWith('{"kind":"reading"')).map((l: string) => normalise(JSON.parse(l).reading));
 
 test('scan-walk: --stream prints a line per plan and one terminal reading', () => {
   const r = spawnSync('bash', [scan, '--offline', '--stream'], { encoding: 'utf8', cwd: repo, env: { ...env(), PLOT_SCAN_RECORD: '0' } });
@@ -231,7 +231,7 @@ test('scan-walk: --offline --json asks the host nothing', () => {
 // FLEETD'S CARRIED LISTING FILE: with no `PLOT_PR_LISTING`, a fresh
 // `scan-listing.json` under `PLOT_ISSUE_INDEX_HOME` answers the listing, and
 // the sweep's `pr list` calls are the fallback where no file serves.
-const listingHome = (file) => {
+const listingHome = (file: { v: number; backend: string; at: number; fullReadAt: number; complete: boolean; tracked: null; rows: { head: string; state: string; updatedAt: string; checks: string; draft: boolean; }[]; }|undefined) => {
   const home = tmpDir('scanlisting');
   if (file !== undefined) fs.writeFileSync(path.join(home, 'scan-listing.json'), `${JSON.stringify(file, null, 2)}\n`);
   return home;
@@ -241,7 +241,7 @@ const listingFile = (over = {}) => ({
   rows: [{ head: 'feature/first-slice', state: 'OPEN', updatedAt: '2026-01-05T10:00:00Z', checks: 'SUCCESS', draft: false }],
   ...over,
 });
-const prListCalls = (home) => {
+const prListCalls = (home: string) => {
   fs.rmSync(ghLog, { force: true });
   const r = spawnSync('bash', [scan, '--next'], { encoding: 'utf8', cwd: repo, env: { ...env(), PLOT_ISSUE_INDEX_HOME: home } });
   assert.ok(r.status === 0 || r.status === 1, r.stderr);
@@ -270,7 +270,7 @@ const conflictRepo = () => {
   git(tmp, 'init', '--bare', '-q', '-b', 'main', origin);
   git(tmp, 'clone', '-q', origin, dir);
   for (const [k, v] of [['user.email', 'test@example.invalid'], ['user.name', 'Plot Test'], ['commit.gpgsign', 'false']]) git(dir, 'config', k, v);
-  const write = (rel, content) => {
+  const write = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.writeFileSync(path.join(dir, rel), content);
   };
@@ -297,11 +297,11 @@ test('scan-walk: --stream reports a conflicting branch\'s conflicts', () => {
   const ran = spawnSync('bash', [scan, '--offline', '--stream'], { encoding: 'utf8', cwd: dir, env: { ...env(), PLOT_SCAN_RECORD: '0' } });
   assert.equal(ran.status, 0, ran.stderr);
   const lines = ran.stdout.trim().split('\n').map((l) => JSON.parse(l));
-  const rowOf = (out) => out.find((l) => l.kind === 'plan').plan.waves.flatMap((w) => w.branches).find((b) => b.branch === 'feature/clash');
-  const pick = (row) => ({ state: row.state, conflicts_known: row.conflicts_known, conflicts: row.conflicts, changed_paths: row.changed_paths });
+  const rowOf = (out: any[]) => out.find((l: { kind: string; }) => l.kind === 'plan').plan.waves.flatMap((w: { branches: any; }) => w.branches).find((b: { branch: string; }) => b.branch === 'feature/clash');
+  const pick = (row: { state: any; conflicts_known: any; conflicts: any; changed_paths: any; }) => ({ state: row.state, conflicts_known: row.conflicts_known, conflicts: row.conflicts, changed_paths: row.changed_paths });
   assert.deepEqual(pick(rowOf(lines)), { state: 'wip', conflicts_known: true, conflicts: ['shared.txt'], changed_paths: ['shared.txt'] });
   const reading = lines.find((l) => l.kind === 'reading').reading;
-  const readRow = reading.plans[0].waves.flatMap((w) => w.branches).find((b) => b.branch === 'feature/clash');
+  const readRow = reading.plans[0].waves.flatMap((w: { branches: any; }) => w.branches).find((b: { branch: string; }) => b.branch === 'feature/clash');
   assert.deepEqual(pick(readRow), pick(rowOf(lines)));
 });
 

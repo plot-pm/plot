@@ -30,11 +30,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { makeSandbox, sh, SCRIPTS, staffDesk } from './helpers.ts';
+import type { URL } from 'node:url';
 
 const PLAN_CONFIG = '- **Plan directory:** docs/plans/\n- **Active index:** docs/plans/active/\n';
 
 /** An approved single-branch plan on origin, so dispatch has something eligible. */
-function dispatchablePlan(work, { slug = 'monitor-sampling', date = '2026-08-30' } = {}) {
+function dispatchablePlan(work: string, { slug = 'monitor-sampling', date = '2026-08-30' } = {}) {
   const rel = `docs/plans/${date}-${slug}.md`;
   fs.mkdirSync(path.join(work, 'docs', 'plans', 'active'), { recursive: true });
   fs.mkdirSync(path.join(work, 'docs', 'plans', 'delivered'), { recursive: true });
@@ -70,7 +71,7 @@ function dispatchablePlan(work, { slug = 'monitor-sampling', date = '2026-08-30'
  * overridable precisely so that a test need not wait half a minute to observe
  * two passes.
  */
-function dispatchOne(name, { workerCommand, prompt, monitorInterval = '1', env = {} } = {}) {
+function dispatchOne(name: string, { workerCommand, prompt, monitorInterval = '1', env = {} } = {}) {
   const sb = makeSandbox({ name, config: '' });
   const command = typeof workerCommand === 'function' ? workerCommand(sb) : workerCommand;
   fs.writeFileSync(
@@ -96,7 +97,7 @@ function dispatchOne(name, { workerCommand, prompt, monitorInterval = '1', env =
 }
 
 /** Poll until a predicate over the published findings holds, or time runs out. */
-function waitFor(file, predicate, ms = 30_000) {
+function waitFor(file: string|number|Buffer<ArrayBufferLike>|URL, predicate: { (r: any): boolean; (r: any): any; (arg0: any[]): any; }, ms = 30_000) {
   const deadline = Date.now() + ms;
   for (;;) {
     if (fs.existsSync(file)) {
@@ -129,7 +130,7 @@ test('the published findings file does not make the worktree read as dirty', () 
     // THE WRAPPER'S OWN LINE IS WHAT POPULATES THIS FILE NOW, on an agent that
     // exits at once — `clear`, since the exit is 0. That is enough to exercise
     // the exclusion: the file need only exist and hold a line.
-    waitFor(run.findingsFile, (r) => r.length > 0);
+    waitFor(run.findingsFile, (r: string|any[]) => r.length > 0);
     assert.ok(fs.existsSync(run.findingsFile), 'nothing was published, so this proves nothing');
 
     const dirty = execFileSync('bash', ['-c', `
@@ -182,18 +183,18 @@ test('the published findings file does not make the worktree read as dirty', () 
 // time the current prompt has run, so a prompt younger than the window has
 // not been silent for it, whatever the transcript's mtime says. A 3 s window
 // against a 15 s prompt leaves several passes past the clamp.
-const conversationDesk = (name, { spoken }) => dispatchOne(name, {
+const conversationDesk = (name: string, { spoken }: { spoken: boolean; }) => dispatchOne(name, {
   // These travel through `staffDesk`'s env and reach the watcher by
   // inheritance, as `PLOT_MONITOR_INTERVAL` does. The two wait values end the
   // loop promptly once the prompt is done and no slice follows.
-  env: (sb) => ({
+  env: (sb: { root: string; }) => ({
     PLOT_TRANSCRIPT_HOME: path.join(sb.root, 'home'),
     PLOT_MONITOR_QUIET_SECONDS: '3',
     PLOT_WAIT_POLL_SECONDS: '1',
     PLOT_WAIT_BUDGET_SECONDS: '1',
   }),
   workerCommand: () => `bash ${path.join(SCRIPTS, 'plot-worker-loop.sh')}`,
-  prompt: (sb) => {
+  prompt: (sb: { root: string; }) => {
     const script = path.join(sb.root, 'worker.sh');
     fs.writeFileSync(script, `#!/usr/bin/env bash
 . ${JSON.stringify(path.join(SCRIPTS, 'plot-agent-manifest.sh'))}
@@ -219,7 +220,7 @@ test('a real dispatch whose conversation has written, and gone quiet, is publish
   const name = 'monitor-spoken';
   const run = conversationDesk(name, { spoken: true });
   try {
-    const records = waitFor(run.findingsFile, (r) => r.some((x) => x.finding === 'idle'));
+    const records = waitFor(run.findingsFile, (r: any[]) => r.some((x: { finding: string; }) => x.finding === 'idle'));
     assert.ok(records.some((x) => x.finding === 'idle'),
       `a worker whose own transcript was silent past the window was never published idle: ${JSON.stringify(records)}`);
   } finally {

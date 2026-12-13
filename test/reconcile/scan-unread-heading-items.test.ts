@@ -10,14 +10,15 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { AssertMessageFunction } from 'node:assert';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const scan = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-reconcile-scan.sh');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-let tmp, report;
+let tmp: fs.PathLike, report: string|Error|AssertMessageFunction|undefined;
 
 before(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-unread-heading-items-'));
@@ -29,7 +30,7 @@ before(() => {
   git(repo, 'config', 'user.name', 'Plot Test');
   git(repo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);

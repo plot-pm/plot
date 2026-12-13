@@ -26,14 +26,14 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scriptsSrc = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const ctx = [];
+const ctx: string[] = [];
 after(() => {
   for (const t of ctx) fs.rmSync(t, { recursive: true, force: true });
 });
 
-let npmLayout, repo, reapOut;
+let npmLayout, repo, reapOut: string|string[];
 
 before(() => {
   // A copy of the shipped scripts directory under a tmp root that holds

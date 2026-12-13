@@ -17,7 +17,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const undeliver = path.resolve(here, '../../skills/plot/scripts/plot-undeliver.sh');
 const scan = path.resolve(here, '../../skills/plot/scripts/plot-reconcile-scan.sh');
 
-const made = [];
+const made: string[] = [];
 after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -29,7 +29,7 @@ const env = () => {
   return e;
 };
 
-const run = (args, cwd) => {
+const run = (args: readonly string[], cwd: string) => {
   try {
     return { code: 0, out: execFileSync('bash', args, { cwd, env: env(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) };
   } catch (e) {
@@ -46,7 +46,7 @@ const rel = path.join('docs', 'plans', '2026-01-01-twoformat.md');
  * @param frontMatter the front-matter lines between the fences.
  * @returns the undeliver result, the scan result, and the plan as written.
  */
-const undeliverThenScan = (frontMatter) => {
+const undeliverThenScan = (frontMatter: string[]) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-undeliver-scan-'));
   made.push(dir);
   execFileSync('git', ['init', '-q', '-b', 'main', dir]);

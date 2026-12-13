@@ -20,6 +20,7 @@
 
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import type { URL } from 'node:url';
 
 /**
  * Allowed skew between the start time `ps` reports and the stamp. `ps` prints whole
@@ -33,7 +34,7 @@ export const SKEW_MS = 3_000;
 /** Pids this process stamped through `record`, with the stamp. */
 const stamps = new Map();
 
-const asPid = (pid) => {
+const asPid = (pid: string) => {
   const n = Number(String(pid ?? '').trim());
   return Number.isInteger(n) && n > 0 ? n : undefined;
 };
@@ -45,7 +46,7 @@ const asPid = (pid) => {
  * @returns `{ startedAt, command }` with `startedAt` in ms since the epoch, or
  *   null when no process holds the pid or `ps` cannot answer.
  */
-export const identityOf = (pid) => {
+export const identityOf = (pid: number|undefined) => {
   const n = asPid(pid);
   if (n === undefined) return null;
   const ps = spawnSync('ps', ['-o', 'lstart=,command=', '-p', String(n)],
@@ -65,7 +66,7 @@ export const identityOf = (pid) => {
  * @param recordedAt when the test learned the pid; defaults to now.
  * @returns the pid unchanged.
  */
-export const record = (pid, recordedAt = Date.now()) => {
+export const record = (pid: string|number|undefined, recordedAt = Date.now()) => {
   const n = asPid(pid);
   if (n !== undefined) stamps.set(n, recordedAt);
   return pid;
@@ -80,7 +81,7 @@ export const record = (pid, recordedAt = Date.now()) => {
  * @returns false when the pid is gone, started after `recordedAt`, or runs a
  *   command that does not match `command`.
  */
-export const isOwn = (pid, { recordedAt, command } = {}) => {
+export const isOwn = (pid: number|undefined, { recordedAt, command } = {}) => {
   const n = asPid(pid);
   if (n === undefined) return false;
   const since = recordedAt ?? stamps.get(n);
@@ -105,7 +106,7 @@ const PS_LINE = /^(\d+)\s+(\d+)\s+(\S+\s+\S+\s+\d+\s+\d+:\d+:\d+\s+\d+)(?:\s+(.*
  * @returns `[{ pid, pgid, startedAt, command }]`, or null when `ps` fails, exits
  *   non-zero, prints nothing, or prints a line that does not parse.
  */
-export const groupMembers = (pgid) => {
+export const groupMembers = (pgid: number|undefined) => {
   const g = asPid(pgid);
   if (g === undefined) return null;
   const ps = spawnSync('ps', ['-A', '-o', 'pid=,pgid=,lstart=,command='],
@@ -124,7 +125,7 @@ export const groupMembers = (pgid) => {
   return rows.filter((r) => r.pgid === g);
 };
 
-const matchesAny = (text, patterns) => [patterns].flat()
+const matchesAny = (text: string|string[], patterns: any) => [patterns].flat()
   .some((p) => (p instanceof RegExp ? p.test(text) : typeof p === 'string' && text.includes(p)));
 
 /**
@@ -140,7 +141,7 @@ const matchesAny = (text, patterns) => [patterns].flat()
  * @returns the proven members as `groupMembers` rows, or null when `ps` cannot
  *   answer or `recordedAt` or `member` is unknown.
  */
-export const ownMembers = (pgid, { recordedAt, member } = {}) => {
+export const ownMembers = (pgid: number|undefined, { recordedAt, member } = {}) => {
   const g = asPid(pgid);
   if (g === undefined) return null;
   const since = recordedAt ?? stamps.get(g);
@@ -151,7 +152,7 @@ export const ownMembers = (pgid, { recordedAt, member } = {}) => {
 };
 
 /** True only when `kill(pid, 0)` fails with ESRCH: no process holds the pid. */
-const absent = (n) => {
+const absent = (n: number) => {
   try {
     process.kill(n, 0);
     return false;
@@ -177,7 +178,7 @@ const absent = (n) => {
  *   `ownMembers`).
  * @returns true when at least one signal was sent.
  */
-export const signalOwn = (pid, signal, { group = false, member, ...expect } = {}) => {
+export const signalOwn = (pid: {}|null|undefined, signal: string|number|undefined, { group = false, member, ...expect } = {}) => {
   const n = asPid(pid);
   if (n === undefined) return false;
   if (isOwn(n, expect)) {
@@ -209,7 +210,7 @@ export const signalOwn = (pid, signal, { group = false, member, ...expect } = {}
  * @param file the pid file; its first token is the pid.
  * @returns `{ pid, recordedAt }`, or undefined when the file is missing or names no pid.
  */
-export const readPid = (file) => {
+export const readPid = (file: string|number|Buffer<ArrayBufferLike>|URL) => {
   try {
     const pid = asPid(fs.readFileSync(file, 'utf8').trim().split(/\s+/)[0]);
     return pid === undefined ? undefined : { pid, recordedAt: fs.statSync(file).mtimeMs };
@@ -227,7 +228,7 @@ export const readPid = (file) => {
  * @param expect `{ command?, group?, member? }`, as for `signalOwn`.
  * @returns true when the signal was sent.
  */
-export const signalRecorded = (file, signal, expect = {}) => {
+export const signalRecorded = (file: string, signal: string, expect = {}) => {
   const rec = readPid(file);
   return rec !== undefined && signalOwn(rec.pid, signal, { ...expect, recordedAt: rec.recordedAt });
 };

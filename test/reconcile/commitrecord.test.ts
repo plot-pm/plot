@@ -25,12 +25,12 @@ const repoRoot = path.join(here, '..', '..');
 const recorder = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-commit-record.sh');
 const installer = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-install-commit-record.sh');
 
-let tmp;
-const git = (cwd, ...args) =>
+let tmp: fs.PathLike;
+const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { encoding: 'utf8', cwd, stdio: ['ignore', 'pipe', 'pipe'] });
 
 /** Run a script in `cwd`; never throws, so the outcome word is readable. */
-const run = (script, cwd, ...args) => {
+const run = (script: string, cwd: string, ...args: (string|undefined)[]) => {
   try {
     return { code: 0, out: execFileSync('bash', [script, ...args], { encoding: 'utf8', cwd, stdio: ['ignore', 'pipe', 'pipe'] }) };
   } catch (e) {
@@ -39,12 +39,12 @@ const run = (script, cwd, ...args) => {
 };
 
 /** The recorder writes its note to stderr; both streams are folded together. */
-const record = (cwd) => {
+const record = (cwd: string) => {
   const r = execFileSync('bash', [recorder], { encoding: 'utf8', cwd, stdio: ['ignore', 'pipe', 'pipe'] });
   return r;
 };
 
-const records = (cwd) => {
+const records = (cwd: string) => {
   const dir = path.join(cwd, '.plot', 'state', 'commit-records');
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir)
@@ -132,7 +132,7 @@ test('a commit setting a file to content the path already held is recorded', () 
   assert.equal(rec.parent, git(e.sess, 'rev-parse', 'HEAD^').trim());
 
   // BOTH SHAS AT THE MOMENT IT HAPPENS — the plan's "done when".
-  const file = rec.files.find((f) => f.path === 'plan.md');
+  const file = rec.files.find((f: { path: string; }) => f.path === 'plan.md');
   assert.ok(file, 'the reverted file is named');
   assert.equal(file.committed, git(e.sess, 'rev-parse', 'HEAD:plan.md').trim());
   assert.equal(file.parent, git(e.sess, 'rev-parse', 'HEAD^:plan.md').trim());
@@ -160,7 +160,7 @@ test('a genuine edit committed beside a revert is not recorded', () => {
 
   record(e.sess);
   const rec = records(e.sess)[0];
-  const paths = rec.files.map((f) => f.path);
+  const paths = rec.files.map((f: { path: any; }) => f.path);
   assert.deepEqual(paths, ['plan.md'], 'only the reverted file is named');
 });
 

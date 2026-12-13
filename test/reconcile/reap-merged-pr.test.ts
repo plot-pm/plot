@@ -42,11 +42,11 @@ import { restPullsAsPrList } from './rest-pulls-shim.ts';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const reap = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-reap.sh');
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
-const ctx = [];
+const ctx: string[] = [];
 after(() => { for (const t of ctx) fs.rmSync(t, { recursive: true, force: true }); });
 
 function makeRepo() {
@@ -70,7 +70,7 @@ function makeRepo() {
 // ancestry — the squash-merge shape, and the only shape that reaches
 // `pr_merged`. Nothing is merged into main, so `origin/main..branch` is
 // non-empty and the host is the sole authority on whether it landed.
-function squashedWorktree(repo, branch) {
+function squashedWorktree(repo: string, branch: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
   const wt = path.join(path.dirname(repo), 'plot-wt-' + branch.replace(/\//g, '-'));
   git(repo, 'branch', branch);
   git(repo, 'worktree', 'add', '-q', wt, branch);
@@ -85,7 +85,7 @@ function squashedWorktree(repo, branch) {
 //
 // `prs` maps a branch to its PRs in NEWEST-FIRST order, mirroring the real
 // response. A branch absent from the table answers `[]`.
-function stubGh(tmp, prs) {
+function stubGh(tmp: string, prs: { "bug/an-unreachable-host-says-so"?: ({ mergedAt: null; number: number; }|{ mergedAt: string; number: number; headRefOid: string; })[]; "bug/genuinely-unlanded"?: { mergedAt: null; number: number; }[]; }) {
   const bin = path.join(tmp, 'bin');
   fs.mkdirSync(bin, { recursive: true });
   const gh = path.join(bin, 'gh');
@@ -109,7 +109,7 @@ process.stdout.write(JSON.stringify(all.slice(0, limit)));
  * passes `--yes` runs a `--dry-run` pass first to produce that record — a bare
  * `--yes` with no record acts on nothing.
  */
-function run(repo, bin, ...args) {
+function run(repo: string, bin: string, ...args: string[]) {
   const opts = {
     encoding: 'utf8',
     cwd: repo,

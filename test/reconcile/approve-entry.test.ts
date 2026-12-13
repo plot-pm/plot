@@ -8,8 +8,8 @@
 // that wrote the expected file by hand would pin the entry against itself.
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { execFileSync, spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { fileURLToPath, URL } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,8 +20,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const PLAN_REL = 'docs/plans/2026-08-17-approve-me.md';
 
-const made = [];
-const track = (dir) => {
+const made: any[] = [];
+const track = (dir: string) => {
   made.push(dir);
   return dir;
 };
@@ -29,11 +29,11 @@ after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-let stubDir;
-let statePath;
-let callsPath;
+let stubDir: string;
+let statePath: fs.PathOrFileDescriptor;
+let callsPath: string|number|URL|Buffer<ArrayBufferLike>;
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 const PLAN = ({ phase = 'Draft', review = 'pr', named = true } = {}) => `# Approve me
 
@@ -103,7 +103,7 @@ beforeEach(() => {
   fs.rmSync(callsPath, { force: true });
 });
 
-const setHost = (s) => fs.writeFileSync(statePath, JSON.stringify(s));
+const setHost = (s: { number: number; state: string; draft: boolean; headRefOid: string; }) => fs.writeFileSync(statePath, JSON.stringify(s));
 const hostCalls = () => (fs.existsSync(callsPath) ? fs.readFileSync(callsPath, 'utf8') : '');
 
 /**
@@ -113,7 +113,7 @@ const hostCalls = () => (fs.existsSync(callsPath) ? fs.readFileSync(callsPath, '
  * approval reads the plan at that head; `headBranch` names the branch it is
  * pushed to.
  */
-const makeRepo = (planBody, host = { number: 42, state: 'OPEN', draft: false }, { headBranch = 'idea/approve-me' } = {}) => {
+const makeRepo = (planBody: string, host = { number: 42, state: 'OPEN', draft: false }, { headBranch = 'idea/approve-me' } = {}) => {
   const { tmp, repo, origin } = makeApproveSandbox({
     prefix: 'plot-approve-entry-',
     claudeMd: '## Plot Config\n\n- **Plan directory:** docs/plans/\n- **Active index:** docs/plans/active/\n- **Sprint directory:** docs/sprints/\n- **People:** jwloka = Jan Wloka\n',
@@ -137,10 +137,10 @@ const childEnv = () => {
   return env;
 };
 
-const approve = (repo, args = ['approve-me'], scripts = SCRIPTS) =>
+const approve = (repo: string, args = ['approve-me'], scripts = SCRIPTS) =>
   spawnSync('bash', [path.join(scripts, 'plot-approve.sh'), ...args], { cwd: repo, encoding: 'utf8', env: childEnv() });
 
-const planOnMain = (repo) => {
+const planOnMain = (repo: string) => {
   git(repo, 'fetch', '-q', 'origin', 'main');
   return git(repo, 'show', `origin/main:${PLAN_REL}`);
 };
@@ -148,10 +148,10 @@ const planOnMain = (repo) => {
 const mutatingCalls = () => hostCalls().split('\n').filter((l) => /^gh (pr ready\b|api -X PUT .*pulls\/\d+\/merge)/.test(l));
 
 /** Runs a shell snippet that sources one of the receipt files the gates source. */
-const shellRead = (repo, file, snippet) =>
+const shellRead = (repo: string, file: string, snippet: string) =>
   spawnSync('bash', ['-c', `. "${path.join(SCRIPTS, file)}" && ${snippet}`], { cwd: repo, encoding: 'utf8' }).status;
 
-const seedActionReceipt = (repo) => {
+const seedActionReceipt = (repo: string) => {
   const dir = path.join(repo, '.plot', 'state', 'action-receipts');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'approve'), 'seeded\n');
@@ -239,10 +239,10 @@ const SPIKE_PLAN = ({ record = '2026-10-12, jwloka, in-session' } = {}) => `# Ap
 - \`feature/rest\` — the rest
 `;
 
-const approveWho = (repo) => approve(repo, ['--who', 'jwloka', 'approve-me']);
+const approveWho = (repo: string) => approve(repo, ['--who', 'jwloka', 'approve-me']);
 
 /** Asserts a refusal that merged nothing, wrote nothing and left no receipt. */
-const refusedCleanly = (repo, r, before) => {
+const refusedCleanly = (repo: string, r: SpawnSyncReturns<string>, before: string) => {
   assert.notEqual(r.status, 0, `must refuse:\n${r.stdout}\n${r.stderr}`);
   assert.deepEqual(mutatingCalls(), [], hostCalls());
   assert.equal(planOnMain(repo), before, 'the plan on main is byte-identical');

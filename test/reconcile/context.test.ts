@@ -19,11 +19,11 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ctx = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-context.sh');
 
-let tmp;
-function git(cwd, ...args) {
+let tmp: fs.PathLike;
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
-function run(cwd) {
+function run(cwd: string) {
   return JSON.parse(execFileSync('bash', [ctx], { encoding: 'utf8', cwd }));
 }
 function repo({ plan, branch } = {}) {

@@ -13,15 +13,15 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-reconcile-scan.sh');
 
-const ctx = [];
-const tmp = (tag) => {
+const ctx: string[] = [];
+const tmp = (tag: string) => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), `plot-${tag}-`));
   ctx.push(d);
   return d;
 };
 after(() => { for (const d of ctx) fs.rmSync(d, { recursive: true, force: true }); });
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /**
  * A `gh` stub answering the merged-PR list, each PR's pull read and the
@@ -44,7 +44,7 @@ const stubGh = ({ prs = {} } = {}) => {
     ${p.unreadable ? 'echo "HTTP 502" >&2; exit 1' : `printf '%s' ${JSON.stringify(JSON.stringify({ head: { sha: `sha${num}` } }))}`}
     ;;
   "api --paginate repos/{owner}/{repo}/issues/${num}/comments?per_page=100")
-    printf '%s' ${JSON.stringify(JSON.stringify((p.comments ?? []).map((body) => ({ body }))))}
+    printf '%s' ${JSON.stringify(JSON.stringify((p.comments ?? []).map((body: any) => ({ body }))))}
     ;;
   "api --paginate repos/{owner}/{repo}/commits/sha${num}/statuses?per_page=100")
     printf '%s' ${JSON.stringify(JSON.stringify(p.state === undefined ? [
@@ -72,7 +72,7 @@ exit 0
   };
 };
 
-let repo;
+let repo: string;
 let scanTmpdir;
 before(() => {
   const t = tmp('bypass-repo');
@@ -124,7 +124,7 @@ before(() => {
   git(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
 });
 
-const runScan = (stub, since = '2026-09-01T00:00:00Z') => {
+const runScan = (stub: { dir: any; calls?: () => string[]; }, since = '2026-09-01T00:00:00Z') => {
   const claude = path.join(repo, 'CLAUDE.md');
   const base = fs.readFileSync(claude, 'utf8').split('\n').filter((l) => !l.includes('Review required since'));
   fs.writeFileSync(claude, [...base.filter((l, i, a) => i < a.length - 1 || l !== ''),
@@ -140,14 +140,14 @@ const runScan = (stub, since = '2026-09-01T00:00:00Z') => {
   return execFileSync('bash', [scan, '--no-fetch'], { encoding: 'utf8', cwd: repo, env });
 };
 
-const section = (out) => {
+const section = (out: string) => {
   const lines = out.split('\n');
-  const start = lines.findIndex((l) => l.startsWith('== 20a.'));
-  const end = lines.findIndex((l, i) => i > start && /^== \d/.test(l));
+  const start = lines.findIndex((l: string) => l.startsWith('== 20a.'));
+  const end = lines.findIndex((l: string, i: number) => i > start && /^== \d/.test(l));
   return lines.slice(start, end === -1 ? undefined : end).join('\n');
 };
 
-const reported = (sec) => sec.split('\n').filter((l) => l.startsWith('  PR #'));
+const reported = (sec: string) => sec.split('\n').filter((l: string) => l.startsWith('  PR #'));
 
 test('with no Review required since key the section says so and asks the host nothing', () => {
   const stub = stubGh({ prs: { 100: { head: 'feature/unreviewed' } } });

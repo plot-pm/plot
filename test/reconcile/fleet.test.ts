@@ -28,7 +28,7 @@ import path from 'node:path';
 // this point call it: a function declaration is hoisted whole, while a `const`
 // it closed over would stay in the temporal dead zone until the module reached
 // it.
-function trackTemp(dir) {
+function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
@@ -39,7 +39,7 @@ process.on('exit', () => {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-fleet-scan.sh');
 
-let tmp, repo, report;
+let tmp: fs.PathLike, repo: string, report: string;
 
 // Copies the real scripts into a shim directory, so a stubbed `plot-host.sh`
 // can sit beside them and be reached the way the scan reaches its siblings.
@@ -50,7 +50,7 @@ let tmp, repo, report;
 // `cannot read slice verdicts` rather than the verdict under test. One helper
 // rather than eight copies: the dependency is stated once, and the next script
 // to gain a bundled entry point has one place to add it.
-const shimScripts = (shim) => {
+const shimScripts = (shim: string) => {
   const realScripts = path.dirname(scan);
   const dest = path.join(shim, 'scripts');
   fs.mkdirSync(dest, { recursive: true });
@@ -72,10 +72,10 @@ const shimScripts = (shim) => {
   return dest;
 };
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
-function write(rel, content) {
+function write(rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
   const p = path.join(repo, rel);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, content);
@@ -447,7 +447,7 @@ const pulseOnce = () =>
     { encoding: 'utf8', cwd: repo });
 
 /** Puts the fixture back exactly as the `--log-pulse` test does. */
-const restoreFixture = (plan, before) => {
+const restoreFixture = (plan: fs.PathOrFileDescriptor, before: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   fs.writeFileSync(plan, before);
   fs.rmSync(path.join(repo, '.plot'), { recursive: true, force: true });
 };
@@ -548,7 +548,7 @@ test('fleet: a plan that left the reading is named, not counted', () => {
   fs.mkdirSync(path.join(r, 'plans'), { recursive: true });
   fs.writeFileSync(path.join(r, 'CLAUDE.md'),
     '## Plot Config\n\n- **Plan directory:** plans/\n- **Branch prefixes:** feature/\n');
-  const planOf = (title, branch) => [
+  const planOf = (title: string, branch: string) => [
     `# ${title}`, '', '## Status', '', '- **Phase:** Approved',
     '- **Type:** feature', '', '## Branches', '',
     `### Only (Branch: ${branch})`, '',
@@ -753,14 +753,14 @@ test('--json emits one parseable object carrying the derived state', () => {
   assert.equal(doc.main, 'main');
   assert.ok(Array.isArray(doc.plans), 'plans must be an array');
 
-  const fleet = doc.plans.find((p) => p.file.includes('2026-01-01-fleet.md'));
+  const fleet = doc.plans.find((p: { file: string|string[]; }) => p.file.includes('2026-01-01-fleet.md'));
   assert.ok(fleet, 'the wave-structured plan must appear');
 
-  const names = fleet.waves.map((w) => w.name);
+  const names = fleet.waves.map((w: { name: any; }) => w.name);
   assert.deepEqual(names, ['Tracer', 'Implementation', 'Wave 3'],
     'wave order and names come from the plan, unchanged');
 
-  const byName = (n) => fleet.waves.find((w) => w.name === n);
+  const byName = (n: string) => fleet.waves.find((w: { name: any; }) => w.name === n);
   assert.equal(byName('Tracer').verdict, 'complete');
   assert.equal(byName('Implementation').verdict, 'eligible');
   assert.equal(byName('Wave 3').verdict, 'blocked');
@@ -768,7 +768,7 @@ test('--json emits one parseable object carrying the derived state', () => {
   // The state vocabulary is the script's INTERNAL one, not the prose labels:
   // "wip", never "in progress". The board must not parse a human label.
   const impl = byName('Implementation').branches;
-  const find = (b) => impl.find((x) => x.branch === b);
+  const find = (b: string) => impl.find((x: { branch: any; }) => x.branch === b);
   assert.equal(find('feature/claimed-one').state, 'claimed');
   assert.equal(find('feature/unclaimed').state, 'open');
   assert.equal(find('feature/dropped').state, 'deferred');
@@ -826,19 +826,19 @@ test('--json composes with other flags rather than implying them', () => {
 // three times by matching across report lines or into the summary footer.
 
 // One report line at a time — see above.
-const lines = (out, re) => out.split('\n').filter((l) => re.test(l));
-const rx = (s) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-const branchLine = (out, br) => {
+const lines = (out: string, re: RegExp) => out.split('\n').filter((l: any) => re.test(l));
+const rx = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+const branchLine = (out: string, br: string) => {
   const found = lines(out, new RegExp(`^ {6}${rx(br)} — `));
   assert.equal(found.length, 1, `expected exactly one report line for ${br}`);
   return found[0];
 };
-const waveLine = (out, name) => {
+const waveLine = (out: string, name: string) => {
   const found = lines(out, new RegExp(`^ {2}${name} — `));
   assert.equal(found.length, 1, `expected exactly one wave line for ${name}`);
   return found[0];
 };
-const footerOf = (out) => {
+const footerOf = (out: string) => {
   const found = lines(out, /^summary: /);
   assert.equal(found.length, 1, 'exactly one summary footer');
   return found[0];
@@ -847,7 +847,7 @@ const footerOf = (out) => {
 // A throwaway repo with a bare "origin", a Plot config, and one plan. Returns
 // helpers bound to it. `main` names the default branch, so the develop fixture
 // can prove MAIN resolution is honoured rather than assumed.
-function makeRepo(prefix, planBody, { main = 'main' } = {}) {
+function makeRepo(prefix: string, planBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>, { main = 'main' } = {}) {
   const t = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
   const bare = path.join(t, 'origin.git');
   const r = path.join(t, 'repo');
@@ -869,19 +869,19 @@ function makeRepo(prefix, planBody, { main = 'main' } = {}) {
     dir: r,
     root: t,
     // Merge `br` into `into` the way GitHub does, with the anchored subject.
-    prMerge(br, into = main, owner = 'plot-pm') {
+    prMerge(br: string, into = main, owner = 'plot-pm') {
       git(r, 'checkout', '-q', into);
       git(r, 'merge', '-q', '--no-ff', '-m',
         `Merge pull request #7 from ${owner}/${br}`, br);
     },
-    work(br, file, from = main) {
+    work(br: string, file: string, from = main) {
       git(r, 'checkout', '-q', from);
       git(r, 'checkout', '-qb', br);
       fs.writeFileSync(path.join(r, file), 'work\n');
       git(r, 'add', '-A');
       git(r, 'commit', '-qm', `work on ${br}`);
     },
-    push(...args) { git(r, 'push', '-q', ...args); },
+    push(...args: string[]) { git(r, 'push', '-q', ...args); },
     run(extra = [], env = {}) {
       return execFileSync('bash', [scan, '--offline', ...extra],
         { encoding: 'utf8', cwd: r, env: { ...process.env, ...env } });
@@ -890,7 +890,7 @@ function makeRepo(prefix, planBody, { main = 'main' } = {}) {
   };
 }
 
-const ONE_WAVE = (branch) =>
+const ONE_WAVE = (branch: string) =>
   `# P\n\n## Status\n\n- **Phase:** Approved\n\n## Branches\n\n### One\n- \`${branch}\` — the work\n`;
 
 test('fleet: a merged-and-deleted branch reports merged, not open', () => {
@@ -1241,8 +1241,8 @@ test('fleet: a branch with no merge commit keeps open — no third state', () =>
   // BRANCH lines are inspected — the six-space indent — since wave lines carry
   // verdicts (complete/eligible/blocked) in the same `— ` shape and a looser
   // pattern would sweep them in.
-  const notes = lines(out, /^ {6}\S+ — /).map((l) => l.split(' — ')[1]);
-  assert.deepEqual(notes.filter((n) =>
+  const notes = lines(out, /^ {6}\S+ — /).map((l: string) => l.split(' — ')[1]);
+  assert.deepEqual(notes.filter((n: string) =>
     !['merged', 'open', 'deferred', 'in progress'].includes(n) && !n.startsWith('claimed')),
     [], 'detection must not introduce a fourth branch state');
   f.cleanup();
@@ -1361,7 +1361,7 @@ test('fleet: --json carries the merged state and the detection source', () => {
   const doc = JSON.parse(f.run(['--json']));
   const wave = doc.plans[0].waves[0];
   assert.equal(wave.verdict, 'complete');
-  assert.equal(wave.branches.find((b) => b.branch === 'feature/landed').state, 'merged');
+  assert.equal(wave.branches.find((b: { branch: string; }) => b.branch === 'feature/landed').state, 'merged');
   assert.equal(doc.summary.merge_detect, 'pr-merge');
   f.cleanup();
 });
@@ -1399,7 +1399,7 @@ test('fleet: --json carries a plan\'s unread branch items', () => {
 // A shim directory holding every real script with plot-host.sh replaced. The
 // scan resolves its siblings by path, so the copy is what makes the stub
 // reachable — the same shape the --loose host tests use.
-function hostShim(body) {
+function hostShim(body: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
   const shim = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-sqhost-')));
   shimScripts(shim);
   fs.writeFileSync(path.join(shim, 'scripts', 'plot-host.sh'), body);
@@ -1413,7 +1413,7 @@ function hostShim(body) {
 
 // Squash-merge `br` the way GitHub does: replay its tree onto the default
 // branch as ONE commit whose subject names the PR number, never the branch.
-function squashMerge(f, br, pr, main = 'main') {
+function squashMerge(f: { dir: any; root?: any; prMerge?: (br: any,into?: string,owner?: string) => void; work?: (br: any,file: any,from?: string) => void; push?: (...args: any[]) => void; run?: (extra?: never[],env?: {}) => string; cleanup?: () => void; }, br: string, pr: number, main = 'main') {
   git(f.dir, 'checkout', '-q', main);
   git(f.dir, 'merge', '-q', '--squash', br);
   git(f.dir, 'commit', '-qm', `feat: the work (#${pr})`);
@@ -1523,7 +1523,7 @@ esac
     'the note names both prerequisites, not only the open one');
   const json = execFileSync('bash', [h.scan, 'p', '--json'], { encoding: 'utf8', cwd: f.dir });
   const b = JSON.parse(json).plans[0].waves[0].branches
-    .find((x) => x.branch === 'feature/dependent');
+    .find((x: { branch: string; }) => x.branch === 'feature/dependent');
   assert.deepEqual(b.waits_on, ['bug/first', 'bug/second'],
     'the payload carries both names regardless of which one is still open');
   h.cleanup();
@@ -1552,7 +1552,7 @@ esac
     'a merged FIRST prerequisite must not clear the branch while the second has not landed');
   const json = execFileSync('bash', [h.scan, 'p', '--json'], { encoding: 'utf8', cwd: f.dir });
   const b = JSON.parse(json).plans[0].waves[0].branches
-    .find((x) => x.branch === 'feature/dependent');
+    .find((x: { branch: string; }) => x.branch === 'feature/dependent');
   assert.deepEqual(b.waits_on, ['bug/first', 'bug/second'],
     'the payload carries both names in document order, whichever merged');
   h.cleanup();
@@ -1790,7 +1790,7 @@ esac
 // A branch squash-merged with its ref left in place: `ahead > 0` (the
 // pre-squash commits are unreachable from main) and `real > 0`, so it takes
 // the in-flight arm where only the host can tell landed work from live work.
-function squashKeptRef(prefix) {
+function squashKeptRef(prefix: string) {
   const f = makeRepo(prefix,
     '# P\n\n## Status\n\n- **Phase:** Approved\n\n## Branches\n\n### One\n' +
     '- `feature/sq` — squash-merged, ref kept\n');
@@ -1805,7 +1805,7 @@ function squashKeptRef(prefix) {
 // `pr-state` answers NONE throughout: the verdict must come from the LIST, and
 // a fallback that quietly asked per branch would be served the wrong answer
 // here rather than silently passing.
-const listingHost = (state) => `#!/usr/bin/env bash
+const listingHost = (state: string) => `#!/usr/bin/env bash
 printf '%s\\n' "$1" >> "\${PLOT_TEST_CALLS:-/dev/null}"
 case "$1" in
   backend) echo github ;;
@@ -2092,7 +2092,7 @@ esac
 // tracking ref as a side effect, which is why every test above it passes
 // without a prune. A SECOND CLONE deleting the branch is what the host does at
 // merge, and it is the only shape that leaves the stale ref behind.
-function deleteUpstreamElsewhere(f, br) {
+function deleteUpstreamElsewhere(f: { dir?: string; root: any; prMerge?: (br: any,into?: string,owner?: string) => void; work?: (br: any,file: any,from?: string) => void; push?: (...args: any[]) => void; run?: (extra?: never[],env?: {}) => string; cleanup?: () => void; }, br: string) {
   const other = path.join(f.root, `other-${br.replace(/[^a-z0-9]/gi, '-')}`);
   git(f.root, 'clone', '-q', path.join(f.root, 'origin.git'), other);
   git(other, 'config', 'user.email', 'test@example.invalid');
@@ -2327,7 +2327,7 @@ test('fleet: --offline cannot prune, and says so', () => {
  * `cd` into — so the fixture compares against the same string rather than
  * against the one it happened to construct.
  */
-function addWorktree(f, br, name) {
+function addWorktree(f: { dir: any; root: any; prMerge?: (br: any,into?: string,owner?: string) => void; work?: (br: any,file: any,from?: string) => void; push?: (...args: any[]) => void; run?: (extra?: never[],env?: {}) => string; cleanup?: () => void; }, br: string, name: string) {
   const wt = path.join(f.root, `wt-${name}`);
   git(f.dir, 'worktree', 'add', '-q', wt, br);
   return fs.realpathSync(wt);
@@ -2345,7 +2345,7 @@ test('fleet: a dirty local worktree reports local_dirty, with its path', () => {
   fs.writeFileSync(path.join(wt, 'w.txt'), 'edited but not committed\n');
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/wip-here');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/wip-here');
   assert.equal(b.local_dirty, true, 'uncommitted changes must be reported');
   assert.equal(b.local_worktree, wt, 'and the path travels with them');
   // The git state itself is untouched: local knowledge adds a field, it does
@@ -2367,7 +2367,7 @@ test('fleet: a CLEAN worktree lifts nothing, but still reports its path', () => 
   const wt = addWorktree(f, 'feature/clean-here', 'clean');
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/clean-here');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/clean-here');
   assert.equal(b.local_dirty, false, 'a clean tree is not evidence of work');
   assert.equal(b.local_worktree, wt, 'but it is evidence of location');
   f.cleanup();
@@ -2383,7 +2383,7 @@ test('fleet: a branch with no worktree on this machine answers exactly as before
   git(f.dir, 'checkout', '-q', 'main');
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/elsewhere');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/elsewhere');
   assert.equal(b.local_dirty, false);
   assert.equal(b.local_worktree, '', 'absent is absent — never a path that does not exist');
   assert.equal(b.state, 'wip', 'and the refs answer is untouched');
@@ -2425,7 +2425,7 @@ exec ${JSON.stringify(realGit)} "$@"
     env: { ...process.env, PATH: `${shim}:${process.env.PATH}` },
   });
   const b = JSON.parse(out).plans[0].waves[0].branches
-    .find((x) => x.branch === 'feature/vanished');
+    .find((x: { branch: string; }) => x.branch === 'feature/vanished');
   assert.equal(b.local_dirty, false, 'a tree that cannot be looked at is not evidence');
   assert.equal(b.local_worktree, '', 'and a path that does not exist is not offered');
 
@@ -2518,7 +2518,7 @@ exit 1
   });
   const branches = JSON.parse(out).plans[0].waves[0].branches;
   for (const n of names) {
-    const b = branches.find((x) => x.branch === `feature/${n}`);
+    const b = branches.find((x: { branch: string; }) => x.branch === `feature/${n}`);
     assert.equal(b.local_dirty, true, `feature/${n} must not be dropped by a cap`);
   }
   assert.equal(fs.existsSync(callLog), false,
@@ -2557,7 +2557,7 @@ exit 1
 // it.
 
 /** Hold `index.lock` in a worktree's OWN git dir — where a linked one keeps it. */
-function lockWorktree(wt) {
+function lockWorktree(wt: string) {
   const gitDir = execFileSync('git', ['-C', wt, 'rev-parse', '--absolute-git-dir'],
     { encoding: 'utf8' }).trim();
   const lock = path.join(gitDir, 'index.lock');
@@ -2588,7 +2588,7 @@ test('fleet: a LOCKED worktree is reported as locked, not skipped', () => {
     'and NOT at $wt/.git/index.lock — `.git` there is a pointer file');
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/being-written');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/being-written');
   assert.equal(b.local_locked, true, 'a write is in progress and must be said');
   assert.equal(b.local_worktree, wt,
     'the path travels: something is writing in that directory, so it is there');
@@ -2617,7 +2617,7 @@ test('fleet: a lock is reported on a CLEAN worktree too', () => {
   lockWorktree(wt);
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/clean-lock');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/clean-lock');
   assert.equal(b.local_dirty, false, 'nothing is uncommitted here — this is the point');
   assert.equal(b.local_locked, true, 'and the write in progress is still seen');
   f.cleanup();
@@ -2643,8 +2643,8 @@ test('fleet: a LOCKED worktree is distinguishable from a MISSING one', () => {
   fs.rmSync(goneWt, { recursive: true, force: true });   // deleted, never pruned
 
   const branches = JSON.parse(f.run(['--json'])).plans[0].waves[0].branches;
-  const locked = branches.find((x) => x.branch === 'feature/locked');
-  const gone = branches.find((x) => x.branch === 'feature/gone');
+  const locked = branches.find((x: { branch: string; }) => x.branch === 'feature/locked');
+  const gone = branches.find((x: { branch: string; }) => x.branch === 'feature/gone');
 
   assert.equal(locked.local_locked, true, 'the locked one says a write is happening');
   assert.equal(locked.local_worktree, lockedWt);
@@ -2694,7 +2694,7 @@ exec ${JSON.stringify(realGit)} "$@"
     env: { ...process.env, PATH: `${shim}:${process.env.PATH}` },
   });
   const b = JSON.parse(out).plans[0].waves[0].branches
-    .find((x) => x.branch === 'feature/held');
+    .find((x: { branch: string; }) => x.branch === 'feature/held');
   assert.equal(b.local_locked, true, 'the lock must still be reported');
 
   const statusCalls = fs.readFileSync(argvLog, 'utf8').split('\n')
@@ -2718,7 +2718,7 @@ test('fleet: a branch with no worktree reports local_locked false', () => {
   git(f.dir, 'checkout', '-q', 'main');
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/remote-only');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/remote-only');
   assert.equal(b.local_locked, false, 'nothing observed here, so nothing claimed');
   assert.equal(b.state, 'wip', 'and the refs answer is untouched');
   f.cleanup();
@@ -2747,7 +2747,7 @@ test('fleet: a committed-and-clean worktree reads held', () => {
   const wt = addWorktree(f, 'feature/in-flight', 'inflight');
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/in-flight');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/in-flight');
   assert.equal(b.local_dirty, false, 'the commit cleared the dirty signal — this is the point');
   assert.equal(b.local_worktree, wt, 'the worktree is here');
   assert.equal(b.state, 'wip', 'and its tip has not landed');
@@ -2767,7 +2767,7 @@ test('fleet: a dirty worktree reads held', () => {
   fs.writeFileSync(path.join(wt, 'e.txt'), 'edited, not committed\n');
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/editing');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/editing');
   assert.equal(b.local_dirty, true, 'uncommitted edits are present');
   assert.equal(b.held, true, 'and the branch is held');
   f.cleanup();
@@ -2789,7 +2789,7 @@ test('fleet: a clean worktree on a MERGED branch is not held', () => {
   const wt = addWorktree(f, 'feature/landed-wt', 'landedwt');
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/landed-wt');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/landed-wt');
   assert.equal(b.state, 'merged', 'the tip has landed');
   assert.equal(b.local_worktree, wt, 'the leftover directory is still located');
   assert.equal(b.held, false, 'but a merged tip is a leftover, not a held branch');
@@ -2809,7 +2809,7 @@ test('fleet: a claim ref with no worktree still reads claimed, and not held', ()
   git(f.dir, 'checkout', '-q', 'main');
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/taken');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/taken');
   assert.equal(b.state, 'claimed', 'the claim ref is untouched');
   assert.equal(b.local_worktree, '', 'no worktree here');
   assert.equal(b.held, false, 'and held is false where this machine holds nothing');
@@ -2825,7 +2825,7 @@ test('fleet: a branch with no local worktree reports held false', () => {
   git(f.dir, 'checkout', '-q', 'main');
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/far-away');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/far-away');
   assert.equal(b.local_worktree, '', 'nothing here');
   assert.equal(b.held, false, 'so nothing is held');
   assert.equal(b.state, 'wip', 'and the refs answer is untouched');
@@ -2851,7 +2851,7 @@ test('fleet: holding a branch does not change its wave eligibility', () => {
 
   const doc = JSON.parse(f.run(['--json']));
   const waves = doc.plans[0].waves;
-  const a = waves[0].branches.find((x) => x.branch === 'feature/wave-a');
+  const a = waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/wave-a');
   assert.equal(a.held, true, 'wave One is held');
   assert.equal(waves[0].verdict, 'eligible', 'a held, unmerged branch keeps its wave eligible');
   assert.equal(waves[1].verdict, 'blocked',
@@ -2892,7 +2892,7 @@ test('fleet: unpushed commits are reported, with a CLEAN worktree', () => {
   git(f.dir, 'checkout', '-q', 'main');                // …and a clean tree
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/unpushed');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/unpushed');
   assert.equal(b.local_ahead, 2, 'two commits exist that the remote does not have');
   assert.equal(b.local_dirty, false,
     'and no uncommitted change is covering for them — this is the whole case');
@@ -2924,7 +2924,7 @@ test('fleet: a local branch with NO worktree is still seen', () => {
     'the fixture must hold no worktree for feature/orphan, or it proves nothing');
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/orphan');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/orphan');
   assert.equal(b.local_worktree, '', 'no worktree — this is the point');
   assert.equal(b.local_ahead, 1, 'and the unpushed commit is seen anyway');
   f.cleanup();
@@ -2953,7 +2953,7 @@ test('fleet: a MISSING upstream is detected, not read as zero', () => {
     'the failure must be exit 128 with EMPTY output — the whole reason to read the code');
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/never-pushed');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/never-pushed');
   assert.equal(b.local_ahead, 0,
     'a failure to observe reports 0 — not evidence, and not a crash');
   // A branch with no remote ref keeps the answer it gave before this field
@@ -3002,7 +3002,7 @@ exec ${JSON.stringify(realGit)} "$@"
     env: { ...process.env, PATH: `${shim}:${process.env.PATH}` },
   });
   const b = JSON.parse(out).plans[0].waves[0].branches
-    .find((x) => x.branch === 'feature/liar');
+    .find((x: { branch: string; }) => x.branch === 'feature/liar');
   assert.equal(b.local_ahead, 0,
     'output from a failed call is not evidence — the exit code decides, not the emptiness');
   fs.rmSync(shim, { recursive: true, force: true });
@@ -3031,7 +3031,7 @@ test('fleet: a branch BEHIND the remote reports zero ahead', () => {
   assert.equal(behind, '1', 'the fixture must actually be behind, or it proves nothing');
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/behind');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/behind');
   assert.equal(b.local_ahead, 0, 'being behind is not an invisible state');
   f.cleanup();
 });
@@ -3075,7 +3075,7 @@ exec ${JSON.stringify(realGit)} "$@"
     env: { ...process.env, PATH: `${shim}:${process.env.PATH}` },
   });
   const b = JSON.parse(out).plans[0].waves[0].branches
-    .find((x) => x.branch === 'feature/elsewhere');
+    .find((x: { branch: string; }) => x.branch === 'feature/elsewhere');
   assert.equal(b.local_ahead, 0,
     'a branch with no local head has no local work to hide — it answers 0');
   assert.equal(fs.existsSync(seen), false,
@@ -3121,7 +3121,7 @@ exit 1
   });
   const branches = JSON.parse(out).plans[0].waves[0].branches;
   for (const n of names) {
-    const b = branches.find((x) => x.branch === `feature/${n}`);
+    const b = branches.find((x: { branch: string; }) => x.branch === `feature/${n}`);
     assert.equal(b.local_ahead, 1, `feature/${n} must not be dropped by a cap`);
   }
   assert.equal(fs.existsSync(callLog), false,
@@ -3186,7 +3186,7 @@ test('fleet: the local signal leaves the human report byte-identical', () => {
 // it.
 
 /** The worker record `plot-dispatch` writes, or the half of it that exists. */
-function writeWorker(wt, pid, exitCode) {
+function writeWorker(wt: string, pid: string|number|null|undefined, exitCode: string|number|undefined) {
   if (pid !== null) fs.writeFileSync(path.join(wt, '.plot-worker.pid'), `${pid}\n`);
   if (exitCode !== undefined) {
     fs.writeFileSync(path.join(wt, '.plot-worker.exit'), `${exitCode}\n`);
@@ -3194,14 +3194,14 @@ function writeWorker(wt, pid, exitCode) {
 }
 
 /** The branch's worker triple from a --json run. */
-function workerOf(f, branch) {
+function workerOf(f: { dir?: string; root?: any; prMerge?: (br: any,into?: string,owner?: string) => void; work?: (br: any,file: any,from?: string) => void; push?: (...args: any[]) => void; run: any; cleanup?: () => void; }, branch: string) {
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === branch);
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: any; }) => x.branch === branch);
   return { state: b.worker, pid: b.worker_pid, exit: b.worker_exit, git: b.state };
 }
 
 /** A claimed branch — the empty `plot: claim` marker a dispatcher pushes. */
-function claim(f, br) {
+function claim(f: { dir: any; root?: any; prMerge?: (br: any,into?: string,owner?: string) => void; work?: (br: any,file: any,from?: string) => void; push: any; run?: (extra?: never[],env?: {}) => string; cleanup?: () => void; }, br: string) {
   git(f.dir, 'checkout', '-q', 'main');
   git(f.dir, 'checkout', '-qb', br);
   git(f.dir, 'commit', '-q', '--allow-empty', '-m', `plot: claim ${br}`);
@@ -3401,12 +3401,12 @@ test('fleet: the worker read makes no host call, and leaves the prose untouched'
 // takes the no-ref arm, so the count rises for the legitimate reason and the
 // test would demand the removal of #216. Pushing every branch holds the absent
 // count at ZERO, so anything that still scales is the loop this change removes.
-const N_WAVE = (n, prefix = 'feature/b') =>
+const N_WAVE = (n: number, prefix = 'feature/b') =>
   '# P\n\n## Status\n\n- **Phase:** Approved\n\n## Branches\n\n### One\n' +
   Array.from({ length: n }, (_, i) => `- \`${prefix}${i}\` — the work\n`).join('');
 
 // Build the repo AND push every branch, so none takes the no-ref arm.
-function makeInFlightRepo(prefix, n) {
+function makeInFlightRepo(prefix: string, n: number) {
   const f = makeRepo(prefix, N_WAVE(n));
   for (let i = 0; i < n; i++) {
     f.work(`feature/b${i}`, `f${i}.txt`);
@@ -3429,7 +3429,7 @@ case "$1" in
 esac
 `;
 
-function countCalls(f, host = COUNTING_HOST, args = ['p'], extraEnv = {}) {
+function countCalls(f: { dir: any; root?: any; prMerge?: (br: any,into?: string,owner?: string) => void; work?: (br: any,file: any,from?: string) => void; push?: (...args: any[]) => void; run?: (extra?: never[],env?: {}) => string; cleanup?: () => void; }, host = COUNTING_HOST, args = ['p'], extraEnv = {}) {
   const h = hostShim(host);
   const calls = path.join(h.dir, 'calls.txt');
   const out = execFileSync('bash', [h.scan, ...args], {
@@ -3476,7 +3476,7 @@ test('fleet: host calls do not grow with the branch count', () => {
 // Measured on the plot repo 2026-08-23: 28 of 29 host calls in one scan were
 // for branches in exactly this state — named by an approved plan, never
 // started. Each asked the host to re-learn `NONE`, on every scan, forever.
-function makeUnstartedRepo(prefix, n) {
+function makeUnstartedRepo(prefix: string, n: number) {
   return makeRepo(prefix, N_WAVE(n));
 }
 
@@ -3640,7 +3640,7 @@ test('fleet: PLOT_SCAN_ASK_ALWAYS restores the host call', () => {
 // Count GIT spawns, not host calls. A shim earlier on PATH than the real git
 // records every invocation's subcommand and execs through, so the number is the
 // process count the scan actually pays for.
-function countGitSpawns(f, args = ['--json']) {
+function countGitSpawns(f: { dir: any; root?: any; prMerge?: (br: any,into?: string,owner?: string) => void; work?: (br: any,file: any,from?: string) => void; push?: (...args: any[]) => void; run?: (extra?: never[],env?: {}) => string; cleanup?: () => void; }, args = ['--json']) {
   const shim = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-gitshim-')));
   const log = path.join(shim, 'git.txt');
   const realGit = execFileSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
@@ -3656,7 +3656,7 @@ function countGitSpawns(f, args = ['--json']) {
   const ops = fs.existsSync(log)
     ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : [];
   fs.rmSync(shim, { recursive: true, force: true });
-  return { ops, total: ops.length, count: (sub) => ops.filter((o) => o === sub).length };
+  return { ops, total: ops.length, count: (sub: string) => ops.filter((o) => o === sub).length };
 }
 
 test('fleet: the batched git reads stay constant as branches grow', () => {
@@ -3979,9 +3979,9 @@ esac
 // changing any of it.
 
 /** The branch's row from a --json run. */
-function branchRow(f, branch) {
+function branchRow(f: { dir?: string; root?: any; prMerge?: (br: any,into?: string,owner?: string) => void; work?: (br: any,file: any,from?: string) => void; push?: (...args: any[]) => void; run: any; cleanup?: () => void; }, branch: string) {
   const doc = JSON.parse(f.run(['--json']));
-  return doc.plans[0].waves[0].branches.find((x) => x.branch === branch);
+  return doc.plans[0].waves[0].branches.find((x: { branch: any; }) => x.branch === branch);
 }
 
 test('changed_ago: a worktree touched a second ago reports near zero', () => {
@@ -4306,7 +4306,7 @@ case "$1" in
 esac
 `;
 
-function scanWithCache(f, cache, host = MERGED_HOST, extraEnv = {}) {
+function scanWithCache(f: { dir: any; root?: any; prMerge?: (br: any,into?: string,owner?: string) => void; work?: (br: any,file: any,from?: string) => void; push?: (...args: any[]) => void; run?: (extra?: never[],env?: {}) => string; cleanup?: () => void; }, cache: string|null, host = MERGED_HOST, extraEnv = {}) {
   const h = hostShim(host);
   const calls = path.join(h.dir, 'calls.txt');
   const res = spawnSync('bash', [h.scan], {
@@ -4325,7 +4325,7 @@ function scanWithCache(f, cache, host = MERGED_HOST, extraEnv = {}) {
 }
 
 /** A repo whose `n` branches were all squash-merged and their refs deleted. */
-function makeTerminalRepo(prefix, n) {
+function makeTerminalRepo(prefix: string, n: number) {
   const f = makeRepo(prefix,
     '# P\n\n## Status\n\n- **Phase:** Approved\n\n## Branches\n\n### One\n' +
     Array.from({ length: n }, (_, i) => `- \`feature/b${i}\` — the work\n`).join(''));
@@ -4828,9 +4828,9 @@ esac
 // plain row would lose the rollup for every open PR while every call looks
 // right. The scan reports the listing it held on stderr as `listing:` lines,
 // which is what fleetd carries to the next scan, so the test reads those.
-const RICH_OPEN_ROW = (n, head, checks) =>
+const RICH_OPEN_ROW = (n: number, head: string, checks: string) =>
   `{"number":${n},"title":"t","state":"OPEN","head":"${head}","draft":false,"checks":"${checks}","mergeable":"mergeable","review":"","url":"x","failing_checks":[]}`;
-const PLAIN_ROW = (n, state, head) =>
+const PLAIN_ROW = (n: number, state: string, head: string) =>
   `{"number":${n},"title":"t","state":"${state}","head":"${head}","author":"a"}`;
 
 const stateAwareHost = ({ open = [], all = [], openExit = 0, allExit = 0, openErr = '', allErr = '', backend = 'github' }) => `#!/usr/bin/env bash
@@ -4860,7 +4860,7 @@ esac
 // Run the scan against a state-aware host, and return its output, the host
 // calls it made, and the listing it reported (branch key -> `STATE<TAB>checks<TAB>draft`,
 // an absent word empty, plus the `.list-arrived` and `.list-complete` markers).
-const scanWithHostCache = (f, host, args = ['p'], extraEnv = {}) => {
+const scanWithHostCache = (f: { dir: any; root?: any; prMerge?: (br: any,into?: string,owner?: string) => void; work?: (br: any,file: any,from?: string) => void; push?: (...args: any[]) => void; run?: (extra?: never[],env?: {}) => string; cleanup?: () => void; }, host: string, args = ['p'], extraEnv = {}) => {
   const h = hostShim(host);
   const calls = path.join(h.dir, 'calls.txt');
   const run = spawnSync('bash', [h.scan, ...args], {
@@ -4874,7 +4874,7 @@ const scanWithHostCache = (f, host, args = ['p'], extraEnv = {}) => {
     .filter((l) => l.startsWith('listing: ') && !l.startsWith('listing: .branches\t'))
     .map((l) => {
       const [key, state, checks, draft] = l.slice('listing: '.length).split('\t');
-      const word = (w) => (w === '-' ? '' : w);
+      const word = (w: string) => (w === '-' ? '' : w);
       return key.startsWith('.') ? [key, '1'] : [key, `${state}\t${word(checks)}\t${word(draft)}`];
     }));
   h.cleanup();
@@ -4886,7 +4886,7 @@ const TWO_WAVES_OPEN_AND_LANDED =
   '- `feature/open` — in review\n- `feature/landed` — merged\n\n' +
   '### Two\n- `feature/next` — waits on wave one\n';
 
-const makeOpenAndLandedRepo = (prefix) => {
+const makeOpenAndLandedRepo = (prefix: string) => {
   const f = makeRepo(prefix, TWO_WAVES_OPEN_AND_LANDED);
   f.work('feature/open', 'open.txt');
   f.push('-u', 'origin', 'feature/open');
@@ -4999,7 +4999,7 @@ test('fleet: completeness is counted on the all payload before its OPEN rows are
 // what the two tests above (`PLOT_PR_LIST_LIMIT: '2'` / `'3'`) still cover: the
 // stub there emits no sentence at all.
 
-const PAGE_COMPLETE = (state, rows, limit) =>
+const PAGE_COMPLETE = (state: string, rows: number, limit: number) =>
   `plot-host: github pr-list state=${state} page complete (${rows} rows below requested limit ${limit}) — this page holds every pull request the host has in this state`;
 
 test('fleet: a stated page-complete claim licenses the marker at the row limit', () => {
@@ -5072,9 +5072,9 @@ test('fleet: a truncation report never licenses the marker', () => {
 // claim that only a multi-page walk could have produced — not just a restated
 // single-page fixture with `github` swapped for `bitbucket`.
 
-const BB_PAGE_COMPLETE = (state, rows, limit) =>
+const BB_PAGE_COMPLETE = (state: string, rows: number, limit: number) =>
   `plot-host: bitbucket pr-list state=${state} page complete (${rows} rows below requested limit ${limit}) — this page holds every pull request the host has in this state`;
-const BB_POSSIBLY_TRUNCATED = (state, rows, limit) =>
+const BB_POSSIBLY_TRUNCATED = (state: string, rows: number, limit: number) =>
   `plot-host: bitbucket pr-list state=${state} possibly truncated (${rows} rows, requested limit ${limit} unprovable) — a join against this page may read older branches as 'no PR' (#333)`;
 
 test('fleet: a Bitbucket scan writes .list-complete when both calls report page complete across pages', () => {
@@ -5151,7 +5151,7 @@ case "$1" in
 esac
 `;
 
-const makeGoneAndHereRepo = (prefix) => {
+const makeGoneAndHereRepo = (prefix: string) => {
   const f = makeRepo(prefix,
     '# P\n\n## Status\n\n- **Phase:** Approved\n\n## Branches\n\n### One\n' +
     '- `feature/gone` — squash-merged and deleted\n- `feature/here` — still pushed\n');
@@ -5235,7 +5235,7 @@ test('fleet: a claim ref with no worktree reports ref_held', () => {
   git(f.dir, 'checkout', '-q', 'main');
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/claim-only');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/claim-only');
   assert.equal(b.state, 'claimed', 'only claim commits beyond main');
   assert.equal(b.held, false, 'nothing is observable on this machine');
   assert.equal(b.ref_held, true, 'but a ref holds it, and that is cross-machine');
@@ -5250,7 +5250,7 @@ test('fleet: a branch with NO ref reports ref_held false', () => {
   const f = makeRepo('plot-fleet-refheld-none-', ONE_WAVE('feature/never-started'));
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/never-started');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/never-started');
   assert.equal(b.state, 'open', 'no ref and no merge evidence');
   assert.equal(b.ref_held, false, 'nothing holds it — this is the startable case');
   f.cleanup();
@@ -5266,7 +5266,7 @@ test('fleet: real work in flight reports ref_held', () => {
   git(f.dir, 'checkout', '-q', 'main');
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/in-progress');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/in-progress');
   assert.equal(b.state, 'wip', 'real commits beyond main');
   assert.equal(b.ref_held, true, 'and a ref carries them');
   f.cleanup();
@@ -5287,7 +5287,7 @@ test('fleet: a merged branch whose ref survives still reports ref_held', () => {
   git(f.dir, 'checkout', '-q', 'main');
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/landed-ref');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/landed-ref');
   assert.equal(b.state, 'merged', 'the work landed');
   assert.equal(b.ref_held, true, 'and the ref outlived the merge, so it still holds the name');
   f.cleanup();
@@ -5307,7 +5307,7 @@ test('fleet: a merged-and-DELETED branch reports ref_held false', () => {
   git(f.dir, 'push', '-q', 'origin', '--delete', 'feature/landed-gone');
 
   const doc = JSON.parse(f.run(['--json']));
-  const b = doc.plans[0].waves[0].branches.find((x) => x.branch === 'feature/landed-gone');
+  const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === 'feature/landed-gone');
   assert.equal(b.state, 'merged', 'the merge subject still names it');
   assert.equal(b.ref_held, false, 'but no ref holds the name any more');
   f.cleanup();
@@ -6022,7 +6022,7 @@ case "$1" in
 esac
 `;
 
-const makeZeroAheadRepo = (prefix, secondLine) => {
+const makeZeroAheadRepo = (prefix: string, secondLine: string) => {
   const f = makeRepo(prefix,
     '# P\n\n## Status\n\n- **Phase:** Approved\n\n## Branches\n\n### One\n' +
     '- `feature/first` — merged, ref kept\n\n### Two\n' + secondLine);
@@ -6039,7 +6039,7 @@ const makeZeroAheadRepo = (prefix, secondLine) => {
   return f;
 };
 
-const scanWithHost = (f, env = {}) => {
+const scanWithHost = (f: { dir: any; root?: any; prMerge?: (br: any,into?: string,owner?: string) => void; work?: (br: any,file: any,from?: string) => void; push?: (...args: any[]) => void; run?: (extra?: never[],env?: {}) => string; cleanup?: () => void; }, env = {}) => {
   const h = hostShim(ZERO_AHEAD_HOST);
   try {
     return execFileSync('bash', [h.scan, 'p'],

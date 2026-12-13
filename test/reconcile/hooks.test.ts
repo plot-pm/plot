@@ -16,8 +16,8 @@ import path from 'node:path';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -30,7 +30,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 
 const hooksJson = JSON.parse(readFileSync(path.join(repoRoot, 'hooks', 'hooks.json'), 'utf8'));
-const hookCommands = hooksJson.hooks.PreToolUse[0].hooks.map((h) => h.command);
+const hookCommands = hooksJson.hooks.PreToolUse[0].hooks.map((h: { command: any; }) => h.command);
 const hookCommand = hookCommands[0];
 
 // A plugin root whose path contains a space, holding the real scripts.
@@ -56,7 +56,7 @@ function blockingRepo() {
   const tmp = scratch('plot-hooks-repo-');
   const dir = path.join(tmp, 'repo');
   mkdirSync(dir, { recursive: true });
-  const sh = (c) => execSync(c, { cwd: dir, stdio: 'pipe' });
+  const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
   sh('git init -q -b main && git config user.email t@t && git config user.name t && git config commit.gpgsign false');
   writeFileSync(path.join(dir, 'README.md'), 'x');
   mkdirSync(path.join(dir, 'docs', 'plans'), { recursive: true });
@@ -78,7 +78,7 @@ function blockingRepo() {
   return dir;
 }
 
-function runHookCommand(command, cwd, pluginRoot) {
+function runHookCommand(command: string, cwd: string, pluginRoot: string) {
   return spawnSync('sh', ['-c', command], {
     cwd,
     env: { ...process.env, CLAUDE_PLUGIN_ROOT: pluginRoot },
@@ -122,9 +122,9 @@ test('hooks.json: every PreToolUse command quotes its plugin-root expansion', ()
 // launcher is on disk. A hook entry naming a missing file is a gate that never
 // fires, which reads exactly like a gate that passed.
 test('hooks.json: the state gate is reached through plot-gates.sh, and both scripts are on disk', () => {
-  assert.equal(hookCommands.some((c) => c.includes('plot-state-gate.sh')), false, 'the state gate has no entry of its own');
-  assert.equal(hookCommands.some((c) => c.includes('plot-phase-gate.sh')), false, 'the phase gate has no entry of its own');
-  const wired = hookCommands.find((c) => c.includes('plot-gates.sh'));
+  assert.equal(hookCommands.some((c: string|string[]) => c.includes('plot-state-gate.sh')), false, 'the state gate has no entry of its own');
+  assert.equal(hookCommands.some((c: string|string[]) => c.includes('plot-phase-gate.sh')), false, 'the phase gate has no entry of its own');
+  const wired = hookCommands.find((c: string|string[]) => c.includes('plot-gates.sh'));
   assert.ok(wired, 'plot-gates.sh must be a PreToolUse hook');
   const rel = wired.replaceAll('"', '').replace('${CLAUDE_PLUGIN_ROOT}/', '');
   assert.ok(existsSync(path.join(repoRoot, rel)), `${rel} must exist`);

@@ -55,7 +55,7 @@ const AGENT_COUNTS = [1, 4, 8];
  * non-zero exit or an unparseable result reads as an absent reading, never
  * a zero — the carried-over rule this measurement does not relax.
  */
-const timedCpu = async (cmd, args, cwd) => {
+const timedCpu = async (cmd: string|string[], args: string|string[], cwd: string|string[]) => {
   try {
     const { stderr } = await run('/usr/bin/time', ['-p', cmd, ...args], { cwd, timeout: 30_000 });
     const text = stderr ?? '';
@@ -69,7 +69,7 @@ const timedCpu = async (cmd, args, cwd) => {
   }
 };
 
-const median = (values) => {
+const median = (values: any[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
@@ -98,7 +98,7 @@ const inProcessCall = () => {
   return 28_800;
 };
 
-const timeInProcessBatch = (concurrency) => {
+const timeInProcessBatch = (concurrency: number) => {
   const start = process.hrtime.bigint();
   const startCpu = process.cpuUsage();
   for (let i = 0; i < concurrency; i += 1) inProcessCall();
@@ -107,7 +107,7 @@ const timeInProcessBatch = (concurrency) => {
   return { wallMs, cpuMs: (cpu.user + cpu.system) / 1000 };
 };
 
-const fmt = (n, digits = 1) => (Number.isFinite(n) ? n.toFixed(digits) : 'n/a');
+const fmt = (n: unknown, digits = 1) => (Number.isFinite(n) ? n.toFixed(digits) : 'n/a');
 
 console.log(`machine: ${cpus().length} cpu(s), load average ${loadavg().map((l) => l.toFixed(2)).join(' ')}`);
 console.log(`runs per cell: ${runs}\n`);

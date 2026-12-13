@@ -21,9 +21,9 @@ const repoRoot = path.join(here, '..', '..');
 const FILES = ['skills/plot-reslice/SKILL.md', 'skills/plot-pulse/SKILL.md'];
 
 /** Lines outside fenced blocks, with 1-based line numbers. */
-const proseLines = (text) => {
+const proseLines = (text: string) => {
   let fenced = false;
-  return text.split('\n').flatMap((line, i) => {
+  return text.split('\n').flatMap((line: string, i: number) => {
     if (/^\s*```/.test(line)) {
       fenced = !fenced;
       return [];
@@ -33,7 +33,7 @@ const proseLines = (text) => {
 };
 
 /** The `rel:line: text` of every prose line that says wave outside a code span and carries no cohort marker. */
-const offenders = (rel, text) =>
+const offenders = (rel: string, text: string) =>
   proseLines(text)
     .filter(({ text: l }) => !l.includes('<!-- cohort -->'))
     .filter(({ text: l }) => /wave/i.test(l.replace(/`[^`]*`/g, '')))
@@ -60,7 +60,7 @@ test('the scan finds wave in prose, frontmatter and plurals, and skips spans, fe
     '> a quoted wave-name is prose',
   ].join('\n');
   assert.deepEqual(
-    offenders('x', sample).map((o) => o.split(':')[1]),
+    offenders('x', sample).map((o: string) => o.split(':')[1]),
     ['2', '4', '10'],
   );
 });

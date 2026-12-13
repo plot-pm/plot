@@ -35,11 +35,11 @@ import { restPullsAsPrList } from './rest-pulls-shim.ts';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const reap = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-reap.sh');
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
-const ctx = [];
+const ctx: string[] = [];
 after(() => { for (const t of ctx) fs.rmSync(t, { recursive: true, force: true }); });
 
 function makeRepo() {
@@ -76,7 +76,7 @@ let squashedCount = 0;
  * parent with the same content and message gets the same SHA when both commits
  * land in one second.
  */
-const squashedBranch = (repo, branch) => {
+const squashedBranch = (repo: string, branch: string) => {
   squashedCount += 1;
   git(repo, 'checkout', '-q', '-b', branch);
   fs.writeFileSync(path.join(repo, `${branch.replace(/\//g, '-')}.txt`), `${branch}\n${squashedCount}\n`);
@@ -86,14 +86,14 @@ const squashedBranch = (repo, branch) => {
 };
 
 /** A branch carrying nothing but an empty `plot: claim` marker. */
-function claimBranch(repo, branch) {
+function claimBranch(repo: string, branch: string) {
   git(repo, 'checkout', '-q', '-b', branch);
   git(repo, 'commit', '-q', '--allow-empty', '-m', `plot: claim ${branch}`);
   git(repo, 'checkout', '-q', 'main');
 }
 
 /** A plan naming a branch, with or without the deferred annotation. */
-function plan(repo, slug, branch, { deferred = false } = {}) {
+function plan(repo: string, slug: string, branch: string, { deferred = false } = {}) {
   const annotation = deferred ? ' <!-- deferred: superseded -->' : '';
   fs.writeFileSync(
     path.join(repo, 'docs', 'plans', 'active', `${slug}.md`),
@@ -101,7 +101,7 @@ function plan(repo, slug, branch, { deferred = false } = {}) {
   );
 }
 
-function stubGh(tmp, prs) {
+function stubGh(tmp: string, prs: { [x: number]: { mergedAt: string; number: any; }[]; "feature/squash-landed"?: { mergedAt: string; number: number; }[]; "feature/ahead-of-main-forever"?: { mergedAt: string; number: number; }[]; "feature/closed-but-merged"?: { mergedAt: string; number: number; state: string; }[]; "feature/genuinely-unlanded"?: { mergedAt: null; number: number; open: boolean; }[]; "feature/somebody-is-reading-it"?: { mergedAt: string; number: number; }[]; main?: { mergedAt: string; number: number; }[]; "feature/commits-after-the-merge"?: { mergedAt: string; number: number; headRefOid: string; }[]; feature?: { mergedAt: string; number: number; }[]; "feature/x"?: { mergedAt: string; number: number; }[]|{ mergedAt: string; number: number; }[]; "feature/reaped-twice"?: { mergedAt: string; number: number; }[]; "feature/pin-aged-out"?: { mergedAt: string; number: number; }[]; "feature/unrelated"?: { mergedAt: string; number: number; }[]; "feature/pin-still-young"?: { mergedAt: string; number: number; }[]; "feature/unrelated2"?: { mergedAt: string; number: number; }[]; "feature/never-diverged"?: { mergedAt: null; number: number; open: boolean; }[]; "feature/refusal-still-holds"?: { mergedAt: string; number: number; }[]; }) {
   const bin = path.join(tmp, 'bin');
   fs.mkdirSync(bin, { recursive: true });
   const gh = path.join(bin, 'gh');
@@ -121,7 +121,7 @@ process.stdout.write(JSON.stringify(all));
 }
 
 /** A `gh` that is on PATH and always fails — an unreachable host. */
-function brokenGh(tmp) {
+function brokenGh(tmp: string) {
   const bin = path.join(tmp, 'bin');
   fs.mkdirSync(bin, { recursive: true });
   const gh = path.join(bin, 'gh');
@@ -135,7 +135,7 @@ function brokenGh(tmp) {
  * passes `--yes` runs a `--dry-run` pass first, with the same `bin` on PATH, to
  * produce that record — a bare `--yes` with no record acts on nothing.
  */
-function run(repo, bin, ...args) {
+function run(repo: string, bin: string, ...args: string[]) {
   const opts = {
     encoding: 'utf8',
     cwd: repo,
@@ -146,12 +146,12 @@ function run(repo, bin, ...args) {
 }
 
 /** The line of the report naming a branch, or ''. */
-function lineFor(out, branch) {
-  return out.split('\n').find((l) => l.includes(` ${branch} `) || l.includes(` ${branch}`)) ?? '';
+function lineFor(out: string, branch: string) {
+  return out.split('\n').find((l: string|string[]) => l.includes(` ${branch} `) || l.includes(` ${branch}`)) ?? '';
 }
 
 /** Whether the local ref still exists. */
-function hasBranch(repo, branch) {
+function hasBranch(repo: string, branch: string) {
   try {
     git(repo, 'show-ref', '-q', '--verify', `refs/heads/${branch}`);
     return true;
@@ -161,7 +161,7 @@ function hasBranch(repo, branch) {
 }
 
 /** The sha a pinned ref for `branch` resolves to, or null when none exists. */
-function pinnedSha(repo, branch) {
+function pinnedSha(repo: string, branch: string) {
   try {
     const refs = git(repo, 'for-each-ref', `refs/plot/reaped/${branch}/`, '--format=%(objectname) %(refname)')
       .trim()
@@ -175,7 +175,7 @@ function pinnedSha(repo, branch) {
 }
 
 /** Every pinned ref for `branch`, across every sha it has been reaped at. */
-function pinnedRefs(repo, branch) {
+function pinnedRefs(repo: string, branch: string) {
   try {
     return git(repo, 'for-each-ref', `refs/plot/reaped/${branch}/`, '--format=%(refname)')
       .trim()
@@ -187,13 +187,13 @@ function pinnedRefs(repo, branch) {
 }
 
 /** Drops every reflog entry and runs a real gc, the survival bar a pin must clear. */
-function gcHard(repo) {
+function gcHard(repo: string) {
   git(repo, 'reflog', 'expire', '--expire=now', '--all');
   git(repo, 'gc', '--prune=now', '-q');
 }
 
 /** Reads the TSV row's `at` timestamp for a ref, backdating it by `ageMs`. */
-function backdatePin(repo, ref, ageMs) {
+function backdatePin(repo: string, ref: string, ageMs: number) {
   const common = git(repo, 'rev-parse', '--git-common-dir').trim();
   const tsvPath = path.join(path.isAbsolute(common) ? common : path.join(repo, common), '.plot', 'state', 'reaped.tsv');
   const rows = fs.readFileSync(tsvPath, 'utf8').split('\n').filter(Boolean);
@@ -532,11 +532,11 @@ test('a claim-only branch is kept by the branch kind and decided by the claim ki
   const branchSection = dry.slice(dry.indexOf('-- local branches --'), dry.indexOf('-- orphaned claim refs --'));
   const claimSection = dry.slice(dry.indexOf('-- orphaned claim refs --'));
 
-  const branchRows = branchSection.split('\n').filter((l) => l.includes(` ${branch} `) || l.includes(` ${branch}`));
+  const branchRows = branchSection.split('\n').filter((l: string|string[]) => l.includes(` ${branch} `) || l.includes(` ${branch}`));
   assert.equal(branchRows.length, 1, `exactly one branch-kind row for ${branch}:\n${branchSection}`);
   assert.match(branchRows[0], /^keep.*an empty claim; the claim kind decides/, branchRows[0]);
 
-  const claimRows = claimSection.split('\n').filter((l) => l.includes(` ${branch} `) || l.includes(` ${branch}`));
+  const claimRows = claimSection.split('\n').filter((l: string|string[]) => l.includes(` ${branch} `) || l.includes(` ${branch}`));
   assert.equal(claimRows.length, 1, `exactly one claim-kind row for ${branch}:\n${claimSection}`);
 });
 
@@ -555,11 +555,11 @@ test('a contained branch with no commits of its own is kept by both kinds', () =
   const branchSection = dry.slice(dry.indexOf('-- local branches --'), dry.indexOf('-- orphaned claim refs --'));
   const claimSection = dry.slice(dry.indexOf('-- orphaned claim refs --'));
 
-  const branchRows = branchSection.split('\n').filter((l) => l.includes(` ${branch} `) || l.includes(` ${branch}`));
+  const branchRows = branchSection.split('\n').filter((l: string|string[]) => l.includes(` ${branch} `) || l.includes(` ${branch}`));
   assert.equal(branchRows.length, 1, `exactly one branch-kind keep row for ${branch}:\n${branchSection}`);
   assert.match(branchRows[0], /^keep/, branchRows[0]);
 
-  const claimRows = claimSection.split('\n').filter((l) => l.includes(` ${branch} `) || l.includes(` ${branch}`));
+  const claimRows = claimSection.split('\n').filter((l: string|string[]) => l.includes(` ${branch} `) || l.includes(` ${branch}`));
   assert.equal(claimRows.length, 0, `no claim-kind row for ${branch}:\n${claimSection}`);
 
   run(repo, bin, '--yes');
@@ -567,7 +567,7 @@ test('a contained branch with no commits of its own is kept by both kinds', () =
 });
 
 /** A plan file in `docs/plans/` linked from no index, or only from `delivered/`. */
-function plainPlan(repo, slug, branch, { phase = 'Released', annotation = 'deferred: moved to a-row-is-a-tuple', index = null } = {}) {
+function plainPlan(repo: string, slug: string, branch: string, { phase = 'Released', annotation = 'deferred: moved to a-row-is-a-tuple', index = null } = {}) {
   const file = path.join(repo, 'docs', 'plans', `${slug}.md`);
   fs.writeFileSync(
     file,
@@ -762,7 +762,7 @@ test('the five worktree refusals still refuse, with the new kinds present', () =
 // real file (a filter after `head`), and the blocked marker.
 
 /** A dispatch desk on a squash-merged branch, recognised by its legacy name. */
-function mergedDesk(repo, tmp, branch, number) {
+function mergedDesk(repo: string, tmp: string, branch: string, number: number) {
   squashedBranch(repo, branch);
   const wt = path.join(path.dirname(repo), 'plot-wt-' + branch.replace(/\//g, '-'));
   git(repo, 'worktree', 'add', '-q', wt, branch);

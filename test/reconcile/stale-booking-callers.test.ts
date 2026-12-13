@@ -17,16 +17,16 @@ import { assertCleared, deadPid, plantLeftover, runBoth, withOwnPins } from './l
 const here = path.dirname(fileURLToPath(import.meta.url));
 const board = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'board');
 
-const git = (cwd, ...args) =>
+const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8', cwd, stdio: 'pipe' });
 
-const temps = [];
+const temps: string[] = [];
 after(() => {
   for (const t of temps) fs.rmSync(t, { recursive: true, force: true, maxRetries: 3 });
 });
 
 /** A bare origin and a clone on `main`, with `files` committed and pushed. */
-const makeRepo = (label, files) => {
+const makeRepo = (label: string, files: { [s: string]: unknown; }|ArrayLike<unknown>) => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `plot-stale-booking-${label}-`)));
   temps.push(root);
   const origin = path.join(root, 'origin.git');

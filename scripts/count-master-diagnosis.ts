@@ -27,7 +27,7 @@
  * patterns apply whether the window ran on `shell` or on `js`, because the
  * comparison is only honest if both sides were asked the same question.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, type PathLike } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -61,17 +61,17 @@ export const DIAGNOSIS_PATTERNS = [
  * @param home - the transcript home, standing in for `~`.
  * @returns the directory the runtime writes that checkout's sessions to.
  */
-export const transcriptDirFor = (checkout, home) =>
+export const transcriptDirFor = (checkout: string, home: string) =>
   join(home, '.claude', 'projects', resolve(checkout).replace(/[/.]/g, '-'));
 
 /** Whether a Bash tool call's command word is one of `ps`, `pgrep` or `lsof`. */
-const isProcessCommandWord = (command) => {
+const isProcessCommandWord = (command: string) => {
   const word = command.trim().split(/\s+/)[0] ?? '';
   return /^(ps|pgrep|lsof)$/.test(word);
 };
 
 /** Whether one Bash call's command text counts, by the fixed pattern list. */
-const matchesDiagnosis = (command) => {
+const matchesDiagnosis = (command: string) => {
   if (typeof command !== 'string' || command === '') return false;
   if (isProcessCommandWord(command)) return true;
   return DIAGNOSIS_PATTERNS.some((p) => p.test(command));
@@ -87,7 +87,7 @@ const matchesDiagnosis = (command) => {
  * @param text - the transcript file's raw contents.
  * @returns `null` when the file carries no usable line at all.
  */
-const parseSession = (text) => {
+const parseSession = (text: string) => {
   let entrypoint = null;
   const toolUses = []; // { id, command }
   const resultChars = new Map(); // tool_use_id -> character count
@@ -127,7 +127,7 @@ const parseSession = (text) => {
  * @returns `{calls, chars}` for a `cli` session; `null` for anything else
  *   (parse failure, or an excluded `sdk-cli`/unlabelled session).
  */
-export const countSession = (text) => {
+export const countSession = (text: string) => {
   const session = parseSession(text);
   if (session === null) return null;
   if (session.entrypoint !== 'cli') return null;
@@ -157,7 +157,7 @@ export const countSession = (text) => {
  * @returns the report; `measured: false` when the directory holds no master
  *   session in range — an EMPTY WINDOW IS UNMEASURED, never zero.
  */
-export const countWindow = (transcriptDir, since, until, slices) => {
+export const countWindow = (transcriptDir: PathLike, since: number|Date, until: number|Date, slices: number) => {
   let files;
   try {
     files = readdirSync(transcriptDir, { withFileTypes: true });
@@ -196,7 +196,7 @@ export const countWindow = (transcriptDir, since, until, slices) => {
   return { measured: true, calls, chars, tokenEstimate: Math.round(chars / 4), sessions, slices };
 };
 
-const formatReport = (label, report) => {
+const formatReport = (label: string, report: { measured: any; calls: any; chars: any; tokenEstimate: any; sessions: any; slices: any; }) => {
   if (!report.measured) return `${label}: unmeasured (no master session found in this window)`;
   const perSlice = report.slices > 0 ? ` (${(report.calls / report.slices).toFixed(1)} calls/slice)` : '';
   return [

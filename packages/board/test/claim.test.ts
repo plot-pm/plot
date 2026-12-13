@@ -29,7 +29,7 @@ const APPROVED = `# Ship the widget
  * The output format is the script's documented contract:
  *   `dispatched <branch> → <worktree>` then the `summary:` footer.
  */
-function winningStub(stub, marker) {
+function winningStub(stub: { dir: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; cleanup?: () => void; }, marker: string) {
   fs.writeFileSync(
     path.join(stub.dir, 'plot-dispatch.sh'),
     `#!/usr/bin/env bash
@@ -42,7 +42,7 @@ echo "summary: dispatched=1 reused=0 skipped=0 started=0 brief=missing worker=su
 }
 
 describe('POST /api/claim: wraps the ref-push claim and returns the resulting state', () => {
-  let tmp, server, stub, marker;
+  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; }, marker: fs.PathOrFileDescriptor;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -114,7 +114,7 @@ describe('POST /api/claim: wraps the ref-push claim and returns the resulting st
 });
 
 describe('POST /api/claim: losing the race is a normal answer, not an error', () => {
-  let tmp, server, stub;
+  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });

@@ -16,7 +16,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-reconcile-scan.sh');
 
-const age = (p, hours) => {
+const age = (p: fs.PathLike, hours: number) => {
   const t = Date.now() / 1000 - hours * 3600;
   fs.utimesSync(p, t, t);
 };
@@ -29,7 +29,7 @@ const fixture = () => {
   fs.mkdirSync(repo);
   fs.mkdirSync(T);
   fs.mkdirSync(budget);
-  const git = (...args) => execFileSync('git', args, { cwd: repo, stdio: 'pipe' });
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, stdio: 'pipe' });
   git('init', '-q', '-b', 'main');
   git('config', 'user.email', 't@t');
   git('config', 'user.name', 't');
@@ -42,7 +42,7 @@ const fixture = () => {
   return { box, T, budget, run };
 };
 
-const section25 = (report) => {
+const section25 = (report: string|string[]) => {
   const start = report.indexOf('== 25.');
   const end = report.indexOf('\n== ', start + 1);
   return report.slice(start, end === -1 ? undefined : end);

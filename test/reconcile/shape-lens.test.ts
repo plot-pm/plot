@@ -4,7 +4,7 @@
 // the section that must carry the text, and a sentence in the wrong place fails.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, type PathOrFileDescriptor } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -13,17 +13,17 @@ const repoRoot = path.join(here, '..', '..');
 const skillMd = path.join(repoRoot, 'skills', 'challenge-the-plan', 'SKILL.md');
 const shapesMd = path.join(repoRoot, 'skills', 'feature-shapes', 'SKILL.md');
 
-const read = (p) => readFileSync(p, 'utf8');
+const read = (p: PathOrFileDescriptor) => readFileSync(p, 'utf8');
 const skill = () => read(skillMd);
 
 // The text of a section, from its heading to the next heading of the same or a higher level.
-const section = (text, title) => {
+const section = (text: string, title: string) => {
   const lines = text.split('\n');
-  const start = lines.findIndex((l) => /^#{2,6} /.test(l) && l.replace(/^#+ /, '').trim().startsWith(title));
+  const start = lines.findIndex((l: string) => /^#{2,6} /.test(l) && l.replace(/^#+ /, '').trim().startsWith(title));
   if (start < 0) return '';
   const level = lines[start].match(/^#+/)[0].length;
   const rest = lines.slice(start + 1);
-  const end = rest.findIndex((l) => {
+  const end = rest.findIndex((l: string) => {
     const m = l.match(/^(#+) /);
     return m && m[1].length <= level;
   });
@@ -31,8 +31,8 @@ const section = (text, title) => {
 };
 
 // Line index of the first heading that starts with the title.
-const headingAt = (text, title) =>
-  text.split('\n').findIndex((l) => /^#{2,6} /.test(l) && l.replace(/^#+ /, '').trim().startsWith(title));
+const headingAt = (text: string, title: string) =>
+  text.split('\n').findIndex((l: string) => /^#{2,6} /.test(l) && l.replace(/^#+ /, '').trim().startsWith(title));
 
 const shapePanel = () => section(skill(), 'The shape panel');
 
@@ -69,8 +69,8 @@ test('the commitment names Position and Shape: V|A|H|I|O, and the seven checks',
 
 test('the slicing checks read the juror letter, cite Slicing by Shape and reject', () => {
   const text = shapePanel();
-  const six = text.split('\n').find((l) => l.startsWith('6. ')) ?? '';
-  const seven = text.split('\n').find((l) => l.startsWith('7. ')) ?? '';
+  const six = text.split('\n').find((l: string) => l.startsWith('6. ')) ?? '';
+  const seven = text.split('\n').find((l: string) => l.startsWith('7. ')) ?? '';
   assert.match(six, /Groundwork first/);
   assert.match(six, /`Shape: V`/);
   assert.match(six, /groundwork slice/);

@@ -19,13 +19,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-bundle-resolution.sh');
 
-const run = (root) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
+const run = (root: string) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
 
 /**
  * A throwaway tree holding one shell file at a chosen path under `skills/`,
  * where shipped shell lives — a file the gate does not walk proves nothing.
  */
-const treeWith = (body, rel = 'skills/plot/scripts/demo.sh') => {
+const treeWith = (body: string|NodeJS.ArrayBufferView<ArrayBufferLike>, rel = 'skills/plot/scripts/demo.sh') => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-bundle-gate-'));
   const full = path.join(dir, rel);
   mkdirSync(path.dirname(full), { recursive: true });

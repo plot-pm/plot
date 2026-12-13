@@ -13,7 +13,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, rmSync, readdirSync, writeFileSync, mkdirSync, copyFileSync, existsSync, realpathSync } from 'node:fs';
+import { mkdtempSync, rmSync, readdirSync, writeFileSync, mkdirSync, copyFileSync, existsSync, realpathSync, type PathLike } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -24,7 +24,7 @@ const wrapper = path.join(repoRoot, 'scripts', 'owned-run.sh');
 // A private TMPDIR per case, so one case's root can never be counted by another.
 // Removed by the exact name mkdtempSync returned — never a glob over the shared
 // temp directory.
-const privateTmp = (t) => {
+const privateTmp = (t: test.TestContext) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-ownedrun-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
@@ -33,7 +33,7 @@ const privateTmp = (t) => {
 // THE GRACE PERIOD IS 0 UNLESS A CASE ASKS FOR IT, so a case that leaks on
 // purpose fails at once rather than after the 10 s default. The grace cases
 // below set their own value, or delete it to read the default.
-const runWrapped = (tmp, args, extraEnv = {}) =>
+const runWrapped = (tmp: string, args: string[], extraEnv = {}) =>
   spawnSync('bash', [wrapper, ...args], {
     encoding: 'utf8',
     cwd: repoRoot,
@@ -288,7 +288,7 @@ test('a run killed at its bound reports the bound, not a leak', (t) => {
 // root and the run ends before the case is testing anything. The fixture command
 // announces itself by creating a marker, which is the only observation that says
 // the wrapper reached `"$@"`.
-const signalRun = (tmp, signal) =>
+const signalRun = (tmp: PathLike, signal: string|number|undefined) =>
   new Promise((resolve) => {
     const child = spawn(
       'bash',
@@ -420,7 +420,7 @@ test('the registry check still fails on a manifest under the original os.tmpdir(
   // root the wrapper under test would have made. macOS spells one directory
   // two ways, `/private/var/...` and its `/var/...` symlink, and the check
   // prints both, so the `/private` prefix is dropped before masking.
-  const unalias = (s) => s.split('/private/var/').join('/var/');
+  const unalias = (s: string) => s.split('/private/var/').join('/var/');
   const root = unalias(realpathSync(tmpdir()));
   const own = unalias(out).split(root).join('<CALLER_TMP>');
   assert.doesNotMatch(own, /plot-run\./, 'the check must not have run inside the private root');

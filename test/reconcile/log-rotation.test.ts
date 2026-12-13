@@ -24,14 +24,14 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync, rmSync, type PathLike } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -57,7 +57,7 @@ function sandbox() {
  * and what is asserted here is the WRITER. The daemon's own wiring is asserted
  * by the unit test beside it.
  */
-function driver(script) {
+function driver(script: string) {
   const res = spawnSync(
     'node',
     ['--experimental-strip-types', '--no-warnings', '--input-type=module', '-e', script],
@@ -67,7 +67,7 @@ function driver(script) {
 }
 
 /** How many bytes a file holds; a missing file holds none. */
-function size(file) {
+function size(file: PathLike) {
   return existsSync(file) ? statSync(file).size : 0;
 }
 

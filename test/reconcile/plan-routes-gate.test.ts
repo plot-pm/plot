@@ -13,9 +13,9 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const gate = path.join(here, '..', '..', 'scripts', 'check-plan-routes.sh');
 
-const run = (dir) => spawnSync('bash', [gate, dir], { encoding: 'utf8' });
+const run = (dir: string) => spawnSync('bash', [gate, dir], { encoding: 'utf8' });
 
-const fixture = (files) => {
+const fixture = (files: { [s: string]: unknown; }|ArrayLike<unknown>) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-plan-routes-'));
   for (const [rel, text] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });

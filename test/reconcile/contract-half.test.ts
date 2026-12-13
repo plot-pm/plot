@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { WithImplicitCoercion } from 'node:buffer';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(here, '..', '..');
@@ -23,9 +24,9 @@ const LIST = path.join(ROOT, 'scripts', 'contract-halves.txt');
 const CI = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
 const MAX_RATIO = 1.25;
 
-const half = (n, args = [], cwd = ROOT) => spawnSync('bash', [SCRIPT, String(n), ...args], { cwd, encoding: 'utf8' });
+const half = (n: number, args = [], cwd = ROOT) => spawnSync('bash', [SCRIPT, String(n), ...args], { cwd, encoding: 'utf8' });
 
-const lines = (text) => text.split('\n').filter((l) => l !== '');
+const lines = (text: string) => text.split('\n').filter((l: string) => l !== '');
 
 const allFiles = () =>
   fs
@@ -37,14 +38,14 @@ const allFiles = () =>
 /** The committed list as `{ half, seconds, name }` rows. */
 const listed = () =>
   lines(fs.readFileSync(LIST, 'utf8'))
-    .filter((l) => !l.startsWith('#'))
-    .map((l) => {
+    .filter((l: string) => !l.startsWith('#'))
+    .map((l: { split: (arg0: string) => [any,any,any]; }) => {
       const [h, seconds, name] = l.split(' ');
       return { half: Number(h), seconds: Number(seconds), name };
     });
 
 /** POSIX `cksum`'s CRC of a string, so the expected half does not come from the script under test. */
-const posixCksum = (text) => {
+const posixCksum = (text: WithImplicitCoercion<string>) => {
   const bytes = [...Buffer.from(text, 'utf8')];
   for (let n = bytes.length; n > 0; n = Math.floor(n / 256)) bytes.push(n % 256);
   let crc = 0;
@@ -62,13 +63,13 @@ test('every test/reconcile file falls in exactly one half', () => {
   assert.equal(half(1).status, 0);
   assert.equal(half(2).status, 0);
   assert.deepEqual([...one, ...two].sort(), allFiles(), 'the union of the halves is the whole suite');
-  assert.deepEqual(one.filter((f) => two.includes(f)), [], 'no file is in both halves');
+  assert.deepEqual(one.filter((f: any) => two.includes(f)), [], 'no file is in both halves');
   assert.ok(one.length > 0 && two.length > 0, 'neither half is empty');
 });
 
 test('the committed list names each file once, in half 1 or 2, and only files that exist', () => {
   const rows = listed();
-  const names = rows.map((r) => r.name);
+  const names = rows.map((r: { name: any; }) => r.name);
   assert.equal(new Set(names).size, names.length, 'a file is listed once');
   for (const r of rows) {
     assert.ok(r.half === 1 || r.half === 2, `${r.name}: half ${r.half}`);
@@ -78,7 +79,7 @@ test('the committed list names each file once, in half 1 or 2, and only files th
 });
 
 test('the listed files split within the stated ratio by their measured time', () => {
-  const sums = [1, 2].map((h) => listed().filter((r) => r.half === h).reduce((s, r) => s + r.seconds, 0));
+  const sums = [1, 2].map((h) => listed().filter((r: { half: number; }) => r.half === h).reduce((s: any, r: { seconds: any; }) => s + r.seconds, 0));
   const [shorter, longer] = [...sums].sort((a, b) => a - b);
   assert.ok(shorter > 0, `both halves carry measured time: ${sums}`);
   assert.ok(longer / shorter <= MAX_RATIO, `the longer half is ${(longer / shorter).toFixed(3)} times the shorter, at most ${MAX_RATIO}: ${sums}`);
@@ -104,7 +105,7 @@ test('a selected subset splits into the two halves with nothing lost', () => {
   const one = lines(half(1, subset).stdout);
   const two = lines(half(2, subset).stdout);
   assert.deepEqual([...one, ...two].sort(), [...subset].sort());
-  assert.deepEqual(one.filter((f) => two.includes(f)), []);
+  assert.deepEqual(one.filter((f: any) => two.includes(f)), []);
   const wholeOne = lines(half(1).stdout);
   for (const f of one) assert.ok(wholeOne.includes(f), `${f} keeps its half inside a subset`);
 });
@@ -131,7 +132,7 @@ test('a directory with no test/reconcile files exits non-zero rather than answer
 // ── the two CI jobs ─────────────────────────────────────────────────────────
 
 /** The text of one top-level job, from its `  <name>:` line to the next job. */
-const jobBlock = (name) => {
+const jobBlock = (name: string) => {
   const all = CI.split('\n');
   const start = all.findIndex((l) => l === `  ${name}:`);
   assert.notEqual(start, -1, `${name}: must be a top-level job`);
@@ -140,7 +141,7 @@ const jobBlock = (name) => {
 };
 
 /** The `Helper contract tests` step of a job. */
-const testStep = (job) => {
+const testStep = (job: string) => {
   const block = jobBlock(job);
   const step = block.split(/\n(?= {6}- )/).find((s) => /name: Helper contract tests\n/.test(s));
   assert.ok(step, `${job}: no Helper contract tests step`);
@@ -148,14 +149,14 @@ const testStep = (job) => {
 };
 
 /** The `run: |` script of a step. */
-const runScript = (step) => {
+const runScript = (step: string) => {
   const all = step.split('\n');
-  const at = all.findIndex((l) => /^ {8}run: \|$/.test(l));
+  const at = all.findIndex((l: string) => /^ {8}run: \|$/.test(l));
   assert.notEqual(at, -1, 'the step must carry a run: | block');
   return all
     .slice(at + 1)
-    .filter((l) => l === '' || l.startsWith('          '))
-    .map((l) => l.slice(10))
+    .filter((l: string) => l === '' || l.startsWith('          '))
+    .map((l: string|any[]) => l.slice(10))
     .join('\n');
 };
 
@@ -186,7 +187,7 @@ for (const h of [1, 2]) {
   });
 
   /** Runs the step's script in a scratch tree whose runners only record their arguments. */
-  const stepRun = (selected, { failHalf = false } = {}) => {
+  const stepRun = (selected: string, { failHalf = false } = {}) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-contract-step-'));
     try {
       fs.mkdirSync(path.join(dir, 'scripts'));
@@ -214,7 +215,7 @@ for (const h of [1, 2]) {
   test(`${job}'s step runs the whole half when nothing is selected`, () => {
     const { status, ran } = stepRun('');
     assert.equal(status, 0);
-    const files = ran.filter((a) => a.endsWith('.test.mjs') || a.endsWith('.test.ts'));
+    const files = ran.filter((a: string) => a.endsWith('.test.mjs') || a.endsWith('.test.ts'));
     assert.deepEqual(files, lines(half(h).stdout));
   });
 
@@ -230,7 +231,7 @@ for (const h of [1, 2]) {
     const other = lines(half(h === 1 ? 2 : 1).stdout).slice(0, 2);
     const { status, ran } = stepRun([...other, ...mine].join(' '));
     assert.equal(status, 0);
-    assert.deepEqual(ran.filter((a) => a.endsWith('.test.mjs')), mine);
+    assert.deepEqual(ran.filter((a: string) => a.endsWith('.test.mjs')), mine);
   });
 
   test(`${job}'s step fails, and starts nothing, when contract-half.sh exits non-zero`, () => {
@@ -241,7 +242,7 @@ for (const h of [1, 2]) {
 }
 
 test('both halves run under the same condition, and no job keeps the unsplit name', () => {
-  const ifOf = (job) => /^ {4}if: (.*)$/m.exec(jobBlock(job).split('\n    steps:')[0])?.[1];
+  const ifOf = (job: string) => /^ {4}if: (.*)$/m.exec(jobBlock(job).split('\n    steps:')[0])?.[1];
   assert.equal(ifOf('helper-contracts-1'), ifOf('helper-contracts-2'));
   assert.doesNotMatch(CI, /^ {2}helper-contracts:$/m);
 });

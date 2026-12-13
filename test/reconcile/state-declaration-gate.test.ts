@@ -14,17 +14,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, type PathLike } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const rmTree = (dir) => rmSync(dir, { recursive: true, force: true });
+const rmTree = (dir: PathLike) => rmSync(dir, { recursive: true, force: true });
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-state-declarations.sh');
 
-const run = (root) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
+const run = (root: string) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
 
 /**
  * A throwaway tree holding one domain entity file, and any transitions rules named.
@@ -37,7 +37,7 @@ const run = (root) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
  * @param rules - transitions rules to create, by entity name.
  * @returns the fixture root.
  */
-function treeWith(body, rules = []) {
+function treeWith(body: string|NodeJS.ArrayBufferView<ArrayBufferLike>, rules = []) {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-state-decl-'));
   const src = path.join(dir, 'packages', 'domain', 'src');
   mkdirSync(path.join(src, 'entities'), { recursive: true });

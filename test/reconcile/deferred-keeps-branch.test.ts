@@ -12,13 +12,13 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-reconcile-scan.sh');
 
-let tmp, repo, report;
+let tmp: fs.PathLike, repo: string, report: string;
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const plan = (title, phase, lines) => `# ${title}\n\n## Status\n\n- **Phase:** ${phase}\n- **Type:** feature\n\n## Branches\n\n${lines.join('\n')}\n`;
+const plan = (title: string, phase: string, lines: any[]) => `# ${title}\n\n## Status\n\n- **Phase:** ${phase}\n- **Type:** feature\n\n## Branches\n\n${lines.join('\n')}\n`;
 
-const pushBranch = (b, withWork) => {
+const pushBranch = (b: string, withWork: boolean) => {
   git(repo, 'checkout', '-q', '-b', b);
   git(repo, 'commit', '-q', '--allow-empty', '-m', `plot: claim ${b}`);
   if (withWork) {
@@ -82,7 +82,7 @@ test('a branch a delivered plan defers is listed as kept, with plan and date', (
 
 test('a kept branch prints no orphan line and no delete command', () => {
   const lines = section3().split('\n');
-  assert.ok(!lines.some((l) => /feature\/kept-work/.test(l) && /orphan \(needs judgment\)/.test(l)));
+  assert.ok(!lines.some((l: string) => /feature\/kept-work/.test(l) && /orphan \(needs judgment\)/.test(l)));
   assert.doesNotMatch(section3(), /git push origin --delete feature\/kept-work/);
 });
 

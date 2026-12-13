@@ -43,17 +43,17 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const release = path.join(scripts, 'plot-release-refs.sh');
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
-const ctx = [];
+const ctx: string[] = [];
 after(() => { for (const t of ctx) fs.rmSync(t, { recursive: true, force: true }); });
 
 // A repo with a real `origin` — a bare clone, so `git push origin --delete` is
 // exercised for real rather than stubbed. The refs this test asserts about are
 // actual refs in an actual remote.
-function makeRepo(planBody) {
+function makeRepo(planBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-refs-'));
   ctx.push(tmp);
   const origin = path.join(tmp, 'origin.git');
@@ -73,13 +73,13 @@ function makeRepo(planBody) {
 }
 
 /** A branch that exists on the remote — the thing this script may delete. */
-function pushBranch(repo, branch) {
+function pushBranch(repo: string, branch: string) {
   git(repo, 'branch', branch);
   git(repo, 'push', '-q', 'origin', branch);
 }
 
 /** Does the REMOTE still carry this ref? The only end state that matters. */
-function remoteHas(repo, branch) {
+function remoteHas(repo: string, branch: string) {
   const out = git(repo, 'ls-remote', '--heads', 'origin', branch);
   return out.trim().length > 0;
 }
@@ -100,7 +100,7 @@ function remoteHas(repo, branch) {
 // onto `head` in the payload it emits; a stub naming the field `head` directly
 // would pass under a hand assertion but fail the instant `plot-host.sh`'s own
 // `.headRefName` read it, exactly as it did here.
-function stubGh(tmp, prs) {
+function stubGh(tmp: string, prs: { "feature/has-merged"?: { number: any; state: string; mergedAt: string; }[]; "feature/never-merged"?: { number: any; state: string; mergedAt: null; }[]; "feature/open-unknown"?: { number: any; state: string; mergedAt: string; }[]; "feature/given-up"?: { number: any; state: string; mergedAt: string; }[]; "feature/release-train"?: ({ number: any; state: string; mergedAt: string; }|{ number: any; state: string; mergedAt: null; })[]; "feature/somebody-is-on-it"?: { number: any; state: string; mergedAt: string; }[]; main?: { number: any; state: string; mergedAt: string; }[]; "changeset-release/main"?: { number: any; state: string; mergedAt: string; }[]; "feature/twice"?: { number: any; state: string; mergedAt: string; }[]; }) {
   const bin = path.join(tmp, 'bin');
   fs.mkdirSync(bin, { recursive: true });
   const gh = path.join(bin, 'gh');
@@ -123,7 +123,7 @@ process.stdout.write(JSON.stringify(all));
   return bin;
 }
 
-function run(repo, bin, ...args) {
+function run(repo: string, bin: string, ...args: string[]) {
   return execFileSync('bash', [release, ...args], {
     encoding: 'utf8',
     cwd: repo,
@@ -131,12 +131,12 @@ function run(repo, bin, ...args) {
   });
 }
 
-const merged = (n) => ({ number: n, state: 'closed', mergedAt: '2026-08-27T10:00:00Z' });
-const open = (n) => ({ number: n, state: 'open', mergedAt: null });
-const closedUnmerged = (n) => ({ number: n, state: 'closed', mergedAt: null });
+const merged = (n: number) => ({ number: n, state: 'closed', mergedAt: '2026-08-27T10:00:00Z' });
+const open = (n: number) => ({ number: n, state: 'open', mergedAt: null });
+const closedUnmerged = (n: number) => ({ number: n, state: 'closed', mergedAt: null });
 
 /** A waved plan naming the given branches, in the dialect this repo writes. */
-function wavedPlan(waves) {
+function wavedPlan(waves: [any,any,any][]|string[][]) {
   const body = waves
     .map(([name, branch, note]) =>
       `### ${name} (Branch: ${branch}, PR: #1)\n\n${note ?? 'A wave.'}\n`)

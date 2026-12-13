@@ -14,15 +14,15 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const DOCS = ['docs/adoption-guide.md', 'skills/plot-fleet/SKILL.md'];
 
 /** The sentences of a text, split at a full stop followed by white space, and at blank lines. */
-const sentencesOf = (text) => text.split(/(?<=\.)\s+|\n\s*\n/);
+const sentencesOf = (text: string) => text.split(/(?<=\.)\s+|\n\s*\n/);
 
 /** A sentence that explains the checkout names it as the marketplace's git checkout. */
-const explainsCheckout = (sentence) => /marketplace's git checkout/.test(sentence);
+const explainsCheckout = (sentence: string) => /marketplace's git checkout/.test(sentence);
 
 for (const doc of DOCS) {
   test(`${doc} names no marketplaces/ path outside the sentence that explains the checkout`, () => {
     const text = fs.readFileSync(path.join(root, doc), 'utf8');
-    const offending = sentencesOf(text).filter((s) => s.includes('marketplaces/') && !explainsCheckout(s));
+    const offending = sentencesOf(text).filter((s: string|string[]) => s.includes('marketplaces/') && !explainsCheckout(s));
     assert.deepEqual(offending, []);
   });
 }

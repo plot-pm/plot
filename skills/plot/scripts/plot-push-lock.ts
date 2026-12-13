@@ -60,7 +60,7 @@ const readOwner = () => {
   }
 };
 
-const isAlive = (pid) => {
+const isAlive = (pid: number) => {
   try {
     process.kill(pid, 0);
     return true;
@@ -76,17 +76,17 @@ const isAlive = (pid) => {
 // and only a dotted id is read that way: a bare number is the pid itself,
 // including a 7-digit Linux pid (`kernel.pid_max` 4194304). Anything else is
 // no pid at all, and its lock breaks only by age.
-const osPid = (holder) => {
+const osPid = (holder: any) => {
   const match = /^([1-9][0-9]*)(?:\.[0-9]+)?$/.exec(holder ?? '');
   return match ? Number(match[1]) : null;
 };
 
-const alive = (holder) => {
+const alive = (holder: string) => {
   const pid = osPid(holder);
   return pid === null || isAlive(pid);
 };
 
-const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const sleep = (ms: number|undefined) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 const take = () => {
   const waitMs = Number(process.env.PLOT_PUSH_LOCK_WAIT ?? 120) * 1000;

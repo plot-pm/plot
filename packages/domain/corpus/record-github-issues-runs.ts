@@ -39,8 +39,8 @@ const OUT = {
 const OWNER = 'plot-fixture';
 const REPO = 'issues';
 
-const stamp = (hours) => new Date(Date.UTC(2026, 9, 1) + hours * 3_600_000).toISOString().replace('.000Z', 'Z');
-const sha = (n) => {
+const stamp = (hours: number) => new Date(Date.UTC(2026, 9, 1) + hours * 3_600_000).toISOString().replace('.000Z', 'Z');
+const sha = (n: number) => {
   let s = '';
   for (let i = 0; s.length < 40; i += 1) s += ((n * 2654435761 + i * 40503) >>> 0).toString(16);
   return s.slice(0, 40);
@@ -61,7 +61,7 @@ const LABELS = [[], [{ id: 'L_1', name: 'bug', description: '', color: 'd73a4a' 
  * @param n - the issue number; every attribute derives from it.
  * @param state - `OPEN` or `CLOSED`.
  */
-const issue = (n, state) => ({
+const issue = (n: number, state: string) => ({
   number: n,
   title: `Issue ${n}${n % 9 === 0 ? ' "quoted" & <tagged> ünïcode' : ''}`,
   url: `https://github.com/${OWNER}/${REPO}/issues/${n}`,
@@ -74,8 +74,8 @@ const issue = (n, state) => ({
   milestone: MILESTONES[n % MILESTONES.length],
   labels: { nodes: LABELS[n % LABELS.length], totalCount: LABELS[n % LABELS.length].length },
 });
-const issues = (from, count, state) => Array.from({ length: count }, (_, i) => issue(from - i, typeof state === 'function' ? state(from - i) : state));
-const mixed = (n) => (n % 3 === 0 ? 'CLOSED' : 'OPEN');
+const issues = (from: number, count: number, state: string) => Array.from({ length: count }, (_, i) => issue(from - i, typeof state === 'function' ? state(from - i) : state));
+const mixed = (n: number) => (n % 3 === 0 ? 'CLOSED' : 'OPEN');
 
 const WORKFLOWS = [
   { id: 11, node_id: 'W_11', name: 'CI', path: '.github/workflows/ci.yml', state: 'active' },
@@ -92,7 +92,7 @@ const WORKFLOWS = [
  * @param status - the REST status word.
  * @param conclusion - the REST conclusion word, or null.
  */
-const run = (id, head, workflow, status, conclusion) => ({
+const run = (id: number, head: number, workflow: number, status: string, conclusion: string|null) => ({
   id,
   name: `${WORKFLOWS[workflow].name}${id % 5 === 0 ? ' (run name)' : ''}`,
   node_id: `WFR_${id}`,
@@ -178,16 +178,16 @@ const RUN_CASES = {
 const SEARCH_TYPES = { data: { SearchType: { enumValues: ['DISCUSSION', 'ISSUE', 'ISSUE_ADVANCED', 'REPOSITORY', 'USER'].map((name) => ({ name })) } } };
 
 /** Keeps the fields the request's fragment names. */
-const projectIssue = (node, query) => {
+const projectIssue = (node: { [x: string]: any; }, query: string|string[]) => {
   const fragment = query.slice(0, query.indexOf('query '));
   const fields = ['number', 'title', 'url', 'createdAt', 'updatedAt', 'state', 'closedAt', 'assignees', 'issueType', 'milestone', 'labels'];
   return Object.fromEntries(fields.filter((f) => new RegExp(`[,{]${f}[,}{(]`).test(fragment)).map((f) => [f, node[f]]));
 };
 
 /** One page of `matching` from the cursor the request names. */
-const pageOf = (matching, limit, cursor, query) => {
+const pageOf = (matching: any[], limit: number, cursor: any, query: any) => {
   const offset = cursor ? Number(String(cursor).replace('cursor:', '')) : 0;
-  const slice = matching.slice(offset, offset + limit).map((node) => projectIssue(node, query));
+  const slice = matching.slice(offset, offset + limit).map((node: any) => projectIssue(node, query));
   return {
     nodes: slice,
     pageInfo: { hasNextPage: offset + limit < matching.length, endCursor: slice.length === 0 ? null : `cursor:${offset + slice.length}` },
@@ -195,7 +195,7 @@ const pageOf = (matching, limit, cursor, query) => {
 };
 
 /** Answers one GraphQL request the way GitHub pages a repository's issues. */
-const answerGraphql = (one, body) => {
+const answerGraphql = (one: { disabled: boolean; nodes: any[]; }, body: { query: any; variables?: {}|undefined; }) => {
   const { query, variables = {} } = body;
   if (/SearchType_enumValues/.test(query)) return SEARCH_TYPES;
   const repository = { hasIssuesEnabled: one.disabled !== true };
@@ -205,7 +205,7 @@ const answerGraphql = (one, body) => {
     const updated = /updated:>=(\S+)/.exec(q)?.[1];
     const state = /state:(open|closed)/.exec(q)?.[1]?.toUpperCase();
     const matching = one.nodes.filter(
-      (n) =>
+      (n: { state: string; closedAt: number|null; updatedAt: number; }) =>
         (state === undefined || n.state === state) &&
         (closed === undefined || (n.closedAt !== null && n.closedAt >= closed)) &&
         (updated === undefined || n.updatedAt >= updated),
@@ -213,19 +213,19 @@ const answerGraphql = (one, body) => {
     return { data: { repository, search: { issueCount: matching.length, ...pageOf(matching, variables.limit, variables.after, query) } } };
   }
   const states = variables.states ?? ['OPEN'];
-  const matching = one.nodes.filter((n) => states.includes(n.state));
+  const matching = one.nodes.filter((n: { state: any; }) => states.includes(n.state));
   return { data: { repository: { ...repository, issues: { totalCount: matching.length, ...pageOf(matching, variables.limit, variables.endCursor, query) } } } };
 };
 
 /** Answers one REST request the way GitHub pages a repository's Actions runs and workflows. */
-const answerRest = (one, url) => {
+const answerRest = (one: { runs: any[]; }, url: URL) => {
   const params = url.searchParams;
   const perPage = Number(params.get('per_page') ?? 30);
   const page = Number(params.get('page') ?? 1);
-  const slice = (all) => all.slice((page - 1) * perPage, page * perPage);
+  const slice = (all: string|any[]) => all.slice((page - 1) * perPage, page * perPage);
   if (url.pathname.endsWith('/actions/runs')) {
     const branch = params.get('branch');
-    const matching = one.runs.filter((r) => branch === null || r.head_branch === branch);
+    const matching = one.runs.filter((r: { head_branch: any; }) => branch === null || r.head_branch === branch);
     return { total_count: matching.length, workflow_runs: slice(matching) };
   }
   if (url.pathname.endsWith('/actions/workflows')) return { total_count: WORKFLOWS.length, workflows: slice(WORKFLOWS) };
@@ -235,11 +235,11 @@ const answerRest = (one, url) => {
 };
 
 /** Records one case. */
-const record = async (kind, name, one, ghVersion) => {
+const record = async (kind: string|{ read: { kind: string; limit: number; }; args: string[]; nodes: { number: any; title: string; url: string; createdAt: string; updatedAt: string; state: any; closedAt: string|null; assignees: { nodes: ({ id: string; login: string; name: string; databaseId: number; }|{ id: string; login: string; name: null; databaseId: number; })[]; totalCount: number; }; issueType: { id: string; name: string; description: string; color: string; }|null; milestone: { number: number; title: string; description: string; dueOn: null; }|null; labels: { nodes: { id: string; name: string; description: string; color: string; }[]; totalCount: number; }; }[]; }|{ branch: string; sha: string; runs: { id: any; name: string; node_id: string; head_branch: string; head_sha: string; path: string; display_title: string; run_number: any; event: string; status: any; conclusion: any; workflow_id: number; url: string; html_url: string; created_at: string; updated_at: string; run_attempt: number; run_started_at: string|null; }[]; }, name: string|{ read: { kind: string; limit: number; }; args: string[]; nodes: { number: any; title: string; url: string; createdAt: string; updatedAt: string; state: any; closedAt: string|null; assignees: { nodes: ({ id: string; login: string; name: string; databaseId: number; }|{ id: string; login: string; name: null; databaseId: number; })[]; totalCount: number; }; issueType: { id: string; name: string; description: string; color: string; }|null; milestone: { number: number; title: string; description: string; dueOn: null; }|null; labels: { nodes: { id: string; name: string; description: string; color: string; }[]; totalCount: number; }; }[]; }|{ branch: string; sha: string; runs: { id: any; name: string; node_id: string; head_branch: string; head_sha: string; path: string; display_title: string; run_number: any; event: string; status: any; conclusion: any; workflow_id: number; url: string; html_url: string; created_at: string; updated_at: string; run_attempt: number; run_started_at: string|null; }[]; }, one: string|{ read: { kind: string; limit: number; }; args: string[]; nodes: { number: any; title: string; url: string; createdAt: string; updatedAt: string; state: any; closedAt: string|null; assignees: { nodes: ({ id: string; login: string; name: string; databaseId: number; }|{ id: string; login: string; name: null; databaseId: number; })[]; totalCount: number; }; issueType: { id: string; name: string; description: string; color: string; }|null; milestone: { number: number; title: string; description: string; dueOn: null; }|null; labels: { nodes: { id: string; name: string; description: string; color: string; }[]; totalCount: number; }; }[]; }|{ branch: string; sha: string; runs: { id: any; name: string; node_id: string; head_branch: string; head_sha: string; path: string; display_title: string; run_number: any; event: string; status: any; conclusion: any; workflow_id: number; url: string; html_url: string; created_at: string; updated_at: string; run_attempt: number; run_started_at: string|null; }[]; }, ghVersion: string) => {
   const dir = mkdtempSync(join(tmpdir().length > 60 ? '/tmp' : tmpdir(), 'ghr-'));
   try {
     const sock = join(dir, 's');
-    const exchanges = [];
+    const exchanges: { request: { method: string|undefined; path: string; body: any; }|{ method: string|undefined; path: string; body?: undefined; }; status: number; response: { id: number; node_id: string; name: string; path: string; state: string; }|{ data: { SearchType: { enumValues: { name: string; }[]; }; }; }|{ data: { repository: { hasIssuesEnabled: boolean; }; search: { nodes: any; pageInfo: { hasNextPage: boolean; endCursor: string|null; }; issueCount: any; }; }; }|{ data: { repository: { issues: { nodes: any; pageInfo: { hasNextPage: boolean; endCursor: string|null; }; totalCount: any; }; hasIssuesEnabled: boolean; }; search?: undefined; }; }|{ total_count: any; workflow_runs: any; workflows?: undefined; }|{ total_count: number; workflows: any; workflow_runs?: undefined; }|{ message: string; }; }[] = [];
     const server = http.createServer((req, res) => {
       let text = '';
       req.on('data', (chunk) => (text += chunk));

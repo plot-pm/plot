@@ -9,7 +9,7 @@
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -21,8 +21,8 @@ const FIRST = 'docs/plans/2026-10-12-first-plan.md';
 const SECOND = 'docs/plans/2026-10-12-second-plan.md';
 const OLD = 'docs/plans/2026-09-01-old-plan.md';
 
-const made = [];
-const track = (dir) => {
+const made: any[] = [];
+const track = (dir: string) => {
   made.push(dir);
   return dir;
 };
@@ -30,13 +30,13 @@ after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-let stubDir;
-let statePath;
-let callsPath;
+let stubDir: string;
+let statePath: fs.PathOrFileDescriptor;
+let callsPath: string|number|URL|Buffer<ArrayBufferLike>;
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const PLAN = (title, { review = 'pr' } = {}) => `# ${title}
+const PLAN = (title: string, { review = 'pr' } = {}) => `# ${title}
 
 ## Status
 
@@ -176,7 +176,7 @@ const makeBatch = ({ first = PLAN('First plan'), extraPrs = [], old = false } = 
 };
 
 /** Commits a file change on a branch cut from origin/main and pushes it; returns the commit. */
-const pushChange = (repo, branch, file, content, from = 'origin/main') => {
+const pushChange = (repo: string, branch: string, file: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>, from = 'origin/main') => {
   git(repo, 'fetch', '-q', 'origin');
   git(repo, 'checkout', '-q', '-B', branch, from);
   fs.writeFileSync(path.join(repo, file), content);
@@ -189,7 +189,7 @@ const pushChange = (repo, branch, file, content, from = 'origin/main') => {
 };
 
 /** Adds a PR to the host stub's state. */
-const addPr = (pr) => {
+const addPr = (pr: { number: number; head: string; state: string; draft: boolean; headRefOid: string; }) => {
   const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
   state.prs.push(pr);
   fs.writeFileSync(statePath, JSON.stringify(state));
@@ -203,10 +203,10 @@ const childEnv = () => {
   return env;
 };
 
-const approve = (repo, slug) =>
+const approve = (repo: string, slug: string) =>
   spawnSync('bash', [path.join(SCRIPTS, 'plot-approve.sh'), slug], { cwd: repo, encoding: 'utf8', env: childEnv() });
 
-const onMain = (repo, file) => {
+const onMain = (repo: string, file: string) => {
   git(repo, 'fetch', '-q', 'origin', 'main');
   return git(repo, 'show', `origin/main:${file}`);
 };

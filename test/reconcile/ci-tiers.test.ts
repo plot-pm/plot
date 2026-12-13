@@ -29,42 +29,42 @@ const TIER_3 = ['census-head', 'census-base', 'census-compare'];
 const GATES_CAP_MINUTES = 4;
 
 /** The top-level job names of a workflow text, in file order. */
-const jobNames = (ci) => {
+const jobNames = (ci: string) => {
   const lines = ci.split('\n');
   const from = lines.indexOf('jobs:');
   return lines
     .slice(from + 1)
-    .map((l) => /^ {2}([A-Za-z_][A-Za-z0-9_-]*):$/.exec(l))
+    .map((l: string) => /^ {2}([A-Za-z_][A-Za-z0-9_-]*):$/.exec(l))
     .filter(Boolean)
-    .map((m) => m[1]);
+    .map((m: any[]) => m[1]);
 };
 
 /** The lines of one top-level job, from its `  <name>:` line to the next job. */
-const jobLines = (ci, name) => {
+const jobLines = (ci: string, name: string) => {
   const lines = ci.split('\n');
   const start = lines.indexOf(`  ${name}:`);
   if (start === -1) return null;
-  const rest = lines.slice(start + 1).findIndex((l) => /^ {2}[A-Za-z_][A-Za-z0-9_-]*:/.test(l));
+  const rest = lines.slice(start + 1).findIndex((l: string) => /^ {2}[A-Za-z_][A-Za-z0-9_-]*:/.test(l));
   return lines.slice(start, rest === -1 ? lines.length : start + 1 + rest);
 };
 
 /** The job's header lines, those before its `steps:`. */
-const headerOf = (lines) => lines.slice(0, lines.indexOf('    steps:'));
+const headerOf = (lines: string|string[]) => lines.slice(0, lines.indexOf('    steps:'));
 
 /** The job names in the job's `needs:` line, or [] when it has none. */
-const needsOf = (header) => {
-  const line = header.find((l) => /^ {4}needs:/.test(l));
+const needsOf = (header: any[]) => {
+  const line = header.find((l: string) => /^ {4}needs:/.test(l));
   if (!line) return [];
   return line
     .replace(/^ {4}needs:/, '')
     .replace(/[[\]]/g, '')
     .split(',')
-    .map((s) => s.trim())
+    .map((s: string) => s.trim())
     .filter(Boolean);
 };
 
 /** The `census-gate.ts` invocations of a job, each as one logical line (a `\\` continues it). */
-const censusCalls = (lines) => {
+const censusCalls = (lines: string|any[]) => {
   const calls = [];
   for (let i = 0; i < lines.length; i++) {
     if (/^\s*#/.test(lines[i]) || !lines[i].includes('census-gate.ts')) continue;
@@ -82,35 +82,35 @@ const BASE_GATES = ['check-shell-lines.sh pr', 'check-decision-count.sh pr', 'ch
 const BUNDLE_GATE = 'check-no-bundle-diff.sh';
 
 /** One line per merge-base gate call in `ci` that names `origin/main`, or lacks the pull request's base. */
-const gateBaseRefusals = (ci) => {
+const gateBaseRefusals = (ci: string) => {
   const out = [];
-  const calls = ci.split('\n').filter((l) => !/^\s*#/.test(l) && l.includes('./scripts/check-'));
+  const calls = ci.split('\n').filter((l: string|string[]) => !/^\s*#/.test(l) && l.includes('./scripts/check-'));
   for (const gate of BASE_GATES) {
-    const mine = calls.filter((l) => l.includes(`./scripts/${gate}`));
+    const mine = calls.filter((l: string|string[]) => l.includes(`./scripts/${gate}`));
     if (mine.length === 0) out.push(`${gate}: no call in ci.yml`);
-    if (mine.some((l) => l.includes('origin/main'))) out.push(`${gate}: a call passes origin/main instead of the pull request's base`);
-    if (!mine.some((l) => l.includes('origin/$GITHUB_BASE_REF'))) out.push(`${gate}: no call passes origin/$GITHUB_BASE_REF`);
+    if (mine.some((l: string|string[]) => l.includes('origin/main'))) out.push(`${gate}: a call passes origin/main instead of the pull request's base`);
+    if (!mine.some((l: string|string[]) => l.includes('origin/$GITHUB_BASE_REF'))) out.push(`${gate}: no call passes origin/$GITHUB_BASE_REF`);
   }
-  const bundle = calls.filter((l) => l.includes(`./scripts/${BUNDLE_GATE}`));
+  const bundle = calls.filter((l: string|string[]) => l.includes(`./scripts/${BUNDLE_GATE}`));
   if (bundle.length === 0) out.push(`${BUNDLE_GATE}: no call in ci.yml`);
-  if (bundle.some((l) => l.includes('$GITHUB_BASE_REF'))) out.push(`${BUNDLE_GATE}: a call passes the pull request's base instead of origin/main`);
+  if (bundle.some((l: string|string[]) => l.includes('$GITHUB_BASE_REF'))) out.push(`${BUNDLE_GATE}: a call passes the pull request's base instead of origin/main`);
   return out;
 };
 
 /** The steps of a job's lines, each as one text from its `      - ` line to the next. */
-const stepsOf = (lines) => {
+const stepsOf = (lines: string[]) => {
   const from = lines.indexOf('    steps:');
   return from === -1 ? [] : lines.slice(from + 1).join('\n').split(/\n(?= {6}- )/);
 };
 
 /** One line per way `ci`'s `ci-inputs` record breaks the record contract. */
-const recordRefusals = (ci) => {
+const recordRefusals = (ci: string) => {
   const select = jobLines(ci, 'select');
   if (!select) return ['select: the job is missing'];
   const steps = stepsOf(select);
   const out = [];
-  const record = steps.find((s) => /^ {8}id: record$/m.test(s));
-  const upload = steps.find((s) => /^ {10}name: \$\{\{ steps\.record\.outputs\.name \}\}$/m.test(s));
+  const record = steps.find((s: string) => /^ {8}id: record$/m.test(s));
+  const upload = steps.find((s: string) => /^ {10}name: \$\{\{ steps\.record\.outputs\.name \}\}$/m.test(s));
   if (!record) out.push('select: no step records the inputs (id: record)');
   if (!upload) out.push('select: no step uploads the ci-inputs record');
   for (const [what, step] of [['record', record], ['upload', upload]]) {
@@ -132,7 +132,7 @@ const recordRefusals = (ci) => {
 };
 
 /** One line per way `ci` breaks the tier contract. */
-export const tierRefusals = (ci) => {
+export const tierRefusals = (ci: string) => {
   const out = [];
   const names = jobNames(ci);
   if (!names.includes('gates')) out.push('gates: the tier-1 job is missing');
@@ -145,12 +145,12 @@ export const tierRefusals = (ci) => {
     const header = headerOf(lines);
     const needs = needsOf(header);
     if (!needs.includes('gates')) out.push(`${name}: needs: lacks gates`);
-    if (!header.some((l) => /^ {4}if:/.test(l) && l.includes("needs.gates.result == 'success'"))) {
+    if (!header.some((l: string|string[]) => /^ {4}if:/.test(l) && l.includes("needs.gates.result == 'success'"))) {
       out.push(`${name}: if: does not test needs.gates.result == 'success'`);
     }
     if (TIER_3.includes(name)) {
       if (!needs.includes('checks')) out.push(`${name}: needs: lacks checks`);
-      if (!header.some((l) => /^ {4}if:/.test(l) && l.includes("needs.checks.result == 'success'"))) {
+      if (!header.some((l: string|string[]) => /^ {4}if:/.test(l) && l.includes("needs.checks.result == 'success'"))) {
         out.push(`${name}: if: does not test needs.checks.result == 'success'`);
       }
     }
@@ -175,7 +175,7 @@ export const tierRefusals = (ci) => {
     for (const dep of ['census-head', 'census-base']) {
       if (!needsOf(header).includes(dep)) out.push(`census-compare: needs: lacks ${dep}`);
     }
-    if (!header.some((l) => /^ {4}if:/.test(l) && l.includes("needs.census-head.result == 'success'"))) {
+    if (!header.some((l: string|string[]) => /^ {4}if:/.test(l) && l.includes("needs.census-head.result == 'success'"))) {
       out.push("census-compare: if: does not test needs.census-head.result == 'success'");
     }
   }
@@ -189,30 +189,30 @@ export const tierRefusals = (ci) => {
   }
   const validate = jobLines(ci, 'validate');
   if (validate && !needsOf(headerOf(validate)).includes('gates')) out.push('validate: needs: lacks gates');
-  if (validate && !validate.some((l) => /^\s+require gates "\$GATES" true$/.test(l))) {
+  if (validate && !validate.some((l: string) => /^\s+require gates "\$GATES" true$/.test(l))) {
     out.push('validate: does not require gates');
   }
-  if (validate && !validate.some((l) => /^\s+require checks "\$CHECKS" "\$CHECKS_SELECTED"$/.test(l))) {
+  if (validate && !validate.some((l: string) => /^\s+require checks "\$CHECKS" "\$CHECKS_SELECTED"$/.test(l))) {
     out.push('validate: does not require checks against the select output');
   }
-  if (validate && !validate.some((l) => /^\s+CHECKS_SELECTED: \$\{\{ needs\.select\.outputs\.checks \}\}$/.test(l))) {
+  if (validate && !validate.some((l: string) => /^\s+CHECKS_SELECTED: \$\{\{ needs\.select\.outputs\.checks \}\}$/.test(l))) {
     out.push('validate: CHECKS_SELECTED does not read needs.select.outputs.checks');
   }
   for (const name of names) {
     const lines = jobLines(ci, name);
-    const at = lines.findIndex((l) => /^ {4}timeout-minutes: \d+$/.test(l));
+    const at = lines.findIndex((l: string) => /^ {4}timeout-minutes: \d+$/.test(l));
     if (at === -1 || at > lines.indexOf('    steps:')) {
       out.push(`${name}: no job-level timeout-minutes`);
       continue;
     }
-    if (!lines.slice(Math.max(0, at - 5), at).some((l) => /^ {4}#/.test(l))) {
+    if (!lines.slice(Math.max(0, at - 5), at).some((l: string) => /^ {4}#/.test(l))) {
       out.push(`${name}: the timeout-minutes cap has no comment in the five lines above it`);
     }
   }
   out.push(...gateBaseRefusals(ci));
   out.push(...recordRefusals(ci));
   const gates = jobLines(ci, 'gates');
-  const cap = gates?.find((l) => /^ {4}timeout-minutes: \d+$/.test(l));
+  const cap = gates?.find((l: string) => /^ {4}timeout-minutes: \d+$/.test(l));
   if (cap && Number(cap.split(':')[1]) > GATES_CAP_MINUTES) {
     out.push(`gates: the cap is above ${GATES_CAP_MINUTES} minutes`);
   }
@@ -220,7 +220,7 @@ export const tierRefusals = (ci) => {
 };
 
 /** Replaces the first match of `from` (text or pattern) inside the job named `name`. */
-const mutate = (name, from, to) => {
+const mutate = (name: string, from: string|RegExp, to: string|RegExp) => {
   const block = jobLines(CI, name).join('\n');
   const changed = block.replace(from, to);
   assert.notEqual(changed, block, `${name}: fixture text moved: ${from}`);
@@ -326,28 +326,28 @@ test('the census halves upload and the compare job downloads, each pinned by SHA
 });
 
 /** The `upload-artifact` steps of a job, each as `{ if, name, overwrite }`. */
-const uploadsOf = (ci, job) =>
+const uploadsOf = (ci: string, job: string) =>
   jobLines(ci, job)
     .join('\n')
     .split(/\n {6}- /)
-    .filter((step) => /uses: actions\/upload-artifact@/.test(step))
-    .map((step) => ({
+    .filter((step: string) => /uses: actions\/upload-artifact@/.test(step))
+    .map((step: string) => ({
       if: /\n {8}if: (.+)/.exec(step)?.[1] ?? '',
       name: /\n {10}name: (.+)/.exec(step)?.[1] ?? '',
       overwrite: /\n {10}overwrite: true\b/.test(step),
     }));
 
 /** Whether an artifact name matches the compare job's `census-report-*` download pattern. */
-const comparedName = (name) => name.startsWith('census-report-');
+const comparedName = (name: string) => name.startsWith('census-report-');
 
 test('census-head uploads the compared report only from a passing census, and replaces an earlier one', () => {
   const uploads = uploadsOf(CI, 'census-head');
-  const compared = uploads.filter((u) => comparedName(u.name));
-  assert.deepEqual(compared.map((u) => u.name), ['census-report-head']);
+  const compared = uploads.filter((u: { name: any; }) => comparedName(u.name));
+  assert.deepEqual(compared.map((u: { name: any; }) => u.name), ['census-report-head']);
   assert.equal(compared[0].if, '${{ success() }}');
   assert.equal(compared[0].overwrite, true);
   // A failed census keeps its report for a person, under a name the compare never downloads.
-  const failed = uploads.filter((u) => u.if === '${{ failure() }}');
+  const failed = uploads.filter((u: { if: string; }) => u.if === '${{ failure() }}');
   assert.equal(failed.length, 1);
   assert.equal(comparedName(failed[0].name), false);
   assert.match(failed[0].name, /\$\{\{ github\.run_attempt \}\}/);
@@ -356,13 +356,13 @@ test('census-head uploads the compared report only from a passing census, and re
 test('census-head: a copy that uploads the compared report after a failed census is refused', () => {
   const copy = CI.replace(/( {8}if: )\$\{\{ success\(\) \}\}(\n {8}with:\n {10}name: census-report-head\n)/, '$1${{ !cancelled() }}$2');
   assert.notEqual(copy, CI);
-  const compared = uploadsOf(copy, 'census-head').filter((u) => comparedName(u.name));
+  const compared = uploadsOf(copy, 'census-head').filter((u: { name: any; }) => comparedName(u.name));
   assert.notEqual(compared[0].if, '${{ success() }}');
 });
 
 test('census-base replaces an earlier report of the same name', () => {
-  const compared = uploadsOf(CI, 'census-base').filter((u) => comparedName(u.name));
-  assert.deepEqual(compared.map((u) => [u.name, u.overwrite]), [['census-report-before', true]]);
+  const compared = uploadsOf(CI, 'census-base').filter((u: { name: any; }) => comparedName(u.name));
+  assert.deepEqual(compared.map((u: { name: any; overwrite: any; }) => [u.name, u.overwrite]), [['census-report-before', true]]);
 });
 
 test('the census jobs stay outside validate needs', () => {
@@ -386,10 +386,10 @@ test('validate: a copy whose CHECKS_SELECTED reads another output is refused', (
 });
 
 /** Runs validate's require step with the given job results and answers its exit code. */
-const requireRun = (env) => {
+const requireRun = (env: NodeJS.ProcessEnv|undefined) => {
   const lines = jobLines(CI, 'validate');
-  const at = lines.findIndex((l) => l === '      - name: Require the selected jobs');
-  const run = lines.findIndex((l, i) => i > at && l === '        run: |');
+  const at = lines.findIndex((l: string) => l === '      - name: Require the selected jobs');
+  const run = lines.findIndex((l: string, i: number) => i > at && l === '        run: |');
   const body = [];
   for (const l of lines.slice(run + 1)) {
     if (l !== '' && !l.startsWith('          ')) break;
@@ -446,8 +446,8 @@ test('a job with no job-level timeout-minutes is refused', () => {
 
 test('a cap with no comment in the five lines above it is refused', () => {
   const lines = jobLines(CI, 'validate');
-  const at = lines.findIndex((l) => /^ {4}timeout-minutes: /.test(l));
-  const bare = lines.filter((l, i) => i >= at || i < at - 5 || !/^ {4}#/.test(l)).join('\n');
+  const at = lines.findIndex((l: string) => /^ {4}timeout-minutes: /.test(l));
+  const bare = lines.filter((l: string, i: number) => i >= at || i < at - 5 || !/^ {4}#/.test(l)).join('\n');
   assert.notEqual(bare, lines.join('\n'), 'fixture: a comment sits above the cap');
   const copy = CI.replace(lines.join('\n'), bare);
   assert.ok(

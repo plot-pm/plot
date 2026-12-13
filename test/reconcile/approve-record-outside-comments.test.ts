@@ -45,7 +45,7 @@ const approve = path.join(SCRIPTS, 'plot-approve.sh');
 const meta = path.join(SCRIPTS, 'plot-plan-meta.sh');
 const TEMPLATE = path.resolve(here, '../../skills/plot/templates/plan.md');
 
-let stubDir, statePath, tmp;
+let stubDir: fs.PathLike, statePath: fs.PathOrFileDescriptor, tmp: fs.PathLike;
 
 // The host CLI is PATH-stubbed the way approve.test.ts stubs it: `plot-host.sh`
 // is the one place that talks to `gh`, so one stub intercepts every host call.
@@ -94,7 +94,7 @@ after(() => {
  * The plan is read from `origin/main` for the reason `plot-approve.sh` writes
  * it there: the working copy is not where the record lands.
  */
-const approveAndRead = (planBody) => {
+const approveAndRead = (planBody: string) => {
   if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
   const rel = 'docs/plans/2026-09-25-approve-me.md';
   const sandbox = makeApproveSandbox({

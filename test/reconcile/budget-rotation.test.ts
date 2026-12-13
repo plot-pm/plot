@@ -34,8 +34,8 @@ import path from 'node:path';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -67,7 +67,7 @@ function makeHome() {
 }
 
 /** Runs a snippet with `plot-budget.sh` sourced, against a private ledger. */
-function inBudget(home, snippet, env = {}) {
+function inBudget(home: string, snippet: string, env = {}) {
   const res = spawnSync('bash', ['-c', `. "${budget}"\n${snippet}`], {
     encoding: 'utf8',
     env: {
@@ -81,24 +81,24 @@ function inBudget(home, snippet, env = {}) {
 }
 
 /** One ledger line for a key, at a chosen moment. */
-function line(at, { spent = 1, bucket = 'graphql' } = {}) {
+function line(at: number, { spent = 1, bucket = 'graphql' } = {}) {
   return `b1\tgithub\tjwloka\t${bucket}\t${at}\t${spent}\t-\t-\t-\tunknown`;
 }
 
 /** Writes a generation from whole lines. */
-function writeGeneration(home, name, lines) {
-  writeFileSync(path.join(home, name), lines.map((l) => `${l}\n`).join(''));
+function writeGeneration(home: string, name: string, lines: any[]) {
+  writeFileSync(path.join(home, name), lines.map((l: any) => `${l}\n`).join(''));
 }
 
 /** How many lines a generation holds; a missing generation holds none. */
-function count(home, name) {
+function count(home: string, name: string) {
   const file = path.join(home, name);
   if (!existsSync(file)) return 0;
   return readFileSync(file, 'utf8').split('\n').filter((l) => l !== '').length;
 }
 
 /** `budget_rate_read`'s answer, parsed. */
-function read(home, now) {
+function read(home: string, now: number|undefined) {
   const res = inBudget(
     home,
     `budget_rate_read github jwloka graphql ${now === undefined ? '' : now}`,

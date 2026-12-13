@@ -15,7 +15,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const adapter = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-host.sh');
 const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
 
-const temps = [];
+const temps: string[] = [];
 process.on('exit', () => {
   for (const dir of temps) rmSync(dir, { recursive: true, force: true });
 });
@@ -35,7 +35,7 @@ const CEILING = 'error: rate limited — 3 requests in the last hour from this m
 const HOST_429 = 'error: rate limited — Bitbucket asked to wait 30 s; bb paused until 10:47:03Z (in 300 s)\n';
 
 /** Runs `pr-state 5` against a stub `bb` that exits `rc` with `stderr`; answers the rows written and the stub's calls. */
-const askOnce = (rc, stderr) => {
+const askOnce = (rc: number, stderr: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-bb-refused-'));
   temps.push(dir);
   writeFileSync(path.join(dir, 'bb'), STUB);

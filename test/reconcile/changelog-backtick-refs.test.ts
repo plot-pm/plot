@@ -53,7 +53,7 @@ test('a fenced code block in a summary is indented with the rest of the summary'
     { repo: 'plot-pm/plot' },
   );
   const lines = line.split('\n');
-  const fenceAndCode = lines.filter((l) => /```|plot-ask\.mjs/.test(l));
+  const fenceAndCode = lines.filter((l: string) => /```|plot-ask\.mjs/.test(l));
   assert.equal(fenceAndCode.length, 3, `expected two fences and one code line in:\n${line}`);
   for (const l of fenceAndCode) assert.match(l, /^  \S/, `line not indented by two spaces: ${JSON.stringify(l)}`);
 });

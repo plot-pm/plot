@@ -27,8 +27,8 @@ import path from 'node:path';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -47,7 +47,7 @@ const template = path.join(repoRoot, 'skills', 'plot', 'templates', 'worker-prom
 const sandbox = () => {
   const root = scratch('plot-caps-');
   fs.mkdirSync(path.join(root, '.plot', 'charters'), { recursive: true });
-  const charter = (name, body) =>
+  const charter = (name: string, body: string|NodeJS.ArrayBufferView<ArrayBufferLike>) =>
     fs.writeFileSync(path.join(root, '.plot', 'charters', `${name}.json`),
       typeof body === 'string' ? body : JSON.stringify(body));
   charter('reviewer', { name: 'reviewer', prompt: 'p.sh', capabilities: ['read-only'] });
@@ -60,7 +60,7 @@ const sandbox = () => {
 };
 
 /** Ask the bundle what an agent may do; never throws, so the code is readable. */
-const ask = (root, agent) => {
+const ask = (root: string, agent: string|RegExp) => {
   try {
     const out = execFileSync('node', [bundle, '--capabilities', root, agent],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -151,11 +151,11 @@ test('background gate: the bundle prints export lines that bash evaluates into t
  * `start_worker`, and the export must survive the env prefix, the `nohup`, and
  * the single-quoted `sh -c` wrapper between here and the command.
  */
-const launched = (agent, charterBody) => {
+const launched = (agent: string|null|undefined, charterBody: { name: string; prompt: string; capabilities?: string[]; modle?: string; }|null) => {
   const t = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-capexport-'));
   const o = path.join(t, 'origin.git');
   const r = path.join(t, 'repo');
-  const git = (cwd, ...a) => execFileSync('git', a, { encoding: 'utf8', cwd });
+  const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { encoding: 'utf8', cwd });
   git(t, 'init', '--bare', '-q', '-b', 'main', o);
   git(t, 'clone', '-q', o, 'repo');
   git(r, 'config', 'user.email', 'test@example.invalid');
@@ -275,7 +275,7 @@ test('export: an unreadable charter refuses the launch rather than running unbou
  * The idiom is `session-id.test.ts`'s, for its reason: a test that rebuilt the
  * command here would pass while the file a worker sources stayed wrong.
  */
-const argv = (capabilities) => {
+const argv = (capabilities: string|null) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-captmpl-'));
   const seen = path.join(dir, 'argv');
   try {

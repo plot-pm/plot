@@ -9,14 +9,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, type PathLike } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', '..', 'scripts', 'main-bundles.sh');
 
-const git = (cwd, ...args) => {
+const git = (cwd: string, ...args: string[]) => {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
   assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
   return r.stdout.trim();
@@ -54,16 +54,16 @@ const fixture = () => {
   return { root, remote, work };
 };
 
-const build = (version) =>
+const build = (version: string) =>
   `printf '${version}\\n' > ${BUNDLE}; printf 'touched\\n' >> ${README}`;
 
-const run = (mode, work, buildCmd) =>
+const run = (mode: string, work: string, buildCmd: string) =>
   spawnSync('bash', [script, mode, work], {
     encoding: 'utf8',
     env: { ...process.env, BUILD_CMD: buildCmd },
   });
 
-const cleanup = (root) => rmSync(root, { recursive: true, force: true });
+const cleanup = (root: PathLike) => rmSync(root, { recursive: true, force: true });
 
 test('a fresh tree pushes nothing and exits 0', () => {
   const { root, remote, work } = fixture();

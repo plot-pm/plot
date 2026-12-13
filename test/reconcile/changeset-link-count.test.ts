@@ -18,7 +18,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, type PathLike } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -26,9 +26,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const check = path.join(repoRoot, 'scripts', 'check-changeset-packages.sh');
 
-const rmTree = (dir) => rmSync(dir, { recursive: true, force: true });
+const rmTree = (dir: PathLike) => rmSync(dir, { recursive: true, force: true });
 
-const run = (root) => spawnSync('bash', [check, root], { encoding: 'utf8' });
+const run = (root: string) => spawnSync('bash', [check, root], { encoding: 'utf8' });
 
 /** A description comfortably above the rule's 20-character floor. */
 const PROSE = 'A description long enough to clear the floor.';
@@ -44,7 +44,7 @@ const PROSE = 'A description long enough to clear the floor.';
  * @param plan - the plan path to link, or null for an unlinked changeset.
  * @returns the file's full contents.
  */
-const changeset = (plan) =>
+const changeset = (plan: string|null) =>
   [
     '---',
     "'fixture-root': patch",
@@ -65,7 +65,7 @@ const changeset = (plan) =>
  * @param files - changeset basename to contents.
  * @returns the fixture root.
  */
-function treeWith(files) {
+function treeWith(files: { [s: string]: unknown; }|ArrayLike<unknown>) {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-changeset-count-'));
   writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'fixture-root' }));
   mkdirSync(path.join(dir, '.changeset'));

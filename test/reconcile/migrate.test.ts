@@ -23,7 +23,7 @@ import { record, signalOwn } from './own-process.ts';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dispatch = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-dispatch.sh');
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
@@ -51,7 +51,7 @@ function makeRepo({ worktreeRoot = '.worktrees/' } = {}) {
 // A legacy worktree beside the repo, named `plot-wt-<flattened branch>`, on a
 // branch pushed to origin so it has an upstream with nothing ahead. Returns the
 // worktree path.
-function legacyWorktree(repo, branch) {
+function legacyWorktree(repo: string, branch: string) {
   const parent = path.dirname(repo);
   const wt = path.join(parent, 'plot-wt-' + branch.replace(/\//g, '-'));
   git(repo, 'branch', branch);
@@ -60,18 +60,18 @@ function legacyWorktree(repo, branch) {
   return wt;
 }
 
-function run(repo, ...args) {
+function run(repo: string, ...args: (string|undefined)[]) {
   return execFileSync('bash', [dispatch, '--migrate', ...args], { encoding: 'utf8', cwd: repo });
 }
 
 // The verdict line for one worktree basename.
-function verdictLine(out, basename) {
-  return out.split('\n').find((l) => l.includes(basename)) ?? '';
+function verdictLine(out: string, basename: string) {
+  return out.split('\n').find((l: string|any[]) => l.includes(basename)) ?? '';
 }
 
-let ctx = [];
+let ctx: any[] = [];
 after(() => { for (const t of ctx) fs.rmSync(t, { recursive: true, force: true }); });
-function track(tmp) { ctx.push(tmp); }
+function track(tmp: string) { ctx.push(tmp); }
 
 test('--migrate: a repo declaring no Worktree root has nothing to migrate', () => {
   const { tmp, repo } = makeRepo({ worktreeRoot: null });

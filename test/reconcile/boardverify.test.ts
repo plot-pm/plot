@@ -18,7 +18,7 @@ const verify = path.join(
   here, '..', '..', 'skills', 'plot', 'scripts', 'plot-board-verify.sh',
 );
 
-let tmp;
+let tmp: fs.PathLike;
 before(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-boardverify-')); });
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -46,7 +46,7 @@ server.listen(Number(process.env.PORT ?? 0), 'localhost', () => {
   return f;
 }
 
-function run(artifact, cwd) {
+function run(artifact: string, cwd: any) {
   try {
     return { status: 0, out: execFileSync('bash', [verify, artifact], {
       encoding: 'utf8', cwd, timeout: 30000,
@@ -57,7 +57,7 @@ function run(artifact, cwd) {
 }
 
 /** Every node process whose command line mentions the given artifact path. */
-function survivors(artifact) {
+function survivors(artifact: string) {
   try {
     return execFileSync('pgrep', ['-f', path.basename(artifact)], { encoding: 'utf8' })
       .trim().split('\n').filter(Boolean);

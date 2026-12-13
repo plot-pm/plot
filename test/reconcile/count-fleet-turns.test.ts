@@ -27,8 +27,8 @@ import {
   transcriptDirFor,
 } from '../../scripts/count-fleet-turns.ts';
 
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -37,7 +37,7 @@ after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-const line = (obj) => JSON.stringify(obj) + '\n';
+const line = (obj: { type: string; entrypoint: string; sessionId: string; message: { role: string; model: string; content: never[]; usage: { input_tokens: number; output_tokens: number; cache_creation_input_tokens: number; cache_read_input_tokens: number; }; }|{ role: string; content: { type: string; id: string; name: string; input: { command: any; }; }[]; }|{ role: string; content: { type: string; tool_use_id: string; content: any; }[]; }|{ role: string; content: { type: string; id: string; name: any; input: {}; }[]; }|{ role: string; content: { type: string; tool_use_id: string; content: any; }[]; }|{ id: any; role: string; model: string; content: never[]; usage: { input_tokens: number; output_tokens: number; cache_creation_input_tokens: number; cache_read_input_tokens: number; }; }; gitBranch?: string; timestamp?: string; }) => JSON.stringify(obj) + '\n';
 
 /** One assistant turn's usage line. */
 const usageLine = ({ entrypoint = 'sdk-cli', sessionId = 'sess-1', input = 100, cacheRead = 100, model = 'claude-sonnet-5' } = {}) =>
@@ -54,12 +54,12 @@ const usageLine = ({ entrypoint = 'sdk-cli', sessionId = 'sess-1', input = 100, 
   });
 
 /** One tool_use + tool_result pair, as a Bash call. */
-const bashTurn = (command, resultText, { entrypoint = 'sdk-cli', sessionId = 'sess-1', id = 'toolu_1' } = {}) =>
+const bashTurn = (command: string, resultText: string, { entrypoint = 'sdk-cli', sessionId = 'sess-1', id = 'toolu_1' } = {}) =>
   line({ type: 'assistant', entrypoint, sessionId, message: { role: 'assistant', content: [{ type: 'tool_use', id, name: 'Bash', input: { command } }] } }) +
   line({ type: 'user', entrypoint, sessionId, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: resultText }] } });
 
 /** One tool_use + tool_result pair for a non-Bash tool (e.g. ListAgents, ScheduleWakeup). */
-const toolTurn = (toolName, resultText, { entrypoint = 'sdk-cli', sessionId = 'sess-1', id = 'toolu_1', input = {} } = {}) =>
+const toolTurn = (toolName: any, resultText: any, { entrypoint = 'sdk-cli', sessionId = 'sess-1', id = 'toolu_1', input = {} } = {}) =>
   line({ type: 'assistant', entrypoint, sessionId, message: { role: 'assistant', content: [{ type: 'tool_use', id, name: toolName, input }] } }) +
   line({ type: 'user', entrypoint, sessionId, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: resultText }] } });
 
@@ -286,7 +286,7 @@ const responseLine = ({ id, entrypoint = 'sdk-cli', sessionId = 'sess-1', at = '
   });
 
 /** Writes one transcript into `dir` and returns its path. */
-const writeSession = (dir, name, text) => {
+const writeSession = (dir: fs.PathLike, name: string, text: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${name}.jsonl`);
   fs.writeFileSync(file, text);
@@ -344,7 +344,7 @@ test('fleetTranscriptDirs: reads the checkout and its desks, never a sibling che
 
 test('readSpendRecord: a linked worktree finds the record under the common git dir, not its own', () => {
   const repo = scratch('plot-fleetturns-repo-');
-  const git = (args, cwd = repo) => execFileSync('git', args, { cwd, encoding: 'utf8' });
+  const git = (args: readonly string[], cwd = repo) => execFileSync('git', args, { cwd, encoding: 'utf8' });
   git(['init', '-q', '-b', 'main']);
   git(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init']);
   const desk = path.join(repo, '.worktrees', 'desk');
@@ -369,7 +369,7 @@ test('sealedSlices: a sealed slice carries its turns, and an sdk slice its run c
 });
 
 test('compareBar: every group met still fails the bar when a window holds fewer than 20 slices', () => {
-  const side = (prefix, tokens) => [
+  const side = (prefix: string, tokens: number) => [
     ...Array.from({ length: 5 }, (_, i) => ({ branch: `${prefix}s${i}`, weightedTokens: tokens, changedLines: 50, endedAtPerson: false })),
     ...Array.from({ length: 5 }, (_, i) => ({ branch: `${prefix}l${i}`, weightedTokens: tokens * 10, changedLines: 500, endedAtPerson: false })),
   ];

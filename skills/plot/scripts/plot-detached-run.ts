@@ -31,9 +31,10 @@ import { spawn } from 'node:child_process';
 import { constants } from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
+import type { URL } from 'node:url';
 
 /** Replaces a state file's content in one rename. */
-const record = (file, text) => {
+const record = (file: fs.PathLike, text: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   const scratch = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.tmp`);
   try {
     fs.writeFileSync(scratch, text, 'utf8');
@@ -44,14 +45,14 @@ const record = (file, text) => {
 };
 
 /** The pieces of the command line: `[role, harness, log, bound, states, command]`. */
-const parse = (argv) => {
+const parse = (argv: string[]) => {
   const split = argv.indexOf('--');
   const [role, harness, log, bound, ...states] = argv.slice(0, split);
   return [role, harness, log, Number(bound), states, argv.slice(split + 1)];
 };
 
 /** The bytes the command appended to the log since `offset`, as text; `''` where the log cannot be read. */
-const appendedSince = (log, offset) => {
+const appendedSince = (log: fs.PathOrFileDescriptor, offset: number|undefined) => {
   try {
     return fs.readFileSync(log).subarray(offset).toString('utf8');
   } catch {
@@ -65,12 +66,12 @@ const appendedSince = (log, offset) => {
  *
  * @returns `[code, line]`; `line` is `''` for none.
  */
-const classified = async (role, harness, bound, code, status, ranSeconds, output) => {
+const classified = async (role: any, harness: any, bound: any, code: number, status: any, ranSeconds: number, output: string) => {
   let answer = '';
   try {
     const { run } = await import(path.join(import.meta.dirname, 'board', 'plot-prompt-exit.mjs'));
     const argv = [status, harness, Math.floor(Date.now() / 1000), bound, ranSeconds, 0, 0].map(String);
-    run(argv, output, (text) => (answer += text), () => {});
+    run(argv, output, (text: string) => (answer += text), () => {});
   } catch {
     return [code, ''];
   }
@@ -91,7 +92,7 @@ const classified = async (role, harness, bound, code, status, ranSeconds, output
   }
 };
 
-const wait = (role, harness, log, bound, states, command) => {
+const wait = (role: any, harness: undefined, log: string|number|Buffer<ArrayBufferLike>|URL|undefined, bound: number|undefined, states: undefined, command: string[]|undefined) => {
   const offset = fs.existsSync(log) ? fs.statSync(log).size : 0;
   const startedAt = Date.now();
   const out = fs.openSync(log, 'a');
@@ -102,7 +103,7 @@ const wait = (role, harness, log, bound, states, command) => {
     bound > 0
       ? setTimeout(() => {
           timedOut = true;
-          const signal = (name) => {
+          const signal = (name: string|number|undefined) => {
             try {
               process.kill(-child.pid, name);
             } catch {
@@ -114,7 +115,7 @@ const wait = (role, harness, log, bound, states, command) => {
         }, bound * 1000)
       : null;
   let ended = false;
-  const end = async (code, status, why) => {
+  const end = async (code: number, status: number, why: string) => {
     if (ended) return;
     ended = true;
     if (timer) clearTimeout(timer);
@@ -140,7 +141,7 @@ const wait = (role, harness, log, bound, states, command) => {
   child.on('close', (status, signal) => void end(status ?? 128 + (constants.signals[signal] ?? 0), status ?? 124, ''));
 };
 
-const launch = (role, harness, log, bound, states, command) => {
+const launch = (role: string, harness: string|undefined, log: string|undefined, bound: undefined, states: undefined, command: undefined) => {
   const waiter = spawn(process.execPath, [process.argv[1], '--wait', role, harness, log, String(bound), ...states, '--', ...command], {
     detached: true,
     stdio: ['pipe', 'ignore', 'ignore'],

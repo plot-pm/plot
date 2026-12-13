@@ -34,11 +34,11 @@ const scriptsDir = path.join(repoRoot, 'skills', 'plot', 'scripts');
 const script = path.join(scriptsDir, 'plot-sprint-candidates.sh');
 const SKILL = path.join(repoRoot, 'skills', 'plot-sprint', 'SKILL.md');
 
-let tmp;
-function git(cwd, ...args) {
+let tmp: fs.PathLike;
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
-function run(cwd) {
+function run(cwd: string) {
   return JSON.parse(execFileSync('bash', [script], { encoding: 'utf8', cwd }));
 }
 
@@ -72,7 +72,7 @@ function repo({ plans = [], notAPlan = [] } = {}) {
       `# ${p.title}\n\n> A one-line summary.\n\n## Status\n\n` +
       `- **Phase:** ${p.phase}\n- **Type:** ${p.type || 'feature'}\n` +
       (p.story ? `- **Story:** ${p.story}\n` : '') +
-      '\n## Changelog\n\n' + (cl.length ? cl.map((e) => `- ${e}`).join('\n') + '\n' : '') +
+      '\n## Changelog\n\n' + (cl.length ? cl.map((e: any) => `- ${e}`).join('\n') + '\n' : '') +
       '\n## Motivation\n\nBecause.\n';
     fs.writeFileSync(path.join(w, 'docs/plans', `${p.file || `2026-08-18-${p.slug}`}.md`), body);
   }
@@ -84,7 +84,7 @@ function repo({ plans = [], notAPlan = [] } = {}) {
   return w;
 }
 
-const bySlug = (r) => Object.fromEntries(r.plans.map((p) => [p.slug, p]));
+const bySlug = (r: { plans: { map: (arg0: (p: any) => any[]) => Iterable<readonly [PropertyKey,any]>; }; }) => Object.fromEntries(r.plans.map((p: { slug: any; }) => [p.slug, p]));
 
 before(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-sc-')); });
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));

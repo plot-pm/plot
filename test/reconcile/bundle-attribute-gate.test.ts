@@ -15,17 +15,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, existsSync, type PathLike } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const rmTree = (dir) => rmSync(dir, { recursive: true, force: true });
+const rmTree = (dir: PathLike) => rmSync(dir, { recursive: true, force: true });
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-bundle-attributes.sh');
 
-const run = (root) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
+const run = (root: string) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
 
 /**
  * A shipped-bundle declaration in the shape `build.ts` writes them.
@@ -34,7 +34,7 @@ const run = (root) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
  * @param file - the artifact's basename.
  * @returns the declaration line.
  */
-const declares = (name, file) =>
+const declares = (name: any, file: any) =>
   `const shipped${name} = path.join(here, '../../skills/plot/scripts/board/${file}');`;
 
 /**
@@ -48,7 +48,7 @@ const declares = (name, file) =>
  * @param attributes - the `.gitattributes` contents.
  * @returns the fixture root.
  */
-function treeWith(outputs, attributes) {
+function treeWith(outputs: string[][]|[any,any][], attributes: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-bundle-attr-'));
   spawnSync('git', ['init', '-q', dir]);
   mkdirSync(path.join(dir, 'packages', 'board'), { recursive: true });

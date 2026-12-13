@@ -22,7 +22,7 @@ const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const scan = path.join(scripts, 'plot-reconcile-scan.sh');
 const reap = path.join(scripts, 'plot-reap.sh');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /** A fresh sandbox repository with an origin, `Worktree root` configured. */
 const freshRepo = () => {
@@ -51,7 +51,7 @@ const freshRepo = () => {
   return { tmp, repo };
 };
 
-let tmp, repo;
+let tmp: fs.PathLike, repo: string;
 
 before(() => {
   ({ tmp, repo } = freshRepo());
@@ -64,7 +64,7 @@ before(() => {
   // live worker: `plot_worker_pid` (and section 21's own `$d_pid` reading)
   // both check whether the recorded process actually runs.
   const DEAD_PID = '999999';
-  const markDispatched = (wt) => fs.writeFileSync(path.join(wt, '.plot-worker.pid'), `${DEAD_PID}\n`);
+  const markDispatched = (wt: string) => fs.writeFileSync(path.join(wt, '.plot-worker.pid'), `${DEAD_PID}\n`);
 
   const orphanDesk = path.join(repo, '.worktrees', 'free-orphaned');
   git(repo, 'branch', 'bug/orphan-candidate', 'main');

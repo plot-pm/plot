@@ -25,12 +25,12 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-fleet-scan.sh');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const pad = (n) => String(n).padStart(2, '0');
+const pad = (n: number) => String(n).padStart(2, '0');
 
 /** `YYYY-MM-DD` for a moment `hoursAgo` in the past, in LOCAL time. */
-function dateHoursAgo(hoursAgo) {
+function dateHoursAgo(hoursAgo: number) {
   const d = new Date(Date.now() - hoursAgo * 3600_000);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
@@ -53,7 +53,7 @@ function makeRepo(delivered = []) {
   git(repo, 'config', 'user.name', 'Plot Test');
   git(repo, 'config', 'commit.gpgsign', 'false');
 
-  const write = (rel, content) => {
+  const write = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -113,10 +113,10 @@ function makeRepo(delivered = []) {
   return { tmp, repo };
 }
 
-const pulse = (repo) => JSON.parse(
+const pulse = (repo: string) => JSON.parse(
   execFileSync('bash', [scan, '--offline', '--json'], { encoding: 'utf8', cwd: repo }));
 
-const files = (doc) => doc.plans.map((p) => p.file);
+const files = (doc: { plans: any[]; }) => doc.plans.map((p: { file: any; }) => p.file);
 
 test('release scope: a plan delivered an hour ago appears in the pulse', (t) => {
   const { tmp, repo } = makeRepo([{ slug: 'fresh', delivered: dateHoursAgo(1) }]);
@@ -244,7 +244,7 @@ test('pulse: each plan carries its own phase, verbatim', (t) => {
   const { tmp, repo } = makeRepo([{ slug: 'fresh', delivered: dateHoursAgo(1) }]);
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const doc = pulse(repo);
-  const byFile = Object.fromEntries(doc.plans.map((p) => [p.file, p.phase]));
+  const byFile = Object.fromEntries(doc.plans.map((p: { file: any; phase: any; }) => [p.file, p.phase]));
   assert.equal(byFile['2026-01-01-live.md'], 'approved');
   assert.equal(byFile['2026-01-01-fresh.md'], 'delivered');
   // No board vocabulary here — `Design`/`Development` are the consumer's words.

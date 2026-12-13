@@ -45,7 +45,7 @@ const FLEET_SITES = new Map([
   ['implement', 'implement-run'],
   ['auto-design', 'auto-design'],
 ]);
-const source = (file) =>
+const source = (file: string) =>
   readFileSync(
     FLEET_SITES.has(file)
       ? path.join(repoRoot, 'packages', 'fleet', 'src', 'shared', `${FLEET_SITES.get(file)}.ts`)

@@ -9,11 +9,11 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ask = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'board', 'plot-ask.mjs');
 
-const run = (meta, extra = ['--ref-resolved']) =>
+const run = (meta: string|number|RegExp, extra = ['--ref-resolved']) =>
   spawnSync('node', [ask, 'plangate', '--slug', 'g', '--source', 'origin/main@abc:docs/plans/g.md',
     '--default-branch', 'main', ...extra], { input: meta, encoding: 'utf8' });
 
-const record = (phase, impl = 'own-branches') =>
+const record = (phase: string, impl = 'own-branches') =>
   JSON.stringify({ file: 'docs/plans/g.md', phase, impl });
 
 const arms = [

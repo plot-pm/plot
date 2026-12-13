@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+export const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /**
  * A fresh bare origin plus a clone with the plan committed and pushed to

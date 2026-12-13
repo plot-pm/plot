@@ -29,8 +29,8 @@ import { startServer, makeRepo, makeStubScripts, request, rmTree, SCRIPTS_DIR } 
  * strongest available evidence that they did: nothing could have been merged or
  * pushed even if a guardrail had failed to hold.
  */
-function initRepo(dir) {
-  const run = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'ignore' });
+function initRepo(dir: string) {
+  const run = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'ignore' });
   run('init', '-q', '.');
   run('config', 'user.email', 'test@example.invalid');
   run('config', 'user.name', 'Plot Board Test');
@@ -58,7 +58,7 @@ const APPROVED = `# Already approved
 `;
 
 /** POST a transition and parse the body. */
-async function transition(port, body) {
+async function transition(port: any, body: { slug: string; transition: string; }) {
   const res = await request(port, {
     method: 'POST',
     path: '/api/transition',
@@ -84,7 +84,7 @@ async function transition(port, body) {
  * failures across `approve` and `bridge` with these three present, one without.
  * None of them was logically broken; they were starved.
  */
-function runApprove(repo, slug) {
+function runApprove(repo: any, slug: string) {
   const res = spawnSync('bash', [path.join(SCRIPTS_DIR, 'plot-approve.sh'), slug], {
     cwd: repo,
     encoding: 'utf8',
@@ -97,7 +97,7 @@ function runApprove(repo, slug) {
 }
 
 describe('the spoke refuses, and this is what it says', () => {
-  let tmp;
+  let tmp: string;
 
   before(() => {
     tmp = makeRepo({
@@ -161,7 +161,7 @@ describe('the spoke refuses, and this is what it says', () => {
 });
 
 describe('POST /api/transition: the spoke\'s refusal reaches the caller intact', () => {
-  let tmp, server;
+  let tmp: string, server: unknown;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-needs-a-human.md', content: DRAFT_IN_SESSION }] });
@@ -209,7 +209,7 @@ describe('POST /api/transition: the spoke\'s refusal reaches the caller intact',
 });
 
 describe('POST /api/transition: what it will not pretend to do', () => {
-  let tmp, server, stub;
+  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-already-approved.md', content: APPROVED }] });

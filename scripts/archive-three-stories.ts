@@ -77,7 +77,7 @@ const SLUGS = [
 ];
 
 /** One frontmatter field's value, or `''`. */
-const field = (frontmatter, name) => {
+const field = (frontmatter: string, name: string) => {
   const m = frontmatter.match(new RegExp(`^${name}:\\s*(.+)$`, 'm'));
   return m ? m[1].trim() : '';
 };

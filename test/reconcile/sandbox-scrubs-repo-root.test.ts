@@ -58,9 +58,9 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dispatch = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-dispatch.sh');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const alive = (pid) => {
+const alive = (pid: number) => {
   try {
     process.kill(pid, 0);
     return true;
@@ -71,7 +71,7 @@ const alive = (pid) => {
 
 // Waits, at most 10 s, until every pid the desk recorded at launch has exited.
 // Without a desk there are no pids to read: the test failed before it made one.
-const workersGone = async (desk) => {
+const workersGone = async (desk: string|undefined) => {
   if (desk === undefined) return;
   const pids = ['.plot-worker.pid', '.plot-worker.wrapper.pid']
     .map((name) => {

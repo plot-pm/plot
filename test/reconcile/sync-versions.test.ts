@@ -14,30 +14,30 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, type PathOrFileDescriptor } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 
-const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
+const readJson = (file: PathOrFileDescriptor) => JSON.parse(readFileSync(file, 'utf8'));
 
 /** The directory in this repository that holds an entry's plugin: a relative source, or this repository's root for a remote one. */
-const localDir = (source) => (typeof source === 'string' ? source : '.');
+const localDir = (source: any) => (typeof source === 'string' ? source : '.');
 
-const plotEntry = (root) => readJson(path.join(root, '.claude-plugin', 'marketplace.json')).plugins.find((e) => e.name === 'plot');
+const plotEntry = (root: string) => readJson(path.join(root, '.claude-plugin', 'marketplace.json')).plugins.find((e: { name: string; }) => e.name === 'plot');
 
 /** Each marketplace entry's version beside the version its plugin.json declares. */
-const entryVersions = (root) =>
-  readJson(path.join(root, '.claude-plugin', 'marketplace.json')).plugins.map((entry) => ({
+const entryVersions = (root: string) =>
+  readJson(path.join(root, '.claude-plugin', 'marketplace.json')).plugins.map((entry: { name: any; version: any; source: any; }) => ({
     name: entry.name,
     entry: entry.version,
     pluginJson: readJson(path.join(root, localDir(entry.source), '.claude-plugin', 'plugin.json')).version,
   }));
 
 /** A copy of the files the sync reads and writes, with package.json at `version`. */
-const fixture = (version) => {
+const fixture = (version: string) => {
   const root = mkdtempSync(path.join(tmpdir(), 'plot-sync-versions-'));
   mkdirSync(path.join(root, '.dev', 'scripts'), { recursive: true });
   cpSync(path.join(repoRoot, '.dev', 'scripts', 'sync-versions.sh'), path.join(root, '.dev', 'scripts', 'sync-versions.sh'));
@@ -74,12 +74,12 @@ test('a sync writes the release version into plot only, and every entry still eq
   assert.equal(run.status, 0, run.stderr);
 
   const after = entryVersions(root);
-  assert.equal(after.find((v) => v.name === 'plot').entry, '97.98.99');
-  assert.equal(after.find((v) => v.name === 'plot').pluginJson, '97.98.99');
+  assert.equal(after.find((v: { name: string; }) => v.name === 'plot').entry, '97.98.99');
+  assert.equal(after.find((v: { name: string; }) => v.name === 'plot').pluginJson, '97.98.99');
   assert.equal(plotEntry(root).source.ref, 'v97.98.99');
   for (const v of after) assert.equal(v.entry, v.pluginJson, `${v.name}: marketplace ${v.entry}, plugin.json ${v.pluginJson}`);
-  for (const v of after.filter((x) => x.name !== 'plot')) {
-    assert.equal(v.entry, before.find((b) => b.name === v.name).entry, `${v.name} changed version`);
+  for (const v of after.filter((x: { name: string; }) => x.name !== 'plot')) {
+    assert.equal(v.entry, before.find((b: { name: any; }) => b.name === v.name).entry, `${v.name} changed version`);
   }
 });
 
@@ -88,7 +88,7 @@ test('a sync over a plot entry that installs from the default branch fails and w
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const file = path.join(root, '.claude-plugin', 'marketplace.json');
   const relative = readJson(file);
-  relative.plugins = relative.plugins.map((e) => (e.name === 'plot' ? { ...e, source: './' } : e));
+  relative.plugins = relative.plugins.map((e: { name: string; }) => (e.name === 'plot' ? { ...e, source: './' } : e));
   writeFileSync(file, `${JSON.stringify(relative, null, 2)}\n`);
 
   const run = spawnSync('bash', [path.join(root, '.dev', 'scripts', 'sync-versions.sh')], { encoding: 'utf8' });

@@ -5,7 +5,7 @@
 // bound and a run ended with every test passing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,14 +16,14 @@ const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-step-bounds.sh');
 const realCi = path.join(repoRoot, '.github', 'workflows', 'ci.yml');
 
-const run = (root) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
+const run = (root: string) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
 
 /**
  * A throwaway tree holding `.github/workflows/ci.yml` and, when given, a root
  * `package.json`. Returns the directory `mkdtempSync` returned, so the caller
  * removes exactly that and nothing else.
  */
-const treeWith = (ci, pkg) => {
+const treeWith = (ci: string|NodeJS.ArrayBufferView<ArrayBufferLike>, pkg: { scripts: { 'test:contracts': string; }; }|undefined) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-step-bounds-'));
   mkdirSync(path.join(dir, '.github', 'workflows'), { recursive: true });
   writeFileSync(path.join(dir, '.github', 'workflows', 'ci.yml'), ci);
@@ -49,7 +49,7 @@ const oneStep = ({ limit, run: body, name = 'Helper contract tests', jobLimit = 
   '',
 ].join('\n');
 
-const refusalLines = (got) => got.stderr.split('\n').filter((l) => l.startsWith('check-step-bounds:'));
+const refusalLines = (got: SpawnSyncReturns<string>) => got.stderr.split('\n').filter((l: string) => l.startsWith('check-step-bounds:'));
 
 test('step bounds gate: timeout-minutes 16 over bounded.sh 1500 is refused', () => {
   const dir = treeWith(oneStep({ limit: 16, run: './scripts/owned-run.sh ./scripts/bounded.sh 1500 node --test x.mjs' }));

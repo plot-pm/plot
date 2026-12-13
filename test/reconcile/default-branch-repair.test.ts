@@ -26,7 +26,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const helper = path.join(scripts, 'plot-default-branch.sh');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd }).trim();
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd }).trim();
 
 /**
  * A real origin and a clone of it, with a second branch on the remote.
@@ -35,7 +35,7 @@ const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd 
  * no remote could not tell a repair from a no-op. `other` exists so the
  * leave-alone case has a resolvable non-default branch to point at.
  */
-const sandbox = (label) => {
+const sandbox = (label: string) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), `plot-defbranch-${label}-`));
   const origin = path.join(root, 'origin.git');
   const work = path.join(root, 'work');
@@ -57,13 +57,13 @@ const sandbox = (label) => {
   return { root, work };
 };
 
-const rmTree = (dir) => fs.rmSync(dir, { recursive: true, force: true });
+const rmTree = (dir: fs.PathLike) => fs.rmSync(dir, { recursive: true, force: true });
 
 /** Sources the helper and runs one expression, returning stdout and stderr. */
-const call = (cwd, expr) =>
+const call = (cwd: string, expr: string) =>
   spawnSync('bash', ['-c', `. "${helper}"; ${expr}`], { cwd, encoding: 'utf8' });
 
-const symref = (cwd) => {
+const symref = (cwd: string) => {
   const got = spawnSync('git', ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'],
     { cwd, encoding: 'utf8' });
   return got.status === 0 ? got.stdout.trim() : '';

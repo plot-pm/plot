@@ -6,12 +6,13 @@
 // without doing any of it. These tests hold that line.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { execFileSync, spawn, spawnSync, type ChildProcessByStdio } from 'node:child_process';
+import { fileURLToPath, URL } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isOwn, ownMembers, readPid, record, signalOwn, signalRecorded } from './own-process.ts';
+import type { Readable } from 'node:stream';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dispatch = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-dispatch.sh');
@@ -51,9 +52,9 @@ fs.writeFileSync(path.join(noPrHost, 'gh'),
   '#!/usr/bin/env bash\ncase "$1 $2" in\n  "pr view") echo "no pull requests found" >&2; exit 1 ;;\n  *) echo "{}" ;;\nesac\n', { mode: 0o755 });
 process.env.PATH = `${noPrHost}${path.delimiter}${process.env.PATH}`;
 
-let tmp, repo;
+let tmp: fs.PathLike, repo: string;
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
@@ -69,7 +70,7 @@ function git(cwd, ...args) {
  * @param args the git arguments.
  * @returns git's stdout.
  */
-function gitInLiveDesk(cwd, ...args) {
+function gitInLiveDesk(cwd: string, ...args: string[]) {
   const deadline = Date.now() + 10_000;
   for (;;) {
     try {
@@ -80,7 +81,7 @@ function gitInLiveDesk(cwd, ...args) {
     }
   }
 }
-function run(args, cwd = repo) {
+function run(args: string[], cwd = repo) {
   return execFileSync('bash', [dispatch, ...args], { encoding: 'utf8', cwd });
 }
 
@@ -121,14 +122,14 @@ function run(args, cwd = repo) {
  * @param wt where the desk goes.
  * @returns the desk's path.
  */
-function desk(repoRoot, branch, wt) {
+function desk(repoRoot: string, branch: string, wt: string) {
   git(repoRoot, 'worktree', 'add', '-q', '-b', branch, wt, 'origin/main');
   git(wt, 'commit', '-q', '--allow-empty', '-m', `plot: claim ${branch}`);
   git(wt, 'push', '-qu', 'origin', branch);
   return wt;
 }
 
-function staff(repoRoot, branch, wt) {
+function staff(repoRoot: string, branch: string, wt: fs.PathLike) {
   git(repoRoot, 'worktree', 'add', '-q', '-b', branch, wt, 'origin/main');
   git(wt, 'commit', '-q', '--allow-empty', '-m', `plot: claim ${branch}`);
   git(wt, 'push', '-qu', 'origin', branch);
@@ -302,7 +303,7 @@ test('dispatch: the script never invokes a skill', () => {
  * physical main checkout: only an install that applies to the repository
  * decides, and a project entry applies only to its own `projectPath`.
  */
-function pluginRegistry(dir, { reach, version = '1.2.0', projectPath } = {}) {
+function pluginRegistry(dir: string, { reach, version = '1.2.0', projectPath } = {}) {
   const root = path.join(dir, 'plugins');
   const install = path.join(root, 'cache', 'some-marketplace', 'plot', version);
   fs.mkdirSync(path.join(install, 'skills', 'plot-approve'), { recursive: true });
@@ -330,7 +331,7 @@ function pluginRegistry(dir, { reach, version = '1.2.0', projectPath } = {}) {
 }
 
 /** A repo whose plan has a real `Worker command`, with control over the brief. */
-function repoForBrief(label, { brief, briefCommand, pluginReach = true } = {}) {
+function repoForBrief(label: string, { brief, briefCommand, pluginReach = true } = {}) {
   const t = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), `plot-brief-${label}-`)));
   const o = path.join(t, 'origin.git');
   const r = path.join(t, 'repo');
@@ -386,12 +387,12 @@ function repoForBrief(label, { brief, briefCommand, pluginReach = true } = {}) {
     // sentinel of the test's own would need a second waiter that could drift
     // from this one. `plot-config.sh` reads the working tree, so no push is
     // needed; the plan and its branches are already on the ref.
-    setBriefCommand: (cmd) => {
+    setBriefCommand: (cmd: any) => {
       const md = path.join(r, 'CLAUDE.md');
       fs.writeFileSync(md, fs.readFileSync(md, 'utf8') + `- **Brief command:** ${cmd}\n`);
     },
     // Run dispatch against this fixture's registry rather than the machine's.
-    dispatch: (args, opts = {}) => {
+    dispatch: (args: any, opts = {}) => {
       // PLOT_REPO_ROOT IS SCRUBBED, and the sandbox is the point. Since
       // `config-takes-the-callers-root`, `plot-config.sh` prefers an exported
       // `PLOT_REPO_ROOT` over `git rev-parse`, so a run inheriting one from a
@@ -474,7 +475,7 @@ test('dispatch: a branch WITH a brief is handed to the registry', () => {
 // The hand-over arm asks `plot-dispatch-command.mjs --hand-over`, which removes
 // the branch's line from the refused-slice record for a person and keeps it for
 // `PLOT_UNATTENDED=1` and for fleetd's auto-dispatch.
-const refusedHandOver = (label, env) => {
+const refusedHandOver = (label: string, env: { PLOT_UNATTENDED?: string; PLOT_DISPATCH_CALLER?: string; }) => {
   const f = repoForBrief(label, { brief: 'Real specification.\n' });
   const home = path.join(f.tmp, 'refused');
   fs.mkdirSync(home, { recursive: true });
@@ -509,7 +510,7 @@ test('dispatch: fleetd\'s auto-dispatch keeps a refused slice\'s line', () => {
 // A DRY RUN NAMES A REFUSED SLICE'S HOLD AND WRITES NOTHING (#3837). It asks
 // `plot-dispatch-command.mjs --refusal`, which reads the record and prints the
 // line, the hold and the dispatch that releases it.
-const refusedDryRun = (label, tsvText) => {
+const refusedDryRun = (label: string, tsvText: string|NodeJS.ArrayBufferView<ArrayBufferLike>|null) => {
   const f = repoForBrief(label, { brief: 'Real specification.\n' });
   const home = path.join(f.tmp, 'refused');
   fs.mkdirSync(home, { recursive: true });
@@ -521,8 +522,8 @@ const refusedDryRun = (label, tsvText) => {
   return { out, left };
 };
 const REFUSED_TSV = 'feature/needs-more\nfeature/needs\tsess-9\tthe desk was refused\t2026-12-01T10:00:00.000Z\n';
-const dispatchLine = (out) => out.split('\n').filter((l) => l.startsWith('would dispatch '));
-const summaryLine = (out) => out.split('\n').find((l) => l.startsWith('summary: '));
+const dispatchLine = (out: string) => out.split('\n').filter((l: string) => l.startsWith('would dispatch '));
+const summaryLine = (out: string) => out.split('\n').find((l: string) => l.startsWith('summary: '));
 
 test('dispatch: a dry run of a refused slice names the hold and the dispatch that releases it', () => {
   const { out } = refusedDryRun('dry-refused', REFUSED_TSV);
@@ -558,7 +559,7 @@ test('plot-dispatch-command.mjs --refusal prints the line, the hold where one ex
   git(t, 'init', '-q');
   const tsv = path.join(t, 'refused-slices.tsv');
   fs.writeFileSync(tsv, REFUSED_TSV);
-  const ask = (args) => spawnSync('node', [bundle, '--refusal', ...args],
+  const ask = (args: string[]) => spawnSync('node', [bundle, '--refusal', ...args],
     { encoding: 'utf8', cwd: t, env: { ...process.env, PLOT_REFUSED_SLICES_HOME: t } });
   const held = ask(['b', 'feature/needs', 'would dispatch feature/needs → /w']);
   assert.equal(held.status, 0, held.stderr);
@@ -1023,10 +1024,10 @@ test('dispatch: an absent plugin registry allows, and says it could not verify',
  * directory per `plot@` record; `reach` on a record places its
  * `skills/plot-implement/`. Returns the registry root and the install paths.
  */
-const customRegistry = (f, label, records) => {
+const customRegistry = (f: { tmp: any; repo?: string; sentinel?: string; worktree?: string; briefRan?: string; plugins?: { root: string; install: string; }; setBriefCommand?: (cmd: any) => void; dispatch?: (args: any,opts?: {}) => string; briefCommandRan?: () => boolean; workerStarted?: () => boolean; cleanup?: () => void; }, label: string, records: any[]) => {
   const dir = path.join(f.tmp, label);
   const plugins = {};
-  const installs = records.map((r, i) => {
+  const installs = records.map((r: { reach: any; key: any; scope: any; projectPath: any; }, i: any) => {
     const install = path.join(dir, 'cache', 'm', 'plot', `${i}.0.0`);
     fs.mkdirSync(path.join(install, 'skills', 'plot-approve'), { recursive: true });
     if (r.reach) fs.mkdirSync(path.join(install, 'skills', 'plot-implement'), { recursive: true });
@@ -1216,7 +1217,7 @@ test('dispatch: a branch it cannot hand over is refused once, not forever', () =
 });
 
 // A plan in a given phase, in its own throwaway repo. Returns { repo, run }.
-function repoWithPlan(statusBlock, label) {
+function repoWithPlan(statusBlock: string, label: string) {
   const t = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), `plot-gate-${label}-`)));
   const o = path.join(t, 'origin.git');
   const r = path.join(t, 'repo');
@@ -1404,7 +1405,7 @@ test('dispatch: --status distinguishes a live worker from a dead one', () => {
 // `manifest: true` a registry manifest stamped before the spawn proves the pid
 // is the one launched there. `PLOT_AGENT_GRACE_SECONDS=0` makes the absent
 // agent a definite absence, so the desk reads `finished` or `stalled`.
-const loopDesk = (label, { manifest = false } = {}) => {
+const loopDesk = (label: string, { manifest = false } = {}) => {
   const { tmp, repo: r } = repoWithPlan('- **Phase:** Approved', label);
   const wt = desk(r, 'feature/g', path.join(r, '.worktrees', 'feature-g'));
   const stamp = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString().replace(/\.\d+Z$/, 'Z');
@@ -1419,7 +1420,7 @@ const loopDesk = (label, { manifest = false } = {}) => {
       null, 2)}\n`);
   }
   const env = { ...process.env, PLOT_AGENT_GRACE_SECONDS: '0' };
-  const ask = (...args) => spawnSync('bash', [dispatch, ...args], { encoding: 'utf8', cwd: r, timeout: 30_000, env });
+  const ask = (...args: any[]) => spawnSync('bash', [dispatch, ...args], { encoding: 'utf8', cwd: r, timeout: 30_000, env });
   const done = () => {
     loop.kill();
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -1529,7 +1530,7 @@ test('dispatch: --stop refuses without a branch and never kills everything', () 
 // A second mode flag, or a second branch for one, refuses before the first side
 // effect (#3138). Each case runs against a desk a bare `--stop feature/g` signals,
 // so a parser that took the last flag would end the loop these tests keep alive.
-const refusesOverLiveDesk = (label, args, pattern) => {
+const refusesOverLiveDesk = (label: string, args: string[], pattern: RegExp) => {
   const { wt, loop, ask, done } = loopDesk(label);
   try {
     const r = ask(...args);
@@ -1710,7 +1711,7 @@ test('dispatch: --status tells a finished worker from a crashed one', () => {
 // CI cannot reach a host.
 
 /** A repo whose bare remote refuses (or accepts) pushes to main. */
-function repoForBooking(label, { refuseMain = false, stateBranch = '' } = {}) {
+function repoForBooking(label: string, { refuseMain = false, stateBranch = '' } = {}) {
   const t = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), `plot-started-${label}-`)));
   const o = path.join(t, 'origin.git');
   const r = path.join(t, 'repo');
@@ -2171,7 +2172,7 @@ test('dispatch: .plot-worker.wrapper.pid names the agent\'s ACTUAL parent', () =
  * A repo with a two-branch plan, plus a helper to plant work in flight on a
  * branch of any name (including one from a different plan entirely).
  */
-function repoWithInFlight(label) {
+function repoWithInFlight(label: string) {
   const t = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), `plot-inflight-${label}-`)));
   const o = path.join(t, 'origin.git');
   const r = path.join(t, 'repo');
@@ -2196,10 +2197,10 @@ function repoWithInFlight(label) {
   git(r, 'commit', '-qm', 'plan');
   git(r, 'push', '-q', 'origin', 'main');
 
-  const worktrees = [];
+  const worktrees: string[] = [];
 
   /** A branch with a worktree, holding `files` in a COMMIT that is never pushed. */
-  function committedWork(branch, files) {
+  function committedWork(branch: string, files: { [s: string]: unknown; }|ArrayLike<unknown>) {
     const wt = path.join(r, '.worktrees', branch.replace(/\//g, '-'));
     git(r, 'worktree', 'add', '-q', '-b', branch, wt, 'origin/main');
     git(wt, 'config', 'user.email', 'test@example.invalid');
@@ -2216,7 +2217,7 @@ function repoWithInFlight(label) {
   }
 
   /** A branch with a worktree holding `files` UNCOMMITTED — no ref carries these. */
-  function uncommittedWork(branch, files) {
+  function uncommittedWork(branch: string, files: { [s: string]: unknown; }|ArrayLike<unknown>) {
     const wt = path.join(r, '.worktrees', branch.replace(/\//g, '-'));
     git(r, 'worktree', 'add', '-q', '-b', branch, wt, 'origin/main');
     for (const [f, body] of Object.entries(files)) {
@@ -2237,7 +2238,7 @@ function repoWithInFlight(label) {
    * reported as blocking itself) is about `committed_files`, which reads refs
    * and needs no worktree at all.
    */
-  function committedWorkNoWorktree(branch, files) {
+  function committedWorkNoWorktree(branch: string, files: { [s: string]: unknown; }|ArrayLike<unknown>) {
     const tmpwt = path.join(t, `mk-${branch.replace(/\//g, '-')}`);
     git(r, 'worktree', 'add', '-q', '-b', branch, tmpwt, 'origin/main');
     git(tmpwt, 'config', 'user.email', 'test@example.invalid');
@@ -2257,7 +2258,7 @@ function repoWithInFlight(label) {
   }
 
   /** A branch claimed but holding nothing: an EMPTY commit, like a real claim. */
-  function bareClaim(branch) {
+  function bareClaim(branch: string) {
     const wt = path.join(r, '.worktrees', branch.replace(/\//g, '-'));
     git(r, 'worktree', 'add', '-q', '-b', branch, wt, 'origin/main');
     git(wt, 'config', 'user.email', 'test@example.invalid');
@@ -2457,7 +2458,7 @@ test('dispatch: consults no candidate-side prediction', () => {
 
   // Compare only the in-flight lines: the worktree paths differ between the
   // two throwaway repos, so the full output cannot be equal by construction.
-  const inFlight = (s) => s.split('\n').filter((l) => l.includes('in flight')).join('\n');
+  const inFlight = (s: string) => s.split('\n').filter((l: string|string[]) => l.includes('in flight')).join('\n');
   assert.equal(inFlight(withDecl), inFlight(withoutDecl),
     `a candidate-side declaration must change nothing:\n${withDecl}\n---\n${withoutDecl}`);
   // And it must not have started predicting a collision from the declaration.
@@ -2636,7 +2637,7 @@ test('dispatch: a report under both caps is never truncated', () => {
 // defect survived.
 
 /** A repo with a one-branch approved plan and whatever Plot Config you pass. */
-function repoWithConfig(label, extraConfig = '') {
+function repoWithConfig(label: string, extraConfig = '') {
   const t = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), `plot-worker-${label}-`)));
   const o = path.join(t, 'origin.git');
   const r = path.join(t, 'repo');
@@ -2679,9 +2680,9 @@ function repoWithConfig(label, extraConfig = '') {
  * line, because that is exactly what the tests below assert — a block that
  * could show one, shown not to.
  */
-function summaryBlock(out) {
+function summaryBlock(out: string) {
   const lines = out.split('\n');
-  const i = lines.findIndex((l) => l.startsWith('summary:'));
+  const i = lines.findIndex((l: string) => l.startsWith('summary:'));
   assert.ok(i >= 0, `no summary footer in:\n${out}`);
   return lines.slice(Math.max(0, i - 1), i + 1).join('\n');
 }
@@ -2864,7 +2865,7 @@ test('plot-init: writes the worker loop and names no harness', () => {
 function repoWithSharedPlan({ sharedPhase, localPhase = null, label, noRemote = false }) {
   const t = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), `plot-shared-${label}-`)));
   const r = path.join(t, 'repo');
-  const plan = (phase) =>
+  const plan = (phase: never) =>
     `# G\n\n## Status\n\n- **Phase:** ${phase}\n- **Type:** feature\n- **Impl:** own branches\n\n## Branches\n\n- \`feature/g\` — one\n`;
 
   if (noRemote) {
@@ -2899,7 +2900,7 @@ function repoWithSharedPlan({ sharedPhase, localPhase = null, label, noRemote = 
 // stderr is captured on BOTH paths: --allow-local announces itself on stderr
 // while exiting 0, so a helper that only kept stderr from the failure path
 // could not tell an announced escape from a silent one.
-function tryRun(args, cwd) {
+function tryRun(args: string[], cwd: string) {
   const r = spawnSync('bash', [dispatch, ...args], { encoding: 'utf8', cwd });
   return { code: r.status, out: r.stdout ?? '', err: r.stderr ?? '' };
 }
@@ -2991,7 +2992,7 @@ test('dispatch: --allow-local is the explicit escape, and says it took it', () =
  * A repo with a one-branch plan whose branch can be given a worktree in any of
  * the three states that matter: unmerged work, merged work, or none at all.
  */
-function repoWithHeldBranch(label) {
+function repoWithHeldBranch(label: string) {
   const t = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), `plot-held-${label}-`)));
   const o = path.join(t, 'origin.git');
   const r = path.join(t, 'repo');
@@ -3012,9 +3013,9 @@ function repoWithHeldBranch(label) {
   git(r, 'push', '-q', 'origin', 'main');
 
   const wt = path.join(path.dirname(r), 'plot-wt-feature-held');
-  const worktrees = [];
+  const worktrees: string[] = [];
 
-  function configure(w) {
+  function configure(w: string) {
     git(w, 'config', 'user.email', 'test@example.invalid');
     git(w, 'config', 'user.name', 'Plot Test');
     git(w, 'config', 'commit.gpgsign', 'false');
@@ -3672,7 +3673,7 @@ function gateRepo() {
  * the background, so an immediate check would report "no worker" even for a
  * launch that simply had not run yet.
  */
-function workerRan(sentinel, ms = 3000) {
+function workerRan(sentinel: fs.PathLike, ms = 3000) {
   const deadline = Date.now() + ms;
   while (Date.now() < deadline && !fs.existsSync(sentinel)) execFileSync('sleep', ['0.1']);
   return fs.existsSync(sentinel);
@@ -3927,7 +3928,7 @@ test('dispatch: a nested worktree stays invisible to git status and the marker g
  *
  * @param wt the desk.
  */
-const endDesk = (wt) => {
+const endDesk = (wt: string) => {
   const rec = readPid(path.join(wt, '.plot-worker.wrapper.pid'));
   if (rec === undefined) return;
   const own = { recordedAt: rec.recordedAt };
@@ -3938,7 +3939,7 @@ const endDesk = (wt) => {
   };
   // A `ps` that cannot answer counts as a member still running.
   const gone = () => !isOwn(rec.pid, own) && (ownMembers(rec.pid, desk)?.length ?? 1) === 0;
-  const waitGone = (ms) => {
+  const waitGone = (ms: number) => {
     const deadline = Date.now() + ms;
     while (Date.now() < deadline && !gone()) spawnSync('sleep', ['0.1']);
     return gone();
@@ -3970,7 +3971,7 @@ const endDesk = (wt) => {
  *
  * @param checkout the repository whose desks are being torn down.
  */
-function reapFixtureWorkers(checkout) {
+function reapFixtureWorkers(checkout: string) {
   const desks = path.join(checkout, '.worktrees');
   if (!fs.existsSync(desks)) return;
   // THE WRAPPER WRITES ITS OWN PID FIRST AND THE AGENT'S SECOND, so a teardown
@@ -4010,7 +4011,7 @@ function reapFixtureWorkers(checkout) {
  * @param env extra environment for the run.
  * @returns what the run printed.
  */
-function runDetached(args, cwd, env = {}) {
+function runDetached(args: string[], cwd: string, env = {}) {
   return runDetachedFully(args, cwd, env).out;
 }
 
@@ -4046,7 +4047,7 @@ const DETACHED_TIMEOUT_MS = 120_000;
  * @param env extra environment for the run.
  * @returns `out` — what it printed; `killed` — whether it hit the timeout.
  */
-function runDetachedFully(args, cwd, env = {}) {
+function runDetachedFully(args: string[], cwd: string, env = {}) {
   // PLOT_REPO_ROOT IS SCRUBBED — see the `dispatch:` helper above for why. The
   // delete follows the caller's spread for the same reason it does there.
   const childEnv = { ...process.env, ...env };
@@ -4078,7 +4079,7 @@ function runDetachedFully(args, cwd, env = {}) {
  * the moment the last worker exits, which is sooner than any interval worth
  * hardcoding and later than `force: true` alone can wait for.
  */
-function removeSandbox(root) {
+function removeSandbox(root: fs.PathLike) {
   for (let attempt = 0; attempt < 40; attempt += 1) {
     try {
       fs.rmSync(root, { recursive: true, force: true });
@@ -4112,7 +4113,7 @@ function removeSandbox(root) {
  *   `worktreeRoot` — the key's value, or `null` to write no key.
  * @returns the sandbox root and the checkout inside it.
  */
-function repoForStart(label, workerCommand = 'true', { asLoop = true, worktreeRoot = '.worktrees', prompt = true } = {}) {
+function repoForStart(label: string, workerCommand = 'true', { asLoop = true, worktreeRoot = '.worktrees', prompt = true } = {}) {
   const root = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), `plot-start-${label}-`)));
   const origin = path.join(root, 'origin.git');
   const checkout = path.join(root, 'repo');
@@ -4555,7 +4556,7 @@ test('dispatch: --start does not take a name that only contains the loop for the
  * @param label names the sandbox directory.
  * @returns the sandbox root and the checkout inside it.
  */
-function repoForLiveStart(label) {
+function repoForLiveStart(label: string) {
   return repoForStart(label, 'sleep 600');
 }
 
@@ -4567,7 +4568,7 @@ function repoForLiveStart(label) {
  * @param checkout the sandbox checkout.
  * @returns `{ wrapper, agent }` pid numbers, either possibly undefined.
  */
-function deskPids(checkout) {
+function deskPids(checkout: string) {
   const desks = path.join(checkout, '.worktrees');
   const found = {};
   for (const desk of fs.existsSync(desks) ? fs.readdirSync(desks) : []) {
@@ -4591,7 +4592,7 @@ function deskPids(checkout) {
  * @param key `wrapper` or `agent`.
  * @returns the pid, or undefined if none appeared within five seconds.
  */
-function waitForPid(checkout, key) {
+function waitForPid(checkout: string, key: string) {
   const deadline = Date.now() + 5_000;
   while (Date.now() < deadline) {
     const pid = deskPids(checkout)[key];
@@ -4602,13 +4603,13 @@ function waitForPid(checkout, key) {
 }
 
 /** The command line of a pid, or '' when it is gone. */
-function commandOf(pid) {
+function commandOf(pid: number) {
   const ps = spawnSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' });
   return (ps.stdout ?? '').trim();
 }
 
 /** The parent pid of a pid, or undefined when it is gone. */
-function parentOf(pid) {
+function parentOf(pid: any) {
   const ps = spawnSync('ps', ['-o', 'ppid=', '-p', String(pid)], { encoding: 'utf8' });
   const ppid = Number((ps.stdout ?? '').trim());
   return Number.isInteger(ppid) && ppid > 0 ? ppid : undefined;
@@ -4618,7 +4619,7 @@ function parentOf(pid) {
  * SIGKILLs each pid given that still names the process stamped for it, and
  * skips the ones already gone or reused.
  */
-function killPids(...pids) {
+function killPids(...pids: unknown[]) {
   for (const pid of pids) {
     if (pid === undefined) continue;
     signalOwn(pid, 'SIGKILL');
@@ -4814,14 +4815,14 @@ test('dispatch: a claim whose Brief command never exits returns through a pipe',
 // passes before the fix and proves nothing.
 
 /** The process group of a pid, or undefined when it is gone. */
-function pgidOf(pid) {
+function pgidOf(pid: number) {
   const ps = spawnSync('ps', ['-o', 'pgid=', '-p', String(pid)], { encoding: 'utf8' });
   const pgid = Number((ps.stdout ?? '').trim());
   return Number.isInteger(pgid) && pgid > 0 ? pgid : undefined;
 }
 
 /** Whether a pid is a live process; a zombie counts as gone. */
-function isAlive(pid) {
+function isAlive(pid: undefined) {
   if (pid === undefined) return false;
   const ps = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' });
   const stat = (ps.stdout ?? '').trim();
@@ -4829,7 +4830,7 @@ function isAlive(pid) {
 }
 
 /** Waits up to five seconds for a pid to be gone, then answers whether it is. */
-function waitGone(pid) {
+function waitGone(pid: number) {
   const deadline = Date.now() + 5_000;
   while (Date.now() < deadline) {
     if (!isAlive(pid)) return true;
@@ -4845,7 +4846,7 @@ function waitGone(pid) {
  * @param desk the desk's absolute path.
  * @returns `{ file, json }`, or undefined if no stamped manifest appeared within five seconds.
  */
-function stampedManifest(checkout, desk) {
+function stampedManifest(checkout: string, desk: fs.PathLike) {
   const dir = path.join(checkout, '.plot', 'agents');
   const deadline = Date.now() + 5_000;
   while (Date.now() < deadline) {
@@ -4869,7 +4870,7 @@ function stampedManifest(checkout, desk) {
  * a group this test's launch created — never the test's own group, and never a
  * group another process leads.
  */
-function killAgentGroups(...pids) {
+function killAgentGroups(...pids: unknown[]) {
   for (const pid of pids) {
     if (pid === undefined) continue;
     if (pgidOf(pid) === pid && pid !== pgidOf(process.pid)) {
@@ -4886,7 +4887,7 @@ function killAgentGroups(...pids) {
  * @param cwd the checkout to run in.
  * @returns the child, and `output()` — everything it printed so far.
  */
-function spawnDetachedDispatch(args, cwd) {
+function spawnDetachedDispatch(args: string[], cwd: string) {
   const env = { ...process.env };
   delete env.PLOT_REPO_ROOT;
   const child = spawn('bash', [dispatch, ...args], { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -4902,7 +4903,7 @@ function spawnDetachedDispatch(args, cwd) {
  * @param run what `spawnDetachedDispatch` returned.
  * @param pattern what to wait for.
  */
-function readUntil(run, pattern) {
+function readUntil(run: { child: any; output: any; }, pattern: RegExp) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`no ${pattern} within ${DETACHED_TIMEOUT_MS} ms:\n${run.output()}`)), DETACHED_TIMEOUT_MS);
     const check = () => {
@@ -4920,7 +4921,7 @@ function readUntil(run, pattern) {
 }
 
 /** Resolves when a child has closed its streams and exited. */
-function closed(child) {
+function closed(child: ChildProcessByStdio<null,Readable,Readable>) {
   return new Promise((resolve) => {
     if (child.exitCode !== null || child.signalCode !== null) resolve();
     else child.on('close', () => resolve());
@@ -4976,8 +4977,8 @@ test('dispatch: --stop from another group ends its own agent and its monitors, a
   // both agents shared the dispatcher's group, `--stop` read a group that was
   // not its own and signalled it whole, and the sibling died with its target.
   const { root, checkout } = repoForLiveStart('siblings');
-  const wrappers = [];
-  const agents = [];
+  const wrappers: any[] = [];
+  const agents: any[] = [];
   try {
     const run = spawnDetachedDispatch(['--start', '2'], checkout);
     const out = await readUntil(run, /summary: agents=2 /);
@@ -5107,12 +5108,12 @@ test('dispatch: the wrapper\'s gone line follows a hop to the new desk', () => {
   const wt2 = path.join(path.dirname(r), 'plot-wt-feature-hopreal-2');
   const findingsA = path.join(wt, '.plot-worker.monitor.worker.jsonl');
   const findingsB = path.join(wt2, '.plot-worker.monitor.worker.jsonl');
-  let manifest;
+  let manifest: fs.PathOrFileDescriptor|undefined;
   let worktreeAtTerm = '(SIGTERM not yet sent)';
   // The four readings a failure prints: the wrapper log, both desks' findings
   // files, and the manifest's `worktree` as read when SIGTERM was sent.
   const readings = () => {
-    const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '(absent)');
+    const read = (f: string|number|URL|Buffer<ArrayBufferLike>) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '(absent)');
     return [
       `wrapper log (${path.join(wt, '.plot-worker.log')}):\n${read(path.join(wt, '.plot-worker.log'))}`,
       `launch desk findings (${findingsA}):\n${read(findingsA)}`,
@@ -5269,7 +5270,7 @@ test('dispatch: the wrapper\'s gone line falls back to the launch desk when the 
 // module reaches it — measured here as `ReferenceError: Cannot access
 // 'tempPaths' before initialization`. The list hangs off the function object,
 // which exists from the first line of the module.
-function trackTemp(dir) {
+function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
@@ -5295,7 +5296,7 @@ const scriptsDir = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
  * @param label names the sandbox directory.
  * @returns the sandbox root and the scripts directory inside it.
  */
-function pluginInstall(label) {
+function pluginInstall(label: string) {
   const root = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), `plot-plugin-${label}-`)));
   const scripts = path.join(root, 'skills', 'plot', 'scripts');
   fs.mkdirSync(path.dirname(scripts), { recursive: true });

@@ -11,7 +11,7 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL, URL } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,13 +20,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const deliver = path.join(SCRIPTS, 'plot-deliver.sh');
 
-let tmp, origin, repo, stubDir, issueCalls, repoLabelsFile, issueLabelsFile;
+let tmp: fs.PathLike, origin, repo: string, stubDir: fs.PathLike, issueCalls: string|number|URL|Buffer<ArrayBufferLike>, repoLabelsFile: fs.PathOrFileDescriptor, issueLabelsFile: fs.PathOrFileDescriptor;
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
-function run(args, { cwd = repo, expectFail = false } = {}) {
+function run(args: string[], { cwd = repo, expectFail = false } = {}) {
   try {
     const childEnv = {
       ...process.env,
@@ -169,7 +169,7 @@ ${extra.issue !== undefined ? `- **Issue:** ${extra.issue}\n` : ''}
 `;
 
 /** A second plan, written into the active index, sharing an issue and not yet Released. */
-const OTHER_PLAN = (issue, phase = 'Approved') => `# Other plan
+const OTHER_PLAN = (issue: string, phase = 'Approved') => `# Other plan
 
 ## Status
 
@@ -228,12 +228,12 @@ function issueCallLines() {
 }
 
 /** The current label set a file tracks, comma-joined by the stub; [] once no file is seeded. */
-function labelSet(file) {
+function labelSet(file: string|number|URL|Buffer<ArrayBufferLike>) {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split(',').filter(Boolean) : [];
 }
 
 /** Seeds the repo's label set and one issue's carried labels before a run. */
-function seedLabels(repoLabels, issueLabels) {
+function seedLabels(repoLabels: any[], issueLabels: any[]) {
   fs.writeFileSync(repoLabelsFile, repoLabels.join(','));
   fs.writeFileSync(issueLabelsFile, issueLabels.join(','));
 }

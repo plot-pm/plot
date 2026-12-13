@@ -25,8 +25,8 @@
  *
  * Usage: node packages/domain/corpus/record-jenkins-reads.ts
  */
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync, type SpawnOptionsWithoutStdio } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, type PathLike } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -58,7 +58,7 @@ const lift = () =>
 const PRELUDE = `date() { echo ${NOW}; }\nJEN_KEYCHAIN_SERVICE=jen\n`;
 
 /** Runs `body` in bash with the lifted functions and the given environment. */
-const shell = (body, env) => {
+const shell = (body: string, env: NodeJS.ProcessEnv|undefined) => {
   const run = spawnSync('bash', ['-c', `${PRELUDE}${lift()}\n${body}`], {
     env: { PATH: process.env.PATH, HOME: '/nonexistent', ...env },
     encoding: 'utf8',
@@ -194,7 +194,7 @@ const recordUrlFunctions = () => {
 };
 
 /** A stub Jenkins on 127.0.0.1 answering fixed bodies by path. */
-const stubJenkins = async (answers) => {
+const stubJenkins = async (answers: { [x: string]: any; }) => {
   const server = http.createServer((req, res) => {
     req.resume();
     const body = answers[(req.url ?? '').split('?')[0]];
@@ -246,9 +246,9 @@ const LIST_ANSWERS = { ...ANSWERS, '/jenkins/job/team/job/portal/api/json': { ..
 
 const recordJenOutputs = async () => {
   const store = mkdtempSync(join(tmpdir(), 'plot-record-jen-out-'));
-  const results = [];
+  const results: { name: any; argv: any; answers: any; status: any; stdout: any; }[] = [];
   try {
-    const run = async (name, answers, argv) => {
+    const run = async (name: string, answers: { "/jenkins/me/api/json"?: { fullName: string; id: string; }; "/jenkins/job/team/job/portal/api/json"?: { _class: string; name: string; fullName: string; url: string; color: null; description: string; }|{ _class: string; jobs: { _class: string; name: string; color: string; }[]; }; "/jenkins/job/team/job/deploy/api/json"?: { _class: string; name: string; fullName: string; url: string; color: string; description: string; lastBuild: { number: number; result: string; timestamp: number; duration: number; displayName: string; }; }; "/jenkins/job/team/job/portal/job/main/api/json"?: { _class: string; builds: { number: number; result: string; building: boolean; timestamp: number; url: string; actions: ({ lastBuiltRevision?: undefined; }|{ lastBuiltRevision: { SHA1: string; branch: { name: string; }[]; }; })[]; }[]; }; }, argv: string[]) => {
       const { server, port } = await stubJenkins(answers);
       try {
         const env = {
@@ -292,11 +292,11 @@ const recordJenOutputs = async () => {
 };
 
 const MULTIBRANCH_CLASS = 'org.jenkinsci.plugins.workflow.multibranch.WorkflowMultiBranchProject';
-const SHA = (n) => n.toString(16).padStart(40, '0');
+const SHA = (n: number) => n.toString(16).padStart(40, '0');
 const T0 = 1_700_000_000_000;
 
 /** One Jenkins build with the revision records the reads look at. */
-const build = (number, result, sha, branches = ['origin/main'], extra = {}) => ({
+const build = (number: number, result: string|null, sha: any, branches = ['origin/main'], extra = {}) => ({
   _class: 'org.jenkinsci.plugins.workflow.job.WorkflowRun',
   number,
   result,
@@ -469,8 +469,8 @@ const SCENARIOS = [
 ];
 
 /** Serves `routes` on 127.0.0.1 under `/jenkins`, logging each request and honouring the builds window. */
-const serve = async (routes, origins) => {
-  const seen = [];
+const serve = async (routes: { '/me/api/json': { body: { fullName: string; id: string; }; }; }|{ '/api/json': { body: { jobs: { _class: string; name: string; color: string; }[]; }; }; '/me/api/json': { body: { fullName: string; id: string; }; }; }|{ '/job/team/job/deploy/api/json': { body: { _class: string; name: string; color: string; }; }; '/me/api/json': { body: { fullName: string; id: string; }; }; }|{ '/job/team/job/legacy/api/json': { body: { _class: string; name: string; color: string; }; }; '/me/api/json': { body: { fullName: string; id: string; }; }; }|{ '/me/api/json'?: undefined; }|{ [x: string]: { destroy: boolean; }; '/me/api/json': { destroy: boolean; }; }|{ [x: string]: { body: { _class: string; builds: ({ actions: { lastBuiltRevision: { SHA1: any; branch: { name: string; }[]; }; }[]; _class: string; number: any; result: any; building: boolean; timestamp: number; url: string; }|{ actions: {}[]; _class: string; number: any; result: any; building: boolean; timestamp: number; url: string; })[]; }; }; '/me/api/json'?: undefined; }|{ [x: string]: { body: { _class: string; builds: { actions: { lastBuiltRevision: { SHA1: any; branch: { name: string; }[]; }; }[]; _class: string; number: any; result: any; building: boolean; timestamp: number; url: string; }[]; }; }; '/me/api/json'?: undefined; }|{ [x: string]: { body: { _class: string; builds: { _class: string; number: any; result: any; building: boolean; timestamp: number; url: string; actions: ({ _class?: undefined; lastBuiltRevision?: undefined; }|{ _class: string; lastBuiltRevision: { SHA1: any; branch: { SHA1: any; name: string; }[]; }; })[]; }[]; }; }; '/me/api/json'?: undefined; }|{ [x: string]: { status: number; text: string; body?: undefined; }|{ body: { _class: string; builds: { _class: string; number: any; result: any; building: boolean; timestamp: number; url: string; actions: ({ _class?: undefined; lastBuiltRevision?: undefined; }|{ _class: string; lastBuiltRevision: { SHA1: any; branch: { SHA1: any; name: string; }[]; }; })[]; }[]; }; status?: undefined; text?: undefined; }; '/me/api/json'?: undefined; }|{ [x: string]: { status: number; text: string; body?: undefined; }|{ body: { _class: string; }; status?: undefined; text?: undefined; }; '/me/api/json'?: undefined; }|{ [x: string]: { destroy: boolean; }; '/me/api/json'?: undefined; }|{ [x: string]: { status: number; headers: { Location: string; }; }; '/me/api/json'?: undefined; }, origins: { origin: any; other: any; }) => {
+  const seen: string[] = [];
   const server = http.createServer((req, res) => {
     req.resume();
     const url = req.url ?? '';
@@ -485,7 +485,7 @@ const serve = async (routes, origins) => {
       req.socket.destroy();
       return;
     }
-    const fill = (text) => text.replaceAll('{{ORIGIN}}', origins.origin()).replaceAll('{{OTHER}}', origins.other());
+    const fill = (text: unknown) => text.replaceAll('{{ORIGIN}}', origins.origin()).replaceAll('{{OTHER}}', origins.other());
     const headers = Object.fromEntries(Object.entries(route.headers ?? {}).map(([k, v]) => [k, fill(v)]));
     let text = route.text ?? JSON.stringify(route.body ?? {});
     if (route.body !== undefined && Array.isArray(route.body.builds)) {
@@ -500,7 +500,7 @@ const serve = async (routes, origins) => {
 };
 
 /** A `jen` on PATH that runs the real one and keeps what it was asked and answered. */
-const recordingShim = (dir) => {
+const recordingShim = (dir: string) => {
   writeFileSync(
     join(dir, 'jen'),
     [
@@ -519,13 +519,13 @@ const recordingShim = (dir) => {
   chmodSync(join(dir, 'jen'), 0o755);
 };
 
-const callsIn = (dir, port) =>
+const callsIn = (dir: PathLike, port: any) =>
   readdirSync(dir)
     .filter((f) => f.endsWith('.argv'))
     .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]))
     .map((f) => {
       const base = join(dir, f.replace(/\.argv$/, ''));
-      const port_ = (text) => text.replaceAll(`127.0.0.1:${port}`, '127.0.0.1:{{PORT}}');
+      const port_ = (text: string) => text.replaceAll(`127.0.0.1:${port}`, '127.0.0.1:{{PORT}}');
       return {
         argv: readFileSync(`${base}.argv`, 'utf8').split('\n').slice(0, -1),
         stdout: port_(readFileSync(`${base}.out`, 'utf8')),
@@ -535,7 +535,7 @@ const callsIn = (dir, port) =>
     });
 
 /** Runs a command without blocking the event loop, so the stub server in this process can answer it. */
-const runAsync = (cmd, args, opts) =>
+const runAsync = (cmd: string, args: readonly string[]|any[]|undefined, opts: SpawnOptionsWithoutStdio|undefined) =>
   new Promise((resolve) => {
     const child = spawn(cmd, args, { ...opts, stdio: ['ignore', 'pipe', 'pipe'] });
     const timer = setTimeout(() => child.kill('SIGKILL'), 60_000);
@@ -547,7 +547,7 @@ const runAsync = (cmd, args, opts) =>
     child.stderr.resume();
   });
 
-const liftHost = (name) => {
+const liftHost = (name: string) => {
   const run = spawnSync('awk', [`/^${name}\\(\\) *\\{/{on=1} on{print} on&&/^\\}/{on=0}`, join(ROOT, 'skills/plot/scripts/plot-host.sh')], { encoding: 'utf8' });
   if (run.status !== 0 || run.stdout === '') throw new Error(`could not lift ${name}`);
   return run.stdout;

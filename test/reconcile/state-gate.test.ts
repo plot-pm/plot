@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, readdirSync, existsSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, readdirSync, existsSync, rmSync, symlinkSync, type PathLike } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -26,7 +26,7 @@ import path from 'node:path';
 // module reaches it — measured here as `ReferenceError: Cannot access
 // 'tempPaths' before initialization`. The list hangs off the function object,
 // which exists from the first line of the module.
-function trackTemp(dir) {
+function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
@@ -39,18 +39,18 @@ const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const gate = path.join(scripts, 'plot-state-gate.sh');
 const receipt = path.join(scripts, 'plot-state-receipt.sh');
 
-const plan = (state) => `# P\n\n## Status\n\n- **State:** ${state}\n- **Type:** feature\n`;
-const sprint = (state) => `# S\n\n## Status\n\n- **State:** ${state}\n- **Release:** 1.0.0\n`;
+const plan = (state: string) => `# P\n\n## Status\n\n- **State:** ${state}\n- **Type:** feature\n`;
+const sprint = (state: string) => `# S\n\n## Status\n\n- **State:** ${state}\n- **Release:** 1.0.0\n`;
 
 // A repo carrying one committed plan, plus whatever the case stages on top.
 function repo({ files = {}, committed = {} } = {}) {
   const tmp = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-state-gate-')));
   const dir = path.join(tmp, 'repo');
   mkdirSync(dir, { recursive: true });
-  const sh = (c) => execSync(c, { cwd: dir, stdio: 'pipe' });
+  const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
   sh('git init -q -b main && git config user.email t@t && git config user.name t && git config commit.gpgsign false');
 
-  const write = (rel, body) => {
+  const write = (rel: string, body: unknown) => {
     const full = path.join(dir, rel);
     mkdirSync(path.dirname(full), { recursive: true });
     writeFileSync(full, body);
@@ -62,7 +62,7 @@ function repo({ files = {}, committed = {} } = {}) {
   return dir;
 }
 
-function run(dir, command = 'git commit -m x') {
+function run(dir: string, command = 'git commit -m x') {
   const env = { ...process.env };
   delete env.PLOT_UNATTENDED;
   return spawnSync('bash', [gate], {
@@ -74,7 +74,7 @@ function run(dir, command = 'git commit -m x') {
 }
 
 // The owner's half, through the file the owning scripts source.
-function recordReceipt(dir, rel, value) {
+function recordReceipt(dir: string, rel: string, value: string) {
   execSync(
     `. "${receipt}" && record_state_receipt "${path.join(dir, rel)}" "${value}"`,
     { cwd: dir, shell: '/bin/bash', stdio: 'pipe' },
@@ -180,7 +180,7 @@ test('state gate: a file outside the plan and sprint directories is not its busi
 // repo do. The reader is scoped to the `## Status` section, so an illustration
 // below it is prose, not a transition.
 test('state gate: a State line outside the Status section is prose', () => {
-  const quoted = (s) => `# P\n\n## Status\n\n- **State:** Draft\n\n## Format\n\n- **State:** ${s}\n`;
+  const quoted = (s: string) => `# P\n\n## Status\n\n- **State:** Draft\n\n## Format\n\n- **State:** ${s}\n`;
   const dir = repo({
     committed: { 'docs/plans/2026-01-01-x.md': quoted('Approved') },
     files: { 'docs/plans/2026-01-01-x.md': quoted('Delivered') },
@@ -442,7 +442,7 @@ test('state gate: a controller write carrying its receipt still passes after a r
 // similarity threshold. Below it the index holds `D` and `A`, and a gate that
 // dropped the `D` read the new path as a creation.
 test('state gate: a same-slug rename git does not pair is still refused', () => {
-  const filler = (word) => Array.from({ length: 40 }, (_, i) => `${word} line ${i}`).join('\n');
+  const filler = (word: string) => Array.from({ length: 40 }, (_, i) => `${word} line ${i}`).join('\n');
   const dir = repo({
     committed: { 'docs/plans/2026-01-01-x.md': `${plan('Design')}\n## Notes\n\n${filler('old')}\n` },
     files: { 'docs/plans/2026-02-02-x.md': `${plan('Approved')}\n## Notes\n\n${filler('new')}\n` },
@@ -463,7 +463,7 @@ test('state gate: a same-slug rename git does not pair is still refused', () => 
 // symlinks. Git stores a symlink as its target path and carries no `State:`
 // line, but a working-copy read follows the link and returns the plan's text.
 
-const link = (dir, rel, target) => {
+const link = (dir: string, rel: string, target: PathLike) => {
   mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
   symlinkSync(target, path.join(dir, rel));
 };
@@ -563,7 +563,7 @@ test('state gate: unparseable hook input allows', () => {
 // escape is named, per-write, and RECORDED, in plot-dispatch.sh's
 // `--allow-local` tradition.
 
-function unowned(dir, rel, value, reason) {
+function unowned(dir: string, rel: string, value: string, reason: string) {
   return spawnSync('bash', [receipt, '--unowned', rel, value, reason], {
     cwd: dir,
     encoding: 'utf8',
@@ -627,14 +627,14 @@ test('state gate: the receipt file is safe to source under set -u', () => {
 });
 
 // --- the spike approval is a second transition with its own receipt key -----
-const spikePlan = (state, spike = '') =>
+const spikePlan = (state: string, spike = '') =>
   `# P\n\n## Status\n\n- **State:** ${state}\n${spike ? `- **Spike approved:** ${spike}\n` : ''}- **Type:** feature\n`;
 const SPIKE_PATH = 'docs/plans/2026-01-01-x.md';
 const SPIKE_RECORD = '2026-10-12, jwloka, in-session';
 
 // A receipt under an arbitrary key, written the way `record_state_receipt` does:
 // the file is named by the git blob oid of the whole key string.
-const recordKeyedReceipt = (dir, key, value) => {
+const recordKeyedReceipt = (dir: string, key: string, value: string) => {
   const oid = execSync('git hash-object --stdin', { cwd: dir, input: key, encoding: 'utf8' }).trim();
   const receipts = path.join(dir, '.plot', 'state', 'state-receipts');
   mkdirSync(receipts, { recursive: true });
@@ -702,7 +702,7 @@ test('state gate: removing a Spike approved record is refused and no command own
 // one it does not (`no`), and `none` leaves the ref absent (`unknown`).
 function mergeFixture({ path: rel, base, ours, theirs, receiptForTheirs, origin = 'side' }) {
   const dir = repo({ committed: { [rel]: base } });
-  const sh = (c) => execSync(c, { cwd: dir, stdio: 'pipe' });
+  const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
   if (origin === 'base') sh('git update-ref refs/remotes/origin/main HEAD');
   sh('git checkout -qb side');
   writeFileSync(path.join(dir, rel), theirs);
@@ -802,7 +802,7 @@ test('state gate: a merge is refused the same as a plain commit when the other p
 test('state gate: an octopus merge matching only the second other parent still passes', () => {
   const rel = 'docs/plans/2026-01-01-x.md';
   const dir = repo({ committed: { [rel]: plan('Approved') } });
-  const sh = (c) => execSync(c, { cwd: dir, stdio: 'pipe' });
+  const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
 
   // side-a touches an unrelated file only, so the three-way merge of `rel`
   // resolves to exactly side-b's text — the second other parent, not the
@@ -830,7 +830,7 @@ test('state gate: an octopus merge matching only the second other parent still p
 // `HEAD`'s side, so the merge carries main's record with no receipt.
 const newPlanFromMain = ({ origin }) => {
   const dir = repo({ committed: { 'README.md': 'base\n' } });
-  const sh = (c) => execSync(c, { cwd: dir, stdio: 'pipe' });
+  const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
   sh('git checkout -qb side');
   mkdirSync(path.join(dir, 'docs/plans'), { recursive: true });
   writeFileSync(path.join(dir, SPIKE_PATH), spikePlan('Design', SPIKE_RECORD));
@@ -860,7 +860,7 @@ test('state gate: checkout --theirs of an Approved main onto a Delivered desk is
   const rel = 'docs/plans/2026-01-01-x.md';
   // Both sides edit the notes, so the path conflicts and `--theirs` takes
   // the other parent's whole text, State line included.
-  const notes = (who) => `\n## Notes\n\n${who} wrote this\n`;
+  const notes = (who: string) => `\n## Notes\n\n${who} wrote this\n`;
   const dir = mergeFixture({
     path: rel,
     base: plan('Approved') + notes('nobody'),
@@ -899,7 +899,7 @@ test('state gate: a merge whose parent containment cannot be read is refused', (
 
 test('state gate: a merge equal to HEAD only is no transition and spends no receipt', () => {
   const rel = 'docs/plans/2026-01-01-x.md';
-  const notes = (who) => `\n## Notes\n\n${who} wrote this\n`;
+  const notes = (who: string) => `\n## Notes\n\n${who} wrote this\n`;
   const dir = mergeFixture({
     path: rel,
     base: plan('Approved') + notes('nobody'),
@@ -926,7 +926,7 @@ test('state gate: a plain non-merge commit reads no other parents and keeps requ
 });
 
 // --- an issue gained on the Issue: line owes its own receipt ----------------
-const issuePlan = (state, issue) =>
+const issuePlan = (state: string, issue: string) =>
   `# P\n\n## Status\n\n- **State:** ${state}\n- **Issue:** ${issue}\n- **Type:** feature\n`;
 
 test('state gate: an issue added to a Released plan is refused and names --only-issue', () => {
@@ -963,7 +963,7 @@ function squashRepo({ key = 'plot/state', trackRef = 'refs/remotes/origin/plot/s
   const claude = `# R\n\n## Plot Config\n\n${key === '' ? '' : `- **State branch:** ${key}\n`}`;
   const planPath = 'docs/plans/2026-01-01-x.md';
   const dir = repo({ committed: { 'CLAUDE.md': claude, [planPath]: plan('Draft') } });
-  const sh = (c) => execSync(c, { cwd: dir, stdio: 'pipe', shell: '/bin/bash' }).toString().trim();
+  const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe', shell: '/bin/bash' }).toString().trim();
   writeFileSync(path.join(dir, planPath), plan('Approved'));
   sh('git commit -qam state');
   const tip = sh('git rev-parse HEAD');
@@ -1037,7 +1037,7 @@ test('state gate: a scope-change line approved by a person passes', () => {
   assert.equal(r.status, 0, `stderr: ${r.stderr}`);
 });
 
-const receiptsIn = (dir) => {
+const receiptsIn = (dir: string) => {
   const receipts = path.join(dir, '.plot', 'state', 'state-receipts');
   return existsSync(receipts) ? readdirSync(receipts) : [];
 };

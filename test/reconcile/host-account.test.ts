@@ -13,8 +13,8 @@ import path from 'node:path';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -34,7 +34,7 @@ const HOSTS_YML = `github.com:
 `;
 
 /** A scratch repo with an origin remote, a `gh` config dir, and a PATH stub dir. */
-const sandbox = (remote) => {
+const sandbox = (remote: string) => {
   const root = scratch('plot-host-account-');
   execFileSync('git', ['init', '-q', root]);
   if (remote) execFileSync('git', ['-C', root, 'remote', 'add', 'origin', remote]);
@@ -53,7 +53,7 @@ const sandbox = (remote) => {
   return { root, ghConfig, bin, called };
 };
 
-const account = (box, backend, extra = {}) => {
+const account = (box: { root: any; ghConfig: any; bin: any; called?: string; }, backend: string, extra = {}) => {
   const env = {
     ...process.env,
     PATH: `${box.bin}:${process.env.PATH}`,
@@ -68,7 +68,7 @@ const account = (box, backend, extra = {}) => {
   return { code: res.status, out: res.stdout.trim(), err: res.stderr };
 };
 
-const cliCalls = (box) =>
+const cliCalls = (box: { root?: string; ghConfig?: string; bin?: string; called: any; }) =>
   fs.existsSync(box.called) ? fs.readFileSync(box.called, 'utf8').trim() : '';
 
 test('account: GitHub answers the login from hosts.yml, and asks no API', () => {
@@ -121,7 +121,7 @@ test('account: budget_account still answers its callers as before', () => {
   const src = fs.readFileSync(adapter, 'utf8');
   const fn = src.match(/^budget_account\(\) \{\n[\s\S]*?\n\}\n/m);
   assert.ok(fn, 'budget_account is no longer defined in plot-host.sh');
-  const ask = (box, backend) =>
+  const ask = (box: { root: any; ghConfig: any; bin?: string; called?: string; }, backend: string) =>
     spawnSync('bash', ['-c', `${fn[0]}\nbudget_account ${backend}`], {
       cwd: box.root,
       encoding: 'utf8',

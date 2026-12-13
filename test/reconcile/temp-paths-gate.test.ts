@@ -18,9 +18,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-temp-paths.sh');
 
-const run = (root) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
+const run = (root: string) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
 
-const treeWith = (files) => {
+const treeWith = (files: { [s: string]: unknown; }|ArrayLike<unknown>) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-tempgate-'));
   for (const [rel, body] of Object.entries(files)) {
     const full = path.join(dir, rel);
@@ -30,9 +30,9 @@ const treeWith = (files) => {
   return dir;
 };
 
-const script = (...lines) => ['#!/usr/bin/env bash', ...lines, ''].join('\n');
+const script = (...lines: string[]) => ['#!/usr/bin/env bash', ...lines, ''].join('\n');
 
-const refuses = (name, body, rule, rel = 'skills/plot/scripts/demo.sh') => {
+const refuses = (name: string, body: string, rule: string, rel = 'skills/plot/scripts/demo.sh') => {
   test(`temp-paths gate: refuses ${name}`, () => {
     const dir = treeWith({ [rel]: body });
     const got = run(dir);
@@ -43,7 +43,7 @@ const refuses = (name, body, rule, rel = 'skills/plot/scripts/demo.sh') => {
   });
 };
 
-const passes = (name, body, rel = 'skills/plot/scripts/demo.sh') => {
+const passes = (name: string, body: string, rel = 'skills/plot/scripts/demo.sh') => {
   test(`temp-paths gate: passes ${name}`, () => {
     const dir = treeWith({ [rel]: body });
     const got = run(dir);
@@ -99,7 +99,7 @@ passes('mktemp inside plot-tmp.sh itself', script('x=$(mktemp -d "${TMPDIR:-/tmp
 // stale one is refused — run the gate's OWN body with the real `EXCEPTIONS`
 // value spliced out and a constructed one substituted; the mechanism they
 // prove does not depend on any exception currently being live.
-const fixtureGateWith = (exceptions) => {
+const fixtureGateWith = (exceptions: string) => {
   const body = readFileSync(gate, 'utf8').replace(/^EXCEPTIONS='.*'$/m, `EXCEPTIONS='${exceptions}'`);
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-tempgate-fixture-'));
   const fixtureGate = path.join(dir, 'check-temp-paths.sh');

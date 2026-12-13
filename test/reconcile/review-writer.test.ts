@@ -13,17 +13,17 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-review-writer.ts');
 
-const made = [];
-const tmp = (tag) => {
+const made: string[] = [];
+const tmp = (tag: string) => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), `plot-${tag}-`));
   made.push(d);
   return d;
 };
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd, stdio: ['ignore', 'pipe', 'pipe'] });
 
-let server;
-let apiUrl;
-let keyPath;
+let server: http.Server<typeof http.IncomingMessage,typeof http.ServerResponse>;
+let apiUrl: string;
+let keyPath: fs.PathLike;
 before(async () => {
   const root = tmp('review-writer-key');
   keyPath = path.join(root, 'app.pem');
@@ -41,7 +41,7 @@ after(() => {
   for (const d of made) fs.rmSync(d, { recursive: true, force: true });
 });
 
-const config = (reviewApp) => `# Project\n\n## Plot Config\n\n- **Plan directory:** docs/plans/\n${reviewApp === null ? '' : `- **Review app:** ${reviewApp}\n`}`;
+const config = (reviewApp: string|null) => `# Project\n\n## Plot Config\n\n- **Plan directory:** docs/plans/\n${reviewApp === null ? '' : `- **Review app:** ${reviewApp}\n`}`;
 
 /** A clone whose `origin/main` holds `pushed` as CLAUDE.md; `work` is then written to the working tree only. */
 const repo = ({ pushed, work = null, push = true }) => {
@@ -64,7 +64,7 @@ const repo = ({ pushed, work = null, push = true }) => {
   return dir;
 };
 
-const run = (cwd) => new Promise((resolve) => {
+const run = (cwd: string) => new Promise((resolve) => {
   const child = spawn('node', [script], { cwd, env: { ...process.env, GITHUB_API_URL: apiUrl } });
   let stdout = '';
   let stderr = '';
@@ -124,7 +124,7 @@ test('a Review app naming an unreadable key file exits 4', async () => {
 });
 
 /** `run` with a config home holding the key for App `id`. */
-const runWithFolder = (cwd, id) => {
+const runWithFolder = (cwd: string, id: string) => {
   const xdg = tmp('review-writer-xdg');
   fs.mkdirSync(path.join(xdg, 'plot'));
   fs.copyFileSync(keyPath, path.join(xdg, 'plot', `plot-review.${id}.private-key.pem`));
@@ -161,7 +161,7 @@ test('a working-tree Review app with another id does not replace the pushed one'
 /** A clone whose `origin/main` declares `pushed` as `Review identity`; `work` is written to the working tree only. */
 const identityRepo = ({ pushed, work = null }) => {
   const dir = repo({ pushed: null });
-  const line = (value) => `# Project\n\n## Plot Config\n\n- **Plan directory:** docs/plans/\n${value === null ? '' : `- **Review identity:** ${value}\n`}`;
+  const line = (value: null) => `# Project\n\n## Plot Config\n\n- **Plan directory:** docs/plans/\n${value === null ? '' : `- **Review identity:** ${value}\n`}`;
   fs.writeFileSync(path.join(dir, 'CLAUDE.md'), line(pushed));
   git(dir, 'commit', '-q', '--allow-empty', '-am', 'declare the review identity');
   git(dir, 'push', '-q', 'origin', 'main');
@@ -170,7 +170,7 @@ const identityRepo = ({ pushed, work = null }) => {
   return dir;
 };
 
-const runBitbucket = (cwd) => new Promise((resolve) => {
+const runBitbucket = (cwd: string) => new Promise((resolve) => {
   const child = spawn('node', [script, 'bitbucket'], { cwd, env: { ...process.env, GITHUB_API_URL: apiUrl } });
   let stdout = '';
   let stderr = '';

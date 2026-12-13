@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync, type PathLike } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -20,7 +20,7 @@ const reap = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-reap.sh');
 
 const HOUR = 3600;
 
-const age = (p, hours) => {
+const age = (p: PathLike, hours: number) => {
   const t = Date.now() / 1000 - hours * HOUR;
   utimesSync(p, t, t);
 };
@@ -39,9 +39,9 @@ const estate = () => {
   mkdirSync(tmp);
   mkdirSync(path.join(budget, 'memo'), { recursive: true });
   mkdirSync(cwd);
-  const dir = (rel, hours) => { const p = path.join(tmp, rel); mkdirSync(p); age(p, hours); return p; };
-  const file = (rel, hours) => { const p = path.join(tmp, rel); writeFileSync(p, 'x'); age(p, hours); return p; };
-  const memo = (pid, hours) => { const p = path.join(budget, 'memo', String(pid)); mkdirSync(p); age(p, hours); return p; };
+  const dir = (rel: string, hours: number) => { const p = path.join(tmp, rel); mkdirSync(p); age(p, hours); return p; };
+  const file = (rel: string, hours: number) => { const p = path.join(tmp, rel); writeFileSync(p, 'x'); age(p, hours); return p; };
+  const memo = (pid: number, hours: number) => { const p = path.join(budget, 'memo', String(pid)); mkdirSync(p); age(p, hours); return p; };
   const dead = deadPid();
   const paths = {
     host: dir('plot-host-pTFuyG', 30),
@@ -57,7 +57,7 @@ const estate = () => {
     liveMemo: memo(process.pid, 30),
     youngMemo: memo(deadPid(), 1),
   };
-  const run = (...args) => spawnSync('bash', [reap, '--sweep-temp', ...args], {
+  const run = (...args: any[]) => spawnSync('bash', [reap, '--sweep-temp', ...args], {
     encoding: 'utf8', cwd, env: { ...process.env, TMPDIR: tmp, PLOT_BUDGET_HOME: budget },
   });
   return { box, cwd, paths, run };

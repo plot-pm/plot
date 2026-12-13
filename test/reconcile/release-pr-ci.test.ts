@@ -27,7 +27,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(here, '..', '..');
 
-const read = (name) =>
+const read = (name: string) =>
   fs.readFileSync(path.join(REPO_ROOT, '.github', 'workflows', name), 'utf8');
 
 const CI = read('ci.yml');
@@ -40,9 +40,9 @@ const RELEASE = read('release.yml');
  * Scoping is the point: every job-level assertion below must fail when the
  * thing it looks for sits in a sibling job.
  */
-const jobBlock = (yaml, name) => {
+const jobBlock = (yaml: string, name: string) => {
   const lines = yaml.split('\n');
-  const start = lines.findIndex((l) => l === `  ${name}:`);
+  const start = lines.findIndex((l: string) => l === `  ${name}:`);
   assert.notEqual(start, -1, `${name}: must be a top-level job`);
   let end = lines.length;
   for (let i = start + 1; i < lines.length; i += 1) {
@@ -55,7 +55,7 @@ const jobBlock = (yaml, name) => {
 };
 
 /** Everything above `jobs:` — the triggers, permissions and concurrency block. */
-const preamble = (yaml) => yaml.slice(0, yaml.indexOf('\njobs:'));
+const preamble = (yaml: string|string[]) => yaml.slice(0, yaml.indexOf('\njobs:'));
 
 /**
  * The text of one trigger under `on:`, from its own `  <name>:` line to the next
@@ -66,9 +66,9 @@ const preamble = (yaml) => yaml.slice(0, yaml.indexOf('\njobs:'));
  * explains why the branch is no longer a push target — and a slice that ran to
  * the end of the preamble read that sentence as a `push` entry.
  */
-const triggerBlock = (yaml, name) => {
+const triggerBlock = (yaml: string, name: string) => {
   const lines = preamble(yaml).split('\n');
-  const start = lines.findIndex((l) => l === `  ${name}:`);
+  const start = lines.findIndex((l: string) => l === `  ${name}:`);
   assert.notEqual(start, -1, `on.${name} must be declared`);
   let end = lines.length;
   for (let i = start + 1; i < lines.length; i += 1) {
@@ -79,7 +79,7 @@ const triggerBlock = (yaml, name) => {
   }
   return lines
     .slice(start, end)
-    .filter((l) => !/^\s*#/.test(l))
+    .filter((l: string) => !/^\s*#/.test(l))
     .join('\n');
 };
 
@@ -115,7 +115,7 @@ test('ci.yml starts a pull request run for main and sprint branches, and a push 
 test('a pull request run into a sprint branch gets the group of a pull request run into main', () => {
   const head = preamble(CI);
   const block = head.slice(head.indexOf('\nconcurrency:'));
-  const group = block.split('\n').find((l) => /^\s*group:/.test(l));
+  const group = block.split('\n').find((l: string) => /^\s*group:/.test(l));
   assert.ok(group, 'ci.yml must declare a top-level concurrency group');
   assert.doesNotMatch(group, /base_ref/, 'the group must not branch on the PR base');
 });
@@ -155,50 +155,50 @@ test('ci.yml carries a top-level permissions: contents: read', () => {
  * `preamble(CI)` and a regex finds `github.run_id` there as readily as in the
  * expression.
  */
-const concurrencyValue = (yaml, key, ctx) => {
+const concurrencyValue = (yaml: any, key: string, ctx: any) => {
   const head = preamble(yaml);
   assert.notEqual(head.indexOf('\nconcurrency:'), -1, 'ci.yml must declare a top-level concurrency block');
   const pattern = new RegExp(`^\\s*${key}:`);
   const line = head
     .slice(head.indexOf('\nconcurrency:'))
     .split('\n')
-    .find((l) => pattern.test(l));
+    .find((l: string) => pattern.test(l));
   assert.ok(line, `ci.yml must declare a top-level concurrency ${key}`);
   const template = line.replace(new RegExp(`^\\s*${key}:\\s*`), '');
-  return template.replace(/\$\{\{(.*?)\}\}/g, (_, expr) => {
+  return template.replace(/\$\{\{(.*?)\}\}/g, (_: any, expr: string) => {
     const js = expr
-      .replace(/\bgithub\.[A-Za-z_.]+/g, (m) => `ctx[${JSON.stringify(m)}]`)
+      .replace(/\bgithub\.[A-Za-z_.]+/g, (m: any) => `ctx[${JSON.stringify(m)}]`)
       .replace(/\bformat\(/g, 'fmt(')
       .replace(/==/g, '===')
       .replace(/!=/g, '!==');
-    const fmt = (f, ...a) => f.replace(/\{(\d+)\}/g, (_m, i) => String(a[Number(i)]));
+    const fmt = (f: string, ...a: any[]) => f.replace(/\{(\d+)\}/g, (_m: any, i: any) => String(a[Number(i)]));
     return String(new Function('ctx', 'fmt', `return (${js});`)(ctx, fmt));
   });
 };
 
 /** Evaluates the top-level concurrency group of a workflow for one event. */
-const concurrencyGroup = (yaml, ctx) => concurrencyValue(yaml, 'group', ctx);
+const concurrencyGroup = (yaml: string, ctx: { "github.event_name": string; "github.event.pull_request.number": any; "github.head_ref": any; "github.run_id": any; "github.run_attempt": string; }) => concurrencyValue(yaml, 'group', ctx);
 
 /** Evaluates the top-level `cancel-in-progress` of a workflow for one event. */
-const concurrencyCancel = (yaml, ctx) => concurrencyValue(yaml, 'cancel-in-progress', ctx);
+const concurrencyCancel = (yaml: string, ctx: { "github.event_name": string; "github.event.pull_request.number": any; "github.head_ref": any; "github.run_id": any; "github.run_attempt": string; }) => concurrencyValue(yaml, 'cancel-in-progress', ctx);
 
 // `github.run_attempt` is a string in Actions, and the evaluator maps `==` to
 // `===`, so the contexts carry the string `'1'` GitHub supplies.
-const PR_CTX = (n, headRef) => ({
+const PR_CTX = (n: number, headRef: string|any[]) => ({
   'github.event_name': 'pull_request',
   'github.event.pull_request.number': n,
   'github.head_ref': headRef,
   'github.run_id': 900000 + n * 7 + headRef.length,
   'github.run_attempt': '1',
 });
-const PUSH_CTX = (runId, attempt = '1') => ({
+const PUSH_CTX = (runId: number, attempt = '1') => ({
   'github.event_name': 'push',
   'github.event.pull_request.number': undefined,
   'github.head_ref': '',
   'github.run_id': runId,
   'github.run_attempt': attempt,
 });
-const DISPATCH_CTX = (runId) => ({
+const DISPATCH_CTX = (runId: number) => ({
   'github.event_name': 'workflow_dispatch',
   'github.event.pull_request.number': undefined,
   'github.head_ref': '',
@@ -259,7 +259,7 @@ test('no concurrency group in ci.yml is keyed on the ref', () => {
  * The steps of one job as text, one entry per `      - ` item, in file order.
  * Comment lines between steps stay with the step below them.
  */
-const jobSteps = (yaml, name) => {
+const jobSteps = (yaml: string, name: string) => {
   const block = jobBlock(yaml, name);
   const lines = block.slice(block.indexOf('\n    steps:')).split('\n');
   const steps = [];
@@ -404,8 +404,8 @@ test('dispatch-ci holds actions: write and nothing else', () => {
   const block = perms.slice(0, perms.indexOf('\n    steps:'));
   const declared = block
     .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => /^[a-z-]+: /.test(l));
+    .map((l: string) => l.trim())
+    .filter((l: string) => /^[a-z-]+: /.test(l));
   assert.deepEqual(declared, ['actions: write'], 'dispatch-ci must hold exactly actions: write');
 });
 

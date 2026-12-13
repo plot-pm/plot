@@ -20,7 +20,7 @@ import { signalRecorded } from './own-process.ts';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const loop = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-worker-loop.sh');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 // EVERY `PLOT_*` KEY OF AN OUTER WORKER IS DROPPED, as in
 // `claim-push-rejection.test.ts`: an outer `PLOT_BRANCH` or
@@ -34,7 +34,7 @@ const cleanEnv = Object.fromEntries(
  * A bare origin, a clone whose committed prompt is `prompt`, and a detached
  * desk with a manifest handing the agent `feature/x`.
  */
-const sandbox = (prompt, configLines = '') => {
+const sandbox = (prompt: string|NodeJS.ArrayBufferView<ArrayBufferLike>, configLines = '') => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-prompt-launch-'));
   const origin = path.join(root, 'origin.git');
   const work = path.join(root, 'work');
@@ -75,7 +75,7 @@ ${configLines}`);
   return { root, work, wt, manifest };
 };
 
-const loopEnv = (sb) => ({
+const loopEnv = (sb: { root?: string; work?: string; wt: any; manifest: any; }) => ({
   ...cleanEnv,
   PLOT_WORKTREE: sb.wt,
   PLOT_MANIFEST_FILE: sb.manifest,
@@ -84,7 +84,7 @@ const loopEnv = (sb) => ({
 });
 
 /** Waits for `file` to exist, polling every 100 ms, for up to `ms`. */
-const appears = async (file, ms) => {
+const appears = async (file: fs.PathLike, ms: number) => {
   const deadline = Date.now() + ms;
   while (Date.now() < deadline) {
     if (fs.existsSync(file)) return true;

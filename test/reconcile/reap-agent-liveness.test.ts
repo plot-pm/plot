@@ -40,17 +40,17 @@ const reapEntry = path.join(here, '..', '..', 'packages', 'board', 'src', 'serve
 const dispatch = path.join(scripts, 'plot-dispatch.sh');
 const wstate = path.join(scripts, 'plot-worker-state.sh');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const tmps = [];
-const wrappers = [];
+const tmps: string[] = [];
+const wrappers: (string|number|undefined)[] = [];
 after(() => {
   for (const pid of wrappers) signalOwn(pid, 'SIGTERM');
   for (const t of tmps) fs.rmSync(t, { recursive: true, force: true });
 });
 
 /** A detached wrapper running `child`; returns its pid. */
-const spawnWrapper = (child) => {
+const spawnWrapper = (child: string) => {
   const pid = execFileSync('bash', ['-c',
     `nohup sh -c ${JSON.stringify(child)} </dev/null >/dev/null 2>&1 & echo $!`,
   ], { encoding: 'utf8', timeout: 30_000 }).trim();
@@ -63,7 +63,7 @@ const deadAgentWrapper = () => spawnWrapper('exec sleep 300');
 /** A wrapper with an agent under it. */
 const liveAgentWrapper = () => spawnWrapper('sleep 300 & exec sleep 300');
 
-const agentEnv = (bin) => ({
+const agentEnv = (bin: string) => ({
   ...process.env,
   PATH: `${bin}${path.delimiter}${process.env.PATH}`,
   PLOT_AGENT_PROCESS: 'sleep',
@@ -95,7 +95,7 @@ const makeRepo = () => {
  * both pid files, and no exit record. `pruned` deletes the remote branch and
  * prunes the tracking ref, as the host does on merge.
  */
-const desk = (repo, branch, wrapperPid, { pruned = true } = {}) => {
+const desk = (repo: string, branch: string|NodeJS.ArrayBufferView<ArrayBufferLike>, wrapperPid: string, { pruned = true } = {}) => {
   const wt = path.join(path.dirname(repo), 'plot-wt-' + branch.replace(/\//g, '-'));
   git(repo, 'worktree', 'add', '-q', '-b', branch, wt);
   fs.writeFileSync(path.join(wt, 'work.txt'), branch);
@@ -117,7 +117,7 @@ const desk = (repo, branch, wrapperPid, { pruned = true } = {}) => {
  * the read `pr-merged-heads` makes: `pr-merged` makes the same REST read, so the
  * stub tells them apart by the `plot-host.sh` op in its parent's argv.
  */
-const stubGh = (tmp, prs, { failHeads = false, log = '' } = {}) => {
+const stubGh = (tmp: string, prs: { [x: number]: { mergedAt: string; number: number; headRefOid: string; }[]|{ mergedAt: string; number: number; headRefOid: any; }[]; }, { failHeads = false, log = '' } = {}) => {
   const bin = path.join(tmp, 'bin');
   fs.mkdirSync(bin, { recursive: true });
   fs.writeFileSync(path.join(bin, 'gh'), `#!/usr/bin/env node
@@ -141,7 +141,7 @@ process.stdout.write(JSON.stringify(all));
  * Lands a desk's branch on `main` as ONE squash commit and pushes it, as the
  * host does on a squash merge: the patch is upstream, the shas are not.
  */
-const squashLand = (repo, branch) => {
+const squashLand = (repo: string, branch: string) => {
   git(repo, 'merge', '-q', '--squash', branch);
   git(repo, 'commit', '-qm', `${branch} (#900)`);
   git(repo, 'push', '-q', 'origin', 'main');
@@ -149,11 +149,11 @@ const squashLand = (repo, branch) => {
 };
 
 /** A host answer saying merged and naming a head this desk has never held. */
-const squashed = (branch) => ({ [branch]: [{ mergedAt: '2026-09-27T10:00:00Z', number: 901,
+const squashed = (branch: string) => ({ [branch]: [{ mergedAt: '2026-09-27T10:00:00Z', number: 901,
   headRefOid: '0'.repeat(40) }] });
 
 /** Commits one file at a desk under fixed author and committer dates; returns the short sha. */
-const commitDated = (wt, file, { author, committer }) => {
+const commitDated = (wt: string, file: string|NodeJS.ArrayBufferView<ArrayBufferLike>, { author, committer }: { author: string; committer: string; }) => {
   fs.writeFileSync(path.join(wt, file), file);
   git(wt, 'add', file);
   execFileSync('git', ['commit', '-qm', `add ${file}`], { cwd: wt,
@@ -161,22 +161,22 @@ const commitDated = (wt, file, { author, committer }) => {
   return git(wt, 'rev-parse', '--short', 'HEAD').trim();
 };
 
-const merged = (branch, head) => ({ [branch]: [{ mergedAt: '2026-09-27T10:00:00Z', number: 900, headRefOid: head }] });
+const merged = (branch: string, head: string) => ({ [branch]: [{ mergedAt: '2026-09-27T10:00:00Z', number: 900, headRefOid: head }] });
 
 /**
  * `--yes` now acts only on what a `--dry-run` recorded (#2825), so a call that
  * passes `--yes` runs a `--dry-run` pass first to produce that record — a bare
  * `--yes` with no record acts on nothing.
  */
-const runReap = (repo, bin, ...args) => {
+const runReap = (repo: string, bin: string, ...args: string[]) => {
   if (args.includes('--yes')) execFileSync('bash', [reap, '--dry-run'], { encoding: 'utf8', cwd: repo, env: agentEnv(bin) });
   return execFileSync('bash', [reap, ...args], { encoding: 'utf8', cwd: repo, env: agentEnv(bin) });
 };
 
-const lineFor = (out, branch) => out.split('\n').find((l) => l.includes(` ${branch} `)) ?? '';
+const lineFor = (out: string, branch: string) => out.split('\n').find((l: string|string[]) => l.includes(` ${branch} `)) ?? '';
 
 /** What `plot_worker_state` answers for a desk, with the same agent name and grace. */
-const workerState = (wt) => execFileSync('bash', ['-c',
+const workerState = (wt: string) => execFileSync('bash', ['-c',
   `source ${JSON.stringify(wstate)}; plot_worker_state ${JSON.stringify(wt)} ""`,
 ], { encoding: 'utf8', env: agentEnv(''), timeout: 30_000 }).split('\t');
 
@@ -221,7 +221,7 @@ test('the reaper and --stop agree, and the agent-descendant reading is why', () 
   assert.match(lineFor(dry, gone), /^would/, dry);
   assert.match(lineFor(dry, live), /^keep.*worker alive/, dry);
 
-  const stop = (branch) => spawnSync('bash', [dispatch, '--stop', branch],
+  const stop = (branch: string) => spawnSync('bash', [dispatch, '--stop', branch],
     { encoding: 'utf8', cwd: repo, env: agentEnv(bin) });
   const stopGone = stop(gone);
   assert.match(stopGone.stdout, /is not running \(finished/,
@@ -232,7 +232,7 @@ test('the reaper and --stop agree, and the agent-descendant reading is why', () 
 });
 
 /** Whether a pid names a process that has not exited; a zombie has exited. */
-const alive = (pid) => {
+const alive = (pid: number|undefined) => {
   const r = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' });
   return r.status === 0 && r.stdout.trim() !== '' && !r.stdout.trim().startsWith('Z');
 };
@@ -400,7 +400,7 @@ test('the patch-id reading asks the host nothing the merged-head reading does no
   const viaHead = 'feature/counted-head';
   const held = desk(repo, viaHead, deadAgentWrapper());
 
-  const count = (branch, prs) => {
+  const count = (branch: string, prs: { [x: number]: { mergedAt: string; number: number; headRefOid: string; }[]|{ mergedAt: string; number: number; headRefOid: any; }[]; }) => {
     const log = path.join(tmp, `gh-${branch.replace(/\//g, '-')}.log`);
     const bin = stubGh(tmp, prs, { log });
     runReap(repo, bin, '--dry-run');

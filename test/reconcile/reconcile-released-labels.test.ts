@@ -19,23 +19,23 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-reconcile-scan.sh');
 
-const made = [];
-const tmp = (tag) => {
+const made: string[] = [];
+const tmp = (tag: string) => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), `plot-${tag}-`));
   made.push(d);
   return d;
 };
 after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /** A `gh` that lists issue #7 as closed with `labels`, and records every call. */
-const stubGh = (labels) => {
+const stubGh = (labels: any[]) => {
   const dir = tmp('relabels-gh');
   const log = path.join(dir, 'calls.log');
   const issue = JSON.stringify([{
     number: 7, title: 'Seven', url: '', createdAt: '', assignees: [],
-    closedAt: '2026-01-02T00:00:00Z', labels: labels.map((name) => ({ name })),
+    closedAt: '2026-01-02T00:00:00Z', labels: labels.map((name: any) => ({ name })),
   }]);
   fs.writeFileSync(path.join(dir, 'gh'), `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> ${JSON.stringify(log)}
@@ -52,7 +52,7 @@ exit 0
   };
 };
 
-let repo;
+let repo: string;
 before(() => {
   const t = tmp('relabels');
   const origin = path.join(t, 'origin.git');
@@ -64,7 +64,7 @@ before(() => {
   git(repo, 'config', 'commit.gpgsign', 'false');
   git(repo, 'remote', 'set-url', 'origin', 'https://github.com/plot-pm/fixture.git');
   git(repo, 'remote', 'add', 'store', origin);
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -84,7 +84,7 @@ before(() => {
 });
 
 let scanTmpdir;
-const runScan = (stub, extraEnv = {}) => {
+const runScan = (stub: { dir: any; calls?: () => string[]; }, extraEnv = {}) => {
   scanTmpdir ??= tmp('relabels-tmpdir');
   const env = {
     ...process.env,
@@ -98,13 +98,13 @@ const runScan = (stub, extraEnv = {}) => {
   return execFileSync('bash', [scan, '--no-fetch'], { encoding: 'utf8', cwd: repo, env });
 };
 
-const sectionOf = (out) => {
+const sectionOf = (out: string) => {
   const lines = out.split('\n');
-  const at = lines.findIndex((l) => l.startsWith('== Closed issues of Released plans without plan:released'));
+  const at = lines.findIndex((l: string) => l.startsWith('== Closed issues of Released plans without plan:released'));
   return at < 0 ? null : lines.slice(at, at + 3);
 };
 
-const writes = (stub) => stub.calls().filter((l) => /issue (edit|comment|close)|label create|api -X (POST|PATCH|DELETE)/.test(l));
+const writes = (stub: { dir?: string; calls: any; }) => stub.calls().filter((l: string) => /issue (edit|comment|close)|label create|api -X (POST|PATCH|DELETE)/.test(l));
 
 test('one drifted issue prints 1 and the --yes command, and nothing is written', () => {
   const stub = stubGh(['bug']);

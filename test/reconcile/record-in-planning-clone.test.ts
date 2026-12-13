@@ -21,7 +21,7 @@ const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const briefBook = path.join(scripts, 'board', 'plot-brief-book.mjs');
 const recordPr = path.join(scripts, 'plot-record-pr.sh');
 
-const temps = [];
+const temps: string[] = [];
 after(() => {
   for (const t of temps) fs.rmSync(t, { recursive: true, force: true, maxRetries: 3 });
 });
@@ -30,13 +30,13 @@ const PLAN_NAME = '2099-01-01-sourced.md';
 const SLUG = 'sourced';
 const BRANCH = 'feature/sourced-slice';
 
-const planBody = (state) =>
+const planBody = (state: string) =>
   `# Sourced\n\n## Status\n\n- **State:** ${state}\n- **Started:**\n\n## Slices\n\n### Fix\n\n- \`${BRANCH}\` — acme/code: do the thing\n`;
 
 /** Runs git with the estate's fake ssh transport. */
-const gitIn = (env) => (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+const gitIn = (env: { GIT_SSH_COMMAND: string; }) => (cwd: any, ...args: readonly string[]) => execFileSync('git', args, { encoding: 'utf8', cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
 
-const refuseAll = (bare, ref) => {
+const refuseAll = (bare: string, ref: string) => {
   const hook = path.join(bare, 'hooks', 'pre-receive');
   fs.writeFileSync(hook, `#!/bin/sh\nwhile read old new ref; do\n  case "$ref" in ${ref}) echo "refusing $ref" >&2; exit 1 ;; esac\ndone\nexit 0\n`);
   fs.chmodSync(hook, 0o755);
@@ -48,7 +48,7 @@ const refuseAll = (bare, ref) => {
  * plan that names the same branch. The planning clone sits at `plans`, the
  * code repository at `code`, and the desk is a worktree of `code` on the branch.
  */
-const makeEstate = (label, { stateBranch = '', source } = {}) => {
+const makeEstate = (label: string, { stateBranch = '', source } = {}) => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `plot-planclone-${label}-`)));
   temps.push(tmp);
   const srv = path.join(tmp, 'srv');
@@ -67,7 +67,7 @@ const makeEstate = (label, { stateBranch = '', source } = {}) => {
   git(tmp, 'init', '--bare', '-q', '-b', 'main', plansBare);
   git(tmp, 'init', '--bare', '-q', '-b', 'main', codeBare);
 
-  const seed = (dir, url, files) => {
+  const seed = (dir: string, url: string, files: { [s: string]: unknown; }|ArrayLike<unknown>) => {
     git(tmp, 'clone', '-q', url, dir);
     git(dir, 'config', 'user.email', 'test@example.invalid');
     git(dir, 'config', 'user.name', 'Plot Test');
@@ -98,7 +98,7 @@ const makeEstate = (label, { stateBranch = '', source } = {}) => {
   git(code, 'worktree', 'add', '-q', '-b', BRANCH, desk, 'origin/main');
 
   /** The file at `ref:file` in a fresh read of a bare repository, or null. */
-  const show = (bare, ref, file) => {
+  const show = (bare: any, ref: any, file: any) => {
     try {
       return git(tmp, '--git-dir', bare, 'show', `${ref}:${file}`);
     } catch {
@@ -108,7 +108,7 @@ const makeEstate = (label, { stateBranch = '', source } = {}) => {
   return { tmp, env, git, plans, plansBare, code, codeBare, desk, show };
 };
 
-const runBook = (estate, label = SLUG) => {
+const runBook = (estate: { tmp: any; env: any; git?: (cwd: any,...args: any[]) => string; plans?: string; plansBare?: string; code?: string; codeBare?: string; desk: any; show?: (bare: any,ref: any,file: any) => string|null; }, label = SLUG) => {
   const brief = path.join(estate.tmp, 'brief.md');
   fs.writeFileSync(brief, 'the hand-off brief\n');
   return execFileSync('node', [briefBook, label, BRANCH, brief], {

@@ -20,7 +20,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { startServer, fetchBoard, fetchRaw, rmTree, SCRIPTS_DIR } from './helpers.ts';
 
-const RUN = (cwd) => (...args) =>
+const RUN = (cwd: string) => (...args: readonly string[]) =>
   execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 
 function plan({ phase = 'Draft', title = 'Probe plan', extra = '' }) {
@@ -52,7 +52,7 @@ function makeSplitRepo({ onRef = {}, inTree = {}, sprintOnRef = null, sprintInTr
   execFileSync('git', ['init', '-q', '--bare', '-b', 'main', bare]);
   execFileSync('git', ['clone', '-q', bare, author], { stdio: ['ignore', 'pipe', 'ignore'] });
   const ga = RUN(author);
-  const write = (root, rel, body) => {
+  const write = (root: string, rel: string, body: unknown) => {
     fs.mkdirSync(path.join(root, path.dirname(rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), body, 'utf8');
   };
@@ -72,7 +72,7 @@ function makeSplitRepo({ onRef = {}, inTree = {}, sprintOnRef = null, sprintInTr
 }
 
 /** Advance `origin/main` after the board's checkout already exists. */
-function pushToRef(fx, rel, body) {
+function pushToRef(fx: { tmp?: string; bare?: string; author: any; board: any; }, rel: string, body: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
   const ga = RUN(fx.author);
   fs.mkdirSync(path.join(fx.author, path.dirname(rel)), { recursive: true });
   fs.writeFileSync(path.join(fx.author, rel), body, 'utf8');
@@ -86,13 +86,13 @@ function pushToRef(fx, rel, body) {
   RUN(fx.board)('fetch', '-q', 'origin');
 }
 
-const cardsOf = (board) => board.columns.flatMap((c) => c.cards);
-const cardFor = (board, slug) => cardsOf(board).find((c) => c.slug === slug);
+const cardsOf = (board: unknown) => board.columns.flatMap((c: { cards: any; }) => c.cards);
+const cardFor = (board: unknown, slug: string) => cardsOf(board).find((c: { slug: any; }) => c.slug === slug);
 
 describe('the board reads the ref, not the checkout', () => {
   describe('a plan approved on the ref and never pulled', () => {
-    let fx;
-    let server;
+    let fx: { board: any; tmp: any; bare?: string; author?: string; };
+    let server: unknown;
     before(async () => {
       // Item 1, in the measured shape: the ref says Approved, the checkout has
       // never seen that commit and still says Draft.
@@ -135,8 +135,8 @@ describe('the board reads the ref, not the checkout', () => {
   });
 
   describe('the one-directional merge', () => {
-    let fx;
-    let server;
+    let fx: { board: any; tmp: any; bare?: string; author?: string; };
+    let server: unknown;
     before(async () => {
       fx = makeSplitRepo({
         onRef: { '2026-01-01-shared.md': plan({ phase: 'Approved', title: 'Shared plan' }) },
@@ -286,7 +286,7 @@ The first wave.
     // it cannot match and withholds `deliverable` — the refusal, reproduced.
     const bridge = path.join(fx.board, '.plot/state/last-pulse.json');
     fs.mkdirSync(path.dirname(bridge), { recursive: true });
-    const wave = (name, br) => ({
+    const wave = (name: string, br: string) => ({
       name,
       verdict: 'complete',
       branches: [{ branch: br, state: 'merged', deferred: false, claimed: '' }],
@@ -343,7 +343,7 @@ The first wave.
       // plan, which would leave this test green while the defect stood.
       assert.equal(card.sliceSummary.slices, 2, 'both slices must be seen — the checkout knows only one');
       assert.deepEqual(
-        card.prs.map((pr) => pr.number),
+        card.prs.map((pr: { number: any; }) => pr.number),
         [457, 463],
         'the second wave\'s PR is the commit the checkout never saw',
       );
@@ -361,7 +361,7 @@ The first wave.
     // Item 4. A sprint feeds the release gate and the tally, so a stale one is
     // a WRONG RELEASE DECISION rather than a cosmetic lag — and sprints are
     // read by a separate function that would otherwise be left behind.
-    const sprint = (phase) => `# Sprint: Spring
+    const sprint = (phase: string) => `# Sprint: Spring
 
 ## Status
 
@@ -380,7 +380,7 @@ The first wave.
     const server = await startServer(fx.board);
     try {
       const board = await fetchBoard(server.port);
-      const found = board.sprints.find((s) => s.slug === 'spring');
+      const found = board.sprints.find((s: { slug: string; }) => s.slug === 'spring');
       assert.ok(found, 'the sprint must reach the board');
       assert.equal(found.phase, 'Active', "the ref's sprint wins over the checkout's");
     } finally {
@@ -410,7 +410,7 @@ The first wave.
     const server = await startServer(fx.board);
     try {
       const board = await fetchBoard(server.port);
-      const matching = cardsOf(board).filter((c) => c.slug === 'probe');
+      const matching = cardsOf(board).filter((c: { slug: string; }) => c.slug === 'probe');
       assert.equal(matching.length, 1, 'a plan indexed under active/ must appear exactly once');
     } finally {
       await server.kill();

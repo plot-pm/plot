@@ -41,14 +41,14 @@ const SHELL_GATES = ['phase', 'state', 'brief-name', 'bundle-commit', 'controlle
 const LAUNCHER = [join(scripts, 'plot-gates.sh')];
 
 /** `0m0.045s` → milliseconds. */
-const ms = (text) => {
+const ms = (text: string) => {
   const [, m, s] = /(\d+)m([\d.]+)s/.exec(text) ?? [];
   return (Number(m) * 60 + Number(s)) * 1000;
 };
 
 /** One call: wall ms and children's CPU ms for starting each script once. */
-const once = (gates) => {
-  const body = `${gates.map((g) => `bash "${g}" "$@" <<<"$PAYLOAD" >/dev/null 2>&1`).join('\n')}\ntimes`;
+const once = (gates: string|any[]) => {
+  const body = `${gates.map((g: any) => `bash "${g}" "$@" <<<"$PAYLOAD" >/dev/null 2>&1`).join('\n')}\ntimes`;
   const start = process.hrtime.bigint();
   const r = spawnSync('bash', ['-c', body], { env: { ...process.env, PAYLOAD: payload }, encoding: 'utf8' });
   const wall = Number(process.hrtime.bigint() - start) / 1e6;
@@ -56,7 +56,7 @@ const once = (gates) => {
   return { wall, cpu: ms(user) + ms(sys) };
 };
 
-const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+const median = (xs: string|any[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
 console.log(`command: ${command}`);
 console.log(`runs: ${runs}   load avg: ${loadavg()[0].toFixed(1)} on ${cpus().length} cores`);

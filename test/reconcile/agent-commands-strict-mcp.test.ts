@@ -33,7 +33,7 @@ for (const key of KEYS) {
  * printed argv. Every harness a case names is shimmed to a recorder, and a run
  * that reached the launch fails rather than returning an empty list.
  */
-const printed = (vars) => {
+const printed = (vars: { PLOT_HARNESS: string; }) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-mcp-probe-'));
   try {
     const launched = path.join(dir, 'launched');

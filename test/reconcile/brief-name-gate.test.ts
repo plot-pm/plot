@@ -16,8 +16,8 @@ import path from 'node:path';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -38,9 +38,9 @@ const repo = ({ committed = {}, files = {}, stage = true, config } = {}) => {
   const tmp = scratch('plot-brief-name-gate-');
   const dir = path.join(tmp, 'repo');
   mkdirSync(dir, { recursive: true });
-  const sh = (c) => execSync(c, { cwd: dir, stdio: 'pipe' });
+  const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
   sh('git init -q -b main && git config user.email t@t && git config user.name t && git config commit.gpgsign false');
-  const write = (rel, body) => {
+  const write = (rel: string, body: unknown) => {
     const full = path.join(dir, rel);
     mkdirSync(path.dirname(full), { recursive: true });
     writeFileSync(full, body);
@@ -53,7 +53,7 @@ const repo = ({ committed = {}, files = {}, stage = true, config } = {}) => {
   return { dir, sh };
 };
 
-const run = (dir, command = 'git commit -m x', input) =>
+const run = (dir: string, command = 'git commit -m x', input: string|undefined) =>
   spawnSync('bash', [gate], {
     cwd: dir,
     input: input ?? JSON.stringify({ tool_input: { command } }),

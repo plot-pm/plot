@@ -34,10 +34,10 @@ const STUB = join(ROOT, 'packages/domain/corpus/fixtures/jira-issue-reads/curl-s
 const OUT = join(ROOT, 'packages/domain/corpus/fixtures/jira-issue-reads');
 const BASE = 'https://jira.fixture.example';
 
-const stamp = (hours) => new Date(Date.UTC(2026, 9, 1) + hours * 3_600_000).toISOString().replace('Z', '+0000');
+const stamp = (hours: number) => new Date(Date.UTC(2026, 9, 1) + hours * 3_600_000).toISOString().replace('Z', '+0000');
 
 /** One Jira issue, every field the arm asks in any state; attributes derive from `n`. */
-const issue = (n, over = {}) => ({
+const issue = (n: number, over = {}) => ({
   key: `AB-${n}`,
   fields: {
     summary: n % 4 === 0 ? `Title with "quotes" and \\ backslash ${n}` : `Title ${n}`,
@@ -51,9 +51,9 @@ const issue = (n, over = {}) => ({
     ...over,
   },
 });
-const issues = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => issue(from + i));
-const page = (rows, nextPageToken) => ({ status: 200, body: { issues: rows, ...(nextPageToken === undefined ? {} : { nextPageToken }) } });
-const refused = (status, message) => ({ status, body: { errorMessages: [message], errors: {} } });
+const issues = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => issue(from + i));
+const page = (rows: { key: string; fields: { summary: string; created: string; updated: string; status: { name: string; statusCategory: { key: string; name: string; }; }; assignee: { emailAddress: string; accountId: string; }|{ accountId: string; emailAddress?: undefined; }|null; issuetype: { name: string; }|null; fixVersions: { name: string; }[]; resolutiondate: string|null; }; }[], nextPageToken: string|undefined) => ({ status: 200, body: { issues: rows, ...(nextPageToken === undefined ? {} : { nextPageToken }) } });
+const refused = (status: number, message: string) => ({ status, body: { errorMessages: [message], errors: {} } });
 
 const SCOPED = { PLOT_TICKET_PREFIXES: 'AB, CD' };
 const UNSCOPED = { PLOT_TICKET_PREFIXES: '' };
@@ -106,22 +106,22 @@ const CASES = {
 const HEAD = {
   open: ['issue-list', '--paged'],
   inbox: ['issue-list', '--state', 'inbox', '--paged'],
-  closed: (since) => ['issue-list', '--state', 'closed', '--since', since],
-  changed: (since) => ['issue-list', '--state', 'changed', '--since', since],
+  closed: (since: any) => ['issue-list', '--state', 'closed', '--since', since],
+  changed: (since: any) => ['issue-list', '--state', 'changed', '--since', since],
 };
 
 /** The request one curl argv describes: the path and the `--data-urlencode` pairs. */
-const requestOf = (argv) => {
+const requestOf = (argv: any[]) => {
   const query = {};
-  argv.forEach((word, i) => {
+  argv.forEach((word: string, i: number) => {
     if (word !== '--data-urlencode') return;
     const pair = argv[i + 1];
     query[pair.slice(0, pair.indexOf('='))] = pair.slice(pair.indexOf('=') + 1);
   });
-  return { path: new URL(argv.find((word) => word.startsWith('http'))).pathname, query };
+  return { path: new URL(argv.find((word: string) => word.startsWith('http'))).pathname, query };
 };
 
-const run = (args, env, cwd) =>
+const run = (args: any[], env: any, cwd: string) =>
   new Promise((resolve) => {
     const child = spawn('bash', [HOST, ...args], { cwd, env });
     let stdout = '';
@@ -131,14 +131,14 @@ const run = (args, env, cwd) =>
     child.on('close', (code) => resolve({ code, stdout, stderr }));
   });
 
-const record = async (name, one) => {
+const record = async (name: string, one: { env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_JIRA_JQL: string; PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: any; body: { errorMessages: any[]; errors: {}; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: ({ status: number; body: { nextPageToken?: any; issues: any; }; }|{ status: any; body: { errorMessages: any[]; errors: {}; }; })[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: any; body: { errorMessages: any[]; errors: {}; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_JIRA_JQL: string; PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: never[]; gatedByTracker: boolean; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_JIRA_JQL: string; PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: never[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: never[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; since: string; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_JIRA_JQL: string; PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: never[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: { status: any; body: { errorMessages: any[]; errors: {}; }; }[]; }|{ env: { NO_CREDENTIALS: string; PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: never[]; }|{ env: { NO_BASE_URL: string; PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: never[]; }) => {
   const dir = mkdtempSync(join(tmpdir(), 'plot-jira-record-'));
   try {
     const bin = join(dir, 'bin');
     mkdirSync(bin);
     writeFileSync(join(bin, 'curl'), readFileSync(STUB));
     execFileSync('chmod', ['+x', join(bin, 'curl')]);
-    one.pages.forEach((p, i) => {
+    one.pages.forEach((p: { body: any; status: any; }, i: any) => {
       writeFileSync(join(dir, `call-${i}.body`), JSON.stringify(p.body));
       writeFileSync(join(dir, `call-${i}.status`), String(p.status));
     });
@@ -161,9 +161,9 @@ const record = async (name, one) => {
       const said = await run(args, env, ROOT);
       calls.push({ argv: args, stdout: said.stdout, stderr: said.stderr, code: said.code });
       if (said.code !== 0) break;
-      const lines = said.stdout.split('\n').filter((l) => l !== '').map((l) => JSON.parse(l));
-      const next = lines.find((l) => l.nextPageToken !== undefined)?.nextPageToken ?? null;
-      const got = lines.filter((l) => l.nextPageToken === undefined).length;
+      const lines = said.stdout.split('\n').filter((l: string) => l !== '').map((l: string) => JSON.parse(l));
+      const next = lines.find((l: { nextPageToken: undefined; }) => l.nextPageToken !== undefined)?.nextPageToken ?? null;
+      const got = lines.filter((l: { nextPageToken: undefined; }) => l.nextPageToken === undefined).length;
       rows += got;
       token = next;
       if (token === null || got === 0 || seen.has(token)) break;

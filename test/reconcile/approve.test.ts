@@ -24,7 +24,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const approve = path.join(SCRIPTS, 'plot-approve.sh');
 
-let tmp, origin, repo, stubDir, statePath;
+let tmp: fs.PathLike, origin, repo: string, stubDir: fs.PathLike, statePath: fs.PathOrFileDescriptor;
 
 // A real PR always names a head, and `readHeadOf` now resolves it through
 // git AND reads what the head changes against its MERGE BASE with the
@@ -45,9 +45,9 @@ let tmp, origin, repo, stubDir, statePath;
 // three-dot diff from their shared merge base (that parent) to
 // `idea/approve-me` still names the plan path, and the checkout's marked text
 // matches the PR head's marked text exactly.
-let DEFAULT_HEAD;
+let DEFAULT_HEAD: string;
 
-function pushPlanHead(planRel, label) {
+function pushPlanHead(planRel: string, label: string) {
   const parent = git(repo, 'rev-parse', 'main').trim();
   const marked = `${fs.readFileSync(path.join(repo, planRel), 'utf8')}<!-- ${label} -->\n`;
 
@@ -68,7 +68,7 @@ function pushPlanHead(planRel, label) {
   }
 }
 
-function run(args, { cwd = repo, expectFail = false, env = {} } = {}) {
+function run(args: string[], { cwd = repo, expectFail = false, env = {} } = {}) {
   try {
     // A fleet worker's own loop sets PLOT_UNATTENDED; only a test that means to
     // assert the unattended refusal passes it back in.
@@ -89,7 +89,7 @@ function run(args, { cwd = repo, expectFail = false, env = {} } = {}) {
 }
 
 /** The stubbed host's view of the world — mutable, so a merge is visible next call. */
-function setHostState(s) {
+function setHostState(s: { number: number; state: string; draft: boolean; headSha?: any; mergeFails?: boolean; refuse?: string; }) {
   fs.writeFileSync(statePath, JSON.stringify(s));
 }
 function hostState() {
@@ -725,7 +725,7 @@ test('approve: the phase gate lets its commit through while the plan is still Dr
   // the gate is run against the commit the script actually issues.
   makeRepo();
   const gate = path.join(SCRIPTS, 'plot-phase-gate.sh');
-  const runGate = (cwd) => {
+  const runGate = (cwd: string) => {
     try {
       execFileSync('bash', [gate], {
         cwd, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'],
@@ -791,7 +791,7 @@ test('approve: nothing is written when the merge fails', () => {
 // answered HTTP 429.
 
 /** A copy of the scripts whose `plot-host.sh` answers `pr-state` with a fixed exit. */
-function scriptsWithHostExit(code, stderr) {
+function scriptsWithHostExit(code: number, stderr: string) {
   const dir = fs.mkdtempSync(path.join(tmp, 'scripts-'));
   fs.cpSync(SCRIPTS, dir, { recursive: true });
   fs.renameSync(path.join(dir, 'plot-host.sh'), path.join(dir, 'plot-host-real.sh'));
@@ -802,7 +802,7 @@ exec bash "$(dirname "$0")/plot-host-real.sh" "$@"
   return path.join(dir, 'plot-approve.sh');
 }
 
-function runScript(script, args) {
+function runScript(script: string, args: string[]) {
   try {
     const out = execFileSync('bash', [script, ...args], {
       encoding: 'utf8', cwd: repo,
@@ -816,7 +816,7 @@ function runScript(script, args) {
 }
 
 /** Nothing reached the host's merge and nothing reached main: the phase is untouched. */
-function assertNothingWritten(shaBefore) {
+function assertNothingWritten(shaBefore: string) {
   refreshMain();
   assert.equal(git(repo, 'rev-parse', 'origin/main').trim(), shaBefore, 'nothing may be pushed to main');
   assert.match(planOnMain(), /- \*\*Phase:\*\* Draft/, 'the phase must not be flipped');

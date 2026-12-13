@@ -145,7 +145,7 @@ function makeRepoUnderReview() {
 }
 
 describe('board: a Draft plan under review appears in Design', () => {
-  let fixture, server, board;
+  let fixture: { repo: any; cleanup: any; draftPath: any; }, server: unknown, board: unknown;
 
   before(async () => {
     fixture = makeRepoUnderReview();
@@ -158,9 +158,9 @@ describe('board: a Draft plan under review appears in Design', () => {
     fixture?.cleanup();
   });
 
-  const cards = () => board.columns.flatMap((c) => c.cards);
-  const inPhase = (phase) =>
-    board.columns.find((c) => c.phase === phase).cards.map((c) => c.slug).sort();
+  const cards = () => board.columns.flatMap((c: { cards: any; }) => c.cards);
+  const inPhase = (phase: string) =>
+    board.columns.find((c: { phase: any; }) => c.phase === phase).cards.map((c: { slug: any; }) => c.slug).sort();
 
   it('renders the Draft plan that exists only on an idea branch', () => {
     // The headline, and the reason both halves of this change are one change:
@@ -173,7 +173,7 @@ describe('board: a Draft plan under review appears in Design', () => {
   it('finds an `Impl: same branch` plan too — the prefix list, not just idea/', () => {
     // Same rule, wider net, and deliberate: a same-branch plan's Draft phase is
     // invisible for the identical reason, and `Branch prefixes` is config.
-    const card = cards().find((c) => c.slug === 'carries-its-own-plan');
+    const card = cards().find((c: { slug: string; }) => c.slug === 'carries-its-own-plan');
     assert.ok(card, 'the feature-branch plan should render');
     assert.equal(card.phase, 'Design');
   });
@@ -190,7 +190,7 @@ describe('board: a Draft plan under review appears in Design', () => {
     // written somewhere first — and its `file` field is then that temp path.
     // PlanCard renders card.path verbatim, so this fails silently and merely
     // looks untidy. Assert the exact string.
-    const card = cards().find((c) => c.slug === 'board-shows-discovery');
+    const card = cards().find((c: { slug: string; }) => c.slug === 'board-shows-discovery');
     assert.equal(card.path, fixture.draftPath);
     assert.ok(!card.path.includes(os.tmpdir()), 'no staging path may reach a card');
   });
@@ -199,7 +199,7 @@ describe('board: a Draft plan under review appears in Design', () => {
     // Each prefixed branch was cut from main and carries all of main's plans;
     // a branch with no plan files of its own contributes nothing. De-duplication
     // is by canonical path, matching collectPlanFiles's existing contract.
-    const slugs = cards().map((c) => c.slug).sort();
+    const slugs = cards().map((c: { slug: any; }) => c.slug).sort();
     assert.deepEqual(slugs, [
       'board-acts-through-plot', 'board-shows-discovery', 'carries-its-own-plan',
     ]);
@@ -229,9 +229,9 @@ describe('board: a Draft plan under review appears in Design', () => {
     fs.rmSync(path.join(fixture.repo, 'docs/plans', late), { force: true });
 
     const next = await fetchBoard(server.port);
-    const discovery = next.columns.find((c) => c.phase === 'Design');
+    const discovery = next.columns.find((c: { phase: string; }) => c.phase === 'Design');
     assert.ok(
-      discovery.cards.some((c) => c.slug === 'arrived-late'),
+      discovery.cards.some((c: { slug: string; }) => c.slug === 'arrived-late'),
       'a plan on a new branch must not be hidden by the tip cache',
     );
   });
@@ -241,7 +241,7 @@ describe('board: a Draft plan under review appears in Design', () => {
     // A Draft card rendered fine and clicking it answered
     // "Failed to load plan: HTTP 404" — one consumer seeing half the sources.
     const board = await fetchBoard(server.port);
-    const discovery = board.columns.find((c) => c.phase === 'Design');
+    const discovery = board.columns.find((c: { phase: string; }) => c.phase === 'Design');
     assert.ok(discovery.cards.length > 0, 'fixture must produce a Draft card');
 
     for (const card of discovery.cards) {
@@ -278,7 +278,7 @@ describe('board: a Draft plan under review appears in Design', () => {
 });
 
 describe('board: a repo with no prefixed branches behaves exactly as before', () => {
-  let tmp, server;
+  let tmp: string, server: unknown;
 
   before(async () => {
     // The common case for an adopting project: plans on disk, no idea branches,
@@ -303,7 +303,7 @@ describe('board: a repo with no prefixed branches behaves exactly as before', ()
 
   it('serves the working-tree plans and an empty Design column', async () => {
     const board = await fetchBoard(server.port);
-    const counts = Object.fromEntries(board.columns.map((c) => [c.phase, c.cards.length]));
+    const counts = Object.fromEntries(board.columns.map((c: { phase: any; cards: string|any[]; }) => [c.phase, c.cards.length]));
     assert.deepEqual(counts, {
       Design: 0, Development: 1, Testing: 0, Released: 0,
     });
@@ -311,7 +311,7 @@ describe('board: a repo with no prefixed branches behaves exactly as before', ()
 });
 
 describe('board: a plans dir NESTED in an unrelated repo borrows nothing from it', () => {
-  let tmp, outer, server;
+  let tmp: string, outer, server: unknown;
 
   before(async () => {
     // git resolves upwards from the cwd, so a plans directory that merely sits
@@ -365,7 +365,7 @@ describe('board: a plans dir NESTED in an unrelated repo borrows nothing from it
 
   it('shows only its own plans — never the enclosing repo\'s branch plans', async () => {
     const board = await fetchBoard(server.port);
-    const slugs = board.columns.flatMap((c) => c.cards.map((x) => x.slug)).sort();
+    const slugs = board.columns.flatMap((c: { cards: any[]; }) => c.cards.map((x: { slug: any; }) => x.slug)).sort();
     assert.deepEqual(slugs, ['board-acts-through-plot']);
   });
 });
@@ -390,7 +390,7 @@ describe('board: a plan in the working tree AND on its branch is ONE card', () =
   // `readBranchPlans` excludes a path already on `origin/<default>` or already
   // seen on another branch. A local-only path is in neither population, which
   // is why the rule is right and simply was not asked here.
-  let tmp, server, board;
+  let tmp: string, server: unknown, board: unknown;
 
   before(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-board-one-card-'));
@@ -460,7 +460,7 @@ describe('board: a plan in the working tree AND on its branch is ONE card', () =
     // The whole slice, in one assertion. Before the join, the working-tree
     // reader and the branch reader each staged this path and both reached
     // readPlanMeta, so `board-shows-discovery` appeared TWICE.
-    const slugs = board.columns.flatMap((c) => c.cards.map((x) => x.slug)).sort();
+    const slugs = board.columns.flatMap((c: { cards: any[]; }) => c.cards.map((x: { slug: any; }) => x.slug)).sort();
     assert.deepEqual(slugs, ['board-acts-through-plot', 'board-shows-discovery']);
   });
 
@@ -469,8 +469,8 @@ describe('board: a plan in the working tree AND on its branch is ONE card', () =
     // that is the reading `localOnlyPaths` already marks and the one whose
     // `notPushed` flag is computed from it. A card carrying a staging temp path
     // would mean the branch copy won instead.
-    const cards = board.columns.flatMap((c) => c.cards);
-    const card = cards.find((c) => c.slug === 'board-shows-discovery');
+    const cards = board.columns.flatMap((c: { cards: any; }) => c.cards);
+    const card = cards.find((c: { slug: string; }) => c.slug === 'board-shows-discovery');
     assert.ok(card, 'the plan must still render');
     assert.equal(card.path, 'docs/plans/2026-08-16-board-shows-discovery.md');
     assert.ok(!card.path.includes(os.tmpdir()), 'no staging path may reach a card');
@@ -479,7 +479,7 @@ describe('board: a plan in the working tree AND on its branch is ONE card', () =
   it('still places it in Design — the skip must not cost the phase', () => {
     // Dropping the wrong copy, or dropping both, would empty the column that
     // the whole surrounding suite exists to keep full.
-    const discovery = board.columns.find((c) => c.phase === 'Design');
-    assert.deepEqual(discovery.cards.map((c) => c.slug), ['board-shows-discovery']);
+    const discovery = board.columns.find((c: { phase: string; }) => c.phase === 'Design');
+    assert.deepEqual(discovery.cards.map((c: { slug: any; }) => c.slug), ['board-shows-discovery']);
   });
 });

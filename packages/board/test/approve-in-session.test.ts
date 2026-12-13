@@ -37,7 +37,7 @@ async function settle(ms = 400) {
   await new Promise((r) => setTimeout(r, ms));
 }
 
-function approve(port, slug, who) {
+function approve(port: any, slug: string, who: string|undefined) {
   return request(port, {
     method: 'POST',
     path: '/api/approve',
@@ -47,7 +47,7 @@ function approve(port, slug, who) {
 }
 
 describe('POST /api/approve: the agent arm answers 409 on an in-session plan', () => {
-  let tmp, server, stub, ran;
+  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; }, ran: { runs: any; bin?: string; marker?: string; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: IN_SESSION }] });
@@ -74,7 +74,7 @@ describe('POST /api/approve: the agent arm answers 409 on an in-session plan', (
 });
 
 describe('POST /api/approve: a pr-review plan with Approve command still runs the agent', () => {
-  let tmp, server, stub, ran;
+  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; }, ran;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: PR_REVIEW }] });
@@ -96,7 +96,7 @@ describe('POST /api/approve: a pr-review plan with Approve command still runs th
 });
 
 describe('POST /api/approve: the script arm (no Approve command) passes --who', () => {
-  let tmp, server, stub;
+  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: IN_SESSION }] });
@@ -130,7 +130,7 @@ describe('POST /api/approve: the script arm (no Approve command) passes --who', 
 });
 
 describe('POST /api/approve: a cross-origin request still answers 403 before the 409 check', () => {
-  let tmp, server, stub, ran;
+  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; }, ran: { runs: any; bin?: string; marker?: string; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: IN_SESSION }] });
@@ -158,7 +158,7 @@ describe('POST /api/approve: a cross-origin request still answers 403 before the
   });
 });
 
-const planWithPhase = (phase, review) => `# Ship the widget
+const planWithPhase = (phase: string, review: string) => `# Ship the widget
 ## Status
 - **Phase:** ${phase}
 - **Type:** feature
@@ -166,7 +166,7 @@ const planWithPhase = (phase, review) => `# Ship the widget
 `;
 
 describe('POST /api/approve: a Design plan needs a person whatever its channel', () => {
-  let tmp, server, stub, ran;
+  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; }, ran: { runs: any; bin?: string; marker?: string; };
 
   before(async () => {
     tmp = makeRepo({

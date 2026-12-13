@@ -12,22 +12,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const read = (name) =>
+const read = (name: string) =>
   fs.readFileSync(path.join(here, '..', '..', '.github', 'workflows', name), 'utf8');
 
 const CI = read('ci.yml');
 const RELEASE = read('release.yml');
 
-const stripComments = (text) =>
+const stripComments = (text: string) =>
   text
     .split('\n')
-    .filter((l) => !/^\s*#/.test(l))
+    .filter((l: string) => !/^\s*#/.test(l))
     .join('\n');
 
 /** One top-level `jobs:` entry, comments dropped. */
-const jobBlock = (yaml, name) => {
+const jobBlock = (yaml: string, name: string) => {
   const lines = yaml.split('\n');
-  const start = lines.findIndex((l) => l === `  ${name}:`);
+  const start = lines.findIndex((l: string) => l === `  ${name}:`);
   assert.notEqual(start, -1, `${name}: must be a top-level job`);
   let end = lines.length;
   for (let i = start + 1; i < lines.length; i += 1) {
@@ -40,13 +40,13 @@ const jobBlock = (yaml, name) => {
 };
 
 /** Everything above `jobs:`, comments dropped. */
-const preamble = (yaml) => stripComments(yaml.slice(0, yaml.indexOf('\njobs:')));
+const preamble = (yaml: string|string[]) => stripComments(yaml.slice(0, yaml.indexOf('\njobs:')));
 
 const JOB = jobBlock(RELEASE, 'relay-validate');
-const permissionsOf = (job) => {
+const permissionsOf = (job: string) => {
   const m = job.match(/^ {4}permissions:\n((?: {6}[a-z-]+: .*\n?)+)/m);
   assert.ok(m, 'the relay job must declare its own permissions');
-  return m[1].trim().split('\n').map((l) => l.trim());
+  return m[1].trim().split('\n').map((l: string) => l.trim());
 };
 
 test('the relay job holds statuses: write and no other write permission', () => {
@@ -77,15 +77,15 @@ test('the relay job needs release and dispatch-ci and is gated on the PR number'
 });
 
 /** The longest `needs` path to `name`, in minutes, summed over `timeout-minutes`. */
-const longestPath = (yaml, name, seen = new Set()) => {
+const longestPath = (yaml: string, name: unknown, seen = new Set()) => {
   assert.ok(!seen.has(name), `needs cycle at ${name}`);
   const job = jobBlock(yaml, name);
   const t = job.match(/^ {4}timeout-minutes: (\d+)$/m);
   assert.ok(t, `${name} must declare timeout-minutes`);
   const n = job.match(/^ {4}needs: (.+)$/m);
-  const needs = n ? n[1].replace(/[[\]]/g, '').split(',').map((x) => x.trim()).filter(Boolean) : [];
+  const needs = n ? n[1].replace(/[[\]]/g, '').split(',').map((x: string) => x.trim()).filter(Boolean) : [];
   const next = new Set([...seen, name]);
-  return Number(t[1]) + Math.max(0, ...needs.map((d) => longestPath(yaml, d, next)));
+  return Number(t[1]) + Math.max(0, ...needs.map((d: any) => longestPath(yaml, d, next)));
 };
 
 test('the relay wait covers the longest needs path to validate in ci.yml', () => {

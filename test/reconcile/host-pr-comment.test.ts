@@ -12,7 +12,7 @@ import path from 'node:path';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
-const made = [];
+const made: string[] = [];
 after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -37,7 +37,7 @@ const sandbox = ({ ghTail = 'exit 0', bbTail = 'exit 0' } = {}) => {
   const bin = path.join(root, 'bin');
   fs.mkdirSync(bin);
   const calls = path.join(root, 'calls');
-  const stub = (name, tail) => {
+  const stub = (name: string, tail: string) => {
     fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho "${name} $*" >> "${calls}"\n${tail}\n`);
     fs.chmodSync(path.join(bin, name), 0o755);
   };
@@ -49,7 +49,7 @@ const sandbox = ({ ghTail = 'exit 0', bbTail = 'exit 0' } = {}) => {
   return { root, bin, calls, ghConfigDir };
 };
 
-const prComment = (box, backend, args) =>
+const prComment = (box: { root: any; bin: any; calls?: string; ghConfigDir: any; }, backend: string, args: string[]) =>
   new Promise((resolve) => {
     const child = spawn('bash', [adapter, 'pr-comment', ...args], {
       cwd: box.root,
@@ -62,7 +62,7 @@ const prComment = (box, backend, args) =>
     child.on('close', (code) => resolve({ code, err }));
   });
 
-const callLog = (box) => (fs.existsSync(box.calls) ? fs.readFileSync(box.calls, 'utf8') : '');
+const callLog = (box: { root?: string; bin?: string; calls: any; ghConfigDir?: string; }) => (fs.existsSync(box.calls) ? fs.readFileSync(box.calls, 'utf8') : '');
 
 test('pr-comment: GitHub posts the body through the REST comments route and exits 0', async () => {
   const box = sandbox();
@@ -91,7 +91,7 @@ test('pr-comment: Bitbucket exits 4, names the backend, and calls neither CLI', 
  * `login` (or fails with a 403 when `login` is null), and whose every other
  * call exits 0.
  */
-const listing = (comments, login = PLOT_LOGIN) => ({
+const listing = (comments: { id: number; body: string; user: { login: string; }; }[]|{ id: number; body: string; }[], login = PLOT_LOGIN) => ({
   ghTail: [
     login === null
       ? `[ "$1 $2" = "api user" ] && { echo "HTTP 403: Resource not accessible by integration" >&2; exit 1; }`

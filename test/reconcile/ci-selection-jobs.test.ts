@@ -24,7 +24,7 @@ const ROOT = path.join(here, '..', '..');
 const CI = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
 
 /** The text of one top-level job, from its `  <name>:` line to the next job. */
-const jobBlock = (name) => {
+const jobBlock = (name: string) => {
   const lines = CI.split('\n');
   const start = lines.findIndex((l) => l === `  ${name}:`);
   assert.notEqual(start, -1, `${name}: must be a top-level job`);
@@ -33,7 +33,7 @@ const jobBlock = (name) => {
 };
 
 /** The `run: |` script of the step in `job` whose text matches `marker`. */
-const stepScript = (job, marker) => {
+const stepScript = (job: string, marker: string|RegExp) => {
   const block = jobBlock(job);
   const steps = block.slice(block.indexOf('\n    steps:')).split(/\n(?= {6}- )/);
   const step = steps.find((s) => marker.test(s));
@@ -87,13 +87,13 @@ const mapRun = ({ event = 'pull_request', asked = 'success', changed = '', selec
 };
 
 /** Runs the map step and answers its outputs. */
-const map = (inputs) => mapRun(inputs).out;
+const map = (inputs: { event?: any; asked?: any; pushBase?: any; changed?: any; selection?: any; pushEvery?: any; }) => mapRun(inputs).out;
 
 const JOBS = ['corpus', 'contracts', 'board', 'delivery', 'domain', 'fleet', 'e2e', 'macos', 'census'];
 /** The path-selected jobs and `checks`, which only a plan-only answer skips. */
 const ALL_JOBS = [...JOBS, 'checks'];
 
-const answer = (over) =>
+const answer = (over: { planDataOnly: boolean; suites: string[]; checks: { suite: string; command: string; tests: never[]; always: boolean; }[]; corpus: boolean; }|{ planDataOnly?: undefined; suites: string[]; checks: { suite: string; command: string; tests: never[]; always: boolean; }[]; corpus: boolean; }) =>
   JSON.stringify({ suites: [], checks: [], tests: [], corpus: false, corpusTests: [], untested: [], ...over });
 
 const always = { suite: '.', command: './scripts/check-script-names.sh', tests: [], always: true };
@@ -506,7 +506,7 @@ test('validate needs select, gates, checks, both helper contract halves and boar
 });
 
 /** Runs validate's last step with the given results and selections. */
-const aggregate = (env) =>
+const aggregate = (env: NodeJS.ProcessEnv|undefined) =>
   spawnSync('bash', ['-c', stepScript('validate', /name: Require the selected jobs/)], {
     env: { PATH: process.env.PATH, ...env },
     encoding: 'utf8',
@@ -578,19 +578,19 @@ test("validate's last step reads each job's result and carries its own if: !canc
 // Part of docs/plans/2026-11-09-ci-reuses-green-runs.md.
 
 /** The step in `job` whose text matches `marker`, as text. */
-const stepText = (job, marker) => {
+const stepText = (job: string, marker: RegExp) => {
   const block = jobBlock(job);
   return block.slice(block.indexOf('\n    steps:')).split(/\n(?= {6}- )/).find((s) => marker.test(s));
 };
 
-const git = (cwd, ...args) => {
+const git = (cwd: string, ...args: string[]) => {
   const res = spawnSync('git', args, { cwd, encoding: 'utf8' });
   assert.equal(res.status, 0, res.stderr);
   return res.stdout.trim();
 };
 
 /** A repository whose HEAD is a pull request merge: `HEAD^1` the base, `HEAD^2` the head. */
-const mergeRepo = (dir) => {
+const mergeRepo = (dir: string) => {
   git(dir, 'init', '-q', '-b', 'main');
   git(dir, 'config', 'user.email', 'ci@example.invalid');
   git(dir, 'config', 'user.name', 'ci');
@@ -609,7 +609,7 @@ const mergeRepo = (dir) => {
 };
 
 /** Runs the record step in `cwd` with the selection outputs `sel`. */
-const record = (cwd, runner, sel) =>
+const record = (cwd: string, runner: string, sel: NodeJS.ProcessEnv|undefined) =>
   spawnSync('bash', ['-c', stepScript('select', /id: record/)], {
     cwd,
     encoding: 'utf8',
@@ -736,7 +736,7 @@ const GREEN_JOBS = ['select', 'gates', 'checks', 'corpus', 'macos-shell-contract
  * branch (both documents only), and HEAD the merge of `h2` into `base`. The
  * scripts the read step calls sit beside it.
  */
-const reuseRepo = (dir) => {
+const reuseRepo = (dir: string) => {
   git(dir, 'init', '-q', '-b', 'main');
   git(dir, 'config', 'user.email', 'ci@example.invalid');
   git(dir, 'config', 'user.name', 'ci');
@@ -766,11 +766,11 @@ const reuseRepo = (dir) => {
 };
 
 /** The fake host: run 30 is this run, 23 another pull request, 22 has only an expired record, 21 the green source, 20 an older base, 19 older still. */
-const fakeHost = (dir, { base, h1, recordHead = h1 }) => {
+const fakeHost = (dir: string, { base, h1, recordHead = h1 }: { base: string; head: string; h1: string; }) => {
   const api = path.join(dir, 'api');
   fs.mkdirSync(api);
-  const put = (target, value) => fs.writeFileSync(path.join(api, target.replace(/\//g, '_')), JSON.stringify(value));
-  const runRow = (id, prs, headSha) => ({ id, head_sha: headSha, conclusion: 'success', pull_requests: prs.map((number) => ({ number })) });
+  const put = (target: string, value: { workflow_runs?: { id: any; head_sha: any; conclusion: string; pull_requests: any; }[]; artifacts?: never[]|{ id: number; name: string; expired: boolean; }[]|{ id: number; name: string; expired: boolean; }[]|{ id: number; name: string; expired: boolean; }[]; jobs?: { name: string; conclusion: string; }[]; }) => fs.writeFileSync(path.join(api, target.replace(/\//g, '_')), JSON.stringify(value));
+  const runRow = (id: number, prs: any[], headSha: any) => ({ id, head_sha: headSha, conclusion: 'success', pull_requests: prs.map((number: any) => ({ number })) });
   put('repos/o/r/actions/workflows/ci.yml/runs', {
     workflow_runs: [runRow(30, [7], h1), runRow(23, [9], h1), runRow(22, [7], h1), runRow(21, [7], recordHead), runRow(20, [7], h1), runRow(19, [7], h1)],
   });
@@ -801,7 +801,7 @@ const fakeHost = (dir, { base, h1, recordHead = h1 }) => {
 };
 
 /** Runs a select step by its marker in `repo`, with the fake host on PATH. */
-const selectStep = (marker, { repo, runner, api, bin, env = {} }) =>
+const selectStep = (marker: RegExp, { repo, runner, api, bin, env = {} }: { base: string; head: string; h1: string; api: string; bin: string; dir: string; repo: string; runner: string; env?: { RUN_ATTEMPT: string; }; }) =>
   spawnSync('bash', ['-c', stepScript('select', marker)], {
     cwd: repo,
     encoding: 'utf8',
@@ -824,7 +824,7 @@ const selectStep = (marker, { repo, runner, api, bin, env = {} }) =>
     },
   });
 
-const outputs = (runner) => {
+const outputs = (runner: string) => {
   const file = path.join(runner, 'out');
   if (!fs.existsSync(file)) return {};
   return Object.fromEntries(
@@ -868,7 +868,7 @@ test('the read stays inside its budget: it stops at the first other base and dow
       'no call for this run, another pull request, an expired record or a run past the base move',
     );
     const readings = JSON.parse(fs.readFileSync(path.join(fx.runner, 'reuse', 'readings.json'), 'utf8'));
-    assert.deepEqual(readings.runs.map((r) => r.id), [22, 21, 20]);
+    assert.deepEqual(readings.runs.map((r: { id: any; }) => r.id), [22, 21, 20]);
     assert.equal(readings.runs[0].record, null, 'an expired record is no record');
     assert.equal(readings.runs[1].record.base, fx.base);
     assert.equal(readings.runs[1].jobs['board-integration'], 'success');

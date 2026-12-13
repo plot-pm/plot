@@ -5,7 +5,7 @@
 // whole file, and a sentence in the wrong place fails.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, type PathOrFileDescriptor } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -18,16 +18,16 @@ const templates = [
   path.join(repoRoot, 'skills', 'plot', 'templates', 'plan.md'),
 ];
 
-const read = (p) => readFileSync(p, 'utf8');
+const read = (p: PathOrFileDescriptor) => readFileSync(p, 'utf8');
 
 // The text of a section, from its heading to the next heading of the same or a higher level.
-const section = (text, title) => {
+const section = (text: string, title: string) => {
   const lines = text.split('\n');
-  const start = lines.findIndex((l) => /^#{2,6} /.test(l) && l.replace(/^#+ /, '').trim().startsWith(title));
+  const start = lines.findIndex((l: string) => /^#{2,6} /.test(l) && l.replace(/^#+ /, '').trim().startsWith(title));
   if (start < 0) return '';
   const level = lines[start].match(/^#+/)[0].length;
   const rest = lines.slice(start + 1);
-  const end = rest.findIndex((l) => {
+  const end = rest.findIndex((l: string) => {
     const m = l.match(/^(#+) /);
     return m && m[1].length <= level;
   });
@@ -35,10 +35,10 @@ const section = (text, title) => {
 };
 
 // The paragraph or blockquote that opens with the unattended marker inside a section.
-const unattended = (text) =>
+const unattended = (text: string) =>
   text
     .split(/\n\s*\n/)
-    .filter((block) => /Unattended \(`PLOT_UNATTENDED=1`\)/.test(block))
+    .filter((block: string) => /Unattended \(`PLOT_UNATTENDED=1`\)/.test(block))
     .join('\n\n');
 
 const skill = () => read(skillMd);
@@ -123,9 +123,9 @@ test('unattended, the agent drafts the list from code, names Not derived, never 
 
 test('Model Guidance has rows for the shape proposal and the kept-list draft', () => {
   const guidance = section(skill(), 'Model Guidance');
-  const rows = guidance.split('\n').filter((l) => l.startsWith('|'));
-  const shape = rows.find((r) => /shape proposal/i.test(r));
-  const kept = rows.find((r) => /kept-list draft/i.test(r));
+  const rows = guidance.split('\n').filter((l: string) => l.startsWith('|'));
+  const shape = rows.find((r: string) => /shape proposal/i.test(r));
+  const kept = rows.find((r: string) => /kept-list draft/i.test(r));
   assert.ok(shape, 'no Model Guidance row for the shape proposal');
   assert.ok(kept, 'no Model Guidance row for the kept-list draft');
   assert.match(shape, /\| Mid \|/);

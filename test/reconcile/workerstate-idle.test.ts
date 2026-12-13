@@ -83,7 +83,7 @@ const manifestLib = path.join(scripts, 'plot-agent-manifest.sh');
 // ═══════════════════════════════════════════════════════════════════════════
 
 /** Call `plot_worker_idle_now` with its seven positional readings. */
-const idleNow = (pid, spoken, silence, activity, tree, commits, window) => execFileSync('bash', ['-c', `
+const idleNow = (pid: string, spoken: string, silence: string, activity: string, tree: string, commits: string, window: string) => execFileSync('bash', ['-c', `
   . ${JSON.stringify(stateLib)}
   plot_worker_idle_now ${JSON.stringify(pid)} ${JSON.stringify(spoken)} ${JSON.stringify(silence)} ${JSON.stringify(activity)} ${JSON.stringify(tree)} ${JSON.stringify(commits)} ${JSON.stringify(window)}
 `], { encoding: 'utf8', timeout: 10_000 });
@@ -160,8 +160,8 @@ test('idle-now: a working child vetoes the finding', () => {
 // `yes > /dev/null` was reported idle because the only condition that could
 // have refused was satisfied by bookkeeping the agent never did.
 
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -171,9 +171,9 @@ test.after(() => {
 });
 
 /** A repo with an origin/main and a branch carrying the commits described. */
-const repoWith = (commits) => {
+const repoWith = (commits: string[]) => {
   const dir = scratch('plot-wstate-repo-');
-  const git = (...args) => execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe' });
+  const git = (...args: string[]) => execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe' });
   git('init', '-q', '-b', 'main');
   git('config', 'user.email', 'test@example.com');
   git('config', 'user.name', 'Test');
@@ -197,7 +197,7 @@ const repoWith = (commits) => {
 };
 
 /** Run the real `plot_worker_has_commits` in `dir`; returns its exit code. */
-const hasCommits = (dir) => {
+const hasCommits = (dir: string) => {
   const script = `
     . ${JSON.stringify(stateLib)}
     plot_worker_has_commits ${JSON.stringify(dir)}
@@ -230,7 +230,7 @@ test('plot_worker_has_commits: no origin ref at all is unanswerable, not yes', (
   // Counting against nothing would count the whole history from the root
   // commit and read every branch in a remote-less repo as having committed.
   const dir = scratch('plot-wstate-solo-');
-  const git = (...args) => execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe' });
+  const git = (...args: string[]) => execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe' });
   git('init', '-q', '-b', 'main');
   git('config', 'user.email', 'test@example.com');
   git('config', 'user.name', 'Test');

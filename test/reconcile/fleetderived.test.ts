@@ -45,7 +45,7 @@ import path from 'node:path';
 // this point call it: a function declaration is hoisted whole, while a `const`
 // it closed over would stay in the temporal dead zone until the module reached
 // it.
-function trackTemp(dir) {
+function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
@@ -56,12 +56,12 @@ process.on('exit', () => {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-fleet-scan.sh');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const pad = (n) => String(n).padStart(2, '0');
+const pad = (n: number) => String(n).padStart(2, '0');
 
 /** `YYYY-MM-DD HH:MM` for a moment `hoursAgo` in the past, in LOCAL time. */
-function stampHoursAgo(hoursAgo) {
+function stampHoursAgo(hoursAgo: number) {
   const d = new Date(Date.now() - hoursAgo * 3600_000);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
     `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -101,7 +101,7 @@ ${record}
  *   'delivered'  — a symlink in `docs/plans/delivered/`
  *   'none'       — no symlink anywhere
  */
-function makeRepo(plans) {
+function makeRepo(plans: ({ name: string; title: string; phase: string; branch: string; link: string; delivered?: undefined; }|{ name: string; title: string; phase: string; branch: string; link: string; delivered: string; })[]) {
   const tmp = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-fleet-derived-')));
   const origin = path.join(tmp, 'origin.git');
   const repo = path.join(tmp, 'repo');
@@ -151,7 +151,7 @@ function makeRepo(plans) {
   return { tmp, repo };
 }
 
-function scanJson(cwd, ...args) {
+function scanJson(cwd: string, ...args: (string|undefined)[]) {
   return JSON.parse(
     execFileSync('bash', [scan, '--json', '--offline', ...args], { encoding: 'utf8', cwd }),
   );
@@ -183,7 +183,7 @@ test('a plan with no symlink appears', () => {
     const out = scanJson(repo);
     assert.equal(out.summary.plans, 2, 'both plans must be counted');
     assert.deepEqual(
-      out.plans.map((p) => p.file).sort(),
+      out.plans.map((p: { file: any; }) => p.file).sort(),
       ['2026-08-19-linked.md', '2026-08-19-unlinked.md'],
       'and the unlinked plan must be named specifically',
     );
@@ -191,10 +191,10 @@ test('a plan with no symlink appears', () => {
     // Resolved to its CONTENT, not merely counted: an enumeration that found
     // the file but never parsed it would report a plan with no branches, which
     // is invisibility wearing a row.
-    const unlinked = out.plans.find((p) => p.file === '2026-08-19-unlinked.md');
+    const unlinked = out.plans.find((p: { file: string; }) => p.file === '2026-08-19-unlinked.md');
     assert.equal(unlinked.phase, 'approved');
     assert.deepEqual(
-      unlinked.waves.flatMap((w) => w.branches.map((b) => b.branch)),
+      unlinked.waves.flatMap((w: { branches: any[]; }) => w.branches.map((b: { branch: any; }) => b.branch)),
       ['feature/unlinked-work'],
     );
   } finally {
@@ -234,7 +234,7 @@ test('a symlink pointing at a delivered plan does not resurrect it', () => {
 
     const out = scanJson(repo);
     assert.deepEqual(
-      out.plans.map((p) => p.file),
+      out.plans.map((p: { file: any; }) => p.file),
       ['2026-08-19-live.md'],
       'a stale active link must not put a released plan back on the pulse',
     );
@@ -272,7 +272,7 @@ test('every delivered plan appears, with no symlink at all, whatever its age', (
   try {
     const out = scanJson(repo);
     assert.deepEqual(
-      out.plans.map((p) => p.file).sort(),
+      out.plans.map((p: { file: any; }) => p.file).sort(),
       ['2026-08-19-old.md', '2026-08-19-recent.md'],
       'every delivered, unreleased plan must show, whatever its age',
     );
@@ -305,7 +305,7 @@ test('a released plan is terminal too', () => {
   try {
     const out = scanJson(repo);
     assert.deepEqual(
-      out.plans.map((p) => p.file), ['2026-08-19-open.md'],
+      out.plans.map((p: { file: any; }) => p.file), ['2026-08-19-open.md'],
       'terminal phases must leave the pulse regardless of where they are linked',
     );
   } finally {
@@ -382,7 +382,7 @@ test('a file with no Phase: field is not a plan', () => {
 
     const out = scanJson(repo);
     assert.deepEqual(
-      out.plans.map((p) => p.file), ['2026-08-19-real.md'],
+      out.plans.map((p: { file: any; }) => p.file), ['2026-08-19-real.md'],
       'a phase-less file must not be reported as a plan',
     );
     assert.equal(out.summary.plans, 1);
@@ -433,7 +433,7 @@ test('the index directories are not enumerated as plans', () => {
     const out = scanJson(repo);
     assert.equal(out.summary.plans, 2, 'a linked plan must be counted once, not twice');
     assert.deepEqual(
-      out.plans.map((p) => p.file).sort(),
+      out.plans.map((p: { file: any; }) => p.file).sort(),
       ['2026-08-19-one.md', '2026-08-19-two.md'],
     );
   } finally {
@@ -455,7 +455,7 @@ test('the plan is named by its dated file, not by the index alias', () => {
   ]);
   try {
     const out = scanJson(repo);
-    assert.deepEqual(out.plans.map((p) => p.file), ['2026-08-19-named.md']);
+    assert.deepEqual(out.plans.map((p: { file: any; }) => p.file), ['2026-08-19-named.md']);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -480,7 +480,7 @@ test('a named slug still resolves through the index', () => {
   try {
     const out = scanJson(repo, 'slugged');
     assert.deepEqual(
-      out.plans.map((p) => p.file), ['2026-08-19-slugged.md'],
+      out.plans.map((p: { file: any; }) => p.file), ['2026-08-19-slugged.md'],
       'a slug must select exactly its own plan',
     );
     // And it must print the dated filename rather than the alias it matched.
@@ -547,7 +547,7 @@ test('the worktree fallback derives the same way', () => {
     const out = scanJson(repo);
     assert.equal(out.plan_source, 'worktree', 'the fallback must be declared');
     assert.deepEqual(
-      out.plans.map((p) => p.file), ['2026-08-19-solo.md'],
+      out.plans.map((p: { file: any; }) => p.file), ['2026-08-19-solo.md'],
       'the worktree path must derive from the phase too',
     );
   } finally {

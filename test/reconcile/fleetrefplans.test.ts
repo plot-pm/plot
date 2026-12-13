@@ -38,7 +38,7 @@ import path from 'node:path';
 // this point call it: a function declaration is hoisted whole, while a `const`
 // it closed over would stay in the temporal dead zone until the module reached
 // it.
-function trackTemp(dir) {
+function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
@@ -49,13 +49,13 @@ process.on('exit', () => {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-fleet-scan.sh');
 
-let tmp, origin, A, B;
+let tmp: fs.PathLike, origin: string, A: string, B;
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
-const plan = (title, branch) => `# ${title}
+const plan = (title: string, branch: string) => `# ${title}
 
 ## Status
 
@@ -70,7 +70,7 @@ const plan = (title, branch) => `# ${title}
 `;
 
 /** Write a plan and link it into the active index, the way plot lays them out. */
-function addPlan(repo, name, title, branch, { absolute = false } = {}) {
+function addPlan(repo: string, name: string, title: string, branch: string, { absolute = false } = {}) {
   const plans = path.join(repo, 'docs', 'plans');
   fs.mkdirSync(path.join(plans, 'active'), { recursive: true });
   fs.writeFileSync(path.join(plans, name), plan(title, branch));
@@ -84,11 +84,11 @@ function addPlan(repo, name, title, branch, { absolute = false } = {}) {
   );
 }
 
-function runScan(cwd, ...args) {
+function runScan(cwd: string, ...args: (string|undefined)[]) {
   return execFileSync('bash', [scan, ...args], { encoding: 'utf8', cwd });
 }
 
-function scanJson(cwd, ...args) {
+function scanJson(cwd: string, ...args: (string|undefined)[]) {
   return JSON.parse(runScan(cwd, '--json', ...args));
 }
 
@@ -140,7 +140,7 @@ test('a plan pushed by another clone is seen without a local pull', () => {
   const out = scanJson(A);
   assert.equal(out.summary.plans, 3, 'the scan must report the ref, not the tree');
   assert.deepEqual(
-    out.plans.map((p) => p.file).sort(),
+    out.plans.map((p: { file: any; }) => p.file).sort(),
     ['2026-08-18-one.md', '2026-08-18-three.md', '2026-08-18-two.md'],
     'and must name the third plan specifically',
   );
@@ -193,14 +193,14 @@ test('an absolute symlink in the index still resolves', () => {
 
   const out = scanJson(C);
   assert.ok(
-    out.plans.some((p) => p.file === '2026-08-18-four.md'),
+    out.plans.some((p: { file: string; }) => p.file === '2026-08-18-four.md'),
     'a plan linked by absolute path must still appear',
   );
   // Resolved to the plan's CONTENT, not merely counted: a resolver that found
   // the link but not its target would report a plan with no branches.
-  const four = out.plans.find((p) => p.file === '2026-08-18-four.md');
+  const four = out.plans.find((p: { file: string; }) => p.file === '2026-08-18-four.md');
   assert.deepEqual(
-    four.waves.flatMap((w) => w.branches.map((b) => b.branch)),
+    four.waves.flatMap((w: { branches: any[]; }) => w.branches.map((b: { branch: any; }) => b.branch)),
     ['bug/four-work'],
   );
 });
@@ -270,7 +270,7 @@ test('an uncommitted plan is invisible — the fleet view shows what is shared',
   try {
     const out = scanJson(A);
     assert.equal(out.summary.plans, 3, 'an uncommitted plan must not enter the pulse');
-    assert.ok(!out.plans.some((p) => p.file === '2026-08-18-draft.md'));
+    assert.ok(!out.plans.some((p: { file: string; }) => p.file === '2026-08-18-draft.md'));
   } finally {
     fs.rmSync(path.join(A, 'docs', 'plans', '2026-08-18-draft.md'), { force: true });
     fs.rmSync(path.join(A, 'docs', 'plans', 'active', '2026-08-18-draft.md'), { force: true });
@@ -340,7 +340,7 @@ test('two exit traps in one shell: the second replaces the first, one registry k
   // through plot-tmp.sh. Before: `unnamed dir: … survives=YES`.
   const priv = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-fleet-twotraps-')));
   const helper = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-tmp.sh');
-  const runIn = (lines) => {
+  const runIn = (lines: any[]) => {
     const tmpHome = trackTemp(fs.mkdtempSync(path.join(priv, 'case-')));
     execFileSync('bash', ['-c', lines.join('\n')], { encoding: 'utf8', env: { ...process.env, TMPDIR: tmpHome } });
     return fs.readdirSync(tmpHome);
@@ -374,7 +374,7 @@ test('two exit traps in one shell: the second replaces the first, one registry k
 // fails for reasons unrelated to the code it tests.
 
 /** A repo whose default branch carries `mainPlans`, cloned and pushed. */
-function makeBranchRepo(name, mainPlans = {}) {
+function makeBranchRepo(name: string, mainPlans = {}) {
   const bare = path.join(tmp, `${name}-origin.git`);
   const repo = path.join(tmp, name);
   git(tmp, 'init', '--bare', '-q', '-b', 'main', bare);
@@ -403,7 +403,7 @@ function makeBranchRepo(name, mainPlans = {}) {
  * `from` is what makes the twin case expressible: two branches cut from the
  * SAME commit are the shape that carries one plan file twice.
  */
-function pushBranch(repo, branch, files, { from = 'main' } = {}) {
+function pushBranch(repo: string, branch: string, files: { [s: string]: unknown; }|ArrayLike<unknown>, { from = 'main' } = {}) {
   git(repo, 'checkout', '-q', from);
   git(repo, 'checkout', '-qb', branch);
   for (const [rel, body] of Object.entries(files)) {
@@ -437,13 +437,13 @@ test('a plan living only on its own branch is seen, and names its branch', () =>
 
   const out = scanJson(repo);
   assert.equal(out.summary.plans, 2, 'the branch plan must enter the pulse');
-  const own = out.plans.find((p) => p.file === '2026-09-24-own-branch.md');
+  const own = out.plans.find((p: { file: string; }) => p.file === '2026-09-24-own-branch.md');
   assert.ok(own, 'the plan on the branch must be named');
   // ATTRIBUTED, not merely counted: a reader that found the file but not its
   // branches would report a plan with no work under it, which is the anonymous
   // row wearing a name.
   assert.deepEqual(
-    own.waves.flatMap((w) => w.branches.map((b) => b.branch)),
+    own.waves.flatMap((w: { branches: any[]; }) => w.branches.map((b: { branch: any; }) => b.branch)),
     ['bug/lives-on-its-branch'],
   );
 });
@@ -472,7 +472,7 @@ test('two branches carrying one plan file report ONE plan', () => {
   }
 
   const out = scanJson(repo);
-  const shares = out.plans.filter((p) => p.file === '2026-09-24-shared.md');
+  const shares = out.plans.filter((p: { file: string; }) => p.file === '2026-09-24-shared.md');
   assert.equal(shares.length, 1, 'one plan file is one plan, however many branches hold it');
   assert.equal(out.summary.plans, 2, 'and the estate is the anchor plus it');
 });
@@ -490,7 +490,7 @@ test('a plan on both the default branch and a branch reports once, from the defa
   });
 
   const out = scanJson(repo);
-  const hits = out.plans.filter((p) => p.file === '2026-09-24-contested.md');
+  const hits = out.plans.filter((p: { file: string; }) => p.file === '2026-09-24-contested.md');
   assert.equal(hits.length, 1, 'a path on both sides is one plan');
   assert.equal(hits[0].phase, 'approved', "and it is the default branch's copy that is read");
 });
@@ -525,7 +525,7 @@ test("a branch's active/ symlink is not a second plan", () => {
 
   const out = scanJson(repo);
   assert.equal(out.summary.plans, 1, 'a symlink is not a plan');
-  assert.deepEqual(out.plans.map((p) => p.file), ['2026-09-24-indexed.md']);
+  assert.deepEqual(out.plans.map((p: { file: any; }) => p.file), ['2026-09-24-indexed.md']);
 });
 
 test('a branch with no plan anywhere still reports plan: ""', () => {
@@ -539,7 +539,7 @@ test('a branch with no plan anywhere still reports plan: ""', () => {
 
   const out = scanJson(repo);
   assert.equal(out.summary.plans, 1, 'a branch with no plan file adds no plan');
-  const named = out.plans.flatMap((p) => p.waves.flatMap((w) => w.branches.map((b) => b.branch)));
+  const named = out.plans.flatMap((p: { waves: any[]; }) => p.waves.flatMap((w: { branches: any[]; }) => w.branches.map((b: { branch: any; }) => b.branch)));
   assert.ok(
     !named.includes('bug/nothing-names-me'),
     'and must not be adopted by the plan that happens to be nearby',

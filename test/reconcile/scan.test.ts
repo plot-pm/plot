@@ -8,7 +8,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,8 +16,8 @@ import { restPullsAsPrList } from './rest-pulls-shim.ts';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -29,12 +29,12 @@ after(() => {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-reconcile-scan.sh');
 
-let tmp, repo, report;
+let tmp: fs.PathLike, repo: string, report: string;
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
-function write(rel, content) {
+function write(rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
   const p = path.join(repo, rel);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, content);
@@ -43,7 +43,7 @@ function write(rel, content) {
 // Section-scoped assertions are what make the severity split testable: "omega
 // appears in the report" was true before and after this change; "omega appears
 // in 7 and NOT in 5" is the actual contract.
-function splitSections(text) {
+function splitSections(text: string) {
   const out = {};
   let cur = null;
   for (const line of text.split('\n')) {
@@ -322,7 +322,7 @@ test('scan: a docs plan naming a sprint is still exempt from section 6', () => {
   git(repo, 'config', 'user.name', 'Plot Test');
   git(repo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const f = path.join(repo, rel);
     fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(f, content);
@@ -421,7 +421,7 @@ test('scan: refuses to run outside a git repository', () => {
 // --merged` looking for a ref that no longer exists, so it could never hit.
 // ---------------------------------------------------------------------------
 
-let sprTmp, sprRepo, sprBin;
+let sprTmp: fs.PathLike, sprRepo: string, sprBin: fs.PathLike;
 
 // Stub gh: answers the two bundled list calls the scan makes and records each
 // invocation's argv so the limit and repo pin can be asserted, not assumed.
@@ -439,14 +439,14 @@ let sprTmp, sprRepo, sprBin;
 // tests are about, and rendering it as the host's wire shape belongs in one
 // place rather than seven. `title` and `state` ride along because the adapter
 // requests them in the same call; the scan reads neither.
-function makeGhStub(dir, mergedLines, { openLines = '' } = {}) {
+function makeGhStub(dir: string, mergedLines: string, { openLines = '' } = {}) {
   const argvLog = path.join(dir, 'gh.argv');
-  const asJson = (lines, state) => JSON.stringify(
-    lines.split('\n').filter(Boolean).map((l) => {
+  const asJson = (lines: string, state: any) => JSON.stringify(
+    lines.split('\n').filter(Boolean).map((l: { split: (arg0: string) => [any,...any[]]; }) => {
       const [number, ...head] = l.split(' ');
       return { number: Number(number), title: head.join(' '), state, headRefName: head.join(' ') };
     }));
-  const emit = (lines, state) => `printf '%s' ${JSON.stringify(asJson(lines, state))}`;
+  const emit = (lines: string, state: string) => `printf '%s' ${JSON.stringify(asJson(lines, state))}`;
   fs.writeFileSync(path.join(dir, 'gh'), `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> ${JSON.stringify(argvLog)}
 case "$*" in
@@ -459,7 +459,7 @@ exit 0
   return argvLog;
 }
 
-function runSinglePrScan(mergedLines, extraArgs = []) {
+function runSinglePrScan(mergedLines: string, extraArgs = []) {
   sprBin = scratch('plot-scan-gh-');
   const argvLog = makeGhStub(sprBin, mergedLines);
   const out = execFileSync('bash', [scan, '--no-fetch', ...extraArgs], {
@@ -472,7 +472,7 @@ function runSinglePrScan(mergedLines, extraArgs = []) {
 
 // One report line at a time. Whole-output regexes have fooled this suite three
 // times by matching across separate findings or into the summary footer.
-const lineMatching = (out, re) => out.split('\n').filter((l) => re.test(l));
+const lineMatching = (out: string, re: RegExp) => out.split('\n').filter((l: any) => re.test(l));
 
 before(() => {
   sprTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-spr-'));
@@ -488,7 +488,7 @@ before(() => {
   git(sprRepo, 'remote', 'set-url', 'origin', 'https://github.com/plot-pm/fixture.git');
   git(sprRepo, 'remote', 'add', 'store', origin);
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(sprRepo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -702,9 +702,9 @@ test('scan: a delivered plan with no PR annotation is unresolvable, not silent',
 // was invisible, so ordinary stacked work read as abandoned.
 // ---------------------------------------------------------------------------
 
-let cipTmp, cipRepo, cipBin;
+let cipTmp: fs.PathLike, cipRepo: string, cipBin: fs.PathLike;
 
-function runContainedScan(openLines, extraArgs = []) {
+function runContainedScan(openLines: string, extraArgs = []) {
   cipBin = scratch('plot-scan-cip-');
   makeGhStub(cipBin, '', { openLines });
   return execFileSync('bash', [scan, '--no-fetch', ...extraArgs], {
@@ -717,10 +717,10 @@ function runContainedScan(openLines, extraArgs = []) {
 // The section-3 body only — every assertion below is about branch classifica-
 // tion, and the summary footer repeats the words "stale" and "claims". Slicing
 // first is what keeps a footer match from passing for a report line.
-function section3(out) {
+function section3(out: string) {
   const lines = out.split('\n');
-  const start = lines.findIndex((l) => /^== 3\. Stale branches/.test(l));
-  const end = lines.findIndex((l, i) => i > start && /^== 4\./.test(l));
+  const start = lines.findIndex((l: string) => /^== 3\. Stale branches/.test(l));
+  const end = lines.findIndex((l: string, i: number) => i > start && /^== 4\./.test(l));
   assert.ok(start >= 0 && end > start, 'section 3 must be present');
   return lines.slice(start + 1, end);
 }
@@ -737,7 +737,7 @@ before(() => {
   git(cipRepo, 'remote', 'set-url', 'origin', 'https://github.com/plot-pm/fixture.git');
   git(cipRepo, 'remote', 'add', 'store', origin);
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(cipRepo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -831,7 +831,7 @@ test('scan: the fixture really is a stack — the premise, not the fixture, is p
 
 test('scan: a branch contained in an open PR is reported as contained, not orphaned', () => {
   const body = section3(runContainedScan(OPEN_PRS));
-  const hits = body.filter((l) => l.includes('feature/stack-base'));
+  const hits = body.filter((l: string|string[]) => l.includes('feature/stack-base'));
   assert.equal(hits.length, 1, `expected one stack-base line, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /contained in open PR #200 → not orphaned$/);
   assert.doesNotMatch(hits[0], /orphan \(needs judgment\)/);
@@ -849,7 +849,7 @@ test('scan: a genuine orphan is still called an orphan', () => {
   // The fix must not turn the section off: a branch that is an ancestor of no
   // open PR head keeps its verdict.
   const body = section3(runContainedScan(OPEN_PRS));
-  const hits = body.filter((l) => l.includes('bug/really-orphan') && !l.includes('inspect:'));
+  const hits = body.filter((l: string|string[]) => l.includes('bug/really-orphan') && !l.includes('inspect:'));
   assert.equal(hits.length, 1, `expected one really-orphan line, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /ahead of main, no open PR → orphan \(needs judgment\)$/);
 });
@@ -860,7 +860,7 @@ test('scan: the claim check wins over containment for a claim with work on it', 
   // a claim, the more specific fact. Running the containment test first makes
   // this line read "contained in open PR #201" and drops claims= to 0, silently.
   const body = section3(runContainedScan(OPEN_PRS));
-  const hits = body.filter((l) => l.includes('bug/empty-claim') && !l.includes('inspect:'));
+  const hits = body.filter((l: string|string[]) => l.includes('bug/empty-claim') && !l.includes('inspect:'));
   assert.equal(hits.length, 1, `expected one empty-claim line, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /still claimed, no commits/);
   assert.doesNotMatch(hits[0], /contained in open PR/);
@@ -870,8 +870,8 @@ test('scan: the head of an open PR is not listed at all — neither stale nor co
   // feature/stack-top and bug/worked-claim are PR heads: live work, skipped
   // before either verdict. Containment must not resurrect them as findings.
   const body = section3(runContainedScan(OPEN_PRS));
-  assert.equal(body.filter((l) => l.includes('feature/stack-top')).length, 0);
-  assert.equal(body.filter((l) => l.includes('bug/worked-claim')).length, 0);
+  assert.equal(body.filter((l: string|string[]) => l.includes('feature/stack-top')).length, 0);
+  assert.equal(body.filter((l: string|string[]) => l.includes('bug/worked-claim')).length, 0);
 });
 
 test('scan: with no open PRs, containment invents nothing and the stack is orphaned', () => {
@@ -880,8 +880,8 @@ test('scan: with no open PRs, containment invents nothing and the stack is orpha
   // an orphan again — the pre-fix answer, now only for the pre-fix input.
   const out = runContainedScan('');
   const body = section3(out);
-  assert.equal(body.filter((l) => l.includes('contained in open PR')).length, 0);
-  const base = body.filter((l) => l.includes('feature/stack-base') && !l.includes('inspect:'));
+  assert.equal(body.filter((l: string|string[]) => l.includes('contained in open PR')).length, 0);
+  const base = body.filter((l: string|string[]) => l.includes('feature/stack-base') && !l.includes('inspect:'));
   assert.equal(base.length, 1);
   assert.match(base[0], /→ orphan \(needs judgment\)$/);
 });
@@ -914,7 +914,7 @@ test('scan: containment is skipped, not guessed, when PR state is unavailable', 
   // it did not check.
   const out = runContainedScan(OPEN_PRS, ['--offline']);
   const body = section3(out);
-  assert.equal(body.filter((l) => l.includes('contained in open PR')).length, 0);
+  assert.equal(body.filter((l: string|string[]) => l.includes('contained in open PR')).length, 0);
   assert.match(out, /PR state: skipped \(--no-pr\)/);
 });
 
@@ -930,7 +930,7 @@ test('scan: containment is skipped, not guessed, when PR state is unavailable', 
 // implementation breaks — `attention=` is unchanged by an unsliced wave.
 // ---------------------------------------------------------------------------
 
-let uwTmp, uwRepo, uwReport, uwSections;
+let uwTmp: fs.PathLike, uwRepo: string, uwReport: string, uwSections: { [x: string]: { split: (arg0: string) => { (): any; new(): any; filter: { (arg0: (l: any) => any): { (): any; new(): any; length: any; }; new(): any; }; }; }; };
 
 before(() => {
   uwTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-uw-'));
@@ -942,7 +942,7 @@ before(() => {
   git(uwRepo, 'config', 'user.name', 'Plot Test');
   git(uwRepo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(uwRepo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -1108,7 +1108,7 @@ after(() => fs.rmSync(uwTmp, { recursive: true, force: true }));
 
 test('scan: section 7 reports a 5-branch wave once, with its file, heading and count', () => {
   const hits = uwSections['7'].split('\n')
-    .filter((l) => l.includes('2026-02-01-tangled.md') && l.includes('carries'));
+    .filter((l: string|string[]) => l.includes('2026-02-01-tangled.md') && l.includes('carries'));
   assert.equal(hits.length, 1, `expected exactly one tangled finding, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /wave 'Implementation' carries 5 branch lines \(a wave holds one\)/);
   // The one-branch Tracer wave in the same plan must not appear.
@@ -1138,7 +1138,7 @@ test('scan: section 7 still counts a complete (delivered) multi-branch wave', ()
   // A complete wave is history and still counts here — hiding it would lie about
   // the estate. /plot-reslice declines it; that is on the repair, not the report.
   const hits = uwSections['7'].split('\n')
-    .filter((l) => l.includes('2026-02-05-shipped.md') && l.includes('carries'));
+    .filter((l: string|string[]) => l.includes('2026-02-05-shipped.md') && l.includes('carries'));
   assert.equal(hits.length, 1, `expected one shipped finding, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /wave 'Landed' carries 2 branch lines/);
 });
@@ -1153,7 +1153,7 @@ test('scan: a heading of three where only two chain is still reported', () => {
   // Catches a rule that only tests pairs: half-three waits on nothing, so the
   // heading as a whole does not chain and must still be flagged.
   const hits = uwSections['7'].split('\n')
-    .filter((l) => l.includes('2026-02-07-half-chained.md') && l.includes('carries'));
+    .filter((l: string|string[]) => l.includes('2026-02-07-half-chained.md') && l.includes('carries'));
   assert.equal(hits.length, 1, `expected one half-chained finding, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /wave 'Partial' carries 3 branch lines/);
 });
@@ -1164,7 +1164,7 @@ test('scan: section 7 footer counter matches the number of findings', () => {
   // The counter is wired to the same variable the body increments — a footer
   // wired to a different variable is a bug no single-finding assertion above
   // can see.
-  const bodyFindings = uwSections['7'].split('\n').filter((l) => l.includes('carries')).length;
+  const bodyFindings = uwSections['7'].split('\n').filter((l: string|string[]) => l.includes('carries')).length;
   assert.equal(bodyFindings, 3, `expected 3 body findings, got ${bodyFindings}`);
   const footer = uwReport.trim().split('\n').at(-1);
   assert.match(footer, /\buncut_slices=3\b/);
@@ -1191,7 +1191,7 @@ test('scan: an unsliced wave leaves attention= unchanged — the section does NO
 // branches still count in every other section.
 // ---------------------------------------------------------------------------
 
-let pwTmp, pwRepo, pwReport, pwSections;
+let pwTmp: fs.PathLike, pwRepo: string, pwReport: string, pwSections: { [x: string]: string; };
 
 before(() => {
   pwTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-pw-'));
@@ -1203,7 +1203,7 @@ before(() => {
   git(pwRepo, 'config', 'user.name', 'Plot Test');
   git(pwRepo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(pwRepo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -1288,7 +1288,7 @@ after(() => fs.rmSync(pwTmp, { recursive: true, force: true }));
 
 test('scan: section 8 reports a prose wave name once, with its file and the name', () => {
   const hits = pwSections['8'].split('\n')
-    .filter((l) => l.includes('2026-03-01-prose.md') && l.includes('wave name'));
+    .filter((l: string|string[]) => l.includes('2026-03-01-prose.md') && l.includes('wave name'));
   assert.equal(hits.length, 1, `expected exactly one prose finding, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /wave name 'Moved — recorded here so the plan states what it started' reads as prose/);
   // The label-named waves in the same plan must not appear.
@@ -1312,7 +1312,7 @@ test('scan: section 8 footer counter matches the number of findings', () => {
   // prose.md has exactly one over-long wave name. The counter is wired to the
   // same variable the body increments — a footer wired to a different variable
   // is a bug no single-finding assertion above can see.
-  const bodyFindings = pwSections['8'].split('\n').filter((l) => l.includes('reads as prose')).length;
+  const bodyFindings = pwSections['8'].split('\n').filter((l: string|string[]) => l.includes('reads as prose')).length;
   assert.equal(bodyFindings, 1, `expected 1 body finding, got ${bodyFindings}`);
   const footer = pwReport.trim().split('\n').at(-1);
   assert.match(footer, /\bprose_slice_names=1\b/);
@@ -1358,10 +1358,10 @@ test('scan: a prose wave name does NOT fail the parse — the plan is not malfor
 //    the same latent defect
 // ---------------------------------------------------------------------------
 
-let psTmp, psRepo, psBin;
+let psTmp: fs.PathLike|null, psRepo: string|null, psBin: fs.PathLike|null;
 
 // Stub that simulates a failing CLI call — exits non-zero with an error message.
-function makeFailingGhStub(dir, errorMsg, exitCode = 1) {
+function makeFailingGhStub(dir: string, errorMsg: string, exitCode = 1) {
   fs.writeFileSync(path.join(dir, 'gh'), `#!/usr/bin/env bash
 echo "${errorMsg}" >&2
 exit ${exitCode}
@@ -1370,7 +1370,7 @@ exit ${exitCode}
 }
 
 // Stub that simulates a failing bb call — exits non-zero with an error message.
-function makeFailingBbStub(dir, errorMsg, exitCode = 1) {
+function makeFailingBbStub(dir: string, errorMsg: string, exitCode = 1) {
   fs.writeFileSync(path.join(dir, 'bb'), `#!/usr/bin/env bash
 echo "${errorMsg}" >&2
 exit ${exitCode}
@@ -1379,7 +1379,7 @@ exit ${exitCode}
 }
 
 // Stub that simulates a successful gh call with zero open PRs.
-function makeEmptyGhStub(dir) {
+function makeEmptyGhStub(dir: string) {
   const argvLog = path.join(dir, 'gh.argv');
   fs.writeFileSync(path.join(dir, 'gh'), `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> ${JSON.stringify(argvLog)}
@@ -1391,7 +1391,7 @@ exit 0
 }
 
 // Stub that simulates a successful bb call with zero open PRs.
-function makeEmptyBbStub(dir) {
+function makeEmptyBbStub(dir: string) {
   const argvLog = path.join(dir, 'bb.argv');
   fs.writeFileSync(path.join(dir, 'bb'), `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> ${JSON.stringify(argvLog)}
@@ -1407,7 +1407,7 @@ exit 0
   return argvLog;
 }
 
-function createPrStateFixture(originUrl) {
+function createPrStateFixture(originUrl: string) {
   psTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-ps-'));
   const origin = path.join(psTmp, 'origin.git');
   psRepo = path.join(psTmp, 'repo');
@@ -1419,7 +1419,7 @@ function createPrStateFixture(originUrl) {
   git(psRepo, 'remote', 'set-url', 'origin', originUrl);
   git(psRepo, 'remote', 'add', 'store', origin);
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(psRepo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -1713,7 +1713,7 @@ test('scan: --no-pr still prints rows (today\'s behaviour preserved)', () => {
 // 7. attention= is unchanged — this section does NOT gate
 // ---------------------------------------------------------------------------
 
-let stTmp, stRepo, stReport, stSections;
+let stTmp: fs.PathLike, stRepo: string, stReport: string, stSections: { [x: string]: string; };
 
 before(() => {
   stTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-st-'));
@@ -1725,7 +1725,7 @@ before(() => {
   git(stRepo, 'config', 'user.name', 'Plot Test');
   git(stRepo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(stRepo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -1804,14 +1804,14 @@ after(() => fs.rmSync(stTmp, { recursive: true, force: true }));
 
 test('scan: section 13 reports an unchecked item whose plan is delivered', () => {
   const hits = stSections['13'].split('\n')
-    .filter((l) => l.includes('delivered-plan') && l.includes('unchecked'));
+    .filter((l: string|string[]) => l.includes('delivered-plan') && l.includes('unchecked'));
   assert.equal(hits.length, 1, `expected exactly one delivered-plan stale finding, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /unchecked but plan is delivered/);
 });
 
 test('scan: section 13 reports an unchecked item whose plan is released', () => {
   const hits = stSections['13'].split('\n')
-    .filter((l) => l.includes('released-plan') && l.includes('unchecked'));
+    .filter((l: string|string[]) => l.includes('released-plan') && l.includes('unchecked'));
   assert.equal(hits.length, 1, `expected exactly one released-plan stale finding, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /unchecked but plan is released/);
 });
@@ -1823,7 +1823,7 @@ test('scan: section 13 is silent for an unchecked item whose plan is NOT deliver
 test('scan: section 13 is silent for a checked item (even if plan is delivered)', () => {
   // The delivered-plan appears once (unchecked) but not twice (the checked line).
   const hits = stSections['13'].split('\n')
-    .filter((l) => l.includes('delivered-plan') && l.includes('unchecked'));
+    .filter((l: string|string[]) => l.includes('delivered-plan') && l.includes('unchecked'));
   assert.equal(hits.length, 1, 'only the unchecked mention should appear');
 });
 
@@ -1843,7 +1843,7 @@ test('scan: section 13 skips a bare prose line silently', () => {
 
 test('scan: section 13 footer counter matches the number of findings', () => {
   // delivered-plan (delivered) + released-plan (released) = 2 findings.
-  const bodyFindings = stSections['13'].split('\n').filter((l) => l.includes('unchecked but plan is')).length;
+  const bodyFindings = stSections['13'].split('\n').filter((l: string|string[]) => l.includes('unchecked but plan is')).length;
   assert.equal(bodyFindings, 2, `expected 2 body findings, got ${bodyFindings}`);
   const footer = stReport.trim().split('\n').at(-1);
   assert.match(footer, /\bstale_tally=2\b/);
@@ -1852,7 +1852,7 @@ test('scan: section 13 footer counter matches the number of findings', () => {
 test('scan: section 13 hint names only the tick', () => {
   // The loop reads nothing after the slug, so no annotation clears the finding:
   // the hint names only the action the scan honours (#3586).
-  const hints = stSections['13'].split('\n').filter((l) => l.includes('fix:'));
+  const hints = stSections['13'].split('\n').filter((l: string|string[]) => l.includes('fix:'));
   assert.equal(hints.length, 2, `expected 2 hints, got ${hints.length}`);
   for (const h of hints) {
     assert.match(h, /fix: tick the item/);
@@ -1896,7 +1896,7 @@ test('scan: section 13 covers CLOSED sprints, not just active ones', () => {
 // implementation breaks — `attention=` is unchanged by a double claim.
 // ---------------------------------------------------------------------------
 
-let dcTmp, dcRepo, dcReport, dcSections;
+let dcTmp: fs.PathLike, dcRepo: string, dcReport: string, dcSections: { [x: string]: { split: (arg0: string) => { (): any; new(): any; filter: { (arg0: (l: any) => any): { (): any; new(): any; length: any; }; new(): any; }; }; }; };
 
 before(() => {
   dcTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-dc-'));
@@ -1908,7 +1908,7 @@ before(() => {
   git(dcRepo, 'config', 'user.name', 'Plot Test');
   git(dcRepo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(dcRepo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -2159,7 +2159,7 @@ before(() => {
 after(() => fs.rmSync(dcTmp, { recursive: true, force: true }));
 
 test('scan: section 14 reports a doubly-claimed branch once, naming both plans and their waves', () => {
-  const hits = dcSections['14'].split('\n').filter((l) => l.includes('feature/contested') && l.includes('claimed by'));
+  const hits = dcSections['14'].split('\n').filter((l: string|string[]) => l.includes('feature/contested') && l.includes('claimed by'));
   assert.equal(hits.length, 1, `expected exactly one collision finding, got:\n${hits.join('\n')}`);
   // Both plans AND the wave each lists it under — the plan line asks for both.
   assert.match(hits[0], /first-claimant \(Shared\)/);
@@ -2180,7 +2180,7 @@ test('scan: section 14 does not read a CITATION as a second claim', () => {
   // branch line's description — the two shapes the pre-#490 matcher read as
   // claims. It must not appear as a claimant, and the count must stay 2.
   assert.doesNotMatch(dcSections['14'], /citing \(/);
-  const hits = dcSections['14'].split('\n').filter((l) => l.includes('claimed by'));
+  const hits = dcSections['14'].split('\n').filter((l: string|string[]) => l.includes('claimed by'));
   assert.match(hits[0], /claimed by 2 plans/, 'a citation must not raise the claimant count');
 });
 
@@ -2208,7 +2208,7 @@ test('scan: section 14 still reports a released plan plus an approved plan', () 
   // done-already.md (Released) and still-live.md (Approved) share a branch.
   // The live plan can still move it, so "all claimants terminal" must not
   // trigger on this pair. Catches `any` in place of `all`.
-  const hits = dcSections['14'].split('\n').filter((l) => l.includes('feature/mixed-terminal') && l.includes('claimed by'));
+  const hits = dcSections['14'].split('\n').filter((l: string|string[]) => l.includes('feature/mixed-terminal') && l.includes('claimed by'));
   assert.equal(hits.length, 1, `expected exactly one collision finding, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /claimed by 2 plans/);
 });
@@ -2218,7 +2218,7 @@ test('scan: section 14 still reports a bare deferred and a waits-on deferred as 
   // waits-on-defer.md's reason does not start with "moved to" — both still
   // hold the branch. Catches a filter keyed on the `deferred` flag rather than
   // the `moved to` prefix.
-  const hits = dcSections['14'].split('\n').filter((l) => l.includes('feature/still-held') && l.includes('claimed by'));
+  const hits = dcSections['14'].split('\n').filter((l: string|string[]) => l.includes('feature/still-held') && l.includes('claimed by'));
   assert.equal(hits.length, 1, `expected exactly one collision finding, got:\n${hits.join('\n')}`);
   assert.match(hits[0], /claimed by 2 plans/);
 });
@@ -2236,7 +2236,7 @@ test('scan: section 14 footer counter matches the number of findings', () => {
   // delivered+superseded pair stay silent. The counter must be wired to the
   // same variable the body increments — a footer wired to a different
   // variable is a bug no single-finding assertion above can see.
-  const bodyFindings = dcSections['14'].split('\n').filter((l) => l.includes('claimed by')).length;
+  const bodyFindings = dcSections['14'].split('\n').filter((l: string|string[]) => l.includes('claimed by')).length;
   assert.equal(bodyFindings, 3, `expected 3 body findings, got ${bodyFindings}`);
   const footer = dcReport.trim().split('\n').at(-1);
   assert.match(footer, /\bdouble_claims=3\b/);
@@ -2286,7 +2286,7 @@ test('scan: a double claim sits below the blocking-sections marker', () => {
 // unchanged by a stale round.
 // ---------------------------------------------------------------------------
 
-let srTmp, srRepo, srReport, srSections;
+let srTmp: fs.PathLike, srRepo: string, srReport: string, srSections: { [x: string]: string; };
 
 before(() => {
   srTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-sr-'));
@@ -2298,7 +2298,7 @@ before(() => {
   git(srRepo, 'config', 'user.name', 'Plot Test');
   git(srRepo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(srRepo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -2314,7 +2314,7 @@ before(() => {
 - **Delivered index:** plans/delivered/
 `);
 
-  const plan = (title, phase, roundsLine, body = '') =>
+  const plan = (title: string, phase: string, roundsLine: string, body = '') =>
     `# ${title}\n\n## Status\n\n- **Phase:** ${phase}\n- **Type:** feature\n${roundsLine}${body}`;
 
   // THE FINDING. Draft, records round 2, and gets amended in a LATER commit.
@@ -2357,7 +2357,7 @@ before(() => {
   // sleep. Every plan here is touched EXCEPT
   // 2026-04-05-current.md, so the difference between the reported and the
   // silent plans is the round, never the edit.
-  const bump = (rel) => {
+  const bump = (rel: string) => {
     const p = path.join(srRepo, rel);
     fs.writeFileSync(p, fs.readFileSync(p, 'utf8') + '\nAmended after the round.\n');
   };
@@ -2430,7 +2430,7 @@ test('scan: section 15 footer counter matches the number of findings', () => {
   // round-1 Design plan. The counter must be wired to the same variable the
   // body increments — a footer wired to a different variable is a bug no
   // single-finding assertion above can see.
-  const bodyFindings = srSections['15'].split('\n').filter((l) => l.includes('records round ')).length;
+  const bodyFindings = srSections['15'].split('\n').filter((l: string|string[]) => l.includes('records round ')).length;
   assert.equal(bodyFindings, 3, `expected 3 body findings, got ${bodyFindings}`);
   const footer = srReport.trim().split('\n').at(-1);
   assert.match(footer, /\brounds_drift=3\b/);
@@ -2484,7 +2484,7 @@ const BOUNDARY = '== blocking sections end ==';
  * reimplementation: a reimplementation would pass while the shipped line
  * failed, which is the whole risk a gate test exists to cover.
  */
-function runGate(reportText, slug) {
+function runGate(reportText: string|NodeJS.ArrayBufferView<ArrayBufferLike>, slug: string) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-gate-'));
   const file = path.join(dir, 'gate.txt');
   fs.writeFileSync(file, reportText);
@@ -2508,7 +2508,7 @@ function runGate(reportText, slug) {
  * section short of the boundary it was written to find. The marker moves with
  * the boundary; the number does not.
  */
-function withBlockingSectionAdded(reportText) {
+function withBlockingSectionAdded(reportText: string) {
   // IT INSERTS AT THE MARKER, NOT AT A NUMBER. This keyed off `n >= 6` until
   // 2026-09-18, when the release question moved below the marker and kept the
   // number 6 — so a numeric rule would have planted the new "blocking" section
@@ -2545,7 +2545,7 @@ function withBlockingSectionAdded(reportText) {
 test('gate: the scan emits the boundary marker exactly once', () => {
   // ONCE, because `sed … q` stops at the first match: a second marker would be
   // unreachable and a reader would not know which one gates.
-  const hits = report.split('\n').filter((l) => l === BOUNDARY);
+  const hits = report.split('\n').filter((l: string) => l === BOUNDARY);
   assert.equal(hits.length, 1, 'exactly one boundary marker');
 });
 
@@ -2569,7 +2569,7 @@ test('gate: the blocking sections sit above the marker and the advisory ones bel
 
   const headingsAbove = lines
     .slice(0, boundaryAt)
-    .filter((l) => /^== \d+\. /.test(l));
+    .filter((l: string) => /^== \d+\. /.test(l));
   assert.equal(
     headingsAbove.length,
     BLOCKING.length,
@@ -2584,7 +2584,7 @@ test('gate: the blocking sections sit above the marker and the advisory ones bel
 
   // And the release question is below it — the defect this pins. A section that
   // asks which release contains a plan cannot stop the next delivery.
-  const releaseAt = lines.findIndex((l) => /^== \d+\. Delivered but already released/.test(l));
+  const releaseAt = lines.findIndex((l: string) => /^== \d+\. Delivered but already released/.test(l));
   assert.ok(releaseAt > boundaryAt, 'the release question must not gate a delivery');
 });
 
@@ -2600,7 +2600,7 @@ test('gate: a release-question finding does not reach the delivery gate', () => 
   // placement, because the gate is a shell line and only the shell line can fail
   // the way the operator's did.
   const lines = report.split('\n');
-  const sixAt = lines.findIndex((l) => /^== \d+\. Delivered but already released/.test(l));
+  const sixAt = lines.findIndex((l: string) => /^== \d+\. Delivered but already released/.test(l));
   assert.ok(sixAt > 0, 'the fixture must carry the release-question section');
 
   const planted = [...lines];
@@ -2688,7 +2688,7 @@ test('gate: the old positional marker would have been fooled by that same edit',
   // carries it instead — either way the old gate stops short of its own
   // boundary, reading less of the report than it was written to read.
   const renumbered = withBlockingSectionAdded(report);
-  const oldGate = (text) => {
+  const oldGate = (text: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-gate-old-'));
     const file = path.join(dir, 'gate.txt');
     fs.writeFileSync(file, text);
@@ -2700,7 +2700,7 @@ test('gate: the old positional marker would have been fooled by that same edit',
     fs.rmSync(dir, { recursive: true, force: true });
     return Number(res.trim());
   };
-  const sectionsRead = (text) => {
+  const sectionsRead = (text: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-gate-cnt-'));
     const file = path.join(dir, 'gate.txt');
     fs.writeFileSync(file, text);
@@ -2713,11 +2713,11 @@ test('gate: the old positional marker would have been fooled by that same edit',
     return Number(res.trim());
   };
   /** Sections above the marker — the boundary as the shipped gate reads it. */
-  const trueBlocking = (text) =>
+  const trueBlocking = (text: string) =>
     text
       .slice(0, text.indexOf(BOUNDARY))
       .split('\n')
-      .filter((l) => /^== \d+\. /.test(l)).length;
+      .filter((l: string) => /^== \d+\. /.test(l)).length;
 
   // THE COUNTS ARE DERIVED, NOT WRITTEN DOWN. They were the literals 6 and 7
   // until 2026-09-18, when the blocking set legitimately shrank to five and this
@@ -2769,7 +2769,7 @@ test('gate: the old positional marker would have been fooled by that same edit',
 // 9. attention= is unchanged — this section does NOT gate
 // ---------------------------------------------------------------------------
 
-let spTmp, spRepo, spReport, spSections;
+let spTmp: fs.PathLike, spRepo: string, spReport: string, spSections: { [x: string]: any; };
 
 before(() => {
   spTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-sp-'));
@@ -2781,7 +2781,7 @@ before(() => {
   git(spRepo, 'config', 'user.name', 'Plot Test');
   git(spRepo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(spRepo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -2798,7 +2798,7 @@ before(() => {
 - **Sprint directory:** sprints/
 `);
 
-  const sprint = (title, phase) => `# Sprint: ${title}
+  const sprint = (title: string, phase: string) => `# Sprint: ${title}
 
 ## Status
 
@@ -2959,7 +2959,7 @@ test('scan: section 16 is distinct from the sprint-membership counters', () => {
 // 11. It closes nothing and offers no close
 // ---------------------------------------------------------------------------
 
-let srlTmp, srlRepo, srlReport, srlSections;
+let srlTmp: fs.PathLike, srlRepo: string, srlReport: string, srlSections: { [x: string]: string; };
 
 before(() => {
   srlTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-srl-'));
@@ -2971,7 +2971,7 @@ before(() => {
   git(srlRepo, 'config', 'user.name', 'Plot Test');
   git(srlRepo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(srlRepo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -2988,7 +2988,7 @@ before(() => {
 - **Sprint directory:** sprints/
 `);
 
-  const sprint = (title, phase, release) => `# Sprint: ${title}
+  const sprint = (title: string, phase: string, release: string|null) => `# Sprint: ${title}
 
 ## Status
 
@@ -3053,7 +3053,7 @@ test('scan: section 17 names the sprint, its release and the tag', () => {
   // NAMED, NEVER COUNTED. A reader who has to open the file to find out which
   // release shipped has been told nothing they could act on.
   const line = srlSections['17'].split('\n')
-    .find((l) => l.includes('2026-W01-shipped-planning.md'));
+    .find((l: string|string[]) => l.includes('2026-W01-shipped-planning.md'));
   assert.ok(line, `the finding must be one line:\n${srlSections['17']}`);
   assert.match(line, /Phase: Planning/, 'the phase it is still in');
   assert.match(line, /\b1\.1\.0\b/, 'the release it declared');
@@ -3082,7 +3082,7 @@ test('scan: section 17 finds a tag with no v prefix', () => {
   // Sprints declare `1.4.0` and a project may tag either `v1.4.0` or `1.4.0`.
   // Trying one spelling only would report a shipped release as unshipped.
   const line = srlSections['17'].split('\n')
-    .find((l) => l.includes('2026-W04-shipped-bare-tag.md'));
+    .find((l: string|string[]) => l.includes('2026-W04-shipped-bare-tag.md'));
   assert.ok(line, `a bare tag must be found:\n${srlSections['17']}`);
   assert.match(line, /shipped as 1\.4\.0/, 'and named as the estate spells it');
 });
@@ -3199,7 +3199,7 @@ test('scan: section 17 is distinct from both sprint counters beside it', () => {
 //   9. It counts in the footer, gates nothing, and sits below the marker
 // ---------------------------------------------------------------------------
 
-let swTmp, swRepo, swReport, swSections;
+let swTmp: fs.PathLike, swRepo: string, swReport: string, swSections: { [x: string]: any; };
 
 before(() => {
   swTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-sw-'));
@@ -3211,7 +3211,7 @@ before(() => {
   git(swRepo, 'config', 'user.name', 'Plot Test');
   git(swRepo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(swRepo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -3227,7 +3227,7 @@ before(() => {
 - **Delivered index:** plans/delivered/
 `);
 
-  const status = (phase) => `## Status
+  const status = (phase: string) => `## Status
 
 - **Phase:** ${phase}
 - **Type:** bug
@@ -3422,7 +3422,7 @@ test('scan: section 18 sits below the blocking marker', () => {
 // Measured on the estate this section was written for: nine merged PRs whose
 // refs survived, none of them reported by anything.
 
-const shimScripts = (shim) => {
+const shimScripts = (shim: string) => {
   const realScripts = path.dirname(scan);
   const dest = path.join(shim, 'scripts');
   fs.mkdirSync(dest, { recursive: true });
@@ -3442,7 +3442,7 @@ const shimScripts = (shim) => {
   return dest;
 };
 
-let mrTmp, mrRepo, mrReport, mrSections, mrShim;
+let mrTmp: fs.PathLike, mrRepo: string, mrReport: string, mrSections: { [x: string]: any; }, mrShim: fs.PathLike;
 
 before(() => {
   mrTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-mergedref-'));
@@ -3454,12 +3454,12 @@ before(() => {
   git(mrRepo, 'config', 'user.name', 'Plot Test');
   git(mrRepo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(mrRepo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
   };
-  const status = (phase) => `## Status\n\n- **Phase:** ${phase}\n- **Type:** feature\n\n`;
+  const status = (phase: string) => `## Status\n\n- **Phase:** ${phase}\n- **Type:** feature\n\n`;
 
   w('CLAUDE.md', `# Fixture project
 
@@ -3556,7 +3556,7 @@ test('scan: section 20 names a merged ref no plan claims', () => {
 test('scan: section 20 routes a delivered plan\'s merged ref to the ref sweep', () => {
   // Already licensed for exactly this ref, and plan-scoped. The finding says so
   // rather than proposing a bare `git push --delete`.
-  const line = mrSections['20'].split('\n').filter((l) => l.includes('feature/sweepable') || l.includes('shipped'));
+  const line = mrSections['20'].split('\n').filter((l: string|string[]) => l.includes('feature/sweepable') || l.includes('shipped'));
   assert.match(mrSections['20'], /feature\/sweepable/,
     `a delivered plan's merged ref must be named:\n${mrSections['20']}`);
   assert.match(mrSections['20'], /2026-01-01-shipped\.md \(delivered\)/,
@@ -3626,7 +3626,7 @@ test('scan: section 20 reports nothing when the host cannot be asked', () => {
 // shared fixture has none. Every case below is a merge into main: one finding
 // and one control per exclusion, so a naive implementation cannot pass by
 // reporting everything or nothing.
-let ncTmp, ncRepo, ncReport, ncSections, ncShim;
+let ncTmp: fs.PathLike, ncRepo: string, ncReport: string, ncSections: { [x: string]: string; }, ncShim: fs.PathLike;
 
 before(() => {
   ncTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-nochangeset-'));
@@ -3638,7 +3638,7 @@ before(() => {
   git(ncRepo, 'config', 'user.name', 'Plot Test');
   git(ncRepo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(ncRepo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -3659,7 +3659,7 @@ before(() => {
 
   // Merge `branch` into main as a real merge commit with the host's own
   // subject, so the PR number is lifted the way it is in production.
-  const mergeToMain = (branch, pr, files) => {
+  const mergeToMain = (branch: string, pr: number, files: { [s: string]: unknown; }|ArrayLike<unknown>) => {
     git(ncRepo, 'checkout', '-q', '-b', branch, 'main');
     for (const [rel, body] of Object.entries(files)) {
       const p = path.join(ncRepo, rel);
@@ -3816,8 +3816,8 @@ test('scan: section 22 needs no host call', () => {
 // hardcoded `^(packages/[^/]+/src/|skills/)`, so `code` was always 0 and 40
 // merges printed "(none — … carried a changeset)", which reads as "nothing
 // drifted" when the honest answer is "this repository cannot carry one".
-let nrTmp, nrRepo, nrShim;
-let nrSections, nrReport;
+let nrTmp: fs.PathLike, nrRepo, nrShim: fs.PathLike;
+let nrSections: { [x: string]: string; }, nrReport: string;
 
 const buildNoChangesetRepo = () => {
   const t = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-nocsrepo-'));
@@ -3829,7 +3829,7 @@ const buildNoChangesetRepo = () => {
   git(repo, 'config', 'user.name', 'Plot Test');
   git(repo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -3897,7 +3897,7 @@ test('scan: section 22 counts zero and gates nothing when not evaluated', () => 
 // A repository that keeps changesets and names its own layout through the REAL
 // config file: one merge shipping backend code (PR #11), one touching only docs
 // and backend tests (PR #12). Neither carries a changeset. Returns section 22.
-const scanShippedPathsRepo = (shippedPathsValue) => {
+const scanShippedPathsRepo = (shippedPathsValue: string) => {
   const t = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-nocsrepo2-'));
   const shim = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-nocsrepo2-shim-'));
   try {
@@ -3909,7 +3909,7 @@ const scanShippedPathsRepo = (shippedPathsValue) => {
     git(repo, 'config', 'user.name', 'Plot Test');
     git(repo, 'config', 'commit.gpgsign', 'false');
 
-    const w = (rel, content) => {
+    const w = (rel: string, content: unknown) => {
       const p = path.join(repo, rel);
       fs.mkdirSync(path.dirname(p), { recursive: true });
       fs.writeFileSync(p, content);
@@ -3930,7 +3930,7 @@ const scanShippedPathsRepo = (shippedPathsValue) => {
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'configured fixture');
 
-    const mergeToMain = (branch, pr, files) => {
+    const mergeToMain = (branch: string, pr: number, files: { [s: string]: unknown; }|ArrayLike<unknown>) => {
       git(repo, 'checkout', '-q', '-b', branch, 'main');
       for (const [rel, body] of Object.entries(files)) w(rel, body);
       git(repo, 'add', '-A');
@@ -3995,7 +3995,7 @@ test('scan: section 22 says "not evaluated" for an invalid "Shipped code paths" 
 // Before this fix `nc_branch` stayed empty on Bitbucket (no matching `case`
 // arm), so the `idea/*`/`changeset-release/*` exclusion never fired and
 // `nc_pr` (matched only against `"Merge pull request #"*`) stayed empty too.
-let bbTmp, bbShim, bbSections;
+let bbTmp: fs.PathLike, bbShim: fs.PathLike, bbSections: { [x: string]: any; };
 
 before(() => {
   bbTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-bbsubject-'));
@@ -4007,7 +4007,7 @@ before(() => {
   git(repo, 'config', 'user.name', 'Plot Test');
   git(repo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -4026,7 +4026,7 @@ before(() => {
   git(repo, 'commit', '-q', '-m', 'bitbucket-subject fixture');
   git(repo, 'push', '-q', 'origin', 'main');
 
-  const mergeToMain = (branch, pr, files) => {
+  const mergeToMain = (branch: string, pr: number, files: { [s: string]: unknown; }|ArrayLike<unknown>) => {
     git(repo, 'checkout', '-q', '-b', branch, 'main');
     for (const [rel, body] of Object.entries(files)) {
       const p = path.join(repo, rel);
@@ -4093,14 +4093,14 @@ test('scan: section 22 names both branch and PR number from a Bitbucket subject'
 // section 6 costs 0.06 s on this estate.
 // ---------------------------------------------------------------------------
 
-let s6Tmp, s6Repo, s6Bin;
+let s6Tmp: fs.PathLike, s6Repo: string, s6Bin: fs.PathLike;
 
 // Counts `pr view` calls — the shape `plot-host.sh pr-state` takes on the
 // GraphQL route, which is section 6's only host question. `makeGhStub` logs
 // every argv, so the merged/open list calls the scan makes elsewhere are
 // present in the same log and must not be counted as section 6's.
-const prViewCalls = (argv) =>
-  argv.split('\n').filter((l) => /\bpr view\b/.test(l));
+const prViewCalls = (argv: string) =>
+  argv.split('\n').filter((l: string) => /\bpr view\b/.test(l));
 
 // A stub of its own rather than `makeGhStub` plus an append. That helper ends
 // its script with `exit 0`, so an appended `case` arm is UNREACHABLE — measured
@@ -4108,7 +4108,7 @@ const prViewCalls = (argv) =>
 // answered nothing, so the counting assertions passed while the section
 // reported "no merge commit" for all three. A stub that logs before it answers
 // hides its own dead arms.
-function makeSection6Stub(dir, sha) {
+function makeSection6Stub(dir: string, sha: string) {
   const argvLog = path.join(dir, 'gh.argv');
   fs.writeFileSync(path.join(dir, 'gh'), `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> ${JSON.stringify(argvLog)}
@@ -4135,7 +4135,7 @@ function runSection6Scan(extraArgs = []) {
   return { out, argv: fs.existsSync(argvLog) ? fs.readFileSync(argvLog, 'utf8') : '' };
 }
 
-let s6Sha;
+let s6Sha: string;
 
 before(() => {
   s6Tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-s6-'));
@@ -4149,7 +4149,7 @@ before(() => {
   git(s6Repo, 'remote', 'set-url', 'origin', 'https://github.com/plot-pm/fixture.git');
   git(s6Repo, 'remote', 'add', 'store', origin);
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(s6Repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -4239,7 +4239,7 @@ test('scan: section 6 asks the host once per eligible delivered plan when online
   assert.equal(prViewCalls(argv).length, 3,
     `three eligible delivered plans, three pr-state calls:\n${argv}`);
   // The docs plan is exempt BEFORE the call — four delivered plans, three asks.
-  assert.equal(prViewCalls(argv).filter((l) => /104/.test(l)).length, 0,
+  assert.equal(prViewCalls(argv).filter((l: string) => /104/.test(l)).length, 0,
     'a docs plan must not reach the host');
   const sections = splitSections(out);
   assert.match(sections['6'], /2026-03-01-one\.md — shipped in v9\.0\.0/);
@@ -4312,7 +4312,7 @@ test('scan: an online section 6 is unchanged by the guard', () => {
   // the section's line total, which also carries the blocking marker and its
   // blanks — an assertion on the total pins the report's layout instead of this
   // section's output, and fails when a neighbour moves.
-  const findings = sections['6'].split('\n').filter((l) => /still Delivered$/.test(l));
+  const findings = sections['6'].split('\n').filter((l: string) => /still Delivered$/.test(l));
   assert.equal(findings.length, 3,
     `three eligible delivered plans, three findings:\n${sections['6']}`);
 });
@@ -4450,7 +4450,7 @@ test('scan: a free section-6 finding survives --offline', () => {
   // exists to avoid one has no business suppressing it. An earlier draft
   // skipped at the top of the loop and dropped this finding offline — the same
   // "silence reads as health" defect the note above is here to prevent.
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const f = path.join(s6Repo, rel);
     fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(f, content);
@@ -4539,7 +4539,7 @@ test('scan: the unresolvable finding names the configured host CLI', () => {
 test('scan: the unresolvable finding still names gh on a GitHub repo', () => {
   // The other arm, asserted separately: a case that fixed one backend by
   // breaking the other would pass the test above on its own.
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const f = path.join(s6Repo, rel);
     fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(f, content);
@@ -4606,7 +4606,7 @@ exit 0
  * `[]` — a dead end. `failList` makes every `pr list` and `gh api` call fail as
  * a server error. Returns the scan's stdout and the stub's argv log.
  */
-function runChainScan(planSha, planBase, hops, { failList = false } = {}) {
+function runChainScan(planSha: string, planBase: string, hops: { "release-train"?: { number: number; base: string; sha: any; }; develop?: { number: number; base: string; sha: string; at: string; }[]; a?: { number: number; base: string; sha: string; }; b?: { number: number; base: string; sha: string; }; }, { failList = false } = {}) {
   const bin = scratch('plot-scan-s6-chain-');
   const argvLog = path.join(bin, 'gh.argv');
   fs.writeFileSync(path.join(bin, 'gh'), `#!/usr/bin/env node
@@ -4765,7 +4765,7 @@ test('scan: a chain deeper than the bound ends too-deep, never a loop', () => {
  * whose own assertion is "this PR is never asked" must not have a fallback
  * arm that would silently answer it anyway.
  */
-function makeNumberedStub(dir, answers) {
+function makeNumberedStub(dir: string, answers: any) {
   const argvLog = path.join(dir, 'gh.argv');
   fs.writeFileSync(path.join(dir, 'gh'), `#!/usr/bin/env node
 const fs = require('node:fs');
@@ -4788,7 +4788,7 @@ if (argv.includes('pr view')) {
   return argvLog;
 }
 
-function runSection6With(answers) {
+function runSection6With(answers: { 101: { mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }; 102: { mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }; 103: { mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }|{ mergeCommit: any; mergedAt: string; }; 33?: { mergeCommit: any; mergedAt: string; }; 105?: { mergeCommit: any; mergedAt: string; }; 60?: { mergeCommit: string; mergedAt: string; }; 50?: { mergeCommit: any; mergedAt: string; }; 62?: { mergeCommit: string; mergedAt: string; }; 52?: { mergeCommit: any; mergedAt: string; }; 70?: { mergeCommit: any; mergedAt: string; }; 71?: { mergeCommit: string; mergedAt: string; }; 80?: { mergeCommit: string; mergedAt: string; }; 81?: { mergeCommit: string; mergedAt: string; }; }) {
   const bin = scratch('plot-scan-s6-numbered-');
   const argvLog = makeNumberedStub(bin, answers);
   const out = execFileSync('bash', [scan, '--no-fetch'], {
@@ -4800,7 +4800,7 @@ function runSection6With(answers) {
 }
 
 /** Writes a plan into `s6Repo`, not the unrelated top-of-file `repo` the global `write()` targets. */
-function s6Write(rel, content) {
+function s6Write(rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
   const p = path.join(s6Repo, rel);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, content);
@@ -4889,7 +4889,7 @@ test('scan: an all-foreign plan reports the foreign repositories, never "add →
     const sections = splitSections(out);
     assert.match(sections['6'], /2026-03-09-foreign\.md — shipped in other repositories: other\/repo/,
       `an all-foreign plan must name the foreign repositories:\n${sections['6']}`);
-    assert.doesNotMatch(sections['6'].split('\n').find((l) => /2026-03-09-foreign\.md/.test(l)) ?? '',
+    assert.doesNotMatch(sections['6'].split('\n').find((l: string) => /2026-03-09-foreign\.md/.test(l)) ?? '',
       /add → #N/, 'an all-foreign finding must never read as "no PR annotation"');
     const asked = argv.split('\n').filter((l) => /\bpr view\b/.test(l)).map((l) => l.match(/pr view (\d+)/)?.[1]);
     assert.ok(!asked.includes('280'), `an all-foreign plan must cost no host call for its own PR:\n${argv}`);
@@ -5046,7 +5046,7 @@ test('scan: a non-last PR with no merge commit is reported, never as cleanly shi
       71: { mergeCommit: '', mergedAt: '2026-03-01T00:00:00Z' },
     });
     const sections = splitSections(out);
-    const line = sections['6'].split('\n').find((l) => /2026-03-13-nocommit\.md/.test(l)) ?? '';
+    const line = sections['6'].split('\n').find((l: string) => /2026-03-13-nocommit\.md/.test(l)) ?? '';
     assert.doesNotMatch(line, /shipped in v9\.0\.0/,
       `a plan with an unanswered merge commit must never read as cleanly shipped:\n${sections['6']}`);
     assert.match(line, /no merge commit/,
@@ -5083,7 +5083,7 @@ test('scan: an untagged last PR with an empty-commit sibling is not reported as 
       81: { mergeCommit: '', mergedAt: '2026-03-01T00:00:00Z' },
     });
     const sections = splitSections(out);
-    const line = sections['6'].split('\n').find((l) => /2026-03-14-untagged\.md/.test(l)) ?? '';
+    const line = sections['6'].split('\n').find((l: string) => /2026-03-14-untagged\.md/.test(l)) ?? '';
     assert.notStrictEqual(line, '',
       `an untagged plan with an unanswered sibling must be reported, not silently unreleased:\n${sections['6']}`);
     assert.match(line, /#81/,
@@ -5118,7 +5118,7 @@ test('scan: an untagged last PR with an empty-commit sibling is not reported as 
  * the shim, which is how *the rule could not be asked* is reached — the shim
  * copies `board/*.mjs`, so deleting one there is the only way in.
  */
-const issueFixture = (hostBody, scanArgs = ['--no-fetch'], { tracker = '', dropEntry = false } = {}) => {
+const issueFixture = (hostBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>, scanArgs = ['--no-fetch'], { tracker = '', dropEntry = false } = {}) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-openissue-'));
   const origin = path.join(tmp, 'origin.git');
   const repo = path.join(tmp, 'repo');
@@ -5128,12 +5128,12 @@ const issueFixture = (hostBody, scanArgs = ['--no-fetch'], { tracker = '', dropE
   git(repo, 'config', 'user.name', 'Plot Test');
   git(repo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
   };
-  const plan = (phase, issue) =>
+  const plan = (phase: string, issue: string) =>
     `## Status\n\n- **State:** ${phase}\n- **Type:** feature\n- **Issue:** ${issue}\n\n`;
 
   w('CLAUDE.md', `# Fixture project
@@ -5182,14 +5182,14 @@ ${tracker ? `- **Tracker:** ${tracker}\n` : ''}`);
  * other number it is asked about is reported closed, the same "absence is not
  * membership" shape `issue-list` no longer gets to answer for this section.
  */
-const issueHost = (openNumbers, { marker = '' } = {}) => `#!/usr/bin/env bash
+const issueHost = (openNumbers: any[], { marker = '' } = {}) => `#!/usr/bin/env bash
 case "$1" in
   backend) echo github ;;
   default-branch) echo main ;;
   issue-view)
     ${marker ? `printf 'called %s\\n' "$2" >> '${marker}'` : ':'}
     case "$2" in
-${openNumbers.map((n) => `      ${n}) echo '{"number":${n},"title":"t","url":"u","state":"open"}' ;;`).join('\n')}
+${openNumbers.map((n: any) => `      ${n}) echo '{"number":${n},"title":"t","url":"u","state":"open"}' ;;`).join('\n')}
       *) echo '{"number":'"$2"',"title":"t","url":"u","state":"closed"}' ;;
     esac
     ;;
@@ -5229,7 +5229,7 @@ test('section 23 names the configuration gap for a Released plan with no Tracker
   const f = issueFixture(issueHost([101, 102, 106]));
   try {
     const s = f.sections['23'];
-    const line = s.split('\n').find((l) => l.includes('2026-01-01-released-open'));
+    const line = s.split('\n').find((l: string|string[]) => l.includes('2026-01-01-released-open'));
     assert.ok(line, `the released plan must still be a finding:\n${s}`);
     assert.doesNotMatch(s.split('decide:')[1] ?? '', /^ release the plan/,
       `a Released plan must not be told to release the plan again:\n${s}`);
@@ -5319,7 +5319,7 @@ test('section 23 reports only the open issues of a plan naming several', () => {
   const f = issueFixture(issueHost([106]));
   try {
     const s = f.sections['23'];
-    const line = s.split('\n').find((l) => l.includes('2026-01-05-partly-open'));
+    const line = s.split('\n').find((l: string|string[]) => l.includes('2026-01-05-partly-open'));
     assert.ok(line, `the plan must be reported for its open issue:\n${s}`);
     // PER ISSUE, NOT PER PLAN. #105 is closed; naming it would send a person
     // to a ticket that needs nothing.
@@ -5504,7 +5504,7 @@ test('section 23 sits below the marker and stays out of the delivery gate', () =
  * in this block — the output is identical. One line per invocation, holding the
  * whole argument list, is what separates the two.
  */
-const recordingHost = (marker, numbers = [101, 102, 106], backend = 'github') => `#!/usr/bin/env bash
+const recordingHost = (marker: string, numbers = [101, 102, 106], backend = 'github') => `#!/usr/bin/env bash
 printf '%s\n' "$*" >> '${marker}'
 case "$1" in
   backend) echo ${backend} ;;
@@ -5522,7 +5522,7 @@ exit 0
 `;
 
 /** The lines the recording stub wrote, or `[]` when it was never run. */
-const callsTo = (marker) =>
+const callsTo = (marker: string|number|URL|Buffer<ArrayBufferLike>) =>
   (fs.existsSync(marker) ? fs.readFileSync(marker, 'utf8') : '').split('\n').filter(Boolean);
 
 /** A scratch directory holding one marker path, removed by the caller. */
@@ -5578,14 +5578,14 @@ test('section 23 asks no host when no connector lists the declared tracker', () 
 // `number: .key` — see `plot-host.sh`'s jira issue-view arm).
 
 /** A stub answering `issue-view <key>` for the given open Jira keys. */
-const jiraIssueHost = (openKeys, { marker = '' } = {}) => `#!/usr/bin/env bash
+const jiraIssueHost = (openKeys: any[], { marker = '' } = {}) => `#!/usr/bin/env bash
 case "$1" in
   backend) echo github ;;
   default-branch) echo main ;;
   issue-view)
     ${marker ? `printf '%s\\n' "$*" >> '${marker}'` : ':'}
     case "$2" in
-${openKeys.map((k) => `      ${k}) echo '{"number":"${k}","title":"t","url":"u","state":"open"}' ;;`).join('\n')}
+${openKeys.map((k: any) => `      ${k}) echo '{"number":"${k}","title":"t","url":"u","state":"open"}' ;;`).join('\n')}
       *) echo '{"number":"'"$2"'","title":"t","url":"u","state":"closed"}' ;;
     esac
     ;;
@@ -5602,7 +5602,7 @@ exit 0
  * default GitHub one, with `ticketPrefixes` optional for the scoping-note
  * tests.
  */
-const jiraIssueFixture = (hostBody, scanArgs = ['--no-fetch'], { ticketPrefixes = '', tracker = 'jira', env = {}, extraPlans = {}, releasedStatus = '' } = {}) => {
+const jiraIssueFixture = (hostBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>, scanArgs = ['--no-fetch'], { ticketPrefixes = '', tracker = 'jira', env = {}, extraPlans = {}, releasedStatus = '' } = {}) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-openissue-jira-'));
   const origin = path.join(tmp, 'origin.git');
   const repo = path.join(tmp, 'repo');
@@ -5612,12 +5612,12 @@ const jiraIssueFixture = (hostBody, scanArgs = ['--no-fetch'], { ticketPrefixes 
   git(repo, 'config', 'user.name', 'Plot Test');
   git(repo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: unknown) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
   };
-  const plan = (phase, issue) =>
+  const plan = (phase: string, issue: string) =>
     `## Status\n\n- **State:** ${phase}\n- **Type:** feature\n- **Issue:** ${issue}\n\n`;
 
   w('CLAUDE.md', `# Fixture project
@@ -6009,7 +6009,7 @@ test('section 23 asks no host for github-issues when the backend is not GitHub',
 // wave claims. `splitSections` keys sections by a bare `\d+`, so `24a`/`24b`
 // fall outside it (see the `== N. ` regex above) — these tests grep the raw
 // report instead of `sections['24b']`.
-const headingItemFixture = (planBody) => {
+const headingItemFixture = (planBody: string) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-headingitem-'));
   const origin = path.join(tmp, 'origin.git');
   const repo = path.join(tmp, 'repo');
@@ -6019,7 +6019,7 @@ const headingItemFixture = (planBody) => {
   git(repo, 'config', 'user.name', 'Plot Test');
   git(repo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -6044,10 +6044,10 @@ const headingItemFixture = (planBody) => {
   return { tmp, report: reportText };
 };
 
-const section24b = (report) => {
+const section24b = (report: string) => {
   const lines = report.split('\n');
-  const start = lines.findIndex((l) => l.startsWith('== 24b.'));
-  const end = lines.findIndex((l, i) => i > start && /^== \d/.test(l));
+  const start = lines.findIndex((l: string) => l.startsWith('== 24b.'));
+  const end = lines.findIndex((l: string, i: number) => i > start && /^== \d/.test(l));
   return lines.slice(start, end === -1 ? undefined : end).join('\n');
 };
 

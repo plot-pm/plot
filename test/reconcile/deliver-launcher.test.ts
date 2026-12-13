@@ -14,13 +14,13 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const launcher = path.resolve(here, '../../skills/plot/scripts/plot-deliver.sh');
 
-const made = [];
+const made: string[] = [];
 after(() => {
   for (const p of made) fs.rmSync(p, { recursive: true, force: true });
 });
 
 /** A copy of the launcher in a directory of its own, with or without a bundle beside it. */
-const launcherCopy = (bundleBody) => {
+const launcherCopy = (bundleBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>|undefined) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-deliver-launcher-'));
   made.push(dir);
   fs.copyFileSync(launcher, path.join(dir, 'plot-deliver.sh'));

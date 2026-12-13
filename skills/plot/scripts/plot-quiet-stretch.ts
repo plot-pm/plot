@@ -33,17 +33,17 @@ const interval = Number.parseFloat(process.env.PLOT_QS_INTERVAL || '30') || 30;
  * measurement depend on a compile step. The rule is one line and pinned by a
  * test on each side.
  */
-const projectSlug = (cwd) => cwd.replace(/[/.]/g, '-');
+const projectSlug = (cwd: string) => cwd.replace(/[/.]/g, '-');
 
-const parseRows = (raw) =>
+const parseRows = (raw: string|undefined) =>
   (raw || '')
     .split('\n')
     .filter(Boolean)
-    .map((line) => line.split('\t'));
+    .map((line: string) => line.split('\t'));
 
 const liveRows = parseRows(process.env.PLOT_QS_LIVE);
 const mergedRows = parseRows(process.env.PLOT_QS_MERGED);
-const mergedSet = new Set(mergedRows.map((r) => r[0]));
+const mergedSet = new Set(mergedRows.map((r: any[]) => r[0]));
 
 /**
  * Which tool call, if any, a transcript line belongs to.
@@ -70,7 +70,7 @@ const mergedSet = new Set(mergedRows.map((r) => r[0]));
  * matching `PostToolUse` one is the command's own duration, and both ends carry
  * the id.
  */
-const toolOfGap = (before, after, tools) => {
+const toolOfGap = (before: { t?: number; type?: any; toolUseID: any; }, after: { t?: number; type?: any; toolUseID: any; }, tools: { [x: string]: any; }) => {
   const id = before.toolUseID || after.toolUseID;
   return id && tools[id] ? tools[id] : null;
 };
@@ -87,7 +87,7 @@ const toolOfGap = (before, after, tools) => {
  * Sorted by time because a transcript is not guaranteed ordered: concurrent
  * writers append, and an out-of-order pair would otherwise yield a negative gap.
  */
-const readGaps = (file) => {
+const readGaps = (file: fs.PathOrFileDescriptor) => {
   let text;
   try {
     text = fs.readFileSync(file, 'utf8');
@@ -165,7 +165,7 @@ const readGaps = (file) => {
  * transcript is a true statement about the wrong process. This measurement is
  * about the dispatched worker, whose quiet is what the monitor samples.
  */
-const sessionsFor = (worktree) => {
+const sessionsFor = (worktree: string) => {
   const dir = path.join(home, '.claude', 'projects', projectSlug(worktree));
   let entries;
   try {
@@ -233,7 +233,7 @@ allGaps.sort((a, b) => b.seconds - a.seconds);
  * seconds, and an interpolated value is not a stretch any agent actually had.
  * Every figure this reports is an observation.
  */
-const percentile = (gaps, p) => {
+const percentile = (gaps: string|any[], p: number) => {
   if (gaps.length === 0) return null;
   const asc = [...gaps].sort((a, b) => a.seconds - b.seconds);
   const rank = Math.min(asc.length - 1, Math.max(0, Math.ceil((p / 100) * asc.length) - 1));
@@ -241,13 +241,19 @@ const percentile = (gaps, p) => {
 };
 
 /** The shape reported for each population, so the two are read side by side. */
-const describe = (gaps) => ({
+const describe = (gaps: {
+branch: string; session: string; seconds: number; from: any; to: any; at: string; tool: any; command: any;
+// The split the report turns on: a gap spanning the agent's own
+// foreground command is bounded by that command's timeout, not by how
+// long a model takes to answer.
+waitingOnCommand: boolean;
+}[]) => ({
   count: gaps.length,
-  longestSeconds: gaps.length ? Number(Math.max(...gaps.map((g) => g.seconds)).toFixed(1)) : null,
+  longestSeconds: gaps.length ? Number(Math.max(...gaps.map((g: { seconds: any; }) => g.seconds)).toFixed(1)) : null,
   p50: percentile(gaps, 50),
   p90: percentile(gaps, 90),
   p99: percentile(gaps, 99),
-  overWindow: gaps.filter((g) => g.seconds >= interval).length,
+  overWindow: gaps.filter((g: { seconds: number; }) => g.seconds >= interval).length,
 });
 
 const thinking = allGaps.filter((g) => !g.waitingOnCommand);
@@ -300,7 +306,7 @@ out.push(`p50 / p90 / p99       ${summary.p50 ?? 'n/a'}s / ${summary.p90 ?? 'n/a
 out.push(`Over the window       ${summary.overWindow} stretches, in ${summary.sessionsOverWindow} of ${summary.sessions} sessions`);
 out.push('');
 out.push('By what the agent was waiting on:');
-const row = (label, d) =>
+const row = (label: string, d: { count: any; longestSeconds: any; p50?: number|null; p90?: number|null; p99: any; overWindow: any; }) =>
   `  ${label.padEnd(22)} n=${String(d.count).padEnd(6)} max=${String(d.longestSeconds ?? 'n/a').padStart(7)}s  p99=${String(d.p99 ?? 'n/a').padStart(6)}s  >=${interval}s: ${d.overWindow}`;
 out.push(row('the model (thinking)', summary.thinking));
 out.push(row('its own command', summary.onCommand));

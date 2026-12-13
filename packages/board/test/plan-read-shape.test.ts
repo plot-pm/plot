@@ -31,7 +31,7 @@ import { startServer, fetchBoard, rmTree } from './helpers.ts';
 
 const HOW_MANY_PLANS = 40;
 
-function planBody(i) {
+function planBody(i: number) {
   return `# Plan number ${i}
 
 ## Status
@@ -46,7 +46,7 @@ One of many plans, to make a per-file read visibly different from a batch one.
 }
 
 /** Absolute path of a real binary, resolved BEFORE the shims shadow it. */
-function realBinary(name) {
+function realBinary(name: string) {
   return execFileSync('/usr/bin/which', [name], { encoding: 'utf8' }).trim();
 }
 
@@ -58,7 +58,7 @@ function realBinary(name) {
  * cannot tell the difference, which is what makes the count a measurement of
  * the shipped code rather than of a test double.
  */
-function makeShims(dir, log) {
+function makeShims(dir: fs.PathLike, log: string) {
   fs.mkdirSync(dir, { recursive: true });
   for (const name of ['git', 'bash']) {
     const real = realBinary(name);
@@ -72,17 +72,17 @@ function makeShims(dir, log) {
   }
 }
 
-const linesIn = (log, pattern) =>
+const linesIn = (log: fs.PathOrFileDescriptor, pattern: RegExp) =>
   fs
     .readFileSync(log, 'utf8')
     .split('\n')
     .filter((l) => pattern.test(l));
 
 describe('the read shape', () => {
-  let tmp;
+  let tmp: string;
   let boardDir;
-  let log;
-  let server;
+  let log: fs.PathOrFileDescriptor;
+  let server: unknown;
 
   before(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-read-shape-'));
@@ -101,7 +101,7 @@ describe('the read shape', () => {
         'utf8',
       );
     }
-    const ga = (...args) =>
+    const ga = (...args: string[]) =>
       execFileSync('git', args, { cwd: author, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     ga('add', '-A');
     ga('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'plans');
@@ -116,7 +116,7 @@ describe('the read shape', () => {
     fs.writeFileSync(log, '', 'utf8');
     const board = await fetchBoard(server.port);
     assert.equal(
-      board.columns.flatMap((c) => c.cards).length,
+      board.columns.flatMap((c: { cards: any; }) => c.cards).length,
       HOW_MANY_PLANS,
       'every plan must reach the board, or the counts below describe nothing',
     );

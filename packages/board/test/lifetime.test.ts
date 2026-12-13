@@ -38,7 +38,7 @@ const APPROVED = `# Ship the widget
  * matching `helpers.ts`, and matching the defect, where the survivors were
  * ordinary children that got orphaned rather than children cut loose on purpose.
  */
-function startLauncher(cwd, env = {}) {
+function startLauncher(cwd: string, env = {}) {
   const script = `
     import { spawn } from 'node:child_process';
     const child = spawn(process.execPath, [${JSON.stringify(ARTIFACT)}], {
@@ -82,7 +82,7 @@ function startLauncher(cwd, env = {}) {
 }
 
 /** Is this pid still a live process? */
-function alive(pid) {
+function alive(pid: number|undefined) {
   try {
     process.kill(pid, 0);
     return true;
@@ -92,7 +92,7 @@ function alive(pid) {
 }
 
 /** Poll until `pid` is gone, or give up after `ms`. Resolves whether it went. */
-async function waitForExit(pid, ms = 8000) {
+async function waitForExit(pid: number, ms = 8000) {
   const deadline = Date.now() + ms;
   while (Date.now() < deadline) {
     if (!alive(pid)) return true;
@@ -102,13 +102,13 @@ async function waitForExit(pid, ms = 8000) {
 }
 
 /** Assert a pid is STILL alive after `ms` — the survival half of the contract. */
-async function stillAliveAfter(pid, ms) {
+async function stillAliveAfter(pid: any, ms: number|undefined) {
   await new Promise((r) => setTimeout(r, ms));
   return alive(pid);
 }
 
 /** Kill a pid this file recorded, if it is still that same process — so a failing assertion leaks nothing, and never signals a reused pid. */
-function reap(pid) {
+function reap(pid: number|undefined) {
   if (pid && alive(pid)) signalOwn(pid, 'SIGKILL');
 }
 
@@ -131,7 +131,7 @@ describe('reap refuses a pid this file never recorded as itself', () => {
 });
 
 describe('a test server exits when its launcher is killed', () => {
-  let tmp, started;
+  let tmp: string, started: unknown;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -161,7 +161,7 @@ describe('a test server exits when its launcher is killed', () => {
 });
 
 describe('the gate is PLOT_EXIT_WITH_PARENT and nothing else', () => {
-  let tmp, started;
+  let tmp: string, started: unknown;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -197,7 +197,7 @@ describe('the gate is PLOT_EXIT_WITH_PARENT and nothing else', () => {
 });
 
 describe("an operator's board is not killed by a parent that changes", () => {
-  let tmp, supervisor, serverPid;
+  let tmp: string, supervisor: { pid: any; kill: (arg0: string) => void; }, serverPid: any;
 
   before(() => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -234,7 +234,7 @@ describe("an operator's board is not killed by a parent that changes", () => {
 });
 
 describe('no orphan survives a killed test run', () => {
-  let tmp;
+  let tmp: string;
 
   before(() => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -306,7 +306,7 @@ describe('no orphan survives a killed test run', () => {
       // already cover. The measured orphans came from a run that did not end in
       // order, and a teardown would have missed both.
       const gone = await Promise.all(
-        ports.map(async (port) => {
+        ports.map(async (port: any) => {
           const pids = pidsListeningOn(port);
           for (const pid of pids) await waitForExit(pid, 8000);
           return pidsListeningOn(port).length === 0;
@@ -366,7 +366,7 @@ describe('the mechanism is the process asking about itself', () => {
  * Returns [] when lsof is unavailable, which turns the assertion into a
  * tautology rather than a false failure on a machine without it.
  */
-function pidsListeningOn(port) {
+function pidsListeningOn(port: any) {
   try {
     const out = execFileSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], {
       encoding: 'utf8',

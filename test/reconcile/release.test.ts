@@ -33,10 +33,10 @@ delete process.env.PLOT_REPO_ROOT;
 const BRANCH = 'feature/abandoned';
 const SLUG = 'releasable';
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const ctx = [];
-const pids = [];
+const ctx: string[] = [];
+const pids: (string|number|undefined)[] = [];
 after(() => {
   for (const pid of pids) signalOwn(pid, 'SIGTERM', { command: 'sleep 300' });
   for (const t of ctx) fs.rmSync(t, { recursive: true, force: true });
@@ -75,7 +75,7 @@ const makeRepo = () => {
 // The claim exactly as `plot-worker-loop.sh` makes it: a desk cut from
 // origin/main, an EMPTY commit, and a push. Returns the push's exit status and
 // its stderr, since a rejected claim push is the event under test.
-const claim = (repo, desk) => {
+const claim = (repo: string, desk: string) => {
   git(repo, 'worktree', 'add', '-q', '-b', BRANCH, desk, 'origin/main');
   git(desk, 'commit', '--allow-empty', '-qm', `plot: claim ${BRANCH}`);
   const push = spawnSync('git', ['push', '-u', 'origin', BRANCH], { cwd: desk, encoding: 'utf8' });
@@ -83,8 +83,8 @@ const claim = (repo, desk) => {
 };
 
 // An agent manifest as the registry leaves it after a hand-over.
-const manifestDir = (repo) => path.join(repo, '.plot', 'agents');
-const writeManifest = (repo, session, { branch = BRANCH, worktree = '', pid = '' } = {}) => {
+const manifestDir = (repo: string) => path.join(repo, '.plot', 'agents');
+const writeManifest = (repo: string, session: string, { branch = BRANCH, worktree = '', pid = '' } = {}) => {
   fs.mkdirSync(manifestDir(repo), { recursive: true });
   const file = path.join(manifestDir(repo), `${session}.json`);
   fs.writeFileSync(file, JSON.stringify({
@@ -93,9 +93,9 @@ const writeManifest = (repo, session, { branch = BRANCH, worktree = '', pid = ''
   }, null, 2) + '\n');
   return file;
 };
-const manifestBranch = (file) => JSON.parse(fs.readFileSync(file, 'utf8')).branch;
+const manifestBranch = (file: fs.PathOrFileDescriptor) => JSON.parse(fs.readFileSync(file, 'utf8')).branch;
 
-const remoteRef = (repo) => {
+const remoteRef = (repo: string) => {
   const r = spawnSync('git', ['ls-remote', '--heads', 'origin', BRANCH], { cwd: repo, encoding: 'utf8' });
   return r.stdout.trim();
 };
@@ -127,7 +127,7 @@ const ghShim = ({ state = null, fail = false } = {}) => {
 
 // Run the dispatcher with output captured through files, not pipes: a
 // detached worker would otherwise hold the pipe open (see `restart.test.ts`).
-const run = (repo, args, { gh = ghShim(), expectFail = false } = {}) => {
+const run = (repo: string, args: string[], { gh = ghShim(), expectFail = false } = {}) => {
   const env = { ...process.env, PLOT_AGENT_PROCESS: 'sleep', PATH: `${gh}:${process.env.PATH}` };
   delete env.PLOT_REPO_ROOT;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-release-out-'));
@@ -152,7 +152,7 @@ const run = (repo, args, { gh = ghShim(), expectFail = false } = {}) => {
 
 // The registry's reading of the queue, asked the way a hand-over asks it:
 // `--next` names the branch only when no claim ref exists.
-const nextBranch = (repo) => {
+const nextBranch = (repo: string) => {
   const r = spawnSync('bash', [scan, '--offline', '--next', SLUG], { cwd: repo, encoding: 'utf8' });
   return r.status === 0 ? r.stdout.trim() : '';
 };
@@ -270,7 +270,7 @@ test('--release clears only the branch field, and leaves every other manifest fi
 // The refusals — each leaves the ref, the manifests and the desk untouched
 // ---------------------------------------------------------------------------
 
-const assertUntouched = (repo, manifest, refBefore) => {
+const assertUntouched = (repo: string, manifest: string, refBefore: string) => {
   assert.equal(remoteRef(repo), refBefore, 'the claim ref is untouched');
   assert.equal(manifestBranch(manifest), BRANCH, 'the manifest still names the branch');
 };
@@ -430,8 +430,8 @@ test('--release REFUSES a desk carrying a PLOT-BLOCKED marker', () => {
 // kept, and the agent wrote PLOT-BLOCKED and ended. Fifteen agents in a row did
 // that for two released slices.
 
-const headRef = (desk) => spawnSync('git', ['symbolic-ref', '-q', 'HEAD'], { cwd: desk, encoding: 'utf8' }).stdout.trim();
-const localBranch = (repo) => spawnSync('git', ['rev-parse', '-q', '--verify', `refs/heads/${BRANCH}`], { cwd: repo, encoding: 'utf8' }).stdout.trim();
+const headRef = (desk: string) => spawnSync('git', ['symbolic-ref', '-q', 'HEAD'], { cwd: desk, encoding: 'utf8' }).stdout.trim();
+const localBranch = (repo: string) => spawnSync('git', ['rev-parse', '-q', '--verify', `refs/heads/${BRANCH}`], { cwd: repo, encoding: 'utf8' }).stdout.trim();
 
 test('--release detaches a clean desk holding only its claim commit at origin/main, and deletes the local branch', () => {
   const { tmp, repo } = makeRepo();

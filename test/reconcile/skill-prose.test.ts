@@ -9,14 +9,14 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 
-const read = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
+const read = (p: string) => readFileSync(path.join(repoRoot, p), 'utf8');
 
 /** The text of a `### ` section, from its heading to the next `### ` or `## ` heading. */
-const step = (text, title) => {
+const step = (text: string, title: string) => {
   const lines = text.split('\n');
-  const start = lines.findIndex((l) => l.startsWith('### ') && l.slice(4).trim() === title);
+  const start = lines.findIndex((l: string) => l.startsWith('### ') && l.slice(4).trim() === title);
   if (start < 0) return '';
-  const end = lines.findIndex((l, i) => i > start && /^#{2,3} /.test(l));
+  const end = lines.findIndex((l: string, i: number) => i > start && /^#{2,3} /.test(l));
   return lines.slice(start, end < 0 ? undefined : end).join('\n');
 };
 
@@ -25,9 +25,9 @@ const preflight = step(read('skills/plot-implement/SKILL.md'), '2. Staleness Pre
 /** The bullet of the step whose first line names shape drift, with its sub-bullets. */
 const shapeBullet = (() => {
   const lines = preflight.split('\n');
-  const start = lines.findIndex((l) => l.startsWith('- **Shape drift:**'));
+  const start = lines.findIndex((l: string) => l.startsWith('- **Shape drift:**'));
   if (start < 0) return '';
-  const end = lines.findIndex((l, i) => i > start && /^\S/.test(l));
+  const end = lines.findIndex((l: string, i: number) => i > start && /^\S/.test(l));
   return lines.slice(start, end < 0 ? undefined : end).join('\n');
 })();
 
@@ -38,7 +38,7 @@ test('plot-implement step 2 has a shape-drift bullet that names plot-ask.mjs sha
 });
 
 test('plot-implement step 2 stops on shape drift under PLOT_UNATTENDED=1 with the PLOT-UNASKED line', () => {
-  const drift = shapeBullet.split('\n').find((l) => /`drift <changes>`/.test(l)) ?? '';
+  const drift = shapeBullet.split('\n').find((l: string) => /`drift <changes>`/.test(l)) ?? '';
   assert.match(drift, /PLOT_UNATTENDED=1/);
   assert.match(drift, /stop/i);
   assert.match(drift, /PLOT-UNASKED/);
@@ -46,15 +46,15 @@ test('plot-implement step 2 stops on shape drift under PLOT_UNATTENDED=1 with th
 });
 
 test('plot-implement step 2 says no-reading and clean do not stop the preflight', () => {
-  const noReading = shapeBullet.split('\n').find((l) => /`no-reading`/.test(l)) ?? '';
+  const noReading = shapeBullet.split('\n').find((l: string) => /`no-reading`/.test(l)) ?? '';
   assert.match(noReading, /does not stop/);
-  const clean = shapeBullet.split('\n').find((l) => /`clean`:/.test(l)) ?? '';
+  const clean = shapeBullet.split('\n').find((l: string) => /`clean`:/.test(l)) ?? '';
   assert.match(clean, /does not stop/);
 });
 
 test('plot-implement step 2 branches on the exit code and reads unaskable as no answer, never clean', () => {
   assert.match(shapeBullet, /exit code/);
-  const unaskable = shapeBullet.split('\n').find((l) => /`unaskable <why>`/.test(l)) ?? '';
+  const unaskable = shapeBullet.split('\n').find((l: string) => /`unaskable <why>`/.test(l)) ?? '';
   assert.match(unaskable, /Exit 2/);
   assert.match(unaskable, /never read it as `clean`/);
 });

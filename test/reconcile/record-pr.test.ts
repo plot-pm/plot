@@ -31,18 +31,18 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const recordPr = path.join(scripts, 'plot-record-pr.sh');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const temps = [];
+const temps: string[] = [];
 after(() => {
   for (const t of temps) fs.rmSync(t, { recursive: true, force: true, maxRetries: 3 });
 });
 
 const PLAN_NAME = '2099-01-01-smoke-test.md';
-const PLAN_BODY = (branch) => `# Smoke Test\n\nStatus: Approved\n\n## Slices\n\n### Fix\n\n- \`${branch}\` — do the thing\n`;
+const PLAN_BODY = (branch: any) => `# Smoke Test\n\nStatus: Approved\n\n## Slices\n\n### Fix\n\n- \`${branch}\` — do the thing\n`;
 
 /** A bare origin plus a `main` checkout clone carrying one plan, and a desk worktree for the branch the plan names. */
-const makeEstate = (label, branch, body = PLAN_BODY(branch)) => {
+const makeEstate = (label: string, branch: string, body = PLAN_BODY(branch)) => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `plot-recordpr-${label}-`)));
   temps.push(tmp);
   const origin = path.join(tmp, 'origin.git');
@@ -164,7 +164,7 @@ test('plot-record-pr.sh: refuses when no plan names the given branch', () => {
 });
 
 /** An estate whose plan only `origin/sprint/<sprint>` holds, and a desk cut from that sprint branch. */
-const makeSprintEstate = (label, branch, sprint) => {
+const makeSprintEstate = (label: string, branch: string, sprint: string) => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `plot-recordpr-${label}-`)));
   temps.push(tmp);
   const origin = path.join(tmp, 'origin.git');

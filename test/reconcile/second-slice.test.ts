@@ -54,7 +54,7 @@ const ENDING = '.plot-worker.ending.json';
 // processes are not starving each other.
 const serial = { concurrency: false };
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /**
  * A bare origin, a clone, and an approved two-wave plan: `feature/seam` gates
@@ -115,7 +115,7 @@ ${third ? `
 }
 
 /** Claim the first branch the way the dispatcher does, and cut the desk. */
-function claim(sb, branch) {
+function claim(sb: { root: any; origin?: string; work: any; }, branch: string) {
   const wtRoot = path.join(sb.root, 'worktrees');
   fs.mkdirSync(wtRoot, { recursive: true });
   const wt = path.join(wtRoot, `plot-wt-${branch.replace(/\//g, '-')}`);
@@ -128,7 +128,7 @@ function claim(sb, branch) {
 const SESSION = '5c7c41bd-ae8f-45ec-a220-2a23b5f1a16b';
 
 /** The manifest the dispatcher writes: `session` and `resumeId` hold one value. */
-function manifestFile(sb, wt, branch) {
+function manifestFile(sb: { root?: string; origin?: string; work: any; }, wt: string, branch: string) {
   const dir = path.join(sb.work, '.plot', 'agents');
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${SESSION}.json`);
@@ -157,7 +157,7 @@ function manifestFile(sb, wt, branch) {
  * with nothing to take, and a free agent WAITS. So a non-zero exit is expected
  * and the code is asserted by the caller, never here.
  */
-function runLoop(dir, wt, manifest, env = {}, timeout = 120000) {
+function runLoop(dir: string, wt: string, manifest: string, env = {}, timeout = 120000) {
   try {
     const stdout = execFileSync('bash', [path.join(dir, 'plot-worker-loop.sh')], {
       cwd: wt,
@@ -191,7 +191,7 @@ function runLoop(dir, wt, manifest, env = {}, timeout = 120000) {
 // MERGE COMMIT, which is what opens wave 2 — a fast-forward leaves branch and
 // main at one oid and the scan reads that as `open`, so the hop never happens.
 
-const recordingPrompt = (work, log, home) => `set -e
+const recordingPrompt = (work: string, log: string, home: string) => `set -e
 printf '%s\\n' "\${PLOT_SESSION_FLAG-<unset>}" "\${PLOT_SESSION_ID-<unset>}" \\
   > "${log}/flag-\${PLOT_BRANCH##*/}.txt"
 # THE MANIFEST IS COPIED FROM INSIDE THE PROMPT, because the loop's EXIT trap
@@ -248,9 +248,9 @@ test('second slice: every new branch starts its own conversation, across two hop
       watcher.kill();
     }
 
-    const read = (slice) => fs.readFileSync(path.join(log, `flag-${slice}.txt`), 'utf8')
+    const read = (slice: string) => fs.readFileSync(path.join(log, `flag-${slice}.txt`), 'utf8')
       .split('\n').filter((l) => l !== '');
-    const manifestAt = (slice) =>
+    const manifestAt = (slice: string) =>
       JSON.parse(fs.readFileSync(path.join(log, `manifest-${slice}.json`), 'utf8'));
 
     // THE FIRST SLICE CREATES under the launch id.
@@ -323,7 +323,7 @@ test('second slice: every new branch starts its own conversation, across two hop
 // exported `--session-id` twice and one that exported `--resume` both reach
 // this fixture, and only what the loop does with the FAILURE is asserted.
 
-const refusingPrompt = (log) => `set -e
+const refusingPrompt = (log: string) => `set -e
 printf '%s\\n' "$PLOT_SESSION_ID" >> "${log}/asked"
 if grep -qxF "$PLOT_SESSION_ID" "${log}/ids" 2>/dev/null; then
   echo "Error: Session ID $PLOT_SESSION_ID is already in use." >&2

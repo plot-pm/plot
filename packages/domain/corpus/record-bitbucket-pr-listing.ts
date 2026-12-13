@@ -35,15 +35,15 @@ const OUT_JENKINS = join(ROOT, 'packages/domain/corpus/fixtures/bitbucket-pr-lis
 const SLUG = 'plot-fixture/listing';
 const BASE = 'https://api.bitbucket.org/2.0';
 
-const sha = (n) => {
+const sha = (n: number) => {
   let s = '';
   for (let i = 0; s.length < 40; i += 1) s += ((n * 2654435761 + i * 40503) >>> 0).toString(16);
   return s.slice(0, 40);
 };
-const stamp = (n) => new Date(Date.UTC(2026, 9, 1) + n * 3_600_000).toISOString().replace('Z', '123+00:00').replace('.000', '.');
+const stamp = (n: number) => new Date(Date.UTC(2026, 9, 1) + n * 3_600_000).toISOString().replace('Z', '123+00:00').replace('.000', '.');
 
 /** One pull request as Bitbucket's `pullrequests` endpoint answers it. */
-const pr = (id, state) => {
+const pr = (id: number, state: string) => {
   const row = {
     type: 'pullrequest',
     id,
@@ -58,7 +58,7 @@ const pr = (id, state) => {
   };
   return JSON.parse(JSON.stringify(row));
 };
-const range = (from, count, state) => Array.from({ length: count }, (_, i) => pr(from + i, state));
+const range = (from: number, count: number, state: string) => Array.from({ length: count }, (_, i) => pr(from + i, state));
 const DATASET = [...range(1, 9, 'OPEN'), ...range(100, 130, 'MERGED'), ...range(300, 5, 'DECLINED')];
 // Two more rows on one branch, so a sweep over it holds several rows.
 DATASET.push({ ...pr(400, 'MERGED'), source: { branch: { name: 'feature/change-5' }, commit: { hash: sha(400) } } });
@@ -72,7 +72,7 @@ DATASET.push({ ...pr(401, 'DECLINED'), source: { branch: { name: 'feature/change
  * whose newer build succeeded after an older one failed. A rich read names
  * rows 9 to 5 and reads rows 4 to 1 past the cap; the rich sweep names 3 and 7.
  */
-const build = (n, key, state, created) => ({ type: 'build', key, state, name: `build ${key}`, created_on: stamp(created), updated_on: stamp(created + 1) });
+const build = (n: number, key: string, state: string, created: number) => ({ type: 'build', key, state, name: `build ${key}`, created_on: stamp(created), updated_on: stamp(created + 1) });
 const STATUSES = {
   [sha(9)]: [build(9, 'ci/test', 'SUCCESSFUL', 20)],
   [sha(8)]: [build(8, 'ci/test', 'FAILED', 21), build(8, 'ci/lint', 'SUCCESSFUL', 22)],
@@ -192,7 +192,7 @@ process.stdout.write(stdout);
 `;
 
 /** Runs `plot-host.sh pr-list` for one case; a Jenkins case runs against a stub Jenkins and the real `jen`. */
-const runHost = async (one, repo, bin) => {
+const runHost = async (one: { name: string; query: { state: string; limit?: undefined; rich?: undefined; richOpen?: undefined; since?: undefined; branches?: undefined; }; args: string[]; }|{ name: string; query: { state: string; limit: number; rich?: undefined; richOpen?: undefined; since?: undefined; branches?: undefined; }; args: string[]; }|{ name: string; query: { state: string; rich: boolean; limit: number; richOpen?: undefined; since?: undefined; branches?: undefined; }; args: string[]; }|{ name: string; query: { state: string; richOpen: boolean; limit: number; rich?: undefined; since?: undefined; branches?: undefined; }; args: string[]; }|{ name: string; query: { state: string; since: string; limit?: undefined; rich?: undefined; richOpen?: undefined; branches?: undefined; }; args: string[]; }|{ name: string; query: { state: string; rich: boolean; since: string; limit?: undefined; richOpen?: undefined; branches?: undefined; }; args: string[]; }|{ name: string; query: { state: string; branches: string[]; limit?: undefined; rich?: undefined; richOpen?: undefined; since?: undefined; }; args: string[]; }|{ name: string; query: { state: string; rich: boolean; branches: string[]; limit?: undefined; richOpen?: undefined; since?: undefined; }; args: string[]; }|{ name: string; query: { state: string; since: string; branches: string[]; limit?: undefined; rich?: undefined; richOpen?: undefined; }; args: string[]; }|{ name: string; query: { state: string; richOpen: boolean; limit: number; }; args: string[]; jenkins: { refused?: undefined; }; }|{ name: string; query: { state: string; richOpen: boolean; limit: number; }; args: string[]; jenkins: { refused: boolean; }; }, repo: string, bin: string) => {
   let ci = { PLOT_CI: 'github-actions' };
   let path = `${bin}:${process.env.PATH}`;
   let jenkins = null;
@@ -248,7 +248,7 @@ try {
     const ran = await runHost(one, repo, bin);
     if (ran.status !== 0) throw new Error(`${one.name}: plot-host.sh exited ${ran.status}\n${ran.stderr}`);
     const lines = readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
-    const unresolved = (p) => p.replace(`/repositories/${SLUG}/`, '/repositories/{ws}/{repo}/');
+    const unresolved = (p: string) => p.replace(`/repositories/${SLUG}/`, '/repositories/{ws}/{repo}/');
     const fixture = {
       query: one.query,
       args: one.args,

@@ -22,9 +22,9 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-reconcile-scan.sh');
 
-let tmp, repo, report;
+let tmp: fs.PathLike, repo: string, report: string;
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
@@ -82,8 +82,8 @@ test('reaper: an empty claim is not reported as an orphan branch', () => {
   // Match the verdict phrasing, not the word "orphan" — the fixture branch is
   // deliberately named feature/orphaned and section 5's heading contains
   // "orphaned", so a bare /orphan/ test matches its own fixture names.
-  const verdictLines = report.split('\n').filter((l) => /→ orphan \(needs judgment\)/.test(l));
-  assert.ok(!verdictLines.some((l) => /feature\/(abandoned|orphaned)/.test(l)),
+  const verdictLines = report.split('\n').filter((l: string) => /→ orphan \(needs judgment\)/.test(l));
+  assert.ok(!verdictLines.some((l: string) => /feature\/(abandoned|orphaned)/.test(l)),
     `claims must not get the orphan verdict:\n${verdictLines.join('\n')}`);
 });
 
@@ -95,7 +95,7 @@ test('reaper: a deliberately abandoned claim is reapable, with the command', () 
 test('reaper: a bare claim needs judgment and gets no deletion command', () => {
   // A worker may simply be thinking. Never hand the human a delete command for
   // a claim that was not explicitly given up.
-  const line = report.split('\n').find((l) => /feature\/orphaned/.test(l)) ?? '';
+  const line = report.split('\n').find((l: string) => /feature\/orphaned/.test(l)) ?? '';
   assert.match(line, /needs judgment|unresolved|still claimed/i);
   const idx = report.indexOf('feature/orphaned');
   const following = report.slice(idx, idx + 300);
@@ -118,7 +118,7 @@ test('reaper: the sweep stays read-only', () => {
 test('reaper: a fresh bare claim is not called stale', () => {
   // A worker may simply be thinking. Reporting a minutes-old claim as stale
   // invites deleting live work.
-  const line = report.split('\n').find((l) => /feature\/orphaned/.test(l)) ?? '';
+  const line = report.split('\n').find((l: string) => /feature\/orphaned/.test(l)) ?? '';
   assert.doesNotMatch(line, /stale/i);
   assert.match(line, /needs judgment/i);
 });
@@ -217,7 +217,7 @@ test('reaper: a real commit titled like a claim marker is NOT a claim', () => {
   // Assert PER LINE. A dot-all regex spanning the whole report matches across
   // entries — "bug/humantitle" on one line and "abandoned claim" on another —
   // so it would pass or fail on report ordering rather than on the verdict.
-  const verdict = (br) =>
+  const verdict = (br: string) =>
     out.split('\n').find((l) => l.includes(br) && l.includes('→')) ?? '';
 
   // The control must still be reapable — the fix must not blunt real detection.

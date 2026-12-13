@@ -35,12 +35,12 @@ const FILES = {
   'skills/plot-board/SKILL.md': 0,
 };
 
-const read = (rel) => readFileSync(path.join(repoRoot, rel), 'utf8');
+const read = (rel: string) => readFileSync(path.join(repoRoot, rel), 'utf8');
 
 /** Lines outside fenced blocks, with 1-based line numbers. */
-const proseLines = (text) => {
+const proseLines = (text: string) => {
   let fenced = false;
-  return text.split('\n').flatMap((line, i) => {
+  return text.split('\n').flatMap((line: string, i: number) => {
     if (/^\s*```/.test(line)) {
       fenced = !fenced;
       return [];
@@ -50,17 +50,17 @@ const proseLines = (text) => {
 };
 
 /** The `rel:line: text` of every prose line that says wave outside a code span and carries no cohort marker. */
-const offenders = (rel, text) =>
+const offenders = (rel: string, text: string) =>
   proseLines(text)
     .filter(({ text: l }) => !l.includes('<!-- cohort -->'))
     .filter(({ text: l }) => /wave/i.test(l.replace(/`[^`]*`/g, '')))
     .map(({ text: l, line }) => `${rel}:${line}: ${l.trim()}`);
 
 /** The `rel:line: text` of every line carrying a cohort marker. */
-const cohortLines = (rel, text) =>
+const cohortLines = (rel: string, text: string) =>
   text
     .split('\n')
-    .flatMap((l, i) => (l.includes('<!-- cohort -->') ? [`${rel}:${i + 1}: ${l.trim()}`] : []));
+    .flatMap((l: string, i: number) => (l.includes('<!-- cohort -->') ? [`${rel}:${i + 1}: ${l.trim()}`] : []));
 
 for (const [rel, cohorts] of Object.entries(FILES)) {
   test(`${rel}: no line says wave outside a code span, a fenced block or a cohort-marked line`, () => {
@@ -71,7 +71,7 @@ for (const [rel, cohorts] of Object.entries(FILES)) {
   test(`${rel}: carries ${cohorts} cohort marker(s), each on a line that says wave`, () => {
     const marked = cohortLines(rel, read(rel));
     assert.equal(marked.length, cohorts, `${rel} cohort lines:\n${marked.join('\n')}`);
-    const idle = marked.filter((m) => !/wave/i.test(m.replace(/`[^`]*`/g, '')));
+    const idle = marked.filter((m: string) => !/wave/i.test(m.replace(/`[^`]*`/g, '')));
     assert.deepEqual(idle, [], `${rel} marks a line that does not say wave:\n${idle.join('\n')}`);
   });
 }
@@ -90,7 +90,7 @@ test('the scan finds wave in prose, frontmatter and plurals, and skips spans, fe
     '> a quoted wave-name is prose',
   ].join('\n');
   assert.deepEqual(
-    offenders('x', sample).map((o) => o.split(':')[1]),
+    offenders('x', sample).map((o: string) => o.split(':')[1]),
     ['2', '4', '10'],
   );
 });

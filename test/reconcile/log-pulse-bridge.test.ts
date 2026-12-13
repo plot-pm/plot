@@ -22,12 +22,12 @@ const FRESH_AGE_MS = 120_000;
 /** Five minutes: past `OWNED_BRIDGE_MAX_AGE_MS` and still inside the delta's window. */
 const STALE_AGE_MS = 300_000;
 
-let tmp;
-let repo;
-let plan;
-let planText;
+let tmp: fs.PathLike;
+let repo: string;
+let plan: fs.PathOrFileDescriptor;
+let planText: string|NodeJS.ArrayBufferView<ArrayBufferLike>;
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd, stdio: ['ignore', 'pipe', 'pipe'] });
 
 const bridgeFile = () => path.join(repo, '.plot', 'state', 'last-pulse.json');
 
@@ -47,7 +47,7 @@ const thinBridge = () => {
 };
 
 /** The same pulse as the fleet's `writeScan` writes it: with timer facts, at `ageMs` old. */
-const fleetBridge = (ageMs) => {
+const fleetBridge = (ageMs: number) => {
   const doc = thinBridge();
   doc.at = Date.now() - ageMs;
   doc.ages = [['feature/only', 5]];

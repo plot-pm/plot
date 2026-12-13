@@ -15,7 +15,7 @@ const CI_ONLY = {
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const GATE = /scripts\/(check-[\w-]+\.sh)/g;
-const gatesIn = (text) => new Set([...text.matchAll(GATE)].map((m) => m[1]));
+const gatesIn = (text: string) => new Set([...text.matchAll(GATE)].map((m) => m[1]));
 
 const ciGates = () => {
   const lines = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8')

@@ -35,13 +35,13 @@ const rulesDir = path.join(repoRoot, 'packages', 'domain', 'src', 'rules');
  * `SPAWN_CONTRACT_SHAPE`, so reading it would make the comparison below hold
  * by construction. `readModule` maps a module name to its source text.
  */
-const envRuleModulesOf = (gateText, readModule) => {
+const envRuleModulesOf = (gateText: string, readModule: { (mod: any): string; (mod: any): any; (arg0: any): string; }) => {
   const mods = new Set([...gateText.matchAll(/['"]@plot-pm\/domain\/rules\/([a-z0-9-]+)['"]/g)].map((m) => m[1]));
   mods.delete('spawn-contract');
   return [...mods].filter((mod) => /^export const [A-Z0-9_]+_ENV\b/m.test(readModule(mod))).sort();
 };
 
-const readRuleModule = (mod) => readFileSync(path.join(rulesDir, `${mod}.ts`), 'utf8');
+const readRuleModule = (mod: any) => readFileSync(path.join(rulesDir, `${mod}.ts`), 'utf8');
 
 /**
  * The `PLOT_…` environment variable names a file's text names literally —
@@ -50,7 +50,7 @@ const readRuleModule = (mod) => readFileSync(path.join(rulesDir, `${mod}.ts`), '
  * value). Comment lines are skipped so prose mentioning a name does not count
  * as a read.
  */
-const envNamesIn = (text) => {
+const envNamesIn = (text: string) => {
   const names = new Set();
   for (const rawLine of text.split('\n')) {
     const line = rawLine.replace(/^\s*\/\/.*$/, '').replace(/^\s*\*.*$/, '');
@@ -90,7 +90,7 @@ const sourceFiles = () => {
  * comparisons (`===`/`!==`), and a name appearing inside a `${...}`
  * expansion (a read, in both a test construct and a message string).
  */
-const setsVariable = (line, name, envConstName, isShell) => {
+const setsVariable = (line: string, name: any, envConstName: any, isShell: boolean) => {
   if (/^\s*\/\/|^\s*\*|^\s*#/.test(line)) return false;
   if (new RegExp(`${name}\\s*(===|!==)`).test(line)) return false;
   if (isShell) {
@@ -110,7 +110,7 @@ const setsVariable = (line, name, envConstName, isShell) => {
  * (`[MAIN_CHECKOUT_WRITER_ENV]: '1'`) count as a setter even though the
  * literal variable name does not appear on that line.
  */
-const settersOf = (name, envConstName) => {
+const settersOf = (name: any, envConstName: any) => {
   const hits = new Set();
   for (const rel of sourceFiles()) {
     const isShell = rel.endsWith('.sh');
@@ -133,10 +133,10 @@ test('spawn contract gate: SPAWN_CONTRACT_SHAPE matches a fresh read of the tree
   );
 
   const freshNames = gateReadVariableNames();
-  const declaredNames = SPAWN_CONTRACT_SHAPE.map((v) => v.name).sort();
+  const declaredNames = SPAWN_CONTRACT_SHAPE.map((v: { name: any; }) => v.name).sort();
 
   const addedNames = freshNames.filter((n) => !declaredNames.includes(n));
-  const removedNames = declaredNames.filter((n) => !freshNames.includes(n));
+  const removedNames = declaredNames.filter((n: unknown) => !freshNames.includes(n));
   assert.deepEqual(
     addedNames,
     [],
@@ -173,5 +173,5 @@ test('spawn contract gate: a rules module gate.ts imports joins the list when it
     'new-gate-env': "export const NEW_GATE_ENV = 'PLOT_NEW_GATE';",
     'spawn-contract': "export const SPAWN_CONTRACT_ENV = 'PLOT_SPAWN_CONTRACT';",
   };
-  assert.deepEqual(envRuleModulesOf(gateText, (mod) => modules[mod]), ['brief-push', 'new-gate-env']);
+  assert.deepEqual(envRuleModulesOf(gateText, (mod: string|number) => modules[mod]), ['brief-push', 'new-gate-env']);
 });

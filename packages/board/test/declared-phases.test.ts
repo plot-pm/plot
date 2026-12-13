@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { startServer, fetchBoard, makeRepo, rmTree } from './helpers.ts';
 
-const plan = (title, phase) => `# ${title}
+const plan = (title: string, phase: string) => `# ${title}
 ## Status
 - **Phase:** ${phase}
 - **Type:** feature
@@ -21,7 +21,7 @@ const PLANS = [
   { name: '2026-08-05-a-released.md', content: plan('A released', 'Released') },
 ];
 
-const withConfig = (tmp, phases) =>
+const withConfig = (tmp: string, phases: string) =>
   fs.writeFileSync(
     path.join(tmp, 'CLAUDE.md'),
     `# Scratch\n\n## Plot Config\n\n- **Workflow phases:** ${phases}\n`,
@@ -31,7 +31,7 @@ const withConfig = (tmp, phases) =>
 describe('board: a declared map with three phases', () => {
   const MAP = 'Idea = plan:draft, plan:design; Build = plan:approved; Done = plan:delivered, plan:released';
   const NAMES = ['Idea', 'Build', 'Done'];
-  let tmp, server, board;
+  let tmp: string, server: unknown, board: unknown;
 
   before(async () => {
     tmp = makeRepo({ plans: PLANS });
@@ -45,12 +45,12 @@ describe('board: a declared map with three phases', () => {
   });
 
   it('draws one column per declared phase, in declared order', () => {
-    assert.deepEqual(board.columns.map((c) => c.phase), NAMES);
+    assert.deepEqual(board.columns.map((c: { phase: any; }) => c.phase), NAMES);
     assert.equal(board.phaseMapRefusal, null);
   });
 
   it('names a declared phase on every card', () => {
-    const cards = board.columns.flatMap((c) => c.cards);
+    const cards = board.columns.flatMap((c: { cards: any; }) => c.cards);
     assert.equal(cards.length, PLANS.length);
     for (const card of cards) assert.ok(NAMES.includes(card.phase), `${card.slug} names ${card.phase}`);
     for (const column of board.columns) {
@@ -59,21 +59,21 @@ describe('board: a declared map with three phases', () => {
   });
 
   it('places each plan state in the phase that lists it', () => {
-    const slugsIn = (phase) => board.columns.find((c) => c.phase === phase).cards.map((c) => c.slug).sort();
+    const slugsIn = (phase: string) => board.columns.find((c: { phase: any; }) => c.phase === phase).cards.map((c: { slug: any; }) => c.slug).sort();
     assert.deepEqual(slugsIn('Idea'), ['a-draft', 'in-design']);
     assert.deepEqual(slugsIn('Build'), ['an-approved']);
     assert.deepEqual(slugsIn('Done'), ['a-delivered', 'a-released']);
   });
 
   it('offers Approve on the Idea cards only', () => {
-    for (const card of board.columns.flatMap((c) => c.cards)) {
+    for (const card of board.columns.flatMap((c: { cards: any; }) => c.cards)) {
       const wantsApprove = card.slug === 'a-draft' || card.slug === 'in-design';
       assert.equal(Boolean(card.controls.approve), wantsApprove, `${card.slug} approve`);
     }
   });
 
   it('shows the checklist on the phase that lists delivered, and on no other', () => {
-    assert.deepEqual(board.columns.filter((c) => c.checklist).map((c) => c.phase), ['Done']);
+    assert.deepEqual(board.columns.filter((c: { checklist: any; }) => c.checklist).map((c: { phase: any; }) => c.phase), ['Done']);
   });
 
   it('gives a declared name neither leadership nor an accent of its own', () => {
@@ -85,7 +85,7 @@ describe('board: a declared map with three phases', () => {
 });
 
 describe('board: a refused map falls back to the defaults and says why', () => {
-  let tmp, server, board;
+  let tmp: string, server: unknown, board: unknown;
 
   before(async () => {
     tmp = makeRepo({ plans: PLANS });
@@ -99,7 +99,7 @@ describe('board: a refused map falls back to the defaults and says why', () => {
   });
 
   it('draws the default plan columns', () => {
-    assert.deepEqual(board.columns.map((c) => c.phase), ['Design', 'Development', 'Testing', 'Released']);
+    assert.deepEqual(board.columns.map((c: { phase: any; }) => c.phase), ['Design', 'Development', 'Testing', 'Released']);
   });
 
   it('carries the refusal for the banner', () => {

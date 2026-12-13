@@ -85,7 +85,7 @@ function makeClaimedRepo() {
 }
 
 describe('board: a claimed branch is claimed on the card', () => {
-  let fixture, server, card;
+  let fixture: { repo: any; cleanup: any; planName: any; tmp?: string; }, server: unknown, card: unknown;
 
   before(async () => {
     fixture = makeClaimedRepo();
@@ -102,7 +102,7 @@ describe('board: a claimed branch is claimed on the card', () => {
     // timing rather than on behaviour.
     for (let i = 0; i < 40; i++) {
       const board = await fetchBoard(server.port);
-      card = board.columns.flatMap((c) => c.cards).find((c) => c.slug === 'board-reads-git');
+      card = board.columns.flatMap((c: { cards: any; }) => c.cards).find((c: { slug: string; }) => c.slug === 'board-reads-git');
       const s = card?.sliceSummary;
       if (s && (s.claimed ?? 0) + (s.eligible ?? 0) === s.branches) break;
       await new Promise((r) => setTimeout(r, 250));
@@ -147,7 +147,7 @@ describe('board: a claimed branch is claimed on the card', () => {
 });
 
 describe('board: no pulse means no counts, never zero counts', () => {
-  let tmp, server;
+  let tmp: string, server: unknown;
 
   before(async () => {
     // A plans directory with no git repo at all: the scan can say nothing. This
@@ -172,7 +172,7 @@ describe('board: no pulse means no counts, never zero counts', () => {
     // defect, and a card that says 0 here would have re-created it in a new
     // place.
     const board = await fetchBoard(server.port);
-    const card = board.columns.flatMap((c) => c.cards).find((c) => c.slug === 'board-reads-git');
+    const card = board.columns.flatMap((c: { cards: any; }) => c.cards).find((c: { slug: string; }) => c.slug === 'board-reads-git');
     assert.ok(card, 'the plan should still render as a card without git');
     assert.equal(card.sliceSummary.claimed, undefined);
     assert.equal(card.sliceSummary.eligible, undefined);

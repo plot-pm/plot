@@ -7,10 +7,13 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { generateKeyPairSync } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, chmodSync, existsSync, rmSync, cpSync, readdirSync, symlinkSync } from 'node:fs';
+import { fileURLToPath, URL, URL, URL, URL, URL } from 'node:url';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, chmodSync, existsSync, rmSync, cpSync, readdirSync, symlinkSync, type PathOrFileDescriptor, type PathOrFileDescriptor } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type { WithImplicitCoercion } from 'node:buffer';
+import type { WithImplicitCoercion } from 'node:buffer';
+import type { WithImplicitCoercion } from 'node:buffer';
 
 // EVERY TEMP PATH THIS FILE CREATES, REMOVED BY THE EXACT NAME `mkdtempSync`
 // RETURNED. Measured 2026-09-30: one clean run of this file, 266 of 266 green,
@@ -33,7 +36,7 @@ import path from 'node:path';
 // module reaches it — measured here as `ReferenceError: Cannot access
 // 'tempPaths' before initialization`. The list hangs off the function object,
 // which exists from the first line of the module.
-function trackTemp(dir) {
+function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
@@ -70,7 +73,7 @@ const BB_ALL_STATES = 'state=OPEN&state=MERGED&state=DECLINED';
 // directory refuses `fetch`, so no case reaches the network or moves the
 // checkout's `origin/<base>`. Every other git call goes to the real git.
 const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
-const offlineGit = (dir) => {
+const offlineGit = (dir: string) => {
   writeFileSync(path.join(dir, 'git'),
     `#!/usr/bin/env bash\n[ "\$1" = fetch ] && { echo 'fatal: offline in host.test.ts' >&2; exit 128; }\nexec "${realGit}" "$@"\n`);
   chmodSync(path.join(dir, 'git'), 0o755);
@@ -79,7 +82,7 @@ const offlineGit = (dir) => {
 function makeStubs({ ghJson = '{}', bbJson = '{}', ghFail = null, bbFail = null, bbReviewSha = null, bbReviewDescription = '' } = {}) {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-')));
   offlineGit(dir);
-  const ghStub = (json, fail) => {
+  const ghStub = (json: string, fail: string|null) => {
     const argvFile = path.join(dir, 'gh.argv');
     const body = fail != null
       ? `#!/usr/bin/env bash\nprintf '%s\\n' "$@" > "${argvFile}"\n` +
@@ -91,7 +94,7 @@ function makeStubs({ ghJson = '{}', bbJson = '{}', ghFail = null, bbFail = null,
     chmodSync(path.join(dir, 'gh'), 0o755);
     return argvFile;
   };
-  const bbStub = (json, fail) => {
+  const bbStub = (json: string, fail: string|null) => {
     const argvFile = path.join(dir, 'bb.argv');
     // bb stub handles the capability check: --version (Quatico-style) and --help --json
     const body = fail != null
@@ -150,7 +153,7 @@ printf '%s' '${json.replace(/'/g, `'\\''`)}'
 // stuck. A call naming `plot-merger-token.ts` is answered with a canned
 // token and no network; any other `node "$here/..."` call (there are several
 // elsewhere in plot-host.sh) `exec`s the real interpreter untouched.
-function makeMergerStubs(opts) {
+function makeMergerStubs(opts: { ghJson?: string|undefined; bbJson?: string|undefined; ghFail?: null|undefined; bbFail?: null|undefined; bbReviewSha?: null|undefined; bbReviewDescription?: string|undefined; }|undefined) {
   const stubs = makeStubs(opts);
   const { privateKey } = generateKeyPairSync('rsa', {
     modulusLength: 2048,
@@ -173,7 +176,7 @@ function makeMergerStubs(opts) {
 // (`del`: ok | fail). Every call appends one argv line to the returned log, and
 // the GH_TOKEN it received goes to `gh.env-token`. Any other call, `pr merge`
 // and `api graphql` included, exits 9 and shows in the log.
-const mergeGhStub = (stubs, { put = 'ok', del = 'ok' } = {}) => {
+const mergeGhStub = (stubs: { env?: { PLOT_REPO_ROOT: any; }; dir: any; ghArgv?: string; bbArgv?: string; }, { put = 'ok', del = 'ok' } = {}) => {
   const log = path.join(stubs.dir, 'merge-calls');
   writeFileSync(path.join(stubs.dir, 'gh'),
     `#!/usr/bin/env bash\n` +
@@ -192,7 +195,7 @@ const mergeGhStub = (stubs, { put = 'ok', del = 'ok' } = {}) => {
   chmodSync(path.join(stubs.dir, 'gh'), 0o755);
   return log;
 };
-const mergeCallsOf = (log) => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []);
+const mergeCallsOf = (log: string|number|URL|Buffer<ArrayBufferLike>) => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []);
 
 // A `bb` stub that REFUSES what the real `bb` refuses. The permissive stub above
 // swallows any argument, which is how `--state all` stayed pinned as correct in
@@ -218,7 +221,7 @@ const mergeCallsOf = (log) => (existsSync(log) ? readFileSync(log, 'utf8').trim(
 function makeStrictBbStub({ json = '[]', perState = null, version = 'bb version 1.9.0' } = {}) {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-bb-')));
   const callsFile = path.join(dir, 'bb.calls');
-  const quote = (s) => s.replace(/'/g, `'\\''`);
+  const quote = (s: unknown) => s.replace(/'/g, `'\\''`);
   const cases = perState
     ? Object.entries(perState)
         .map(([s, v]) =>
@@ -337,7 +340,7 @@ function makeStubsRateAware({
       ].join('\n'),
     );
   }
-  const q = (v) => String(v).replace(/'/g, `'\\''`);
+  const q = (v: string) => String(v).replace(/'/g, `'\\''`);
   const rateBody = rateFail != null
     ? `printf '%s\\n' '${q(rateFail)}' >&2; exit 1`
     : `printf '%s' '${q(JSON.stringify({
@@ -372,7 +375,7 @@ esac
   return { dir, callsFile, budgetHome };
 }
 
-const callsOf = (file) =>
+const callsOf = (file: string|number|URL|Buffer<ArrayBufferLike>) =>
   existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').filter(Boolean) : [];
 
 // Like `run`, but for the cases where the adapter is expected to FAIL: returns
@@ -387,12 +390,12 @@ const callsOf = (file) =>
 // `PLOT_BUDGET_ACCOUNT` is stated for the same reason: without it the key would
 // be whatever `gh` config the machine holds, and a seeded record would be
 // keyed to an account the adapter then does not ask about.
-const budgetEnvFor = (stubs) => ({
+const budgetEnvFor = (stubs: { dir: any; ghArgv?: string; bbArgv?: string; callsFile?: string; budgetHome?: any; }) => ({
   PLOT_BUDGET_HOME: stubs.budgetHome ?? path.join(stubs.dir, 'budget-home'),
   PLOT_BUDGET_ACCOUNT: BUDGET_ACCOUNT,
 });
 
-function runAllowFail(args, { env = {}, stubs }) {
+function runAllowFail(args: string[], { env = {}, stubs }: { env: { PLOT_HOST: string; PLOT_TRACKER: string; }|{ PLOT_HOST: string; LANG: string; LC_ALL: string; }|{ PLOT_REPO_ROOT: any; PLOT_HOST: string; }|{ PLOT_REPO_ROOT: any; PLOT_HOST: string; }|{ PLOT_HOST: string; PLOT_REPO_ROOT: any; GH_TOKEN: string; }|{ PLOT_HOST: string; PLOT_REPO_ROOT: any; }|{ PLOT_HOST: string; PLOT_REPO_ROOT: any; XDG_CONFIG_HOME: string; }|{ PLOT_HOST: string; PLOT_REPO_ROOT: any; }|{ PLOT_REPO_ROOT: any; PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_REPO_ROOT: any; PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; PLOT_CI: string; JENKINS_INSTANCE: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_HOST_FORCE_REST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; PLOT_TRACKER: string; }|{ PLOT_HOST: string; PLOT_TRACKER: string; }|{ PLOT_HOST: string; PLOT_TRACKER: string; }|{ PLOT_HOST: string; PLOT_TRACKER: string; }|{ PLOT_HOST: string; PLOT_TRACKER: string; }|{ PLOT_HOST: string; PLOT_TRACKER: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; PLOT_TRACKER: string; }|{ PLOT_HOST: string; PLOT_TRACKER: string; }|{ PLOT_HOST: string; PLOT_TRACKER: string; }|{ PLOT_HOST: string; PLOT_TRACKER: string; }|{ PLOT_HOST: string; PLOT_TRACKER: string; }|{ PLOT_HOST: string; PLOT_TRACKER: string; }|{ PLOT_HOST: string; PLOT_TRACKER: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }; stubs: { dir: any; ghArgv: string; bbArgv: string; }|{ env: { PLOT_REPO_ROOT: any; }; dir: any; ghArgv: string; bbArgv: string; }|{ dir: any; callsFile: string; budgetHome: string; }|{ dir: any; ghArgv: string; bbArgv: string; callsFile: string; }|{ dir: any; callsFile: string; }|{ dir: any; ghArgv: string; }|{ dir: any; calls: () => string[][]; }|{ dir: any; calls: () => string[][]; }|{ dir: any; callsFile: string; }|{ dir: any; }; }) {
   const res = spawnSync('bash', [adapter, ...args], {
     encoding: 'utf8',
     env: {
@@ -405,7 +408,7 @@ function runAllowFail(args, { env = {}, stubs }) {
   return { code: res.status, stdout: res.stdout, stderr: res.stderr };
 }
 
-function run(args, { env = {}, stubs }) {
+function run(args: string[], { env = {}, stubs }: { env: { PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; PLOT_HOST_FORCE_REST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_REPO_ROOT: any; PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_REPO_ROOT: any; PLOT_HOST: string; }|{ PLOT_REPO_ROOT: any; PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; PLOT_HOST_FORCE_REST: string; }|{ PLOT_HOST: string; PLOT_HOST_FORCE_REST: string; }|{ PLOT_HOST: string; PLOT_HOST_FORCE_REST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; PLOT_REPO_ROOT: any; }|{ PLOT_HOST: string; PLOT_REPO_ROOT: any; }|{ PLOT_HOST: string; PLOT_BUDGET_OFF: string; }|{ PLOT_HOST: string; PLOT_BUDGET_OFF: string; }|{ PLOT_HOST: string; PLOT_REPO_ROOT: any; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; PLOT_CI: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; PLOT_HOST_FORCE_REST: string; }|{ PLOT_HOST: string; PLOT_HOST_FORCE_REST: string; }|{ PLOT_HOST: string; PLOT_HOST_FORCE_REST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; PLOT_HOST_FORCE_REST: string; }|{ PLOT_HOST: string; PLOT_HOST_FORCE_REST: string; }|{ PLOT_HOST: string; PLOT_HOST_FORCE_REST: string; }|{ PLOT_HOST: string; PLOT_HOST_FORCE_REST: string; }|{ PLOT_HOST: string; PLOT_HOST_FORCE_REST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_BUDGET_HOME: any; PLOT_BUDGET_ACCOUNT: string; PLOT_HOST: string; }|{ PLOT_BUDGET_HOME: any; PLOT_BUDGET_ACCOUNT: string; PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; PLOT_TRACKER: string; }|{ PLOT_HOST: string; PLOT_TICKET_PREFIXES: string; }|{ PLOT_HOST: string; PLOT_HOST_OTHER: string; }|{ PLOT_HOST: string; PLOT_HOST_OTHER: string; }|{ PLOT_HOST: string; PLOT_HOST_OTHER: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }; stubs: any; }) {
   return execFileSync('bash', [adapter, ...args], {
     encoding: 'utf8',
     env: {
@@ -424,7 +427,7 @@ const restRow = (over = {}) => ({
   ...over,
 });
 
-const argvOf = (file) => (existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n') : null);
+const argvOf = (file: string|number|URL|Buffer<ArrayBufferLike>) => (existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n') : null);
 
 test('host: PLOT_HOST env resolves the backend', () => {
   const stubs = makeStubs();
@@ -638,7 +641,7 @@ for (const [rollup, word] of CHECK_FOLD_CASES) {
     const list = makeStubs({
       ghJson: JSON.stringify([{
         number: 7, title: 't', state: 'OPEN', headRefName: 'feature/x', isDraft: false,
-        statusCheckRollup: rollup.map((item, i) => ({ name: `c${i}`, ...item })),
+        statusCheckRollup: rollup.map((item: any, i: any) => ({ name: `c${i}`, ...item })),
         mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', reviewDecision: null, url: 'u',
       }]),
     });
@@ -803,7 +806,7 @@ test('host: pr-merge bitbucket merges a matching head', () => {
 // caller pins the 40-character sha it read from git. The arm matches by prefix
 // under the domain's `sameCommit` rule: both hex, case ignored, the shorter at
 // least seven characters.
-const bbPrWithHead = (hash) =>
+const bbPrWithHead = (hash: string) =>
   `{"id":5,"state":"OPEN","source":{"branch":{"name":"feature/x"},"commit":{"hash":"${hash}"}},"destination":{"branch":{"name":"main"}},"links":{"html":{"href":"https://example.test/pr/5"}}}`;
 const bbFullSha = '66836536f8c9' + 'a'.repeat(28);
 
@@ -1077,7 +1080,7 @@ test('host: pr-state bitbucket does not infer mergeable from state or merge_comm
 // carried only where the host names a head. Bitbucket cannot pin a merge, so its
 // arm leaves them out and a reader takes absent as not known.
 const MERGE_KEYS = new Set(['headSha', 'checks', 'checksSha', 'ciChecks', 'checkRuns']);
-const keysOf = (json) => Object.keys(JSON.parse(json)).filter((k) => !MERGE_KEYS.has(k)).sort();
+const keysOf = (json: string) => Object.keys(JSON.parse(json)).filter((k) => !MERGE_KEYS.has(k)).sort();
 
 test('host: pr-state returns the same key set on both backends — merged PR', () => {
   const gh = makeStubs({
@@ -1434,7 +1437,7 @@ test('host: pr-close maps to gh pr close on github and bb pr close on bitbucket'
 // talks to the host (Principle 3), and a board that guessed would be wrong on
 // a different host.
 
-const richGh = (rollup, extra = '', merge = '') =>
+const richGh = (rollup: string, extra = '', merge = '') =>
   `[{"number":7,"title":"T","state":"OPEN","headRefName":"feature/x","isDraft":false,` +
   `"statusCheckRollup":${rollup},"reviewDecision":${extra || '""'},` +
   `${merge || '"mergeable":"MERGEABLE","mergeStateStatus":"CLEAN"'}}]`;
@@ -1823,7 +1826,7 @@ function makeNoCiRepo() {
   return repo;
 }
 
-const runInRepo = (args, { repo, stubs, env = {} }) => {
+const runInRepo = (args: string[], { repo, stubs, env = {} }: { repo: any; stubs: { dir: any; ghArgv: string; bbArgv: string; }; env: { PLOT_HOST: string; }|{ PLOT_HOST: string; }|{ PLOT_HOST: string; }; }) => {
   const res = spawnSync('bash', [adapter, ...args], {
     cwd: repo,
     encoding: 'utf8',
@@ -1921,7 +1924,7 @@ test('host: run-for-sha exits 4 when gh fails, never empty', () => {
 function makeRunForShaStub({ listJson = '[]', jobsJson = '{"jobs":[]}', viewFail = null } = {}) {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-runforsha-')));
   const callsFile = path.join(dir, 'gh.calls');
-  const q = (v) => String(v).replace(/'/g, `'\\''`);
+  const q = (v: string) => String(v).replace(/'/g, `'\\''`);
   const viewBody = viewFail != null
     ? `printf '%s\\n' '${q(viewFail)}' >&2; exit 1`
     : `printf '%s' '${q(jobsJson)}'`;
@@ -2085,7 +2088,7 @@ test('host: pr-list --state all asks every real state in one bb call', () => {
 // request, recorded one line per call. A small fixture certifies anything, so
 // the rows are merge-heavy and the open and declined ones are older than the
 // 50th merged: one union request would return 50 merged rows and nothing else.
-const makeBitbucketPagesStub = (prs) => {
+const makeBitbucketPagesStub = (prs: { id: any; title: string; state: any; updated_on: any; source: { branch: { name: string; }; }; }[]) => {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-bb-pages-')));
   const callsFile = path.join(dir, 'bb.calls');
   const rowsFile = path.join(dir, 'rows.json');
@@ -2113,8 +2116,8 @@ jq -c --argjson states "$states" --argjson pagelen "\${pagelen:-10}" --argjson p
 };
 
 const mergeHeavyPrs = () => {
-  const at = (day) => `2026-09-${String(day).padStart(2, '0')}T12:00:00.000000+00:00`;
-  const pr = (id, state, updated) =>
+  const at = (day: number) => `2026-09-${String(day).padStart(2, '0')}T12:00:00.000000+00:00`;
+  const pr = (id: number, state: string, updated: string) =>
     ({ id, title: `PR ${id}`, state, updated_on: updated, source: { branch: { name: `feature/pr-${id}` } } });
   const merged = Array.from({ length: 60 }, (_, i) =>
     pr(100 + i, 'MERGED', `2026-09-29T${String(Math.floor(i / 60 * 24)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}:00.000000+00:00`));
@@ -2135,7 +2138,7 @@ test('host: a merge-heavy --state all walks to its limit and keeps every open an
   });
   assert.equal(res.status, 0, res.stderr);
   const rows = res.stdout.trim().split('\n').map((l) => JSON.parse(l));
-  const count = (st) => rows.filter((r) => r.state === st).length;
+  const count = (st: string) => rows.filter((r) => r.state === st).length;
   assert.equal(count('OPEN'), 3, 'an open PR older than the 50th merged one is not crowded out');
   assert.equal(count('CLOSED'), 2, 'nor is a declined one');
   assert.equal(count('MERGED'), 60);
@@ -2179,7 +2182,7 @@ test('host: a full merged page is still reported as possibly truncated, and name
 /** The exit code for an answer that is incomplete rather than absent. */
 const PARTIAL_RC = 7;
 
-const runPrList = (bb, args = ['pr-list', '--state', 'all']) =>
+const runPrList = (bb: { dir: any; callsFile?: string; }, args = ['pr-list', '--state', 'all']) =>
   spawnSync('bash', [adapter, ...args], {
     encoding: 'utf8',
     env: { ...process.env, PATH: `${bb.dir}:${process.env.PATH}`, PLOT_HOST: 'bitbucket' },
@@ -2666,7 +2669,7 @@ test('host: issue-view treats a missing issue as a failure, not an empty body', 
 // `makeStubs` records every `bb` call in `bbArgv`, so an absent file proves
 // that no call ran.
 
-function runBb(args, stub, extraEnv = {}) {
+function runBb(args: string[], stub: { dir: any; ghArgv?: string; bbArgv?: string; }, extraEnv = {}) {
   return spawnSync('bash', [adapter, ...args], {
     encoding: 'utf8',
     env: { ...process.env, PATH: `${stub.dir}:${process.env.PATH}`, PLOT_HOST: 'bitbucket', ...extraEnv },
@@ -2846,7 +2849,7 @@ function jenkinsHome() {
   return { HOME: home, PLOT_BUDGET_HOME: path.join(home, '.plot', 'state') };
 }
 
-function runJenkins(args, { repo, hostStubs, jen, extraEnv = {} }) {
+function runJenkins(args: string[], { repo, hostStubs, jen, extraEnv = {} }: { repo: any; hostStubs: { dir: any; ghArgv: string; bbArgv: string; }|{ dir: any; callsFile: string; budgetHome: string; }; jen: { dir: any; callsFile: string; }; extraEnv?: { PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PLOT_BUDGET_HOME: string; PLOT_BUDGET_ACCOUNT: string; }; }) {
   return execFileSync('bash', [adapter, ...args], {
     cwd: repo,
     encoding: 'utf8',
@@ -2860,7 +2863,7 @@ function runJenkins(args, { repo, hostStubs, jen, extraEnv = {} }) {
   });
 }
 
-function runJenkinsAllowFail(args, { repo, hostStubs, jen, extraEnv = {} }) {
+function runJenkinsAllowFail(args: any[], { repo, hostStubs, jen, extraEnv = {} }: { repo: any; hostStubs: { dir: any; ghArgv: string; bbArgv: string; }; jen: { dir: any; callsFile: string; }; extraEnv?: { PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PLOT_BUDGET_HOME: any; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; PLOT_JENKINS_JOB: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ JENKINS_INSTANCE: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }; }) {
   const res = spawnSync('bash', [adapter, ...args], {
     cwd: repo,
     encoding: 'utf8',
@@ -2886,14 +2889,14 @@ const JEN_JOBS = JSON.stringify([
 ]);
 
 // gh rows for every join case, so one job-list fixture drives many assertions.
-const ghRowsFor = (heads) =>
-  JSON.stringify(heads.map((h, i) => ({
+const ghRowsFor = (heads: any[]) =>
+  JSON.stringify(heads.map((h: any, i: number) => ({
     number: 100 + i, title: h, state: 'OPEN', headRefName: h, isDraft: false,
     statusCheckRollup: [], mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
     reviewDecision: null, url: `https://example.test/pr/${100 + i}`,
   })));
 
-const rowsByHead = (out) => {
+const rowsByHead = (out: string) => {
   const m = new Map();
   for (const line of out.trim().split('\n').filter(Boolean)) {
     const r = JSON.parse(line);
@@ -2986,10 +2989,10 @@ test('host: a slashed branch name joins after decoding the percent-encoding', ()
 // can be keyed on the exact path the branch or root lookup will ask for.
 const jenkinsRootPath = (job = 'webbloqs/continuous-build-multi') =>
   `${job.split('/').map((seg) => `/job/${seg}`).join('')}/api/json`;
-const jenkinsJobBranchPath = (branch, job = 'webbloqs/continuous-build-multi') =>
+const jenkinsJobBranchPath = (branch: string, job = 'webbloqs/continuous-build-multi') =>
   `${job.split('/').map((seg) => `/job/${seg}`).join('')}/job/${branch.replace(/\//g, '%2F')}/api/json`;
 const JENKINS_ROOT_PATH = jenkinsRootPath();
-const jenkinsBranchPath = (branch) => jenkinsJobBranchPath(branch);
+const jenkinsBranchPath = (branch: string) => jenkinsJobBranchPath(branch);
 
 // Replaces the old curl-based `makeJenkinsRestBin`: an `apiAnswers` map for
 // `makeJenStub`, answering `body` at both the root and branch paths for
@@ -2997,7 +3000,7 @@ const jenkinsBranchPath = (branch) => jenkinsJobBranchPath(branch);
 // the old stub's "same body everywhere" default. `branchBody`, where given,
 // overrides the branch path alone, the same role `branchSeg`/`branchAnswer`
 // played: a test making the branch URL 404 while the job URL answers.
-function jenkinsRestApiAnswers(body, { job = 'webbloqs/continuous-build-multi', branch, branchBody } = {}) {
+function jenkinsRestApiAnswers(body: any, { job = 'webbloqs/continuous-build-multi', branch, branchBody } = {}) {
   const answers = { [jenkinsRootPath(job)]: { body } };
   if (branch) answers[jenkinsJobBranchPath(branch, job)] = { body: branchBody ?? body };
   return answers;
@@ -3011,7 +3014,7 @@ function jenkinsRestApiAnswers(body, { job = 'webbloqs/continuous-build-multi', 
 // name (any branch segment a test never bothered to list) must still answer
 // rather than fall through to a refusal only the NAMED paths were meant to
 // avoid.
-function patchJenApiAnswers(jen, apiAnswers, defaultBody) {
+function patchJenApiAnswers(jen: { dir: any; callsFile?: string; }, apiAnswers: { [s: string]: unknown; }|ArrayLike<unknown>, defaultBody: string|undefined) {
   const apiCases = Object.entries(apiAnswers)
     .map(
       ([apiPath, { body: ansBody = '', exit: ansExit = 0, stderr: ansStderr = '' }]) => `
@@ -3047,7 +3050,7 @@ function jenkinsPrApiAnswers({ sha, result, branch }) {
   return { [jenkinsBranchPath(branch)]: answer, [JENKINS_ROOT_PATH]: answer };
 }
 
-const ghRowWithSha = (head, sha) => JSON.stringify([
+const ghRowWithSha = (head: string, sha: string) => JSON.stringify([
   { number: 100, title: head, state: 'OPEN', headRefName: head, isDraft: false,
     statusCheckRollup: [], mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
     reviewDecision: null, url: 'https://example.test/pr/100', headRefOid: sha,
@@ -3144,7 +3147,7 @@ test('host: a push after the last build reads unknown on the new head, not the o
 });
 
 // Rows with a head sha, so the sha-bound lookup is reached; `ghRowsFor` carries none.
-const ghRowsWithSha = (pairs) => JSON.stringify(pairs.map(([head, sha, updatedAt = ''], i) => ({
+const ghRowsWithSha = (pairs: string[][]|[any,any,(string|undefined)?][]) => JSON.stringify(pairs.map(([head, sha, updatedAt = '']: any, i: number) => ({
   number: 200 + i, title: head, state: 'OPEN', headRefName: head, isDraft: false,
   statusCheckRollup: [], mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
   reviewDecision: null, url: `https://example.test/pr/${200 + i}`, headRefOid: sha,
@@ -3164,9 +3167,9 @@ exit 1
   return { dir, argvFile };
 };
 
-const curlCalls = (argvFile) => (existsSync(argvFile) ? readFileSync(argvFile, 'utf8').split('\n').filter(Boolean) : []);
+const curlCalls = (argvFile: string|number|URL|Buffer<ArrayBufferLike>) => (existsSync(argvFile) ? readFileSync(argvFile, 'utf8').split('\n').filter(Boolean) : []);
 
-const apiCalls = (callsFile) =>
+const apiCalls = (callsFile: string|number|URL|Buffer<ArrayBufferLike>) =>
   existsSync(callsFile)
     ? readFileSync(callsFile, 'utf8').split('\n').filter((l) => l.startsWith('api ') || l.includes(' api '))
     : [];
@@ -3174,7 +3177,7 @@ const apiCalls = (callsFile) =>
 // Every branch's own path, answered by the SAME jen response, to exercise a
 // pass over several rows with one fixture — the shape `makeCurlAnswering`'s
 // old "answer every URL" stub gave for free.
-const jenkinsApiAnswersForBranches = (branches, answer) => {
+const jenkinsApiAnswersForBranches = (branches: string[], answer: { body: string; }) => {
   const answers = { [JENKINS_ROOT_PATH]: answer };
   for (const branch of branches) answers[jenkinsBranchPath(branch)] = answer;
   return answers;
@@ -3194,7 +3197,7 @@ const runJenkinsShaRows = ({ pairs, curl, apiAnswers, apiMissing }) => {
   return { rows: rowsByHead(res.stdout), jen };
 };
 
-const jenkinsBuildsFor = (sha, result, second) => JSON.stringify({ builds: [
+const jenkinsBuildsFor = (sha: string, result: string, second: { branch: any; sha: any; headBranch: any; }|undefined) => JSON.stringify({ builds: [
   { number: 9, result, building: false, timestamp: 1790000000000, url: 'https://ci.test/9/',
     actions: second
       ? [{ lastBuiltRevision: { SHA1: sha, branch: [{ name: `origin/${second.branch || 'develop'}` }] } },
@@ -3277,7 +3280,7 @@ test('host: pr-state bitbucket names the head and reads checks unknown without C
 // the branch colour would read `failing`, a build of an older head. The colour
 // cannot bind to the head, so the word is `unknown`, never `pending`: `pending`
 // holds the merge queue on a head Jenkins may never report.
-const bbJenkinsPrState = (args, { build, bbJson, instance, branch = 'feature/red' }) => {
+const bbJenkinsPrState = (args: string[], { build, bbJson, instance, branch = 'feature/red' }: { build: string; bbJson: string; instance?: string; }) => {
   const env = { ...process.env, PLOT_HOST: '', JENKINS_USER: 'env-user', JENKINS_API_TOKEN: 'env-tok' };
   delete env.JENKINS_INSTANCE;
   const hostStubs = makeStubs({ bbJson });
@@ -3355,7 +3358,7 @@ test('host: pr-state bitbucket under jenkins with no Jenkins instance answers, r
 // --- Bitbucket pr-list binds its checks to the head, the pr-state treatment
 // above applied to the listing arm (plan bitbucket-jenkins-pr-list-binds-a).
 
-const bbRowsFor = (rows) => JSON.stringify(rows.map(({ id, head, sha, state = 'OPEN', updatedAt = '' }) => ({
+const bbRowsFor = (rows: { id: number; head: string; sha: string; }[]|{ id: any; head: any; sha: any; state?: string|undefined; updatedAt?: string|undefined; }[]) => JSON.stringify(rows.map(({ id, head, sha, state = 'OPEN', updatedAt = '' }) => ({
   id, title: head, state, source: { branch: { name: head }, commit: { hash: sha } },
   links: { html: { href: `https://example.test/pr/${id}` } }, destination: { branch: { name: 'main' } },
   updated_on: updatedAt, author: { nickname: 'x' },
@@ -3366,7 +3369,7 @@ const runBbJenkinsPrList = ({ rows, build, instance }) => {
   delete env.JENKINS_INSTANCE;
   const hostStubs = makeStubs({ bbJson: bbRowsFor(rows) });
   const answer = typeof build === 'string' ? { body: build } : build;
-  const jen = makeJenStub({ jobsJson: JEN_JOBS, apiAnswers: jenkinsApiAnswersForBranches(rows.map((r) => r.head), answer) });
+  const jen = makeJenStub({ jobsJson: JEN_JOBS, apiAnswers: jenkinsApiAnswersForBranches(rows.map((r: { head: any; }) => r.head), answer) });
   env.PATH = `${jen.dir}:${hostStubs.dir}:${process.env.PATH}`;
   const res = spawnSync('bash', [adapter, 'pr-list', '--rich'], { cwd: makeJenkinsRepo({ gitHost: 'bitbucket', instance }), encoding: 'utf8', env });
   assert.equal(res.status, 0, res.stderr);
@@ -3376,7 +3379,7 @@ const runBbJenkinsPrList = ({ rows, build, instance }) => {
 // `plot/review` is not Jenkins', so under Jenkins it costs a status read: only
 // an open row Jenkins reads green on its head is asked. The stub answers a
 // SUCCESSFUL `plot/review` on `bbReviewSha`'s statuses.
-const runBbJenkinsReviewList = (result) => {
+const runBbJenkinsReviewList = (result: string) => {
   const env = { ...process.env, PLOT_HOST: '', JENKINS_USER: 'env-user', JENKINS_API_TOKEN: 'env-tok' };
   delete env.JENKINS_INSTANCE;
   const rows = [{ id: 5, head: 'feature/red', sha: BB_SHORT }];
@@ -3628,7 +3631,7 @@ test('host: pr-state bitbucket with --with-checks reads the same bound checks as
 // `plot/review` status carries `reviewDescription`. `prepare` runs on the
 // sandbox after its `origin` remote is added.
 const askBitbucketMerge = async ({ reviewDescription = '', prepare = () => {} } = {}) => {
-  const requests = [];
+  const requests: (string|undefined)[] = [];
   const server = createServer((req, res) => {
     requests.push(req.url);
     res.writeHead(200, { 'content-type': 'application/json' });
@@ -3691,7 +3694,7 @@ test('host: plot-ask merge on bitbucket counts a plot/review status written as t
 });
 
 test('host: plot-ask merge on bitbucket under Review identity: separate refuses a status written as the operator account', async () => {
-  const separate = (cwd) => {
+  const separate = (cwd: string) => {
     writeFileSync(path.join(cwd, 'CLAUDE.md'), readFileSync(path.join(cwd, 'CLAUDE.md'), 'utf8') + '- **Review identity:** separate\n');
     execFileSync('git', ['add', 'CLAUDE.md'], { cwd });
     execFileSync('git', ['-c', 'user.email=t@example.test', '-c', 'user.name=t', 'commit', '-q', '-m', 'config'], { cwd });
@@ -4178,7 +4181,7 @@ test('host: the stub tells `job list` from `job view` — the gate under every v
   // are not measuring anything — so the stub's discrimination is pinned
   // directly rather than trusted.
   const jen = makeJenStub({ jobsJson: JEN_JOBS, viewJson: JEN_VIEW_PLAIN });
-  const run = (args) => execFileSync('bash', ['-c', `"$1" $2`, '_', path.join(jen.dir, 'jen'), args],
+  const run = (args: string) => execFileSync('bash', ['-c', `"$1" $2`, '_', path.join(jen.dir, 'jen'), args],
     { encoding: 'utf8' });
   const listed = run('-I ci.test job list some/path --json');
   const viewed = run('-I ci.test job view some/path --json');
@@ -4395,7 +4398,7 @@ test('host: a bare-host instance names no job, so no shape is probed', () => {
 // overrides the branch path alone, so a test can make the branch URL 404
 // while the job URL answers. `job` names the instance's job path, for the
 // plain-job fixtures whose instance is not `makeJenkinsRepo`'s default.
-const makeJenkinsRestBin = (jen, buildsJson, { branchSeg = '', branchAnswer = '', job = 'webbloqs/continuous-build-multi' } = {}) => {
+const makeJenkinsRestBin = (jen: { dir: any; callsFile: string; }, buildsJson: string, { branchSeg = '', branchAnswer = '', job = 'webbloqs/continuous-build-multi' } = {}) => {
   patchJenApiAnswers(
     jen,
     jenkinsRestApiAnswers(buildsJson, {
@@ -4838,7 +4841,7 @@ test('host: runs refuses by branch name when Jenkins answers real JSON with no b
 // branch. `origin/HEAD` must resolve for `jenkins_sha_runs` to apply it; these
 // tests set the symref directly, as `default-branch-repair.test.ts` does —
 // no actual remote is needed for `git symbolic-ref --short` to read it.
-const makeJenkinsRepoWithDefaultBranch = (branch, opts = {}) => {
+const makeJenkinsRepoWithDefaultBranch = (branch: string, opts = {}) => {
   const repo = makeJenkinsRepo(opts);
   execFileSync('git', ['symbolic-ref', 'refs/remotes/origin/HEAD', `refs/remotes/origin/${branch}`], { cwd: repo });
   return repo;
@@ -4850,7 +4853,7 @@ const makeJenkinsRepoWithDefaultBranch = (branch, opts = {}) => {
 // "continuous-deploy" from "continuous-build-multi" apart by branch segment
 // alone, because both job paths end in the same `/job/develop` segment — a
 // result at all proves which job was actually asked.
-const patchJenApiAnswersKeyedOnJob = (jen, jobPrefix, buildsJson, branch) => {
+const patchJenApiAnswersKeyedOnJob = (jen: { dir: any; callsFile: string; }, jobPrefix: string|undefined, buildsJson: string, branch: string) => {
   patchJenApiAnswers(jen, {
     [jenkinsRootPath(jobPrefix)]: { body: buildsJson },
     ...(branch ? { [jenkinsJobBranchPath(branch, jobPrefix)]: { body: buildsJson } } : {}),
@@ -4976,7 +4979,7 @@ test('host: run-for-sha matches a sha carried by the second of two lastBuiltRevi
 // a-sha-lookup-matches-a-build): the merge-base entry names `develop`, the
 // head entry names the asked branch. The merge-base sha must never match,
 // however the two entries are ordered.
-const mergeBeforeBuildBuilds = (result, { developSha, headSha, headBranch = 'feature/red' }) => JSON.stringify({ builds: [
+const mergeBeforeBuildBuilds = (result: string|null, { developSha, headSha, headBranch = 'feature/red' }: { developSha: string; headSha: string; }) => JSON.stringify({ builds: [
   { number: 9, result, building: result === null, timestamp: 1790000000000, url: 'https://ci.test/9/',
     actions: [
       { lastBuiltRevision: { SHA1: developSha, branch: [{ name: 'origin/develop' }] } },
@@ -5172,7 +5175,7 @@ test('host: runs-for-sha on a plain job does not fall back to the last record wh
   const jen = makeJenStub({ jobsJson: 'null', viewJson: JEN_VIEW_PLAIN });
   const otherSha = '5555555555555555555555555555555555eeee';
   const developSha = '6666666666666666666666666666666666ffff';
-  const ask = (actions, sha) => {
+  const ask = (actions: ({ lastBuiltRevision: { SHA1: string; branch: { name: string; }[]; }; }|{ lastBuiltRevision: { SHA1: string; branch?: undefined; }; })[], sha: string) => {
     const builds = JSON.stringify({ builds: [
       { number: 9, result: 'SUCCESS', building: false, timestamp: 1790000000000, url: 'https://ci.test/9/', actions },
     ] });
@@ -5242,7 +5245,7 @@ test('host: runs-for-sha on a plain job binds the record that holds the asked co
 // to observe a value no CLI surface exposes.
 const jenkinsShaRunsLib = adapter;
 
-function sourcedJenkinsShaRuns(branch, builds) {
+function sourcedJenkinsShaRuns(branch: string, builds: string) {
   const script = `exit() { return "\${1:-0}"; }\nsource ${JSON.stringify(jenkinsShaRunsLib)}\n`
     + `jenkins_instance() { echo "ci.test/webbloqs/continuous-build-multi"; }\n`
     + `jenkins_job_url_path() { echo "/job/webbloqs/job/continuous-build-multi"; }\n`
@@ -5442,12 +5445,12 @@ test('host: runs-for-sha prints every run for the sha, not the first, from one l
   const stubs = makeRunForShaStub({ listJson: THREE_WORKFLOWS });
   const out = JSON.parse(run(['runs-for-sha', 'main', 'abc123'],
     { env: { PLOT_HOST: 'github', PLOT_CI: 'github-actions' }, stubs }).trim());
-  assert.deepEqual(out.map((r) => r.workflow), ['ci', 'build-bundles', 'release'],
+  assert.deepEqual(out.map((r: { workflow: any; }) => r.workflow), ['ci', 'build-bundles', 'release'],
     'only the asked-for sha, in the host\'s order');
-  assert.deepEqual(out.map((r) => r.conclusion), ['success', 'failure', null],
+  assert.deepEqual(out.map((r: { conclusion: any; }) => r.conclusion), ['success', 'failure', null],
     'conclusions stay as the host gives them; an empty one is null');
   assert.equal(out[2].status, 'in_progress');
-  assert.ok(out.every((r) => !('databaseId' in r)), 'the host id is not part of the answer');
+  assert.ok(out.every((r: any) => !('databaseId' in r)), 'the host id is not part of the answer');
   const calls = readFileSync(stubs.callsFile, 'utf8').trim().split('\n');
   assert.equal(calls.length, 1, `one listing call and no gh run view\n${calls.join('\n')}`);
   assert.match(calls[0], /^run list /);
@@ -5455,9 +5458,9 @@ test('host: runs-for-sha prints every run for the sha, not the first, from one l
 
 // A `gh` stub that applies `run list`'s own `--jq` filter, so the ids the
 // re-run ops pick are the ids the real CLI would hand them.
-const makeRerunStub = (listJson) => {
+const makeRerunStub = (listJson: string) => {
   const stubs = makeRunForShaStub({ listJson });
-  const q = (v) => String(v).replace(/'/g, `'\\''`);
+  const q = (v: any) => String(v).replace(/'/g, `'\\''`);
   writeFileSync(path.join(stubs.dir, 'gh'), `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "${stubs.callsFile}"
 if [ "$1 $2" = "run list" ]; then
@@ -5545,7 +5548,7 @@ test('host: runs-for-sha on Jenkins prints every build of the sha, with the host
   });
   assert.equal(res.code, 0, res.stderr);
   const out = JSON.parse(res.stdout);
-  assert.deepEqual(out.map((r) => [r.status, r.conclusion]), [['in_progress', null], ['completed', 'UNSTABLE']]);
+  assert.deepEqual(out.map((r: { status: any; conclusion: any; }) => [r.status, r.conclusion]), [['in_progress', null], ['completed', 'UNSTABLE']]);
 });
 
 // --- Jira issue-list / issue-view: REST, no CLI, pinned to the contract ------
@@ -5591,7 +5594,7 @@ const JIRA_ENV = {
   PLOT_HOST: '',
 };
 
-function runJira(args, stub, extraEnv = {}) {
+function runJira(args: any[], stub: { dir: any; argvFile?: string; }, extraEnv = {}) {
   return spawnSync('bash', [adapter, ...args], {
     encoding: 'utf8',
     env: { ...process.env, PATH: `${stub.dir}:${process.env.PATH}`, ...JIRA_ENV, ...extraEnv },
@@ -5840,7 +5843,7 @@ test('host: issue-list jira exits 3 when no base URL is configured', () => {
 
 // The JQL the adapter sends, lifted from the recorded argv. `--data-urlencode`
 // passes `jql=<query>` as one argument, so the line carries the whole query.
-function jqlOf(stub) {
+function jqlOf(stub: { dir?: any; argvFile: any; }) {
   const line = readFileSync(stub.argvFile, 'utf8').split('\n').find((l) => l.startsWith('jql='));
   return line === undefined ? null : line.slice('jql='.length);
 }
@@ -5855,7 +5858,7 @@ const JQL_UNSCOPED = 'assignee = currentUser() AND resolution = EMPTY ORDER BY c
 // config, which run from this repo's own root is THIS repo's config. The same
 // trap `makeNoCiRepo` was written for, one key along: the absence has to be a
 // real repository saying nothing.
-function makeTicketPrefixRepo(prefixLine) {
+function makeTicketPrefixRepo(prefixLine: string|null) {
   const repo = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-prefixes-')));
   const config = `## Plot Config\n\n- **Git host:** github\n${prefixLine ?? ''}`;
   writeFileSync(path.join(repo, 'CLAUDE.md'), config);
@@ -5865,7 +5868,7 @@ function makeTicketPrefixRepo(prefixLine) {
 
 // `runJira`, but from a chosen repository root so `plot-config.sh` reads that
 // repo's `## Plot Config` rather than the checkout the suite runs in.
-function runJiraIn(repo, args, stub, extraEnv = {}) {
+function runJiraIn(repo: any, args: string[], stub: { dir: any; argvFile?: string; }, extraEnv = {}) {
   return spawnSync('bash', [adapter, ...args], {
     cwd: repo,
     encoding: 'utf8',
@@ -6193,7 +6196,7 @@ test('host: a segfaulting CLI is a failure, not an empty answer', () => {
 // A strict bb stub whose page is a FULL page of `pageSize` rows for `state` — the
 // shape a truncated bb list has. Reuses makeStrictBbStub's refusal of --limit and
 // unknown states; the rows are generated so the page count is controllable.
-function bbFullPage(pageSize, state = 'MERGED') {
+function bbFullPage(pageSize: number, state = 'MERGED') {
   const rows = Array.from({ length: pageSize }, (_, i) => ({
     id: 1000 - i, title: `PR ${1000 - i}`, state,
     source: { branch: { name: `feature/pr-${1000 - i}` } },
@@ -6203,8 +6206,8 @@ function bbFullPage(pageSize, state = 'MERGED') {
 
 // A truncation report is a machine-parseable stderr line. Assert its shape so a
 // future caller (a scan taught to read it) has a contract, not a coincidence.
-const truncationReports = (stderr) =>
-  stderr.split('\n').filter((l) => /possibly truncated/i.test(l));
+const truncationReports = (stderr: string) =>
+  stderr.split('\n').filter((l: string) => /possibly truncated/i.test(l));
 
 test('host: bitbucket reports a non-empty --limit page as possibly truncated', () => {
   // The measured failure. bb returns a full page for `merged`; because bb ignores
@@ -6229,9 +6232,9 @@ test('host: bitbucket reports a non-empty --limit page as possibly truncated', (
   const reports = truncationReports(res.stderr);
   assert.equal(reports.length, 3, 'every state of the truncated request is reported');
   for (const s of ['open', 'merged', 'declined']) {
-    assert.ok(reports.some((r) => r.includes(`state=${s} possibly truncated`)), `the report names ${s}`);
+    assert.ok(reports.some((r: string|string[]) => r.includes(`state=${s} possibly truncated`)), `the report names ${s}`);
   }
-  assert.ok(reports.every((r) => /\b50\b/.test(r)), 'the report carries how many rows came back');
+  assert.ok(reports.every((r: string) => /\b50\b/.test(r)), 'the report carries how many rows came back');
 });
 
 test('host: bitbucket truncation is detected against the ignored limit, not the constant 50', () => {
@@ -6249,12 +6252,12 @@ test('host: bitbucket truncation is detected against the ignored limit, not the 
   assert.equal(res.status, 0, res.stderr);
   const reports = truncationReports(res.stderr);
   assert.equal(reports.length, 3, 'a 100-row page is truncated too — the detector must not name 50');
-  assert.ok(reports.every((r) => /\b100\b/.test(r)));
+  assert.ok(reports.every((r: string) => /\b100\b/.test(r)));
 });
 
 // #1137. Quatico bb prints its version as `bb 1.9.0`, and its listing asks
 // `pagelen=50`. A state that returns fewer rows than that is the last page.
-const listAll = (bb) => spawnSync('bash', [adapter, 'pr-list', '--state', 'all', '--limit', '1000'], {
+const listAll = (bb: { dir: any; callsFile?: string; }) => spawnSync('bash', [adapter, 'pr-list', '--state', 'all', '--limit', '1000'], {
   encoding: 'utf8',
   env: { ...process.env, PATH: `${bb.dir}:${process.env.PATH}`, PLOT_HOST: 'bitbucket' },
 });
@@ -6334,7 +6337,7 @@ test('host: bitbucket without a --limit does not report truncation', () => {
 // `makeSweepBbStub`'s multi-page `{pages: [...]}` shape, keyed by a substring
 // of `bb_state_listing`'s own path (`pullrequests?state=<S>&pagelen=50`) —
 // the plain-listing path, never the per-branch `q=` one.
-const stateListingKey = (state) => `pullrequests?state=${state}&pagelen`;
+const stateListingKey = (state: string) => `pullrequests?state=${state}&pagelen`;
 
 test('host: bitbucket follows next across 3 linked pages and reports "page complete" under the limit', () => {
   // 120 merged rows on 3 pages of 50/50/20, the last with no next: a --limit
@@ -6505,7 +6508,7 @@ test('host: bb_branch_query at its page cap still exits 3, unaffected by the row
   // through did not disturb the existing page-cap mode's own exit code.
   const branch = 'feature/x';
   const key = '%22%29%20AND%20source.branch.name=%22feature%2Fx';
-  const headFor = (id) => ({ ...restPr(id, branch, 'MERGED'), source: { branch: { name: branch }, commit: { hash: `sha${id}` } } });
+  const headFor = (id: number) => ({ ...restPr(id, branch, 'MERGED'), source: { branch: { name: branch }, commit: { hash: `sha${id}` } } });
   const pages = Array.from({ length: 21 }, (_, p) => Array.from({ length: 50 }, (_, i) => headFor(7000 + p * 100 + i)));
   const bb = makeSweepBbStub({ prs: { [key]: { pages } } });
   const res = spawnSync('bash', [adapter, 'pr-merged-heads', branch], {
@@ -6546,8 +6549,8 @@ test('host: one request that may be truncated reports every state it asked, and 
   });
   assert.equal(res.status, 0, res.stderr);
   const reports = truncationReports(res.stderr);
-  assert.deepEqual(reports.map((r) => r.match(/state=(\w+)/)[1]), ['open', 'merged', 'declined']);
-  assert.ok(reports.every((r) => /\(50 rows/.test(r)), 'each report carries the request’s row count');
+  assert.deepEqual(reports.map((r: { match: (arg0: RegExp) => any[]; }) => r.match(/state=(\w+)/)[1]), ['open', 'merged', 'declined']);
+  assert.ok(reports.every((r: string) => /\(50 rows/.test(r)), 'each report carries the request’s row count');
 });
 
 test('host: the stdout stream stays a clean PR list an untouched scan can join', () => {
@@ -6609,8 +6612,8 @@ test('host: a GitHub page AT the requested limit is reported possibly truncated'
 // A completeness claim is the other half of the same decision, and it is a
 // machine-parseable stderr line for the same reason: `plot-fleet-scan.sh` reads
 // the sentence to license `.list-complete`, so its shape is a contract.
-const completeReports = (stderr) =>
-  stderr.split('\n').filter((l) => /page complete/i.test(l));
+const completeReports = (stderr: string) =>
+  stderr.split('\n').filter((l: string) => /page complete/i.test(l));
 
 test('host: a GitHub page UNDER the requested limit states that it is complete', () => {
   // The pairing: fewer rows than the limit proves the host had no more.
@@ -6872,7 +6875,7 @@ for (const [runs, statuses, word] of [
   test(`host: pr-state over REST folds ${JSON.stringify([runs, statuses])} to ${word}`, () => {
     const stubs = makeStubsRateAware({
       restJson: JSON.stringify({ number: 7, state: 'open', merged: false, head: { sha: 'c'.repeat(40) } }),
-      checkRunsJson: JSON.stringify({ total_count: runs.length, check_runs: runs.map((r, i) => ({ name: `c${i}`, ...r })) }),
+      checkRunsJson: JSON.stringify({ total_count: runs.length, check_runs: runs.map((r: any, i: any) => ({ name: `c${i}`, ...r })) }),
       statusJson: JSON.stringify({ total_count: statuses.length, statuses }),
     });
     const out = JSON.parse(run(['pr-state', '7'], { env: { PLOT_HOST: 'github', PLOT_HOST_FORCE_REST: '1' }, stubs }));
@@ -7266,15 +7269,15 @@ test('host: limit exits 3 where the host could not be asked at all', () => {
 // `bb rate-limit --json`, as `bb` 1.15.0 prints it. The recordings live with
 // the domain's corpus; these tests read them rather than restate them.
 const bbOutputs = JSON.parse(readFileSync(path.join(here, '../../packages/domain/corpus/fixtures/bb-ledger/bb-outputs.json'), 'utf8'));
-const bbCase = (name) => bbOutputs.cases.find((one) => one.name === name);
+const bbCase = (name: string) => bbOutputs.cases.find((one: { name: any; }) => one.name === name);
 
 // A stub `bb` that answers `--version` with `version` and every other call from
 // `answers`, one per call in order, the last one repeated. Each answer is
 // `{ stdout, stderr, status }`. Every call but `--version` is appended to
 // `calls.log`, one line per call.
-const makeScriptedBbStub = (answers, { version = bbOutputs.bb } = {}) => {
+const makeScriptedBbStub = (answers: any[], { version = bbOutputs.bb } = {}) => {
   const stubs = makeStubs();
-  answers.forEach((one, i) => {
+  answers.forEach((one: { stdout: any; stderr: any; }, i: any) => {
     writeFileSync(path.join(stubs.dir, `bb.${i}.out`), one.stdout ?? '');
     writeFileSync(path.join(stubs.dir, `bb.${i}.err`), one.stderr ?? '');
   });
@@ -7285,7 +7288,7 @@ log="${stubs.dir}/calls.log"
 n=$(wc -l 2>/dev/null <"$log" | tr -d ' '); n=\${n:-0}
 printf '%s\\n' "$*" >>"$log"
 [ "$n" -gt ${last} ] && n=${last}
-statuses=(${answers.map((one) => one.status ?? 0).join(' ')})
+statuses=(${answers.map((one: { status: any; }) => one.status ?? 0).join(' ')})
 cat "${stubs.dir}/bb.$n.out"; cat "${stubs.dir}/bb.$n.err" >&2
 exit "\${statuses[$n]}"
 `);
@@ -7293,12 +7296,12 @@ exit "\${statuses[$n]}"
   return stubs;
 };
 
-const bbCallsOf = (stubs) => {
+const bbCallsOf = (stubs: { dir: any; ghArgv?: string; bbArgv?: string; }) => {
   const log = path.join(stubs.dir, 'calls.log');
   return existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : [];
 };
 
-const budgetRowsOf = (stubs) => {
+const budgetRowsOf = (stubs: { dir: any; ghArgv: string; bbArgv: string; }) => {
   const file = path.join(budgetEnvFor(stubs).PLOT_BUDGET_HOME, 'budget.tsv');
   return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
 };
@@ -7818,7 +7821,7 @@ test('host: exactly one site decides the route', () => {
 // and self-naming (`X-RateLimit-Resource` says which pool).
 
 // Reads the budget record a run wrote, as decoded fields.
-const recordOf = (stubs) => {
+const recordOf = (stubs: { dir: any; callsFile?: string; budgetHome?: any; ghArgv?: string; bbArgv?: string; }) => {
   const file = path.join(stubs.budgetHome ?? path.join(stubs.dir, 'budget-home'), 'budget.tsv');
   if (!existsSync(file)) return [];
   return readFileSync(file, 'utf8')
@@ -7841,7 +7844,7 @@ function makeRestHeaderStub({ headers = {}, restJson = '{}', fail = null } = {})
   const callsFile = path.join(dir, 'gh.calls');
   const budgetHome = path.join(dir, 'budget-home');
   mkdirSync(budgetHome, { recursive: true });
-  const q = (v) => String(v).replace(/'/g, `'\\''`);
+  const q = (v: string) => String(v).replace(/'/g, `'\\''`);
   const hdr = Object.entries(headers)
     .map(([k, v]) => `${k}: ${v}\\r`)
     .join('\n');
@@ -7985,7 +7988,7 @@ test('host: a GraphQL call is recorded against graphql, not against core', () =>
 // Every case here asserts the SUM of `spent` for the bucket, never a line
 // count or `.some(spent === N)`: the shape of the record (one line vs several)
 // is an implementation detail the sum does not see.
-const ghRows = (n) => JSON.stringify(Array.from({ length: n }, (_, i) => ({
+const ghRows = (n: number) => JSON.stringify(Array.from({ length: n }, (_, i) => ({
   number: 1000 - i, title: `PR ${1000 - i}`, state: 'OPEN', headRefName: `feature/pr-${1000 - i}`,
   isDraft: false, url: `https://example.test/pr/${1000 - i}`, updatedAt: '2026-10-27T00:00:00Z',
   author: { login: 'jwloka' }, headRefOid: 'abc1234', mergedAt: null,
@@ -7994,7 +7997,7 @@ const ghRows = (n) => JSON.stringify(Array.from({ length: n }, (_, i) => ({
 // `makeStubsRateAware` seeds a `basis=actual` line per bucket before the run;
 // only the lines the run itself appended (`basis=unknown`, no live rate read)
 // count the pages this slice derives.
-const spentSum = (stubs, bucket) =>
+const spentSum = (stubs: { dir?: any; callsFile?: string; budgetHome?: string; ghArgv?: string; bbArgv?: string; }, bucket: string) =>
   recordOf(stubs)
     .filter((r) => r.bucket === bucket && r.basis === 'unknown')
     .reduce((sum, r) => sum + Number(r.spent), 0);
@@ -8254,12 +8257,12 @@ test('host: an unreadable call does not erase the reading before it', () => {
  *
  * @param bodies - one `{body, status}` per call, in order; the last repeats.
  */
-function makeJiraSequenceStub(bodies) {
+function makeJiraSequenceStub(bodies: any[]) {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-jira-seq-')));
   const argvFile = path.join(dir, 'curl.argv');
   const countFile = path.join(dir, 'curl.count');
   const encoded = bodies
-    .map((b) => `${Buffer.from(b.body ?? '{}', 'utf8').toString('base64')}:${b.status ?? 200}`)
+    .map((b: { body: any; status: any; }) => `${Buffer.from(b.body ?? '{}', 'utf8').toString('base64')}:${b.status ?? 200}`)
     .join(' ');
   writeFileSync(
     path.join(dir, 'curl'),
@@ -8407,7 +8410,7 @@ test('host: issue-status reports a failed lookup as a failure, never as no-targe
 // ---------------------------------------------------------------------------
 
 /** A git repo whose `.env` holds whatever a test needs it to. */
-function jiraEnvRepo(envBody) {
+function jiraEnvRepo(envBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>|null) {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-dotenv-')));
   execFileSync('git', ['init', '-q', '-b', 'main', '.'], { cwd: dir });
   execFileSync('git', ['config', 'user.email', 't@t'], { cwd: dir });
@@ -8423,7 +8426,7 @@ function jiraEnvRepo(envBody) {
  * reads both the same way, but the ledger and any future reader may not, and a
  * test that pins "unset" must not quietly pin "empty".
  */
-function runJiraNoCreds(args, stub, cwd, extraEnv = {}) {
+function runJiraNoCreds(args: string[], stub: { dir: any; argvFile?: string; }, cwd: string, extraEnv = {}) {
   const env = { ...process.env, PATH: `${stub.dir}:${process.env.PATH}`, ...JIRA_ENV, ...extraEnv };
   delete env.JIRA_EMAIL;
   delete env.JIRA_API_TOKEN;
@@ -8652,7 +8655,7 @@ test('host: two accounts stay distinguishable in the ledger', () => {
   // machine's ledger holds three. So the redaction must be one-to-one.
   const stub = makeJiraCurlStub({ body: JIRA_SEARCH_OK });
   const home = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-ledger2-')));
-  const accountsFor = (email) => {
+  const accountsFor = (email: string) => {
     const dir = jiraEnvRepo(`JIRA_EMAIL=${email}\nJIRA_API_TOKEN=${DOTENV_TOKEN}\n`);
     runJiraNoCreds(['issue-list'], stub, dir, { HOME: home, PLOT_BUDGET_HOME: path.join(home, '.plot', 'state'), PLOT_BUDGET_OFF: '' });
   };
@@ -8709,8 +8712,8 @@ test('host: the same account keys the same way across calls', () => {
 function makeSweepBbStub({ prs = {}, fail = {} } = {}) {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-sweep-')));
   const callsFile = path.join(dir, 'bb.calls');
-  const nextPathFor = (key, page) => `/repositories/{ws}/{repo}/pullrequests/page-${Buffer.from(key).toString('hex').slice(0, 24)}-${page}`;
-  const payloadFor = (key, page, rows, next) => {
+  const nextPathFor = (key: string, page: any) => `/repositories/{ws}/{repo}/pullrequests/page-${Buffer.from(key).toString('hex').slice(0, 24)}-${page}`;
+  const payloadFor = (key: string, page: any, rows: string|any[], next: string|null) => {
     const f = path.join(dir, `payload-${Buffer.from(key).toString('hex').slice(0, 40)}-${page}.json`);
     // `page` is part of Bitbucket's real envelope (see `envelopeNextFor`'s doc
     // comment) and is the three-way envelope test's gate: a payload missing it
@@ -8724,11 +8727,11 @@ function makeSweepBbStub({ prs = {}, fail = {} } = {}) {
   // One `if` arm per page of every multi-page key, keyed by the exact
   // synthetic `next` path so the real `next`-walk — not a substring match on
   // the first page's key — is what reaches page 2+.
-  const pageArms = [];
-  const firstArms = [];
+  const pageArms: any[] = [];
+  const firstArms: any[] = [];
   for (const [key, spec] of Object.entries(prs)) {
     const { pages, failAt } = Array.isArray(spec) ? { pages: [spec] } : spec;
-    pages.forEach((rows, i) => {
+    pages.forEach((rows: any, i: number) => {
       const page = i + 1;
       const isLast = page === pages.length;
       const next = isLast ? null : nextPathFor(key, page + 1);
@@ -8764,7 +8767,7 @@ printf '%s' '{"size":0,"values":[]}'
 // names are Bitbucket's, not the adapter's — the whole point of the `--rich`
 // question the plan called its decisive risk is that these six map onto what
 // the arm emits.
-const restPr = (id, branch, state = 'MERGED') => ({
+const restPr = (id: number, branch: string, state = 'MERGED') => ({
   id, title: `PR ${id}`, state,
   source: { branch: { name: branch } },
   draft: false,
@@ -8779,8 +8782,8 @@ const restPr = (id, branch, state = 'MERGED') => ({
   author: { display_name: 'Pat Example', nickname: 'pexample', account_id: '557058:x', uuid: '{u}' },
 });
 
-const sweepCalls = (f) => readFileSync(f, 'utf8').trim().split('\n').filter(Boolean);
-const sweepComplete = (stderr) => /pr-list sweep complete/.test(stderr);
+const sweepCalls = (f: PathOrFileDescriptor) => readFileSync(f, 'utf8').trim().split('\n').filter(Boolean);
+const sweepComplete = (stderr: string) => /pr-list sweep complete/.test(stderr);
 
 test('host: a branch whose merged PR is older than the first page is found', () => {
   // THE MEASURED CASE, and the assertion a fix that merely widens the page
@@ -9296,10 +9299,10 @@ test('host: the sweep encodes the stamp, so a colon cannot end the filter', () =
 // `page=N` parameter; a path without one is page 1. Payloads are files, for
 // `makeSweepBbStub`'s `MAX_ARG_STRLEN` reason.
 const BB_BASE = 'https://api.bitbucket.org/2.0';
-function makeWindowBbStub({ size, pages, next = (n) => `${BB_BASE}/repositories/w/r/pullrequests?q=x&pagelen=50&page=${n}` }) {
+function makeWindowBbStub({ size, pages, next = (n: any) => `${BB_BASE}/repositories/w/r/pullrequests?q=x&pagelen=50&page=${n}` }) {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-window-')));
   const callsFile = path.join(dir, 'bb.calls');
-  const files = pages.map((rows, i) => {
+  const files = pages.map((rows: string|any[], i: number) => {
     const f = path.join(dir, `page-${i + 1}.json`);
     const env = { size: size ?? rows.length, page: i + 1, pagelen: 50, values: rows };
     if (i + 1 < pages.length) env.next = next(i + 2);
@@ -9322,9 +9325,9 @@ cat "$f"
   return { dir, callsFile };
 }
 
-const mergedRows = (from, n) => Array.from({ length: n }, (_, i) => restPr(from + i, `feature/w${from + i}`));
+const mergedRows = (from: number, n: number) => Array.from({ length: n }, (_, i) => restPr(from + i, `feature/w${from + i}`));
 
-const runWindow = (bb, args) => spawnSync('bash', [adapter, 'pr-list', ...args], {
+const runWindow = (bb: { dir: any; callsFile?: string; }, args: string[]) => spawnSync('bash', [adapter, 'pr-list', ...args], {
   encoding: 'utf8',
   env: { ...process.env, PATH: `${bb.dir}:${process.env.PATH}`, PLOT_HOST: 'bitbucket' },
 });
@@ -9536,7 +9539,7 @@ test('host: a bitbucket listing with no window asks one page', () => {
 // Each test below therefore pins WHICH source answered, in a repo that has both.
 
 /** A repo with a real `origin/HEAD`, so a cache-first implementation has something to find. */
-function repoWithOriginHead(cacheSays) {
+function repoWithOriginHead(cacheSays: string) {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-defbr-')));
   execFileSync('git', ['init', '-q', '-b', 'main', '.'], { cwd: dir });
   execFileSync('git', ['remote', 'add', 'origin', 'git@bitbucket.org:acme/thing.git'], { cwd: dir });
@@ -9546,7 +9549,7 @@ function repoWithOriginHead(cacheSays) {
 }
 
 /** A `bb` that answers `repo view --json` and records every call. */
-function bbRepoStub(mainbranch, { fail = false } = {}) {
+function bbRepoStub(mainbranch: string, { fail = false } = {}) {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-bbrepo-')));
   const calls = path.join(dir, 'bb.calls');
   writeFileSync(path.join(dir, 'bb'), `#!/usr/bin/env bash
@@ -9673,7 +9676,7 @@ const bbAuthored = JSON.stringify([
     links: { html: { href: 'https://bitbucket.org/x/12' } }, updated_on: 't' },
 ]);
 
-const rowsOf = (out) => out.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+const rowsOf = (out: string) => out.trim().split('\n').filter(Boolean).map((l: string) => JSON.parse(l));
 
 for (const rich of [true, false]) {
   const flag = rich ? ['--rich'] : [];
@@ -9682,7 +9685,7 @@ for (const rich of [true, false]) {
   test(`host: github ${label} carries the author's login, and "" where the host names none`, () => {
     const stubs = makeStubs({ ghJson: ghAuthored });
     const rows = rowsOf(run(['pr-list', ...flag], { env: { PLOT_HOST: 'github' }, stubs }));
-    assert.deepEqual(rows.map((r) => r.author), ['jwloka', '']);
+    assert.deepEqual(rows.map((r: { author: any; }) => r.author), ['jwloka', '']);
     const fields = argvOf(stubs.ghArgv)[argvOf(stubs.ghArgv).indexOf('--json') + 1];
     assert.ok(fields.split(',').includes('author'), `author is asked in the same call: ${fields}`);
   });
@@ -9690,7 +9693,7 @@ for (const rich of [true, false]) {
   test(`host: bitbucket ${label} carries the author's nickname, and "" where the host names none`, () => {
     const stubs = makeStubs({ bbJson: bbAuthored });
     const rows = rowsOf(run(['pr-list', '--state', 'open', ...flag], { env: { PLOT_HOST: 'bitbucket' }, stubs }));
-    assert.deepEqual(rows.map((r) => r.author), ['pexample', '']);
+    assert.deepEqual(rows.map((r: { author: any; }) => r.author), ['pexample', '']);
   });
 }
 
@@ -9721,7 +9724,7 @@ for (const rich of [true, false]) {
 // from the sourced script.
 const prMergedLib = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-pr-merged.sh');
 
-function sourcedPrMerged(script, stubDir, extraEnv = {}) {
+function sourcedPrMerged(script: string, stubDir: string, extraEnv = {}) {
   const res = spawnSync('bash', ['-c', `source ${JSON.stringify(prMergedLib)}\n${script}`], {
     encoding: 'utf8',
     // An empty budget record in the stub's own directory: the operator's record
@@ -9816,7 +9819,7 @@ test('plot-pr-merged: a non-empty branch with a merged PR still reads as merged'
 // `url_encode` in `plot-host.sh`: only `[a-zA-Z0-9.~_-]` pass through, so `! ' ( ) *`
 // are percent-encoded, which `encodeURIComponent` leaves alone. Every other byte
 // becomes `%XX` per UTF-8 byte, so the result holds no bash pattern metacharacter.
-const urlEncodeLikeHost = (raw) => [...Buffer.from(raw, 'utf8')]
+const urlEncodeLikeHost = (raw: WithImplicitCoercion<string>) => [...Buffer.from(raw, 'utf8')]
   .map((b) => {
     const c = String.fromCharCode(b);
     return /[a-zA-Z0-9.~_-]/.test(c) ? c : `%${b.toString(16).toUpperCase().padStart(2, '0')}`;
@@ -10220,8 +10223,8 @@ test('host: issue-list with Tracker: github-issues on github still calls gh', ()
 const makeSplitGhStub = ({ open = '[]', all = '[]', failOpen = null, failAll = null } = {}) => {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-split-')));
   const argvFile = path.join(dir, 'gh.argv');
-  const q = (s) => s.replace(/'/g, `'\\''`);
-  const arm = (payload, fail) => (fail != null
+  const q = (s: string) => s.replace(/'/g, `'\\''`);
+  const arm = (payload: string, fail: null) => (fail != null
     ? `  printf '%s\\n' '${q(fail)}' >&2\n  exit 1\n`
     : `  printf '%s' '${q(payload)}'\n  exit 0\n`);
   writeFileSync(path.join(dir, 'gh'), `#!/usr/bin/env bash
@@ -10237,7 +10240,7 @@ printf '%s' '[]'
 };
 
 /** The `gh pr list` invocations one stub saw, in order. */
-const prListCallsOf = (stub) =>
+const prListCallsOf = (stub: { dir?: any; ghArgv: any; }) =>
   (argvOf(stub.ghArgv) ?? []).filter((l) => l.startsWith('pr list'));
 
 const OPEN_RICH_ROW = '[{"number":7,"title":"Open","state":"OPEN",'
@@ -10260,7 +10263,7 @@ const ALL_PLAIN_ROWS = '[{"number":7,"title":"Open","state":"OPEN",'
   + '"isDraft":true,"url":"https://example.invalid/5",'
   + '"updatedAt":"2026-09-29T09:00:00Z","author":{"login":"eins78"}}]';
 
-const splitRows = (stub) =>
+const splitRows = (stub: { dir: any; ghArgv: string; }) =>
   run(['pr-list', '--rich-open', '--state', 'all', '--limit', '1000'],
     { env: { PLOT_HOST: 'github' }, stubs: stub })
     .trim().split('\n').filter((l) => l.trim() !== '').map((l) => JSON.parse(l));
@@ -10455,7 +10458,7 @@ test('host: pr-list --rich-open bounds each call, so the union may exceed --limi
 // declared and exits 4 without one (running no curl), Bitbucket exits 4 and
 // runs no `bb`. The stubs record argv, so "ran nothing" is asserted.
 
-const runGh = (args, stub, extraEnv = {}) =>
+const runGh = (args: string[], stub: { dir: any; ghArgv?: string; bbArgv?: string; }, extraEnv = {}) =>
   spawnSync('bash', [adapter, ...args], {
     encoding: 'utf8',
     env: { ...process.env, PATH: `${stub.dir}:${process.env.PATH}`, PLOT_HOST: 'github', ...extraEnv },
@@ -10487,7 +10490,7 @@ test('host: issue-list github --state closed searches by close date, asks no sor
 // single attempt lost every row. The stub keys on the `--json` argument, never
 // on call order: a stub that failed the first call and answered the second
 // would also pass an adapter that retried on any failure.
-const issueTypeGhStub = (stubs, { other = null } = {}) => {
+const issueTypeGhStub = (stubs: { dir: any; ghArgv?: string; bbArgv?: string; }, { other = null } = {}) => {
   const log = path.join(stubs.dir, 'issue-calls');
   const rows = JSON.stringify([{ number: 9, title: 'Old gh', url: 'u9', createdAt: 'c9', assignees: [{ login: 'alice' }] }]);
   writeFileSync(path.join(stubs.dir, 'gh'),
@@ -10746,7 +10749,7 @@ test('host: issue-list jira --fix-version scopes by project, escapes the name an
 // projects' issues, and a query scoped to PROJ matches PROJ's alone.
 test('host: issue-list jira --fix-version leaves out a same-named version of a project not in Ticket prefixes', () => {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-jira-')));
-  const issue = (key) => ({ key, fields: { summary: key, created: 'c', status: { name: 'Done', statusCategory: { key: 'done', name: 'Done' } } } });
+  const issue = (key: string) => ({ key, fields: { summary: key, created: 'c', status: { name: 'Done', statusCategory: { key: 'done', name: 'Done' } } } });
   const both = Buffer.from(JSON.stringify({ issues: [issue('PROJ-1'), issue('OTHER-1')] })).toString('base64');
   const own = Buffer.from(JSON.stringify({ issues: [issue('PROJ-1')] })).toString('base64');
   const versions = Buffer.from(JSON.stringify([{ name: 'kus-portal-102' }])).toString('base64');
@@ -10785,7 +10788,7 @@ test('host: issue-list jira --fix-version without Ticket prefixes exits 4 and ru
 function makeVersionAwareCurlStub({ versions = {}, searchBody = JIRA_SEARCH_OK, versionsStatus = 200 } = {}) {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-jira-')));
   const argvFile = path.join(dir, 'curl.argv');
-  const toB64 = (s) => Buffer.from(s, 'utf8').toString('base64');
+  const toB64 = (s: WithImplicitCoercion<string>) => Buffer.from(s, 'utf8').toString('base64');
   const cases = Object.entries(versions)
     .map(([project, list]) => `*"/project/${project}/versions"*) body='${toB64(JSON.stringify(list))}'; status='${versionsStatus}' ;;`)
     .join('\n');
@@ -10803,7 +10806,7 @@ printf '\\n%s' "$status"
   return { dir, argvFile };
 }
 
-const callCount = (argvFile) => readFileSync(argvFile, 'utf8').split('===\n').filter((c) => c.trim() !== '').length;
+const callCount = (argvFile: PathOrFileDescriptor) => readFileSync(argvFile, 'utf8').split('===\n').filter((c) => c.trim() !== '').length;
 
 test('host: issue-list jira --fix-version answers when the name is a known version', () => {
   const stub = makeVersionAwareCurlStub({ versions: { PROJ: [{ name: 'kus-portal-101' }, { name: 'kus-portal-102' }] } });
@@ -10856,7 +10859,7 @@ test('host: issue-list jira --fix-version with a quote and a backslash reaches t
 function makePagedVersionAwareCurlStub({ versions, firstPageBody, secondPageBody }) {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-jira-')));
   const argvFile = path.join(dir, 'curl.argv');
-  const toB64 = (s) => Buffer.from(s, 'utf8').toString('base64');
+  const toB64 = (s: WithImplicitCoercion<string>) => Buffer.from(s, 'utf8').toString('base64');
   const cases = Object.entries(versions)
     .map(([project, list]) => `*"/project/${project}/versions"*) body='${toB64(JSON.stringify(list))}' ;;`)
     .join('\n');
@@ -10948,7 +10951,7 @@ test('host: issue-list --state closed then --fix-version resolves the same way a
 // 2026-10-21, ewz-kus-portal: 100+ open issues, 50 printed, no note). The
 // notice is one stderr line; stdout is unchanged either way.
 
-function jiraIssuesBody(n, { nextPageToken } = {}) {
+function jiraIssuesBody(n: number, { nextPageToken } = {}) {
   const issues = Array.from({ length: n }, (_, i) => ({
     key: `PROJ-${i}`,
     fields: { summary: `Issue ${i}`, created: 'c', status: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } } },
@@ -11130,10 +11133,10 @@ test('host: issue-list github closed records one extra call per 100 rows past th
   // line with `spent=extra`, not one line per extra page — the shape the
   // loop this replaced used. The sum is what the brief's Done-when table
   // pins, and what every other case in this file asserts.
-  const rows = (n) => JSON.stringify(Array.from({ length: n }, (_, i) => ({
+  const rows = (n: any) => JSON.stringify(Array.from({ length: n }, (_, i) => ({
     number: i + 1, title: 't', url: 'u', createdAt: 'c', closedAt: 'd',
   })));
-  const spent = (n) => {
+  const spent = (n: number) => {
     const home = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-budget-')));
     const res = runGh(['issue-list', '--state', 'closed', '--since', '2026-09-01'], makeStubs({ ghJson: rows(n) }), {
       PLOT_BUDGET_HOME: home,
@@ -11162,7 +11165,7 @@ const ISSUE_COMMENT_LOGIN = 'plot-issue-login';
  * the last. `gh api user` answers `login`; with `login` null it fails with a
  * 403. Every other call answers `answer`.
  */
-const makeLoggingGh = (answer, login = ISSUE_COMMENT_LOGIN) => {
+const makeLoggingGh = (answer: string, login = ISSUE_COMMENT_LOGIN) => {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-gh-log-')));
   const log = path.join(dir, 'gh.log');
   const user = login === null ? `{ echo 'HTTP 403' >&2; exit 1; }` : `{ printf '%s\\n' '${login}'; exit 0; }`;
@@ -11319,7 +11322,7 @@ exit 0
   return { dir, calls };
 };
 const labelEnv = { PLOT_HOST: 'github', PLOT_TRACKER: 'github-issues' };
-const restWrites = (gh) => gh.calls().filter((c) => c[0] === 'api' && ['POST', 'DELETE'].includes(c[2])).map((c) => c.slice(2, 4));
+const restWrites = (gh: { dir?: any; calls: any; }) => gh.calls().filter((c: string[]) => c[0] === 'api' && ['POST', 'DELETE'].includes(c[2])).map((c: string|any[]) => c.slice(2, 4));
 
 test('host: issue-label creates, adds and removes through REST with every GraphQL route refused', () => {
   const gh = makeRestLabelGh({ carried: ['plan:delivered', 'bug'] });
@@ -11608,7 +11611,7 @@ test('host: pr-merge-commit exits 3 on a non-miss failure and on a full page wit
 
 test('host: pr-merge-dest prints number, destination, merge commit and merge time for every merged PR of a branch', () => {
   const branch = 'feature/ewzkus-3845-contractaccount-bykey-tracer';
-  const row = (id, hash) => ({
+  const row = (id: number, hash: string) => ({
     ...restPr(id, branch, 'MERGED'),
     destination: { branch: { name: 'develop' } },
     merge_commit: { hash },
@@ -11687,7 +11690,7 @@ test('host: pr-merge-dest exits 3 on a non-miss failure and on a full page with 
 // from argv and returns exactly that many synthetic rows until the one real
 // PR (planted beyond row 100) is included in a page big enough to hold it.
 
-function makeGhPagingStub(totalMerged, targetIndex, targetNumber, targetSha, targetMergedAt) {
+function makeGhPagingStub(totalMerged: number, targetIndex: number, targetNumber: number, targetSha: string, targetMergedAt: string) {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-gh-paging-')));
   const callsFile = path.join(dir, 'gh.calls');
   // One row per merged PR; the planted target sits at `targetIndex`, so a
@@ -11834,7 +11837,7 @@ test('host: pr-merged-heads prints all 51 heads across two pages, not just the f
   // prints 50 and exits 0; the fix must follow `next` and print 51.
   const branch = 'feature/x';
   const key = '%22%29%20AND%20source.branch.name=%22feature%2Fx';
-  const headFor = (id) => ({ ...restPr(id, branch, 'MERGED'), source: { branch: { name: branch }, commit: { hash: `sha${id}` } } });
+  const headFor = (id: number) => ({ ...restPr(id, branch, 'MERGED'), source: { branch: { name: branch }, commit: { hash: `sha${id}` } } });
   const pageOne = Array.from({ length: 50 }, (_, i) => headFor(6000 + i));
   const pageTwo = [headFor(6050)];
   const bb = makeSweepBbStub({ prs: { [key]: { pages: [pageOne, pageTwo] } } });
@@ -11855,7 +11858,7 @@ test('host: pr-merged-heads reports possibly truncated and exits non-zero when t
   // non-zero — never return the prefix it already read with exit 0.
   const branch = 'feature/x';
   const key = '%22%29%20AND%20source.branch.name=%22feature%2Fx';
-  const headFor = (id) => ({ ...restPr(id, branch, 'MERGED'), source: { branch: { name: branch }, commit: { hash: `sha${id}` } } });
+  const headFor = (id: number) => ({ ...restPr(id, branch, 'MERGED'), source: { branch: { name: branch }, commit: { hash: `sha${id}` } } });
   // 21 full 50-row pages: the cap (20) stops the walk before a 21st page, which
   // never needs to exist, so no `next` is given on page 20.
   const pages = Array.from({ length: 21 }, (_, p) => Array.from({ length: 50 }, (_, i) => headFor(7000 + p * 100 + i)));
@@ -11980,7 +11983,7 @@ test('host: pr-state by branch request carries exactly one q= with both state an
 test('plot-pr-merged: an open PR is found past a full repository-wide page', () => {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-prmerged-gh-')));
   const argvFile = path.join(dir, 'gh.argv');
-  const row = (head) => `{"number":5,"title":"t","state":"OPEN","headRefName":"${head}","isDraft":false,"url":"u","updatedAt":"x","author":{"login":"a"},"headRefOid":"${'c'.repeat(40)}","mergedAt":null}`;
+  const row = (head: string) => `{"number":5,"title":"t","state":"OPEN","headRefName":"${head}","isDraft":false,"url":"u","updatedAt":"x","author":{"login":"a"},"headRefOid":"${'c'.repeat(40)}","mergedAt":null}`;
   const page = JSON.stringify(Array.from({ length: 100 }, (_, i) => JSON.parse(row(`other/${i}`))));
   writeFileSync(
     path.join(dir, 'gh'),
@@ -12011,10 +12014,10 @@ fi
 // the host answered 404 for a repository that does not exist, and that 404 read
 // as a lookup miss. The stub answers 404 for any path outside the remote's own
 // repository, the way the host does.
-const throttledGh = (rest) => {
+const throttledGh = (rest: string) => {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-throttle-')));
   const callsFile = path.join(dir, 'gh.calls');
-  const q = (v) => String(v).replace(/'/g, `'\\''`);
+  const q = (v: string) => String(v).replace(/'/g, `'\\''`);
   const restArm = {
     open: `printf 'HTTP/2.0 200 OK\\r\\n\\r\\n'; printf '%s' '${q(JSON.stringify({ number: 3198, state: 'open', draft: false, html_url: 'u', merged: false, merge_commit_sha: null }))}'`,
     listed: `printf 'HTTP/2.0 200 OK\\r\\n\\r\\n'; printf '%s' '${q(JSON.stringify([{ number: 3198, state: 'open', draft: false, html_url: 'u', merged_at: null }]))}'`,

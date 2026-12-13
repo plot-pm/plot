@@ -18,9 +18,9 @@ const recordRef = path.join(scripts, 'board', 'plot-record-ref.mjs');
 delete process.env.PLOT_REPO_ROOT;
 delete process.env.PLOT_UNATTENDED;
 
-let tmp;
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
-const plan = (phase) => `# Fan-out plan
+let tmp: fs.PathLike;
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const plan = (phase: any) => `# Fan-out plan
 
 ## Status
 
@@ -35,7 +35,7 @@ const plan = (phase) => `# Fan-out plan
 `;
 
 /** Builds a sandbox clone whose origin/main holds `mainPhase`, with the key `stateKey` declared. */
-function sandbox(name, { mainPhase, stateKey }) {
+function sandbox(name: string, { mainPhase, stateKey }: { mainPhase: string|null; stateKey: string; }) {
   const origin = path.join(tmp, `${name}.git`);
   const repo = path.join(tmp, name);
   git(tmp, 'init', '--bare', '-q', '-b', 'main', origin);
@@ -61,7 +61,7 @@ function sandbox(name, { mainPhase, stateKey }) {
 }
 
 /** Puts an Approved plan on origin/plot/state and fetches it, so the clone holds the ref. */
-function publishState(repo, phase) {
+function publishState(repo: string, phase: string) {
   git(repo, 'checkout', '-q', '-b', 'plot/state');
   fs.writeFileSync(path.join(repo, 'plans', '2026-01-01-fan.md'), plan(phase));
   fs.rmSync(path.join(repo, 'plans', 'active', 'fan.md'), { force: true });
@@ -74,7 +74,7 @@ function publishState(repo, phase) {
   git(repo, 'fetch', '-q', 'origin');
 }
 
-const dry = (repo) =>
+const dry = (repo: string) =>
   spawnSync('bash', [dispatch, '--dry-run', '--offline', 'fan'], { encoding: 'utf8', cwd: repo });
 
 before(() => {
@@ -122,7 +122,7 @@ test('state-branch read: the ref bundle names the state ref for a path it holds,
   git(repo, 'add', '-A');
   git(repo, 'commit', '-qm', 'a brief only main holds');
   git(repo, 'push', '-q', 'origin', 'main');
-  const ask = (...args) => execFileSync('node', [recordRef, ...args], { encoding: 'utf8', cwd: repo }).trim();
+  const ask = (...args: string[]) => execFileSync('node', [recordRef, ...args], { encoding: 'utf8', cwd: repo }).trim();
   assert.equal(ask('plot/state', 'main', 'plans/2026-01-01-fan.md'), 'refs/remotes/origin/plot/state');
   assert.equal(ask('plot/state', 'main', '.plot/briefs/two.md'), 'origin/main');
   assert.equal(ask('', 'main', 'plans/2026-01-01-fan.md'), 'origin/main');

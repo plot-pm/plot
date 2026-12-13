@@ -38,7 +38,7 @@ function makeGitRepo() {
  *
  * Detached, with its own stdio, so it outlives any hiccup in the parent.
  */
-function holdLockFor(repo, ms) {
+function holdLockFor(repo: string, ms: number) {
   const lock = path.join(repo, '.git/index.lock');
   fs.writeFileSync(lock, '', 'utf8');
   const child = spawn(
@@ -51,7 +51,7 @@ function holdLockFor(repo, ms) {
 }
 
 describe('the test helper retries a held index.lock', () => {
-  let repo;
+  let repo: string;
   before(() => {
     repo = makeGitRepo();
   });
@@ -88,7 +88,7 @@ describe('the test helper retries a held index.lock', () => {
     const budget = { retries: 3, delayMs: 1 };
 
     let nth = 0;
-    const runsOf = (stderrLine) => {
+    const runsOf = (stderrLine: string) => {
       const tally = path.join(repo, `tally-${nth++}`);
       // A git alias runs arbitrary shell AS a git subcommand: it appends one
       // line per invocation and then fails with the stderr we choose. The
@@ -129,7 +129,7 @@ describe('the teardown helper outlasts a process still writing into the tree', (
   // What is asserted is the retry CONTRACT — transient codes are absorbed,
   // everything else surfaces at once — which is the whole of what rmTree adds
   // over `fs.rmSync`.
-  const withFailingRm = (times, code, body) => {
+  const withFailingRm = (times: number, code: string, body: { (): void; (): void; (): void; (): any; }) => {
     const real = fs.rmSync;
     let calls = 0;
     fs.rmSync = (...args) => {
@@ -200,7 +200,7 @@ describe('the teardown helper outlasts a process still writing into the tree', (
  * transient failure, which is only true if it goes through the helper.
  */
 describe('the stub fixture tears down through the retry', () => {
-  const withFailingRm = (times, code, body) => {
+  const withFailingRm = (times: number, code: string, body: { (): void; (): void; (): any; }) => {
     const real = fs.rmSync;
     let calls = 0;
     fs.rmSync = (...args) => {

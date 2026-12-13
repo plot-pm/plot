@@ -19,7 +19,7 @@ import { removeTree as fleetRemoveTree } from '../../packages/fleet/test/rm-tree
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const COPIES = { board: boardRemoveTree, fleet: fleetRemoveTree };
 
-const alive = (pid) => {
+const alive = (pid: number) => {
   try {
     process.kill(pid, 0);
     return true;
@@ -28,7 +28,7 @@ const alive = (pid) => {
   }
 };
 
-const sleepMs = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const sleepMs = (ms: number|undefined) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 /**
  * A process leading its own group, whose command line carries what a wrapper's
@@ -50,7 +50,7 @@ const makeDesk = () => {
   return { box, pidFile: path.join(desk, '.plot-worker.wrapper.pid') };
 };
 
-const endGroup = (pid) => {
+const endGroup = (pid: number) => {
   try { process.kill(-pid, 'SIGKILL'); } catch { /* gone */ }
 };
 
@@ -93,7 +93,7 @@ for (const [name, removeTree] of Object.entries(COPIES)) {
 }
 
 test('the board and fleet copies of rm-tree.ts hold the same endDesks', () => {
-  const endDesksOf = (pkg) => {
+  const endDesksOf = (pkg: string) => {
     const text = fs.readFileSync(path.join(ROOT, 'packages', pkg, 'test', 'rm-tree.ts'), 'utf8');
     // From the first import to the end of the file: everything but the header comment.
     return text.slice(text.indexOf('\nimport '));

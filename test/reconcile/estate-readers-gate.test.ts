@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, type PathLike } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -15,7 +15,7 @@ const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-estate-readers.sh');
 
 /** A directory holding `test/reconcile/<name>` files and, when given, a CLAUDE.md. */
-const rootWith = (files, claude = null) => {
+const rootWith = (files: { [s: string]: unknown; }|ArrayLike<unknown>, claude = null) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-estate-gate-'));
   mkdirSync(path.join(dir, 'test', 'reconcile'), { recursive: true });
   for (const [name, text] of Object.entries(files)) writeFileSync(path.join(dir, 'test', 'reconcile', name), text);
@@ -23,7 +23,7 @@ const rootWith = (files, claude = null) => {
   return dir;
 };
 
-const run = (dir) => {
+const run = (dir: PathLike) => {
   try {
     return spawnSync('bash', [gate, dir], { encoding: 'utf8', env: { ...process.env, PLOT_REPO_ROOT: '' } });
   } finally {
@@ -33,7 +33,7 @@ const run = (dir) => {
 
 // The fixtures build each directory from its parts, so this file holds no path
 // the gate reads as the repository's own directory.
-const seg = (...parts) => parts.map((part) => `'${part}'`).join(', ');
+const seg = (...parts: string[]) => parts.map((part) => `'${part}'`).join(', ');
 const PLANS = seg('docs', 'plans');
 const SPRINTS = seg('docs', 'sprints');
 const UP = seg('..', '..');

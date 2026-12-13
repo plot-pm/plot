@@ -18,11 +18,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const dispatch = path.join(scripts, 'plot-dispatch.sh');
 
-let repo;
+let repo: fs.PathLike;
 const controls = () => path.join(repo, '.plot', 'state', 'fleet-controls.json');
 const log = () => path.join(repo, '.plot', 'state', 'fleet-controls.jsonl');
 
-const raise = (cap, scriptDir = scripts) => {
+const raise = (cap: number, scriptDir = scripts) => {
   const env = { ...process.env };
   delete env.PLOT_REPO_ROOT;
   delete env.PLOT_SCRIPTS_DIR;
@@ -37,7 +37,7 @@ const raise = (cap, scriptDir = scripts) => {
   );
 };
 
-const seed = (settings) => {
+const seed = (settings: { autoDispatch: boolean; parallelAgents: number; machineOverride: boolean; autoReview: boolean; autoVerify: boolean; autoDesign: boolean; autoAdmit: boolean; }) => {
   fs.mkdirSync(path.dirname(controls()), { recursive: true });
   fs.writeFileSync(controls(), JSON.stringify(settings));
 };

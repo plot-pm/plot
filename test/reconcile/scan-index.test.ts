@@ -29,15 +29,15 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-reconcile-scan.sh');
 
-const ctx = [];
-const tmp = (tag) => {
+const ctx: string[] = [];
+const tmp = (tag: string) => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), `plot-${tag}-`));
   ctx.push(d);
   return d;
 };
 after(() => { for (const d of ctx) fs.rmSync(d, { recursive: true, force: true }); });
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /**
  * A `gh` that answers the scan's list calls and records every invocation.
@@ -71,10 +71,10 @@ exit 0
   };
 };
 
-const mergedCalls = (stub) => stub.calls().filter((l) => l.includes('--state merged'));
+const mergedCalls = (stub: { dir?: string; calls: any; }) => stub.calls().filter((l: string|string[]) => l.includes('--state merged'));
 
 /** A merged row, with only the fields the store holds. */
-const row = (number, head, state = 'MERGED') => ({
+const row = (number: number, head: string, state = 'MERGED') => ({
   number, head, state, draft: false,
   checks: 'green', review: 'approved', url: `https://example.test/pr/${number}`,
 });
@@ -87,7 +87,7 @@ const row = (number, head, state = 'MERGED') => ({
 // reports the right answer. The call counts below are the only assertion that
 // catches it; they did, on the bump to 3, 4, and again to 5. Written `v = 3` rather than `v: 3`,
 // so a grep for the entity's literal form does not find it.
-const storeWith = (rows, { complete = true, v = 10, raw = null } = {}) => {
+const storeWith = (rows: { number: any; head: any; state: string; draft: boolean; checks: string; review: string; url: string; }[], { complete = true, v = 10, raw = null } = {}) => {
   const dir = tmp('scanidx-store');
   fs.writeFileSync(path.join(dir, 'github.json'), raw !== null ? raw : JSON.stringify({
     v, connector: 'github', watermark: '2026-09-26T12:00:00Z', complete,
@@ -100,7 +100,7 @@ const storeWith = (rows, { complete = true, v = 10, raw = null } = {}) => {
 //   * `idea/solo` — named by an Approved plan, ref deleted at merge (PR #40);
 //   * `feature/landed` — on origin, named by no plan (PR #50).
 // The main checkout is the only worktree, and `main` is never asked about.
-let repo;
+let repo: string;
 before(() => {
   const t = tmp('scanidx');
   const origin = path.join(t, 'origin.git');
@@ -113,7 +113,7 @@ before(() => {
   git(repo, 'remote', 'set-url', 'origin', 'https://github.com/plot-pm/fixture.git');
   git(repo, 'remote', 'add', 'store', origin);
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -151,7 +151,7 @@ before(() => {
 // here compare two reports byte for byte, and section 25 counts what the temp
 // directory holds, which other processes on the machine change between runs.
 let scanTmpdir;
-const runScan = (stub, { storeHome, cwd = repo, extraEnv = {} } = {}) => {
+const runScan = (stub: { dir: any; calls?: () => string[]; }, { storeHome, cwd = repo, extraEnv = {} } = {}) => {
   scanTmpdir ??= tmp('scanidx-tmpdir');
   const env = {
     ...process.env,
@@ -165,7 +165,7 @@ const runScan = (stub, { storeHome, cwd = repo, extraEnv = {} } = {}) => {
   return execFileSync('bash', [scan, '--no-fetch'], { encoding: 'utf8', cwd, env });
 };
 
-const lineMatching = (out, re) => out.split('\n').filter((l) => re.test(l));
+const lineMatching = (out: string, re: RegExp) => out.split('\n').filter((l: any) => re.test(l));
 
 // THE CASE THE SLICE EXISTS FOR. Both asked branches have a MERGED row, so the
 // scan must not ask the host for the merged list at all — and must still find

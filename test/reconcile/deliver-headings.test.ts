@@ -33,7 +33,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.resolve(here, '../../skills/plot/scripts/plot-deliver.sh');
 
-const branchesFrom = (planBody) => {
+const branchesFrom = (planBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   // A whole repo, because the script reads config and resolves a slug. Cheap:
   // no remote, no host, and `--dry-run` stops before any write.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-deliver-headings-'));
@@ -79,7 +79,7 @@ const branchesFrom = (planBody) => {
 // passed, because it re-ran a `sed` range and grepped for `(Branch: …)`
 // regardless of the heading above it. So its `## Branches` case never exercised
 // the `## Branches` shape at all. Driving the script exposed that immediately.
-const body = (heading) => heading === 'Branches'
+const body = (heading: string) => heading === 'Branches'
   ? `# A plan
 
 ## Status

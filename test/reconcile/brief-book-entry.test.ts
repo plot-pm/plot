@@ -21,7 +21,7 @@
 // `PLOT_UNATTENDED=1` set (not deleted) and with no `PLOT_MAIN_CHECKOUT_WRITER`.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, type ExecFileSyncOptionsWithStringEncoding } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -31,17 +31,17 @@ import { assertCleared, assertKept, deadPid, plantLeftover, runBoth, withOwnPins
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const briefBook = path.join(scripts, 'board', 'plot-brief-book.mjs');
-const runBriefBook = (args, opts) => execFileSync('node', [briefBook, ...args], opts);
+const runBriefBook = (args: string[], opts: ExecFileSyncOptionsWithStringEncoding) => execFileSync('node', [briefBook, ...args], opts);
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const temps = [];
+const temps: string[] = [];
 after(() => {
   for (const t of temps) fs.rmSync(t, { recursive: true, force: true, maxRetries: 3 });
 });
 
 const PLAN_NAME = '2099-01-01-smoke-test.md';
-const PLAN_BODY = (branch) =>
+const PLAN_BODY = (branch: any) =>
   `# Smoke Test\n\n## Status\n\n- **State:** Approved\n- **Started:**\n\n## Slices\n\n### Fix\n\n- \`${branch}\` — do the thing\n`;
 
 /**
@@ -49,7 +49,7 @@ const PLAN_BODY = (branch) =>
  * checkout this test protects), and a desk worktree on the branch the plan
  * names (where the agent's command actually runs — never `main`).
  */
-const makeEstate = (label, branch) => {
+const makeEstate = (label: string, branch: string) => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `plot-briefbook-${label}-`)));
   temps.push(tmp);
   const origin = path.join(tmp, 'origin.git');
@@ -73,7 +73,7 @@ const makeEstate = (label, branch) => {
 };
 
 /** Pushes one more commit to `origin/main`, leaving `main` behind — the "stale checkout" fixture shape. */
-const advanceOriginPast = (tmp, origin, planPath) => {
+const advanceOriginPast = (tmp: string, origin: string, planPath: string) => {
   const other = path.join(tmp, 'other-writer');
   git(tmp, 'clone', '-q', origin, other);
   git(other, 'config', 'user.email', 't@t');
@@ -222,14 +222,14 @@ test('plot-brief-book.mjs: refuses when no plan names the given branch, and stil
 // booking branch, and every later booking for the slug used to refuse.
 
 /** The estate plus a `sprint/leftover` branch on origin that also holds the plan. */
-const makeNamedEstate = (label, branch) => {
+const makeNamedEstate = (label: any, branch: string) => {
   const estate = makeEstate(label, branch);
   git(estate.main, 'push', '-q', 'origin', 'main:refs/heads/sprint/leftover');
   git(estate.main, 'fetch', '-q', 'origin');
   return estate;
 };
 
-const bookWithLeftover = (label, { named = false, pid = deadPid(), lock = false, env = {} } = {}) => {
+const bookWithLeftover = (label: string, { named = false, pid = deadPid(), lock = false, env = {} } = {}) => {
   const slug = `leftover-${label}`;
   const branch = `bug/${slug}`;
   const estate = named ? makeNamedEstate(label, branch) : makeEstate(label, branch);

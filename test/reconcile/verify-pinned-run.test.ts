@@ -31,14 +31,14 @@ const SLUG = 'the-plan';
 const PLAN = 'docs/plans/2026-10-01-the-plan.md';
 const SCRIPTS_REL = 'skills/plot/scripts';
 
-const g = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
+const g = (dir: string, ...args: string[]) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
 
-const write = (dir, rel, text) => {
+const write = (dir: string, rel: string, text: unknown) => {
   fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
   fs.writeFileSync(path.join(dir, rel), text);
 };
 
-const commit = (dir, message) => {
+const commit = (dir: string, message: string) => {
   g(dir, 'add', '-A');
   g(dir, 'commit', '-q', '--allow-empty', '-m', message);
   return g(dir, 'rev-parse', 'HEAD');
@@ -71,7 +71,7 @@ exec "$(dirname "$0")/plot-push-main.real.sh" "$@"
 `;
 const STUB_PNPM = '#!/usr/bin/env bash\nexit "${STUB_PNPM_EXIT:-0}"\n';
 
-const planText = (delivered) => `# The plan
+const planText = (delivered: string) => `# The plan
 
 ## Status
 
@@ -157,7 +157,7 @@ const sandbox = ({ delivered = true, toolsCommitted = true, pushRejects = false,
   }
   const driftSha = commit(dir, 'a later edit');
 
-  const real = (name) => fs.readFileSync(path.join(scripts, 'board', name), 'utf8');
+  const real = (name: string) => fs.readFileSync(path.join(scripts, 'board', name), 'utf8');
   for (const name of installed ? [] : ['plot-local-checks.mjs', 'plot-verify.mjs']) {
     if (name === 'plot-local-checks.mjs' && !toolsCommitted) continue;
     write(dir, `${SCRIPTS_REL}/board/${name}`, real(name));
@@ -201,7 +201,7 @@ const sandbox = ({ delivered = true, toolsCommitted = true, pushRejects = false,
 };
 
 /** Runs the sandbox's own `plot-verify.mjs`, or the one under `root`. */
-const verify = (box, args, env = {}, root = box.dir) => {
+const verify = (box: { dir: any; remote?: string; bin: any; mergeSha: any; deliverySha?: string; driftSha?: string; plugin?: string; cleanup?: () => void; }, args: string[], env = {}, root = box.dir) => {
   const run = spawnSync('node', [path.join(root, SCRIPTS_REL, 'board', 'plot-verify.mjs'), ...args], {
     cwd: box.dir,
     encoding: 'utf8',
@@ -217,10 +217,10 @@ const verify = (box, args, env = {}, root = box.dir) => {
   return { code: run.status, out: run.stdout, err: run.stderr };
 };
 
-const runDir = (box) => path.join(box.dir, '.plot/state/verify', SLUG);
+const runDir = (box: { dir: any; remote?: string; bin?: string; mergeSha?: string; deliverySha?: string; driftSha?: string; plugin?: string; cleanup?: () => void; }) => path.join(box.dir, '.plot/state/verify', SLUG);
 
 /** Runs the tools tree's `plot-verify.mjs` with `pin/` as its working directory. */
-const verifyFromTools = (box, args, env = {}) => {
+const verifyFromTools = (box: { dir?: string; remote?: string; bin: any; mergeSha: any; deliverySha?: string; driftSha?: string; plugin?: string; cleanup?: () => void; }, args: string[], env = {}) => {
   const run = spawnSync('node', [path.join(runDir(box), 'tools', SCRIPTS_REL, 'board', 'plot-verify.mjs'), ...args], {
     cwd: path.join(runDir(box), 'pin'),
     encoding: 'utf8',
@@ -236,10 +236,10 @@ const verifyFromTools = (box, args, env = {}) => {
   return { code: run.status, out: run.stdout, err: run.stderr };
 };
 
-const verifyTrees = (box) =>
+const verifyTrees = (box: { dir: any; remote?: string; bin?: string; mergeSha?: string; deliverySha?: string; driftSha?: string; plugin?: string; cleanup?: () => void; }) =>
   g(box.dir, 'worktree', 'list').split('\n').filter((l) => /state\/verify|plot\/verify-/.test(l)).length;
 
-const jurors = (box, files) => {
+const jurors = (box: { dir: any; remote?: string; bin?: string; mergeSha?: string; deliverySha?: string; driftSha?: string; plugin?: string; cleanup?: () => void; }, files: { [s: string]: unknown; }|ArrayLike<unknown>) => {
   for (const [lens, text] of Object.entries(files)) {
     write(box.dir, `.plot/panels/${SLUG}/verify-${lens}.md`, text);
   }
@@ -247,12 +247,12 @@ const jurors = (box, files) => {
 
 const SUPPORTED = 'Claim-1: supported\nClaim-2: supported\nClaim-3: supported\n';
 
-const onMain = (box, rel) => {
+const onMain = (box: { dir: any; remote?: string; bin?: string; mergeSha?: string; deliverySha?: string; driftSha?: string; plugin?: string; cleanup?: () => void; }, rel: string) => {
   g(box.dir, 'fetch', '-q', 'origin');
   return g(box.dir, 'show', `origin/main:${rel}`);
 };
 
-const count = (text, re) => (text.match(re) ?? []).length;
+const count = (text: string, re: RegExp) => (text.match(re) ?? []).length;
 
 test('the tools tree reads --files at the delivery commit and the pin\'s own bundle reads nothing', () => {
   const box = sandbox();
@@ -417,13 +417,13 @@ test('record leaves no tree, no booking branch and no worktree', () => {
 });
 
 /** The environment that makes the stubbed push script reject `rejects` calls, with no wait between attempts. */
-const pushEnv = (box, rejects) => ({
+const pushEnv = (box: { dir?: string; remote?: string; bin: any; mergeSha?: string; deliverySha?: string; driftSha?: string; plugin?: string; cleanup?: () => void; }, rejects: number) => ({
   PLOT_STUB_PUSH_REJECTS: String(rejects),
   PLOT_STUB_PUSH_COUNT: path.join(box.bin, 'push-count'),
   PLOT_PUSH_RETRY_WAIT_MS: '0',
 });
 
-const pushCalls = (box) => Number(fs.readFileSync(path.join(box.bin, 'push-count'), 'utf8'));
+const pushCalls = (box: { dir?: string; remote?: string; bin: any; mergeSha?: string; deliverySha?: string; driftSha?: string; plugin?: string; cleanup?: () => void; }) => Number(fs.readFileSync(path.join(box.bin, 'push-count'), 'utf8'));
 
 test('a push rejected once is retried and lands the record with no micro-PR', () => {
   const box = sandbox({ pushRejects: true });

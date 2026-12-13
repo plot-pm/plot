@@ -26,7 +26,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-fleet-scan.sh');
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
@@ -34,7 +34,7 @@ function git(cwd, ...args) {
 // the scan has real per-plan work to do. The spawn count is meant to be
 // CONSTANT in `n`; the tests below run two sizes and compare, because an
 // absolute number would encode today's estate rather than the property.
-function makeRepo(prefix, n, { planBody } = {}) {
+function makeRepo(prefix: string, n: number, { planBody } = {}) {
   const t = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   const bare = path.join(t, 'origin.git');
   const r = path.join(t, 'repo');
@@ -122,7 +122,7 @@ function countingShim() {
 // that name the command. This sees EVERY invocation, including ones inside
 // command substitutions and pipelines, which a PATH shim for a builtin-adjacent
 // interpreter cannot reliably intercept.
-function traceCounts(cwd, scanPath, args = []) {
+function traceCounts(cwd: string, scanPath: string, args = []) {
   const trace = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-batch-trace-'));
   const file = path.join(trace, 'x.log');
   const fd = fs.openSync(file, 'w');
@@ -136,7 +136,7 @@ function traceCounts(cwd, scanPath, args = []) {
     fs.closeSync(fd);
   }
   const text = fs.readFileSync(file, 'utf8');
-  const count = (re) => text.split('\n').filter((l) => re.test(l)).length;
+  const count = (re: RegExp) => text.split('\n').filter((l) => re.test(l)).length;
   fs.rmSync(trace, { recursive: true, force: true });
   return {
     meta: count(/plot-plan-meta\.sh/),

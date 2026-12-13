@@ -24,7 +24,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const deliver = path.resolve(here, '../../skills/plot/scripts/plot-deliver.sh');
 const scan = path.resolve(here, '../../skills/plot/scripts/plot-reconcile-scan.sh');
 
-const made = [];
+const made: string[] = [];
 after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -40,7 +40,7 @@ after(() => {
  * @param planBody the whole plan file.
  * @returns the delivery's output and exit code, and the scan's output and exit code.
  */
-const deliverThenScan = (planBody) => {
+const deliverThenScan = (planBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-deliver-scan-'));
   const remote = `${dir}-remote.git`;
   made.push(dir, remote);
@@ -89,7 +89,7 @@ const deliverThenScan = (planBody) => {
   return { deliverOut, deliverCode, scanOut, scanCode };
 };
 
-const twoFormatPlan = (phaseKeys) => [
+const twoFormatPlan = (phaseKeys: string[]) => [
   '---',
   ...phaseKeys,
   '---',

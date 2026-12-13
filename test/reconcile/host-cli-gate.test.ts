@@ -19,7 +19,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-host-cli-callers.sh');
 
-const run = (root) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
+const run = (root: string) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
 
 /**
  * A throwaway tree holding one shell file at a chosen path.
@@ -28,7 +28,7 @@ const run = (root) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
  * file where production shell lives — a file in a directory the gate ignores
  * would prove nothing about the gate.
  */
-function treeWith(body, rel = 'skills/plot/scripts/demo.sh') {
+function treeWith(body: string|NodeJS.ArrayBufferView<ArrayBufferLike>, rel = 'skills/plot/scripts/demo.sh') {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-hostcli-'));
   const full = path.join(dir, rel);
   mkdirSync(path.dirname(full), { recursive: true });

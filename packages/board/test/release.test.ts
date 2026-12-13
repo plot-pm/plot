@@ -35,7 +35,7 @@ async function settle(ms = 400) {
  * FAILS naming `label` and the last value read when `timeout` passes — never a
  * silent `null` the assertions after it would misread.
  */
-const until = async (read, label, timeout = 20_000) => {
+const until = async (read: { (): string|null; (): true|null; (): true|null; (): true|null; (): true|null; (): any; }, label: string, timeout = 20_000) => {
   const deadline = Date.now() + timeout;
   let last;
   for (;;) {
@@ -51,7 +51,7 @@ const until = async (read, label, timeout = 20_000) => {
  * and answers that body. Fails naming the slug and the last state read where
  * the job never settles.
  */
-const settled = async (port, slug, timeout = 20_000) => {
+const settled = async (port: any, slug: string, timeout = 20_000) => {
   const deadline = Date.now() + timeout;
   for (;;) {
     const r = await request(port, { path: `/api/release/${slug}` });
@@ -64,7 +64,7 @@ const settled = async (port, slug, timeout = 20_000) => {
   }
 };
 
-function release(port, body) {
+function release(port: any, body: { slug: string|number|undefined; version: string|number|undefined; }) {
   return request(port, {
     method: 'POST',
     path: '/api/release',
@@ -106,7 +106,7 @@ function makeBlockingDeliverStub() {
 }
 
 describe('POST /api/release: answers 202 and starts plot-deliver.sh --release', () => {
-  let tmp, server;
+  let tmp: string, server: unknown;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: DELIVERED_NO_PR }] });
@@ -179,7 +179,7 @@ describe('POST /api/release: answers 202 and starts plot-deliver.sh --release', 
 });
 
 describe('POST /api/release: validates its body before starting anything', () => {
-  let tmp, server;
+  let tmp: string, server: unknown;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: DELIVERED_NO_PR }] });
@@ -218,7 +218,7 @@ describe('POST /api/release: validates its body before starting anything', () =>
 });
 
 describe('POST /api/release: a refused request runs nothing', () => {
-  let tmp, server;
+  let tmp: string, server: unknown;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: DELIVERED_NO_PR }] });
@@ -244,7 +244,7 @@ describe('POST /api/release: a refused request runs nothing', () => {
 });
 
 describe('POST /api/release: the binding is the authorisation', () => {
-  let tmp, server;
+  let tmp: string, server: unknown;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: DELIVERED_NO_PR }] });
@@ -264,7 +264,7 @@ describe('POST /api/release: the binding is the authorisation', () => {
 });
 
 describe('POST /api/release: a second call for a running slug is refused, per slug', () => {
-  let tmp, server, stub;
+  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; release: any; block: any; };
 
   before(async () => {
     tmp = makeRepo({
@@ -344,7 +344,7 @@ describe('POST /api/release: a second call for a running slug is refused, per sl
 });
 
 /** Whether a process with this pid exists. */
-const alive = (pid) => {
+const alive = (pid: number) => {
   try {
     process.kill(pid, 0);
     return true;
@@ -354,7 +354,7 @@ const alive = (pid) => {
 };
 
 describe('POST /api/release: a release outlives a board stop, and holds its slug until it ends', () => {
-  let tmp, first, second, stub;
+  let tmp: string, first: unknown, second: unknown, stub: { dir: any; release: any; cleanup: any; block: any; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: DELIVERED_NO_PR }] });

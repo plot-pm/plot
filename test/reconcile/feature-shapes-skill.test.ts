@@ -4,7 +4,7 @@
 // substring test and fails this one.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, type PathOrFileDescriptor } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -14,22 +14,22 @@ const repoRoot = path.join(here, '..', '..');
 const skillDir = path.join(repoRoot, 'skills', 'feature-shapes');
 const skillMd = path.join(skillDir, 'SKILL.md');
 
-const read = (p) => readFileSync(p, 'utf8');
+const read = (p: PathOrFileDescriptor) => readFileSync(p, 'utf8');
 
-const headings = (text) =>
+const headings = (text: string) =>
   text
     .split('\n')
-    .filter((line) => /^#{2,6} /.test(line))
-    .map((line) => line.replace(/^#+ /, '').trim());
+    .filter((line: string) => /^#{2,6} /.test(line))
+    .map((line: string) => line.replace(/^#+ /, '').trim());
 
 // The text of a section, from its heading to the next heading of the same or a higher level.
-const section = (text, title) => {
+const section = (text: string, title: string) => {
   const lines = text.split('\n');
-  const start = lines.findIndex((l) => /^#{2,6} /.test(l) && l.replace(/^#+ /, '').trim() === title);
+  const start = lines.findIndex((l: string) => /^#{2,6} /.test(l) && l.replace(/^#+ /, '').trim() === title);
   if (start < 0) return '';
   const level = lines[start].match(/^#+/)[0].length;
   const rest = lines.slice(start + 1);
-  const end = rest.findIndex((l) => {
+  const end = rest.findIndex((l: string) => {
     const m = l.match(/^(#+) /);
     return m && m[1].length <= level;
   });
@@ -71,7 +71,7 @@ test('each of the six anti-patterns has a heading of its own', () => {
   const titles = headings(read(skillMd));
   for (const name of ANTI_PATTERNS) {
     assert.ok(
-      titles.some((t) => t === name || t.startsWith(`${name} `) || t.startsWith(`${name}:`)),
+      titles.some((t: string) => t === name || t.startsWith(`${name} `) || t.startsWith(`${name}:`)),
       `no heading names ${name}; headings: ${titles.join(' | ')}`,
     );
   }
@@ -92,14 +92,14 @@ test('the worked example holds the five slice defects and the corrected slicing'
   const corpus = skillCorpus();
   const defects = section(corpus, 'Defects in the Five Slices');
   assert.ok(defects, 'no "Defects in the Five Slices" section');
-  const numbered = defects.split('\n').filter((l) => /^\d+\. /.test(l));
+  const numbered = defects.split('\n').filter((l: string) => /^\d+\. /.test(l));
   assert.equal(numbered.length, 5, `expected five numbered slice defects, found ${numbered.length}`);
   for (const name of ['Feature Overlap', 'Scattered Slices', 'Incomplete Slice', 'Obfuscated Slices']) {
     assert.ok(defects.includes(name), `slice defects do not name ${name}`);
   }
   const corrected = section(corpus, 'Corrected Slicing');
   assert.ok(corrected, 'no "Corrected Slicing" section');
-  const slices = corrected.split('\n').filter((l) => /^\d+\. /.test(l));
+  const slices = corrected.split('\n').filter((l: string) => /^\d+\. /.test(l));
   assert.equal(slices.length, 3, `expected three corrected slices, found ${slices.length}`);
 });
 

@@ -48,7 +48,7 @@ const LIMITED = '.plot-worker.limited';
 // while the spawned processes are not starving each other.
 const serial = { concurrency: false };
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 const SESSION = '5c7c41bd-ae8f-45ec-a220-2a23b5f1a16b';
 
@@ -118,7 +118,7 @@ const limitLineAtRuntime = (limit = 'session limit', ahead = RESET_AHEAD) => `
  * the checkout. Nothing is handed over: every test here ends on the slice it
  * holds, and a loop that hands nothing over waits on its own bound.
  */
-function copiedScripts(root) {
+function copiedScripts(root: string) {
   const dir = path.join(root, 'scripts');
   fs.cpSync(scripts, dir, { recursive: true });
   return dir;
@@ -172,7 +172,7 @@ function sandbox() {
 }
 
 /** Claim the branch the way the dispatcher does, and cut the desk. */
-function claim(sb, branch) {
+function claim(sb: { root: any; origin?: string; work: any; }, branch: string) {
   const wtRoot = path.join(sb.root, 'worktrees');
   fs.mkdirSync(wtRoot, { recursive: true });
   const wt = path.join(wtRoot, `plot-wt-${branch.replace(/\//g, '-')}`);
@@ -182,7 +182,7 @@ function claim(sb, branch) {
   return { wt, wtRoot };
 }
 
-function manifestFile(sb, wt, branch) {
+function manifestFile(sb: { root?: string; origin?: string; work: any; }, wt: string, branch: string) {
   const dir = path.join(sb.work, '.plot', 'agents');
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${SESSION}.json`);
@@ -195,12 +195,12 @@ function manifestFile(sb, wt, branch) {
 }
 
 /** Write the desk's prompt file. */
-function writePrompt(wt, body) {
+function writePrompt(wt: string, body: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
   fs.mkdirSync(path.join(wt, '.plot'), { recursive: true });
   fs.writeFileSync(path.join(wt, '.plot', 'worker-prompt.sh'), body);
 }
 
-function runLoop(dir, wt, manifest, env = {}, timeout = 120000) {
+function runLoop(dir: string, wt: string, manifest: string, env = {}, timeout = 120000) {
   try {
     const stdout = execFileSync('bash', [path.join(dir, 'plot-worker-loop.sh')], {
       cwd: wt, encoding: 'utf8', timeout,
@@ -227,7 +227,7 @@ function runLoop(dir, wt, manifest, env = {}, timeout = 120000) {
  * which is what lets the loop finish the slice and leave, so the test does not
  * depend on the wait budget to end.
  */
-const limitThenWork = (work, log) => `set -e
+const limitThenWork = (work: string, log: string) => `set -e
 n=$(cat "${log}/runs" 2>/dev/null || echo 0)
 n=$((n + 1)); printf '%s' "$n" > "${log}/runs"
 if [ "$n" = "1" ]; then

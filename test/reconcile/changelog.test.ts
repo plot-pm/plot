@@ -23,11 +23,11 @@ const repoRoot = path.join(here, '..', '..');
 // maxBuffer above Node's 1 MB default: parsing every plan in the repo at once
 // (the whole-estate test below) now emits just over that default and fails
 // with ENOBUFS as the estate grows, independent of anything this suite checks.
-const parseFile = (...files) =>
+const parseFile = (...files: string[]) =>
   execFileSync('bash', [parser, ...files], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
     .trim().split('\n').map((l) => JSON.parse(l));
 
-function withPlan(body, fn) {
+function withPlan(body: string|NodeJS.ArrayBufferView<ArrayBufferLike>, fn: { (f: any): void; (f: any): void; (f: any): void; (f: any): void; (f: any): void; (f: any): void; (f: any): void; (f: any): void; (f: any): void; (f: any): void; (arg0: string,arg1: string): void; }) {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-changelog-'));
   try {
     const f = path.join(dir, '2026-01-01-plan.md');
@@ -57,7 +57,7 @@ test('changelog: a plan with a changelog reports its entries, in document order'
 ## Motivation
 
 Prose here is not a changelog entry.
-`, (f) => {
+`, (f: any) => {
     const [meta] = parseFile(f);
     assert.deepEqual(meta.changelog, [
       'Zebra arrives first because the file says so.',
@@ -76,7 +76,7 @@ test('changelog: a plan without one reports an empty value rather than failing',
 
 - **Phase:** Draft
 - **Type:** bug
-`, (f) => {
+`, (f: any) => {
     const [meta] = parseFile(f);
     assert.deepEqual(meta.changelog, [], 'absent is [], not an error');
     assert.equal(meta.phase, 'draft', 'and the rest of the plan still parses');
@@ -101,7 +101,7 @@ test('changelog: backticks, a markdown link and a double quote survive the round
 ## Changelog
 
 - ${entry}
-`, (f) => {
+`, (f: any) => {
     const [meta] = parseFile(f);
     assert.deepEqual(meta.changelog, [entry]);
     // Spelled out, so a partial escape cannot pass by accident.
@@ -124,7 +124,7 @@ test('changelog: a backslash survives the round trip too', () => {
 ## Changelog
 
 - Matches \`C:\\path\\to\` and the regex \`\\d+\` without breaking the JSON.
-`, (f) => {
+`, (f: any) => {
     const [meta] = parseFile(f);
     assert.deepEqual(meta.changelog, ['Matches `C:\\path\\to` and the regex `\\d+` without breaking the JSON.']);
   });
@@ -147,7 +147,7 @@ test('changelog: a wrapped entry is ONE entry, its continuation lines joined', (
   a second line, and then onto
   a third.
 - The second entry stands alone.
-`, (f) => {
+`, (f: any) => {
     const [meta] = parseFile(f);
     assert.deepEqual(meta.changelog, [
       'The first entry runs long and wraps onto a second line, and then onto a third.',
@@ -171,7 +171,7 @@ test('changelog: an indented sub-bullet folds into the entry above it', () => {
 - The board gains a column.
   - Which is narrower on mobile.
 - An unrelated second entry.
-`, (f) => {
+`, (f: any) => {
     const [meta] = parseFile(f);
     assert.deepEqual(meta.changelog, [
       'The board gains a column. Which is narrower on mobile.',
@@ -196,7 +196,7 @@ test('changelog: flush-left prose in the section is not an entry', () => {
 
 Board impact: **yes, throughout.** This paragraph is a remark to a reviewer
 and continues over several lines.
-`, (f) => {
+`, (f: any) => {
     const [meta] = parseFile(f);
     assert.deepEqual(meta.changelog, ['The board gains a column.']);
   });
@@ -219,7 +219,7 @@ test('changelog: a comment-only line is not content, at any indentation', () => 
 - A real entry.
   <!-- an indented one-liner, sitting where a continuation would -->
 - Another real entry.
-`, (f) => {
+`, (f: any) => {
     const [meta] = parseFile(f);
     assert.deepEqual(meta.changelog, ['A real entry.', 'Another real entry.']);
   });
@@ -245,7 +245,7 @@ test('changelog: an unfilled template section reports nothing', () => {
 <!-- Board impact: does this touch the plan format? "none" is a valid answer. -->
 
 ## Motivation
-`, (f) => {
+`, (f: any) => {
     const [meta] = parseFile(f);
     assert.deepEqual(meta.changelog, [], 'a placeholder describes no change');
   });
@@ -295,7 +295,7 @@ The format looks like this:
 ## Changelog
 
 - An illustration, not a promise.
-`, (f) => {
+`, (f: any) => {
     const [meta] = parseFile(f);
     assert.deepEqual(meta.changelog, ['The real entry.']);
   });
@@ -340,7 +340,7 @@ test('changelog: the largest real changelog in the repo reports all 10 entries',
   assert.equal(meta.changelog.length, 10);
   assert.ok(meta.changelog[0].startsWith('New `/plot-fleet` command'),
     'entries keep their backticks and their order');
-  assert.ok(meta.changelog.every((e) => !e.includes('Board impact')),
+  assert.ok(meta.changelog.every((e: string|string[]) => !e.includes('Board impact')),
     'the trailing comment block contributes no entry');
   // The rest of the record is untouched by the new field.
   assert.notEqual(meta.phase, 'NONE');

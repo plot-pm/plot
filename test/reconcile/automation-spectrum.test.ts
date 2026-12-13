@@ -12,17 +12,17 @@
 // It reads the repository and writes nothing, so it creates no temp entry.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, type PathLike } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
-const read = (rel) => readFileSync(path.join(repoRoot, rel), 'utf8');
+const read = (rel: string) => readFileSync(path.join(repoRoot, rel), 'utf8');
 const PAGE = 'docs/automation-spectrum.md';
 const page = read(PAGE);
 
-const walk = (dir, out = []) => {
+const walk = (dir: PathLike, out = []) => {
   for (const name of readdirSync(dir)) {
     if (name === 'node_modules' || name === 'dist') continue;
     const p = path.join(dir, name);
@@ -34,7 +34,7 @@ const walk = (dir, out = []) => {
 
 // The generated bundles under skills/plot/scripts/board/ repeat the sources, so
 // they are left out: a key found only in a bundle is not a key of the code.
-const sourceFiles = (rel, pattern) =>
+const sourceFiles = (rel: string, pattern: RegExp) =>
   walk(path.join(repoRoot, rel))
     .filter((p) => pattern.test(p) && !/\.test\.tsx?$/.test(p))
     .filter((p) => !p.includes(`${path.sep}scripts${path.sep}board${path.sep}`));
@@ -51,7 +51,7 @@ const shellSources = sourceFiles('skills/plot/scripts', /\.sh$/).map((file) => (
 
 const h2 = [...page.matchAll(/^## (.+)$/gm)].map((m) => m[1].trim());
 
-const section = (title) => {
+const section = (title: string|any[]) => {
   const start = page.indexOf(`\n## ${title}\n`);
   assert.notEqual(start, -1, `${PAGE} has no section "## ${title}"`);
   const rest = page.slice(start + title.length + 5);
@@ -59,24 +59,24 @@ const section = (title) => {
   return end === -1 ? rest : rest.slice(0, end);
 };
 
-const splitRow = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+const splitRow = (line: string) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c: string) => c.trim());
 
 const tableLines = section('The fleet').split('\n').filter((l) => l.startsWith('|'));
 const header = splitRow(tableLines[0]);
 const stationRows = tableLines.slice(2).map(splitRow);
-const column = (name) => {
+const column = (name: string) => {
   const i = header.indexOf(name);
   assert.notEqual(i, -1, `the station table has no column "${name}"`);
   return i;
 };
-const row = (n) => {
+const row = (n: string|number) => {
   const r = stationRows.find((cells) => cells[0] === String(n));
   assert.ok(r, `the station table has no row ${n}`);
   return r;
 };
-const cell = (n, name) => row(n)[column(name)];
+const cell = (n: number, name: string) => row(n)[column(name)];
 
-const leverText = (name) => {
+const leverText = (name: string) => {
   const m = section('The fleet').match(new RegExp(`^- \\*\\*${name}\\.\\*\\*.*$`, 'm'));
   assert.ok(m, `the lever "${name}" is missing`);
   return m[0];
@@ -158,15 +158,15 @@ test('the page names no renamed file and cites no changelog line', () => {
 // not keys.
 const KEY_SHAPE = /^(?:[A-Z][A-Za-z]*(?:-[a-z]+)?(?: [a-z]+)*|CI|--[a-z][a-z-]+)$/;
 
-const keysInCells = (names) =>
+const keysInCells = (names: any[]) =>
   [...new Set(
     stationRows
-      .flatMap((r) => names.map((name) => r[column(name)]))
+      .flatMap((r) => names.map((name: any) => r[column(name)]))
       .flatMap((text) => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1].replace(/:.*$/, '').trim()))
       .filter((token) => KEY_SHAPE.test(token)),
   )];
 
-const occursInCode = (key) =>
+const occursInCode = (key: string) =>
   tsSources.some(({ text }) => text.includes(key)) || shellSources.some(({ text }) => text.includes(key));
 
 test('every key in the Switch and spend-cap columns occurs in the code', () => {
@@ -193,7 +193,7 @@ const resolveConstants = () => {
       arrays.set(m[1], [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]));
     }
   }
-  for (const [name, members] of maps) maps.set(name, members.map((c) => strings.get(c)).filter(Boolean));
+  for (const [name, members] of maps) maps.set(name, members.map((c: any) => strings.get(c)).filter(Boolean));
   return { strings, arrays, maps };
 };
 
@@ -302,8 +302,8 @@ test('every entry of EXCLUDED_KEYS is a key the code reads, with a reason for a 
 // Defaults against their source constants
 // ---------------------------------------------------------------------------
 
-const source = (rel) => read(rel);
-const sourceValue = (rel, pattern) => {
+const source = (rel: any) => read(rel);
+const sourceValue = (rel: string, pattern: RegExp) => {
   const m = source(rel).match(pattern);
   assert.ok(m, `${rel} no longer matches ${pattern}`);
   return m[1];
@@ -313,7 +313,7 @@ const SETTINGS = 'packages/fleet/src/shared/fleet-settings-store.ts';
 const LOOP = 'packages/fleet/src/server/entry/worker-loop.ts';
 const MERGE = 'packages/fleet/src/shared/auto-merge.ts';
 const FLEETD = 'packages/fleet/src/server/entry/registryd-main.ts';
-const offOf = (value) => (value === 'false' || value === '' ? 'off' : value);
+const offOf = (value: string) => (value === 'false' || value === '' ? 'off' : value);
 
 // Each default: the source value, the value the page documents, and the cell
 // that documents it.

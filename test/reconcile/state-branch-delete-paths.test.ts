@@ -20,15 +20,15 @@ const releaseRefs = path.join(scripts, 'plot-release-refs.sh');
 const reconcileScan = path.join(scripts, 'plot-reconcile-scan.sh');
 const dispatch = path.join(scripts, 'plot-dispatch.sh');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const made = [];
+const made: string[] = [];
 after(() => { for (const t of made) fs.rmSync(t, { recursive: true, force: true }); });
 
 const STATE = 'plot/state';
 
 /** A repo with an origin, a plan naming the state branch, and the state branch on both sides. */
-const makeRepo = (planBody) => {
+const makeRepo = (planBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-state-delete-'));
   made.push(tmp);
   const origin = path.join(tmp, 'origin.git');
@@ -57,7 +57,7 @@ const makeRepo = (planBody) => {
 };
 
 /** A `gh` that reports a merged PR for every head and an empty open list. */
-const stubGh = (tmp) => {
+const stubGh = (tmp: string) => {
   const bin = path.join(tmp, 'bin');
   fs.mkdirSync(bin, { recursive: true });
   const gh = path.join(bin, 'gh');
@@ -76,17 +76,17 @@ process.stdout.write(JSON.stringify(state === 'open' ? [] : [row]));
   return bin;
 };
 
-const envWith = (bin) => {
+const envWith = (bin: string) => {
   const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
   delete env.PLOT_REPO_ROOT;
   delete env.PLOT_UNATTENDED;
   return env;
 };
 
-const localHas = (repo, branch) => {
+const localHas = (repo: string, branch: string) => {
   try { git(repo, 'show-ref', '-q', '--verify', `refs/heads/${branch}`); return true; } catch { return false; }
 };
-const remoteHas = (repo, branch) => git(repo, 'ls-remote', '--heads', 'origin', branch).trim() !== '';
+const remoteHas = (repo: string, branch: string) => git(repo, 'ls-remote', '--heads', 'origin', branch).trim() !== '';
 
 const PLAN_NAMING_STATE = `# A plan
 

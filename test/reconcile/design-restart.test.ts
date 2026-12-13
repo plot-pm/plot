@@ -21,8 +21,8 @@ const SLUG = 'alpha';
 const PLAN_REL = `docs/plans/2026-10-12-${SLUG}.md`;
 const BRANCH = `idea/${SLUG}-spec`;
 
-const made = [];
-const track = (dir) => {
+const made: any[] = [];
+const track = (dir: string) => {
   made.push(dir);
   return dir;
 };
@@ -30,7 +30,7 @@ after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 // `recordCommit('Design')` matches the bulleted-bold `## Status` shape a real
 // plan writes — never a bare `Design:` line — and resolves to the sha of the
@@ -46,7 +46,7 @@ ${designLine}
 `;
 
 /** A sandbox clone of a bare origin with the plan on main and `origin/HEAD` set; `planCommit` is the sha `recordCommit('Design')` must resolve to. */
-const makeRepo = (planBody) => {
+const makeRepo = (planBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   const tmp = track(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-design-restart-')));
   const origin = path.join(tmp, 'origin.git');
   const repo = path.join(tmp, 'repo');
@@ -67,7 +67,7 @@ const makeRepo = (planBody) => {
 };
 
 /** Pushes `idea/<slug>-spec` to origin, with commits beyond the claim marker when `written`. */
-const pushSpecBranch = (repo, { written = false } = {}) => {
+const pushSpecBranch = (repo: string, { written = false } = {}) => {
   git(repo, 'checkout', '-qb', BRANCH);
   // An EMPTY commit — `isClaimMarker` requires the same tree as its parent, so
   // a claim marker carries no diff. A commit that touches a file is "work" by
@@ -122,7 +122,7 @@ fi
   return stubDir;
 };
 
-const childEnv = (stubDir) => {
+const childEnv = (stubDir: any) => {
   const env = {
     ...process.env,
     PATH: `${stubDir}:${process.env.PATH}`,
@@ -135,22 +135,22 @@ const childEnv = (stubDir) => {
   return env;
 };
 
-const design = (repo, stubDir, args) =>
+const design = (repo: string, stubDir: any, args: string[]) =>
   spawnSync(process.execPath, [BUNDLE, ...args], { cwd: repo, encoding: 'utf8', env: childEnv(stubDir) });
 
-const marksIn = (repo, slug) => {
+const marksIn = (repo: string, slug: string) => {
   const dir = path.join(repo, '.plot', 'state', 'design', 'restart');
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir).filter((name) => name.startsWith(`${slug}.`));
 };
 
-const readMark = (repo, slug) => {
+const readMark = (repo: string, slug: string) => {
   const files = marksIn(repo, slug);
   assert.equal(files.length, 1, `exactly one mark file for ${slug}`);
   return JSON.parse(fs.readFileSync(path.join(repo, '.plot', 'state', 'design', 'restart', files[0]), 'utf8'));
 };
 
-const inFlightPath = (repo) => path.join(repo, '.plot', 'state', 'auto-design-in-flight.json');
+const inFlightPath = (repo: string) => path.join(repo, '.plot', 'state', 'auto-design-in-flight.json');
 
 test('design restart: an absent spec branch writes a start mark and never touches the in-flight store', () => {
   const { repo, planCommit } = makeRepo(PLAN());

@@ -19,7 +19,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-entry-exit.sh');
 
-const run = (root) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
+const run = (root: string) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
 
 /**
  * A throwaway tree holding one entry file at a chosen path.
@@ -27,7 +27,7 @@ const run = (root) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
  * The gate walks `packages/*\/src/server/entry/*.ts`, so the fixture puts its
  * file there — a file outside that tree would prove nothing about the gate.
  */
-function treeWith(body, rel = 'packages/board/src/server/entry/demo.ts') {
+function treeWith(body: string|NodeJS.ArrayBufferView<ArrayBufferLike>, rel = 'packages/board/src/server/entry/demo.ts') {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-entryexit-'));
   const full = path.join(dir, rel);
   mkdirSync(path.dirname(full), { recursive: true });

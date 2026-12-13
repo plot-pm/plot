@@ -9,8 +9,8 @@ import path from 'node:path';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -22,9 +22,9 @@ after(() => {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const lint = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-story-lint.sh');
 
-function estate(stories, plans = {}) {
+function estate(stories: { [s: string]: unknown; }|ArrayLike<unknown>, plans = {}) {
   const dir = scratch('plot-lint-');
-  const sh = (c) => execSync(c, { cwd: dir, stdio: 'pipe' });
+  const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
   sh('git init -q -b main && git config user.email t@t && git config user.name t && git config commit.gpgsign false');
   writeFileSync(path.join(dir, 'README.md'), '## Active Stories — test coverage notes\n\n- [good](docs/stories/good/STORY-good.md)\n');
   for (const [p, content] of Object.entries(stories)) {
@@ -42,12 +42,12 @@ function estate(stories, plans = {}) {
 }
 
 // A plan whose `Story:` names `slug`, in Markdown-link form unless `plain`.
-const plan = (slug, state, { plain = false } = {}) => {
+const plan = (slug: string, state: string, { plain = false } = {}) => {
   const story = plain ? slug : `[${slug}](docs/stories/${slug}/STORY-${slug}.md)`;
   return `# x\n\n## Status\n\n- **Story:** ${story}\n- **State:** ${state}\n`;
 };
 
-function run(dir) {
+function run(dir: string) {
   try {
     return { code: 0, out: execFileSync('bash', [lint], { cwd: dir, encoding: 'utf8' }) };
   } catch (e) {
@@ -55,7 +55,7 @@ function run(dir) {
   }
 }
 
-const fm = (status, extra = '') => `---\ntitle: x\nstatus: ${status}\n${extra}---\n\n# x\n`;
+const fm = (status: string, extra = '') => `---\ntitle: x\nstatus: ${status}\n${extra}---\n\n# x\n`;
 
 test('story-lint: clean estate exits 0', () => {
   const dir = estate({ 'docs/stories/good/STORY-good.md': fm('active') });

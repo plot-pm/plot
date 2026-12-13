@@ -25,7 +25,7 @@ const PLAN = `# The agent panel
 `;
 
 /** A scripts dir whose `plot-fleet-scan.sh` prints the pulse we hand it. */
-function stubScan(pulse) {
+function stubScan(pulse: { main?: string; read_ref?: string; local_head?: string; head?: string; fetch_failed?: boolean; fetch_error?: string; plan_source?: string; plans: any; summary?: { plans: number; waves: number; branches: any; claimed: any; eligible: number; blocked: number; deferred: number; merge_detect: string; }; }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-board-panelstub-'));
   for (const name of fs.readdirSync(SCRIPTS_DIR)) {
     if (name === 'plot-fleet-scan.sh') continue;
@@ -38,7 +38,7 @@ function stubScan(pulse) {
   // is the distinction the streaming scan exists to draw.
   const json = path.join(dir, 'pulse.json');
   const lines = [
-    ...pulse.plans.map((plan) => JSON.stringify({ kind: 'plan', plan })),
+    ...pulse.plans.map((plan: any) => JSON.stringify({ kind: 'plan', plan })),
     JSON.stringify({ kind: 'reading', reading: pulse }),
   ];
   fs.writeFileSync(json, `${lines.join('\n')}\n`);
@@ -47,11 +47,11 @@ function stubScan(pulse) {
     `#!/usr/bin/env bash\ncat ${JSON.stringify(json)}\n`,
     { mode: 0o755 },
   );
-  return { dir, own: (repo) => ownTheScan(dir, repo, pulse), cleanup: () => rmTree(dir) };
+  return { dir, own: (repo: any) => ownTheScan(dir, repo, pulse), cleanup: () => rmTree(dir) };
 }
 
 /** The pulse shape `plot-fleet-scan.sh --json` really emits. */
-function pulse(branches) {
+function pulse(branches: string|any[]) {
   return {
     main: 'main',
     read_ref: 'abc123',
@@ -80,7 +80,7 @@ function pulse(branches) {
   };
 }
 
-function branch(name, worktree, over = {}) {
+function branch(name: string, worktree: string, over = {}) {
   return {
     branch: name,
     state: 'wip',
@@ -108,7 +108,7 @@ function branch(name, worktree, over = {}) {
  * derivation the server performs — restated here rather than imported, so a
  * change to it fails this test instead of being silently mirrored.
  */
-function fakeHome(worktree, lines) {
+function fakeHome(worktree: string, lines: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-home-'));
   const slug = worktree.replace(/[/.]/g, '-');
   const dir = path.join(home, '.claude', 'projects', slug);
@@ -133,7 +133,7 @@ function assistantLine(over = {}) {
   })}\n`;
 }
 
-async function getPanel(port, branchName) {
+async function getPanel(port: any, branchName: string|number|boolean) {
   const res = await request(port, {
     method: 'GET',
     path: `/api/agent-panel?branch=${encodeURIComponent(branchName)}`,
@@ -142,7 +142,7 @@ async function getPanel(port, branchName) {
 }
 
 /** Wait for the first scan to land — a cold cache answers a different question. */
-async function settle(port) {
+async function settle(port: any) {
   let last = '';
   for (let i = 0; i < 50; i++) {
     const res = await request(port, { method: 'GET', path: '/api/fleet' });
@@ -155,7 +155,7 @@ async function settle(port) {
 }
 
 describe('GET /api/agent-panel: the run, assembled on demand', () => {
-  let tmp, server, stub, wt, home;
+  let tmp: string, server: unknown, stub: { own: any; dir: any; cleanup: any; }, wt: string, home: string;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-17-working-shows-the-agent.md', content: PLAN }] });
@@ -223,7 +223,7 @@ describe('GET /api/agent-panel: the run, assembled on demand', () => {
 // cost the panel those three fields and nothing else — no error, no placeholder,
 // and above all no stale value.
 describe('an unreadable transcript omits its fields silently', () => {
-  let tmp, server, stub, wt, home;
+  let tmp: string, server: unknown, stub: { own: any; dir: any; cleanup: any; }, wt: string, home: string;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-17-working-shows-the-agent.md', content: PLAN }] });
@@ -270,7 +270,7 @@ describe('an unreadable transcript omits its fields silently', () => {
 // A worker that has exited has NO uptime. A stored launch timestamp would still
 // be here and would still be counting; this asserts the number is a reading.
 describe('a worker that has exited shows no fabricated uptime', () => {
-  let tmp, server, stub, wt, home;
+  let tmp: string, server: unknown, stub: { own: any; dir: any; cleanup: any; }, wt: string, home: string;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-17-working-shows-the-agent.md', content: PLAN }] });
@@ -314,7 +314,7 @@ describe('a worker that has exited shows no fabricated uptime', () => {
 // carrying every agent's state is a different product — and that argument is
 // kept only by the pulse staying exactly as it was.
 describe('the pulse carries no panel', () => {
-  let tmp, server, stub, wt, home;
+  let tmp: string, server: unknown, stub: { own: any; dir: any; cleanup: any; }, wt: string, home: string;
   const SECRET_MODEL = 'SENTINEL-MODEL-THAT-MUST-NOT-TRAVEL';
 
   before(async () => {

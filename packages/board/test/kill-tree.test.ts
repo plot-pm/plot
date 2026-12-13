@@ -19,10 +19,10 @@ import { startServer, fetchBoard, makeRepo, rmTree } from './helpers.ts';
 /** How long the `gh` stub holds a call, and so how long a missed writer runs on. */
 const GH_HOLD_MS = 2_000;
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number|undefined) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Resolves once `check()` holds, or rejects after `ms`. */
-const until = async (check, ms, what) => {
+const until = async (check: { (): boolean; (): any; }, ms: number, what: string) => {
   const stop = Date.now() + ms;
   while (Date.now() < stop) {
     if (check()) return;
@@ -43,11 +43,11 @@ const slowGh = () => {
 };
 
 /** The entries `plot-tmp.sh` creates for a host script, still in `dir`. */
-const hostEntries = (dir) =>
+const hostEntries = (dir: fs.PathLike) =>
   fs.readdirSync(dir).filter((name) => name.startsWith('plot-reg.') || name.startsWith('plot-host-'));
 
 describe("a test server's kill() ends its host scripts cleanly", () => {
-  const made = [];
+  const made: string[] = [];
   after(() => {
     for (const dir of made) rmTree(dir);
   });

@@ -14,18 +14,18 @@ import { startServer, makeRepo, request, fetchRaw, rmTree } from './helpers.ts';
 
 const CONTROLS_PATH = ['.plot', 'state', 'fleet-controls.json'];
 
-function controlsFile(repo) {
+function controlsFile(repo: string) {
   return path.join(repo, ...CONTROLS_PATH);
 }
 
 /** Read the fleet controls off /api/fleet, the field the client renders from. */
-async function fleetControls(port) {
+async function fleetControls(port: any) {
   const res = await fetchRaw(port, '/api/fleet');
   return JSON.parse(res.body).fleetControls;
 }
 
 /** POST a partial change with the headers a same-origin browser sends. */
-function postControls(port, patch) {
+function postControls(port: any, patch: { [x: string]: string|boolean; autoDispatch?: boolean; parallelAgents?: string|number; autoReview?: boolean; }) {
   return request(port, {
     method: 'POST',
     path: '/api/fleet-controls',
@@ -35,7 +35,7 @@ function postControls(port, patch) {
 }
 
 describe('fleet controls: defaults come from Plot Config, off and 3', () => {
-  let tmp, server;
+  let tmp: string, server: unknown;
 
   before(async () => {
     // A repo with no `Auto-dispatch`/`Parallel agents` keys: the defaults are
@@ -68,7 +68,7 @@ describe('fleet controls: defaults come from Plot Config, off and 3', () => {
 });
 
 describe('fleet controls: Plot Config seeds a different starting point', () => {
-  let tmp, server;
+  let tmp: string, server: unknown;
 
   before(async () => {
     tmp = makeRepo({ plans: [] });
@@ -94,7 +94,7 @@ describe('fleet controls: Plot Config seeds a different starting point', () => {
 });
 
 describe('fleet controls: an unparseable Auto-admit value reads off', () => {
-  let tmp, server;
+  let tmp: string, server: unknown;
 
   before(async () => {
     tmp = makeRepo({ plans: [] });
@@ -116,7 +116,7 @@ describe('fleet controls: an unparseable Auto-admit value reads off', () => {
 });
 
 describe('POST /api/fleet-controls: a partial write returns the resulting state', () => {
-  let tmp, server;
+  let tmp: string, server: unknown;
 
   before(async () => {
     tmp = makeRepo({ plans: [] });
@@ -181,7 +181,7 @@ describe('POST /api/fleet-controls: a partial write returns the resulting state'
 });
 
 describe('POST /api/fleet-controls: the cap refuses to go below 1', () => {
-  let tmp, server;
+  let tmp: string, server: unknown;
 
   before(async () => {
     tmp = makeRepo({ plans: [] });
@@ -204,7 +204,7 @@ describe('POST /api/fleet-controls: the cap refuses to go below 1', () => {
 });
 
 describe('POST /api/fleet-controls: shared, not per-viewer', () => {
-  let tmp, first, second;
+  let tmp: string, first: unknown, second: unknown;
 
   before(async () => {
     tmp = makeRepo({ plans: [] });
@@ -228,7 +228,7 @@ describe('POST /api/fleet-controls: shared, not per-viewer', () => {
 });
 
 describe('POST /api/fleet-controls: refuses a cross-origin write', () => {
-  let tmp, server;
+  let tmp: string, server: unknown;
 
   before(async () => {
     tmp = makeRepo({ plans: [] });
@@ -262,7 +262,7 @@ describe('POST /api/fleet-controls: refuses a cross-origin write', () => {
 });
 
 describe('POST /api/fleet-controls: the four automatic-step switches', () => {
-  let tmp, server;
+  let tmp: string, server: unknown;
 
   before(async () => {
     tmp = makeRepo({ plans: [] });

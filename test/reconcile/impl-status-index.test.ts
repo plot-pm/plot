@@ -35,16 +35,16 @@ const root = path.join(here, '..', '..');
 const implStatus = path.join(root, 'skills', 'plot', 'scripts', 'plot-impl-status.sh');
 const bundle = path.join(root, 'skills', 'plot', 'scripts', 'board', 'plot-pr-index-lookup.mjs');
 
-const ctx = [];
+const ctx: string[] = [];
 after(() => { for (const t of ctx) fs.rmSync(t, { recursive: true, force: true }); });
 
-const tmp = (tag) => {
+const tmp = (tag: string) => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), `plot-${tag}-`));
   ctx.push(d);
   return d;
 };
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /**
  * A `gh` that answers the helper's calls AND records every invocation.
@@ -110,7 +110,7 @@ printf '%s' '{}'
 function stubBb({ olderMerges = {} } = {}) {
   const dir = tmp('bbstub');
   const log = path.join(dir, 'calls.log');
-  const envelope = (rows) => JSON.stringify({ values: rows });
+  const envelope = (rows: { id: number; state: string; source: { branch: { name: string; }; }; }[]|{ id: any; state: string; source: { branch: { name: any; }; }; destination: { branch: { name: string; }; }; links: { html: { href: string; }; }; }[]) => JSON.stringify({ values: rows });
   const blindPage = envelope(
     Array.from({ length: 50 }, (_, i) => ({
       id: 1 + i,
@@ -130,7 +130,7 @@ function stubBb({ olderMerges = {} } = {}) {
   // sub-command) and throws `TypeError` on an absent `links`, which
   // `plot-host.sh` does not catch — the row this stub serves must carry a
   // real Bitbucket PR's full shape, not only the fields a listing needs.
-  const prRow = (branch, number) => ({
+  const prRow = (branch: string, number: unknown) => ({
     id: number,
     state: 'MERGED',
     source: { branch: { name: branch } },
@@ -201,7 +201,7 @@ esac
  * entity uses does not find it. The `{ v: 1 }` cases below are deliberate and
  * stay: 1 is never the current version.
  */
-function storeWith(rows, { complete = true, v = 10, raw = null } = {}) {
+function storeWith(rows: { number: any; head: any; state: string; draft: boolean; checks: string; review: string; url: string; }[], { complete = true, v = 10, raw = null } = {}) {
   const dir = tmp('prindex');
   const body = raw !== null ? raw : JSON.stringify({
     v,
@@ -216,13 +216,13 @@ function storeWith(rows, { complete = true, v = 10, raw = null } = {}) {
 }
 
 /** A merged row, with only the fields the store actually holds. */
-const mergedRow = (number, head) => ({
+const mergedRow = (number: number, head: string) => ({
   number, head, state: 'MERGED', draft: false,
   checks: 'green', review: 'approved', url: `https://example.test/pr/${number}`,
 });
 
 /** A repo with a bare origin holding one plan, whose section is given verbatim. */
-function repoWithPlan(sectionBody) {
+function repoWithPlan(sectionBody: string) {
   const t = tmp('implidx');
   const origin = path.join(t, 'origin.git');
   const repo = path.join(t, 'repo');
@@ -246,7 +246,7 @@ function repoWithPlan(sectionBody) {
   return repo;
 }
 
-function statusOf(repo, { stub, storeHome, cwd = repo, host = 'github' } = {}) {
+function statusOf(repo: string, { stub, storeHome, cwd = repo, host = 'github' } = {}) {
   const env = {
     ...process.env,
     PATH: `${stub.dir}:${process.env.PATH}`,
@@ -258,7 +258,7 @@ function statusOf(repo, { stub, storeHome, cwd = repo, host = 'github' } = {}) {
   return JSON.parse(execFileSync('bash', [implStatus, 'a-plan'], { encoding: 'utf8', cwd, env }));
 }
 
-const byBranch = (j) => Object.fromEntries((j.prs || []).map((p) => [p.branch, p]));
+const byBranch = (j: { prs: any; }) => Object.fromEntries((j.prs || []).map((p: { branch: any; }) => [p.branch, p]));
 
 // THE CASE THE SLICE EXISTS FOR, and the only test here that could catch a
 // reader that reads nothing. Two annotated branches, both MERGED in the store:

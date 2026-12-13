@@ -59,7 +59,7 @@ const processTable = () => {
 };
 
 /** Every process in `table` descending from `root`. */
-const descendantsOf = (root, table) => {
+const descendantsOf = (root: number|undefined, table: { pid: number; ppid: number; pgid: number; stat: string; }[]) => {
   const children = new Map();
   for (const { pid, ppid } of table) {
     if (!children.has(ppid)) children.set(ppid, []);
@@ -85,11 +85,11 @@ const descendantsOf = (root, table) => {
  * Only a group that a tree member leads is named. The test runner's group is
  * led by an ancestor of the server, so it is never named.
  */
-const ledGroups = (tree, table) =>
-  tree.filter((pid) => table.some((row) => row.pid === pid && row.pgid === pid));
+const ledGroups = (tree: any[], table: any[]) =>
+  tree.filter((pid: any) => table.some((row: { pid: any; pgid: any; }) => row.pid === pid && row.pgid === pid));
 
 /** Send `signal` to `pid`, or to a group as `-pgid`; one already gone is the wanted state. */
-const signalPid = (pid, signal) => {
+const signalPid = (pid: number|undefined, signal: string|number|undefined) => {
   try { process.kill(pid, signal); } catch { /* already gone */ }
 };
 
@@ -101,7 +101,7 @@ const signalPid = (pid, signal) => {
  * await it. A zombie counts as gone: the server is this process's child and
  * stays one until the event loop reaps it.
  */
-const untilGoneSync = (pids, groups, ms = 5_000) => {
+const untilGoneSync = (pids: any[], groups: number[], ms = 5_000) => {
   const stop = Date.now() + ms;
   const running = () =>
     processTable().some(
@@ -129,7 +129,7 @@ const STRAGGLER_ROUNDS = 5;
  * environment after its command, on macOS and on Linux procps alike, for the
  * processes this user owns. A zombie is left out, and so is `except`.
  */
-const carryingServerId = (id, except) => {
+const carryingServerId = (id: any, except: number) => {
   const mark = `${SERVER_ID_VAR}=${id}`;
   let listing = '';
   try {
@@ -175,7 +175,7 @@ const carryingServerId = (id, except) => {
  * a `git maintenance run --detach` that starts its own session. It still
  * carries the variable, so the next listing names it.
  */
-const endStragglers = (id, serverPid) => {
+const endStragglers = (id: string, serverPid: number|undefined) => {
   for (let round = 0; round < STRAGGLER_ROUNDS; round++) {
     const strays = carryingServerId(id, serverPid);
     if (strays.length === 0) return;
@@ -213,7 +213,7 @@ const endStragglers = (id, serverPid) => {
  * `/api/fleet` with 200, from a run eighteen seconds apart that never finished.
  * Cleanup-by-convention is a rule; this is the gate behind it.
  */
-export function startServer(cwd, env = {}) {
+export function startServer(cwd: string, env = {}) {
   const serverId = `${process.pid}.${++serversStarted}`;
   return new Promise((resolve, reject) => {
     const proc = spawn('node', [ARTIFACT], {
@@ -229,7 +229,7 @@ export function startServer(cwd, env = {}) {
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    const stderr = [];
+    const stderr: any[] = [];
     let stdout = '';
     let done = false;
     const timer = setTimeout(() => {
@@ -344,7 +344,7 @@ export function startServer(cwd, env = {}) {
 }
 
 /** GET an arbitrary path; resolve { status, body, headers } without parsing. */
-export function fetchRaw(port, pathname) {
+export function fetchRaw(port: any, pathname: string) {
   return new Promise((resolve, reject) => {
     http
       .get(`http://localhost:${port}${pathname}`, (res) => {
@@ -361,7 +361,7 @@ export function fetchRaw(port, pathname) {
  * { status, body, headers } without parsing. The 405 guard and the same-origin
  * check are both things only a non-GET, header-bearing request can exercise.
  */
-export function request(port, { method = 'GET', path: pathname = '/', headers = {}, body, host = 'localhost' } = {}) {
+export function request(port: any, { method = 'GET', path: pathname = '/', headers = {}, body, host = 'localhost' } = {}) {
   return new Promise((resolve, reject) => {
     const payload = body === undefined ? null : Buffer.from(body);
     const req = http.request(
@@ -518,7 +518,7 @@ export function makeStubScripts() {
  * The stub exits 0 immediately and records its arguments — no brief is
  * actually created, but the dispatch proceeds.
  */
-export function writeImplementCommand(repo, { bin }) {
+export function writeImplementCommand(repo: string, { bin }: { bin: any; }) {
   const claude = path.join(repo, 'CLAUDE.md');
   const existing = fs.existsSync(claude) ? fs.readFileSync(claude, 'utf8') : '';
   if (/^##\s*Plot Config/im.test(existing)) {
@@ -555,7 +555,7 @@ export function writeImplementCommand(repo, { bin }) {
  * Re-callable: a repo can be given a different command mid-test, which is how
  * the slow-command case gets a stub that sleeps without a second repo.
  */
-export function writeApproveCommand(repo, { script } = {}) {
+export function writeApproveCommand(repo: string, { script } = {}) {
   const bin = path.join(repo, 'approve-stub.sh');
   const marker = path.join(repo, 'approve-ran.txt');
   fs.writeFileSync(
@@ -584,7 +584,7 @@ export function writeApproveCommand(repo, { script } = {}) {
 }
 
 /** GET /api/board and parse the JSON body. */
-export function fetchBoard(port) {
+export function fetchBoard(port: any) {
   return new Promise((resolve, reject) => {
     http
       .get(`http://localhost:${port}/api/board`, (res) => {
@@ -636,7 +636,7 @@ const boxOrigin = () => {
  * so a repo made directly in `os.tmpdir()` leaves them there. The path keeps
  * the box's basename and does not exist yet; `rmTree` on it removes the box.
  */
-export const boxedDir = (prefix) => {
+export const boxedDir = (prefix: string) => {
   const box = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   const dir = path.join(box, path.basename(box));
   repoBoxes.set(dir, box);
@@ -713,8 +713,8 @@ export function makeRepo(spec = {}) {
  */
 const HELD_BY_ANOTHER_GIT = /index\.lock/;
 
-export function git(cwd, { retries = 10, delayMs = 25 } = {}) {
-  return (...args) => {
+export function git(cwd: string, { retries = 10, delayMs = 25 } = {}) {
+  return (...args: readonly string[]) => {
     // Defaults give ~250 ms of patience: ten ticks of 25 ms. Long enough for a
     // scan holding the index to finish, short enough that a genuinely stuck
     // lock fails the test rather than stalling the suite.
@@ -751,7 +751,7 @@ export function git(cwd, { retries = 10, delayMs = 25 } = {}) {
 }
 
 /** Delete a fixture tree with `removeTree`; a `boxedDir` path goes with its box. */
-export const rmTree = (target, options) => removeTree(repoBoxes.get(target) ?? target, options);
+export const rmTree = (target: string, options: { retries?: number|undefined; delayMs?: number|undefined; }|undefined) => removeTree(repoBoxes.get(target) ?? target, options);
 
 /**
  * The attribute a Slice row carries, and the two folds that hide it.
@@ -793,7 +793,7 @@ export const SLICE_FOLDS = ['[data-slice-toggle]', '[data-slice-branch-toggle]']
  * IDEMPOTENT, and silent where nothing folds: a group with one item renders no
  * expander and its rows are visible already.
  */
-export async function expandAgentFolds(page) {
+export async function expandAgentFolds(page: { locator: (arg0: string) => any; }) {
   for (const selector of SLICE_FOLDS) {
     const toggles = page.locator(selector);
     for (let i = 0; i < (await toggles.count()); i += 1) {
@@ -818,7 +818,7 @@ export async function expandAgentFolds(page) {
  * DOM and would count as zero for a reason that has nothing to do with the
  * selector.
  */
-export async function countSliceRows(page) {
+export async function countSliceRows(page: { locator: (arg0: string) => { (): any; new(): any; count: { (): any; new(): any; }; }; }) {
   await expandAgentFolds(page);
   return page.locator(SLICE_ROW).count();
 }
@@ -833,10 +833,10 @@ export async function countSliceRows(page) {
  * @param {string} repo - the repository root the board serves.
  * @param {number} [everyMs] - the rewrite interval in milliseconds.
  */
-export function liveFleetdHeartbeat(repo, everyMs = 5_000) {
+export function liveFleetdHeartbeat(repo: string, everyMs = 5_000) {
   const file = path.join(repo, '.plot/state/fleetd.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  let timer;
+  let timer: string|number|NodeJS.Timeout|undefined;
   const write = () => {
     try {
       const beatAt = Date.now();
@@ -872,7 +872,7 @@ export function liveFleetdHeartbeat(repo, everyMs = 5_000) {
  * @param {string} repo - the repository the board serves.
  * @param {object} pulse - the reading the fleet last wrote.
  */
-export function ownTheScan(scriptsDir, repo, pulse) {
+export function ownTheScan(scriptsDir: string, repo: string, pulse: { main?: string; read_ref?: string; local_head?: string; head?: string; fetch_failed?: boolean; fetch_error?: string; plan_source?: string; plans: any; summary?: { plans: number; waves: number; branches: any; claimed: any; eligible: number; blocked: number; deferred: number; merge_detect: string; }; }) {
   const ctl = path.join(scriptsDir, 'plot-fleetctl.sh');
   fs.rmSync(ctl, { force: true });
   fs.writeFileSync(ctl, '#!/usr/bin/env bash\necho "summary: supervisor=up"\nexit 0\n', { mode: 0o755 });

@@ -14,7 +14,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync, readFileSync,
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const trackTemp = (dir) => {
+const trackTemp = (dir: string) => {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 };
@@ -27,7 +27,7 @@ const adapter = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-h
 const SHA_LOOKUPS_PER_PASS = 5;
 const API = 'https://api.bitbucket.org/2.0';
 
-const sq = (s) => s.replace(/'/g, `'\\''`);
+const sq = (s: string) => s.replace(/'/g, `'\\''`);
 
 // `statuses` maps a head sha to its statuses (an array), to `{ fail: true }`
 // for a read that fails on its first page, or to `{ failPage2: [...] }` for a
@@ -68,7 +68,7 @@ printf '%s' '${sq(JSON.stringify(prs[0] ?? null))}'
 
 // A `jen` whose auth check answers unreachable — `jen` exits 0 while printing
 // it — so `jenkins_build_map` reads a status other than `ok`.
-const makeUnreachableJen = (dir) => {
+const makeUnreachableJen = (dir: string) => {
   writeFileSync(path.join(dir, 'jen'), `#!/usr/bin/env bash
 if [[ "$*" == *"auth status"* ]]; then echo "Jenkins auth:  NOT reachable"; exit 0; fi
 exit 1
@@ -83,7 +83,7 @@ const makeRepo = (config = '') => {
   return repo;
 };
 
-const run = (args, { repo, stub }) => {
+const run = (args: string[], { repo, stub }: { repo: any; stub: { dir: any; statusCalls: () => string[]; }; }) => {
   const env = {
     ...process.env, PATH: `${stub.dir}:${process.env.PATH}`, PLOT_HOST: '',
     PLOT_BUDGET_HOME: path.join(stub.dir, 'budget-home'), PLOT_BUDGET_ACCOUNT: 'bitbucket-build-statuses-test',
@@ -102,11 +102,11 @@ const pr = ({ id, sha, state = 'OPEN', updated = `2026-12-01T10:${String(id % 60
   updated_on: updated, author: { nickname: 'x' },
 });
 
-const status = (key, state, created_on = '2026-12-01T10:00:00Z') => ({ key, state, created_on });
+const status = (key: string, state: string, created_on = '2026-12-01T10:00:00Z') => ({ key, state, created_on });
 
-const listRows = (out) => {
+const listRows = (out: { code: any; stdout: any; stderr: any; }) => {
   assert.equal(out.code, 0, out.stderr);
-  return new Map(out.stdout.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)).map((r) => [r.head, r]));
+  return new Map(out.stdout.trim().split('\n').filter(Boolean).map((l: string) => JSON.parse(l)).map((r: { head: any; }) => [r.head, r]));
 };
 
 test('bitbucket build statuses: each state folds into the row on pr-list', () => {
@@ -120,7 +120,7 @@ test('bitbucket build statuses: each state folds into the row on pr-list', () =>
     },
   });
   const rows = listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub }));
-  const pick = (r) => ({ checks: r.checks, checksSha: r.checksSha, failing_checks: r.failing_checks });
+  const pick = (r: unknown) => ({ checks: r.checks, checksSha: r.checksSha, failing_checks: r.failing_checks });
   assert.deepEqual(pick(rows.get('b1')), { checks: 'green', checksSha: 'aaa111', failing_checks: [] });
   assert.deepEqual(pick(rows.get('b2')), { checks: 'failing', checksSha: 'bbb222', failing_checks: ['ci/lint'] });
   assert.deepEqual(pick(rows.get('b3')), { checks: 'pending', checksSha: 'ccc333', failing_checks: [] });
@@ -277,7 +277,7 @@ test('bitbucket build statuses: pr-list reads plot/review in GitHub\'s words, bo
     },
   });
   const rows = listRows(run(['pr-list', '--rich'], { repo: makeRepo(), stub }));
-  const pick = (r) => ({ plotReview: r.plotReview, plotReviewSha: r.plotReviewSha, plotReviewAt: r.plotReviewAt });
+  const pick = (r: unknown) => ({ plotReview: r.plotReview, plotReviewSha: r.plotReviewSha, plotReviewAt: r.plotReviewAt });
   assert.deepEqual(pick(rows.get('b1')), { plotReview: 'absent', plotReviewSha: undefined, plotReviewAt: undefined });
   assert.deepEqual(pick(rows.get('b2')), { plotReview: 'success', plotReviewSha: 'bbb222', plotReviewAt: '2026-12-01T10:30:00Z' });
   assert.equal(rows.get('b3').plotReview, 'failure');

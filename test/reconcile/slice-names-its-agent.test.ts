@@ -27,10 +27,10 @@ const repoRoot = path.join(here, '..', '..');
 const scripts = path.join(repoRoot, 'skills', 'plot', 'scripts');
 const dispatch = path.join(scripts, 'plot-dispatch.sh');
 
-const ctx = [];
+const ctx: string[] = [];
 after(() => { for (const t of ctx) fs.rmSync(t, { recursive: true, force: true }); });
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
@@ -92,7 +92,7 @@ function makeRepo({ agent = null, branch = 'feature/slice', charters = [], diale
  * `charter-reaches-launch.test.ts`'s idiom, and the reason the guard sits below
  * both definitions in the file.
  */
-const declaredFor = (repo, branch) => {
+const declaredFor = (repo: string, branch: string) => {
   const script = `
     cd ${JSON.stringify(repo)}
     PLOT_DISPATCH_SOURCED=1
@@ -114,7 +114,7 @@ const declaredFor = (repo, branch) => {
  * slice added and BEFORE anything is launched, so the reading is the real one
  * and no process escapes.
  */
-const agentAfterStart = (repo, branch, env = {}) => {
+const agentAfterStart = (repo: string, branch: string, env = {}) => {
   const script = `
     cd ${JSON.stringify(repo)}
     PLOT_DISPATCH_SOURCED=1

@@ -90,7 +90,7 @@ const constants = () => {
  * define: bash reads an undefined name as empty, and `[[ 900 -gt "" ]]`
  * compares against 0, so the function answers on a path `bb` never takes.
  */
-const checkConstants = (prelude, functions) => {
+const checkConstants = (prelude: string, functions: string) => {
   const defined = new Set([...prelude.matchAll(/(?:^|[\s);])(BB_[A-Z_]+)=/gm)].map((match) => match[1]));
   const named = new Set(functions.match(/BB_[A-Z_]+/g) ?? []);
   const missing = [...named].filter((name) => !defined.has(name) && !UNLIFTED.includes(name)).sort();
@@ -103,7 +103,7 @@ checkConstants(CONSTANTS, LIFTED);
 const PRELUDE = `${CONSTANTS}\n${LIFTED}\n`;
 
 /** Runs `body` in bash with the lifted functions, the given environment and `BB_NOW`. */
-const shell = (body, env = {}, now = NOW) => {
+const shell = (body: string, env = {}, now = NOW) => {
   const run = spawnSync('bash', ['-c', `${PRELUDE}\n${body}`], {
     env: { PATH: process.env.PATH, LC_ALL: 'C', BB_API_URL: LOOPBACK, BB_NOW: String(now), ...env },
     encoding: 'utf8',
@@ -112,7 +112,7 @@ const shell = (body, env = {}, now = NOW) => {
   return { stdout: run.stdout, stderr: run.stderr, status: run.status };
 };
 
-const q = (value) => `'${String(value).replaceAll("'", "'\\''")}'`;
+const q = (value: string) => `'${String(value).replaceAll("'", "'\\''")}'`;
 
 const SECONDS = [NOW, 1_787_961_600, 1_787_961_599, 1_788_047_999, 0, 1_735_689_600];
 const WAITS = [0, 1, 428, 429, 430, 3600];
@@ -128,8 +128,8 @@ const TOKENS = ['ATCTT3xFfGN0Fixture=Token', 'atctt3xffgn0fixture=token', 'me.na
 const EMAILS = ['me.name@example.com', 'Me.Name@Example.COM', 'ÜMLAUT@example.com', 'Ärger.Öl@Straße.de', ''];
 const LIMITS = [null, '', '0', '00', '010', '800', '999999999', '1234567890', '0001234567890', 'abc', '-1', '8 0', '1e3'];
 
-const line = (second) => `${second}\n`;
-const lines = (...seconds) => seconds.map(line).join('');
+const line = (second: any) => `${second}\n`;
+const lines = (...seconds: number[]) => seconds.map(line).join('');
 const COUNTS = [
   { limit: 800, prev: '', cur: '' },
   { limit: 800, prev: lines(NOW - 3600, NOW - 3599), cur: lines(NOW - 10, NOW) },
@@ -190,7 +190,7 @@ const WRITES = [
 const KEY = 'aaaaaaaaaaaa';
 
 /** Runs `body` with a scratch state directory that holds `files`, and answers the run plus the directory's files after it. */
-const inState = (files, body, env = {}, now = NOW) => {
+const inState = (files: { [s: string]: unknown; }|ArrayLike<unknown>, body: string, env = {}, now = NOW) => {
   const dir = mkdtempSync(join(tmpdir(), 'plot-record-bb-'));
   try {
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
@@ -297,7 +297,7 @@ const recordOutputs = async () => {
   const server = await stubBitbucket();
   const port = server.address().port;
   const key = shell(`bb_account_key ${q(EMAIL)}`).stdout.replace(/\n$/, '');
-  const run = async (name, files, argv, env = {}) => {
+  const run = async (name: string, files: { [s: string]: unknown; }|ArrayLike<unknown>, argv: string[], env = {}) => {
     const dir = mkdtempSync(join(tmpdir(), 'plot-record-bb-out-'));
     try {
       for (const [file, text] of Object.entries(files)) {
@@ -325,7 +325,7 @@ const recordOutputs = async () => {
         child.stderr.on('data', (chunk) => (stderr += chunk));
         child.on('close', (status) => resolve({ status, stdout, stderr }));
       });
-      const named = (text) => text.replaceAll(dir, '<dir>').replaceAll(`127.0.0.1:${port}`, '127.0.0.1:PORT');
+      const named = (text: string) => text.replaceAll(dir, '<dir>').replaceAll(`127.0.0.1:${port}`, '127.0.0.1:PORT');
       return { name, argv, env, files, status: ran.status, stdout: named(ran.stdout), stderr: named(ran.stderr) };
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -357,7 +357,7 @@ const ACCESS_TOKEN = 'ATCTT3xFfGN0Fixture=Token';
 
 /** One `bb api` call with an access token and an email pair set: the scheme sent, and the state files left. */
 const recordAccessToken = async () => {
-  const schemes = [];
+  const schemes: never[]|undefined = [];
   const server = await stubBitbucket(schemes);
   const dir = mkdtempSync(join(tmpdir(), 'plot-record-bb-token-'));
   try {
@@ -407,7 +407,7 @@ const recordInterop = async () => {
   const dir = mkdtempSync(join(tmpdir(), 'plot-record-bb-interop-'));
   try {
     const key = bbAccountKey(EMAIL);
-    const at = (second) => bbLedgerFile({ env: { BB_STATE_DIR: dir }, now: () => second * 1000, log: () => undefined });
+    const at = (second: number) => bbLedgerFile({ env: { BB_STATE_DIR: dir }, now: () => second * 1000, log: () => undefined });
     for (const second of [NOW - 3000, NOW - 20, NOW - 10]) await at(second).guard(key, 800);
     await at(NOW - 5).pauseAfter429(key, '30');
     const written = Object.fromEntries(readdirSync(dir).sort().map((name) => [name.replace(key, '<key>'), readFileSync(join(dir, name), 'utf8')]));

@@ -8,17 +8,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, type PathLike } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const rmTree = (dir) => rmSync(dir, { recursive: true, force: true });
+const rmTree = (dir: PathLike) => rmSync(dir, { recursive: true, force: true });
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-repo-root.sh');
 
-const run = (root, allowFile) => spawnSync('bash', [gate, root, allowFile], { encoding: 'utf8' });
+const run = (root: string, allowFile: string) => spawnSync('bash', [gate, root, allowFile], { encoding: 'utf8' });
 
 /**
  * A git repository holding the given files, and an allow-list file kept outside
@@ -28,11 +28,11 @@ const run = (root, allowFile) => spawnSync('bash', [gate, root, allowFile], { en
  * @param allowed - the allow-list's text, or `null` for no allow-list file.
  * @returns the repository, the allow-list path and a cleanup function.
  */
-const fixture = (files, allowed) => {
+const fixture = (files: { rel: string; tracked: boolean; }[], allowed: string|NodeJS.ArrayBufferView<ArrayBufferLike>|null) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-repo-root-'));
   const holder = mkdtempSync(path.join(tmpdir(), 'plot-repo-root-list-'));
   const allowFile = path.join(holder, 'repo-root.allowed');
-  const git = (...args) => execFileSync('git', ['-C', dir, ...args], { stdio: 'ignore' });
+  const git = (...args: string[]) => execFileSync('git', ['-C', dir, ...args], { stdio: 'ignore' });
   git('init', '-q');
   git('config', 'user.email', 'test@example.com');
   git('config', 'user.name', 'Test');

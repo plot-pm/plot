@@ -14,8 +14,8 @@ import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -28,7 +28,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const gate = path.join(scripts, 'plot-phase-gate.sh');
 
-const planBody = (phase) => `# P\n\n## Status\n\n- **Phase:** ${phase}\n- **Type:** feature\n`;
+const planBody = (phase: any) => `# P\n\n## Status\n\n- **Phase:** ${phase}\n- **Type:** feature\n`;
 
 // A repo with a plan at `planPhase`, pushed to a real bare `origin` (the gate
 // reads the phase from the shared ref), then a `branch` checked out carrying
@@ -37,9 +37,9 @@ const repo = ({ branch, planPhase, ownFiles = {} }) => {
   const tmp = scratch('plot-replay-phase-gate-');
   const dir = path.join(tmp, 'repo');
   mkdirSync(dir, { recursive: true });
-  const sh = (c) => execSync(c, { cwd: dir, stdio: 'pipe' });
+  const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
   sh('git init -q -b main && git config user.email t@t && git config user.name t && git config commit.gpgsign false');
-  const write = (rel, body) => {
+  const write = (rel: string, body: unknown) => {
     const full = path.join(dir, rel);
     mkdirSync(path.dirname(full), { recursive: true });
     writeFileSync(full, body);
@@ -59,12 +59,12 @@ const repo = ({ branch, planPhase, ownFiles = {} }) => {
   return { dir, sh, tmp };
 };
 
-const run = (dir, command = 'git commit -m x') =>
+const run = (dir: string, command = 'git commit -m x') =>
   spawnSync('bash', [gate], { cwd: dir, input: JSON.stringify({ tool_input: { command } }), encoding: 'utf8' });
 
 // origin/main moves on by one commit holding `files`, through a private index
 // so the branch's own working tree and staged state are untouched.
-const advanceMain = (sh, dir, files) => {
+const advanceMain = (sh: (arg0: string) => { (): any; new(): any; toString: { (): string; new(): any; }; }, dir: string, files: { [s: string]: unknown; }|ArrayLike<unknown>) => {
   const index = path.join(dir, '.git', 'advance-index');
   const env = `GIT_INDEX_FILE="${index}"`;
   sh(`${env} git read-tree origin/main`);
@@ -82,7 +82,7 @@ const advanceMain = (sh, dir, files) => {
 // A conflicted merge of origin/main into the current branch: both sides touch
 // `path`, so `git merge --no-commit --no-ff origin/main` stops with the file
 // unmerged and `MERGE_HEAD` set.
-const conflictedMerge = (sh, dir, path_, branchBody, mainBody) => {
+const conflictedMerge = (sh: { (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (c: any): NonSharedBuffer; (arg0: string): void; }, dir: string, path_: string, branchBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>, mainBody: string) => {
   const full = path.join(dir, path_);
   mkdirSync(path.dirname(full), { recursive: true });
   writeFileSync(full, branchBody);

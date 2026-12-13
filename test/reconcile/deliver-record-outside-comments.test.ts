@@ -55,7 +55,7 @@ const meta = path.resolve(here, '../../skills/plot/scripts/plot-plan-meta.sh');
  * and `plot-impl-status.sh` read it there: the working copy is not where the
  * record lands.
  */
-const deliverAndRead = (statusBlock) => {
+const deliverAndRead = (statusBlock: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-deliver-record-'));
   const remote = `${dir}-remote.git`;
   try {
@@ -188,7 +188,7 @@ test('the parser reads the record whichever side of the placeholder it lands on'
   // bug; the scalar fields took the first line and stripped afterwards. This
   // asserts the property rather than today's lucky ordering — a writer that
   // ever appends below the placeholder must not silently empty the field.
-  const read = (status) => {
+  const read = (status: string) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-meta-order-'));
     const file = path.join(dir, '2026-01-01-ordering.md');
     fs.writeFileSync(file, `# Ordering\n\n${status}\n## Changelog\n`);

@@ -22,8 +22,8 @@ const SLUG = 'needs-me';
 const PLAN_REL = `docs/plans/2026-10-12-${SLUG}.md`;
 const HEAD = `idea/${SLUG}`;
 
-const made = [];
-const track = (dir) => {
+const made: any[] = [];
+const track = (dir: string) => {
   made.push(dir);
   return dir;
 };
@@ -31,9 +31,9 @@ after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-let stubDir;
+let stubDir: string;
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 const PLAN = ({ impl = 'own branches' } = {}) => `# Needs me
 
@@ -67,7 +67,7 @@ fi
 });
 
 /** A sandbox clone of a bare origin with the plan on main and `origin/HEAD` set. */
-const makeRepo = (planBody) => {
+const makeRepo = (planBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   const tmp = track(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-needs-design-entry-')));
   const origin = path.join(tmp, 'origin.git');
   const repo = path.join(tmp, 'repo');
@@ -96,7 +96,7 @@ const makeRepo = (planBody) => {
  * head the host names, the head must change the plan file, and the checkout's
  * copy must equal the head's copy. `pushPlanHead` builds exactly that shape.
  */
-const pushPlanPrBranch = (repo) => {
+const pushPlanPrBranch = (repo: string) => {
   const sha = pushPlanHead({ tmp: path.dirname(repo), repo, planRel: PLAN_REL, branch: HEAD });
   git(repo, 'fetch', '-q', 'origin');
   return sha;
@@ -116,7 +116,7 @@ const childEnv = (prHead = '') => {
   return env;
 };
 
-const needsDesign = (repo, args, prHead = '') =>
+const needsDesign = (repo: string, args: string[], prHead = '') =>
   spawnSync(process.execPath, [BUNDLE, ...args], { cwd: repo, encoding: 'utf8', env: childEnv(prHead) });
 
 const today = () => {
@@ -125,13 +125,13 @@ const today = () => {
 };
 
 /** Whether `receipt_clears` accepts a receipt for the plan and value; spends it when it does. */
-const receiptClears = (repo, value) =>
+const receiptClears = (repo: string, value: string) =>
   spawnSync('bash', ['-c', `. "${path.join(SCRIPTS, 'plot-state-receipt.sh')}" && receipt_clears ${PLAN_REL} ${value}`], {
     cwd: repo,
     encoding: 'utf8',
   }).status;
 
-const worktrees = (repo) => git(repo, 'worktree', 'list', '--porcelain').split('\n').filter((l) => l.startsWith('worktree '));
+const worktrees = (repo: string) => git(repo, 'worktree', 'list', '--porcelain').split('\n').filter((l) => l.startsWith('worktree '));
 
 test('needs-design entry: --channel takes board or cli and refuses anything else', () => {
   const { repo } = makeRepo(PLAN());

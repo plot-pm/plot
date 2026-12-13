@@ -22,7 +22,7 @@ import { makeSandbox, sh, REPO_ROOT, SCRIPTS, staffDesk } from './helpers.ts';
 const PLAN_CONFIG = '- **Plan directory:** docs/plans/\n- **Active index:** docs/plans/active/\n';
 
 /** An approved single-branch plan on origin, so dispatch has something eligible. */
-function dispatchablePlan(work, { slug = 'monitor-flow', date = '2026-08-30' } = {}) {
+function dispatchablePlan(work: string, { slug = 'monitor-flow', date = '2026-08-30' } = {}) {
   const rel = `docs/plans/${date}-${slug}.md`;
   fs.mkdirSync(path.join(work, 'docs', 'plans', 'active'), { recursive: true });
   fs.mkdirSync(path.join(work, 'docs', 'plans', 'delivered'), { recursive: true });
@@ -63,7 +63,7 @@ function dispatchablePlan(work, { slug = 'monitor-flow', date = '2026-08-30' } =
  * needs the agent still alive; where it needs the agent GONE, it exits at
  * once and the wrapper's own `wait` reports it.
  */
-function dispatchOne(name, {
+function dispatchOne(name: string, {
   scripts = SCRIPTS,
   workerCommand = "sh -c 'sleep 5'",
 } = {}) {
@@ -92,7 +92,7 @@ function dispatchOne(name, {
 }
 
 /** Poll for a file to appear — the worker is detached, so nothing is synchronous. */
-function waitForFile(file, ms = 15000) {
+function waitForFile(file: fs.PathLike, ms = 15000) {
   const deadline = Date.now() + ms;
   while (!fs.existsSync(file) && Date.now() < deadline) {
     execFileSync('sleep', ['0.2']);
@@ -101,7 +101,7 @@ function waitForFile(file, ms = 15000) {
 }
 
 /** Parse a findings file into records, so assertions read fields not substrings. */
-function findings(file) {
+function findings(file: fs.PathOrFileDescriptor) {
   return fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
 }
 

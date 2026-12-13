@@ -19,10 +19,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-claim-prefix-comparison.sh');
 
-const run = (root) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
+const run = (root: string) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
 
 /** A throwaway tree holding one TypeScript file with one claim-prefix comparison. */
-function treeWith(body) {
+function treeWith(body: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-claim-gate-'));
   mkdirSync(path.join(dir, 'packages', 'domain', 'src', 'rules'), { recursive: true });
   writeFileSync(path.join(dir, 'packages', 'domain', 'src', 'rules', 'fake.ts'), body);

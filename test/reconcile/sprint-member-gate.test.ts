@@ -13,7 +13,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, rmSync, symlinkSync } from 'node
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-function trackTemp(dir) {
+function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
@@ -33,8 +33,8 @@ const cleanEnv = () => {
   delete env.PLOT_REPO_ROOT;
   return env;
 };
-const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' });
-const askGate = (cwd) =>
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' });
+const askGate = (cwd: string) =>
   spawnSync('node', [gateBundle, 'sprint-member'], {
     cwd,
     env: cleanEnv(),
@@ -43,7 +43,7 @@ const askGate = (cwd) =>
   });
 
 // A worktree on the commit's parent with the commit's own changes staged.
-function replay(sha) {
+function replay(sha: string) {
   const tmp = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-sprint-gate-')));
   const dir = path.join(tmp, 'wt');
   git(root, 'worktree', 'add', '--detach', '-q', dir, `${sha}^`);
@@ -78,11 +78,11 @@ for (const sha of ['ab0ab107b', 'd1c9e7eeb', 'f57425ec0']) {
   });
 }
 
-const sprintText = (state, body) => `# Sprint: Demo\n\n## Status\n\n- **State:** ${state}\n- **Start:** 2026-11-01\n\n${body}\n`;
-const planText = (field) => `# A\n\n## Status\n\n- **State:** Draft\n${field === null ? '' : `- **Sprint:** ${field}\n`}- **Type:** feature\n`;
+const sprintText = (state: string, body: string) => `# Sprint: Demo\n\n## Status\n\n- **State:** ${state}\n- **Start:** 2026-11-01\n\n${body}\n`;
+const planText = (field: string|null) => `# A\n\n## Status\n\n- **State:** Draft\n${field === null ? '' : `- **Sprint:** ${field}\n`}- **Type:** feature\n`;
 
 // A throwaway repo with one committed Active sprint and plan `a`.
-function sandbox(field) {
+function sandbox(field: string|null) {
   const tmp = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-sprint-gate-')));
   const dir = path.join(tmp, 'repo');
   mkdirSync(path.join(dir, 'docs', 'plans'), { recursive: true });

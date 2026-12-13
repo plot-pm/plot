@@ -25,7 +25,7 @@ const PLAN = `# Registry
 `;
 
 /** A scripts dir whose `plot-fleet-scan.sh` prints the pulse we hand it. */
-function stubScan(pulse) {
+function stubScan(pulse: { plans: any; generatedAt?: string; }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-registrystub-'));
   for (const name of fs.readdirSync(SCRIPTS_DIR)) {
     if (name === 'plot-fleet-scan.sh') continue;
@@ -33,7 +33,7 @@ function stubScan(pulse) {
   }
   const json = path.join(dir, 'pulse.json');
   const lines = [
-    ...pulse.plans.map((plan) => JSON.stringify({ kind: 'plan', plan })),
+    ...pulse.plans.map((plan: any) => JSON.stringify({ kind: 'plan', plan })),
     JSON.stringify({ kind: 'reading', reading: pulse }),
   ];
   fs.writeFileSync(json, `${lines.join('\n')}\n`);
@@ -43,7 +43,7 @@ function stubScan(pulse) {
 }
 
 /** A fake `$HOME` holding a transcript named for `session`, under `worktree`. */
-function fakeHome(worktree, session) {
+function fakeHome(worktree: string, session: string) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-registryhome-'));
   const slug = worktree.replace(/[/.]/g, '-');
   const dir = path.join(home, '.claude', 'projects', slug);
@@ -58,20 +58,20 @@ function fakeHome(worktree, session) {
   return home;
 }
 
-function writeManifest(repo, body) {
+function writeManifest(repo: string, body: { session: any; branch?: string; worktree?: string; command?: string; startedAt?: string; pid?: string; }) {
   const dir = path.join(repo, '.plot', 'agents');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, `${body.session}.json`), JSON.stringify(body));
 }
 
-async function fleet(port) {
+async function fleet(port: any) {
   const res = await request(port, { path: '/api/fleet' });
   assert.equal(res.status, 200);
   return JSON.parse(res.body);
 }
 
 describe('the fleet payload carries the agent registry', () => {
-  let tmp, server, stub, home;
+  let tmp: string, server: unknown, stub: { dir: any; }, home: string;
   const WT = '/tmp/plot-registry-wt';
   const SESSION = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 
@@ -98,7 +98,7 @@ describe('the fleet payload carries the agent registry', () => {
   it('lists both agents, newest first', async () => {
     const f = await fleet(server.port);
     assert.ok(Array.isArray(f.agents), 'agents is a list on the payload');
-    assert.deepEqual(f.agents.map((a) => a.session),
+    assert.deepEqual(f.agents.map((a: { session: any; }) => a.session),
       [SESSION, 'ffffffff-0000-0000-0000-000000000000']);
   });
 
@@ -106,7 +106,7 @@ describe('the fleet payload carries the agent registry', () => {
     // The criterion. This agent appears in no plan, so the pulse cannot produce
     // it — its presence proves the list is read from disk, not derived.
     const f = await fleet(server.port);
-    const none = f.agents.find((a) => a.session.startsWith('ffffffff'));
+    const none = f.agents.find((a: { session: string; }) => a.session.startsWith('ffffffff'));
     assert.ok(none, 'an agent between branches is listed');
     assert.equal(none.branch, '', 'empty is a real value, not an omission');
     assert.equal(none.command, 'claude -p "between branches"');
@@ -114,7 +114,7 @@ describe('the fleet payload carries the agent registry', () => {
 
   it('joins the transcript by session id and carries model and context', async () => {
     const f = await fleet(server.port);
-    const held = f.agents.find((a) => a.session === SESSION);
+    const held = f.agents.find((a: { session: string; }) => a.session === SESSION);
     assert.equal(held.model, 'claude-opus-5');
     assert.equal(held.contextTokens, 103_619);
     assert.equal(held.lastActivity, '2026-08-20T08:23:10.298Z');
@@ -122,7 +122,7 @@ describe('the fleet payload carries the agent registry', () => {
 
   it('costs fields and not the entry where no transcript exists', async () => {
     const f = await fleet(server.port);
-    const none = f.agents.find((a) => a.session.startsWith('ffffffff'));
+    const none = f.agents.find((a: { session: string; }) => a.session.startsWith('ffffffff'));
     assert.equal(none.model, undefined);
     assert.equal(none.contextTokens, undefined);
   });
@@ -149,7 +149,7 @@ describe('an agent whose process is genuinely alive reaches the wire as running'
   // The wave's reason to exist, end to end: a manifest with a pid and a worktree
   // carrying a live `.plot-worker.pid` must reach the board payload as `running`,
   // through the real `plot-worker-state.sh` the server reuses.
-  let tmp, server, stub, wt;
+  let tmp: string, server: unknown, stub: { dir: any; }, wt: string;
   const SESSION = 'cccccccc-1111-2222-3333-444444444444';
 
   before(async () => {
@@ -167,7 +167,7 @@ describe('an agent whose process is genuinely alive reaches the wire as running'
 
   it('reads `running` for the live agent, carrying its pid', async () => {
     const f = await fleet(server.port);
-    const a = f.agents.find((x) => x.session === SESSION);
+    const a = f.agents.find((x: { session: string; }) => x.session === SESSION);
     assert.ok(a, 'the live agent is listed');
     assert.equal(a.pid, String(process.pid));
     assert.equal(a.state, 'running');
@@ -175,7 +175,7 @@ describe('an agent whose process is genuinely alive reaches the wire as running'
 });
 
 describe('a repo where no dispatch has run', () => {
-  let tmp, server, stub;
+  let tmp: string, server: unknown, stub: { dir: any; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-20-registry.md', content: PLAN }] });

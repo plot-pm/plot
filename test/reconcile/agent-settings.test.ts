@@ -30,7 +30,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const resolver = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-agent-settings.sh');
 
-const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' });
+const git = (cwd: string, ...args: string[]) => spawnSync('git', args, { cwd, encoding: 'utf8' });
 
 /**
  * Runs the resolver from `cwd`, which is what decides the tree it asks.
@@ -42,7 +42,7 @@ const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' });
  * writing these tests: nine of twelve failed, each because the fixture's key was
  * never seen.
  */
-const run = (cwd) =>
+const run = (cwd: string) =>
   spawnSync('bash', [resolver], {
     cwd,
     encoding: 'utf8',
@@ -82,7 +82,7 @@ function repoWith({ key, settings }) {
 }
 
 /** A dispatch desk: a linked worktree of `dir`, which is where every agent runs. */
-function deskOf(dir) {
+function deskOf(dir: string) {
   const desk = path.join(dir, '..', `${path.basename(dir)}-desk`);
   git(dir, 'worktree', 'add', '--detach', '-q', desk, 'HEAD');
   return desk;

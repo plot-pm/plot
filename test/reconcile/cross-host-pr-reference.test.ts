@@ -20,10 +20,10 @@ const root = path.join(here, '..', '..');
 const implStatus = path.join(root, 'skills', 'plot', 'scripts', 'plot-impl-status.sh');
 const deliver = path.join(root, 'skills', 'plot', 'scripts', 'plot-deliver.sh');
 
-const ctx = [];
+const ctx: string[] = [];
 after(() => { for (const t of ctx) fs.rmSync(t, { recursive: true, force: true }); });
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 const REMOTE_REPO = 'quatico/the-github-side';
 const PR_NUMBER = 4711;
@@ -73,7 +73,7 @@ printf '{}'
 
 // Runs fn with PLOT_HOST=github and PLOT_HOST_FORCE_REST=1 in this process's
 // environment, which runScript inherits, and restores both afterwards.
-const withGithubInherited = (fn) => {
+const withGithubInherited = (fn: { (): string; (): string; (): any; }) => {
   const saved = { PLOT_HOST: process.env.PLOT_HOST, PLOT_HOST_FORCE_REST: process.env.PLOT_HOST_FORCE_REST };
   process.env.PLOT_HOST = 'github';
   process.env.PLOT_HOST_FORCE_REST = '1';
@@ -134,7 +134,7 @@ function makeRepo() {
   return repo;
 }
 
-function runScript(script, args, { cwd, path: binPath }) {
+function runScript(script: string, args: string[], { cwd, path: binPath }: { cwd: string; path: string; }) {
   const env = { ...process.env, PATH: `${binPath}:${process.env.PATH}` };
   delete env.PLOT_UNATTENDED;
   delete env.PLOT_REPO_ROOT;

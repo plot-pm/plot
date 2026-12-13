@@ -56,7 +56,7 @@ const binDir = () => {
 const sandbox = () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-launch-'));
   fs.mkdirSync(path.join(root, '.plot', 'charters'), { recursive: true });
-  const charter = (name, body) =>
+  const charter = (name: string, body: string|NodeJS.ArrayBufferView<ArrayBufferLike>) =>
     fs.writeFileSync(path.join(root, '.plot', 'charters', `${name}.json`), body);
   charter(
     'reviewer',
@@ -94,7 +94,7 @@ const sandbox = () => {
  * Everything above `start_worker()` is definitions, so the slice is safe to
  * source: it defines functions and runs none of them.
  */
-const resolve = (root, agent, { scriptDir = null, pathPrefix = null } = {}) => {
+const resolve = (root: string, agent: string, { scriptDir = null, pathPrefix = null } = {}) => {
   // `script_dir` is reassigned AFTER sourcing, for the missing-bundle case:
   // the script derives it from `BASH_SOURCE` and a test cannot pass it in.
   const override = scriptDir === null ? '' : `script_dir="${scriptDir}"`;
@@ -298,7 +298,7 @@ test('a MISSING bundle falls back and says it could not ask', () => {
  * alone: a test asserting only the refusal passes an implementation that
  * refuses after cutting the desk.
  */
-const startWorker = (root, agent, wt) => {
+const startWorker = (root: string, agent: string, wt: string) => {
   const script = `
     PLOT_DISPATCH_SOURCED=1
     . "${dispatch}"

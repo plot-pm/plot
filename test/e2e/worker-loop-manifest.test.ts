@@ -92,7 +92,7 @@ function makeTestEnv({ name }) {
  * Run the worker loop in a controlled environment.
  * Returns the exit code.
  */
-function runWorkerLoop(env, { promptContent, boundSeconds = 3600, timeout = 5000, extraEnv = {} }) {
+function runWorkerLoop(env: { tmp?: string; manifestFile: any; worktreeDir: any; plotDir: any; stubBin: any; cleanup?: () => void; }, { promptContent, boundSeconds = 3600, timeout = 5000, extraEnv = {} }: { promptContent: string; timeout: number; extraEnv?: { PLOT_WAIT_BUDGET_SECONDS: string; PLOT_WAIT_POLL_SECONDS: string; }; boundSeconds?: number; }) {
   const loopScript = path.join(SCRIPTS, 'plot-worker-loop.sh');
 
   // Write the prompt file

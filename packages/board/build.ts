@@ -45,8 +45,8 @@ const repoRoot = path.resolve(here, '../..');
 // as a fleet artifact, has no build here and gets no row.
 const builtInputs = new Map();
 const copiedFrom = new Map();
-const repoRelative = (file) => path.relative(repoRoot, file).split(path.sep).join('/');
-const recordedBuild = async (options) => {
+const repoRelative = (file: string) => path.relative(repoRoot, file).split(path.sep).join('/');
+const recordedBuild = async (options: { outfile: string; absWorkingDir: string; }) => {
   const result = await esbuildApi.build({ ...options, metafile: true });
   if (options.outfile) {
     const cwd = options.absWorkingDir ?? process.cwd();
@@ -61,7 +61,7 @@ const recordedBuild = async (options) => {
 const esbuild = { ...esbuildApi, build: recordedBuild };
 const fs = {
   ...nodeFs,
-  copyFileSync: (from, to, mode) => {
+  copyFileSync: (from: nodeFs.PathLike, to: nodeFs.PathLike, mode: number|undefined) => {
     nodeFs.copyFileSync(from, to, mode);
     copiedFrom.set(path.resolve(to), path.resolve(from));
   },

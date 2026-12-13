@@ -17,7 +17,7 @@
 // its own author's recollection.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync, type SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { existsSync as fsExistsSync, readFileSync, mkdirSync, mkdtempSync, readdirSync as fsReaddirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -27,8 +27,8 @@ import { makeApproveSandbox, pushPlanHead } from './approve-sandbox.ts';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -67,13 +67,13 @@ const REAL_BYPASS_STDERR = [
   'remote: ',
 ].join('\n');
 
-const classify = (code, stderr) =>
+const classify = (code: number, stderr: string) =>
   execFileSync('bash', [helper, '--classify', String(code)], {
     encoding: 'utf8',
     input: stderr,
   }).trim();
 
-const git = (cwd, ...args) =>
+const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], {
     cwd,
     encoding: 'utf8',
@@ -94,7 +94,7 @@ function makeRepo() {
   return { dir, bare, work };
 }
 
-function push(work, branch, target) {
+function push(work: string, branch: string, target: string) {
   try {
     return {
       code: 0,
@@ -198,7 +198,7 @@ test('push-main: pushing branch:default creates no remote branch', () => {
 // config each case reads is the one it writes. `pushInsteadOf` sends the
 // ambient push to the local bare remote while `remote.origin.url` still names
 // GitHub, so no case reaches the network through git.
-const githubRepo = (claudeMd) => {
+const githubRepo = (claudeMd: string|NodeJS.ArrayBufferView<ArrayBufferLike>|null) => {
   const { dir, work, bare } = makeRepo();
   git(work, 'checkout', '-q', '-b', 'plot/tmp');
   git(work, 'commit', '-q', '--allow-empty', '-m', 'bookkeeping');
@@ -208,7 +208,7 @@ const githubRepo = (claudeMd) => {
   return { dir, work, bare };
 };
 
-const pushGithub = (work, env = {}) => {
+const pushGithub = (work: string, env = {}) => {
   const res = spawnSync('bash', [helper, 'plot/tmp', 'main'], {
     cwd: work,
     encoding: 'utf8',
@@ -219,9 +219,9 @@ const pushGithub = (work, env = {}) => {
   return { code: res.status, stdout: res.stdout, stderr: res.stderr };
 };
 
-const mainLog = (bare) => execFileSync('git', ['log', '--oneline', 'main'], { cwd: bare, encoding: 'utf8' });
+const mainLog = (bare: string) => execFileSync('git', ['log', '--oneline', 'main'], { cwd: bare, encoding: 'utf8' });
 
-const throwawayKey = (dir) => {
+const throwawayKey = (dir: string) => {
   const keyPath = path.join(dir, 'writer-app-key.pem');
   writeFileSync(keyPath, generateKeyPairSync('rsa', {
     modulusLength: 2048,
@@ -363,18 +363,18 @@ test('push-main: a readable but non-PEM Writer app key is caught and named, not 
 
 // Serialisation (#1349). The lock is a directory under the common git dir, so
 // every worktree of a repository takes the same one.
-const lockDir = (work) => path.join(work, '.git', 'plot-push-main.lock');
+const lockDir = (work: string) => path.join(work, '.git', 'plot-push-main.lock');
 // Frees a lock a waiter is polling for. `rmSync` empties the directory before it
 // removes it, and a waiter's `renameSync(staging, lock)` replaces an EMPTY
 // directory, so a waiter that takes the lock in that gap makes `rmSync` throw
 // ENOTEMPTY (#3899). The rename here is atomic: the waiter takes a fresh path,
 // and the moved directory is one no waiter writes to.
-const freeLock = (work) => {
+const freeLock = (work: string) => {
   const moved = `${lockDir(work)}.freed`;
   renameSync(lockDir(work), moved);
   rmSync(moved, { recursive: true, force: true });
 };
-const pushWith = (work, env, branch = 'plot/tmp') =>
+const pushWith = (work: string, env: NodeJS.ProcessEnv|undefined, branch = 'plot/tmp') =>
   spawnSync('bash', [helper, branch, 'main'], { cwd: work, encoding: 'utf8', env: { ...process.env, ...env } });
 const prepared = () => {
   const repo = makeRepo();
@@ -473,15 +473,15 @@ test('push-main: with no declared holder, the script still waits normally and ex
   assert.doesNotMatch(mainLog(bare), /bookkeeping/, 'nothing was pushed');
 });
 
-const lockTake = (work, holderId, action, env = {}) =>
+const lockTake = (work: string, holderId: string, action: string, env = {}) =>
   spawnSync('node', [lockHelper, 'take', holderId, action], { cwd: work, encoding: 'utf8', env: { ...process.env, ...env } });
-const lockRelease = (work, holderId) =>
+const lockRelease = (work: string, holderId: string) =>
   spawnSync('node', [lockHelper, 'release', holderId], { cwd: work, encoding: 'utf8' });
 
 // Rewrites the owner line in place through a rename, never removing the lock
 // directory, so a waiter can never take the lock between a remove and a
 // re-create.
-const relabel = (work, holderId, action) => {
+const relabel = (work: string, holderId: string, action: string) => {
   const tmp = path.join(lockDir(work), 'owner.tmp');
   writeFileSync(tmp, `${holderId}\t${Date.now()}\t${action}\n`);
   renameSync(tmp, path.join(lockDir(work), 'owner'));
@@ -580,7 +580,7 @@ const SCRIPTS = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const stateCut = path.join(SCRIPTS, 'board', 'plot-state-cut.mjs');
 
 /** A pre-receive hook that logs and refuses every push to refs/heads/main. */
-const refuseMainHook = (bare, log) => {
+const refuseMainHook = (bare: string, log: string) => {
   const hook = path.join(bare, 'hooks', 'pre-receive');
   writeFileSync(hook, `#!/bin/sh
 while read old new ref; do
@@ -589,10 +589,10 @@ done
 `, { mode: 0o755 });
 };
 
-const STATE_CLAUDE = (key) => '## Plot Config\n\n- **Plan directory:** docs/plans/\n- **Active index:** docs/plans/active/\n'
+const STATE_CLAUDE = (key: any) => '## Plot Config\n\n- **Plan directory:** docs/plans/\n- **Active index:** docs/plans/active/\n'
   + (key ? `- **State branch:** ${key}\n` : '');
 
-const approvablePlan = (branch) => `# A plan
+const approvablePlan = (branch: string) => `# A plan
 
 ## Status
 
@@ -625,7 +625,7 @@ const deliverablePlan = `# A delivered plan
 `;
 
 /** A `gh` stub that answers the plan PR's head and accepts the merge. */
-const ghStub = (dir, headSha) => {
+const ghStub = (dir: string, headSha: string) => {
   const stateFile = path.join(dir, 'state.json');
   writeFileSync(stateFile, JSON.stringify({ number: 42, state: 'OPEN', headSha }));
   writeFileSync(path.join(dir, 'gh'), `#!/usr/bin/env bash\nexec node "${dir}/gh.mjs" "$@"\n`, { mode: 0o755 });
@@ -645,7 +645,7 @@ else { process.stdout.write('{}'); }
 `);
 };
 
-const run = (cmd, args, opts) => {
+const run = (cmd: string, args: readonly string[], opts: SpawnSyncOptionsWithStringEncoding) => {
   const r = spawnSync(cmd, args, { encoding: 'utf8', ...opts });
   return { code: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}` };
 };
@@ -657,7 +657,7 @@ const cleanEnv = (extra = {}) => {
   return env;
 };
 
-const stateSandbox = (key) => {
+const stateSandbox = (key: string) => {
   const approveRel = 'docs/plans/2026-09-17-to-approve.md';
   const deliverRel = 'docs/plans/2026-09-17-to-deliver.md';
   const sbx = makeApproveSandbox({
@@ -728,14 +728,14 @@ test('state branch: with no key the write goes to main as today and the state br
 });
 
 /** Commits one file in `repo` on its current branch. */
-const commitFile = (repo, rel, body, message) => {
+const commitFile = (repo: string, rel: string, body: string|NodeJS.ArrayBufferView<ArrayBufferLike>, message: string) => {
   writeFileSync(path.join(repo, rel), body);
   git(repo, 'add', rel);
   git(repo, 'commit', '-qm', message);
 };
 
 /** Pushes one commit to the origin's `main` from a second clone, so the origin is ahead of `repo`. */
-const moveOriginMain = (origin, rel, body) => {
+const moveOriginMain = (origin: string, rel: string, body: string) => {
   const other = mkdtempSync(path.join(tmpdir(), 'plot-land-other-'));
   made.push(other);
   execFileSync('git', ['clone', '-q', origin, other]);

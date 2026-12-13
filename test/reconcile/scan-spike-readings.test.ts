@@ -13,10 +13,10 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-fleet-scan.sh');
 
-let tmp, repo, json, env;
+let tmp: fs.PathLike, repo: string, json: { plans: any[]; }, env: { [x: string]: string|undefined; PLOT_REPO_ROOT?: any; PLOT_UNATTENDED?: any; };
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
-const write = (rel, content) => {
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const write = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   const p = path.join(repo, rel);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, content);
@@ -75,7 +75,7 @@ before(() => {
 ### Only
 - \`bug/plain-only\` — no marker
 `);
-  const design = (slug, branch, slices) => write(`plans/2026-01-05-${slug}.md`, `# A design plan
+  const design = (slug: string, branch: string, slices: string) => write(`plans/2026-01-05-${slug}.md`, `# A design plan
 
 ## Status
 
@@ -116,7 +116,7 @@ ${slices}
 
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-const planOf = (slug) => json.plans.find((p) => p.file.includes(slug));
+const planOf = (slug: string) => json.plans.find((p: { file: string|any[]; }) => p.file.includes(slug));
 
 test('scan: the pulse plan carries tracer for a Tracer: yes plan and omits it otherwise', () => {
   assert.equal(planOf('tracer-plan').tracer, true);
@@ -128,7 +128,7 @@ test('scan: the widened P row still reads the phase', () => {
   assert.equal(planOf('plain-plan').phase, 'approved');
 });
 
-const offered = (slug) => {
+const offered = (slug: string) => {
   const r = spawnSync('bash', [scan, '--offline', '--list-eligible', slug], { encoding: 'utf8', cwd: repo, env });
   return r.stdout.split('\n').filter(Boolean);
 };

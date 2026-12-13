@@ -56,7 +56,7 @@ const meta = path.resolve(here, '../../skills/plot/scripts/plot-plan-meta.sh');
  * @returns what the run printed, what it exited with, and the plan as it stands
  *   in the working copy and on `origin/main` afterwards.
  */
-const deliverPlan = (planBody) => {
+const deliverPlan = (planBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-deliver-phase-'));
   const remote = `${dir}-remote.git`;
   try {

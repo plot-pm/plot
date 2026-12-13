@@ -15,14 +15,15 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { AssertMessageFunction } from 'node:assert';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const scan = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-reconcile-scan.sh');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-let tmp, report;
+let tmp: fs.PathLike, report: string|Error|AssertMessageFunction|undefined;
 
 before(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-unread-branch-items-'));
@@ -34,7 +35,7 @@ before(() => {
   git(repo, 'config', 'user.name', 'Plot Test');
   git(repo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -126,7 +127,7 @@ const PREFIXES_CONFIG = `# Fixture project
 - **Active index:** plans/active/
 - **Delivered index:** plans/delivered/
 `;
-const scanOver = (plans) => {
+const scanOver = (plans: { [s: string]: unknown; }|ArrayLike<unknown>) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-unread-branch-items-'));
   try {
     const repo = path.join(root, 'repo');
@@ -149,8 +150,8 @@ const scanOver = (plans) => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 };
-const planWith = (slices) => `# A plan\n\n## Status\n\n- **State:** Approved\n- **Type:** bug\n\n## Slices\n\n${slices}\n`;
-const footerOf = (report) => report.trim().split('\n').at(-1);
+const planWith = (slices: string) => `# A plan\n\n## Status\n\n- **State:** Approved\n- **Type:** bug\n\n## Slices\n\n${slices}\n`;
+const footerOf = (report: string) => report.trim().split('\n').at(-1);
 
 test('scan: section 24c reports a bold branch token and counts it', () => {
   const report = scanOver({ '2026-12-10-bold.md': planWith('- `bug/claimed` — the claim → #1\n- **bug/foo** in repo') });
@@ -202,7 +203,7 @@ const EMPTY_FALLBACKS = {
   '24': '(none — every heading that names a branch was read)',
 };
 let emptyReport;
-const sectionBody = (number) => {
+const sectionBody = (number: string) => {
   emptyReport ??= scanOver({});
   const at = emptyReport.indexOf(`\n== ${number}. `);
   assert.ok(at >= 0, `section ${number} is printed`);
@@ -216,7 +217,7 @@ for (const [number, fallback] of Object.entries(EMPTY_FALLBACKS)) {
 
 test('scan: print_or prints the fallback and one newline for empty text', () => {
   const def = fs.readFileSync(scan, 'utf8').split('\n').find((l) => l.startsWith('print_or()'));
-  const run = (args) => execFileSync('bash', ['-c', `${def}\nprint_or "$@"`, 'print_or', ...args], { encoding: 'utf8' });
+  const run = (args: string[]) => execFileSync('bash', ['-c', `${def}\nprint_or "$@"`, 'print_or', ...args], { encoding: 'utf8' });
   assert.equal(run(['', '  (none)']), '  (none)\n');
   assert.equal(run(['a\\tb\\n', '  (none)']), 'a\tb\n');
   assert.equal(run(['a', '  (none)']), 'a');

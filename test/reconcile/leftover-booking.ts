@@ -7,12 +7,12 @@
 // commit of its own on the branch, so the pin has a tip the booking did not
 // cut. `deadPid` is a pid this process spawned and reaped, so "gone" is a
 // fact rather than a guess.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync, type SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /**
  * A pid that named a process this test started and that has exited.
@@ -36,7 +36,7 @@ export const deadPid = () => {
  * @param start - the revision to cut from.
  * @returns the leftover's path and its tip.
  */
-export const plantLeftover = (main, prefix, pid, branch, start = 'origin/main') => {
+export const plantLeftover = (main: string, prefix: string, pid: number, branch: string, start = 'origin/main') => {
   const leftover = path.join(main, '.worktrees', `${prefix}.${pid}`);
   git(main, 'worktree', 'add', '-q', '-B', branch, leftover, start);
   fs.writeFileSync(path.join(leftover, 'killed-booking.txt'), 'a booking that never reached its finally\n');
@@ -53,7 +53,7 @@ export const plantLeftover = (main, prefix, pid, branch, start = 'origin/main') 
  * @param planted - what {@link plantLeftover} returned.
  * @param output - the booking's combined output.
  */
-export const assertCleared = (main, branch, planted, output) => {
+export const assertCleared = (main: string, branch: string, planted: { leftover: any; tip: any; }, output: string) => {
   assert.equal(fs.existsSync(planted.leftover), false, 'the leftover path must be gone');
   assert.doesNotMatch(git(main, 'worktree', 'list', '--porcelain'), new RegExp(planted.leftover.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   const ref = `refs/plot/reaped/${branch}/${planted.tip}`;
@@ -71,7 +71,7 @@ export const assertCleared = (main, branch, planted, output) => {
  * @param planted - what {@link plantLeftover} returned.
  * @param output - the booking's combined output.
  */
-export const assertKept = (main, branch, planted, output) => {
+export const assertKept = (main: string, branch: string, planted: { leftover: any; tip?: string; }, output: string) => {
   assert.equal(fs.existsSync(planted.leftover), true, 'the leftover must stay');
   assert.match(git(main, 'worktree', 'list', '--porcelain'), new RegExp(`branch refs/heads/${branch}\\n`), 'the leftover must still hold the booking branch');
   assert.doesNotMatch(output, /removed a leftover booking worktree/, 'no removal line for a removal that did not happen');
@@ -87,7 +87,7 @@ export const assertKept = (main, branch, planted, output) => {
  * @param opts - `execFileSync`-style options.
  * @returns `{ code, out }`.
  */
-export const runBoth = (cmd, args, opts) => {
+export const runBoth = (cmd: string, args: readonly string[], opts: SpawnSyncOptionsWithStringEncoding) => {
   const run = spawnSync(cmd, args, { ...opts, encoding: 'utf8' });
   return { code: run.status, out: `${run.stdout}${run.stderr}` };
 };
@@ -98,7 +98,7 @@ export const runBoth = (cmd, args, opts) => {
  * @param env - the base environment.
  * @returns a copy with no `PLOT_PINNED_TIPS_HOME`.
  */
-export const withOwnPins = (env) => {
+export const withOwnPins = (env: NodeJS.ProcessEnv) => {
   const copy = { ...env };
   delete copy.PLOT_PINNED_TIPS_HOME;
   return copy;

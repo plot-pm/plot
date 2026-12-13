@@ -23,14 +23,14 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-bash32-syntax.sh');
 
-const run = (root) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
+const run = (root: string) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
 
 /**
  * A throwaway tree holding one shell file at a chosen path under `scripts/`
  * — a root the gate actually walks. Returns the directory `mkdtempSync`
  * returned, so the caller can remove exactly that and nothing else.
  */
-function treeWith(body, rel = 'scripts/demo.sh') {
+function treeWith(body: string|NodeJS.ArrayBufferView<ArrayBufferLike>, rel = 'scripts/demo.sh') {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-bash32-'));
   const full = path.join(dir, rel);
   mkdirSync(path.dirname(full), { recursive: true });
@@ -431,7 +431,7 @@ test('bash32 gate: the repo\'s own tree is clean', () => {
 // fails (issue #2681).
 // ---------------------------------------------------------------------------
 
-const verdict = (lines, rel) => {
+const verdict = (lines: string|string[], rel: string|undefined) => {
   const dir = treeWith([...lines, ''].join('\n'), rel);
   const got = run(dir);
   rmSync(dir, { recursive: true, force: true });

@@ -25,8 +25,8 @@ import path from 'node:path';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -58,7 +58,7 @@ function sandbox({ fail = [], statusOptions = [{ name: 'Ready', id: 'opt-ready' 
   });
 
   const fields = JSON.stringify({ fields: [{ name: 'Status', id: 'field-status', options: statusOptions }] });
-  const quote = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
+  const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
   writeFileSync(
     path.join(bin, 'gh'),
     [
@@ -86,7 +86,7 @@ function sandbox({ fail = [], statusOptions = [{ name: 'Ready', id: 'opt-ready' 
 // Uses spawnSync rather than execFileSync: every degradation path exits 0 with
 // a warning, and execFileSync only surfaces stderr on the throwing (non-zero)
 // branch — the exact output these tests exist to pin would be discarded.
-function run(args, sb, { cwd = sb.repo } = {}) {
+function run(args: string[], sb: { dir?: string; bin: any; repo: any; log?: string; }, { cwd = sb.repo } = {}) {
   const r = spawnSync('bash', [updater, ...args], {
     cwd,
     encoding: 'utf8',
@@ -96,12 +96,12 @@ function run(args, sb, { cwd = sb.repo } = {}) {
   return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
 }
 
-const ghCalls = (sb) => (existsSync(sb.log) ? readFileSync(sb.log, 'utf8').trim().split('\n').filter(Boolean) : []);
+const ghCalls = (sb: { dir?: string; bin?: string; repo?: string; log: any; }) => (existsSync(sb.log) ? readFileSync(sb.log, 'utf8').trim().split('\n').filter(Boolean) : []);
 
 // Per-line assertion helper: exactly one stderr line must match, so a pattern
 // cannot accidentally span two lines of output.
-function assertLine(stderr, re, message) {
-  const hits = stderr.split('\n').filter((l) => re.test(l));
+function assertLine(stderr: string, re: RegExp, message: string) {
+  const hits = stderr.split('\n').filter((l: any) => re.test(l));
   assert.equal(hits.length, 1, `${message}\nexpected exactly one line matching ${re}, got:\n${stderr}`);
 }
 

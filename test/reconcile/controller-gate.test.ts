@@ -14,14 +14,14 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, mkdirSync, existsSync, readFileSync, renameSync, rmSync, copyFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, existsSync, readFileSync, renameSync, rmSync, copyFileSync, realpathSync, writeFileSync, type PathLike } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -40,7 +40,7 @@ function repo() {
   const tmp = scratch('plot-controller-gate-');
   const dir = path.join(tmp, 'repo');
   mkdirSync(dir, { recursive: true });
-  const sh = (c) => execSync(c, { cwd: dir, stdio: 'pipe' });
+  const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
   sh('git init -q -b main && git config user.email t@t && git config user.name t && git config commit.gpgsign false');
   sh('git commit -qm init --allow-empty');
   mkdirSync(path.join(dir, '.plot', 'state'), { recursive: true });
@@ -48,7 +48,7 @@ function repo() {
 }
 
 /** Fire the hook exactly as Claude Code does: JSON on stdin, from a cwd. */
-function run(cwd, command) {
+function run(cwd: string, command: string) {
   return spawnSync('bash', [gate], {
     cwd,
     input: JSON.stringify({ tool_input: { command } }),
@@ -57,14 +57,14 @@ function run(cwd, command) {
 }
 
 /** The controller's half, through the file the escape and the scripts source. */
-function recordReceipt(dir, script, subject = 'x') {
+function recordReceipt(dir: string, script: string, subject = 'x') {
   execSync(`. "${receipt}" && record_action_receipt "${script}" "${subject}"`, {
     cwd: dir, shell: '/bin/bash', stdio: 'pipe',
   });
 }
 
 /** The script's half — spent on its own exit 0, never at the gate. */
-function spendReceipt(dir, script) {
+function spendReceipt(dir: string, script: string) {
   execSync(`. "${receipt}" && spend_action_receipt "${script}"`, {
     cwd: dir, shell: '/bin/bash', stdio: 'pipe',
   });
@@ -512,8 +512,8 @@ test('controller gate: a git -C read passes, and a git run option in a loop body
 
 test('controller gate: a submodule is not a desk (H4)', () => {
   const tmp = scratch('plot-controller-gate-submodule-');
-  const sh = (cwd, c) => execSync(c, { cwd, stdio: 'pipe' });
-  const init = (dir) => {
+  const sh = (cwd: string, c: string) => execSync(c, { cwd, stdio: 'pipe' });
+  const init = (dir: PathLike) => {
     mkdirSync(dir, { recursive: true });
     sh(dir, 'git init -q -b main && git config user.email t@t && git config user.name t && git config commit.gpgsign false');
     sh(dir, 'git commit -qm init --allow-empty');
@@ -930,8 +930,8 @@ function pluginCopy() {
 }
 
 /** The escape line the refusal printed, with the command's words as bash reads them. */
-function escapeOf(stderr) {
-  const line = stderr.split('\n').find((l) => /--unowned-action /.test(l))?.replace(/^\s*\d+\.\s+/, '');
+function escapeOf(stderr: string) {
+  const line = stderr.split('\n').find((l: string) => /--unowned-action /.test(l))?.replace(/^\s*\d+\.\s+/, '');
   assert.ok(line, `the refusal prints an escape line:\n${stderr}`);
   const cmd = line.trim();
   const words = spawnSync('bash', ['-c', `printf '%s\\n' ${cmd.replace(/<slug>/, 's').replace(/"<reason>"/, 'r')}`],

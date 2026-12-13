@@ -38,9 +38,9 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const reap = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-reap.sh');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const ctx = [];
+const ctx: string[] = [];
 after(() => {
   for (const t of ctx) fs.rmSync(t, { recursive: true, force: true });
 });
@@ -91,7 +91,7 @@ const makeRepo = ({ registry = 'shared-registry', worktreeRoot = '' } = {}) => {
  * will touch. `merged: true` merges the branch into main and pushes, so the
  * ancestry gate clears it with no host.
  */
-const worktree = (repo, branch, { merged = true } = {}) => {
+const worktree = (repo: string, branch: string|NodeJS.ArrayBufferView<ArrayBufferLike>, { merged = true } = {}) => {
   const wt = path.join(path.dirname(repo), 'plot-wt-' + branch.replace(/\//g, '-'));
   git(repo, 'branch', branch);
   git(repo, 'worktree', 'add', '-q', wt, branch);
@@ -114,7 +114,7 @@ const worktree = (repo, branch, { merged = true } = {}) => {
  * would leave half of it behind, which is a smaller version of the accumulation
  * rather than a fix for it.
  */
-const runFiles = (logDir, branch) => {
+const runFiles = (logDir: fs.PathLike, branch: string) => {
   const flat = branch.replace(/\//g, '-');
   const files = {
     log: path.join(logDir, `plot-resolve-${flat}.log`),
@@ -128,7 +128,7 @@ const runFiles = (logDir, branch) => {
   return files;
 };
 
-const manifest = (registryDir, session, wt) => {
+const manifest = (registryDir: string, session: string, wt: string) => {
   const file = path.join(registryDir, `${session}.json`);
   fs.writeFileSync(
     file,
@@ -142,7 +142,7 @@ const manifest = (registryDir, session, wt) => {
  * here that passes `--yes` runs a `--dry-run` pass first to produce that
  * record — a bare `--yes` with no record acts on nothing.
  */
-const run = (repo, ...args) => {
+const run = (repo: string, ...args: (string|undefined)[]) => {
   if (args.includes('--yes')) execFileSync('bash', [reap, '--dry-run'], { encoding: 'utf8', cwd: repo });
   return execFileSync('bash', [reap, ...args], { encoding: 'utf8', cwd: repo });
 };
@@ -159,7 +159,7 @@ const run = (repo, ...args) => {
  * worktree holds it. Slicing the section keeps each assertion about the kind it
  * was written for.
  */
-const worktreeSection = (out) => out.split('\n-- ')[0];
+const worktreeSection = (out: string) => out.split('\n-- ')[0];
 
 test('item 1: reaping a worktree removes its log', () => {
   const { repo, logDir } = makeRepo();
@@ -455,7 +455,7 @@ test('refusal 5 unchanged: a hand-made worktree is not looked at, log and all', 
 
   const out = run(repo, '--yes');
 
-  const rows = worktreeSection(out).split('\n').filter((l) => /feature\/handmade/.test(l));
+  const rows = worktreeSection(out).split('\n').filter((l: string) => /feature\/handmade/.test(l));
   assert.equal(rows.length, 1, `a non-dispatch tree gets exactly one worktree row:\n${out}`);
   assert.match(rows[0], /^keep\s+feature\/handmade\s+not a dispatch tree/,
     `and that row keeps it as not a dispatch tree:\n${out}`);

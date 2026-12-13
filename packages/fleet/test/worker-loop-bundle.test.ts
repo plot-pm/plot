@@ -22,7 +22,7 @@ const SCRIPTS = path.join(SHIPPED, '..');
 const FAKE_BIN = path.join(HERE, 'fixtures', 'fake-claude');
 const STANDIN = path.join(HERE, 'fixtures', 'sdk-standin.ts');
 
-const made = [];
+const made: string[] = [];
 after(() => {
   for (const dir of made) rmTree(dir);
 });
@@ -35,13 +35,13 @@ const desk = () => {
 };
 
 /** The stand-in's environment: the fake `claude` first on PATH, and nothing of a worker's own. */
-const standinEnv = (dir, extra) => {
+const standinEnv = (dir: string, extra: { FAKE_CLAUDE_LOG?: string; FAKE_CLAUDE_NEXT?: string; FAKE_CLAUDE_MODE?: string; FAKE_CLAUDE_PIDS?: string; }) => {
   const env = { ...process.env, PATH: `${FAKE_BIN}${path.delimiter}${process.env.PATH}`, HOME: dir, ...extra };
   for (const key of ['PLOT_REPO_ROOT', 'PLOT_UNATTENDED', 'PLOT_MANIFEST_FILE', 'PLOT_WRAPPER_PID_FILE']) delete env[key];
   return env;
 };
 
-const alive = (pid) => {
+const alive = (pid: number|undefined) => {
   try {
     process.kill(pid, 0);
     return true;
@@ -50,7 +50,7 @@ const alive = (pid) => {
   }
 };
 
-const until = async (check, ms) => {
+const until = async (check: { (): boolean; (): boolean; (): boolean; (): boolean; (): any; }, ms: number) => {
   const stop = Date.now() + ms;
   while (Date.now() < stop) {
     if (check()) return true;
@@ -103,7 +103,7 @@ describe('a group stop ends the loop and claude', () => {
     try {
       assert.ok(await until(() => fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf8').includes('\n'), 20_000), 'claude must start');
       const [claude, grandchild] = fs.readFileSync(pidFile, 'utf8').trim().split(' ').map(Number);
-      const pgid = (pid) => execFileSync('ps', ['-o', 'pgid=', '-p', String(pid)], { encoding: 'utf8' }).trim();
+      const pgid = (pid: number) => execFileSync('ps', ['-o', 'pgid=', '-p', String(pid)], { encoding: 'utf8' }).trim();
       assert.equal(pgid(claude), String(loop.pid), 'claude must stay in the loop\'s process group');
       process.kill(-loop.pid, 'SIGTERM');
       assert.ok(await until(() => !alive(loop.pid), 10_000), 'the loop must end');

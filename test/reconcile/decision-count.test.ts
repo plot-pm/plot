@@ -14,17 +14,17 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, '..', '..', 'scripts', 'check-decision-count.sh');
 const README = 'skills/plot/scripts/README.md';
 
-const git = (cwd, ...args) => {
+const git = (cwd: string, ...args: string[]) => {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
   assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
   return r.stdout.trim();
 };
 
 const HEADER = '| Script | Purpose | Kind | Runs | Replaced by |\n|--------|---------|------|------|-------------|\n';
-const row = (name, kind, purpose = 'Does a thing', replaced = '') => `| \`${name}\` | ${purpose} | ${kind} | once per operator command | ${replaced} |\n`;
+const row = (name: string, kind: string, purpose = 'Does a thing', replaced = '') => `| \`${name}\` | ${purpose} | ${kind} | once per operator command | ${replaced} |\n`;
 const BUNDLE_ROW = '| `board/plot-x.mjs` | A bundle row, no Kind | | | |\n';
 
-const readme = (...rows) => `# Helper Scripts\n\n${HEADER}${rows.join('')}${BUNDLE_ROW}`;
+const readme = (...rows: string[]) => `# Helper Scripts\n\n${HEADER}${rows.join('')}${BUNDLE_ROW}`;
 
 const BASE = [
   row('a.sh', 'decision'),
@@ -64,12 +64,12 @@ const BUILD_TEXT = [
   '',
 ].join('\n');
 
-const put = (work, text) => {
+const put = (work: string, text: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   mkdirSync(path.dirname(path.join(work, README)), { recursive: true });
   writeFileSync(path.join(work, README), text);
 };
 
-const commit = (work, msg) => {
+const commit = (work: string, msg: string) => {
   git(work, 'add', '-A');
   git(work, 'commit', '-q', '-m', msg);
 };
@@ -95,12 +95,12 @@ const fixture = (text = readme(...BASE)) => {
   return { root, work, start: git(work, 'rev-parse', 'HEAD') };
 };
 
-const run = (work, args) => {
+const run = (work: any, args: any[]) => {
   const r = spawnSync('bash', [script, ...args], { cwd: work, encoding: 'utf8' });
   return { status: r.status, out: r.stdout + r.stderr };
 };
 
-const withFixture = (fn, text) => () => {
+const withFixture = (fn: { ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work,start }: { work: any; start: any; }): void; ({ work }: { work: any; }): void; ({ work,root }: { work: any; root: any; }): void; ({ work,start }: { work: any; start: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; ({ work }: { work: any; }): void; (arg0: { root: string; work: string; start: string; }): void; }, text: string|undefined) => () => {
   const f = fixture(text);
   try {
     fn(f);
@@ -109,7 +109,7 @@ const withFixture = (fn, text) => () => {
   }
 };
 
-const change = (work, ...rows) => {
+const change = (work: string, ...rows: string[]) => {
   put(work, readme(...rows));
   commit(work, 'change');
 };
@@ -310,7 +310,7 @@ test('an unbuilt bundle with a build.ts that declares nothing parseable fails cl
 }));
 
 /** Replaces build.ts with `lines` and flips a.sh to a launcher naming board/plot-new.mjs. */
-const flipWithBuild = (work, lines) => {
+const flipWithBuild = (work: string, lines: any[]) => {
   writeFileSync(path.join(work, BUILD), lines.join('\n') + '\n');
   change(work, row('a.sh', 'launcher', 'execs', 'board/plot-new.mjs'), ...BASE.slice(1));
   return run(work, ['pr']);
@@ -494,7 +494,7 @@ test('an unknown mode fails with usage', withFixture(({ work }) => {
 }));
 
 /** `feature` cut from `sprint`, which added decision row e.sh over main; origin/sprint holds that tip. */
-const cutFromSprint = (work) => {
+const cutFromSprint = (work: any) => {
   git(work, 'checkout', '-q', '-b', 'sprint');
   change(work, ...BASE, row('e.sh', 'decision'));
   git(work, 'push', '-q', 'origin', 'HEAD:refs/heads/sprint');

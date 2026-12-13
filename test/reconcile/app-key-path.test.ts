@@ -43,11 +43,11 @@ test('an app id with a slash or .. is refused', () => {
 });
 
 // resolveApp end to end, through a throwaway repository and config home.
-const made = [];
+const made: string[] = [];
 after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
-const resolve = (line, env = {}) => {
+const resolve = (line: string, env = {}) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-app-key-'));
   made.push(root);
   fs.writeFileSync(path.join(root, 'CLAUDE.md'), `## Plot Config\n\n- **Merger app:** ${line}\n`);

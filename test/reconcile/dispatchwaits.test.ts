@@ -32,10 +32,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const dispatch = path.join(scripts, 'plot-dispatch.sh');
 
-const ctx = [];
+const ctx: string[] = [];
 after(() => { for (const t of ctx) fs.rmSync(t, { recursive: true, force: true }); });
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
@@ -132,7 +132,7 @@ function ghShim({ prereq = 'bug/the-prerequisite', state = null, unreachable = f
 // `unreachable` offline — a flag promising no network must not put a question —
 // so an offline run could never distinguish a merged prerequisite from a
 // missing one, which is the whole of what these tests measure.
-function run(repo, args, { gh = null } = {}) {
+function run(repo: string, args: string[], { gh = null } = {}) {
   const env = { ...process.env };
   if (gh) env.PATH = `${gh}:${env.PATH}`;
   // `PLOT_HOST_FORCE_REST` unset: the default `gh pr view` route is the one the
@@ -244,7 +244,7 @@ test('waits: a sibling slice the host has no PR for reads WAITING, not blocked (
 });
 
 // The scan's own line for the dependent branch, from a slug run of its plan.
-const scanSlug = (repo, gh) => {
+const scanSlug = (repo: string, gh: string) => {
   const env = { ...process.env, PATH: `${gh}:${process.env.PATH}` };
   return execFileSync('bash', [path.join(scripts, 'plot-fleet-scan.sh'), 'dependent'],
     { cwd: repo, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -388,7 +388,7 @@ test('waits: a branch declaring nothing is asked nothing', () => {
 
 // A `gh` shim answering per prerequisite: `answers` maps a branch to `MERGED`
 // or `OPEN`. Every other branch reports no PR, for the reason `ghShim` gives.
-const ghShimMany = (answers) => {
+const ghShimMany = (answers: { [s: string]: unknown; }|ArrayLike<unknown>) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-waits-gh-'));
   ctx.push(dir);
   const arms = Object.entries(answers).map(([prereq, state]) =>

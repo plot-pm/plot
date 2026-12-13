@@ -17,20 +17,20 @@ const scripts = path.resolve(here, '../../skills/plot/scripts');
 const undeliver = path.join(scripts, 'plot-undeliver.sh');
 const gate = path.join(scripts, 'plot-state-gate.sh');
 
-const made = [];
+const made: string[] = [];
 after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' });
 const cleanEnv = () => {
   const e = { ...process.env };
   for (const k of ['PLOT_UNATTENDED', 'PLOT_REPO_ROOT']) delete e[k];
   return e;
 };
 
-const LIST_FORM = (branches) => ['## Slices', '', '### Wave', '', ...branches.map((b) => `- \`${b}\` — work`), ''].join('\n');
-const HEADING_FORM = (branches) => ['## Slices', '', ...branches.map((b, i) => `### Slice ${i + 1} (Branch: ${b})`), ''].join('\n');
+const LIST_FORM = (branches: any[]) => ['## Slices', '', '### Wave', '', ...branches.map((b: any) => `- \`${b}\` — work`), ''].join('\n');
+const HEADING_FORM = (branches: any[]) => ['## Slices', '', ...branches.map((b: any, i: number) => `### Slice ${i + 1} (Branch: ${b})`), ''].join('\n');
 
 /**
  * A repo with one Delivered plan, a local bare origin, and a `gh` stub.
@@ -112,7 +112,7 @@ process.stdout.write(JSON.stringify(keep));
 
 const MERGED = { state: 'CLOSED', mergedAt: '2026-01-02T00:00:00Z' };
 const UNMERGED = { state: 'CLOSED' };
-const stateOf = (repo) => fs.readFileSync(path.join(repo, 'docs/plans/2026-01-01-thing.md'), 'utf8').match(/\*\*State:\*\* (\w+)/)[1];
+const stateOf = (repo: string) => fs.readFileSync(path.join(repo, 'docs/plans/2026-01-01-thing.md'), 'utf8').match(/\*\*State:\*\* (\w+)/)[1];
 
 for (const [name, form] of [['list form', LIST_FORM], ['heading form', HEADING_FORM]]) {
   test(`${name}: a merged and deleted branch decides Approved`, () => {
@@ -204,7 +204,7 @@ test('Active index and Delivered index from the config place the link and remove
   assert.ok(!fs.existsSync(path.join(s.repo, 'docs/plans/active')), 'no docs/plans/active/ directory');
 });
 
-const snapshot = (repo) => ({
+const snapshot = (repo: string) => ({
   plan: fs.readFileSync(path.join(repo, 'docs/plans/2026-01-01-thing.md')),
   status: git(repo, 'status', '--porcelain', '--untracked-files=all', '--ignored'),
 });

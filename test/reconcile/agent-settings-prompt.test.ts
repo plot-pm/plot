@@ -45,7 +45,7 @@ function repoWith({ settingsKey, prompt }) {
   return dir;
 }
 
-const check = (cwd) =>
+const check = (cwd: string) =>
   spawnSync('bash', [installer, '--check'], {
     cwd,
     encoding: 'utf8',

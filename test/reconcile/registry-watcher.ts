@@ -18,7 +18,7 @@ import { spawn } from 'node:child_process';
  * @param {string} [snapshotLog] file that receives the manifest text read at each hand-over
  * @returns {import('node:child_process').ChildProcess} the watcher; the caller kills it
  */
-export const registryWatcher = (manifest, handOvers, snapshotLog = '') => {
+export const registryWatcher = (manifest: string, handOvers: string|string[], snapshotLog = '') => {
   const queue = [handOvers].flat().filter((b) => b !== '');
   const script = `
     const fs = require('fs');

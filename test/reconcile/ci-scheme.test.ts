@@ -30,8 +30,8 @@ import path from 'node:path';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -53,7 +53,7 @@ const adapter = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-h
  * passed until Plot declared its own `CI` key. The absence and the value both
  * have to come from a repository saying so.
  */
-const repoWith = (keys) => {
+const repoWith = (keys: { [s: string]: unknown; }|ArrayLike<unknown>) => {
   const repo = scratch('plot-ci-scheme-');
   const lines = Object.entries(keys).map(([k, v]) => `- **${k}:** ${v}`).join('\n');
   fs.writeFileSync(path.join(repo, 'CLAUDE.md'), `## Plot Config\n\n${lines}\n`);
@@ -68,7 +68,7 @@ const repoWith = (keys) => {
  * usage `die` and exits before any assertion can run. Stdout of the op itself
  * is discarded; only the expression's output is returned.
  */
-const call = (expr, { repo = os.tmpdir(), env = {} } = {}) => {
+const call = (expr: string, { repo = os.tmpdir(), env = {} } = {}) => {
   const res = spawnSync('bash', ['-c', `. "${adapter}" backend >/dev/null 2>&1; ${expr}`], {
     cwd: repo,
     encoding: 'utf8',

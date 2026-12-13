@@ -42,7 +42,7 @@ import path from 'node:path';
 // this point call it: a function declaration is hoisted whole, while a `const`
 // it closed over would stay in the temporal dead zone until the module reached
 // it.
-function trackTemp(dir) {
+function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
@@ -53,7 +53,7 @@ process.on('exit', () => {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-fleet-scan.sh');
 
-let tmp, repo, empty, report, json;
+let tmp: fs.PathLike, repo: string, empty: string, report: string, json: { plans: any[]; };
 
 // PLOT_REPO_ROOT IS SCRUBBED, and the sandbox is the point. Since
 // `config-takes-the-callers-root`, `plot-config.sh` prefers an exported
@@ -72,10 +72,10 @@ const sandboxEnv = () => {
   return env;
 };
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
-function write(rel, content) {
+function write(rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
   const p = path.join(repo, rel);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, content);
@@ -193,8 +193,8 @@ before(() => {
 
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-const waveOf = (slug, name) =>
-  json.plans.find((p) => p.file.includes(slug)).waves.find((w) => w.name === name);
+const waveOf = (slug: string, name: string) =>
+  json.plans.find((p: { file: string|any[]; }) => p.file.includes(slug)).waves.find((w: { name: any; }) => w.name === name);
 const footer = () => report.trim().split('\n').at(-1);
 
 // Done-when 2 — the wave line agrees with its branch lines. A reader comparing

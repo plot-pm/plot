@@ -40,7 +40,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 
 /** Read one repo-relative file. */
-const read = (rel) => {
+const read = (rel: string) => {
   const p = path.join(repoRoot, rel);
   assert.ok(existsSync(p), `${rel} is missing`);
   return readFileSync(p, 'utf8');

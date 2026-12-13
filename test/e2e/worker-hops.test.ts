@@ -53,7 +53,7 @@ const CONFIG = [
  * The gating is the point. `feature/api` is BLOCKED until the tracer merges,
  * so the worker's second `--next` can only answer once its first slice landed.
  */
-function twoWavePlan(work, { slug, date = '2026-08-31' }) {
+function twoWavePlan(work: string, { slug, date = '2026-08-31' }: { slug: string; }) {
   const rel = `docs/plans/${date}-${slug}.md`;
   fs.mkdirSync(path.join(work, 'docs', 'plans', 'active'), { recursive: true });
   fs.mkdirSync(path.join(work, 'docs', 'plans', 'delivered'), { recursive: true });
@@ -88,7 +88,7 @@ function twoWavePlan(work, { slug, date = '2026-08-31' }) {
  * Dispatch itself is not called: it would START a worker, and this suite needs
  * to run the loop in the foreground with its own prompt and read its exit code.
  */
-function claimAsDispatcher(sb, branch) {
+function claimAsDispatcher(sb: { root: any; origin?: string; work: any; cleanup?: () => void; }, branch: string) {
   const wtRoot = path.join(sb.root, 'wt');
   const registry = path.join(sb.root, 'registry');
   fs.mkdirSync(wtRoot, { recursive: true });

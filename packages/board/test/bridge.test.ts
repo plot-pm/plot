@@ -83,7 +83,7 @@ function makeRepo() {
  * real, a fresh bridge there makes the board treat the fleet as the scan's
  * owner and spawn none, which these tests are not about.
  */
-function writeNoFleet(dir) {
+function writeNoFleet(dir: string) {
   fs.writeFileSync(path.join(dir, 'plot-fleetctl.sh'), '#!/usr/bin/env bash\necho "summary: supervisor=down"\nexit 1\n', { mode: 0o755 });
 }
 
@@ -136,7 +136,7 @@ function makeBrokenScan() {
  * hand: one real scan of the repo, recorded in the version-1 shape the file
  * adapter reads.
  */
-function fleetdWrites(repo) {
+function fleetdWrites(repo: string) {
   const out = execFileSync('bash', [path.join(SCRIPTS_DIR, 'plot-fleet-scan.sh'), '--json'], {
     cwd: repo,
     env: { ...process.env, PLOT_SCAN_RECORD: '0' },
@@ -151,7 +151,7 @@ function fleetdWrites(repo) {
   }), 'utf8');
 }
 
-const fetchFleet = async (port) => JSON.parse((await fetchRaw(port, '/api/fleet')).body);
+const fetchFleet = async (port: any) => JSON.parse((await fetchRaw(port, '/api/fleet')).body);
 
 /**
  * Plant a bridge file by hand, describing a repository state that does not
@@ -159,7 +159,7 @@ const fetchFleet = async (port) => JSON.parse((await fetchRaw(port, '/api/fleet'
  * disk rather than out of git — which is what lets "expired" and "outranked by
  * a real scan" be asserted at all.
  */
-function plantBridge(repo, { at, plan, branch }) {
+function plantBridge(repo: string, { at, plan, branch }: { at: number; plan: string; branch: string; }) {
   const file = path.join(repo, BRIDGE);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({
@@ -211,7 +211,7 @@ const WAIT_MS = 120_000;
  * So the file is what this waits for. It is also the honest thing to wait for:
  * the restart below can only be served by something already on disk.
  */
-async function waitForBridge(repo, port, { rows = 1 } = {}) {
+async function waitForBridge(repo: string, port: any, { rows = 1 } = {}) {
   // A BOUND THAT EXPIRES MUST SAY SO. 80 x 250 ms was 20 seconds, and a runner
   // slower than this machine reached it: the loop returned a fleet that had not
   // scanned yet, and an assertion two lines later reported the SYMPTOM -- a
@@ -234,7 +234,7 @@ async function waitForBridge(repo, port, { rows = 1 } = {}) {
 }
 
 describe('bridge: the last good pulse outlives the process', () => {
-  let fixture, broken, nofleet, first, second, beforeRestart, firstRequest, afterRestart;
+  let fixture: { repo: any; cleanup: any; tmp?: string; }, broken: { dir: any; cleanup: any; }, nofleet: { dir: any; cleanup: any; }, first: unknown, second: unknown, beforeRestart: { ready: unknown; rows: any[]; summary: { branches: any; }; ageSeconds: number; }, firstRequest: { ready: unknown; rows: string|any[]; }, afterRestart: { error: any; ready: unknown; rows: any[]; summary: { branches: unknown; }; ageSeconds: number; };
 
   before(async () => {
     fixture = makeRepo();
@@ -305,8 +305,8 @@ describe('bridge: the last good pulse outlives the process', () => {
     // the measured `0 branches across 0 plans`.
     assert.equal(afterRestart.ready, true, 'a restarted board must not report "no data yet"');
     assert.deepEqual(
-      afterRestart.rows.map((r) => r.branch).sort(),
-      beforeRestart.rows.map((r) => r.branch).sort(),
+      afterRestart.rows.map((r: { branch: any; }) => r.branch).sort(),
+      beforeRestart.rows.map((r: { branch: any; }) => r.branch).sort(),
     );
     assert.equal(afterRestart.summary.branches, beforeRestart.summary.branches);
   });
@@ -345,7 +345,7 @@ describe('bridge: the last good pulse outlives the process', () => {
 });
 
 describe('bridge: a real scan wins immediately over the file', () => {
-  let fixture, nofleet, server, fleet;
+  let fixture: { repo: any; cleanup: any; tmp?: string; }, nofleet: { dir: any; cleanup: any; }, server: unknown, fleet: { rows: any[]; ready: unknown; error: unknown; };
 
   before(async () => {
     fixture = makeRepo();
@@ -370,7 +370,7 @@ describe('bridge: a real scan wins immediately over the file', () => {
     let landed = false;
     while (Date.now() < deadline) {
       fleet = await fetchFleet(server.port);
-      const live = fleet.rows.some((r) => r.branch === 'feature/board-bridges-its-restart');
+      const live = fleet.rows.some((r: { branch: string; }) => r.branch === 'feature/board-bridges-its-restart');
       // THE BRIDGED ROW'S ABSENCE IS WAITED FOR, not merely asserted after.
       //
       // This loop tested two facts and kept a third. `live` says the scan has
@@ -383,7 +383,7 @@ describe('bridge: a real scan wins immediately over the file', () => {
       // 2008 ms — nowhere near the 120 s bound — with two of three sub-tests
       // passing and only `no bridged row may survive a completed scan`
       // failing. The scan had landed; the snapshot was taken one poll early.
-      const stale = fleet.rows.some((r) => r.branch === 'feature/a-branch-that-is-gone');
+      const stale = fleet.rows.some((r: { branch: string; }) => r.branch === 'feature/a-branch-that-is-gone');
       if (live && !stale) {
         landed = true;
         break;
@@ -401,11 +401,11 @@ describe('bridge: a real scan wins immediately over the file', () => {
 
   it('replaces every bridged row the moment a scan completes', () => {
     assert.ok(
-      fleet.rows.some((r) => r.branch === 'feature/board-bridges-its-restart'),
+      fleet.rows.some((r: { branch: string; }) => r.branch === 'feature/board-bridges-its-restart'),
       'the live scan should have landed',
     );
     assert.ok(
-      !fleet.rows.some((r) => r.branch === 'feature/a-branch-that-is-gone'),
+      !fleet.rows.some((r: { branch: string; }) => r.branch === 'feature/a-branch-that-is-gone'),
       'no bridged row may survive a completed scan',
     );
   });
@@ -430,7 +430,7 @@ describe('bridge: a real scan wins immediately over the file', () => {
 });
 
 describe('bridge: a repository with no origin still gets a pulse', () => {
-  let fixture, nofleet, server, fleet;
+  let fixture: { repo: any; cleanup: any; tmp?: string; }, nofleet: { dir: any; cleanup: any; }, server: unknown, fleet: { error: unknown; rows: any[]; };
 
   before(async () => {
     fixture = makeRepo();
@@ -442,7 +442,7 @@ describe('bridge: a repository with no origin still gets a pulse', () => {
     const deadline = Date.now() + WAIT_MS;
     while (Date.now() < deadline) {
       fleet = await fetchFleet(server.port);
-      if (fleet.error || fleet.rows.some((r) => r.branch === 'feature/board-bridges-its-restart')) break;
+      if (fleet.error || fleet.rows.some((r: { branch: string; }) => r.branch === 'feature/board-bridges-its-restart')) break;
       await new Promise((r) => setTimeout(r, 250));
     }
   });
@@ -456,14 +456,14 @@ describe('bridge: a repository with no origin still gets a pulse', () => {
   it('serves the checkout\'s plans with no scan error', () => {
     assert.equal(fleet.error, null, `the scan must not fail for a repository with no origin: ${fleet.error}`);
     assert.ok(
-      fleet.rows.some((r) => r.branch === 'feature/board-bridges-its-restart'),
+      fleet.rows.some((r: { branch: string; }) => r.branch === 'feature/board-bridges-its-restart'),
       'the plan in the checkout should be served',
     );
   });
 });
 
 describe('bridge: a stale-enough file is not served', () => {
-  let fixture, broken, server, fleet;
+  let fixture: { repo: any; cleanup: any; tmp?: string; }, broken: { dir: any; cleanup: any; }, server: unknown, fleet: { error: unknown; ready: unknown; rows: unknown; summary: { branches: unknown; }; };
 
   before(async () => {
     fixture = makeRepo();

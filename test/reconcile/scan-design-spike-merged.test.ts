@@ -15,11 +15,11 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-reconcile-scan.sh');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-let tmp, report;
+let tmp: fs.PathLike, report: string;
 
-const plan = (phase, branch) => `# A plan
+const plan = (phase: string, branch: string) => `# A plan
 
 ## Status
 
@@ -41,7 +41,7 @@ before(() => {
   git(repo, 'config', 'user.email', 'test@example.invalid');
   git(repo, 'config', 'user.name', 'Plot Test');
   git(repo, 'config', 'commit.gpgsign', 'false');
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -80,7 +80,7 @@ before(() => {
 });
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-const section = (n) => report.split(`== ${n}. `)[1].split('\n== ')[0];
+const section = (n: number) => report.split(`== ${n}. `)[1].split('\n== ')[0];
 
 test('scan: a merged spike of a Design plan is neither drift nor merged-but-not-delivered', () => {
   const footer = report.trim().split('\n').at(-1);

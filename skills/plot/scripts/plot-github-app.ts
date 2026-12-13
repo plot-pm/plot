@@ -23,7 +23,7 @@ import path from 'node:path';
 
 const api = (process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/+$/, '');
 
-const run = (cmd, args) => {
+const run = (cmd: string, args: any[]|readonly string[]) => {
   try {
     return { out: execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(), ok: true };
   } catch {
@@ -32,10 +32,10 @@ const run = (cmd, args) => {
 };
 
 /** The role a `## Plot Config` App key names, as it appears in env variables and key file names. */
-export const roleOf = (configKey) => configKey.replace(/\s+app$/i, '').toLowerCase();
+export const roleOf = (configKey: string) => configKey.replace(/\s+app$/i, '').toLowerCase();
 
 /** True where `appId` is safe to use inside a file name: non-empty, no `/`, no `..`. */
-export const validAppId = (appId) => Boolean(appId) && !appId.includes('/') && !appId.includes('..');
+export const validAppId = (appId: string|string[]) => Boolean(appId) && !appId.includes('/') && !appId.includes('..');
 
 /**
  * Where an App's private key is expected, as the first step that applies:
@@ -44,7 +44,7 @@ export const validAppId = (appId) => Boolean(appId) && !appId.includes('/') && !
  * where the config home is `env.XDG_CONFIG_HOME` or `<home>/.config`. Touches
  * no file. `appId` must pass `validAppId`.
  */
-export const appKeyPath = (role, appId, declaredPath, env, home, root) => {
+export const appKeyPath = (role: string, appId: string, declaredPath: string|undefined, env: NodeJS.ProcessEnv, home: string, root: string) => {
   const fromEnv = env[`PLOT_${role.toUpperCase()}_APP_KEY`];
   if (fromEnv) return fromEnv;
   if (declaredPath) return path.isAbsolute(declaredPath) ? declaredPath : path.join(root, declaredPath);
@@ -64,7 +64,7 @@ export const appKeyPath = (role, appId, declaredPath, env, home, root) => {
  * caller decides the exit code, since `commit-status` refuses an absent key
  * while the Writer and Merger identities fall back to the ambient one.
  */
-export const resolveApp = (configKey, here) => {
+export const resolveApp = (configKey: string, here: string) => {
   const declared = run('bash', [path.join(here, 'plot-config.sh'), 'get', configKey, '']);
   const [appId, key] = declared.out.split(/\s+/);
   if (!appId) {
@@ -87,7 +87,7 @@ export const resolveApp = (configKey, here) => {
   return { app: { appId, keyPath }, absent: false, reason: null };
 };
 
-const b64url = (text) => Buffer.from(text).toString('base64url');
+const b64url = (text: string) => Buffer.from(text).toString('base64url');
 
 /** An App JWT: `iat` 60 s back for clock drift, `exp` under GitHub's 10-minute ceiling. */
 export const appJwt = ({ appId, keyPath }) => {
@@ -97,7 +97,7 @@ export const appJwt = ({ appId, keyPath }) => {
 };
 
 /** One GitHub API call; resolves to `{ status, body }`, status 0 where the request never completed. */
-export const call = async (credential, method, route, body) => {
+export const call = async (credential: string|undefined, method: string, route: string, body: { state: string; context: string; description: string; target_url: string; }|undefined) => {
   try {
     const res = await fetch(`${api}/${route}`, {
       method,
@@ -120,7 +120,7 @@ export const call = async (credential, method, route, body) => {
  * where either call fails — the caller decides the exit code and message
  * prefix, since each of the three identities refuses differently.
  */
-export const installationToken = async (app, repo) => {
+export const installationToken = async (app: { appId: string; keyPath: any; }|null, repo: string|undefined) => {
   let jwt;
   try {
     jwt = appJwt(app);

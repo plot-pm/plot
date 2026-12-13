@@ -19,7 +19,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const source = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-github-app.ts');
 
-const made = [];
+const made: string[] = [];
 after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });

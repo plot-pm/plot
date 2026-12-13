@@ -21,7 +21,7 @@ import { makeSandbox, runScript, planMeta, sh } from './helpers.ts';
 const CONFIG = '- **Plan directory:** docs/plans/\n- **Active index:** docs/plans/active/\n';
 
 /** An approved, wave-structured plan, pushed to origin. Returns its rel path. */
-function wavePlan(work, { slug = 'fleet-flow', date = '2026-08-14' } = {}) {
+function wavePlan(work: string, { slug = 'fleet-flow', date = '2026-08-14' } = {}) {
   const rel = `docs/plans/${date}-${slug}.md`;
   fs.mkdirSync(path.join(work, 'docs', 'plans', 'active'), { recursive: true });
   fs.mkdirSync(path.join(work, 'docs', 'plans', 'delivered'), { recursive: true });
@@ -67,8 +67,8 @@ test('flow f: wave gating — a blocked wave yields no work until wave 1 merges'
   // The shipped parser must see the wave structure the plan declares.
   const meta = planMeta(sb.work, rel);
   assert.equal(meta.waves.length, 2, 'Tracer + Implementation');
-  assert.deepEqual(meta.waves[0].branches.map((b) => b.branch), ['feature/seam']);
-  assert.ok(meta.waves[1].branches.find((b) => b.branch === 'feature/dropped').deferred);
+  assert.deepEqual(meta.waves[0].branches.map((b: { branch: any; }) => b.branch), ['feature/seam']);
+  assert.ok(meta.waves[1].branches.find((b: { branch: string; }) => b.branch === 'feature/dropped').deferred);
 
   // Wave 1 open: only its branch is offered, and wave 2 is blocked.
   const first = runScript('plot-fleet-scan.sh', ['--offline', '--next', 'fleet-flow'],

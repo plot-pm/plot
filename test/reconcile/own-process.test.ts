@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { groupMembers, identityOf, isOwn, ownMembers, record, signalOwn, signalRecorded, SKEW_MS } from './own-process.ts';
 
-const alive = (pid) => {
+const alive = (pid: number|undefined) => {
   try { process.kill(pid, 0); return true; } catch { return false; }
 };
 
@@ -19,7 +19,7 @@ const launch = () => {
   return { child, exited };
 };
 
-const waitStarted = async (pid) => {
+const waitStarted = async (pid: number|undefined) => {
   for (let i = 0; i < 100 && identityOf(pid) === null; i += 1) await new Promise((r) => setTimeout(r, 10));
 };
 
@@ -103,7 +103,7 @@ test('own-process: signalRecorded stamps the pid with the file mtime', async () 
 
 // A detached `sh` that leads its own group, starts `sleep <secs>` in it and
 // exits: the leader's pid is gone and the sleep stays in group `pid`.
-const orphanGroup = async (secs) => {
+const orphanGroup = async (secs: number) => {
   const recordedAt = Date.now();
   const leader = spawn('sh', ['-c', `sleep ${secs} & exit 0`], { stdio: 'ignore', detached: true });
   const pid = leader.pid;
@@ -119,20 +119,20 @@ const orphanGroup = async (secs) => {
 
 // Ends a process this file started, only while it still has the start time
 // and command the test read.
-const endOrphan = (m) => {
+const endOrphan = (m: { pid: any; pgid?: number; startedAt: any; command: any; }) => {
   const id = identityOf(m.pid);
   if (id !== null && id.startedAt === m.startedAt && id.command === m.command) {
     try { process.kill(m.pid, 'SIGKILL'); } catch { /* already gone */ }
   }
 };
 
-const waitDead = async (pid) => {
+const waitDead = async (pid: number) => {
   for (let i = 0; i < 200 && alive(pid); i += 1) await new Promise((r) => setTimeout(r, 10));
   return !alive(pid);
 };
 
 // Puts a `ps` on PATH that runs `body`, for the duration of `fn`.
-const withFakePs = (body, fn) => {
+const withFakePs = (body: string, fn: { (): void; (): void; (): any; }) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-own-process-ps-'));
   fs.writeFileSync(path.join(dir, 'ps'), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
   const saved = process.env.PATH;

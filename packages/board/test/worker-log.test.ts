@@ -34,7 +34,7 @@ const TAIL_BYTES = 64 * 1024;
  * cards from the genuine helpers — only the fleet's view of what is checked out
  * where is under this test's control.
  */
-function stubScan(pulse) {
+function stubScan(pulse: { main?: string|undefined; read_ref?: string|undefined; local_head?: string|undefined; head?: string|undefined; fetch_failed?: boolean|undefined; fetch_error?: string|undefined; plan_source?: string|undefined; plans: any; summary?: { plans: number; waves: number; branches: any; claimed: any; eligible: number; blocked: number; deferred: number; merge_detect: string; }|{ plans: number; waves: number; branches: any; claimed: any; eligible: number; blocked: number; deferred: number; merge_detect: string; }|undefined; }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-board-scanstub-'));
   for (const name of fs.readdirSync(SCRIPTS_DIR)) {
     if (name === 'plot-fleet-scan.sh') continue;
@@ -47,7 +47,7 @@ function stubScan(pulse) {
   // is the distinction the streaming scan exists to draw.
   const json = path.join(dir, 'pulse.json');
   const lines = [
-    ...pulse.plans.map((plan) => JSON.stringify({ kind: 'plan', plan })),
+    ...pulse.plans.map((plan: any) => JSON.stringify({ kind: 'plan', plan })),
     JSON.stringify({ kind: 'reading', reading: pulse }),
   ];
   fs.writeFileSync(json, `${lines.join('\n')}\n`);
@@ -56,11 +56,11 @@ function stubScan(pulse) {
     `#!/usr/bin/env bash\ncat ${JSON.stringify(json)}\n`,
     { mode: 0o755 },
   );
-  return { dir, own: (repo) => ownTheScan(dir, repo, pulse), cleanup: () => rmTree(dir) };
+  return { dir, own: (repo: string) => ownTheScan(dir, repo, pulse), cleanup: () => rmTree(dir) };
 }
 
 /** The pulse shape `plot-fleet-scan.sh --json` really emits. */
-function pulse(branches) {
+function pulse(branches: string|any[]) {
   return {
     main: 'main',
     read_ref: 'abc123',
@@ -89,7 +89,7 @@ function pulse(branches) {
   };
 }
 
-function branch(name, worktree, over = {}) {
+function branch(name: string, worktree: string, over = {}) {
   return {
     branch: name,
     state: 'wip',
@@ -111,7 +111,7 @@ function branch(name, worktree, over = {}) {
 }
 
 /** GET the endpoint for a branch and parse the reply. */
-async function getLog(port, branchName) {
+async function getLog(port: any, branchName: string|number|boolean) {
   const res = await request(port, {
     method: 'GET',
     path: `/api/worker-log?branch=${encodeURIComponent(branchName)}`,
@@ -125,7 +125,7 @@ async function getLog(port, branchName) {
  * report `no-worktree` for every branch — a true answer to a different question
  * than the one these tests ask.
  */
-async function settle(port) {
+async function settle(port: any) {
   let last = '';
   for (let i = 0; i < 50; i++) {
     const res = await request(port, { method: 'GET', path: '/api/fleet' });
@@ -141,7 +141,7 @@ async function settle(port) {
 }
 
 describe('GET /api/worker-log: derived server-side, bounded, three answers', () => {
-  let tmp, server, stub, wtWithLog, wtNoLog, wtEmptyLog;
+  let tmp: string, server: unknown, stub: { own: any; dir: any; cleanup: any; }, wtWithLog: string, wtNoLog: string, wtEmptyLog: string;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-serve-the-log.md', content: PLAN }] });
@@ -245,7 +245,7 @@ describe('GET /api/worker-log: derived server-side, bounded, three answers', () 
 });
 
 describe('GET /api/worker-log: the bound, and saying so', () => {
-  let tmp, server, stub, wt;
+  let tmp: string, server: unknown, stub: { own: any; dir: any; cleanup: any; }, wt: string;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-serve-the-log.md', content: PLAN }] });
@@ -288,7 +288,7 @@ describe('GET /api/worker-log: the bound, and saying so', () => {
 // 4 s pulse carrying every agent's console output is a different product — and
 // that argument is kept only by the pulse staying as it was.
 describe('the pulse carries no log', () => {
-  let tmp, server, stub, wt;
+  let tmp: string, server: unknown, stub: { own: any; dir: any; cleanup: any; }, wt: string;
   const SECRET = 'SENTINEL-LOG-CONTENT-THAT-MUST-NOT-TRAVEL';
 
   before(async () => {

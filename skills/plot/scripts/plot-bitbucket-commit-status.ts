@@ -74,7 +74,7 @@ const API_BASE = (process.env.BITBUCKET_API_BASE || 'https://api.bitbucket.org/2
 // hold a caller (a PR merge gate, a desk loop) indefinitely.
 const FETCH_TIMEOUT_MS = 10_000;
 
-const refuse = (code, message) => {
+const refuse = (code: string|number|null|undefined, message: string) => {
   process.stderr.write(`plot-host: commit-status — ${message}\n`);
   process.exit(code);
 };
@@ -132,7 +132,7 @@ const envFileCandidate = () => {
 
 // `read_env_var`'s shape in JS: first assignment of NAME in the file, quotes
 // and trailing whitespace stripped, an `export ` prefix tolerated.
-const readEnvVar = (name, file) => {
+const readEnvVar = (name: string, file: string) => {
   const re = new RegExp(`^[ \\t]*(?:export[ \\t]+)?${name}=(.*)$`, 'm');
   const found = re.exec(file);
   if (!found) return '';
@@ -188,10 +188,10 @@ const reviewIdentity = () => {
 
 /** Every readable `.env` location, worktree first, as `{ label, text }`. */
 const envFileTexts = () => {
-  const found = [];
+  const found: { label: any; text: string; }[] = [];
   const worktreePath = path.join(repoRoot(), '.env');
   const seen = new Set();
-  const add = (file, label) => {
+  const add = (file: unknown, label: string) => {
     if (seen.has(file)) return;
     seen.add(file);
     try {
@@ -224,7 +224,7 @@ const operatorCredential = () => {
     const token = readEnvVar('BB_ACCESS_TOKEN', text);
     if (token) return { header: `Bearer ${token}`, what: 'BB_ACCESS_TOKEN', from: label };
   }
-  const basic = (email, token) => `Basic ${Buffer.from(`${email}:${token}`).toString('base64')}`;
+  const basic = (email: string, token: string) => `Basic ${Buffer.from(`${email}:${token}`).toString('base64')}`;
   const email = process.env.BB_EMAIL || '';
   const token = process.env.BB_TOKEN || '';
   if (email && token) return { header: basic(email, token), what: 'BB_EMAIL and BB_TOKEN', from: 'the environment' };

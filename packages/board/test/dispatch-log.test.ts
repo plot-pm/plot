@@ -22,11 +22,11 @@ const PLAN = `# Ship the widget
 `;
 
 /** Where the server will look for a slug's dispatcher log — the desk root. */
-const logPathFor = (repoRoot, slug) => path.join(repoRoot, '.worktrees', `plot-dispatch-${slug}.log`);
+const logPathFor = (repoRoot: string, slug: string) => path.join(repoRoot, '.worktrees', `plot-dispatch-${slug}.log`);
 
 describe('GET /api/dispatch-log: the dispatcher log, keyed by slug', () => {
-  let tmp, server;
-  const written = [];
+  let tmp: string, server: unknown;
+  const written: string[] = [];
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-dispatch-log-fixture-widget.md', content: PLAN }] });

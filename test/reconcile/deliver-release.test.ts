@@ -21,13 +21,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const deliver = path.join(SCRIPTS, 'plot-deliver.sh');
 
-let tmp, origin, repo, stubDir;
+let tmp: fs.PathLike, origin, repo: string, stubDir: fs.PathLike;
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
-function run(args, { cwd = repo, expectFail = false } = {}) {
+function run(args: string[], { cwd = repo, expectFail = false } = {}) {
   try {
     const childEnv = {
       ...process.env,
@@ -155,7 +155,7 @@ function planOnMain(rel = 'docs/plans/2026-09-01-release-me.md') {
 function refreshMain() {
   git(repo, 'fetch', '-q', 'origin', 'main');
 }
-function tag(name, target) {
+function tag(name: string, target: string) {
   // Annotated, pointing at `target` (a commit or ref). `git log -1
   // --format=%as <tag>` reads the TARGET COMMIT's own author date — set when
   // that commit was made, not when the tag object is created — so a test
@@ -164,7 +164,7 @@ function tag(name, target) {
   execFileSync('git', ['tag', '-a', name, '-m', name, target], { cwd: repo });
   git(repo, 'push', '-q', 'origin', name);
 }
-function commitDate(ref) {
+function commitDate(ref: string) {
   return git(repo, 'log', '-1', '--format=%as', ref).trim();
 }
 
@@ -202,7 +202,7 @@ test('release: a PR with no mergeCommit is refused, writing nothing', () => {
   assert.equal(git(repo, 'status', '--porcelain').trim(), '');
 });
 
-const DEFERRED_PLAN = (slices) => `# Release me
+const DEFERRED_PLAN = (slices: string) => `# Release me
 
 ## Status
 

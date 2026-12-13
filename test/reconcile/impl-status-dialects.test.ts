@@ -36,10 +36,10 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const implStatus = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-impl-status.sh');
 
-const ctx = [];
+const ctx: string[] = [];
 after(() => { for (const t of ctx) fs.rmSync(t, { recursive: true, force: true }); });
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 // A `gh` that answers the two calls this helper makes:
 //   pr view <n> --json …   → a MERGED PR carrying that number
@@ -68,7 +68,7 @@ printf '%s' '{}'
 
 // A repo holding one plan whose branches section is supplied verbatim, so each
 // test states the dialect it is about rather than sharing a fixture that drifts.
-function repoWithPlan(sectionBody) {
+function repoWithPlan(sectionBody: string) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-implst-'));
   ctx.push(tmp);
   const origin = path.join(tmp, 'origin.git');
@@ -94,7 +94,7 @@ function repoWithPlan(sectionBody) {
   return repo;
 }
 
-function statusOf(repo, { mergedHeads = [] } = {}) {
+function statusOf(repo: string, { mergedHeads = [] } = {}) {
   const stub = stubGh(mergedHeads);
   const out = execFileSync('bash', [implStatus, 'a-plan'], {
     encoding: 'utf8', cwd: repo,
@@ -103,8 +103,8 @@ function statusOf(repo, { mergedHeads = [] } = {}) {
   return JSON.parse(out);
 }
 
-const branchesOf = (j) => (j.prs || []).map((p) => p.branch).sort();
-const prsOf = (j) => (j.prs || []).map((p) => p.number).sort((a, b) => a - b);
+const branchesOf = (j: { prs: any; }) => (j.prs || []).map((p: { branch: any; }) => p.branch).sort();
+const prsOf = (j: { prs: any; }) => (j.prs || []).map((p: { number: any; }) => p.number).sort((a: number, b: number) => a - b);
 
 // THE MAJORITY DIALECT, and the one that was invisible.
 test('a Waves plan reports the branches named in its headings', () => {

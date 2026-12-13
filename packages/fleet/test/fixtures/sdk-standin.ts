@@ -11,7 +11,7 @@ const runner = await loop.runnerDeps({
   repoRoot: desk,
   worktree: desk,
   agent: '',
-  configKey: (_root, key) => ({ 'Agent runner': 'sdk', 'Worker command': 'PLOT_MODEL=sonnet plot-worker-loop.sh' })[key],
+  configKey: (_root: any, key: string|number) => ({ 'Agent runner': 'sdk', 'Worker command': 'PLOT_MODEL=sonnet plot-worker-loop.sh' })[key],
   ports: { processes: { childrenOf: async () => ({ ok: true, value: [] }) }, boundedRun: { run: async () => ({ ok: false, why: 'failed' }) } },
   boundSeconds: Number(bound),
   agentSettings: '',

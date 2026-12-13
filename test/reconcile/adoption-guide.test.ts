@@ -14,13 +14,13 @@
 // It reads the repository and writes nothing, so it creates no temp entry.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, type PathOrFileDescriptor } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
-const read = (rel) => readFileSync(path.join(repoRoot, rel), 'utf8');
+const read = (rel: string) => readFileSync(path.join(repoRoot, rel), 'utf8');
 const GUIDE = 'docs/adoption-guide.md';
 const PLAN = 'docs/plans/2026-11-21-a-guide-leads-from-install-to-the-first-autonomous-run.md';
 const BITBUCKET_PLAN = 'docs/plans/2026-12-02-plot-runs-in-a-bitbucket-code-repository.md';
@@ -63,7 +63,7 @@ test('the heading that opens tier two sits between level 2 and level 3', () => {
   assert.ok(levelHeadings[1].at < tierTwo.at && tierTwo.at < levelHeadings[2].at, 'the tier-two heading is not between level 2 and level 3');
 });
 
-const textBetween = (from, to) => prose.slice(from, to);
+const textBetween = (from: number|undefined, to: number|undefined) => prose.slice(from, to);
 
 test('tier one ends with the statement that a team can stop there', () => {
   assert.match(textBetween(levelHeadings[1].at, tierTwo.at), /Tier one ends here[^\n]*a team can stop here/);
@@ -106,7 +106,7 @@ const steps = stepStarts.map((m) => {
   const end = boundaries.find((b) => b > m.index);
   return { number: Number(m[1]), title: m[2], body: prose.slice(m.index, end), raw: guide.slice(m.index, end) };
 });
-const step = (n) => steps.find((s) => s.number === n)?.body ?? '';
+const step = (n: number) => steps.find((s) => s.number === n)?.body ?? '';
 
 test('the guide holds fourteen steps numbered 1 to 14', () => {
   assert.deepEqual(steps.map((s) => s.number), Array.from({ length: 14 }, (_, i) => i + 1));
@@ -120,7 +120,7 @@ test('each step has a Do line and a Check line', () => {
 });
 
 test('the steps sit under the levels the plan gives them', () => {
-  const levelOf = (n) => levelHeadings.filter((h) => h.at < stepStarts.find((m) => Number(m[1]) === n).index).length;
+  const levelOf = (n: number) => levelHeadings.filter((h) => h.at < stepStarts.find((m) => Number(m[1]) === n).index).length;
   const want = { 1: 1, 4: 1, 5: 2, 6: 3, 7: 3, 8: 4, 14: 4 };
   for (const [n, level] of Object.entries(want)) assert.equal(levelOf(Number(n)), level, `step ${n} is not under level ${level}`);
 });
@@ -165,8 +165,8 @@ test('step 12 switches review on and proves both status writers before step 13 a
 
 // GitHub's heading anchor: lower case, every character but a letter, a digit,
 // a space, a hyphen or an underscore removed, each space a hyphen.
-const slug = (heading) => heading.toLowerCase().replace(/[^a-z0-9 _-]/g, '').replace(/ /g, '-');
-const anchorsOf = (file) => new Set([...readFileSync(file, 'utf8').replace(FENCE, '').matchAll(/^#{1,6} (.+)$/gm)].map((m) => slug(m[1].trim())));
+const slug = (heading: string) => heading.toLowerCase().replace(/[^a-z0-9 _-]/g, '').replace(/ /g, '-');
+const anchorsOf = (file: PathOrFileDescriptor) => new Set([...readFileSync(file, 'utf8').replace(FENCE, '').matchAll(/^#{1,6} (.+)$/gm)].map((m) => slug(m[1].trim())));
 
 const links = [...prose.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1]).filter((href) => !/^[a-z]+:/.test(href));
 
@@ -301,7 +301,7 @@ test('the git floor equals the one plot-board-probe.sh states', () => {
 // A plan's question list runs from its label line ("Second operator ...:",
 // "Bitbucket run ...:") to the next line that ends in a colon and opens another
 // list, or to the next heading.
-const questionList = (file, label) => {
+const questionList = (file: string, label: string) => {
   const plan = read(file);
   const start = plan.indexOf(`\n${label}`);
   assert.notEqual(start, -1, `${file} has no "${label}" list`);
@@ -309,7 +309,7 @@ const questionList = (file, label) => {
   const end = rest.findIndex((l) => /^\S.*:\s*$/.test(l) || /^#/.test(l));
   return rest.slice(0, end === -1 ? undefined : end);
 };
-const openIdsOf = (lines) => lines.map((l) => l.match(/^- \[ \] `\[(question-[a-z-]+)\]`/)?.[1]).filter(Boolean);
+const openIdsOf = (lines: any[]) => lines.map((l: { match: (arg0: RegExp) => any[]; }) => l.match(/^- \[ \] `\[(question-[a-z-]+)\]`/)?.[1]).filter(Boolean);
 const openIds = [
   ...openIdsOf(questionList(PLAN, 'Second operator')),
   ...openIdsOf(questionList(BITBUCKET_PLAN, 'Bitbucket run')),

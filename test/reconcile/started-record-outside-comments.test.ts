@@ -47,13 +47,13 @@ const dispatch = path.join(SCRIPTS, 'plot-dispatch.sh');
 const meta = path.join(SCRIPTS, 'plot-plan-meta.sh');
 const TEMPLATE = path.resolve(here, '../../skills/plot/templates/plan.md');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /**
  * Hand one branch over for real and read back what landed on the default
  * branch — the only copy any consumer reads.
  */
-const handOverAndRead = (statusBlock) => {
+const handOverAndRead = (statusBlock: string) => {
   const t = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-started-comment-'));
   const o = path.join(t, 'origin.git');
   const r = path.join(t, 'repo');
@@ -134,7 +134,7 @@ test('the Started record lands where the parser reads it, not in the template co
     'the plan reports no Started record — it was written into the template comment, '
     + 'where plot-plan-meta.sh cannot see it, so the plan reads as never dispatched '
     + 'while the branch is being worked');
-  assert.ok(parsed.started_raw.some((s) => s.includes('`feature/s`')),
+  assert.ok(parsed.started_raw.some((s: string|string[]) => s.includes('`feature/s`')),
     `the handed-over branch is not on the record: ${JSON.stringify(parsed.started_raw)}`);
 });
 

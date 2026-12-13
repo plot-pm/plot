@@ -17,9 +17,9 @@ const probeScript = path.join(
   here, '..', '..', 'skills', 'plot', 'scripts', 'plot-board-probe.sh',
 );
 
-let tmp;
+let tmp: fs.PathLike;
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
@@ -33,7 +33,7 @@ function git(cwd, ...args) {
  * plugin, because the key was never seen. Inherited environment that silently
  * redirects a read must not reach a test that exists to measure that read.
  */
-function probe(cwd, { stubDir, env = {} } = {}) {
+function probe(cwd: string, { stubDir, env = {} } = {}) {
   const { PLOT_REPO_ROOT: _drop, ...clean } = process.env;
   const out = execFileSync('bash', [probeScript], {
     encoding: 'utf8',
@@ -317,7 +317,7 @@ test('probe: picks the newest cache copy over the marketplaces checkout', () => 
   // lexical sort of the path.
   const r = repoWith({}, { config: '- **Plan directory:** docs/plans/\n' });
   const plugins = fakePlugin({ cacheVersions: ['2.0.0', '2.5.0'] });
-  const cached = (v) => path.join(plugins, 'cache', 'plot-marketplace', 'plot', v,
+  const cached = (v: string) => path.join(plugins, 'cache', 'plot-marketplace', 'plot', v,
     'skills', 'plot', 'scripts', 'board', 'board-server.mjs');
   fs.utimesSync(cached('2.5.0'), new Date('2026-08-01'), new Date('2026-08-01'));
   fs.utimesSync(cached('2.0.0'), new Date('2026-08-18'), new Date('2026-08-18'));
@@ -365,7 +365,7 @@ test('probe: a host without a plugin directory falls through to checkout', () =>
 // a probe that still searched it first would fail rather than pass by absence.
 
 /** Add an install under `cache/` carrying an artifact (or not), returning its installPath. */
-function cachedInstall(plugins, version, { withArtifact = true } = {}) {
+function cachedInstall(plugins: string, version: string, { withArtifact = true } = {}) {
   const installPath = path.join(plugins, 'cache', 'plot-marketplace', 'plot', version);
   const board = path.join(installPath, 'skills', 'plot', 'scripts', 'board');
   fs.mkdirSync(board, { recursive: true });
@@ -374,7 +374,7 @@ function cachedInstall(plugins, version, { withArtifact = true } = {}) {
 }
 
 /** Write `installed_plugins.json` with these plot@plot-marketplace entries. */
-function writeRegistry(plugins, entries) {
+function writeRegistry(plugins: string, entries: ({ scope: string; installPath: string; version: string; projectPath?: undefined; }|{ scope: string; installPath: string; version: string; projectPath: string; })[]) {
   fs.writeFileSync(path.join(plugins, 'installed_plugins.json'), JSON.stringify({
     version: 2,
     plugins: {
@@ -491,7 +491,7 @@ const NEEDED = ['bash', 'git', 'find', 'grep', 'sed', 'awk', 'stat', 'wc',
  * to be the WHOLE of PATH (see isolatedPath), so omission means unfindable.
  * Mirrors stubHost() in test/e2e/helpers.ts.
  */
-function stubClis(specs) {
+function stubClis(specs: { [s: string]: unknown; }|ArrayLike<unknown>) {
   const dir = fs.mkdtempSync(path.join(tmp, 'stub-'));
   for (const [name, { stdout = '', exit = 0 }] of Object.entries(specs)) {
     fs.writeFileSync(
@@ -525,7 +525,7 @@ function stubClis(specs) {
  * it as found regardless of the executable bit. Hence: one directory, holding
  * exactly what the probe may see.
  */
-function isolatedPath(stubDir) {
+function isolatedPath(stubDir: string) {
   return { PATH: stubDir };
 }
 
@@ -654,7 +654,7 @@ test('probe: "signed in" alone never reads as ok', () => {
  * still costs what the offline test was chosen to avoid. This appends one line
  * per invocation to a file the test reads.
  */
-function countingJen(stubDir, logPath) {
+function countingJen(stubDir: string, logPath: string) {
   fs.writeFileSync(
     path.join(stubDir, 'jen'),
     `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> ${JSON.stringify(logPath)}\nexit 0\n`,
@@ -671,7 +671,7 @@ function countingJen(stubDir, logPath) {
  * dropped and the probe asked a different question than the test names. Caught
  * while writing these gates.
  */
-function jenFor(instance, extraEnv = {}) {
+function jenFor(instance: string, extraEnv = {}) {
   const r = repoWith({}, {
     config: `- **Plan directory:** docs/plans/\n- **Jenkins instance:** ${instance}\n`,
   });
@@ -799,7 +799,7 @@ test('probe: the job-path reading invokes jen ZERO times', () => {
  * This stub reproduces that discrimination, so the test can tell a correct
  * argument from a wrong one, and records every call for the argument assertion.
  */
-function slugAwareJen(stubDir, expectedSlug, logPath) {
+function slugAwareJen(stubDir: string, expectedSlug: any, logPath: string) {
   fs.writeFileSync(
     path.join(stubDir, 'jen'),
     `#!/usr/bin/env bash
@@ -824,7 +824,7 @@ exit 0
 }
 
 /** Probes `instance` against a `jen` that only answers for `expectedSlug`. */
-function authFor(instance, expectedSlug) {
+function authFor(instance: string, expectedSlug: string) {
   const r = repoWith({}, {
     config: `- **Plan directory:** docs/plans/\n- **Jenkins instance:** ${instance}\n`,
   });
@@ -839,7 +839,7 @@ function authFor(instance, expectedSlug) {
 }
 
 /** What the probe handed `jen -I`, read back from the recorded invocation. */
-function dashI(calls) {
+function dashI(calls: any[]) {
   const m = / -I (\S+)/.exec(` ${calls[0] ?? ''}`);
   return m ? m[1] : undefined;
 }

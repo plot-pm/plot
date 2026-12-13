@@ -15,7 +15,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const adapter = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-host.sh');
 const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
 
-const temps = [];
+const temps: string[] = [];
 process.on('exit', () => {
   for (const dir of temps) rmSync(dir, { recursive: true, force: true });
 });
@@ -60,7 +60,7 @@ const prune = (value, paths) => {
 process.stdout.write(JSON.stringify(fields.length === 0 || process.env.STUB_NO_PRUNE ? envelope : prune(envelope, fields)));
 `;
 
-const makeBb = (rows) => {
+const makeBb = (rows: { id: number; title: string; state: string; draft: boolean; updated_on: string; created_on: string; description: string; links: { html: { href: string; }; }; author: { nickname: string; display_name: string; }; source: { branch: { name: string; }; commit: { hash: string; }; }; destination: { branch: { name: string; }; }; merge_commit: { hash: string; }|null; }[]) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-bb-requests-'));
   temps.push(dir);
   writeFileSync(path.join(dir, 'bb'), STUB);
@@ -72,7 +72,7 @@ const makeBb = (rows) => {
   return dir;
 };
 
-const ask = (dir, args, env = {}) => {
+const ask = (dir: string, args: string[], env = {}) => {
   const calls = path.join(dir, 'bb.calls');
   rmSync(calls, { force: true });
   const res = spawnSync('bash', [adapter, ...args], {
@@ -94,7 +94,7 @@ const ask = (dir, args, env = {}) => {
 const STATES = ['OPEN', 'MERGED', 'DECLINED'];
 
 /** `count` pull requests, one branch each, cycling through the three states, every field a projection reads set. */
-const pullRequests = (count) =>
+const pullRequests = (count: number) =>
   Array.from({ length: count }, (_, i) => ({
     id: i + 1,
     title: `PR ${i + 1}`,

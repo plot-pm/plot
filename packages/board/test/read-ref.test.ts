@@ -154,7 +154,7 @@ function makeFetchFailedScan() {
   return { dir, cleanup: () => rmTree(dir) };
 }
 
-const fetchFleet = async (port) => JSON.parse((await fetchRaw(port, '/api/fleet')).body);
+const fetchFleet = async (port: any) => JSON.parse((await fetchRaw(port, '/api/fleet')).body);
 
 /**
  * Plant a bridge carrying an arbitrary pulse shape.
@@ -163,7 +163,7 @@ const fetchFleet = async (port) => JSON.parse((await fetchRaw(port, '/api/fleet'
  * including OMITTING them, which is the whole old-scan case. A default that
  * filled them in would make the absent shape untestable.
  */
-function plantBridge(repo, pulse) {
+function plantBridge(repo: string, pulse: { head: string; read_ref: string; local_head: string; fetch_failed?: boolean; }) {
   const file = path.join(repo, BRIDGE);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({
@@ -205,7 +205,7 @@ function plantBridge(repo, pulse) {
  * awaited, so the FIRST request already carries it — no polling for a scan that
  * is designed never to land.
  */
-async function serve(repo, scriptsDir, pulse) {
+async function serve(repo: string, scriptsDir: any, pulse: { head: string; read_ref?: string; local_head?: string; }) {
   plantBridge(repo, pulse);
   const server = await startServer(repo, { PLOT_SCRIPTS_DIR: scriptsDir });
   try {
@@ -216,7 +216,7 @@ async function serve(repo, scriptsDir, pulse) {
 }
 
 describe('/api/fleet names the ref it read', () => {
-  let fixture, broken;
+  let fixture: { cleanup: any; repo: any; tmp?: string; }, broken: { cleanup: any; dir: any; };
 
   before(() => {
     fixture = makeRepo();
@@ -229,7 +229,7 @@ describe('/api/fleet names the ref it read', () => {
   });
 
   describe('a scan that reports read_ref (the sibling branch has landed)', () => {
-    let fleet;
+    let fleet: { readRef: unknown; localHead: unknown; readRefAge: unknown; ageSeconds: any; };
 
     before(async () => {
       // The divergence is CONSTRUCTED, not hoped for: the read ref and the
@@ -262,7 +262,7 @@ describe('/api/fleet names the ref it read', () => {
   });
 
   describe('a scan that emits only head (the fallback path)', () => {
-    let fleet;
+    let fleet: { localHead: unknown; readRef: unknown; readRefAge: any; };
 
     before(async () => {
       // Exactly today's shape: `head` and nothing else. This is what the
@@ -312,7 +312,7 @@ describe('/api/fleet names the ref it read', () => {
   });
 
   describe('before any pulse has landed', () => {
-    let fleet, empty;
+    let fleet: { ready: unknown; readRef: unknown; localHead: unknown; readRefAge: unknown; }, empty: { repo: any; cleanup: any; tmp?: string; };
 
     before(async () => {
       // No bridge, and a scan that cannot succeed: nothing has ever been read.
@@ -346,7 +346,7 @@ describe('/api/fleet names the ref it read', () => {
     // `fetch_failed` rule as `refresh`'s, applied to the seed. A seed that
     // skipped the check would date a fetch the bridged scan never made, which
     // is the exact false claim `readRefAge` exists to refuse.
-    let fleet, seeded;
+    let fleet: { readRefAge: unknown; ageSeconds: unknown; }, seeded: { repo: any; cleanup: any; tmp?: string; };
 
     before(async () => {
       seeded = makeRepo();
@@ -386,7 +386,7 @@ describe('/api/fleet names the ref it read', () => {
     // standing in for a real `plot-fleetd` pulse. The live scan this server
     // then runs is the one pointed at `makeFetchFailedScan()`, and the
     // assertion is that it must not move `fetchedAt` forward.
-    let restarted, seededAt, failing, fleet;
+    let restarted: { repo: any; tmp: any; cleanup: any; }, seededAt, failing: { dir: any; cleanup: any; }, fleet: { error: unknown; readRefAge: number; };
 
     before(async () => {
       restarted = makeRepo();

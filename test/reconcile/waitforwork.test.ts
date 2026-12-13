@@ -26,7 +26,7 @@
 // has its own tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -35,17 +35,17 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number|undefined) => new Promise((r) => setTimeout(r, ms));
 
 /** Is this pid still there? `kill -0` without the signal. */
-const alive = (pid) => {
+const alive = (pid: number|undefined) => {
   try { process.kill(pid, 0); return true; } catch { return false; }
 };
 
 /** Poll until `check()` is truthy or the deadline passes; returns the value. */
-async function until(check, ms, what) {
+async function until(check: { (): string|null; (): boolean; (): any; }, ms: number, what: string) {
   const deadline = Date.now() + ms;
   for (;;) {
     const got = await check();
@@ -112,7 +112,7 @@ function sandbox() {
 }
 
 /** Claim a branch the way the dispatcher does, and hand the worker a desk. */
-function claim(sb, branch) {
+function claim(sb: { root: any; origin?: string; work: any; }, branch: string) {
   const wtRoot = path.join(sb.root, 'worktrees');
   fs.mkdirSync(wtRoot, { recursive: true });
   const wt = path.join(wtRoot, `plot-wt-${branch.replace(/\//g, '-')}`);
@@ -139,7 +139,7 @@ git -C "$PLOT_WORKTREE" push -q origin "$PLOT_BRANCH"
 
 test('a free agent waits instead of exiting, and can still be stopped', async () => {
   const sb = sandbox();
-  let child;
+  let child: ChildProcess;
   try {
     const { wt } = claim(sb, 'feature/seam');
 

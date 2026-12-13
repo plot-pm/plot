@@ -35,7 +35,7 @@ const SCRIPTS = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const approve = path.join(SCRIPTS, 'plot-approve.sh');
 const scan = path.join(SCRIPTS, 'plot-fleet-scan.sh');
 
-let stubDir, statePath;
+let stubDir: fs.PathLike, statePath: fs.PathOrFileDescriptor;
 
 /**
  * A plan carrying TWO phase records, which is the reporter's exact shape.
@@ -47,7 +47,7 @@ let stubDir, statePath;
  *
  * @param branch the one branch the plan names, so the scan has a wave to judge.
  */
-const bothShapesPlan = (branch) => `---
+const bothShapesPlan = (branch: string) => `---
 status: Draft
 phase: Draft
 type: bug
@@ -71,7 +71,7 @@ type: bug
 `;
 
 /** The same plan with ONE record, in the block — what nearly every plan looks like. */
-const statusOnlyPlan = (branch) => `# A plan carrying one phase record
+const statusOnlyPlan = (branch: string) => `# A plan carrying one phase record
 
 ## Status
 
@@ -135,7 +135,7 @@ after(() => fs.rmSync(stubDir, { recursive: true, force: true }));
  * @param planBody the whole plan file, so each test states its own shape.
  * @returns the approval output and the scan's JSON before and after it.
  */
-const approveThenScan = (planBody) => {
+const approveThenScan = (planBody: string) => {
   const rel = 'docs/plans/2026-09-17-two-records.md';
   const { tmp, repo } = makeApproveSandbox({
     prefix: 'plot-approve-effect-',
@@ -175,7 +175,7 @@ const approveThenScan = (planBody) => {
 };
 
 /** The scan's verdict for the plan's one wave, whatever shape the payload takes. */
-const waveOf = (scanJson) => {
+const waveOf = (scanJson: { plans: any; }) => {
   const plan = (scanJson.plans ?? [])[0];
   assert.ok(plan, `the scan reported no plan:\n${JSON.stringify(scanJson, null, 2)}`);
   const wave = (plan.waves ?? [])[0];

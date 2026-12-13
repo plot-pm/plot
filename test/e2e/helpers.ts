@@ -15,7 +15,7 @@ export const REPO_ROOT = path.resolve(here, '..', '..');
 export const SCRIPTS = path.join(REPO_ROOT, 'skills', 'plot', 'scripts');
 export const TEMPLATE = path.join(REPO_ROOT, 'skills', 'plot', 'templates', 'plan.md');
 
-export function sh(cwd, cmd) {
+export function sh(cwd: string, cmd: string) {
   return execSync(cmd, { cwd, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
 }
 
@@ -83,7 +83,7 @@ export function stubHost(casesJs = 'process.stdout.write("{}")') {
  * @param scripts the script directory, for a caller testing a copy of the tree.
  * @returns { worktree, out } — where the desk is, and what the run printed.
  */
-export function staffDesk(work, branch,
+export function staffDesk(work: string, branch: string,
   { env = {}, envBase = process.env, scripts = SCRIPTS } = {}) {
   const worktree = path.join(path.dirname(work), `plot-wt-${branch.replace(/\//g, '-')}`);
   execFileSync('git', ['worktree', 'add', '-q', '-b', branch, worktree, 'origin/main'],
@@ -96,7 +96,7 @@ export function staffDesk(work, branch,
   return { worktree, out };
 }
 
-export function runScript(script, args, { cwd, stub, env = {} }) {
+export function runScript(script: string, args: any[], { cwd, stub, env = {} }: { cwd: any; stub?: any; }) {
   return execFileSync('bash', [path.join(SCRIPTS, script), ...args], {
     cwd,
     encoding: 'utf8',
@@ -108,7 +108,7 @@ export function runScript(script, args, { cwd, stub, env = {} }) {
   });
 }
 
-export function planMeta(cwd, file, stub) {
+export function planMeta(cwd: string, file: string, stub: { dir: string; calls: () => string[]; }|undefined) {
   const out = runScript('plot-plan-meta.sh', [file], { cwd, stub });
   return JSON.parse(out.trim().split('\n').pop());
 }
@@ -123,7 +123,7 @@ export function planMeta(cwd, file, stub) {
  * lifecycle step that required the link to exist — the harness guaranteed the
  * precondition that was under test.
  */
-export function instantiatePlan(work, { date, slug, title, fields = {}, link = true }) {
+export function instantiatePlan(work: string, { date, slug, title, fields = {}, link = true }: { date: string; slug: any; title: any; link?: false; fields?: { Review: string; Impl: string; }|{ Review: string; Impl: string; }|{ Review: string; Impl: string; }|{ Type: string; Review: string; Impl: string; }; }) {
   let t = fs.readFileSync(TEMPLATE, 'utf8')
     .replace(/<title>/g, title)
     .replace(/<slug>/g, slug);
@@ -157,7 +157,7 @@ export function instantiatePlan(work, { date, slug, title, fields = {}, link = t
  * @param to - the state to write.
  * @returns the new contents.
  */
-export const flipState = (text, from, to) => {
+export const flipState = (text: string, from: string, to: string) => {
   const line = new RegExp(`- \\*\\*(State|Phase):\\*\\* ${from}\\b`);
   const found = text.match(line);
   if (!found) throw new Error(`helpers: no '- **State:** ${from}' line to flip to ${to}`);
@@ -165,7 +165,7 @@ export const flipState = (text, from, to) => {
 };
 
 /** The documented approve record edit (skill plot-approve step 4, mechanized). */
-export function recordApproval(work, rel, { who = 'alice', channel = 'in-session', date = '2026-07-31' } = {}) {
+export function recordApproval(work: string, rel: string, { who = 'alice', channel = 'in-session', date = '2026-07-31' } = {}) {
   const f = path.join(work, rel);
   let t = fs.readFileSync(f, 'utf8');
   t = flipState(t, 'Draft', 'Approved');
@@ -173,7 +173,7 @@ export function recordApproval(work, rel, { who = 'alice', channel = 'in-session
   fs.writeFileSync(f, t);
 }
 
-export function recordStarted(work, rel, { who = 'alice', branch, date = '2026-07-31' }) {
+export function recordStarted(work: string, rel: string, { who = 'alice', branch, date = '2026-07-31' }: { branch: string; }) {
   const f = path.join(work, rel);
   let t = fs.readFileSync(f, 'utf8');
   t = t.replace(/- \*\*Approved:\*\* [^\n]*/, (m) => `${m}\n- **Started:** ${date}, ${who}, \`${branch}\``);
@@ -187,7 +187,7 @@ export function recordStarted(work, rel, { who = 'alice', branch, date = '2026-0
  * plan flipped to Delivered without one is filtered out of the terminal group
  * entirely. The phase alone is not the whole transition.
  */
-export function recordDelivered(work, rel, { date = '2026-07-31' } = {}) {
+export function recordDelivered(work: string, rel: string, { date = '2026-07-31' } = {}) {
   const f = path.join(work, rel);
   let t = fs.readFileSync(f, 'utf8');
   t = flipState(t, 'Approved', 'Delivered');
@@ -195,7 +195,7 @@ export function recordDelivered(work, rel, { date = '2026-07-31' } = {}) {
   fs.writeFileSync(f, t);
 }
 
-export function annotatePr(work, rel, branch, ref) {
+export function annotatePr(work: string, rel: string, branch: string, ref: string) {
   const f = path.join(work, rel);
   let t = fs.readFileSync(f, 'utf8');
   t = t.replace(new RegExp("(- `" + branch.replace('/', '\\/') + "`[^\\n]*)"), `$1 → ${ref}`);
@@ -203,7 +203,7 @@ export function annotatePr(work, rel, branch, ref) {
 }
 
 /** Run the phase gate exactly as the hook would (stdin JSON). */
-export function runGate(cwd, command) {
+export function runGate(cwd: string, command: string) {
   const input = JSON.stringify({ tool_input: { command } });
   try {
     execFileSync('bash', [path.join(SCRIPTS, 'plot-phase-gate.sh')], { cwd, input, encoding: 'utf8' });

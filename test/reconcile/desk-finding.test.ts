@@ -30,9 +30,9 @@ const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const scan = path.join(scripts, 'plot-reconcile-scan.sh');
 const reap = path.join(scripts, 'plot-reap.sh');
 
-let tmp, repo, report, reapReport;
+let tmp: fs.PathLike, repo: string, report: string, reapReport: string;
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 before(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-desk-'));
@@ -165,7 +165,7 @@ test('desk: section 21 agrees with the reaper that a correction is not unlanded 
     git(r, 'commit', '-qm', 'config');
     git(r, 'push', '-q', 'origin', 'main');
 
-    const desk = (name, files) => {
+    const desk = (name: string, files: string[]) => {
       const wt = path.join(r, '.worktrees', name);
       git(r, 'worktree', 'add', '--detach', '-q', wt, 'origin/main');
       fs.writeFileSync(path.join(wt, '.plot-worker.pid'), '999999\n');
@@ -177,8 +177,8 @@ test('desk: section 21 agrees with the reaper that a correction is not unlanded 
     const scanOut = execFileSync('bash', [scan, '--offline'], { encoding: 'utf8', cwd: r });
     const reapOut = execFileSync('bash', [reap, '--dry-run'], { encoding: 'utf8', cwd: r });
     const section = scanOut.slice(scanOut.indexOf('== 21.'), scanOut.indexOf('== 22.'));
-    const findingFor = (name) => section.split('\n').find((l) => l.includes(`/${name} `)) ?? '';
-    const reapFor = (name) => reapOut.split('\n').find((l) => l.includes(` ${name} `)) ?? '';
+    const findingFor = (name: string) => section.split('\n').find((l) => l.includes(`/${name} `)) ?? '';
+    const reapFor = (name: string) => reapOut.split('\n').find((l) => l.includes(` ${name} `)) ?? '';
 
     assert.match(reapFor('free-corrected'), /^would/, `the reaper reaps the corrected desk:\n${reapOut}`);
     assert.match(findingFor('free-corrected'), /finished/,

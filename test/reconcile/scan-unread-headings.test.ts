@@ -22,9 +22,9 @@ const OPUS5 = '2026-07-25-opus5-longhorizon-hardening.md';
 // the defect. Never one of the two latched plans above.
 const NARRATIVE = '2026-08-20-a-wave-is-a-thing-not-a-label.md';
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const splitSections = (text) => {
+const splitSections = (text: string) => {
   const out = {};
   let cur = null;
   for (const line of text.split('\n')) {
@@ -35,7 +35,7 @@ const splitSections = (text) => {
   return out;
 };
 
-let tmp, report, sections;
+let tmp: fs.PathLike, report: string, sections: { [x: string]: string; };
 
 before(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-unread-'));
@@ -47,7 +47,7 @@ before(() => {
   git(repo, 'config', 'user.name', 'Plot Test');
   git(repo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -111,7 +111,7 @@ test('scan: section 24 no longer reports the five slices, because the parser rea
   }
   assert.ok(!s.includes(`${OPUS5} — heading 'Recovered (Branch: infra/recover-opus5-hardening, PR: #423)'`), s);
   // And no finding names #1042 as its repair, since that repair has landed.
-  const repairs = s.split('\n').filter((l) => l.includes('repair: #1042')).length;
+  const repairs = s.split('\n').filter((l: string|string[]) => l.includes('repair: #1042')).length;
   assert.equal(repairs, 0, s);
 });
 

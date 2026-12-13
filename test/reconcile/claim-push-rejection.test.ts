@@ -28,7 +28,7 @@
 // the shape that actually is two agents handed one branch.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -39,7 +39,7 @@ import { record, signalOwn } from './own-process.ts';
 // the event loop, so `exit` can only be observed by awaiting here. The watcher
 // is its own process group (`detached: true`), so a `cp`, `mv`, `node` or
 // `sleep` it started dies with it and cannot touch a path after this returns.
-const stopWatcher = async (watcher) => {
+const stopWatcher = async (watcher: ChildProcess) => {
   if (watcher.exitCode === null && watcher.signalCode === null) {
     const exited = new Promise((resolve) => watcher.once('exit', resolve));
     try { process.kill(-watcher.pid, 'SIGKILL'); } catch { watcher.kill('SIGKILL'); }
@@ -51,7 +51,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const loop = path.join(scripts, 'plot-worker-loop.sh');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /**
  * The ambient environment with every `PLOT_*` key removed.
@@ -107,7 +107,7 @@ function sandbox() {
  * answers immediately and the loop reaches the claim push on its first pass,
  * without any `--next` scan.
  */
-function deskHandedTo(sb, startBranch, targetBranch) {
+function deskHandedTo(sb: { root: any; origin?: string; work: any; }, startBranch: string, targetBranch: string) {
   const wtRoot = path.join(sb.root, 'worktrees');
   fs.mkdirSync(wtRoot, { recursive: true });
   const wt = path.join(wtRoot, `plot-wt-${startBranch.replace(/\//g, '-')}`);
@@ -133,7 +133,7 @@ function deskHandedTo(sb, startBranch, targetBranch) {
 }
 
 /** Rejects every push the bare origin receives, without creating any ref. */
-function refuseEveryPush(origin) {
+function refuseEveryPush(origin: string) {
   const hook = path.join(origin, 'hooks', 'pre-receive');
   fs.writeFileSync(hook, '#!/bin/sh\necho "rejected by fixture hook" >&2\nexit 1\n', { mode: 0o755 });
 }
@@ -150,7 +150,7 @@ const spawnLive = () => record(execFileSync('bash', ['-c',
  * worktree's git metadata (`plot_main_checkout_of`), which a bare directory
  * does not carry.
  */
-function liveHolderOf(sb, branch) {
+function liveHolderOf(sb: { root: any; origin?: string; work: any; }, branch: string) {
   const wt = path.join(sb.root, 'worktrees', 'plot-wt-holder');
   fs.mkdirSync(path.dirname(wt), { recursive: true });
   git(sb.work, 'worktree', 'add', '-q', '--detach', wt, 'origin/main');
@@ -173,7 +173,7 @@ function liveHolderOf(sb, branch) {
 }
 
 /** Runs the loop once from `wt`, tolerating its own bound as the only way it ends. */
-function runOnce(wt, manifest, extraEnv = {}) {
+function runOnce(wt: string, manifest: string, extraEnv = {}) {
   try {
     execFileSync('bash', [loop], {
       cwd: wt,

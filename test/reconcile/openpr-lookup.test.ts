@@ -17,7 +17,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 
-let tmp;
+let tmp: fs.PathLike;
 
 before(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-openpr-lookup-'));
@@ -28,7 +28,7 @@ after(() => {
 });
 
 /** A scripts dir holding the opener, its temp helper, a placeholder slice bundle and `lookup` (or none). */
-const scriptsWith = (name, lookup) => {
+const scriptsWith = (name: string, lookup: string|NodeJS.ArrayBufferView<ArrayBufferLike>|undefined) => {
   const dir = path.join(tmp, name, 'scripts');
   fs.mkdirSync(path.join(dir, 'board'), { recursive: true });
   for (const file of ['plot-open-pr.sh', 'plot-tmp.sh']) fs.copyFileSync(path.join(SCRIPTS, file), path.join(dir, file));
@@ -38,14 +38,14 @@ const scriptsWith = (name, lookup) => {
 };
 
 /** A git repository with `feature/alpha` checked out. */
-const repoIn = (name) => {
+const repoIn = (name: string) => {
   const repo = path.join(tmp, name, 'repo');
   fs.mkdirSync(repo, { recursive: true });
   execFileSync('git', ['init', '-q', '-b', 'feature/alpha', repo]);
   return repo;
 };
 
-const openPr = (scripts, repo) =>
+const openPr = (scripts: string, repo: string) =>
   spawnSync('bash', [path.join(scripts, 'plot-open-pr.sh'), '--dry-run'], {
     cwd: repo,
     encoding: 'utf8',

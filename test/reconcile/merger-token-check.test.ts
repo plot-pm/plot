@@ -18,20 +18,20 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const scriptsDir = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const script = path.join(scriptsDir, 'plot-merger-token.ts');
 
-const made = [];
+const made: string[] = [];
 after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
 
 /** A scratch repo root carrying one `## Plot Config` body, for `plot-config.sh` to read via `PLOT_REPO_ROOT`. */
-const sandbox = (configBody) => {
+const sandbox = (configBody: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-merger-check-'));
   made.push(dir);
   fs.writeFileSync(path.join(dir, 'CLAUDE.md'), `## Plot Config\n\n${configBody}`);
   return dir;
 };
 
-const check = (repoRoot) => {
+const check = (repoRoot: string) => {
   try {
     const out = execFileSync(process.execPath, [script, '--check'], {
       encoding: 'utf8',

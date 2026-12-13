@@ -14,13 +14,13 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const launcher = path.resolve(here, '../../skills/plot/scripts/plot-gates.sh');
 
-const made = [];
+const made: string[] = [];
 after(() => {
   for (const p of made) fs.rmSync(p, { recursive: true, force: true });
 });
 
 /** A copy of the launcher in a directory of its own, with or without a bundle beside it. */
-const launcherCopy = (bundleBody) => {
+const launcherCopy = (bundleBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>|undefined) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-gates-launcher-'));
   made.push(dir);
   fs.copyFileSync(launcher, path.join(dir, 'plot-gates.sh'));
@@ -61,8 +61,8 @@ test('no node on PATH allows the call and says the gates went UNVERIFIED', () =>
 });
 
 const ONE_HOOK = '"$CLAUDE_PROJECT_DIR"/skills/plot/scripts/plot-gates.sh';
-const own = (gate) => `"$CLAUDE_PROJECT_DIR"/skills/plot/scripts/${gate}`;
-const bashHooks = (...commands) => ({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: commands.map((command) => ({ type: 'command', command })) }] } });
+const own = (gate: string) => `"$CLAUDE_PROJECT_DIR"/skills/plot/scripts/${gate}`;
+const bashHooks = (...commands: any[]) => ({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: commands.map((command) => ({ type: 'command', command })) }] } });
 
 /**
  * A vendored repository: every shipped `.sh` copied, `hooks.json` naming
@@ -95,14 +95,14 @@ process.exit(${JSON.stringify(answer)} === 'allow' ? 0 : 2);
 `,
     );
   }
-  fs.writeFileSync(path.join(root, 'hooks/hooks.json'), JSON.stringify(bashHooks(...shipped.map((g) => `\${CLAUDE_PLUGIN_ROOT}/skills/plot/scripts/${g}`))));
+  fs.writeFileSync(path.join(root, 'hooks/hooks.json'), JSON.stringify(bashHooks(...shipped.map((g: any) => `\${CLAUDE_PLUGIN_ROOT}/skills/plot/scripts/${g}`))));
   if (settings) fs.writeFileSync(path.join(root, '.claude/settings.json'), JSON.stringify(bashHooks(...settings)));
   spawnSync('git', ['-C', root, 'init', '-q', '-b', 'main']);
-  const run = (...args) => {
+  const run = (...args: any[]) => {
     const r = spawnSync('bash', [path.join(scripts, 'plot-install-hooks.sh'), ...args], { cwd: root, encoding: 'utf8' });
     return { code: r.status, out: `${r.stdout}${r.stderr}` };
   };
-  const registered = () => JSON.parse(fs.readFileSync(path.join(root, '.claude/settings.json'), 'utf8')).hooks.PreToolUse[0].hooks.map((h) => h.command);
+  const registered = () => JSON.parse(fs.readFileSync(path.join(root, '.claude/settings.json'), 'utf8')).hooks.PreToolUse[0].hooks.map((h: { command: any; }) => h.command);
   return { run, registered };
 };
 

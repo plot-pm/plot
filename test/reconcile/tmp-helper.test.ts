@@ -21,13 +21,13 @@ const helper = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-tmp.sh');
 
 const sandbox = () => mkdtempSync(path.join(tmpdir(), 'plot-tmphelper-'));
 
-const writeScript = (dir, lines) => {
+const writeScript = (dir: string, lines: string[]) => {
   const file = path.join(dir, 'script.sh');
   writeFileSync(file, ['set -u', `. '${helper}'`, ...lines, ''].join('\n'));
   return file;
 };
 
-const runIn = (dir, lines, shell = 'bash') => {
+const runIn = (dir: string, lines: string[], shell = 'bash') => {
   const tmp = path.join(dir, 'tmp');
   spawnSync('mkdir', ['-p', tmp]);
   const file = writeScript(dir, lines);
@@ -128,7 +128,7 @@ test('tmp helper: the registry path is fixed at first source', () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const signalled = (sig) => new Promise((resolve) => {
+const signalled = (sig: string|number|undefined) => new Promise((resolve) => {
   const dir = sandbox();
   const tmp = path.join(dir, 'tmp');
   spawnSync('mkdir', ['-p', tmp]);
@@ -174,7 +174,7 @@ test('tmp helper: INT mid-run exits 130, runs no later command, removes every pa
 // running scripts with a closed stdout and stderr, and their next write raises
 // SIGPIPE, whose default action skips the EXIT trap. `fd` is the stream the
 // reader closes: 1 for stdout, 2 for stderr.
-const piped = (lines, fd) => new Promise((resolve) => {
+const piped = (lines: string[], fd: number) => new Promise((resolve) => {
   const dir = sandbox();
   const tmp = path.join(dir, 'tmp');
   spawnSync('mkdir', ['-p', tmp]);
@@ -183,7 +183,7 @@ const piped = (lines, fd) => new Promise((resolve) => {
   stdio[fd] = 'pipe';
   const child = spawn('bash', [file], { stdio, env: { ...process.env, TMPDIR: tmp } });
   child.stdio[fd].destroy();
-  child.on('exit', (code, signal) => {
+  child.on('exit', (code: any, signal: any) => {
     const result = { code, signal, left: readdirSync(tmp) };
     rmSync(dir, { recursive: true, force: true });
     resolve(result);
@@ -231,7 +231,7 @@ test('tmp helper: TERM while creating paths leaves nothing, over 100 runs', asyn
 // group TERM. A `mktemp` stand-in holds the subshell in the window: the path
 // exists and its name is printed, and the group signal lands before the
 // subshell registers it.
-const heldInWindow = (shell) => new Promise((resolve) => {
+const heldInWindow = (shell: string) => new Promise((resolve) => {
   const dir = sandbox();
   const tmp = path.join(dir, 'tmp');
   const bin = path.join(dir, 'bin');
@@ -288,7 +288,7 @@ for (const shell of ['/bin/bash', 'bash']) {
 // reaches the registry. CI run 38169324238 left one `plot-host-prlist-err.*`
 // this way (#1582). A stand-in that creates the path, then waits before it
 // prints the name, holds `mktemp` in that window.
-const heldBeforeTheName = (shell, lines) => new Promise((resolve) => {
+const heldBeforeTheName = (shell: string, lines: string|string[]) => new Promise((resolve) => {
   const dir = sandbox();
   const tmp = path.join(dir, 'tmp');
   const bin = path.join(dir, 'bin');

@@ -28,19 +28,19 @@ const BOUNDS = [
   'tracked in git',
 ];
 
-const fixtureRoot = (t) => {
+const fixtureRoot = (t: test.TestContext) => {
   const root = mkdtempSync(path.join(tmpdir(), 'plot-inventory-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   for (const base of ['home', 'budget', 'pr-index']) mkdirSync(path.join(root, base));
   return root;
 };
 
-const put = (root, rel, body = 'x\n') => {
+const put = (root: string, rel: string, body = 'x\n') => {
   mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
   writeFileSync(path.join(root, rel), body);
 };
 
-const runCheck = (...args) => spawnSync(process.execPath, [check, ...args], { encoding: 'utf8' });
+const runCheck = (...args: string[]) => spawnSync(process.execPath, [check, ...args], { encoding: 'utf8' });
 
 test('every manifest entry carries exactly one bound from the vocabulary', () => {
   const { entries, coverage } = JSON.parse(readFileSync(manifest, 'utf8'));
@@ -131,7 +131,7 @@ test('the glob matcher reads *, ? and ** by path segment', async () => {
 // path under the sandbox HOME/.plot/ fails it and names the path".
 const wrapper = path.join(repoRoot, 'scripts', 'owned-run.sh');
 
-const runWrapped = (t, command) => {
+const runWrapped = (t: test.TestContext, command: string) => {
   const tmp = mkdtempSync(path.join(tmpdir(), 'plot-inventory-run-'));
   t.after(() => rmSync(tmp, { recursive: true, force: true }));
   return spawnSync('bash', [wrapper, 'sh', '-c', command], {

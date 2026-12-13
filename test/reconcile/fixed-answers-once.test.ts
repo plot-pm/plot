@@ -22,7 +22,7 @@ const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const shared = path.join(scripts, 'plot-worker-state.sh');
 const realGit = execFileSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
 
-const git = (cwd, ...args) => execFileSync(realGit, args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync(realGit, args, { encoding: 'utf8', cwd });
 
 /** A repository with a commit, a desk under `.worktrees/`, and a recording `git` stub. */
 const fixture = () => {
@@ -59,7 +59,7 @@ const fixture = () => {
  * caller's three variables are scrubbed first and only `env` sets them, so a
  * run inside a fleet worker reads the same as one on a clean shell.
  */
-const sourced = (f, cwd, script, env = {}) => {
+const sourced = (f: { t?: string; repo?: string; other?: string; desk?: string; outside?: string; bin: any; asks?: () => string[]; cleanup?: () => void; }, cwd: string, script: string, env = {}) => {
   const base = { ...process.env, PATH: `${f.bin}${path.delimiter}${process.env.PATH}` };
   delete base.PLOT_MANIFEST_DIR;
   delete base.PLOT_REPO_ROOT;
@@ -160,7 +160,7 @@ test('fixed answers: a caller-set PLOT_MANIFEST_DIR still wins and asks nothing'
 // the same repository reuses it; another repository asks for itself.
 
 /** Runs `script` in bash with the stub on PATH and only `env`'s fixed variables set. */
-const shell = (f, cwd, script, env = {}, args = []) => {
+const shell = (f: { t?: string; repo?: string; other?: string; desk?: string; outside?: string; bin: any; asks?: () => string[]; cleanup?: () => void; }, cwd: string, script: string, env = {}, args = []) => {
   const base = { ...process.env, PATH: `${f.bin}${path.delimiter}${process.env.PATH}` };
   for (const k of ['PLOT_MANIFEST_DIR', 'PLOT_REPO_ROOT', 'PLOT_GIT_COMMON_DIR']) delete base[k];
   return execFileSync('bash', ['-c', script, 'bash', ...args],
@@ -168,7 +168,7 @@ const shell = (f, cwd, script, env = {}, args = []) => {
 };
 
 const deskRoot = path.join(scripts, 'plot-desk-root.sh');
-const exported = (f) => ({ PLOT_GIT_COMMON_DIR: path.join(f.repo, '.git') });
+const exported = (f: { t?: string; repo: any; other?: string; desk?: string; outside?: string; bin?: string; asks?: () => string[]; cleanup?: () => void; }) => ({ PLOT_GIT_COMMON_DIR: path.join(f.repo, '.git') });
 
 test('remaining askers: plot_repo_root reads the exported answer from the main checkout and a desk, with no ask', () => {
   const f = fixture();
@@ -215,7 +215,7 @@ test('remaining askers: plot_exclude_desk_root for another repository asks git a
 test('remaining askers: plot_desk_exclude reuses the exported answer from a desk, and another repository asks', () => {
   const f = fixture();
   try {
-    const run = (cwd, env) => shell(f, cwd, '. "$1" && plot_desk_exclude "$PWD" .census-line', { PLOT_MANIFEST_DIR: '/given', ...env }, [shared]);
+    const run = (cwd: string, env: {}|undefined) => shell(f, cwd, '. "$1" && plot_desk_exclude "$PWD" .census-line', { PLOT_MANIFEST_DIR: '/given', ...env }, [shared]);
     run(f.desk, exported(f));
     assert.match(fs.readFileSync(path.join(f.repo, '.git', 'info', 'exclude'), 'utf8'), /^\.census-line$/m);
     assert.deepEqual(f.asks(), []);
@@ -246,7 +246,7 @@ test('remaining askers: plot_env_file reads a desk\'s own .env, then the main ch
   try {
     const host = path.join(scripts, 'plot-host.sh');
     const fns = '/^read_env_var()/,/^}/p; /^plot_env_file()/,/^}/p; /^plot_env_file_qualifies()/,/^}/p';
-    const run = (cwd, env) => shell(f, cwd, `here="$2"; eval "$(sed -n '${fns}' "$1")"; plot_env_file A B`, env, [host, scripts]);
+    const run = (cwd: string, env: {}|undefined) => shell(f, cwd, `here="$2"; eval "$(sed -n '${fns}' "$1")"; plot_env_file A B`, env, [host, scripts]);
     fs.writeFileSync(path.join(f.repo, '.env'), 'A=1\nB=2\n');
     assert.equal(run(f.desk, exported(f)), `${path.join(f.repo, '.env')}|the main checkout's`);
     fs.writeFileSync(path.join(f.desk, '.env'), 'A=3\nB=4\n');

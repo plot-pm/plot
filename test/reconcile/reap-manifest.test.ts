@@ -28,11 +28,11 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const reap = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-reap.sh');
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
-const ctx = [];
+const ctx: string[] = [];
 after(() => { for (const t of ctx) fs.rmSync(t, { recursive: true, force: true }); });
 
 // A repo with an origin, a `main` with one commit, and an `Agent registry` key
@@ -62,7 +62,7 @@ function makeRepo({ registry = 'shared-registry' } = {}) {
 // A dispatch worktree — named `plot-wt-*`, which is the only shape the reaper
 // will touch. `merged: true` merges the branch into main and pushes, so the
 // ancestry gate clears it.
-function worktree(repo, branch, { merged = true } = {}) {
+function worktree(repo: string, branch: string|NodeJS.ArrayBufferView<ArrayBufferLike>, { merged = true } = {}) {
   const wt = path.join(path.dirname(repo), 'plot-wt-' + branch.replace(/\//g, '-'));
   git(repo, 'branch', branch);
   git(repo, 'worktree', 'add', '-q', wt, branch);
@@ -78,7 +78,7 @@ function worktree(repo, branch, { merged = true } = {}) {
 
 // A manifest naming a session and the worktree it was dispatched into. Keyed by
 // SESSION, like the dispatcher writes them — never derivable from the branch.
-function manifest(registryDir, session, wt, extra = {}) {
+function manifest(registryDir: string, session: string, wt: string, extra = {}) {
   const file = path.join(registryDir, `${session}.json`);
   fs.writeFileSync(file, JSON.stringify({
     session,
@@ -95,7 +95,7 @@ function manifest(registryDir, session, wt, extra = {}) {
  * passes `--yes` runs a `--dry-run` pass first to produce that record — a bare
  * `--yes` with no record acts on nothing.
  */
-function run(repo, ...args) {
+function run(repo: string, ...args: (string|undefined)[]) {
   if (args.includes('--yes')) execFileSync('bash', [reap, '--dry-run'], { encoding: 'utf8', cwd: repo });
   return execFileSync('bash', [reap, ...args], { encoding: 'utf8', cwd: repo });
 }

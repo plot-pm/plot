@@ -42,7 +42,7 @@ const NOT_A_DESK = new Set(['.git', 'node_modules']);
 const DESK_DEPTH = 4;
 
 /** Every `.plot-worker.wrapper.pid` under `dir`, to `depth` levels. */
-const wrapperFiles = (dir, depth) => {
+const wrapperFiles = (dir: fs.PathLike, depth: number) => {
   if (depth < 0) return [];
   let entries;
   try {
@@ -58,7 +58,7 @@ const wrapperFiles = (dir, depth) => {
   });
 };
 
-const alive = (pid) => {
+const alive = (pid: number) => {
   try {
     process.kill(pid, 0);
     return true;
@@ -91,9 +91,9 @@ const WRAPPER = { command: 'PLOT_WRAPPER_PID_FILE' };
  *
  * @param target the fixture tree about to be removed.
  */
-const endDesks = (target) => {
+const endDesks = (target: any) => {
   const desks = wrapperFiles(target, DESK_DEPTH)
-    .map((file) => ({ file, pid: readPid(file)?.pid ?? 0 }))
+    .map((file: any) => ({ file, pid: readPid(file)?.pid ?? 0 }))
     .filter(({ pid }) => pid > 1 && pid !== process.pid);
   // SIGTERM FIRST: `plot-tmp.sh` traps remove their temp entries on it and
   // cannot on SIGKILL; the wrapper ignores it and ends once its agent has.
@@ -102,7 +102,7 @@ const endDesks = (target) => {
     if (alive(pid)) process.stderr.write(`removeTree: left pid ${pid} alone; it is not the wrapper ${file} recorded\n`);
     return false;
   });
-  const waitGone = (ms) => {
+  const waitGone = (ms: number) => {
     const deadline = Date.now() + ms;
     while (Date.now() < deadline && ended.some(({ pid }) => alive(pid))) {
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
@@ -117,7 +117,7 @@ const endDesks = (target) => {
 };
 
 /** Whether `target` is still on disk, read without following a final symlink. */
-const present = (target) => {
+const present = (target: fs.PathLike) => {
   try {
     fs.lstatSync(target);
     return true;
@@ -128,7 +128,7 @@ const present = (target) => {
 };
 
 /** The entries left under `target`, for the failure message; empty when unreadable. */
-const leftUnder = (target) => {
+const leftUnder = (target: fs.PathLike) => {
   try {
     return fs.readdirSync(target).join(', ');
   } catch {
@@ -152,7 +152,7 @@ const leftUnder = (target) => {
  *
  * A tree still present after the last attempt fails the caller by name.
  */
-export const removeTree = (target, { retries = 10, delayMs = 25 } = {}) => {
+export const removeTree = (target: fs.PathLike, { retries = 10, delayMs = 25 } = {}) => {
   endDesks(target);
   for (let attempt = 0; ; attempt++) {
     let failure = null;

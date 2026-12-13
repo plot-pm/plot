@@ -22,7 +22,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -31,11 +31,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const scan = path.join(scripts, 'plot-reconcile-scan.sh');
 
-let tmp, repo, report, forkLog;
+let tmp: fs.PathLike, repo: string, report: string|string[], forkLog: string|number|URL|Buffer<ArrayBufferLike>;
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const plan = (slug, date, state) =>
+const plan = (slug: any, date: any, state: any) =>
   `# ${slug}\n\n## Status\n\n- **State:** ${state}\n- **Type:** feature\n\n`
   + `## Slices\n\n### One (Branch: feature/${slug})\n\n- \`feature/${slug}\` — work\n`;
 
@@ -58,7 +58,7 @@ before(() => {
   fs.mkdirSync(active, { recursive: true });
   fs.mkdirSync(delivered, { recursive: true });
 
-  const write = (date, slug, state) =>
+  const write = (date: string, slug: string, state: string) =>
     fs.writeFileSync(path.join(plans, `${date}-${slug}.md`), plan(slug, date, state));
 
   // --- RULE 1: `*.md` IS A FILTER ------------------------------------------

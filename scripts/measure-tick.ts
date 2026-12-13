@@ -30,7 +30,7 @@ const scriptsDir = join(repoRoot, 'skills/plot/scripts');
 const runs = Number(process.argv[2] ?? 3);
 
 /** One shell call, returning stdout or '' when it failed. */
-const sh = async (cmd, args, cwd = repoRoot) => {
+const sh = async (cmd: string, args: any[]|readonly string[]|null|undefined, cwd = repoRoot) => {
   try {
     const { stdout } = await run(cmd, args, { cwd, timeout: 60_000 });
     return stdout;
@@ -81,14 +81,14 @@ const registry = async () => {
 /** Every reading one tick takes about one agent, timed by kind. */
 const timings = { host: 0, git: 0, disk: 0, machine: 0 };
 
-const timed = async (kind, fn) => {
+const timed = async (kind: string, fn: { (): Promise<string>; (): Promise<string>; (): Promise<string>; (): Promise<null>; (): Promise<number>; (): any; }) => {
   const start = performance.now();
   const value = await fn();
   timings[kind] += performance.now() - start;
   return value;
 };
 
-const readAgent = async (entry) => {
+const readAgent = async (entry: { branch?: ""|undefined; worktree?: ""|undefined; }) => {
   const { branch = '', worktree = '' } = entry;
   await timed('host', () =>
     sh('bash', [join(scriptsDir, 'plot-host.sh'), 'pr-list', 'all', '--head', branch]),

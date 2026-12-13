@@ -30,9 +30,9 @@ import { registryWatcher } from './registry-watcher.ts';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const sandbox = (leave) => {
+const sandbox = (leave: boolean) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-movedpid-'));
   const origin = path.join(root, 'origin.git');
   const work = path.join(root, 'work');
@@ -78,7 +78,7 @@ const sandbox = (leave) => {
   return { root, work };
 };
 
-const claim = (sb, branch) => {
+const claim = (sb: { root: string; work: any; }, branch: string) => {
   const wtRoot = path.join(sb.root, 'worktrees');
   fs.mkdirSync(wtRoot, { recursive: true });
   const wt = path.join(wtRoot, `plot-wt-${branch.replace(/\//g, '-')}`);
@@ -94,7 +94,7 @@ const claim = (sb, branch) => {
  * the desk and makes the loop cut a new one. It stages only its own file, so
  * the pid records never enter a commit.
  */
-const prompt = (work, leave) => `set -e
+const prompt = (work: string, leave: any) => `set -e
 echo "$PLOT_BRANCH" > "$PLOT_WORKTREE/work-\${PLOT_BRANCH##*/}.txt"
 git -C "$PLOT_WORKTREE" add "work-\${PLOT_BRANCH##*/}.txt"
 git -C "$PLOT_WORKTREE" commit -qm "work on $PLOT_BRANCH"
@@ -109,7 +109,7 @@ ${leave ? 'if [ "$PLOT_BRANCH" = feature/seam ]; then echo "PLOT-BLOCKED: a ques
  * Drive one loop through two slices, the desk's records naming `agentPid`.
  * Returns the paths and the manifest directory the state reader needs.
  */
-const runHop = (sb, agentPid) => {
+const runHop = (sb: { root?: string; work: any; }, agentPid: number|undefined) => {
   const { wt, wtRoot } = claim(sb, 'feature/seam');
   fs.writeFileSync(path.join(wt, '.plot-worker.pid'), String(agentPid));
   fs.writeFileSync(path.join(wt, '.plot-worker.wrapper.pid'), String(agentPid));
@@ -161,13 +161,13 @@ const runHop = (sb, agentPid) => {
 };
 
 /** `plot_worker_state`'s first field for a desk, read the way every caller reads it. */
-const stateOf = (wt, manifestDir) => execFileSync('bash', ['-c',
+const stateOf = (wt: string, manifestDir: string) => execFileSync('bash', ['-c',
   '. "$1/plot-worker-state.sh"; plot_worker_state "$2"', '_', scripts, wt], {
   encoding: 'utf8',
   env: { ...process.env, PLOT_MANIFEST_DIR: manifestDir, PLOT_AGENT_GRACE_SECONDS: '100000' },
 }).split('\t')[0];
 
-const read = (file) => fs.readFileSync(file, 'utf8');
+const read = (file: fs.PathOrFileDescriptor) => fs.readFileSync(file, 'utf8');
 
 const sleeper = () => spawn('sleep', ['300'], { stdio: 'ignore' });
 
@@ -235,7 +235,7 @@ test('moved worker: a same-desk reset leaves the pid file alone', () => {
 });
 
 /** `plot_monitor_subject` for a pid file, from the shared helper. */
-const subjectOf = (pidFile) => execFileSync('bash', ['-c',
+const subjectOf = (pidFile: string) => execFileSync('bash', ['-c',
   '. "$1/plot-monitor-subject.sh"; plot_monitor_subject "$2"', '_', scripts, pidFile],
 { encoding: 'utf8' });
 

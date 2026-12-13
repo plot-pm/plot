@@ -28,19 +28,19 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-reconcile-scan.sh');
 
-const ctx = [];
-const tmp = (tag) => {
+const ctx: string[] = [];
+const tmp = (tag: string) => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), `plot-${tag}-`));
   ctx.push(d);
   return d;
 };
 after(() => { for (const d of ctx) fs.rmSync(d, { recursive: true, force: true }); });
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 // A repository with one branch, `feature/old-merge`, ahead of main and with no
 // open PR — merged long before the newest 50-row Bitbucket page.
-let repo;
+let repo: string;
 before(() => {
   const t = tmp('s20read');
   const origin = path.join(t, 'origin.git');
@@ -51,7 +51,7 @@ before(() => {
   git(repo, 'config', 'user.name', 'Plot Test');
   git(repo, 'config', 'commit.gpgsign', 'false');
 
-  const w = (rel, content) => {
+  const w = (rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     const p = path.join(repo, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, content);
@@ -73,7 +73,7 @@ before(() => {
   git(repo, 'remote', 'set-url', 'origin', 'https://bitbucket.org/quatico/fixture.git');
 });
 
-const envelope = (rows) => JSON.stringify({ values: rows });
+const envelope = (rows: { state: string; source: { branch: { name: string; }; }; }[]|{ id: number; state: string; source: { branch: { name: string; }; }; destination: { branch: { name: string; }; }; merge_commit: { hash: string; }; updated_on: string; }[]) => JSON.stringify({ values: rows });
 
 // A `bb` stub serving the merged-list PAGE (`state=MERGED`, no `q=`) and the
 // per-branch ASK (`q=...source.branch.name="feature/old-merge"`). The
@@ -127,11 +127,11 @@ esac
   };
 };
 
-const branchQueryCalls = (stub) =>
-  stub.calls().filter((l) => l.includes('q=') && l.includes('old-merge'));
+const branchQueryCalls = (stub: { dir?: string; calls: any; }) =>
+  stub.calls().filter((l: string|string[]) => l.includes('q=') && l.includes('old-merge'));
 
 let scanTmpdir;
-const runScan = (stub, extraEnv = {}) => {
+const runScan = (stub: { dir: any; calls?: () => string[]; }, extraEnv = {}) => {
   scanTmpdir ??= tmp('s20read-tmpdir');
   const env = {
     ...process.env,
@@ -144,7 +144,7 @@ const runScan = (stub, extraEnv = {}) => {
   return execFileSync('bash', [scan, '--no-fetch'], { encoding: 'utf8', cwd: repo, env });
 };
 
-const section = (report, n) => report.split(`== ${n}. `)[1].split('\n== ')[0];
+const section = (report: string, n: string) => report.split(`== ${n}. `)[1].split('\n== ')[0];
 
 test('bitbucket: section 20 lists the ref section 3 already proved merged, at no extra host cost', () => {
   const stub = stubBb({ rows: 50 });

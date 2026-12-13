@@ -58,7 +58,7 @@ const localPrompt = path.join(repoRoot, '.plot', 'worker-prompt.sh');
  * fall-through is DETECTED — the recorder writes a file the probe never writes,
  * and `argv` refuses rather than returning a plausible empty list.
  */
-const argv = (file, vars) => {
+const argv = (file: string, vars: { PLOT_MODEL?: string; PLOT_EFFORT?: string; PLOT_HARNESS?: string; PLOT_CAPABILITIES?: string; PLOT_SESSION_ID?: string; PLOT_SESSION_FLAG?: string; PLOT_AGENT_SETTINGS?: string; PLOT_BACKGROUND_DENY?: string; }) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-probe-'));
   try {
     const launched = path.join(dir, 'launched');
@@ -95,7 +95,7 @@ const argv = (file, vars) => {
 };
 
 /** Runs `file` for real through a `claude` shim and returns the argv it launched. */
-const launchArgv = (file, vars) => {
+const launchArgv = (file: string, vars: { PLOT_MODEL: string; PLOT_EFFORT: string; PLOT_CAPABILITIES: string; PLOT_SESSION_ID: string; PLOT_SESSION_FLAG: string; PLOT_AGENT_SETTINGS: string; PLOT_BACKGROUND_DENY: string; }) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-launch-'));
   try {
     const seen = path.join(dir, 'argv');
@@ -268,7 +268,7 @@ test('a charter-less launch is byte-identical to one with no charter support at 
     fs.writeFileSync(path.join(dir, 'claude'),
       `#!/bin/sh\nfor a in "$@"; do printf '%s\\n' "$a"; done > ${JSON.stringify(seen)}\n`);
     fs.chmodSync(path.join(dir, 'claude'), 0o755);
-    const run = (vars) => {
+    const run = (vars: { PLOT_HARNESS?: string; PLOT_MODEL?: string; PLOT_EFFORT?: string; }) => {
       const env = { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`,
         PLOT_BRANCH: 'feature/x', PLOT_WORKTREE: dir, PLOT_SCRIPT_DIR: scripts };
       for (const v of ['PLOT_HARNESS', 'PLOT_MODEL', 'PLOT_EFFORT', 'PLOT_CAPABILITIES',
@@ -303,7 +303,7 @@ test("this repo's prompt file matches the template but for its prompt text", () 
   // THE ASSERTION ELIDES THE PROMPT BODY FROM BOTH SIDES rather than diffing
   // raw text. A raw diff says the files differ and says nothing about how; this
   // says the difference is EXACTLY the licensed one.
-  const elide = (s) => s.replace(/-p ".*?" "\$\{tail_args/s, '-p "<PROMPT>" "${tail_args');
+  const elide = (s: string) => s.replace(/-p ".*?" "\$\{tail_args/s, '-p "<PROMPT>" "${tail_args');
   // THE SECOND LICENSED DIFFERENCE is `--strict-mcp-config`: this repository
   // passes it and the shipped template does not. The block and its expansion
   // are removed from the local file before the comparison, and each must be
@@ -335,7 +335,7 @@ test("this repo's prompt file matches the template but for its prompt text", () 
 // ---------------------------------------------------------------------------
 
 /** Run the dispatcher's argument parser and report what `PLOT_AGENT` became. */
-const selected = (args, env = {}) => {
+const selected = (args: string, env = {}) => {
   const script = `
     PLOT_DISPATCH_SOURCED=1
     . "${dispatch}" ${args}

@@ -90,7 +90,7 @@ function makeBrokenScan() {
 }
 
 /** Plant a bridge carrying an arbitrary pulse — the server reads it on start. */
-function plantBridge(repo, pulse) {
+function plantBridge(repo: string, pulse: { plans: { file: string; phase: string; waves: { name: string; verdict: string; branches: never[]; }[]; }[]|{ file: string; phase: string; waves: { name: string; verdict: string; branches: ({ branch: string; state: string; deferred: boolean; claimed: string; worker: string; worker_exit: string; }|{ branch: string; state: string; deferred: boolean; claimed: string; worker: string; }|{ branch: string; state: string; deferred: boolean; claimed: string; worker: string; worker_pid: string; }|{ branch: string; state: string; deferred: boolean; claimed: string; })[]; }[]; }[]; summary?: { plans: number; waves: number; branches: number; claimed: number; eligible: number; blocked: number; deferred: number; }; }) {
   const file = path.join(repo, BRIDGE);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({
@@ -114,11 +114,11 @@ function plantBridge(repo, pulse) {
   return file;
 }
 
-const fetchAttention = async (port) =>
+const fetchAttention = async (port: any) =>
   JSON.parse((await fetchRaw(port, '/api/attention')).body);
 
 describe('/api/attention', () => {
-  let fixture, broken;
+  let fixture: { cleanup: any; repo: any; tmp?: string; }, broken: { cleanup: any; dir: any; };
 
   before(() => {
     fixture = makeRepo();
@@ -131,7 +131,7 @@ describe('/api/attention', () => {
   });
 
   describe('before any pulse has landed', () => {
-    let body;
+    let body: { ready: unknown; needsAgent: unknown; needsHuman: unknown; waiting: unknown; claimable: unknown; ageSeconds: unknown; readRef: unknown; };
 
     before(async () => {
       // No bridge, and a scan that cannot succeed: nothing has ever been read.
@@ -171,7 +171,7 @@ describe('/api/attention', () => {
   });
 
   describe('a fleet with genuinely nothing to do', () => {
-    let body;
+    let body: { ready: unknown; needsAgent: unknown; claimable: unknown; readRef: unknown; ageSeconds: any; };
 
     before(async () => {
       // A pulse that LANDED and carries no branches at all. Same four empty
@@ -207,7 +207,7 @@ describe('/api/attention', () => {
   });
 
   describe('a fleet with work in every state', () => {
-    let body;
+    let body: { needsAgent: any[]; waiting: string|any[]; needsHuman: any; claimable: any[]; };
 
     before(async () => {
       plantBridge(fixture.repo, {
@@ -254,13 +254,13 @@ describe('/api/attention', () => {
       assert.equal(body.waiting[0].verdict, 'question');
       // The regression written down: restarting a worker that is holding the
       // door open re-runs what it finished before it asked.
-      assert.ok(!body.needsAgent.some((i) => i.branch === 'feature/is-waiting'));
+      assert.ok(!body.needsAgent.some((i: { branch: string; }) => i.branch === 'feature/is-waiting'));
     });
 
     it('leaves the running worker out of every list', () => {
       const all = [...body.needsAgent, ...body.needsHuman, ...body.waiting];
       assert.ok(!all.some((i) => i.branch === 'feature/is-running'));
-      assert.ok(!body.claimable.some((c) => c.branch === 'feature/is-running'));
+      assert.ok(!body.claimable.some((c: { branch: string; }) => c.branch === 'feature/is-running'));
     });
 
     it('does NOT name the untaken branch claimable while the host is unasked', () => {

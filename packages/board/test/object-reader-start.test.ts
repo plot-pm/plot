@@ -9,7 +9,7 @@ import path from 'node:path';
 import { SCRIPTS_DIR, boxedDir, makeRepo, rmTree, startServer } from './helpers.ts';
 
 const REAL_GIT = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
-const made = [];
+const made: string[] = [];
 
 after(() => {
   for (const dir of made.splice(0)) rmTree(dir);
@@ -19,7 +19,7 @@ after(() => {
 const repoWithPlan = () => {
   const repo = makeRepo({ plans: [{ name: '2026-01-01-x.md', content: '# x\n\n## Status\n\n- **State:** Draft\n' }] });
   made.push(repo);
-  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: repo, stdio: 'ignore' });
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: repo, stdio: 'ignore' });
   git('init', '--quiet', '-b', 'main');
   git('add', '-A');
   git('commit', '--quiet', '-m', 'x');
@@ -32,7 +32,7 @@ const repoWithPlan = () => {
  * A `git` that logs each start's arguments to `log`, answers `--version` with
  * `version` where one is given, and runs the real git otherwise.
  */
-const stubGit = (version) => {
+const stubGit = (version: string|undefined) => {
   const bin = boxedDir('plot-git-stub-');
   fs.mkdirSync(bin);
   made.push(bin);

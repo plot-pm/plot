@@ -46,7 +46,7 @@ import path from 'node:path';
 
 // EVERY TEMP PATH REMOVED BY THE EXACT NAME `mkdtempSync` RETURNED, never a
 // glob over the shared temp directory.
-function trackTemp(dir) {
+function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
@@ -58,7 +58,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const scan = path.join(scripts, 'plot-fleet-scan.sh');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /** A plan body naming its branches in one slice per entry. */
 function planBody({ title, phase = 'Approved', slices }) {
@@ -66,7 +66,7 @@ function planBody({ title, phase = 'Approved', slices }) {
     .map(({ name, branches }) => [
       `### ${name}`,
       '',
-      ...branches.map((b) => `- \`${b}\` — do the thing`),
+      ...branches.map((b: any) => `- \`${b}\` — do the thing`),
       '',
     ].join('\n'))
     .join('\n');
@@ -151,7 +151,7 @@ exit 7
 }
 
 /** Writes a plan, commits it, and pushes — so its adding commit is on main. */
-function addPlan(repo, name, spec) {
+function addPlan(repo: string, name: string, spec: { title: any; slices: any; phase?: any; }) {
   fs.writeFileSync(path.join(repo, 'docs', 'plans', name), planBody(spec));
   git(repo, 'add', '-A');
   git(repo, 'commit', '-qm', `plan: ${name}`);
@@ -164,7 +164,7 @@ function addPlan(repo, name, spec) {
  * TWO PARENTS, because the walk is `--merges` and a one-parent commit is not in
  * it at all — which is also why a squash-merge estate gets no proof.
  */
-function mergeWithSubject(repo, branch, subject, { keepRef = false } = {}) {
+function mergeWithSubject(repo: string, branch: string, subject: string, { keepRef = false } = {}) {
   const base = git(repo, 'rev-parse', 'HEAD').trim();
   git(repo, 'checkout', '-q', '-b', branch);
   fs.writeFileSync(path.join(repo, `${branch.replace(/\//g, '-')}.txt`), 'work\n');
@@ -189,14 +189,14 @@ function mergeWithSubject(repo, branch, subject, { keepRef = false } = {}) {
  * is what selects the forms — the `Git host` key says the same thing, and both
  * are set so the fixture does not depend on which one the adapter reads first.
  */
-const scanEnv = (bin, backend) => ({
+const scanEnv = (bin: any, backend: any) => ({
   ...process.env,
   PATH: `${bin}:${process.env.PATH}`,
   PLOT_HOST: backend,
 });
 
 /** Runs the scan against a fixture, and parses its document. */
-function scanJson({ repo, bin, backend }, ...args) {
+function scanJson({ repo, bin, backend }: { tmp: any; repo: string; bin: string; log: string; backend: string; }, ...args: undefined[]) {
   return JSON.parse(execFileSync('bash', [scan, '--json', ...args], {
     encoding: 'utf8',
     cwd: repo,
@@ -204,7 +204,7 @@ function scanJson({ repo, bin, backend }, ...args) {
   }));
 }
 
-function scanText({ repo, bin, backend }, ...args) {
+function scanText({ repo, bin, backend }: { tmp: any; repo: string; bin: string; log: string; backend: string; }, ...args: undefined[]) {
   return execFileSync('bash', [scan, ...args], {
     encoding: 'utf8',
     cwd: repo,
@@ -213,7 +213,7 @@ function scanText({ repo, bin, backend }, ...args) {
 }
 
 /** The branch's record from a scan document, or undefined. */
-function branchOf(doc, planFile, branch) {
+function branchOf(doc: { plans: any; }, planFile: string, branch: string) {
   for (const plan of doc.plans) {
     if (plan.file !== planFile) continue;
     for (const wave of plan.waves ?? []) {
@@ -279,7 +279,7 @@ test("the second host's merge subject proves it too — the #1139 defect", () =>
     'the next slice is reached and reads as outstanding, not held behind the first');
   // THE SECOND SLICE IS WHAT THE PROOF UNBLOCKED. Its own slice must not read
   // as complete — only the first one did.
-  const waves = doc.plans.find((pl) => pl.file === '2026-10-01-two.md').waves;
+  const waves = doc.plans.find((pl: { file: string; }) => pl.file === '2026-10-01-two.md').waves;
   assert.equal(waves[0].verdict, 'complete', 'the proven slice settles');
   assert.notEqual(waves[1].verdict, 'complete', 'the outstanding slice does not');
 });
@@ -578,11 +578,11 @@ exec ${JSON.stringify(realNode)} "$@"
  * directory and a stub reached through `PATH` is never asked. This is
  * `fleetlisting.test.ts`'s arrangement.
  */
-function answeringHost(fx, merged) {
+function answeringHost(fx: { tmp: any; repo?: string; bin?: string; log: any; backend: any; }, merged: any[]) {
   const scriptsCopy = path.join(fx.tmp, 'scripts');
   fs.cpSync(scripts, scriptsCopy, { recursive: true });
   const rows = merged
-    .map((b, i) => `{"number":${100 + i},"state":"MERGED","head":"${b}","draft":false}`)
+    .map((b: any, i: number) => `{"number":${100 + i},"state":"MERGED","head":"${b}","draft":false}`)
     .join('\n');
   fs.writeFileSync(path.join(scriptsCopy, 'plot-host.sh'), `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> ${JSON.stringify(fx.log)}

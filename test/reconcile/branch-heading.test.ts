@@ -17,7 +17,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const parser = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-plan-meta.sh');
 
-const parseSource = (src) => {
+const parseSource = (src: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-branch-heading-'));
   const f = path.join(dir, '2026-09-28-fixture.md');
   writeFileSync(f, src);
@@ -28,10 +28,10 @@ const parseSource = (src) => {
   }
 };
 
-const parsePlan = (name) =>
+const parsePlan = (name: string) =>
   JSON.parse(execFileSync('bash', [parser, path.join(repoRoot, 'docs', 'plans', name)], { encoding: 'utf8' }));
 
-const plan = (slices) => `# Fixture
+const plan = (slices: string) => `# Fixture
 
 ## Status
 

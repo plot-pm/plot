@@ -56,7 +56,7 @@ function ghStub({ merged = {}, views = {} } = {}) {
 
 // Write a two-branch Branches section with the given annotations. `null`
 // annotation means the branch line carries no `→ #N` at all.
-function writeBranches(work, rel, lines) {
+function writeBranches(work: string, rel: string, lines: [any,any][]|(string|null)[][]) {
   const f = path.join(work, rel);
   let t = fs.readFileSync(f, 'utf8');
   const body = lines
@@ -96,8 +96,8 @@ test('unannotated: all branches merged → both resolve MERGED by head-match', (
 
     const status = JSON.parse(runScript('plot-impl-status.sh', ['unann'], { cwd: sb.work, stub }));
     assert.equal(status.prs.length, 2, 'both un-annotated branches must resolve');
-    assert.deepEqual(status.prs.map((p) => p.state).sort(), ['MERGED', 'MERGED']);
-    assert.deepEqual(status.prs.map((p) => p.number).sort(), [101, 102]);
+    assert.deepEqual(status.prs.map((p: { state: any; }) => p.state).sort(), ['MERGED', 'MERGED']);
+    assert.deepEqual(status.prs.map((p: { number: any; }) => p.number).sort(), [101, 102]);
 
     // Host asked through plot-host.sh only: gh ran `pr list --state merged`,
     // never a bare `gh pr view` for these branches (there were no annotations).
@@ -125,9 +125,9 @@ test('unannotated: an unmerged branch does not fabricate a MERGED — gate holds
 
     const status = JSON.parse(runScript('plot-impl-status.sh', ['hold'], { cwd: sb.work, stub }));
     // feature/two must NOT appear as merged — only the one real merge resolves.
-    const two = status.prs.find((p) => p.number === 202 || p.branch === 'feature/two');
+    const two = status.prs.find((p: { number: number; branch: string; }) => p.number === 202 || p.branch === 'feature/two');
     assert.equal(two, undefined, 'an unmerged branch must not be fabricated as MERGED');
-    assert.ok(status.prs.every((p) => p.state === 'MERGED'),
+    assert.ok(status.prs.every((p: { state: string; }) => p.state === 'MERGED'),
       'only genuinely merged PRs are reported');
     assert.ok(status.prs.length < 2, 'fewer resolved PRs than branches → caller refuses');
   } finally {

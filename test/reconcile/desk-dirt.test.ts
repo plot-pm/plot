@@ -15,7 +15,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const made = [];
+const made: string[] = [];
 const scratch = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-desk-dirt-'));
   made.push(dir);
@@ -37,7 +37,7 @@ const BUILD = [
 /** A real git repo with a committed build declaring one bundle. */
 function repo() {
   const dir = scratch();
-  const g = (...a) => execFileSync('git', ['-C', dir, ...a], { stdio: 'pipe' });
+  const g = (...a: string[]) => execFileSync('git', ['-C', dir, ...a], { stdio: 'pipe' });
   g('init', '-q', '-b', 'main');
   g('config', 'user.email', 't@t');
   g('config', 'user.name', 't');
@@ -52,7 +52,7 @@ function repo() {
 }
 
 /** Runs a sourced function against a worktree, through a tiny bash wrapper. */
-function call(fn, dir, extraArgs = []) {
+function call(fn: string, dir: string, extraArgs = []) {
   return spawnSync('bash', ['-c', `. "$1"; ${fn} "$2" ${extraArgs.join(' ')}`, 'bash', lib, dir], {
     encoding: 'utf8',
   });

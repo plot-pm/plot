@@ -19,14 +19,14 @@ import os from 'node:os';
 import path from 'node:path';
 
 // EVERY TEMP PATH REMOVED BY THE EXACT NAME `mkdtempSync` RETURNED.
-const made = [];
+const made: string[] = [];
 process.on('exit', () => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-fleet-scan.sh');
-const run = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const run = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /** A sandbox repo with a bare-path origin and a host that refuses every question. */
 function makeRepo() {
@@ -68,7 +68,7 @@ exit 7
 }
 
 /** Commits a file straight onto main and pushes it; returns the short sha. */
-function pushDirect(repo, name) {
+function pushDirect(repo: string, name: string) {
   fs.writeFileSync(path.join(repo, name), 'work\n');
   run(repo, 'add', name);
   run(repo, 'commit', '-qm', `direct: ${name}`);
@@ -77,7 +77,7 @@ function pushDirect(repo, name) {
 }
 
 /** A commit that exists in this clone but is on no branch of origin. */
-function unpushedCommit(repo) {
+function unpushedCommit(repo: string) {
   run(repo, 'checkout', '-q', '-b', 'scratch');
   fs.writeFileSync(path.join(repo, 'unpushed.txt'), 'work\n');
   run(repo, 'add', 'unpushed.txt');
@@ -87,20 +87,20 @@ function unpushedCommit(repo) {
   return sha;
 }
 
-function addPlan(repo, body) {
+function addPlan(repo: string, body: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
   fs.writeFileSync(path.join(repo, 'docs', 'plans', '2026-10-14-direct.md'), body);
   run(repo, 'add', '-A');
   run(repo, 'commit', '-qm', 'plan');
   run(repo, 'push', '-q', 'origin', 'main');
 }
 
-const scanArgs = (fx, ...args) => ({
+const scanArgs = (fx: { repo: any; bin: any; }, ...args: undefined[]) => ({
   encoding: 'utf8',
   cwd: fx.repo,
   env: { ...process.env, PATH: `${fx.bin}:${process.env.PATH}`, PLOT_HOST: 'github' },
 });
 
-function states(fx) {
+function states(fx: { repo: string; bin: string; }) {
   const doc = JSON.parse(execFileSync('bash', [scan, '--json'], scanArgs(fx)));
   const out = {};
   for (const plan of doc.plans) {
@@ -109,7 +109,7 @@ function states(fx) {
   return out;
 }
 
-const plan = (slices) => `# Direct pushes
+const plan = (slices: string) => `# Direct pushes
 
 ## Status
 

@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const parser = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-plan-meta.sh');
 
-const parseSlices = (slices) => {
+const parseSlices = (slices: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-deferred-reason-'));
   const f = path.join(dir, '2026-12-10-fixture.md');
   writeFileSync(f, `# Fixture\n\n## Status\n\n- **State:** Approved\n- **Type:** bug\n\n## Slices\n\n${slices}`);

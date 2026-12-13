@@ -18,17 +18,17 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..', '..');
 const script = path.join(root, 'skills', 'plot', 'scripts', 'plot-review-status.sh');
 
-const made = [];
-const tmp = (tag) => {
+const made: string[] = [];
+const tmp = (tag: string) => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), `plot-${tag}-`));
   made.push(d);
   return d;
 };
 after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-function sandboxRepo(sprintBody) {
+function sandboxRepo(sprintBody: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
   const t = tmp('review-status-multi-pr');
   const repo = path.join(t, 'repo');
   fs.mkdirSync(repo, { recursive: true });
@@ -43,7 +43,7 @@ function sandboxRepo(sprintBody) {
   return repo;
 }
 
-function run(repo, scriptPath = script) {
+function run(repo: string, scriptPath = script) {
   const env = { ...process.env };
   delete env.PLOT_UNATTENDED;
   delete env.PLOT_REPO_ROOT;
@@ -69,7 +69,7 @@ test('a comma list followed by other keys reports every PR, not just the first',
   assert.equal(r.status, 0, r.stderr);
   const j = JSON.parse(r.stdout);
 
-  const twoPrs = j.items.find((i) => i.slug === 'two-prs');
+  const twoPrs = j.items.find((i: { slug: string; }) => i.slug === 'two-prs');
   assert.ok(twoPrs, 'the two-PR item must be reported');
   assert.equal(twoPrs.pr, '1', 'pr keeps the first number for existing consumers');
   assert.deepEqual(twoPrs.prs, ['1', '2'],
@@ -85,7 +85,7 @@ test('no pr: key still reports "none" and an empty prs array', () => {
   assert.equal(r.status, 0, r.stderr);
   const j = JSON.parse(r.stdout);
 
-  const noPr = j.items.find((i) => i.slug === 'no-pr');
+  const noPr = j.items.find((i: { slug: string; }) => i.slug === 'no-pr');
   assert.ok(noPr, 'the no-pr item must be reported');
   assert.equal(noPr.pr, 'none');
   assert.deepEqual(noPr.prs, []);
@@ -98,7 +98,7 @@ test('a plain line before an item does not stop the scan from reaching a later s
   assert.equal(r.status, 0, r.stderr);
   const j = JSON.parse(r.stdout);
 
-  const onePr = j.items.find((i) => i.slug === 'one-pr');
+  const onePr = j.items.find((i: { slug: string; }) => i.slug === 'one-pr');
   assert.ok(onePr, 'an item after a plain non-checklist line must still be read');
   assert.equal(onePr.pr, '9');
   assert.deepEqual(onePr.prs, ['9']);
@@ -122,7 +122,7 @@ test('comma-with-space, no-space, and space-only PR lists all parse to the same 
   const j = JSON.parse(r.stdout);
 
   for (const slug of ['space-comma', 'no-space', 'space-only']) {
-    const item = j.items.find((i) => i.slug === slug);
+    const item = j.items.find((i: { slug: string; }) => i.slug === slug);
     assert.ok(item, `${slug} must be reported`);
     assert.deepEqual(item.prs, ['1', '2'], `${slug} must report both PR numbers`);
   }
@@ -143,7 +143,7 @@ test('a repeated pr: key collects numbers from every occurrence, de-duplicated, 
   assert.equal(r.status, 0, r.stderr);
   const j = JSON.parse(r.stdout);
 
-  const item = j.items.find((i) => i.slug === 'repeated');
+  const item = j.items.find((i: { slug: string; }) => i.slug === 'repeated');
   assert.ok(item);
   assert.deepEqual(item.prs, ['1', '2'], 'a repeated pr: key must contribute its numbers, with duplicates removed');
 });
@@ -168,7 +168,7 @@ test('the test fails against the unfixed script, read as only the first PR of a 
 
   assert.equal(r.status, 0, r.stderr);
   const j = JSON.parse(r.stdout);
-  const twoPrs = j.items.find((i) => i.slug === 'two-prs');
+  const twoPrs = j.items.find((i: { slug: string; }) => i.slug === 'two-prs');
   assert.ok(twoPrs);
   assert.deepEqual(twoPrs.prs, ['1'],
     'the unfixed extraction must drop the second PR, proving this test catches the regression');

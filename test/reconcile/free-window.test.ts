@@ -37,7 +37,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /**
  * A bare origin, a clone, and an approved two-wave plan: `feature/seam` gates
@@ -94,7 +94,7 @@ function sandbox() {
 }
 
 /** Claim a branch the way the dispatcher does, and hand the worker a desk. */
-function claim(sb, branch) {
+function claim(sb: { root: any; origin?: string; work: any; }, branch: string) {
   const wtRoot = path.join(sb.root, 'worktrees');
   fs.mkdirSync(wtRoot, { recursive: true });
   const wt = path.join(wtRoot, `plot-wt-${branch.replace(/\//g, '-')}`);
@@ -119,7 +119,7 @@ function claim(sb, branch) {
  * slice the agent already holds, the double assignment `matchQueue` makes
  * unreachable. The write is a rename, so the loop never reads half a manifest.
  */
-function registryWatcher(snapshotLog, manifest, handOver) {
+function registryWatcher(snapshotLog: string, manifest: string, handOver: string) {
   const script = `
     const fs = require('fs');
     const [manifest, handOver, snapshotLog] = process.argv.slice(1);
@@ -150,7 +150,7 @@ function registryWatcher(snapshotLog, manifest, handOver) {
  * `isClaimable` refuses. The fixture plays a correct registry, so it waits for
  * the same fact a real one reads.
  */
-const prompt = (work) => `set -e
+const prompt = (work: string) => `set -e
 echo "$PLOT_BRANCH" > "$PLOT_WORKTREE/work-\${PLOT_BRANCH##*/}.txt"
 git -C "$PLOT_WORKTREE" add -A
 git -C "$PLOT_WORKTREE" commit -qm "work on $PLOT_BRANCH"

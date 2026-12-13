@@ -18,7 +18,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
-const say = (line) => process.stdout.write(`census: ${line}\n`);
+const say = (line: string) => process.stdout.write(`census: ${line}\n`);
 
 const board = spawn(process.execPath, [process.argv[2]], {
   env: { ...process.env, PORT: '0', PLOT_EXIT_WITH_PARENT: '1' },
@@ -38,7 +38,7 @@ board.stdout.on('data', (chunk) => {
   say(`board ${board.pid} ${m[1]}`);
 });
 
-const signal = (sig) => {
+const signal = (sig: string|number|undefined) => {
   try {
     process.kill(-board.pid, sig);
   } catch {
@@ -47,7 +47,7 @@ const signal = (sig) => {
 };
 
 /** Every descendant of `root` that `ps` lists now, by its parent pid. */
-const descendantsOf = (root) => {
+const descendantsOf = (root: number|undefined) => {
   const listed = spawnSync('ps', ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8' }).stdout ?? '';
   const children = new Map();
   for (const line of listed.split('\n')) {
@@ -67,7 +67,7 @@ const descendantsOf = (root) => {
   return found;
 };
 
-const alive = (pid) => {
+const alive = (pid: number) => {
   try {
     process.kill(pid, 0);
     return true;
@@ -77,7 +77,7 @@ const alive = (pid) => {
 };
 
 /** Signals `pid` and the process group it leads, where it leads one. */
-const signalPid = (pid, sig) => {
+const signalPid = (pid: unknown, sig: string|number|undefined) => {
   for (const target of [-pid, pid]) {
     try {
       process.kill(target, sig);
@@ -88,7 +88,7 @@ const signalPid = (pid, sig) => {
 };
 
 /** Resolves once none of `pids` is alive, or with the ones still alive after `ms`. */
-const awaitGone = (pids, ms) =>
+const awaitGone = (pids: any[], ms: number) =>
   new Promise((resolve) => {
     const until = Date.now() + ms;
     const check = () => {

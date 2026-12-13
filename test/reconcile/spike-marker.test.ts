@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const parser = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-plan-meta.sh');
 
-const parseSource = (src) => {
+const parseSource = (src: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-spike-marker-'));
   const f = path.join(dir, '2026-10-12-fixture.md');
   writeFileSync(f, src);
@@ -23,7 +23,7 @@ const parseSource = (src) => {
   }
 };
 
-const plan = (slices, status = '') => `# Fixture
+const plan = (slices: string, status = '') => `# Fixture
 
 ## Status
 
@@ -44,7 +44,7 @@ test('plan-meta: a list branch line carrying the spike comment is flagged, its n
 
 test('plan-meta: a Branch: heading carrying the spike comment is flagged', () => {
   const meta = parseSource(plan('### The spike (Branch: `feature/a`) <!-- spike -->\n\nWork.\n\n### The rest (Branch: `feature/b`)\n\nWork.\n'));
-  const flagged = meta.waves.flatMap((w) => w.branches).filter((b) => b.spike === true).map((b) => b.branch);
+  const flagged = meta.waves.flatMap((w: { branches: any; }) => w.branches).filter((b: { spike: boolean; }) => b.spike === true).map((b: { branch: any; }) => b.branch);
   assert.deepEqual(flagged, ['feature/a']);
 });
 

@@ -15,7 +15,7 @@ import path from 'node:path';
 
 // Every temp path this file creates, removed by the exact name `mkdtempSync`
 // returned — never a glob over the shared temp directory.
-function trackTemp(dir) {
+function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
@@ -27,9 +27,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const gate = path.join(scripts, 'plot-state-gate.sh');
 
-const plan = (state) => `# P\n\n## Status\n\n- **State:** ${state}\n- **Type:** feature\n`;
+const plan = (state: string) => `# P\n\n## Status\n\n- **State:** ${state}\n- **Type:** feature\n`;
 
-function run(dir, command = 'git commit -m x') {
+function run(dir: string, command = 'git commit -m x') {
   const env = { ...process.env };
   delete env.PLOT_UNATTENDED;
   return spawnSync('bash', [gate], {
@@ -52,7 +52,7 @@ function replayRepo({ pickedState, stagedState }) {
   const tmp = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-replay-gate-')));
   const dir = path.join(tmp, 'repo');
   mkdirSync(dir, { recursive: true });
-  const sh = (c) => execSync(c, { cwd: dir, stdio: 'pipe' });
+  const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
   sh('git init -q -b main && git config user.email t@t && git config user.name t && git config commit.gpgsign false');
 
   const planPath = path.join(dir, 'docs', 'plans', '2026-01-01-x.md');
@@ -89,7 +89,7 @@ test('replay state gate: a revert of a receipted commit still refuses', () => {
   const tmp = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-replay-gate-')));
   const dir = path.join(tmp, 'repo');
   mkdirSync(dir, { recursive: true });
-  const sh = (c) => execSync(c, { cwd: dir, stdio: 'pipe' });
+  const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
   sh('git init -q -b main && git config user.email t@t && git config user.name t && git config commit.gpgsign false');
   const planPath = path.join(dir, 'docs', 'plans', '2026-01-01-x.md');
   mkdirSync(path.dirname(planPath), { recursive: true });

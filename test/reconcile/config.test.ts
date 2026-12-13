@@ -14,7 +14,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const accessor = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-config.sh');
 
-let tmp;
+let tmp: fs.PathLike;
 before(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-config-'));
   fs.writeFileSync(path.join(tmp, 'CLAUDE.md'), `# Some project
@@ -37,7 +37,7 @@ Plan directory: not/config/prose — outside the section, must never match.
 });
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-function get(key, def = '') {
+function get(key: string, def = '') {
   return execFileSync('bash', [accessor, 'get', key, def], { encoding: 'utf8', cwd: tmp }).trimEnd();
 }
 
@@ -99,7 +99,7 @@ test('config: real-world backtick + prose values (cpq-cds style)', () => {
 - **Sprint directory:** \`docs/sprints/\` (ISO week-prefixed \`YYYY-Www-<slug>.md\`, committed directly to main)
 - **Branch prefixes:** \`idea/\` (plans), \`feature/\`, \`bug/\`, \`docs/\`, \`infra/\` (implementation)
 `);
-    const g = (k, d = '') =>
+    const g = (k: string, d = '') =>
       execFileSync('bash', [accessor, 'get', k, d], { encoding: 'utf8', cwd: dir }).trimEnd();
     // Backtick-quoted value with trailing prose that itself contains a
     // backticked token — the prose and all backticks are stripped.
@@ -125,7 +125,7 @@ test('config: get-raw keeps a regex value whole, get still strips prose', () => 
 - **Branch prefixes:** \`idea/\` (plans), \`feature/\`
 - **Annotated regex:** \`^(packages/[^/]+/src/|skills/)\` (the code a plan ships)
 `);
-    const run = (verb, k) =>
+    const run = (verb: string, k: string) =>
       execFileSync('bash', [accessor, verb, k], { encoding: 'utf8', cwd: dir }).trimEnd();
     assert.equal(run('get-raw', 'Shipped code paths'), '^(backend/.*/src/main/|frontend/)');
     assert.equal(run('get-raw', 'Quantified paths'), '^src/[a-z]{1,3}/(x|y)');

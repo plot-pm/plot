@@ -19,12 +19,12 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const queue = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-merge-queue.sh');
 
-let tmp, repo, report;
+let tmp: fs.PathLike, repo: string, report: string;
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
-function commitOn(branch, file, content, msg) {
+function commitOn(branch: string, file: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>, msg: string) {
   git(repo, 'checkout', '-q', '-B', branch, 'origin/main');
   fs.writeFileSync(path.join(repo, file), content);
   git(repo, 'add', '-A');
@@ -91,7 +91,7 @@ test('merge-queue: lists mergeable branches in an order', () => {
 });
 
 test('merge-queue: independent branches are reported as clean against main', () => {
-  const beta = report.split('\n').find((l) => /feature\/beta/.test(l)) ?? '';
+  const beta = report.split('\n').find((l: string) => /feature\/beta/.test(l)) ?? '';
   assert.match(beta, /clean/i);
 });
 
@@ -199,7 +199,7 @@ test('scripts: no bash-4-only constructs (macOS ships bash 3.2)', () => {
   // bug a first user on a different machine would hit, and one no fixture
   // catches because CI runs bash 5.
   const scriptsDir = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
-  const offenders = [];
+  const offenders: unknown = [];
   for (const f of fs.readdirSync(scriptsDir)) {
     if (!f.endsWith('.sh')) continue;
     const src = fs.readFileSync(path.join(scriptsDir, f), 'utf8');

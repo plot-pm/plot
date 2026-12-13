@@ -12,18 +12,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, type PathLike } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const rmTree = (dir) => rmSync(dir, { recursive: true, force: true });
+const rmTree = (dir: PathLike) => rmSync(dir, { recursive: true, force: true });
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-no-bundle-diff.sh');
 
-const sh = (dir, args) => spawnSync('bash', [gate, dir, ...args], { encoding: 'utf8' });
-const git = (dir, args) => spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' });
+const sh = (dir: string, args: string[]) => spawnSync('bash', [gate, dir, ...args], { encoding: 'utf8' });
+const git = (dir: string, args: string[]) => spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' });
 
 /** A throwaway repo with one generated bundle declared and committed on `base`. */
 function baseTree() {

@@ -19,7 +19,7 @@ import path from 'node:path';
 
 // Same one-cleanup-site pattern as host.test.ts: a leaked temp dir here is a
 // stub sandbox or a bare/clone pair, not something worth a glob sweep.
-function trackTemp(dir) {
+function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
@@ -38,7 +38,7 @@ const BUDGET_ACCOUNT = 'bitbucket-mergeable-test-account';
 // payload per state because every case here needs exactly one open PR row.
 // A dedicated counter file (rather than parsing argv) lets a test assert "no
 // extra host call" without caring about argv shape.
-function makeCountingBbStub(prJson) {
+function makeCountingBbStub(prJson: string) {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-mt-stub-')));
   const countFile = path.join(dir, 'bb.count');
   writeFileSync(countFile, '0\n');
@@ -57,7 +57,7 @@ printf '%s' '${prJson.replace(/'/g, `'\\''`)}'
   return { dir, countFile };
 }
 
-function bbCallCount(countFile) {
+function bbCallCount(countFile: string) {
   try {
     return Number(execFileSync('cat', [countFile], { encoding: 'utf8' }).trim());
   } catch {
@@ -65,12 +65,12 @@ function bbCallCount(countFile) {
   }
 }
 
-const budgetEnvFor = (stubDir) => ({
+const budgetEnvFor = (stubDir: string) => ({
   PLOT_BUDGET_HOME: path.join(stubDir, 'budget-home'),
   PLOT_BUDGET_ACCOUNT: BUDGET_ACCOUNT,
 });
 
-function runInRepo(args, { repo, stubDir, env = {} }) {
+function runInRepo(args: string[], { repo, stubDir, env = {} }: { repo: string; stubDir: any; env?: { PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }|{ PATH: string; }; }) {
   const res = spawnSync('bash', [adapter, ...args], {
     cwd: repo,
     encoding: 'utf8',
@@ -89,7 +89,7 @@ function makeSandboxRepo() {
   const root = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-mt-sandbox-')));
   const bareDir = path.join(root, 'origin.git');
   const workDir = path.join(root, 'work');
-  const git = (args, cwd) => execFileSync('git', args, { cwd, encoding: 'utf8' });
+  const git = (args: readonly string[], cwd: string) => execFileSync('git', args, { cwd, encoding: 'utf8' });
 
   execFileSync('git', ['init', '-q', '--bare', bareDir]);
   execFileSync('git', ['clone', '-q', bareDir, workDir]);
@@ -140,7 +140,7 @@ function prRow({ id, state = 'OPEN', branch, baseBranch = 'main', headSha }) {
   });
 }
 
-function gitStatus(repo) {
+function gitStatus(repo: string) {
   return execFileSync('git', ['status', '--porcelain'], { cwd: repo, encoding: 'utf8' });
 }
 

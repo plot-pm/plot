@@ -29,14 +29,14 @@ const ATTRIBUTES = path.join(REPO_ROOT, '.gitattributes');
 // the shipped .gitattributes pattern is what gets exercised.
 const ART_REL = 'skills/plot/scripts/board/board-server.mjs';
 
-let tmp;
+let tmp: fs.PathLike;
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
 /** Run git, tolerating a non-zero exit (conflicts are expected outcomes here). */
-function gitSoft(cwd, ...args) {
+function gitSoft(cwd: string, ...args: string[]) {
   try {
     return { code: 0, out: git(cwd, ...args) };
   } catch (e) {
@@ -74,7 +74,7 @@ function makeRepo({ withAttributes = true } = {}) {
  * branches collide there. Marking each side distinctly lets a test see which
  * side git kept.
  */
-function boardBranch(repo, { branch, source, marker }) {
+function boardBranch(repo: string, { branch, source, marker }: { branch: string; source: string; marker: string; }) {
   git(repo, 'checkout', '-q', '-B', branch, 'main');
   fs.writeFileSync(path.join(repo, source), `${marker}\n`);
   const lines = fs.readFileSync(path.join(repo, ART_REL), 'utf8').split('\n');
@@ -84,12 +84,12 @@ function boardBranch(repo, { branch, source, marker }) {
   git(repo, 'commit', '-qm', `${branch}: ${source} + rebuilt artifact`);
 }
 
-function artifactOf(repo) {
+function artifactOf(repo: string) {
   return fs.readFileSync(path.join(repo, ART_REL), 'utf8');
 }
 
 /** Which branch's rebuild survived in the working tree — 'alpha', 'beta', or null. */
-function sideKept(repo) {
+function sideKept(repo: string) {
   const line = artifactOf(repo).split('\n')[4];
   const m = line.match(/^\/\*(alpha|beta)\*\//);
   return m ? m[1] : null;
@@ -168,7 +168,7 @@ test('a rebase and a merge produce the same committed artifact', () => {
   // must be identical either way.
   const rebuilt = '/*rebuilt by pnpm build:board*/\n';
 
-  const resolveByRebuilding = (repo) => {
+  const resolveByRebuilding = (repo: string) => {
     // Deliberately does NOT run `git checkout --ours/--theirs`: the resolution
     // is to overwrite with a rebuild, whichever side git happened to keep.
     fs.writeFileSync(path.join(repo, ART_REL), rebuilt);

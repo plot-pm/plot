@@ -24,11 +24,12 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { makeSandbox, sh, staffDesk } from './helpers.ts';
 import { record, signalOwn, signalRecorded } from '../reconcile/own-process.ts';
+import type { URL } from 'node:url';
 
 const PLAN_CONFIG = '- **Plan directory:** docs/plans/\n- **Active index:** docs/plans/active/\n';
 
 /** An approved single-branch plan on origin, so dispatch has something eligible. */
-function dispatchablePlan(work, { slug = 'monitor-end', date = '2026-08-30' } = {}) {
+function dispatchablePlan(work: string, { slug = 'monitor-end', date = '2026-08-30' } = {}) {
   const rel = `docs/plans/${date}-${slug}.md`;
   fs.mkdirSync(path.join(work, 'docs', 'plans', 'active'), { recursive: true });
   fs.mkdirSync(path.join(work, 'docs', 'plans', 'delivered'), { recursive: true });
@@ -56,7 +57,7 @@ function dispatchablePlan(work, { slug = 'monitor-end', date = '2026-08-30' } = 
 }
 
 /** Dispatch one worker onto a desk the fixture lays. */
-function dispatchOne(name, { workerCommand = "sh -c 'sleep 4'" } = {}) {
+function dispatchOne(name: string, { workerCommand = "sh -c 'sleep 4'" } = {}) {
   const sb = makeSandbox({ name, config: '' });
   fs.writeFileSync(
     path.join(sb.work, 'CLAUDE.md'),
@@ -79,7 +80,7 @@ function dispatchOne(name, { workerCommand = "sh -c 'sleep 4'" } = {}) {
   };
 }
 
-function waitForFile(file, ms = 15000) {
+function waitForFile(file: fs.PathLike, ms = 15000) {
   const deadline = Date.now() + ms;
   while (!fs.existsSync(file) && Date.now() < deadline) execFileSync('sleep', ['0.2']);
   return fs.existsSync(file);
@@ -95,7 +96,7 @@ function waitForFile(file, ms = 15000) {
  * a pid `alive()` then polls forever against. This waits past that empty read
  * until the file holds a parseable positive integer.
  */
-function waitForPid(file, ms = 15000) {
+function waitForPid(file: string|number|Buffer<ArrayBufferLike>|URL, ms = 15000) {
   const deadline = Date.now() + ms;
   let pid = NaN;
   do {
@@ -119,7 +120,7 @@ function waitForPid(file, ms = 15000) {
  * `ps` will print for a pid — running, sleeping, stopped — is a process still
  * in existence.
  */
-function alive(pid) {
+function alive(pid: number) {
   try {
     const state = execFileSync('ps', ['-p', String(pid), '-o', 'state='], { encoding: 'utf8' }).trim();
     return state.length > 0 && !state.startsWith('Z');
@@ -136,7 +137,7 @@ function alive(pid) {
  * so a sibling suite's workers, or the developer's own fleet, are never in the
  * answer. This is what makes the assertions specific rather than a count.
  */
-function agentMonitorPids(worktree) {
+function agentMonitorPids(worktree: fs.PathLike) {
   let out = '';
   try {
     out = execFileSync('ps', ['-eo', 'pid=,command='], { encoding: 'utf8' });
@@ -178,7 +179,7 @@ function agentMonitorPids(worktree) {
  * the fact — a pid list, a set of findings. Polling matters because the worker
  * is detached: nothing about a dispatch is synchronous with the test.
  */
-function waitFor(fn, ms = 20000) {
+function waitFor(fn: () => any, ms = 20000) {
   const deadline = Date.now() + ms;
   for (;;) {
     const got = fn();
@@ -189,7 +190,7 @@ function waitFor(fn, ms = 20000) {
 }
 
 /** Poll until `fn()` holds, or the deadline passes. Returns whether it held. */
-function waitUntil(fn, ms = 20000) {
+function waitUntil(fn: { (): boolean; (): any; }, ms = 20000) {
   const deadline = Date.now() + ms;
   while (Date.now() < deadline) {
     if (fn()) return true;
@@ -198,7 +199,7 @@ function waitUntil(fn, ms = 20000) {
   return fn();
 }
 
-function findings(file) {
+function findings(file: fs.PathOrFileDescriptor) {
   return fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
 }
 

@@ -23,15 +23,15 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
-import { createServer } from 'node:http';
+import { createServer, ServerResponse, Server, IncomingMessage } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const made = [];
-const servers = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const servers: Server<IncomingMessage,ServerResponse>[] = [];
+const scratch = (prefix: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -51,7 +51,7 @@ const fakeGitHub = async () => {
     let body = '';
     req.on('data', (chunk) => (body += chunk));
     req.on('end', () => {
-      const reply = (code, json) => {
+      const reply = (code: number, json: { id?: number; token?: string; message?: string; }) => {
         res.writeHead(code, { 'content-type': 'application/json' });
         res.end(JSON.stringify(json));
       };
@@ -108,7 +108,7 @@ const bbSandbox = () => {
   return { root };
 };
 
-const run = (box, args, api, extra) =>
+const run = (box: { root: any; bin?: any; }, args: any[], api: string, extra: NodeJS.ProcessEnv|undefined) =>
   new Promise((resolve) => {
     const child = spawn('bash', [adapter, 'commit-status', ...args], {
       cwd: box.root,
@@ -121,14 +121,14 @@ const run = (box, args, api, extra) =>
     child.on('close', (code) => resolve({ code, out: out.trim(), err: err.trim() }));
   });
 
-const githubAnswer = async (state) => {
+const githubAnswer = async (state: string) => {
   const box = ghSandbox();
   const api = await fakeGitHub();
   const got = await run(box, ['deadbeef', state, ...ARGS_TAIL], api, { PLOT_HOST: 'github' });
   return got.code === 0 ? 'accepted' : 'refused';
 };
 
-const bitbucketAnswer = async (state) => {
+const bitbucketAnswer = async (state: string) => {
   const box = bbSandbox();
   const api = await fakeBitbucket();
   const got = await run(box, ['deadbeef', state, ...ARGS_TAIL], api, {

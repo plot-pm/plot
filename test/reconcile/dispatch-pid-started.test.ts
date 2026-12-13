@@ -18,7 +18,7 @@ const dispatch = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-
 const wrapper = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'board', 'plot-worker-wrapper.mjs');
 
 /** Runs the wrapper on `sleep 1` to its end, with the environment `start_worker` exports. */
-const runWrapper = (cwd, env) => execFileSync(process.execPath, [wrapper, 'sleep 1'], { cwd, env, stdio: 'ignore' });
+const runWrapper = (cwd: string, env: { PLOT_WORKTREE: string; PLOT_BRANCH: string; PLOT_MANIFEST_FILE: string; PLOT_STAMP_STARTED: string; PLOT_EXIT_FILE: string; PLOT_PID_FILE: string; PLOT_PID_STARTED_FILE: string; PLOT_WRAPPER_PID_FILE: string; PLOT_SCRIPT_DIR: string; LC_ALL?: string; LANG?: string; }) => execFileSync(process.execPath, [wrapper, 'sleep 1'], { cwd, env, stdio: 'ignore' });
 
 test('dispatch wrapper: .plot-worker.pid.startedAt is written beside .plot-worker.pid, parseable by Date', () => {
   const wt = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-dispatch-pid-started-'));
@@ -51,7 +51,7 @@ test('dispatch wrapper: .plot-worker.pid.startedAt is written beside .plot-worke
 });
 
 /** One shell function's source from `plot-dispatch.sh`, from its `name() {` line to the first `}` line. */
-const functionSource = (name) => {
+const functionSource = (name: string) => {
   const lines = fs.readFileSync(dispatch, 'utf8').split('\n');
   const from = lines.findIndex((line) => line.startsWith(`${name}() {`));
   assert.notEqual(from, -1, `${name} moved — update this extractor`);

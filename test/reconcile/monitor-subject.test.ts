@@ -11,7 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const subjectScript = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-monitor-subject.sh');
 
 /** `plot_monitor_subject` for a pid file, with a fresh shell per call. */
-const subjectOf = (pidFile) => execFileSync('bash', ['-c',
+const subjectOf = (pidFile: string) => execFileSync('bash', ['-c',
   `. ${JSON.stringify(subjectScript)}; plot_monitor_subject "$1"`, '_', pidFile],
 { encoding: 'utf8' });
 

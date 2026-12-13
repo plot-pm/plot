@@ -18,9 +18,9 @@ const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const helper = path.join(scripts, 'plot-desk-root.sh');
 const reap = path.join(scripts, 'plot-reap.sh');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const temps = [];
+const temps: string[] = [];
 after(() => {
   for (const t of temps) fs.rmSync(t, { recursive: true, force: true, maxRetries: 3 });
 });
@@ -29,7 +29,7 @@ after(() => {
  * A repository with an origin, one commit, and the given `## Plot Config` lines.
  * Returns the repository's PHYSICAL path, the form git prints.
  */
-const makeRepo = (label, config = '') => {
+const makeRepo = (label: string, config = '') => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `plot-deskroot-${label}-`)));
   temps.push(tmp);
   const origin = path.join(tmp, 'origin.git');
@@ -48,7 +48,7 @@ const makeRepo = (label, config = '') => {
 };
 
 /** Runs `snippet` with the helper sourced, in `cwd`. */
-const ask = (cwd, snippet) =>
+const ask = (cwd: string, snippet: string) =>
   spawnSync('bash', ['-c', `. "${helper}"; ${snippet}`], { cwd, encoding: 'utf8' });
 
 test('desk root: no key answers <main>/.worktrees', () => {
@@ -179,7 +179,7 @@ test('reaper: run from inside a desk with no key, it reads the MAIN checkout\'s 
  * A workspace that holds the repository `makeRepo('sub')` cut as the submodule
  * `app/web`, added the way `git submodule add` does. Returns both PHYSICAL paths.
  */
-const makeSubmodule = (label) => {
+const makeSubmodule = (label: string) => {
   const { tmp: subTmp } = makeRepo(`${label}-sub`);
   const { tmp, repo: ws } = makeRepo(`${label}-ws`);
   git(ws, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', path.join(subTmp, 'origin.git'), 'app/web');

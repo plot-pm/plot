@@ -30,7 +30,7 @@ const BOARD_DIR = path.join(PACKAGE_ROOT, '..', 'board') + path.sep;
  *   (`external`, `define`), so a test build resolves the same way.
  * @returns the board-side input paths, in the order esbuild reports them.
  */
-const boardInputsFor = async (entry, extra = {}) => {
+const boardInputsFor = async (entry: string, extra = {}) => {
   const result = await esbuild.build({
     entryPoints: [path.join(PACKAGE_ROOT, entry)],
     absWorkingDir: PACKAGE_ROOT,
@@ -81,7 +81,7 @@ describe('the fleet entries import nothing from the board', () => {
 // The refusal reasons must survive minification, and `node:http` must not
 // appear — the board's HTTP half stays in the routes.
 describe('the command bundles carry their refusals and no HTTP', () => {
-  const build = async (entry) => {
+  const build = async (entry: string) => {
     const result = await esbuild.build({
       entryPoints: [path.join(PACKAGE_ROOT, entry)],
       absWorkingDir: PACKAGE_ROOT,

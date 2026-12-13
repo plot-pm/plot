@@ -10,7 +10,7 @@ import path from 'node:path';
 import { startServer, fetchBoard, makeRepo, rmTree } from './helpers.ts';
 
 /** A git estate whose own config is the only one git can read. */
-const estate = (email) => {
+const estate = (email: string|undefined) => {
   const tmp = makeRepo();
   execFileSync('git', ['init', '-q', tmp]);
   if (email) execFileSync('git', ['-C', tmp, 'config', 'user.email', email]);
@@ -18,7 +18,7 @@ const estate = (email) => {
 };
 
 /** Keeps the machine's own identity out of the answer. */
-const isolated = (tmp, extra) => ({
+const isolated = (tmp: string, extra: { PLOT_BUDGET_ACCOUNT: string; }|undefined) => ({
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1',
   GH_CONFIG_DIR: path.join(tmp, 'no-gh-config'),
@@ -29,8 +29,8 @@ const isolated = (tmp, extra) => ({
 });
 
 describe('/api/board names who is reading', () => {
-  const dirs = [];
-  const servers = [];
+  const dirs: string[] = [];
+  const servers: unknown[] = [];
   after(async () => {
     for (const s of servers) await s.stop();
     for (const d of dirs) rmTree(d);

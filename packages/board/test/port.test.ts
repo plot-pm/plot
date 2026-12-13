@@ -34,7 +34,7 @@ const APPROVED = `# Ship the widget
  * Deliberately NOT `startServer`: these tests are about what the bootstrap
  * prints and whether it stays alive, which the readiness helper hides.
  */
-function runServer(cwd, env = {}) {
+function runServer(cwd: any, env = {}) {
   return new Promise((resolve, reject) => {
     const proc = spawn('node', [ARTIFACT], {
       cwd,
@@ -66,7 +66,7 @@ function runServer(cwd, env = {}) {
 }
 
 describe('PORT=0 binds zero and reports what the OS gave', () => {
-  let tmp, server;
+  let tmp: string, server: unknown;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -95,7 +95,7 @@ describe('PORT=0 binds zero and reports what the OS gave', () => {
 });
 
 describe('the BOUND port reaches the same-origin check', () => {
-  let tmp, server, stub;
+  let tmp: string, server: unknown, stub: { implementBin: any; dir: any; cleanup: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -148,7 +148,7 @@ describe('the BOUND port reaches the same-origin check', () => {
 });
 
 describe('the default port is unchanged', () => {
-  let tmp;
+  let tmp: string;
 
   before(() => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -193,7 +193,7 @@ describe('the default port is unchanged', () => {
 });
 
 describe('the board answers on both loopback families', () => {
-  let tmp, server, stub;
+  let tmp: string, server: unknown, stub: { implementBin: any; dir: any; cleanup: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -306,7 +306,7 @@ describe('the board answers on both loopback families', () => {
 });
 
 describe('a second board names the first and exits', () => {
-  let tmp, first;
+  let tmp: string, first: unknown;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -371,8 +371,8 @@ describe('no port is chosen before it is bound', () => {
     // All call sites, not the one that was seen to fail: migrating a single
     // file would leave the same race in seven that have merely not failed yet.
     const testDir = path.dirname(new URL(import.meta.url).pathname);
-    const files = [];
-    const walk = (dir) => {
+    const files: string[] = [];
+    const walk = (dir: fs.PathLike) => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) {
@@ -399,7 +399,7 @@ describe('no port is chosen before it is bound', () => {
 });
 
 /** Is something already listening on this port? Used only to SKIP a test. */
-function portInUse(port) {
+function portInUse(port: number) {
   return new Promise((resolve) => {
     const sock = net.connect({ port, host: '127.0.0.1' });
     sock.on('connect', () => {

@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const pruneStaleVendoredHelpers = (dir, keepNames) => {
+export const pruneStaleVendoredHelpers = (dir: fs.PathLike, keepNames: Iterable<unknown>|null|undefined) => {
   const keep = new Set(keepNames);
   const removed = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

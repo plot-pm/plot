@@ -39,12 +39,12 @@ const USAGE =
   '       census-gate.ts --only before (--base <ref> | --before <sha>) --report <file> [--build <sh>] [--run <sh>]\n' +
   '       census-gate.ts --compare <head report> <before report>';
 
-const usage = (why) => {
+const usage = (why: string) => {
   console.error(`census-gate: ${why}\n${USAGE}`);
   process.exit(2);
 };
 
-const parseArgs = (argv) => {
+const parseArgs = (argv: string|any[]) => {
   const opts = { build: DEFAULT_BUILD, run: DEFAULT_RUN };
   for (let i = 0; i < argv.length; ) {
     const flag = argv[i];
@@ -82,22 +82,22 @@ const parseArgs = (argv) => {
   return opts;
 };
 
-const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
-const sh = (cwd, command, env) => spawnSync('sh', ['-c', command], { cwd, env, stdio: 'inherit' }).status;
+const sh = (cwd: string, command: string, env: NodeJS.ProcessEnv) => spawnSync('sh', ['-c', command], { cwd, env, stdio: 'inherit' }).status;
 
-const printComparison = (baseReport, headReport) => {
+const printComparison = (baseReport: string, headReport: string) => {
   const { ok, lines } = compareCensus(readCensusReport(baseReport), readCensusReport(headReport));
   if (lines.length === 0) console.log('census-gate: no census row recorded a count');
   for (const line of lines) console.log(line);
   return ok;
 };
 
-const resolveBefore = (root, opts) =>
+const resolveBefore = (root: string, opts: { build?: string; run?: string; before?: any; base?: any; }) =>
   opts.before !== undefined ? git(root, 'rev-parse', '--verify', `${opts.before}^{commit}`) : git(root, 'merge-base', 'HEAD', opts.base);
 
 /** Builds the "before" tree and runs HEAD's rows against it. Returns false when the build failed. */
-const runBefore = (root, tmp, opts, before, report) => {
+const runBefore = (root: string, tmp: string, opts: { build: any; run: any; }, before: string, report: string) => {
   const baseTree = join(tmp, 'before');
   git(root, 'worktree', 'add', '--detach', baseTree, before);
   try {

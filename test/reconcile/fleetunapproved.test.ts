@@ -26,12 +26,12 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-fleet-scan.sh');
 
-let tmp, repo, report, json;
+let tmp: fs.PathLike, repo: string, report: string, json: { plans: any[]; };
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
-function write(rel, content) {
+function write(rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) {
   const p = path.join(repo, rel);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, content);
@@ -99,8 +99,8 @@ before(() => {
 
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-const waveOf = (slug, name) =>
-  json.plans.find((p) => p.file.includes(slug)).waves.find((w) => w.name === name);
+const waveOf = (slug: string, name: string) =>
+  json.plans.find((p: { file: string|any[]; }) => p.file.includes(slug)).waves.find((w: { name: any; }) => w.name === name);
 
 // Done-when 1 — the defect itself, on the measured shape.
 test('fleet: a wave of a Draft plan does not read eligible', () => {
@@ -162,6 +162,6 @@ test('fleet: the phase reaches the verdict with no host call', () => {
   const out = execFileSync('bash', [scan, '--offline', '--json'],
     { encoding: 'utf8', cwd: repo, env: { ...process.env, GH_TOKEN: '', PATH: process.env.PATH } });
   const parsed = JSON.parse(out);
-  const wave = parsed.plans.find((p) => p.file.includes("draft-plan")).waves[0];
+  const wave = parsed.plans.find((p: { file: string|string[]; }) => p.file.includes("draft-plan")).waves[0];
   assert.equal(wave.verdict, 'unapproved');
 });

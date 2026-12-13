@@ -9,7 +9,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createVerify, generateKeyPairSync } from 'node:crypto';
-import { createServer } from 'node:http';
+import { createServer, ServerResponse, Server, IncomingMessage } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,9 +17,9 @@ import path from 'node:path';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
-const made = [];
-const servers = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const servers: Server<IncomingMessage,ServerResponse>[] = [];
+const scratch = (prefix: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -38,7 +38,7 @@ const INSTALLATION_TOKEN = 'installation-token-abc';
  * routes the op calls; `statusCode` sets the statuses write's answer.
  */
 const fakeGitHub = async ({ statusCode = 201 } = {}) => {
-  const requests = [];
+  const requests: { method: string|undefined; url: string|undefined; auth: string; body: string; }[] = [];
   const server = createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => {
@@ -46,7 +46,7 @@ const fakeGitHub = async ({ statusCode = 201 } = {}) => {
     });
     req.on('end', () => {
       requests.push({ method: req.method, url: req.url, auth: req.headers.authorization || '', body });
-      const reply = (code, json) => {
+      const reply = (code: number, json: { id?: number; token?: string; message?: string; }) => {
         res.writeHead(code, { 'content-type': 'application/json' });
         res.end(JSON.stringify(json));
       };
@@ -86,7 +86,7 @@ const sandbox = ({ withKey = true } = {}) => {
   const bin = path.join(root, 'bin');
   fs.mkdirSync(bin);
   const calls = path.join(root, 'calls');
-  const stub = (name, tail) => {
+  const stub = (name: string, tail: string) => {
     fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho "${name} $*" >> "${calls}"\n${tail}\n`);
     fs.chmodSync(path.join(bin, name), 0o755);
   };
@@ -97,7 +97,7 @@ const sandbox = ({ withKey = true } = {}) => {
   return { root, bin, calls, publicKey };
 };
 
-const commitStatus = (box, args, api, extra = {}) =>
+const commitStatus = (box: { root: any; bin: any; calls?: string; publicKey?: string; }, args: string[], api: string, extra = {}) =>
   new Promise((resolve) => {
     const child = spawn('bash', [adapter, 'commit-status', ...args], {
       cwd: box.root,
@@ -114,7 +114,7 @@ const commitStatus = (box, args, api, extra = {}) =>
     child.on('close', (code) => resolve({ code, out: out.trim(), err }));
   });
 
-const callLog = (box) => (fs.existsSync(box.calls) ? fs.readFileSync(box.calls, 'utf8') : '');
+const callLog = (box: { root?: string; bin?: string; calls: any; publicKey?: string; }) => (fs.existsSync(box.calls) ? fs.readFileSync(box.calls, 'utf8') : '');
 
 const ARGS = ['deadbeef', 'success', 'plot/review', 'build is green', 'https://example.com/run/1'];
 
@@ -282,7 +282,7 @@ test('commit-status: a missing argument exits 1 before gh or the API is asked', 
  * build-status route; `statusCode` sets its answer.
  */
 const fakeBitbucket = async ({ statusCode = 201 } = {}) => {
-  const requests = [];
+  const requests: { method: string|undefined; url: string|undefined; auth: string; body: string; }[] = [];
   const server = createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => {
@@ -290,7 +290,7 @@ const fakeBitbucket = async ({ statusCode = 201 } = {}) => {
     });
     req.on('end', () => {
       requests.push({ method: req.method, url: req.url, auth: req.headers.authorization || '', body });
-      const reply = (code, json) => {
+      const reply = (code: number, json: { type?: string; error?: { message: string; }; }) => {
         res.writeHead(code, { 'content-type': 'application/json' });
         res.end(JSON.stringify(json));
       };
@@ -321,7 +321,7 @@ const bbSandbox = ({ withEnv = {}, remote = 'git@bitbucket.org:myws/myrepo.git',
   const bin = path.join(root, 'bin');
   fs.mkdirSync(bin);
   const calls = path.join(root, 'calls');
-  const stub = (name, tail) => {
+  const stub = (name: string, tail: string) => {
     fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho "${name} $*" >> "${calls}"\n${tail}\n`);
     fs.chmodSync(path.join(bin, name), 0o755);
   };
@@ -331,7 +331,7 @@ const bbSandbox = ({ withEnv = {}, remote = 'git@bitbucket.org:myws/myrepo.git',
   return { root, bin, calls };
 };
 
-const bbCommitStatus = (box, args, api, extra = {}) =>
+const bbCommitStatus = (box: { root: any; bin: any; calls?: string; worktree?: string; }, args: string[], api: string, extra = {}) =>
   new Promise((resolve) => {
     const child = spawn('bash', [adapter, 'commit-status', ...args], {
       cwd: box.root,
@@ -611,7 +611,7 @@ test('commit-status (bitbucket): an API that never answers exits 3 naming the ti
 test('commit-status (bitbucket): a workspace, repo or sha containing "/" or "?" reaches the API as an encoded path segment', async () => {
   // Asserts the recorded REQUEST PATH, not the helper's return — the brief's
   // own warning that a naive patch passes without this.
-  const requests = [];
+  const requests: { url: unknown; }[] = [];
   const server = createServer((req, res) => {
     requests.push({ method: req.method, url: req.url });
     res.writeHead(201, { 'content-type': 'application/json' });
@@ -773,8 +773,8 @@ test('commit-status (bitbucket): the operator credential never appears in stdout
     const got = await bbCommitStatus(box, ARGS, api.url, { ...NO_DEDICATED, ...extra, XDG_STATE_HOME: state, PLOT_STATE_DIR: state });
     assert.equal(got.code, 0, got.err);
     const secrets = [extra.BB_TOKEN, extra.BB_ACCESS_TOKEN, extra.BB_EMAIL].filter(Boolean);
-    const left = [];
-    const walk = (dir) => {
+    const left: string[] = [];
+    const walk = (dir: fs.PathLike) => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
         if (entry.name === '.git') continue;

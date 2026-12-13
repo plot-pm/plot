@@ -18,13 +18,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-skill-script-paths.sh');
 
-const run = (root) => spawnSync('bash', root ? [gate, root] : [gate], { encoding: 'utf8' });
+const run = (root: string|undefined) => spawnSync('bash', root ? [gate, root] : [gate], { encoding: 'utf8' });
 
 /**
  * A throwaway tree holding one spoke SKILL.md with the given lines and both
  * prompt templates, empty unless `templates` is false.
  */
-const treeWith = (lines, { templates = true } = {}) => {
+const treeWith = (lines: string[], { templates = true } = {}) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-skillpaths-'));
   mkdirSync(path.join(dir, 'skills', 'plot-demo'), { recursive: true });
   mkdirSync(path.join(dir, 'skills', 'plot', 'templates'), { recursive: true });

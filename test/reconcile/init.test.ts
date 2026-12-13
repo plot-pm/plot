@@ -15,15 +15,15 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const detect = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-detect-repo.sh');
 
-let tmp;
-function git(cwd, ...args) {
+let tmp: fs.PathLike;
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
-function probe(cwd, env = process.env) {
+function probe(cwd: string, env = process.env) {
   return JSON.parse(execFileSync('bash', [detect], { encoding: 'utf8', cwd, env }));
 }
 /** A repo with the given files, committed. */
-function repoWith(files, { remote, commits = [] } = {}) {
+function repoWith(files: { [s: string]: unknown; }|ArrayLike<unknown>, { remote, commits = [] } = {}) {
   const r = fs.mkdtempSync(path.join(tmp, 'repo-'));
   git(r, 'init', '-q', '-b', 'main');
   git(r, 'config', 'user.email', 'test@example.invalid');
@@ -409,14 +409,14 @@ test('detect: an untracked Jenkins hostname cannot answer for the repository', (
 // real `/usr/bin/gh` answered where the test wanted nothing. Every case below
 // stubs `gh` with a file of its own, so a real `gh` further down PATH is
 // shadowed and never reached.
-function stubGh(body) {
+function stubGh(body: string) {
   const dir = fs.mkdtempSync(path.join(tmp, 'ghstub-'));
   fs.writeFileSync(path.join(dir, 'gh'), `#!/usr/bin/env bash\n${body}\n`);
   fs.chmodSync(path.join(dir, 'gh'), 0o755);
   return dir;
 }
 /** Probe `cwd` with `stubDir` ahead of the real PATH. */
-function probeWith(cwd, stubDir) {
+function probeWith(cwd: string, stubDir: string) {
   return JSON.parse(execFileSync('bash', [detect], {
     encoding: 'utf8',
     cwd,

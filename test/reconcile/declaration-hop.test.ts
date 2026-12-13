@@ -66,7 +66,7 @@ const scan = path.join(scripts, 'plot-fleet-scan.sh');
 
 const DECLARATION = '.plot-worker.envelope.json';
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /**
  * A bare origin, a clone, and an approved two-wave plan: `feature/seam` gates
@@ -128,7 +128,7 @@ function sandbox() {
  * Claim the first branch the way the dispatcher does — an empty commit pushed
  * as a ref — and hand the worker a desk to sit at.
  */
-function claim(sb, branch) {
+function claim(sb: { root: any; origin?: string; work: any; }, branch: string) {
   const wtRoot = path.join(sb.root, 'worktrees');
   fs.mkdirSync(wtRoot, { recursive: true });
   const wt = path.join(wtRoot, `plot-wt-${branch.replace(/\//g, '-')}`);
@@ -150,7 +150,7 @@ function claim(sb, branch) {
  * desk it reads stays exactly the desk the loop manages. An empty copy on the
  * first slice is the honest answer: nothing had declared yet.
  */
-const prompt = (work, log) => `set -e
+const prompt = (work: string, log: string) => `set -e
 if [ -f "$PLOT_WORKTREE/.plot-worker.envelope.json" ]; then
   cp "$PLOT_WORKTREE/.plot-worker.envelope.json" "${log}/seen-\${PLOT_BRANCH##*/}.json"
 fi

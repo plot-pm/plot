@@ -47,11 +47,11 @@ const dispatch = path.join(scripts, 'plot-dispatch.sh');
 // on the run that proved this.
 delete process.env.PLOT_REPO_ROOT;
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
-const ctx = [];
+const ctx: string[] = [];
 after(() => { for (const t of ctx) fs.rmSync(t, { recursive: true, force: true }); });
 
 // A repo with an origin, a plan, and a `Worker command` that records its launch
@@ -92,7 +92,7 @@ function makeRepo({ workerCommand } = {}) {
 
 // A claimed branch with a worktree under the desk root — the shape dispatch
 // creates: branch pushed (the claim), worktree checked out, no live worker.
-function claimedWorktree(repo, branch = 'feature/stopped') {
+function claimedWorktree(repo: string, branch = 'feature/stopped') {
   const wt = path.join(repo, '.worktrees', branch.replace(/\//g, '-'));
   git(repo, 'branch', branch);
   git(repo, 'worktree', 'add', '-q', wt, branch);
@@ -132,7 +132,7 @@ function ghShim({ state = null } = {}) {
 // timeout with no output at all). Redirecting to files lets this return as soon
 // as the dispatcher itself exits, while the detached worker keeps running —
 // which is exactly the behaviour under test.
-function run(repo, args, { gh = null, expectFail = false } = {}) {
+function run(repo: string, args: string[], { gh = null, expectFail = false } = {}) {
   const env = { ...process.env };
   // PLOT_REPO_ROOT IS SCRUBBED, and the sandbox is the point. `plot-config.sh`
   // prefers an exported `PLOT_REPO_ROOT` over `git rev-parse`, so a run
@@ -175,7 +175,7 @@ function run(repo, args, { gh = null, expectFail = false } = {}) {
 }
 
 // `--status` reads the fleet; it starts nothing, so a pipe is safe here.
-function status(repo) {
+function status(repo: string) {
   return execFileSync('bash', [dispatch, '--status'],
     { encoding: 'utf8', cwd: repo, stdio: ['ignore', 'pipe', 'pipe'] });
 }
@@ -183,7 +183,7 @@ function status(repo) {
 // Record a worker exactly as dispatch does: a pid file plus a manifest whose
 // `startedAt` is in the past, so plot_worker_state can validate the pid rather
 // than mistake a reused one for the original.
-function recordWorker(repo, wt, pid, { session = 'sess-old', branch = 'feature/stopped' } = {}) {
+function recordWorker(repo: string, wt: fs.PathLike, pid: string|number|undefined, { session = 'sess-old', branch = 'feature/stopped' } = {}) {
   fs.writeFileSync(path.join(wt, '.plot-worker.pid'), String(pid));
   const dir = path.join(repo, '.plot', 'agents');
   fs.mkdirSync(dir, { recursive: true });
@@ -240,7 +240,7 @@ const spawnLive = () => record(execFileSync('bash', ['-c',
 // `sleep 301` as its child, so the wrapper's group is signalled first: the
 // wrapper leads it, and its command line embeds the same Worker command text.
 const WORKER_COMMAND = /(^|\s)sleep 301(\s|$)/;
-const endManifestWorkers = (repo) => {
+const endManifestWorkers = (repo: string) => {
   const dir = path.join(repo, '.plot', 'agents');
   if (!fs.existsSync(dir)) return;
   for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.json'))) {
@@ -260,7 +260,7 @@ const endManifestWorkers = (repo) => {
 };
 
 // Every manifest in the registry, newest session first by file mtime.
-function manifests(repo) {
+function manifests(repo: string) {
   const dir = path.join(repo, '.plot', 'agents');
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir).filter((f) => f.endsWith('.json'))

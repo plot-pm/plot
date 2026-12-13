@@ -39,14 +39,14 @@ const PLAIN = ['number', 'title', 'state', 'headRefName', 'baseRefName', 'isDraf
 /** The fields the rich arm adds. */
 const RICH = [...PLAIN, 'statusCheckRollup', 'mergeable', 'mergeStateStatus', 'reviewDecision'];
 
-const sha = (n, salt = 'h') => {
+const sha = (n: number, salt = 'h') => {
   let s = '';
   for (let i = 0; s.length < 40; i += 1) s += ((n * 2654435761 + i * 40503 + salt.charCodeAt(0)) >>> 0).toString(16);
   return s.slice(0, 40);
 };
-const stamp = (n) => new Date(Date.UTC(2026, 9, 1) + n * 3_600_000).toISOString().replace('.000Z', 'Z');
+const stamp = (n: number) => new Date(Date.UTC(2026, 9, 1) + n * 3_600_000).toISOString().replace('.000Z', 'Z');
 
-const checkRun = (name, status, conclusion, workflow = 'CI') => ({
+const checkRun = (name: string|any[], status: string, conclusion: string|null, workflow = 'CI') => ({
   __typename: 'CheckRun',
   name,
   checkSuite: { workflowRun: workflow === null ? null : { workflow: { name: workflow } } },
@@ -56,7 +56,7 @@ const checkRun = (name, status, conclusion, workflow = 'CI') => ({
   completedAt: status === 'COMPLETED' ? '2026-10-02T10:05:00Z' : null,
   detailsUrl: `https://github.com/${OWNER}/${REPO}/actions/runs/1/job/${name.length}`,
 });
-const statusContext = (context, state, createdAt = '2026-10-02T11:00:00Z') => ({
+const statusContext = (context: string, state: string, createdAt = '2026-10-02T11:00:00Z') => ({
   __typename: 'StatusContext',
   context,
   state,
@@ -105,7 +105,7 @@ const REVIEWS = [null, 'APPROVED', 'CHANGES_REQUESTED', 'REVIEW_REQUIRED'];
  * @param n - the PR number; every attribute derives from it.
  * @param state - `OPEN`, `MERGED` or `CLOSED`.
  */
-const pr = (n, state) => {
+const pr = (n: number, state: string) => {
   const rollup = ROLLUPS[n % ROLLUPS.length];
   const [mergeable, mergeStateStatus] = state === 'OPEN' ? MERGEABLE[n % MERGEABLE.length] : ['UNKNOWN', 'UNKNOWN'];
   const author = n % 13 === 0 ? null : n % 11 === 0 ? { login: 'dependabot' } : { login: `dev${n % 4}`, id: `U_${n % 4}`, name: `Dev ${n % 4}` };
@@ -130,8 +130,8 @@ const pr = (n, state) => {
   };
 };
 
-const range = (from, count, state) => Array.from({ length: count }, (_, i) => pr(from - i, typeof state === 'function' ? state(from - i) : state));
-const mixed = (n) => (n % 5 === 0 ? 'OPEN' : n % 3 === 0 ? 'CLOSED' : 'MERGED');
+const range = (from: number, count: number, state: string) => Array.from({ length: count }, (_, i) => pr(from - i, typeof state === 'function' ? state(from - i) : state));
+const mixed = (n: number) => (n % 5 === 0 ? 'OPEN' : n % 3 === 0 ? 'CLOSED' : 'MERGED');
 
 /**
  * The cases. `nodes` is every pull request the stub repository holds, newest
@@ -181,7 +181,7 @@ const CASES = {
   'since-merged': {
     query: { state: 'merged', limit: 500, since: '2026-10-28T12:00:00Z' },
     args: ['--state', 'merged', '--limit', '500', '--since', '2026-10-28T12:00:00Z'],
-    nodes: range(900, 230, (n) => (n % 4 === 0 ? 'CLOSED' : 'MERGED')),
+    nodes: range(900, 230, (n: number) => (n % 4 === 0 ? 'CLOSED' : 'MERGED')),
   },
   'since-open-rich-at-limit': {
     query: { state: 'open', limit: 3, since: '2026-10-01T00:00:00Z', rich: true },
@@ -226,7 +226,7 @@ const jenkinsSpec = ({ numbers, refused = false }) => {
   const palette = ['blue', 'red', 'yellow', 'blue', 'notbuilt', 'red', 'blue', 'blue', 'red', 'blue'];
   const colours = {};
   const builds = {};
-  numbers.filter((n) => n % 17 !== 0).slice(0, palette.length).forEach((n, i) => {
+  numbers.filter((n: number) => n % 17 !== 0).slice(0, palette.length).forEach((n: any, i: number) => {
     const branch = `feature/change-${n}`;
     colours[branch] = palette[i];
     if (refused || (palette[i] !== 'blue' && palette[i] !== 'red')) return;
@@ -237,7 +237,7 @@ const jenkinsSpec = ({ numbers, refused = false }) => {
 };
 
 /** Keeps the fields the request's fragment names. */
-const project = (node, query) => {
+const project = (node: { [x: string]: any; }, query: string) => {
   const fields = /statusCheckRollup/.test(query) ? RICH : PLAIN;
   return Object.fromEntries(fields.map((f) => [f, node[f]]));
 };
@@ -245,14 +245,14 @@ const project = (node, query) => {
 const STATES_OF_SEARCH = { 'state:open': ['OPEN'], 'is:merged': ['MERGED'], 'state:closed': ['CLOSED', 'MERGED'] };
 
 /** Answers one GraphQL request the way GitHub pages a repository's pull requests. */
-const answer = (nodes, body) => {
+const answer = (nodes: any[], body: { query: any; variables?: {}|undefined; }) => {
   const { query, variables = {} } = body;
   if (/SearchType_enumValues/.test(query)) {
     return { data: { SearchType: { enumValues: ['DISCUSSION', 'ISSUE', 'ISSUE_ADVANCED', 'REPOSITORY', 'USER'].map((name) => ({ name })) } } };
   }
   const offset = variables.endCursor ? Number(String(variables.endCursor).replace('cursor:', '')) : 0;
-  const page = (matching) => {
-    const slice = matching.slice(offset, offset + variables.limit).map((node) => project(node, query));
+  const page = (matching: any[]) => {
+    const slice = matching.slice(offset, offset + variables.limit).map((node: any) => project(node, query));
     const more = offset + variables.limit < matching.length;
     return {
       nodes: slice,
@@ -264,21 +264,21 @@ const answer = (nodes, body) => {
     const since = /updated:>(\S+)/.exec(q)?.[1];
     const qualifier = Object.keys(STATES_OF_SEARCH).find((word) => q.includes(word));
     const states = qualifier === undefined ? null : STATES_OF_SEARCH[qualifier];
-    const matching = nodes.filter((n) => (states === null || states.includes(n.state)) && (since === undefined || n.updatedAt > since));
+    const matching = nodes.filter((n: { state: any; updatedAt: number; }) => (states === null || states.includes(n.state)) && (since === undefined || n.updatedAt > since));
     return { data: { search: { issueCount: matching.length, ...page(matching) } } };
   }
   const states = variables.state ?? ['OPEN'];
-  const matching = nodes.filter((n) => states.includes(n.state));
+  const matching = nodes.filter((n: { state: any; }) => states.includes(n.state));
   return { data: { repository: { pullRequests: { totalCount: matching.length, ...page(matching) } } } };
 };
 
 /** Records one case. */
-const record = async (name, one, ghVersion) => {
+const record = async (name: string, one: { nodes: any; jenkins: { numbers: any; refused: any; }|undefined; args: any; query: any; }, ghVersion: string) => {
   const dir = mkdtempSync(join(tmpdir().length > 60 ? '/tmp' : tmpdir(), 'ghr-'));
   let jenkins = null;
   try {
     const sock = join(dir, 's');
-    const exchanges = [];
+    const exchanges: { request: any; response: { data: { SearchType: { enumValues: { name: string; }[]; }; search?: undefined; repository?: undefined; }; }|{ data: { search: { nodes: any; pageInfo: { hasNextPage: boolean; endCursor: string|null; }; issueCount: any; }; SearchType?: undefined; repository?: undefined; }; }|{ data: { repository: { pullRequests: { nodes: any; pageInfo: { hasNextPage: boolean; endCursor: string|null; }; totalCount: any; }; }; SearchType?: undefined; search?: undefined; }; }; }[] = [];
     const server = http.createServer((req, res) => {
       let text = '';
       req.on('data', (chunk) => (text += chunk));

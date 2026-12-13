@@ -25,6 +25,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { record, signalOwn } from './own-process.ts';
+import type { AssertMessageFunction } from 'node:assert';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
@@ -32,7 +33,7 @@ const dispatch = path.join(scripts, 'plot-dispatch.sh');
 const scan = path.join(scripts, 'plot-fleet-scan.sh');
 const shared = path.join(scripts, 'plot-worker-state.sh');
 
-function git(cwd, ...args) {
+function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
@@ -52,7 +53,7 @@ const BRANCH = 'feature/w';
  * source is gone — and it was never this file's subject. The subject is
  * `plot-worker-state.sh`, which reads a desk and does not care who cut it.
  */
-function fixture(label) {
+function fixture(label: string) {
   const t = fs.mkdtempSync(path.join(os.tmpdir(), `plot-wstate-${label}-`));
   const o = path.join(t, 'origin.git');
   const r = path.join(t, 'repo');
@@ -99,18 +100,18 @@ function fixture(label) {
     scanState() {
       const doc = JSON.parse(execFileSync('bash', [scan, '--offline', '--json'],
         { encoding: 'utf8', cwd: r, timeout: 120_000 }));
-      const b = doc.plans[0].waves[0].branches.find((x) => x.branch === BRANCH);
+      const b = doc.plans[0].waves[0].branches.find((x: { branch: string; }) => x.branch === BRANCH);
       assert.ok(b, `scan must report ${BRANCH}`);
       return { state: b.worker, pid: b.worker_pid, exit: b.worker_exit };
     },
     /** Put a file in the worktree, or remove it when content is null. */
-    file(name, content) {
+    file(name: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>|null) {
       const f = path.join(this.wt, name);
       if (content === null) fs.rmSync(f, { force: true });
       else fs.writeFileSync(f, content);
     },
     /** Commit everything in the worktree without pushing it. */
-    commitLocally(message) {
+    commitLocally(message: string) {
       git(this.wt, 'add', '-A');
       git(this.wt, 'commit', '-qm', message);
     },
@@ -142,14 +143,14 @@ const DEAD = 2147483646;
 const wstate = path.join(scripts, 'plot-worker-state.sh');
 
 /** The raw "state\tpid\tcode" triple for a worktree and a PR fact. */
-function rawTriple(wt, hasPr) {
+function rawTriple(wt: string, hasPr: string) {
   return execFileSync('bash', ['-c',
     `source ${JSON.stringify(wstate)}; plot_worker_state ${JSON.stringify(wt)} ${JSON.stringify(hasPr)}`,
   ], { encoding: 'utf8', timeout: 30_000 });
 }
 
 /** Just the state word. */
-function rawState(wt, hasPr) {
+function rawState(wt: string, hasPr: string) {
   return rawTriple(wt, hasPr).split('\t')[0].trim();
 }
 
@@ -231,12 +232,12 @@ test('worker-state: every answer carries three fields, always', () => {
   // plot-dispatch's exit-code slot with no error anywhere. Every return here
   // emits two tabs, including the ones with nothing to put between them, and
   // the renderer's correctness rests on that rather than on remembering it.
-  const shell = (wt) => execFileSync('bash', ['-c',
+  const shell = (wt: string) => execFileSync('bash', ['-c',
     `. ${JSON.stringify(shared)}; plot_worker_state ${JSON.stringify(wt)} | od -An -c | tr -s ' '`],
     { encoding: 'utf8' });
 
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-wstate-fields-'));
-  const rows = [];
+  const rows: string[] = [];
   const capture = () => {
     const raw = execFileSync('bash', ['-c',
       `. ${JSON.stringify(shared)}; plot_worker_state ${JSON.stringify(d)}`],
@@ -284,7 +285,7 @@ test('worker-state: the classification exists once, not once per consumer', () =
     'plot-fleet-scan.sh': fs.readFileSync(scan, 'utf8'),
   };
   // Strip comments: they discuss `kill -0` at length, and rightly so.
-  const code = (s) => s.replace(/^\s*#.*$/gm, '');
+  const code = (s: string) => s.replace(/^\s*#.*$/gm, '');
 
   assert.match(code(bodies['plot-worker-state.sh']), /kill -0/,
     'the shared classifier is where liveness is decided');
@@ -334,7 +335,7 @@ test('worker-state: a clean exit is refined by the tree, from one fixture', () =
   // fact is a new PARAMETER to the shared classifier, and a parameter one
   // consumer passes and the other forgets is the same one-fact-two-verdicts
   // drift wave 1 removed — re-entering through the very seam that fixed it.
-  const agree = (expected, dispatchWord, label) => {
+  const agree = (expected: string, dispatchWord: string, label: string) => {
     const s = f.scanState();
     const d = f.dispatchState();
     assert.equal(s.state, expected, `scan on ${label}:\n${JSON.stringify(s)}`);
@@ -416,7 +417,7 @@ test('worker-state: a desk holding only a rebuilt bundle reads `finished`, not `
   const f = fixture('bundle');
   f.worker({ pid: DEAD, exit: 0 });
 
-  const agree = (expected, dispatchWord, label) => {
+  const agree = (expected: string, dispatchWord: string, label: string) => {
     const s = f.scanState();
     const d = f.dispatchState();
     assert.equal(s.state, expected, `scan on ${label}:\n${JSON.stringify(s)}`);
@@ -520,7 +521,7 @@ test('worker-state: an open PR outranks everything the worktree still holds', ()
   fs.writeFileSync(path.join(d, '.plot-worker.pid'), `${DEAD}\n`);
   fs.writeFileSync(path.join(d, '.plot-worker.exit'), '0\n');
 
-  const classify = (prFact) => execFileSync('bash', ['-c',
+  const classify = (prFact: string) => execFileSync('bash', ['-c',
     `. ${JSON.stringify(shared)}; plot_worker_state ${JSON.stringify(d)} ${JSON.stringify(prFact)}`],
     { encoding: 'utf8' }).split('\t')[0];
 
@@ -555,7 +556,7 @@ test('worker-state: the task states are added once, not once per consumer', () =
     'plot-dispatch.sh': fs.readFileSync(dispatch, 'utf8'),
     'plot-fleet-scan.sh': fs.readFileSync(scan, 'utf8'),
   };
-  const code = (s) => s.replace(/^\s*#.*$/gm, '');
+  const code = (s: string) => s.replace(/^\s*#.*$/gm, '');
   const sharedCode = code(fs.readFileSync(shared, 'utf8'));
 
   assert.match(sharedCode, /PLOT-BLOCKED/,
@@ -587,7 +588,7 @@ test('worker-state: plot_worker_blocked answers a marker FILE, not a mention', (
   // before any worker ran.
   //
   // Sourced and called directly under bash — the shell both callers declare.
-  const blocked = (wt) => {
+  const blocked = (wt: string) => {
     try {
       execFileSync('bash', ['-c',
         `. ${JSON.stringify(shared)}; plot_worker_blocked ${JSON.stringify(wt)}`]);
@@ -702,7 +703,7 @@ test('worker-state: a running worker whose child works reads apart from one whos
   // "either word" would delete the property item 5 exists to pin. A longer
   // sample costs this one test a second and asks nothing of the scan, whose
   // own default (0.4) is unchanged.
-  const activity = (pid) => execFileSync('bash', ['-c',
+  const activity = (pid: number|undefined) => execFileSync('bash', ['-c',
     `. ${JSON.stringify(shared)}; PLOT_ACTIVITY_INTERVAL=1.5 plot_worker_activity ${pid}`,
     ], { encoding: 'utf8', timeout: 30_000 }).trim();
 
@@ -746,7 +747,7 @@ test('worker-state: a pid with nothing to measure gets no cue, not a false idle'
   // with a CPU clock at all (a dead pid, or a bare pid with no descendants)
   // must say NOTHING rather than invent `idle`. The absence of a child is not
   // the presence of an idle one.
-  const activity = (pid) => execFileSync('bash', ['-c',
+  const activity = (pid: string|number) => execFileSync('bash', ['-c',
     `. ${JSON.stringify(shared)}; PLOT_ACTIVITY_INTERVAL=0.1 plot_worker_activity ${pid}`,
     ], { encoding: 'utf8', timeout: 30_000 });
 
@@ -786,7 +787,7 @@ test('worker-state: a pid with nothing to measure gets no cue, not a false idle'
 // its agent this instant — and every tree a test builds is milliseconds old.
 
 /** Spawn a detached wrapper holding `child`; returns its pid. */
-const spawnWrapper = (child) =>
+const spawnWrapper = (child: string) =>
   // `nohup … &` detaches it from the runner's group, and `exec` replaces the
   // shell without changing the pid — the surviving-process idiom
   // `dispatch.test.ts` records, for the reason this repo already measured:
@@ -797,7 +798,7 @@ const spawnWrapper = (child) =>
   ], { encoding: 'utf8', timeout: 30_000 }).trim());
 
 /** Ask the reading about a pid; returns 0 present, 1 absent, 2 unaskable. */
-function agentAlive(pid, { grace = 0, want = 'sleep' } = {}) {
+function agentAlive(pid: string|number|undefined, { grace = 0, want = 'sleep' } = {}) {
   const script = `source ${JSON.stringify(wstate)}; `
     + `PLOT_AGENT_PROCESS=${JSON.stringify(want)} `
     + `PLOT_AGENT_GRACE_SECONDS=${grace} `
@@ -806,7 +807,7 @@ function agentAlive(pid, { grace = 0, want = 'sleep' } = {}) {
 }
 
 /** The state a worktree reads, with the agent name and grace pinned. */
-function stateWithAgent(wt, hasPr, { grace = 0, want = 'sleep' } = {}) {
+function stateWithAgent(wt: string, hasPr: string|number, { grace = 0, want = 'sleep' } = {}) {
   const script = `source ${JSON.stringify(wstate)}; `
     + `PLOT_AGENT_PROCESS=${JSON.stringify(want)} `
     + `PLOT_AGENT_GRACE_SECONDS=${grace} `
@@ -816,7 +817,7 @@ function stateWithAgent(wt, hasPr, { grace = 0, want = 'sleep' } = {}) {
 }
 
 /** The readings line, with the agent name and grace pinned. */
-function readingsWithAgent(wt, { grace = 0, want = 'sleep' } = {}) {
+function readingsWithAgent(wt: string, { grace = 0, want = 'sleep' } = {}) {
   const script = `source ${JSON.stringify(wstate)}; `
     + `PLOT_AGENT_PROCESS=${JSON.stringify(want)} `
     + `PLOT_AGENT_GRACE_SECONDS=${grace} `
@@ -1029,7 +1030,7 @@ test('worker-state: a desk Plot never launched a worker into is not asked about 
 // from the main checkout and the bug would not reproduce.
 
 /** Writes the manifest the dispatcher writes, naming one desk. */
-function plantManifest(dir, worktree, { name = 'agent.json', pid, started } = {}) {
+function plantManifest(dir: fs.PathLike, worktree: string, { name = 'agent.json', pid, started } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, name);
   const fields = [`  "worktree": "${worktree}"`];
@@ -1055,11 +1056,11 @@ function plantManifest(dir, worktree, { name = 'agent.json', pid, started } = {}
  * fixture — the same asymmetry the lookup itself has to match across, so the
  * assertion resolves rather than requiring one form.
  */
-function sameFile(actual, expected, message) {
+function sameFile(actual: fs.PathLike, expected: fs.PathLike, message: string|Error|AssertMessageFunction|undefined) {
   assert.equal(fs.realpathSync(actual), fs.realpathSync(expected), message);
 }
 
-function askFromInside(desk, env = {}) {
+function askFromInside(desk: string, env = {}) {
   // `PLOT_REPO_ROOT` IS SCRUBBED, not blanked. `plot-config.sh` prefers an
   // exported one over asking git, and the launchd supervisor sets it so it
   // travels supervisor -> dispatcher -> wrapper -> loop -> any suite a worker

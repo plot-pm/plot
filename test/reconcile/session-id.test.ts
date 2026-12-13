@@ -68,7 +68,7 @@ const shells = () => {
  * it. `set -uo pipefail` matches what `plot-worker-loop.sh:58` runs, so a
  * version that aborts on an empty array aborts here too.
  */
-const argv = (sh, session, flag = undefined) => {
+const argv = (sh: string, session: string|null, flag = undefined) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-sessid-'));
   const seen = path.join(dir, 'argv');
   try {

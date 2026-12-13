@@ -32,25 +32,25 @@ const agentsDir = path.join(repoRoot, '.claude', 'agents');
 const ROLES = ['reviewer', 'fixer', 'unblocker', 'main-repair'];
 
 /** The YAML frontmatter block between the leading `---` markers, parsed by hand — no YAML dependency for four small files. */
-const frontmatterOf = (markdown) => {
+const frontmatterOf = (markdown: string) => {
   const match = markdown.match(/^---\n([\s\S]*?)\n---/);
   assert.ok(match, 'expected a leading --- frontmatter block');
   return match[1];
 };
 
 /** A scalar `key: value` line's value, or undefined if the key is absent. */
-const scalar = (frontmatter, key) => {
-  const line = frontmatter.split('\n').find((l) => l.startsWith(`${key}:`));
+const scalar = (frontmatter: string, key: string|any[]) => {
+  const line = frontmatter.split('\n').find((l: string) => l.startsWith(`${key}:`));
   return line === undefined ? undefined : line.slice(key.length + 1).trim();
 };
 
 /** The `tools` entries, read from a block list of `- Name` lines or an inline `tools: A, B` / `tools: [A, B]` value; undefined if the key is absent. */
-const toolsListOf = (frontmatter) => {
+const toolsListOf = (frontmatter: string) => {
   const lines = frontmatter.split('\n');
-  const start = lines.findIndex((l) => /^tools\s*:/.test(l));
+  const start = lines.findIndex((l: string) => /^tools\s*:/.test(l));
   if (start === -1) return undefined;
   const inline = lines[start].replace(/^tools\s*:/, '').trim();
-  if (inline !== '') return inline.replace(/^\[|\]$/g, '').split(',').map((t) => t.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
+  if (inline !== '') return inline.replace(/^\[|\]$/g, '').split(',').map((t: string) => t.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
   const items = [];
   for (let i = start + 1; i < lines.length; i += 1) {
     const line = lines[i];
@@ -83,14 +83,14 @@ for (const role of READ_ONLY_ROLES) {
       assert.ok(!tools.includes(forbidden), `${role}.md's tools list must not grant ${forbidden}`);
     }
     assert.ok(
-      !frontmatter.split('\n').some((l) => /^memory\s*:/.test(l)),
+      !frontmatter.split('\n').some((l: string) => /^memory\s*:/.test(l)),
       `${role}.md must not declare memory — enabling memory turns on Read, Write and Edit`,
     );
   });
 }
 
 test('fixer.md and main-repair.md declare an opus model; unblocker.md declares sonnet', () => {
-  const read = (role) => frontmatterOf(readFileSync(path.join(agentsDir, `${role}.md`), 'utf8'));
+  const read = (role: string) => frontmatterOf(readFileSync(path.join(agentsDir, `${role}.md`), 'utf8'));
   assert.equal(scalar(read('reviewer'), 'model'), 'opus');
   assert.equal(scalar(read('fixer'), 'model'), 'opus');
   assert.equal(scalar(read('main-repair'), 'model'), 'opus');
@@ -111,12 +111,12 @@ for (const role of ROLES) {
 // A hook that exits 1 lets the call through, so every failure must exit 2.
 const GATED_ROLES = ['fixer', 'main-repair', 'unblocker'];
 
-const hookCommandsOf = (role) => {
+const hookCommandsOf = (role: string) => {
   const settings = JSON.parse(readFileSync(path.join(repoRoot, '.claude', 'settings', `${role}.json`), 'utf8'));
-  return settings.hooks.PreToolUse.flatMap((entry) => entry.hooks.map((hook) => hook.command));
+  return settings.hooks.PreToolUse.flatMap((entry: { hooks: any[]; }) => entry.hooks.map((hook: { command: any; }) => hook.command));
 };
 
-const runHook = (command, env) =>
+const runHook = (command: string, env: NodeJS.ProcessEnv|undefined) =>
   spawnSync('/bin/sh', ['-c', command], { input: '{"tool_input":{"command":"echo hi"}}', env: { PATH: process.env.PATH, ...env }, encoding: 'utf8' });
 
 for (const role of GATED_ROLES) {

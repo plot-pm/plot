@@ -16,7 +16,7 @@
 // A glob supports `*` (any characters within one path segment), `?` (one
 // character within a segment) and `**` (any number of whole segments,
 // including none). A base that does not exist holds no files.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, type PathOrFileDescriptor } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,14 +35,14 @@ const BOUNDS = [
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-const fail = (message) => {
+const fail = (message: string) => {
   console.error(`check-state-inventory: ${message}`);
   process.exit(2);
 };
 
-const escapeRegex = (s) => s.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+const escapeRegex = (s: string) => s.replace(/[.+^${}()|[\]\\]/g, '\\$&');
 
-export const globToRegex = (glob) => {
+export const globToRegex = (glob: string|any[]) => {
   let out = '';
   for (let i = 0; i < glob.length; i += 1) {
     const c = glob[i];
@@ -66,7 +66,7 @@ export const globToRegex = (glob) => {
   return new RegExp(`^${out}$`);
 };
 
-const readManifest = (file) => {
+const readManifest = (file: PathOrFileDescriptor) => {
   let parsed;
   try {
     parsed = JSON.parse(readFileSync(file, 'utf8'));
@@ -74,7 +74,7 @@ const readManifest = (file) => {
     fail(`cannot read the manifest ${file}: ${err.message}`);
   }
   if (!parsed || !Array.isArray(parsed.entries)) fail(`${file} has no "entries" array`);
-  return parsed.entries.map((entry, index) => {
+  return parsed.entries.map((entry: { glob: string; base: string; bound: string; writer: string; }, index: any) => {
     const label = `entry ${index} (${entry?.glob ?? 'no glob'})`;
     if (!entry || typeof entry !== 'object') fail(`${label} is not an object`);
     if (!BASES.includes(entry.base)) fail(`${label} names base "${entry.base}", not one of: ${BASES.join(', ')}`);
@@ -89,7 +89,7 @@ const readManifest = (file) => {
 
 // Every regular file under `dir`, as paths relative to it. A symlink is listed
 // as a file and not followed.
-const listFiles = (dir, rel = '') => {
+const listFiles = (dir: string, rel = '') => {
   let names;
   try {
     names = readdirSync(path.join(dir, rel), { withFileTypes: true });
@@ -115,8 +115,8 @@ const main = () => {
 
   const undeclared = BASES.flatMap((base) =>
     listFiles(path.join(root, base))
-      .filter((rel) => !entries.some((e) => e.base === base && e.regex.test(rel)))
-      .map((rel) => `${base}\t${rel}`),
+      .filter((rel: any) => !entries.some((e: { base: string; regex: { test: (arg0: any) => any; }; }) => e.base === base && e.regex.test(rel)))
+      .map((rel: any) => `${base}\t${rel}`),
   );
 
   if (undeclared.length === 0) return 0;

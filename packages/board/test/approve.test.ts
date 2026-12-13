@@ -47,7 +47,7 @@ async function settle(ms = 400) {
  * fast is a flake. Assertions that nothing happened still use a flat `settle` —
  * there is no event to wait for, and waiting longer is the whole point.
  */
-async function until(read, timeout = 5000) {
+async function until(read: { (): any; (): string|null; (): any; (): any; }, timeout = 5000) {
   const deadline = Date.now() + timeout;
   for (;;) {
     const value = read();
@@ -60,7 +60,7 @@ async function until(read, timeout = 5000) {
 }
 
 /** POST /api/approve as the board's own page would. */
-function approve(port, slug) {
+function approve(port: any, slug: string) {
   return request(port, {
     method: 'POST',
     path: '/api/approve',
@@ -70,7 +70,7 @@ function approve(port, slug) {
 }
 
 describe('POST /api/approve: allow-listed ahead of the 405, and only then', () => {
-  let tmp, server, stub, ran;
+  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; }, ran: { runs: any; bin?: string; marker?: string; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: DRAFT }] });
@@ -129,7 +129,7 @@ describe('POST /api/approve: allow-listed ahead of the 405, and only then', () =
 });
 
 describe('POST /api/approve: a refused request runs NOTHING', () => {
-  let tmp, server, stub, ran;
+  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; }, ran: { runs: any; bin?: string; marker?: string; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: DRAFT }] });
@@ -188,7 +188,7 @@ describe('POST /api/approve: a refused request runs NOTHING', () => {
 });
 
 describe('POST /api/approve: the binding is the authorisation', () => {
-  let tmp, server, stub, ran;
+  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; }, ran: { runs: any; bin?: string; marker?: string; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: DRAFT }] });
@@ -219,7 +219,7 @@ describe('POST /api/approve: the binding is the authorisation', () => {
 });
 
 describe('a board with NO `Approve command` can approve', () => {
-  let tmp, server, stub;
+  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
 
   before(async () => {
     // No `Approve command` in this repo's config — the exact state that
@@ -266,7 +266,7 @@ describe('a board with NO `Approve command` can approve', () => {
 });
 
 describe('`Approve command`, when declared, still wins', () => {
-  let tmp, server, stub, ran;
+  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; }, ran: { runs: any; bin?: string; marker?: string; };
 
   before(async () => {
     // Demoted is not removed: a project that wants the full skill — the
@@ -295,7 +295,7 @@ describe('`Approve command`, when declared, still wins', () => {
 });
 
 describe('POST /api/approve: a failing command reports its OWN words', () => {
-  let tmp, server, stub;
+  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-draft-pr-widget.md', content: DRAFT }] });
@@ -357,7 +357,7 @@ describe('POST /api/approve: a failing command reports its OWN words', () => {
 });
 
 describe('POST /api/approve: a command that succeeds says so', () => {
-  let tmp, server, stub;
+  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-approved-widget.md', content: DRAFT }] });

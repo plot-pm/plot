@@ -21,7 +21,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const gate = path.join(repoRoot, 'scripts', 'check-script-names.sh');
 
-const run = (root) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
+const run = (root: string) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
 
 /**
  * A throwaway tree holding one TypeScript file at a chosen path.
@@ -35,7 +35,7 @@ const run = (root) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
  * subject under test is whether a name is COUNTED, and the ratchet is what
  * turns a count into an exit code.
  */
-const treeWith = (body, rel = 'packages/board/src/server/demo.ts') => {
+const treeWith = (body: string|NodeJS.ArrayBufferView<ArrayBufferLike>, rel = 'packages/board/src/server/demo.ts') => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-scriptname-'));
   const full = path.join(dir, rel);
   mkdirSync(path.dirname(full), { recursive: true });

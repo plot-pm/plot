@@ -46,7 +46,7 @@ import path from 'node:path';
 
 // EVERY TEMP PATH REMOVED BY THE EXACT NAME `mkdtempSync` RETURNED, never a
 // glob over the shared temp directory.
-function trackTemp(dir) {
+function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
@@ -57,7 +57,7 @@ process.on('exit', () => {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const realScripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /**
  * A sandbox repo with a COPIED scripts directory, so the `plot-host.sh` the scan
@@ -179,7 +179,7 @@ function runScan({ repo, scripts, log }, env = {}) {
   return { stdout, stderr, calls, listing };
 }
 
-const prListCalls = (calls) => calls.filter((c) => c.startsWith('pr-list')).length;
+const prListCalls = (calls: string[]) => calls.filter((c: string) => c.startsWith('pr-list')).length;
 
 test('a fetched listing reports itself for the next pulse to carry', () => {
   const fx = makeRepo();
@@ -204,7 +204,7 @@ test('a carried listing costs no host listing and keeps every state', () => {
   assert.equal(prListCalls(carried.calls), 0, 'a carried listing asks the host for no listing');
   // AND THE ANSWERS ARE UNCHANGED. A cheap listing that is wrong is worse than
   // the cost it removed, so the branch states are compared rather than assumed.
-  const states = (out) => out.split('\n').filter((l) => /feature\/(one|two)/.test(l)).join('\n');
+  const states = (out: string) => out.split('\n').filter((l: string) => /feature\/(one|two)/.test(l)).join('\n');
   assert.equal(states(carried.stdout), states(fetched.stdout), 'the branch states are unchanged');
 });
 

@@ -21,9 +21,9 @@ import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.resolve(here, '../../skills/plot/scripts/plot-deliver.sh');
-const run = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+const run = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd, stdio: ['ignore', 'pipe', 'pipe'] });
 
-const made = [];
+const made: string[] = [];
 process.on('exit', () => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -50,7 +50,7 @@ function sandbox() {
 }
 
 /** Commits a file straight onto main, pushes it, and returns the short sha. */
-function pushDirect(repo, name) {
+function pushDirect(repo: string, name: string) {
   fs.writeFileSync(path.join(repo, name), 'work\n');
   run(repo, 'add', name);
   run(repo, 'commit', '-qm', `direct: ${name}`);
@@ -59,7 +59,7 @@ function pushDirect(repo, name) {
 }
 
 /** A commit this clone holds that is on no branch of origin. */
-function unpushedCommit(repo) {
+function unpushedCommit(repo: string) {
   run(repo, 'checkout', '-q', '-b', 'scratch');
   fs.writeFileSync(path.join(repo, 'unpushed.txt'), 'work\n');
   run(repo, 'add', 'unpushed.txt');
@@ -70,7 +70,7 @@ function unpushedCommit(repo) {
 }
 
 /** Writes the plan, commits and pushes it, then runs the gate; returns exit code and output. */
-function deliverDryRun(repo, slices) {
+function deliverDryRun(repo: string, slices: string) {
   fs.writeFileSync(path.join(repo, 'docs', 'plans', '2026-10-14-direct.md'), `# Direct pushes
 
 ## Status

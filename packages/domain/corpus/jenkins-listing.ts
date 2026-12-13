@@ -10,7 +10,7 @@
  * store.
  */
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, type PathLike } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -43,8 +43,8 @@ export const realJen = () => {
  *   builds read, so a read by commit cannot ask at all.
  * @returns the routes, keyed by the request path the stub serves.
  */
-export const jenkinsRoutes = (spec) => {
-  const encode = (branch) => encodeURIComponent(branch);
+export const jenkinsRoutes = (spec: { colours: any; builds: any; failing?: any; }) => {
+  const encode = (branch: string|number|boolean) => encodeURIComponent(branch);
   const routes = {
     '/me/api/json': { body: { fullName: 'Fixture User', id: 'fixture' } },
     '/job/team/job/portal/api/json': {
@@ -58,7 +58,7 @@ export const jenkinsRoutes = (spec) => {
     routes[`/job/team/job/portal/job/${encode(branch)}/api/json`] = {
       body: {
         _class: 'x',
-        builds: builds.map((one) => ({
+        builds: builds.map((one: { number: number; result: null; sha: any; }) => ({
           _class: 'org.jenkinsci.plugins.workflow.job.WorkflowRun',
           number: one.number,
           result: one.result,
@@ -77,8 +77,8 @@ export const jenkinsRoutes = (spec) => {
 };
 
 /** A stub Jenkins on 127.0.0.1 under `/jenkins`; it keeps every request path it served. */
-export const startJenkins = async (routes) => {
-  const seen = [];
+export const startJenkins = async (routes: { [x: string]: any; "/me/api/json"?: { body: { fullName: string; id: string; }; }; "/job/team/job/portal/api/json"?: { body: { _class: string; jobs: { _class: string; name: string; color: unknown; }[]; }; }; }) => {
+  const seen: string[] = [];
   const server = http.createServer((req, res) => {
     req.resume();
     const url = req.url ?? '';
@@ -119,7 +119,7 @@ export const startJenkins = async (routes) => {
  * @param calls - the directory the call records go in.
  * @param jen - the real `jen`.
  */
-export const jenShim = (bin, calls, jen) => {
+export const jenShim = (bin: string, calls: string, jen: string) => {
   writeFileSync(
     join(bin, 'jen'),
     [
@@ -139,13 +139,13 @@ export const jenShim = (bin, calls, jen) => {
 };
 
 /** The `jen` calls recorded in a directory, in order, with the stub's port as `{{PORT}}`. */
-export const jenCallsIn = (dir, port) =>
+export const jenCallsIn = (dir: PathLike, port: any) =>
   readdirSync(dir)
     .filter((f) => f.endsWith('.argv'))
     .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]))
     .map((f) => {
       const base = join(dir, f.replace(/\.argv$/, ''));
-      const portless = (text) => text.replaceAll(`127.0.0.1:${port}`, '127.0.0.1:{{PORT}}');
+      const portless = (text: string) => text.replaceAll(`127.0.0.1:${port}`, '127.0.0.1:{{PORT}}');
       return {
         argv: readFileSync(`${base}.argv`, 'utf8').split('\n').slice(0, -1),
         stdout: portless(readFileSync(`${base}.out`, 'utf8')),
@@ -160,7 +160,7 @@ export const jenCallsIn = (dir, port) =>
  * @param port - the stub Jenkins' port.
  * @param store - a scratch directory for `jen`'s config and `HOME`.
  */
-export const jenkinsEnv = (port, store) => ({
+export const jenkinsEnv = (port: any, store: string) => ({
   PLOT_CI: 'jenkins',
   JENKINS_INSTANCE: INSTANCE,
   HOME: store,
@@ -174,7 +174,7 @@ export const jenkinsEnv = (port, store) => ({
 });
 
 /** Makes the scratch directories one Jenkins recording needs: the shim's `bin`, the call records and the `jen` store. */
-export const jenkinsScratch = (parent) => {
+export const jenkinsScratch = (parent: string|any[]) => {
   const root = mkdtempSync(join(parent.length > 60 ? '/tmp' : tmpdir(), 'jlr-'));
   const dirs = { root, bin: join(root, 'jbin'), calls: join(root, 'jcalls'), store: join(root, 'jstore') };
   for (const dir of [dirs.bin, dirs.calls, dirs.store]) mkdirSync(dir);

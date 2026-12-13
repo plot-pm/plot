@@ -56,8 +56,8 @@ const CONFIG_VITEST = [
 const MAP = 'packages/board/dist/bundle-inputs.json';
 
 const sandbox = (config = CONFIG, repo = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-local-checks-'))) => {
-  const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
-  const write = (file, content) => {
+  const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
+  const write = (file: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
     fs.writeFileSync(path.join(repo, file), content);
   };
@@ -92,7 +92,7 @@ const sandbox = (config = CONFIG, repo = fs.mkdtempSync(path.join(os.tmpdir(), '
   return repo;
 };
 
-const runIn = (cwd, ...args) => {
+const runIn = (cwd: string, ...args: (string|undefined)[]) => {
   const env = { ...process.env };
   delete env.PLOT_REPO_ROOT;
   return spawnSync('node', [bundle, ...args], { cwd, encoding: 'utf8', timeout: 60_000, env });
@@ -151,8 +151,8 @@ test('outside a git repository the bundle exits 2 and says so', () => {
  */
 const vitestSandbox = () => {
   const target = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-local-checks-vitest-'));
-  const git = (...args) => execFileSync('git', ['-C', target, ...args], { stdio: 'ignore' });
-  const write = (file, content) => {
+  const git = (...args: string[]) => execFileSync('git', ['-C', target, ...args], { stdio: 'ignore' });
+  const write = (file: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     fs.mkdirSync(path.dirname(path.join(target, file)), { recursive: true });
     fs.writeFileSync(path.join(target, file), content);
   };
@@ -222,7 +222,7 @@ test('a worktree reached through a symlinked directory prints the real path, and
  * in for one that reports the symlink it was reached through. Every other
  * git call goes to the real binary.
  */
-const gitReporting = (toplevel) => {
+const gitReporting = (toplevel: string) => {
   const real = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-local-checks-shim-'));
   const shim = path.join(dir, 'git');
@@ -279,7 +279,7 @@ test('a deleted file still appears in the report though it has no real path of i
   }
 });
 
-const runCi = (cwd, ...args) => {
+const runCi = (cwd: string, ...args: (string|undefined)[]) => {
   const env = { ...process.env };
   delete env.PLOT_REPO_ROOT;
   return spawnSync('node', [bundle, '--ci', ...args], { cwd, encoding: 'utf8', timeout: 60_000, env });
@@ -465,8 +465,8 @@ test('--corpus without --ci exits 2', () => {
  */
 const sprintSandbox = () => {
   const repo = sandbox();
-  const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
-  const write = (file, content) => {
+  const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
+  const write = (file: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
     fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
     fs.writeFileSync(path.join(repo, file), content);
   };
@@ -523,7 +523,7 @@ test('a slice branch off its sprint branch prints only the slice\'s tests; --bas
 test('a branch off a sprint branch that no plan names is read against that sprint branch, and the first line says so', () => {
   const repo = sprintSandbox();
   try {
-    const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
+    const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
     git('checkout', '-q', '-B', 'bug/y', 'origin/sprint/s1');
     fs.writeFileSync(path.join(repo, 'src', 'tool.sh'), 'echo fix\n');
     git('commit', '-q', '-am', 'fix');
@@ -540,7 +540,7 @@ test('a branch off a sprint branch that no plan names is read against that sprin
 test('--base reads origin/<branch> and an abbreviated commit id as the same base as <branch>', () => {
   const repo = sprintSandbox();
   try {
-    const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
+    const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
     const sha = git('rev-parse', 'origin/sprint/s1').trim();
     const prefixed = runIn(repo, '--base', 'origin/sprint/s1');
     assert.equal(prefixed.status, 0, prefixed.stderr);
@@ -578,7 +578,7 @@ test('the desk manifest\'s base decides over the counts', () => {
   const repo = sandbox();
   const registry = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-local-checks-registry-'));
   try {
-    const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
+    const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
     git('branch', 'sprint/s2', 'main');
     git('fetch', '-q', 'origin');
     fs.appendFileSync(path.join(repo, 'CLAUDE.md'), `- **Agent registry:** ${registry}\n`);
@@ -642,7 +642,7 @@ test('a path two bundles hold selects the tests naming either bundle', () => {
   const repo = sandbox();
   const list = path.join(repo, '.git', 'changed.txt');
   try {
-    const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
+    const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
     fs.writeFileSync(path.join(repo, 'src', 'shared.ts'), 'export const x = 1;\n');
     fs.writeFileSync(path.join(repo, 'test', 'a.test.mjs'), "// runs plot-a.mjs\n");
     fs.writeFileSync(path.join(repo, 'test', 'b.test.mjs'), "// runs plot-b.mjs\n");
@@ -666,14 +666,14 @@ test('a path two bundles hold selects the tests naming either bundle', () => {
 });
 
 for (const [reason, damage] of [
-  ['missing', (file) => fs.rmSync(file)],
-  ['unparseable', (file) => fs.writeFileSync(file, '[{"shipped":')],
+  ['missing', (file: fs.PathLike) => fs.rmSync(file)],
+  ['unparseable', (file: fs.PathOrFileDescriptor) => fs.writeFileSync(file, '[{"shipped":')],
 ]) {
   test(`a ${reason} bundle input map falls back to the entry pairs, and the first line names the fallback`, () => {
     const repo = sandbox();
     const list = path.join(repo, '.git', 'changed.txt');
     try {
-      const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
+      const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
       fs.writeFileSync(path.join(repo, 'test', 'approve.test.ts'), "// runs plot-approve.mjs\n");
       git('add', '-A');
       git('commit', '-q', '-m', 'approve test');
@@ -720,7 +720,7 @@ const PR_3653 = [
   'skills/plot-approve/SKILL.md',
 ];
 
-const ciOnRepo = (paths) => {
+const ciOnRepo = (paths: any[]) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-local-checks-repo-'));
   try {
     const list = path.join(dir, 'changed.txt');
@@ -746,8 +746,8 @@ test('a changed bundle source selects the test naming its launcher, and an unrea
   const repo = sandbox();
   const list = path.join(repo, '.git', 'changed.txt');
   try {
-    const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
-    const write = (file, content) => {
+    const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
+    const write = (file: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
       fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
       fs.writeFileSync(path.join(repo, file), content);
     };
@@ -781,7 +781,7 @@ test('this repository declares its Local checks cheapest first', () => {
   const text = fs.readFileSync(path.join(repoRoot, 'CLAUDE.md'), 'utf8');
   const key = /^- \*\*Local checks:\*\* (.+)$/m.exec(text)[1];
   const commands = key.split(';').map((pair) => pair.slice(pair.indexOf('=') + 1).trim());
-  const at = (needle) => commands.findIndex((command) => command.includes(needle));
+  const at = (needle: string) => commands.findIndex((command) => command.includes(needle));
   const tiers = [at('check-script-names.sh'), at('tsc --noEmit'), at('*gate*.test.mjs'), at('node --test {tests}'), at('vitest related')];
   assert.ok(tiers.every((index) => index >= 0), `a tier is missing: ${tiers}`);
   assert.deepEqual(tiers, [...tiers].sort((a, b) => a - b), `the key is not cheapest first: ${tiers}`);

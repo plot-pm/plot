@@ -77,7 +77,7 @@ if (markerFile) {
 }
 
 /** Waits for the stand-in prompt's `PROMPT_CHILD <pid> <pid>` line in `file`. */
-const waitForLine = async (file) => {
+const waitForLine = async (file: fs.PathOrFileDescriptor) => {
   for (;;) {
     let text = '';
     try {

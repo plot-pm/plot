@@ -20,7 +20,7 @@
 // refuse every healthy board of that shape.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -30,8 +30,8 @@ import { signalRecorded } from './own-process.ts';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -44,7 +44,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.join(here, '..', '..');
 const scripts = path.join(repo, 'skills', 'plot', 'scripts');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /**
  * A repository shaped like an adopting project, holding a copy of the script
@@ -54,7 +54,7 @@ const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd 
  * `git rev-parse --show-toplevel` and writes its pidfile under that root. A
  * sandbox is what keeps `.plot/state/board.pid` out of the real checkout.
  */
-function sandbox(label) {
+function sandbox(label: string) {
   const box = fs.realpathSync(scratch(`plot-boardctl-${label}-`));
   const root = path.join(box, 'repo');
   fs.mkdirSync(root);
@@ -77,7 +77,7 @@ function sandbox(label) {
   return { root, box, ctl: path.join(dst, 'plot-boardctl.sh') };
 }
 
-function run(ctl, args, cwd, env = {}) {
+function run(ctl: string, args: string[], cwd: string, env = {}) {
   try {
     return {
       status: 0,
@@ -90,7 +90,7 @@ function run(ctl, args, cwd, env = {}) {
   }
 }
 
-const writePid = (root, pid) => {
+const writePid = (root: string, pid: number|undefined) => {
   fs.mkdirSync(path.join(root, '.plot', 'state'), { recursive: true });
   fs.writeFileSync(path.join(root, '.plot', 'state', 'board.pid'), `${pid}\n`);
 };
@@ -112,7 +112,7 @@ const freePort = () => new Promise((resolve, reject) => {
  * fetches, and a test that started a real board would be a test that can leave
  * one running.
  */
-async function listener(port) {
+async function listener(port: unknown) {
   const child = spawn(process.execPath, [
     '-e',
     `require("net").createServer().listen(${port}, "127.0.0.1", () => {}); setTimeout(() => process.exit(0), 60000);`,
@@ -131,7 +131,7 @@ async function listener(port) {
   throw new Error(`listener never bound port ${port}`);
 }
 
-const stop = (child) => { try { child.kill('SIGKILL'); } catch { /* already gone */ } };
+const stop = (child: ChildProcess) => { try { child.kill('SIGKILL'); } catch { /* already gone */ } };
 
 // ── The verbs refuse to be guessed ────────────────────────────────────────────
 
@@ -390,7 +390,7 @@ test('start: --dry-run reports the plan and writes no pidfile', async () => {
 // socket that answered.
 
 /** Writes a `## Plot Config` carrying the key into the named file. */
-const declarePort = (root, value, file = 'CLAUDE.md') => {
+const declarePort = (root: string, value: unknown, file = 'CLAUDE.md') => {
   if (file !== 'CLAUDE.md') fs.writeFileSync(path.join(root, 'CLAUDE.md'), '# t\n');
   fs.writeFileSync(path.join(root, file),
     `# t\n\n## Plot Config\n\n- **Plan directory:** docs/plans/\n- **Board port:** ${value}\n`);
@@ -401,7 +401,7 @@ const declarePort = (root, value, file = 'CLAUDE.md') => {
  * it runs in and the port it bound. It exits by itself after a minute, so a
  * failed test cannot leave it running for long.
  */
-const standInBoard = (root) => {
+const standInBoard = (root: string) => {
   const dir = path.join(root, 'skills', 'plot', 'scripts', 'board');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'board-server.mjs'), [
@@ -418,7 +418,7 @@ const standInBoard = (root) => {
 const NO_OTHER_ARTIFACT = { PLOT_PLUGIN_ROOT: '/nonexistent-plugin-root', PLOT_NPM_BIN: '/nonexistent-npm-bin' };
 
 /** The port a board on `port` reports it bound, or null when nothing answers. */
-const boundPort = async (port) => {
+const boundPort = async (port: unknown) => {
   try {
     const res = await fetch(`http://127.0.0.1:${port}/api/board`);
     return (await res.json())?.server?.port ?? null;
@@ -432,7 +432,7 @@ const boundPort = async (port) => {
  * test — only while that pid still names the process running when the file
  * was written.
  */
-const reap = (root) => {
+const reap = (root: string) => {
   signalRecorded(path.join(root, '.plot', 'state', 'board.pid'), 'SIGKILL');
 };
 
@@ -523,7 +523,7 @@ test('port: a key that is not a number is refused, and --port still runs', () =>
 // a current one alike, so both are asserted.
 
 /** A stand-in board whose `/api/board` body also carries `spawnContract`. */
-const contractBoard = (root, spawnContract) => {
+const contractBoard = (root: string, spawnContract: any) => {
   const dir = path.join(root, 'skills', 'plot', 'scripts', 'board');
   fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(path.join(scripts, 'board', 'plot-ask.mjs'), path.join(dir, 'plot-ask.mjs'));
@@ -539,7 +539,7 @@ const contractBoard = (root, spawnContract) => {
   ].join('\n'));
 };
 
-const contractStatus = async (label, spawnContract) => {
+const contractStatus = async (label: string, spawnContract: { spawnContract: number; bundlePath: string; bundleHash: string; runningBundleHash: string; gateNumber: number; gatePath: string; }) => {
   const { root, ctl } = sandbox(label);
   const port = await freePort();
   contractBoard(root, spawnContract);

@@ -35,9 +35,9 @@ const reap = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-reap
 /** The unit separator the worktree pipeline uses, as a value rather than a literal. */
 const US = String.fromCharCode(31);
 
-let tmp, repo, report;
+let tmp: fs.PathLike, repo: string, report: string;
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 before(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-detached-'));
@@ -66,7 +66,7 @@ before(() => {
   git(repo, 'commit', '-qm', 'config');
   git(repo, 'push', '-q', 'origin', 'main');
 
-  const wt = (name) => path.join(repo, '.worktrees', name);
+  const wt = (name: string) => path.join(repo, '.worktrees', name);
 
   // A free desk: detached at origin/main, a dispatch tree by its pid file,
   // carrying no commits. Nothing to land.
@@ -138,14 +138,14 @@ test('a detached desk with nothing to land is reapable', () => {
 });
 
 test('a detached desk with a live worker is kept', () => {
-  const line = report.split('\n').find((l) => l.includes('free-live'));
+  const line = report.split('\n').find((l: string|string[]) => l.includes('free-live'));
   assert.ok(line, `free-live must appear in the report\n${report}`);
   assert.match(line, /^keep/, `a live worker outranks every other reading: ${line}`);
   assert.match(line, /worker alive/);
 });
 
 test('a detached desk carrying commits is kept', () => {
-  const line = report.split('\n').find((l) => l.includes('free-busy'));
+  const line = report.split('\n').find((l: string|string[]) => l.includes('free-busy'));
   assert.ok(line, `free-busy must appear in the report\n${report}`);
   assert.match(line, /^keep/, `detached is not disposable: ${line}`);
 });
@@ -154,7 +154,7 @@ test('a free-named desk holding a branch is judged by the branch', () => {
   // The prefix is not the test. This desk is named `free-*` and holds
   // `feature/held` with an unlanded commit, so it is kept for having no
   // merged PR — never reaped for being called free.
-  const line = report.split('\n').find((l) => l.includes('feature/held'));
+  const line = report.split('\n').find((l: string|string[]) => l.includes('feature/held'));
   assert.ok(line, `the holder must be named by its BRANCH\n${report}`);
   assert.match(line, /^keep/, `a prefix-keyed fix reaps a live branch: ${line}`);
   assert.doesNotMatch(
@@ -167,6 +167,6 @@ test('a free-named desk holding a branch is judged by the branch', () => {
 test('a detached desk is labelled by its directory, not a blank column', () => {
   // The verdict was right and the column was empty, which names none of
   // thirteen for an operator reading the report.
-  const line = report.split('\n').find((l) => l.includes('free-idle'));
+  const line = report.split('\n').find((l: string|string[]) => l.includes('free-idle'));
   assert.match(line, /\(detached\)\s+free-idle/, `a detached desk needs a readable label: ${line}`);
 });

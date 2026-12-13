@@ -15,12 +15,12 @@ const root = path.join(here, '..', '..');
 const launcher = path.join(root, 'scripts', 'check-sprint-members.sh');
 const bundle = path.join(root, 'skills', 'plot', 'scripts', 'board', 'plot-sprint-member.mjs');
 
-const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' });
 
-const sprintText = (body) => `# Sprint: Demo\n\n## Status\n\n- **State:** Active\n- **Start:** 2026-11-01\n\n${body}\n`;
-const planText = (field) => `# P\n\n## Status\n\n- **State:** Draft\n${field === null ? '' : `- **Sprint:** ${field}\n`}- **Type:** feature\n`;
+const sprintText = (body: string) => `# Sprint: Demo\n\n## Status\n\n- **State:** Active\n- **Start:** 2026-11-01\n\n${body}\n`;
+const planText = (field: string|null) => `# P\n\n## Status\n\n- **State:** Draft\n${field === null ? '' : `- **Sprint:** ${field}\n`}- **Type:** feature\n`;
 const SPRINT = path.join('docs', 'sprints', '2026-W44-demo.md');
-const member = (slug) => `- [ ] [${slug}] Item`;
+const member = (slug: string) => `- [ ] [${slug}] Item`;
 
 const cleanEnv = () => {
   const env = { ...process.env };
@@ -62,12 +62,12 @@ const fixture = () => {
   return dir;
 };
 
-const run = (dir, args) => {
+const run = (dir: string, args: string[]) => {
   const r = spawnSync('bash', [path.join(dir, 'scripts', 'check-sprint-members.sh'), ...args], { cwd: dir, env: cleanEnv(), encoding: 'utf8' });
   return { status: r.status, out: r.stdout + r.stderr };
 };
 
-const withFixture = (fn) => () => {
+const withFixture = (fn: { (dir: any): void; (dir: any): void; (dir: any): void; (dir: any): void; (dir: any): void; (dir: any): void; (dir: any): void; (dir: any): void; (dir: any): void; (dir: any): void; (dir: any): void; (arg0: string): void; }) => () => {
   const dir = fixture();
   try {
     fn(dir);
@@ -76,14 +76,14 @@ const withFixture = (fn) => () => {
   }
 };
 
-test('with a base argument a branch cut from a feature branch counts only its own member lines', withFixture((dir) => {
+test('with a base argument a branch cut from a feature branch counts only its own member lines', withFixture((dir: string) => {
   writeFileSync(path.join(dir, SPRINT), sprintText(`### Should Have\n\n${member('z')}\n${member('a')}\n${member('b')}`));
   git(dir, 'commit', '-qam', 'slice adds an agreeing member');
   const r = run(dir, ['origin/sprint']);
   assert.equal(r.status, 0, r.out);
 }));
 
-test('with a base argument the slice\'s own disagreeing member line is refused', withFixture((dir) => {
+test('with a base argument the slice\'s own disagreeing member line is refused', withFixture((dir: string) => {
   writeFileSync(path.join(dir, SPRINT), sprintText(`### Should Have\n\n${member('z')}\n${member('a')}\n${member('c')}`));
   writeFileSync(path.join(dir, 'docs', 'plans', '2026-11-01-c.md'), planText(null));
   git(dir, 'add', '-A');
@@ -94,13 +94,13 @@ test('with a base argument the slice\'s own disagreeing member line is refused',
   assert.doesNotMatch(r.out, /add demo a /);
 }));
 
-test('with no argument the script compares with merge-base origin/main HEAD as before', withFixture((dir) => {
+test('with no argument the script compares with merge-base origin/main HEAD as before', withFixture((dir: any) => {
   const r = run(dir, []);
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /plot-sprint-member\.mjs add demo a --tier should/);
 }));
 
-test('with origin/main absent the gate names the ref and the explicit-refspec fetch', withFixture((dir) => {
+test('with origin/main absent the gate names the ref and the explicit-refspec fetch', withFixture((dir: any) => {
   git(dir, 'update-ref', '-d', 'refs/remotes/origin/main');
   const r = run(dir, []);
   assert.equal(r.status, 1, r.out);
@@ -108,7 +108,7 @@ test('with origin/main absent the gate names the ref and the explicit-refspec fe
   assert.match(r.out, /Run: git fetch --no-tags origin main:refs\/remotes\/origin\/main/);
 }));
 
-test('with no argument the gate compares with the branch origin/HEAD names', withFixture((dir) => {
+test('with no argument the gate compares with the branch origin/HEAD names', withFixture((dir: any) => {
   git(dir, 'update-ref', 'refs/remotes/origin/trunk', 'sprint');
   git(dir, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk');
   const r = run(dir, []);
@@ -118,7 +118,7 @@ test('with no argument the gate compares with the branch origin/HEAD names', wit
   assert.match(explicit.out, /plot-sprint-member\.mjs add demo a --tier should/);
 }));
 
-test('an unrelated history names no merge base', withFixture((dir) => {
+test('an unrelated history names no merge base', withFixture((dir: any) => {
   git(dir, 'checkout', '-q', '--orphan', 'lonely');
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'unrelated');
   git(dir, 'update-ref', 'refs/remotes/origin/lonely', 'lonely');
@@ -128,7 +128,7 @@ test('an unrelated history names no merge base', withFixture((dir) => {
   assert.match(r.out, /::error::check-sprint-members: no merge base between HEAD and origin\/lonely/);
 }));
 
-test('an absent SHA argument is named with no fetch to run', withFixture((dir) => {
+test('an absent SHA argument is named with no fetch to run', withFixture((dir: any) => {
   const sha = 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
   const r = run(dir, [sha]);
   assert.equal(r.status, 1, r.out);
@@ -137,7 +137,7 @@ test('an absent SHA argument is named with no fetch to run', withFixture((dir) =
   assert.match(r.out, /Pass a remote-tracking ref/);
 }));
 
-test('an absent local branch argument is named with no fetch to run', withFixture((dir) => {
+test('an absent local branch argument is named with no fetch to run', withFixture((dir: any) => {
   const r = run(dir, ['nosuch']);
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /nosuch is absent/);
@@ -150,7 +150,7 @@ test('an absent local branch argument is named with no fetch to run', withFixtur
  * symlink (a mode-120000 blob holding the target string) and sprint `next`
  * listing `n` under Must, the shape of the merge refused on PR #4172.
  */
-const mergeIndexedPlan = (dir, field) => {
+const mergeIndexedPlan = (dir: string, field: string|null) => {
   git(dir, 'checkout', '-q', '-b', 'incoming', 'main');
   mkdirSync(path.join(dir, 'docs', 'plans', 'active'), { recursive: true });
   writeFileSync(path.join(dir, 'docs', 'plans', '2026-12-11-n.md'), planText(field));
@@ -163,21 +163,21 @@ const mergeIndexedPlan = (dir, field) => {
   assert.equal(git(dir, 'ls-files', '-s', 'docs/plans/active/n.md').split(' ')[0], '120000');
 };
 
-test('a merge carrying a plan, its index symlink and a sprint listing the plan passes', withFixture((dir) => {
+test('a merge carrying a plan, its index symlink and a sprint listing the plan passes', withFixture((dir: any) => {
   mergeIndexedPlan(dir, 'next');
   const r = run(dir, ['origin/sprint']);
   assert.equal(r.status, 0, r.out);
   assert.doesNotMatch(r.out, /field reads empty/);
 }));
 
-test('the same merge with the plan\'s Sprint: field empty refuses by name', withFixture((dir) => {
+test('the same merge with the plan\'s Sprint: field empty refuses by name', withFixture((dir: any) => {
   mergeIndexedPlan(dir, null);
   const r = run(dir, ['origin/sprint']);
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /plot-sprint-member\.mjs add next n --tier must/);
 }));
 
-test('the same merge with the plan\'s Sprint: field naming another sprint refuses', withFixture((dir) => {
+test('the same merge with the plan\'s Sprint: field naming another sprint refuses', withFixture((dir: any) => {
   mergeIndexedPlan(dir, 'demo');
   const r = run(dir, ['origin/sprint']);
   assert.equal(r.status, 1, r.out);

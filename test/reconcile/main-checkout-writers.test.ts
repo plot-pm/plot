@@ -33,15 +33,15 @@ const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const deskRootHelper = path.join(scripts, 'plot-desk-root.sh');
 const pushMain = path.join(scripts, 'plot-push-main.sh');
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-const temps = [];
+const temps: string[] = [];
 after(() => {
   for (const t of temps) fs.rmSync(t, { recursive: true, force: true, maxRetries: 3 });
 });
 
 /** A bare origin plus a `main` checkout clone, one commit, ready for a worktree to be added. */
-const makeEstate = (label) => {
+const makeEstate = (label: string) => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `plot-mainwriters-${label}-`)));
   temps.push(tmp);
   const origin = path.join(tmp, 'origin.git');
@@ -60,7 +60,7 @@ const makeEstate = (label) => {
 };
 
 /** The two-half assertion the plan's "Done when" section requires. */
-const assertCleanAndConsistent = (main, label) => {
+const assertCleanAndConsistent = (main: string, label: string) => {
   const porcelain = git(main, 'status', '--porcelain');
   assert.equal(porcelain, '', `${label}: main checkout is not clean:\n${porcelain}`);
   // git diff HEAD --quiet: exit 0 means HEAD's tree matches the working tree.
@@ -98,7 +98,7 @@ test('scratch writer: no plot-*.sh under skills/plot/scripts/ writes a .tmp/.new
     .readdirSync(scripts, { recursive: true })
     .filter((f) => f.endsWith('.sh'));
   const scratchSuffixes = /\.(tmp\d*|new|final|after|orig)(["'`\s)]|$)/;
-  const offenders = [];
+  const offenders: unknown = [];
   for (const f of files) {
     const lines = fs.readFileSync(path.join(scripts, f), 'utf8').split('\n');
     lines.forEach((line, i) => {

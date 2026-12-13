@@ -13,7 +13,7 @@ import { pruneStaleVendoredHelpers } from '../vendored-helpers.ts';
 import { rmTree } from './helpers.ts';
 
 describe('pruneStaleVendoredHelpers', () => {
-  const dirs = [];
+  const dirs: string[] = [];
   after(() => {
     for (const dir of dirs) rmTree(dir);
   });

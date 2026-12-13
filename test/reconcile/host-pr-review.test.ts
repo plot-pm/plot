@@ -13,8 +13,8 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const host = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-host.sh');
 
-const made = [];
-const tmp = (tag) => {
+const made: string[] = [];
+const tmp = (tag: string) => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), `plot-${tag}-`));
   made.push(d);
   return d;
@@ -44,7 +44,7 @@ esac
   return dir;
 };
 
-const prReview = (dir, { backend = 'github', num = '7' } = {}) => spawnSync('bash', [host, 'pr-review', num], {
+const prReview = (dir: string, { backend = 'github', num = '7' } = {}) => spawnSync('bash', [host, 'pr-review', num], {
   encoding: 'utf8',
   env: {
     ...process.env,
@@ -54,7 +54,7 @@ const prReview = (dir, { backend = 'github', num = '7' } = {}) => spawnSync('bas
   },
 });
 
-const view = (...comments) => ({ headRefOid: 'abc123', comments: comments.map((body) => ({ body })) });
+const view = (...comments: (string|undefined)[]) => ({ headRefOid: 'abc123', comments: comments.map((body) => ({ body })) });
 
 test('pr-review reads the newest plot/review status, not the CI status beside it', () => {
   const r = prReview(ghStub({
@@ -95,7 +95,7 @@ test('pr-review reads every page of statuses', () => {
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
   assert.equal(out.state, 'failure');
-  assert.deepEqual(out.statuses.map((x) => x.writer), ['plot-review[bot]']);
+  assert.deepEqual(out.statuses.map((x: { writer: any; }) => x.writer), ['plot-review[bot]']);
 });
 
 test('pr-review answers absent for a PR with green CI and no plot/review status', () => {
@@ -153,7 +153,7 @@ const bbStub = ({ pr = { source: { commit: { hash: 'abc123' } } }, statuses = { 
   // THE SECOND PAGE'S ARM COMES FIRST: its synthetic path contains the
   // substring "/comments" too, so a case statement checking page 1's pattern
   // first would match every page as page 1 forever and loop on the page cap.
-  const commentArms = commentPages.map((values, i) => {
+  const commentArms = commentPages.map((values: any, i: number) => {
     const page = i + 1;
     const isLast = page === commentPages.length;
     const next = isLast ? '' : `,"next":"https://api.bitbucket.org/2.0${nextPath}"`;
@@ -177,8 +177,8 @@ esac
   return dir;
 };
 
-const bbPrReview = (dir) => prReview(dir, { backend: 'bitbucket' });
-const status = (key, state) => ({ key, state });
+const bbPrReview = (dir: string) => prReview(dir, { backend: 'bitbucket' });
+const status = (key: string, state: string) => ({ key, state });
 
 test('pr-review on Bitbucket reads the newest plot/review commit status and maps its word', () => {
   const cases = [['SUCCESSFUL', 'success'], ['FAILED', 'failure'], ['INPROGRESS', 'pending'], ['STOPPED', 'error']];

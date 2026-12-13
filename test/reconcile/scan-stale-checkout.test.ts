@@ -19,15 +19,15 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scan = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-reconcile-scan.sh');
 
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   made.push(dir);
   return dir;
 };
 after(() => { for (const dir of made) fs.rmSync(dir, { recursive: true, force: true }); });
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 const CONFIG = `# Fixture project
 
@@ -39,13 +39,13 @@ const CONFIG = `# Fixture project
 - **Delivered index:** plans/delivered/
 `;
 
-const write = (repo, rel, content) => {
+const write = (repo: string, rel: string, content: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   const p = path.join(repo, rel);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, content);
 };
 
-const planBody = (phase) => `# Beta
+const planBody = (phase: string) => `# Beta
 
 ## Status
 
@@ -88,7 +88,7 @@ const makeRepo = () => {
   return repo;
 };
 
-const runScan = (repo, env = {}) => {
+const runScan = (repo: string, env = {}) => {
   const t = scratch('plot-stale-scan-run-');
   return execFileSync('bash', [scan, '--no-fetch'], {
     encoding: 'utf8', cwd: repo,

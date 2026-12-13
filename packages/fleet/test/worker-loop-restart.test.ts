@@ -22,18 +22,18 @@ const BUNDLE = path.join(HERE, '..', 'dist', 'plot-worker-loop.mjs');
 const SCRIPTS = path.join(HERE, '..', '..', '..', 'skills', 'plot', 'scripts');
 const RELATIVE = path.join('skills', 'plot', 'scripts', 'board', 'plot-worker-loop.mjs');
 
-const made = [];
+const made: string[] = [];
 after(() => {
   for (const dir of made) rmTree(dir);
 });
 
-const scratch = (prefix) => {
+const scratch = (prefix: string) => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
   made.push(dir);
   return dir;
 };
 
-const git = (cwd, ...args) => execFileSync('git', args, { cwd }).toString().trim();
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd }).toString().trim();
 
 /** A main checkout with the helper scripts and the built bundle, an `origin`, and a desk worktree cut from its first commit. */
 const repository = () => {
@@ -57,7 +57,7 @@ const repository = () => {
   const desk = path.join(scratch('plot-restart-desks-'), 'desk');
   git(main, 'worktree', 'add', '--quiet', '-b', 'infra/desk', desk);
   /** Commits a new build of main's bundle: the built bundle plus a line. */
-  const build = (line) => {
+  const build = (line: any) => {
     fs.appendFileSync(path.join(main, RELATIVE), `\n${line}\n`);
     git(main, 'commit', '--quiet', '-am', line);
   };
@@ -65,7 +65,7 @@ const repository = () => {
 };
 
 /** The loop's environment: a free, hand-started loop, and no worker variable of the caller's. */
-const loopEnv = (home, desk, boundSeconds) => {
+const loopEnv = (home: string, desk: any, boundSeconds: any) => {
   const env = { ...process.env };
   for (const key of Object.keys(env)) if (key.startsWith('PLOT_')) delete env[key];
   return {
@@ -81,7 +81,7 @@ const loopEnv = (home, desk, boundSeconds) => {
 };
 
 /** Starts the desk's bundle as a process, with its log collected. */
-const start = (desk, boundSeconds) => {
+const start = (desk: string, boundSeconds: number) => {
   const child = spawn(process.execPath, [path.join(desk, RELATIVE)], {
     cwd: desk,
     env: loopEnv(scratch('plot-restart-home-'), desk, boundSeconds),
@@ -91,7 +91,7 @@ const start = (desk, boundSeconds) => {
   child.stdout.on('data', (chunk) => (run.log += chunk));
   child.stderr.on('data', (chunk) => (run.log += chunk));
   run.exited = new Promise((resolve) => child.on('exit', (code) => resolve({ code, at: Date.now() })));
-  run.until = async (predicate, what) => {
+  run.until = async (predicate: () => any, what: any) => {
     const deadline = Date.now() + 40_000;
     while (!predicate()) {
       if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}; log:\n${run.log}`);

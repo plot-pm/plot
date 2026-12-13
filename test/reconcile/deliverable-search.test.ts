@@ -27,7 +27,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const search = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-deliverable-search.sh');
 
-const run = (cwd, phrase, env = {}) =>
+const run = (cwd: string, phrase: string, env = {}) =>
   spawnSync('bash', [search, phrase], {
     cwd,
     encoding: 'utf8',
@@ -45,7 +45,7 @@ const run = (cwd, phrase, env = {}) =>
  * @param files map of repo-relative path to contents
  * @returns the repo root, for the caller to remove
  */
-function estate(files) {
+function estate(files: { [s: string]: unknown; }|ArrayLike<unknown>) {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-deliv-'));
   for (const [rel, body] of Object.entries(files)) {
     const full = path.join(dir, rel);

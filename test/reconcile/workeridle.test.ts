@@ -43,8 +43,8 @@ import path from 'node:path';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
-const made = [];
-const scratch = (prefix) => {
+const made: string[] = [];
+const scratch = (prefix: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   made.push(dir);
   return dir;
@@ -64,9 +64,9 @@ const WINDOW = 900;
 const OLD = 4000;
 
 /** `touch -t` form (local time, `CCYYMMDDhhmm.SS`) for `age` seconds ago. */
-const touchStamp = (age) => {
+const touchStamp = (age: number) => {
   const d = new Date(Date.now() - age * 1000);
-  const p2 = (n) => String(n).padStart(2, '0');
+  const p2 = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}` +
     `${p2(d.getHours())}${p2(d.getMinutes())}.${p2(d.getSeconds())}`;
 };
@@ -84,13 +84,13 @@ const touchStamp = (age) => {
  * the author's, and a desk whose commit looks old to a reader and new to the
  * script reads busy forever.
  */
-const buildDesk = (label, { commitAge = OLD, silence = OLD } = {}) => {
+const buildDesk = (label: string, { commitAge = OLD, silence = OLD } = {}) => {
   const root = scratch(`plot-idle-${label}-`);
   const home = path.join(root, 'home');
   const desk = path.join(root, 'desk');
   fs.mkdirSync(desk, { recursive: true });
 
-  const git = (...args) => execFileSync('git', ['-C', desk, ...args], { stdio: 'pipe' });
+  const git = (...args: string[]) => execFileSync('git', ['-C', desk, ...args], { stdio: 'pipe' });
   git('init', '-q', '-b', 'main');
   git('config', 'user.email', 'idle@example.invalid');
   git('config', 'user.name', 'Plot Idle');
@@ -129,7 +129,7 @@ const buildDesk = (label, { commitAge = OLD, silence = OLD } = {}) => {
   return {
     root, desk, dir, transcript, manifestFile, git,
     /** Age a path so the tree reading sees it as `age` seconds old. */
-    age: (rel, age) => execFileSync('touch', ['-t', touchStamp(age), path.join(desk, rel)]),
+    age: (rel: string, age: any) => execFileSync('touch', ['-t', touchStamp(age), path.join(desk, rel)]),
     env: {
       PLOT_TRANSCRIPT_HOME: home,
       PLOT_WORKTREE: desk,
@@ -144,7 +144,7 @@ const buildDesk = (label, { commitAge = OLD, silence = OLD } = {}) => {
  * `plot_worker_tree_quiet_seconds` as the shipped reading answers it over this
  * desk.
  */
-const treeQuiet = (desk) => execFileSync('bash', ['-c', `
+const treeQuiet = (desk: { root?: string; desk?: string; dir?: string; transcript?: string; manifestFile?: string; git?: (...args: any[]) => NonSharedBuffer; age?: (rel: any,age: any) => NonSharedBuffer; env: any; }) => execFileSync('bash', ['-c', `
   . ${JSON.stringify(stateLib)}
   plot_worker_tree_quiet_seconds "$PLOT_WORKTREE"
 `], { encoding: 'utf8', timeout: 30_000, env: { ...process.env, ...desk.env } });
@@ -164,7 +164,7 @@ const treeQuiet = (desk) => execFileSync('bash', ['-c', `
  * that one call is enough, so a fixture needing more would be hiding the
  * property under test.
  */
-const verdictOver = (desk, { passes = 1, ports = '', pid = '4242' } = {}) => {
+const verdictOver = (desk: { root?: string; desk?: string; dir?: string; transcript?: string; manifestFile?: string; git?: (...args: any[]) => NonSharedBuffer; age?: (rel: any,age: any) => NonSharedBuffer; env: any; }, { passes = 1, ports = '', pid = '4242' } = {}) => {
   const out = execFileSync('bash', ['-c', `
     set -u
     . ${JSON.stringify(manifestLib)}

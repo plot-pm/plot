@@ -4,7 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync, execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL, URL } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,9 +16,9 @@ delete process.env.PLOT_PINNED_TIPS_HOME;
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scriptsSrc = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 
-let tmp, scripts, scriptsNoPin;
+let tmp: fs.PathLike, scripts: string|URL, scriptsNoPin: string|URL;
 
-const git = (cwd, ...args) => execFileSync('git', args, { encoding: 'utf8', cwd });
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 before(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'release-claim-only-'));
@@ -35,7 +35,7 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 // A clone with `branch` pushed carrying one empty claim commit, and a second
 // clone's view of origin so the first holds a tracking ref to prune.
-const claimedRepo = (label, { withWork = false } = {}) => {
+const claimedRepo = (label: string, { withWork = false } = {}) => {
   const root = fs.mkdtempSync(path.join(tmp, `${label}-`));
   const origin = path.join(root, 'origin.git');
   const repo = path.join(root, 'repo');
@@ -60,18 +60,18 @@ const claimedRepo = (label, { withWork = false } = {}) => {
   return repo;
 };
 
-const release = (repo, ...extra) => releaseWith(scripts, process.env, repo, ...extra);
+const release = (repo: string, ...extra: (string|undefined)[]) => releaseWith(scripts, process.env, repo, ...extra);
 
-const releaseWith = (dir, env, repo, ...extra) =>
+const releaseWith = (dir: string, env: NodeJS.ProcessEnv, repo: string, ...extra: string[]) =>
   spawnSync('bash', [path.join(dir, 'plot-dispatch.sh'), '--release', 'bug/claim-only', ...extra], {
     cwd: repo,
     encoding: 'utf8',
     env,
   });
 
-const originTip = (repo) => git(repo, 'ls-remote', '--heads', 'origin', 'bug/claim-only').split('\t')[0].trim();
+const originTip = (repo: string) => git(repo, 'ls-remote', '--heads', 'origin', 'bug/claim-only').split('\t')[0].trim();
 
-const trackingRef = (repo) =>
+const trackingRef = (repo: string) =>
   spawnSync('git', ['rev-parse', '-q', '--verify', 'refs/remotes/origin/bug/claim-only'], { cwd: repo }).status === 0;
 
 test('--release refuses when the host cannot be asked', () => {
@@ -157,7 +157,7 @@ test('--release refuses to delete without the pin bundle, and keeps origin/<bran
 
 // A copy of the scripts dir whose pin bundle is `body`, a stand-in for a
 // crash or a failure the real bundle would report.
-const scriptsWithPinStub = (label, body) => {
+const scriptsWithPinStub = (label: string, body: string|NodeJS.ArrayBufferView<ArrayBufferLike>) => {
   const dir = path.join(tmp, `scripts-${label}`);
   fs.cpSync(scripts, dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'board', 'plot-pinned-delete.mjs'), body);
