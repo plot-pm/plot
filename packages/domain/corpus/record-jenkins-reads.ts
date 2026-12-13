@@ -26,7 +26,7 @@
  * Usage: node packages/domain/corpus/record-jenkins-reads.ts
  */
 import { execFileSync, spawn, spawnSync, type SpawnOptionsWithoutStdio } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, type PathLike } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -193,8 +193,18 @@ const recordUrlFunctions = () => {
   }
 };
 
+/** The bodies the stub Jenkins answers, by request path. */
+type JenkinsAnswers = Record<string, object>;
+
+/** The port a listening server bound; throws where it is not bound to a TCP port. */
+const portOf = (server: http.Server) => {
+  const address = server.address();
+  if (address === null || typeof address === 'string') throw new Error('the stub Jenkins is not listening on a TCP port');
+  return address.port;
+};
+
 /** A stub Jenkins on 127.0.0.1 answering fixed bodies by path. */
-const stubJenkins = async (answers: { [x: string]: any; }) => {
+const stubJenkins = async (answers: JenkinsAnswers) => {
   const server = http.createServer((req, res) => {
     req.resume();
     const body = answers[(req.url ?? '').split('?')[0]];
@@ -206,8 +216,8 @@ const stubJenkins = async (answers: { [x: string]: any; }) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(body));
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  return { server, port: server.address().port };
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { server, port: portOf(server) };
 };
 
 const MULTI = {
@@ -246,9 +256,9 @@ const LIST_ANSWERS = { ...ANSWERS, '/jenkins/job/team/job/portal/api/json': { ..
 
 const recordJenOutputs = async () => {
   const store = mkdtempSync(join(tmpdir(), 'plot-record-jen-out-'));
-  const results: { name: any; argv: any; answers: any; status: any; stdout: any; }[] = [];
+  const results: { name: string; argv: string[]; answers: JenkinsAnswers; status: number | null; stdout: string }[] = [];
   try {
-    const run = async (name: string, answers: { "/jenkins/me/api/json"?: { fullName: string; id: string; }; "/jenkins/job/team/job/portal/api/json"?: { _class: string; name: string; fullName: string; url: string; color: null; description: string; }|{ _class: string; jobs: { _class: string; name: string; color: string; }[]; }; "/jenkins/job/team/job/deploy/api/json"?: { _class: string; name: string; fullName: string; url: string; color: string; description: string; lastBuild: { number: number; result: string; timestamp: number; duration: number; displayName: string; }; }; "/jenkins/job/team/job/portal/job/main/api/json"?: { _class: string; builds: { number: number; result: string; building: boolean; timestamp: number; url: string; actions: ({ lastBuiltRevision?: undefined; }|{ lastBuiltRevision: { SHA1: string; branch: { name: string; }[]; }; })[]; }[]; }; }, argv: string[]) => {
+    const run = async (name: string, answers: JenkinsAnswers, argv: string[]) => {
       const { server, port } = await stubJenkins(answers);
       try {
         const env = {
@@ -260,7 +270,7 @@ const recordJenOutputs = async () => {
           JENKINS_USER: 'fixture',
           JENKINS_API_TOKEN: 'fixture-api-token',
         };
-        const ran = await new Promise((resolve) => {
+        const ran = await new Promise<{ status: number | null; stdout: string }>((resolve) => {
           const child = spawn(JEN, ['-I', 'jenkins.example.org', ...argv], { env, stdio: ['ignore', 'pipe', 'pipe'] });
           let stdout = '';
           child.stdout.on('data', (c) => (stdout += c));
@@ -295,8 +305,55 @@ const MULTIBRANCH_CLASS = 'org.jenkinsci.plugins.workflow.multibranch.WorkflowMu
 const SHA = (n: number) => n.toString(16).padStart(40, '0');
 const T0 = 1_700_000_000_000;
 
+/** `/me/api/json`: the signed-in user. */
+type JenkinsMe = { fullName: string; id: string };
+
+/** An entry of a folder's or multibranch project's `jobs`, and a plain job's own `/api/json`. */
+type JenkinsJobEntry = { _class: string; name: string; color: string };
+
+/** A folder's, multibranch project's or the root's `/api/json`: its child jobs. */
+type JenkinsJobListing = { _class?: string; jobs?: JenkinsJobEntry[] };
+
+/** `lastBuiltRevision` of a build's git action: the commit built and the branches it was built for. */
+type JenkinsRevision = { SHA1: string; branch: { SHA1?: string; name: string }[] };
+
+/** An entry of a build's `actions`. */
+type JenkinsAction = { _class?: string; lastBuiltRevision?: JenkinsRevision };
+
+/** An entry of a job's `builds`. */
+type JenkinsBuild = {
+  _class: string;
+  number: number;
+  result: string | null;
+  building: boolean;
+  timestamp: number;
+  url: string;
+  actions: JenkinsAction[];
+};
+
+/** A branch job's or plain job's `/api/json` with its `builds`. */
+type JenkinsBuildsJob = { _class: string; builds?: JenkinsBuild[] };
+
+/** A route the stub Jenkins serves: a JSON body, a text body with a status, a redirect, or a dropped connection. */
+type JenkinsReadRoute = {
+  body?: JenkinsMe | JenkinsJobListing | JenkinsJobEntry | JenkinsBuildsJob;
+  status?: number;
+  text?: string;
+  headers?: Record<string, string>;
+  destroy?: boolean;
+};
+
+/** One read a `runs` scenario asks `plot-host.sh`. */
+type ReadOp =
+  | { op: 'runs'; branch: string; limit?: number }
+  | { op: 'runsForSha' | 'runForSha'; branch: string; sha: string; limit?: undefined };
+
+type Scenario =
+  | { name: string; kind: 'map'; job: string; routes: Record<string, JenkinsReadRoute>; ops?: undefined }
+  | { name: string; kind: 'runs'; ops: ReadOp[]; routes: Record<string, JenkinsReadRoute>; job?: undefined };
+
 /** One Jenkins build with the revision records the reads look at. */
-const build = (number: number, result: string|null, sha: any, branches = ['origin/main'], extra = {}) => ({
+const build = (number: number, result: string|null, sha: string, branches = ['origin/main'], extra: { building?: boolean } = {}): JenkinsBuild => ({
   _class: 'org.jenkinsci.plugins.workflow.job.WorkflowRun',
   number,
   result,
@@ -331,7 +388,7 @@ const A = SHA(0xa);
 const B = SHA(0xb);
 const C = SHA(0xc);
 
-const SCENARIOS = [
+const SCENARIOS: Scenario[] = [
   { name: 'map-multibranch', kind: 'map', job: 'team/portal', routes: { ...ME, [PORTAL + '/api/json']: { body: LISTING } } },
   { name: 'map-multibranch-empty', kind: 'map', job: 'team/portal', routes: { ...ME, [PORTAL + '/api/json']: { body: { _class: MULTIBRANCH_CLASS, jobs: [] } } } },
   { name: 'map-root', kind: 'map', job: '', routes: { ...ME, '/api/json': { body: { jobs: LISTING.jobs } } } },
@@ -469,7 +526,7 @@ const SCENARIOS = [
 ];
 
 /** Serves `routes` on 127.0.0.1 under `/jenkins`, logging each request and honouring the builds window. */
-const serve = async (routes: { '/me/api/json': { body: { fullName: string; id: string; }; }; }|{ '/api/json': { body: { jobs: { _class: string; name: string; color: string; }[]; }; }; '/me/api/json': { body: { fullName: string; id: string; }; }; }|{ '/job/team/job/deploy/api/json': { body: { _class: string; name: string; color: string; }; }; '/me/api/json': { body: { fullName: string; id: string; }; }; }|{ '/job/team/job/legacy/api/json': { body: { _class: string; name: string; color: string; }; }; '/me/api/json': { body: { fullName: string; id: string; }; }; }|{ '/me/api/json'?: undefined; }|{ [x: string]: { destroy: boolean; }; '/me/api/json': { destroy: boolean; }; }|{ [x: string]: { body: { _class: string; builds: ({ actions: { lastBuiltRevision: { SHA1: any; branch: { name: string; }[]; }; }[]; _class: string; number: any; result: any; building: boolean; timestamp: number; url: string; }|{ actions: {}[]; _class: string; number: any; result: any; building: boolean; timestamp: number; url: string; })[]; }; }; '/me/api/json'?: undefined; }|{ [x: string]: { body: { _class: string; builds: { actions: { lastBuiltRevision: { SHA1: any; branch: { name: string; }[]; }; }[]; _class: string; number: any; result: any; building: boolean; timestamp: number; url: string; }[]; }; }; '/me/api/json'?: undefined; }|{ [x: string]: { body: { _class: string; builds: { _class: string; number: any; result: any; building: boolean; timestamp: number; url: string; actions: ({ _class?: undefined; lastBuiltRevision?: undefined; }|{ _class: string; lastBuiltRevision: { SHA1: any; branch: { SHA1: any; name: string; }[]; }; })[]; }[]; }; }; '/me/api/json'?: undefined; }|{ [x: string]: { status: number; text: string; body?: undefined; }|{ body: { _class: string; builds: { _class: string; number: any; result: any; building: boolean; timestamp: number; url: string; actions: ({ _class?: undefined; lastBuiltRevision?: undefined; }|{ _class: string; lastBuiltRevision: { SHA1: any; branch: { SHA1: any; name: string; }[]; }; })[]; }[]; }; status?: undefined; text?: undefined; }; '/me/api/json'?: undefined; }|{ [x: string]: { status: number; text: string; body?: undefined; }|{ body: { _class: string; }; status?: undefined; text?: undefined; }; '/me/api/json'?: undefined; }|{ [x: string]: { destroy: boolean; }; '/me/api/json'?: undefined; }|{ [x: string]: { status: number; headers: { Location: string; }; }; '/me/api/json'?: undefined; }, origins: { origin: any; other: any; }) => {
+const serve = async (routes: Record<string, JenkinsReadRoute>, origins: { origin: () => string; other: () => string }) => {
   const seen: string[] = [];
   const server = http.createServer((req, res) => {
     req.resume();
@@ -485,18 +542,18 @@ const serve = async (routes: { '/me/api/json': { body: { fullName: string; id: s
       req.socket.destroy();
       return;
     }
-    const fill = (text: unknown) => text.replaceAll('{{ORIGIN}}', origins.origin()).replaceAll('{{OTHER}}', origins.other());
+    const fill = (text: string) => text.replaceAll('{{ORIGIN}}', origins.origin()).replaceAll('{{OTHER}}', origins.other());
     const headers = Object.fromEntries(Object.entries(route.headers ?? {}).map(([k, v]) => [k, fill(v)]));
     let text = route.text ?? JSON.stringify(route.body ?? {});
-    if (route.body !== undefined && Array.isArray(route.body.builds)) {
+    if (route.body !== undefined && 'builds' in route.body && Array.isArray(route.body.builds)) {
       const window = /%7B0,(\d+)%7D/.exec(url) ?? /\{0,(\d+)\}/.exec(url);
       if (window !== null) text = JSON.stringify({ ...route.body, builds: route.body.builds.slice(0, Number(window[1])) });
     }
     res.writeHead(route.status ?? 200, { 'Content-Type': route.text === undefined ? 'application/json' : 'text/html', ...headers });
     res.end(fill(text));
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  return { server, port: server.address().port, seen };
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { server, port: portOf(server), seen };
 };
 
 /** A `jen` on PATH that runs the real one and keeps what it was asked and answered. */
@@ -519,10 +576,17 @@ const recordingShim = (dir: string) => {
   chmodSync(join(dir, 'jen'), 0o755);
 };
 
-const callsIn = (dir: PathLike, port: any) =>
+/** The number a shim call record carries in its name; throws on a name with none. */
+const callNumber = (file: string) => {
+  const digits = /\d+/.exec(file);
+  if (digits === null) throw new Error(`a jen call record without a number: ${file}`);
+  return Number(digits[0]);
+};
+
+const callsIn = (dir: string, port: number) =>
   readdirSync(dir)
     .filter((f) => f.endsWith('.argv'))
-    .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]))
+    .sort((a, b) => callNumber(a) - callNumber(b))
     .map((f) => {
       const base = join(dir, f.replace(/\.argv$/, ''));
       const port_ = (text: string) => text.replaceAll(`127.0.0.1:${port}`, '127.0.0.1:{{PORT}}');
@@ -535,8 +599,10 @@ const callsIn = (dir: PathLike, port: any) =>
     });
 
 /** Runs a command without blocking the event loop, so the stub server in this process can answer it. */
-const runAsync = (cmd: string, args: readonly string[]|any[]|undefined, opts: SpawnOptionsWithoutStdio|undefined) =>
-  new Promise((resolve) => {
+type RunResult = { status: number | null; signal: NodeJS.Signals | null; error?: Error };
+
+const runAsync = (cmd: string, args: readonly string[], opts: SpawnOptionsWithoutStdio) =>
+  new Promise<RunResult>((resolve) => {
     const child = spawn(cmd, args, { ...opts, stdio: ['ignore', 'pipe', 'pipe'] });
     const timer = setTimeout(() => child.kill('SIGKILL'), 60_000);
     child.on('close', (status, signal) => {
@@ -564,7 +630,7 @@ const recordReads = async () => {
       const main = await serve(scenario.routes, origins);
       originPort = main.port;
       try {
-        const runs = scenario.kind === 'map' ? [{ op: 'map' }] : scenario.ops;
+        const runs: ({ op: 'map' } | ReadOp)[] = scenario.kind === 'map' ? [{ op: 'map' }] : scenario.ops;
         const recorded = [];
         for (const one of runs) {
           const dir = mkdtempSync(join(scratch, 'shim-'));
@@ -583,10 +649,11 @@ const recordReads = async () => {
             PLOT_JEN_BOUND_S: '10',
           };
           main.seen.length = 0;
-          let result;
+          let result: RunResult;
           if (scenario.kind === 'map') {
             result = await runAsync('bash', ['-c', `${liftHost('jenkins_build_map')}\njenkins_build_map ${JSON.stringify(scenario.job === '' ? 'jenkins.example.org' : `jenkins.example.org/${scenario.job}`)}`], { env });
           } else {
+            if (one.op === 'map') throw new Error(`${scenario.name}: a runs scenario holds a map op`);
             const args = one.op === 'runs' ? ['runs', one.branch] : [one.op === 'runForSha' ? 'run-for-sha' : 'runs-for-sha', one.branch, one.sha];
             if (one.limit !== undefined) args.push('--limit', String(one.limit));
             result = await runAsync('bash', [join(ROOT, 'skills/plot/scripts/plot-host.sh'), ...args], {

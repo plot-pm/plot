@@ -26,7 +26,9 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { INSTANCE, jenCallsIn, jenShim, jenkinsEnv, jenkinsRoutes, jenkinsScratch, realJen, startJenkins } from './jenkins-listing.ts';
+import type { BitbucketCall, BitbucketExchange } from '../test/fixtures/bitbucket-replay.ts';
+import { INSTANCE, jenCallsIn, jenShim, jenkinsEnv, jenkinsRoutes, jenkinsScratch, realJen, startJenkins, type JenkinsSpec, type JenkinsSpecBuild } from './jenkins-listing.ts';
+import type { JenkinsRecording } from './jenkins-listing-replay.ts';
 
 const ROOT = new URL('../../..', import.meta.url).pathname.replace(/\/$/, '');
 const HOST = join(ROOT, 'skills/plot/scripts/plot-host.sh');
@@ -43,7 +45,21 @@ const sha = (n: number) => {
 const stamp = (n: number) => new Date(Date.UTC(2026, 9, 1) + n * 3_600_000).toISOString().replace('Z', '123+00:00').replace('.000', '.');
 
 /** One pull request as Bitbucket's `pullrequests` endpoint answers it. */
-const pr = (id: number, state: string) => {
+type BitbucketPullRequest = {
+  type: string;
+  id: number;
+  title: string;
+  state: string;
+  draft?: boolean;
+  updated_on: string;
+  links: { html?: { href: string } };
+  author: { nickname: string; display_name: string } | null;
+  source: { branch: { name: string }; commit: { hash: string } | null };
+  destination: { branch: { name: string } | null };
+};
+
+/** One pull request row of the dataset, in the shape {@link BitbucketPullRequest} names. */
+const pr = (id: number, state: string): BitbucketPullRequest => {
   const row = {
     type: 'pullrequest',
     id,
@@ -72,7 +88,7 @@ DATASET.push({ ...pr(401, 'DECLINED'), source: { branch: { name: 'feature/change
  * whose newer build succeeded after an older one failed. A rich read names
  * rows 9 to 5 and reads rows 4 to 1 past the cap; the rich sweep names 3 and 7.
  */
-const build = (n: number, key: string, state: string, created: number) => ({ type: 'build', key, state, name: `build ${key}`, created_on: stamp(created), updated_on: stamp(created + 1) });
+const build = (_n: number, key: string, state: string, created: number) => ({ type: 'build', key, state, name: `build ${key}`, created_on: stamp(created), updated_on: stamp(created + 1) });
 const STATUSES = {
   [sha(9)]: [build(9, 'ci/test', 'SUCCESSFUL', 20)],
   [sha(8)]: [build(8, 'ci/test', 'FAILED', 21), build(8, 'ci/lint', 'SUCCESSFUL', 22)],
@@ -86,8 +102,16 @@ const STATUSES = {
   [sha(3)]: [build(3, 'ci/test', 'FAILED', 25), build(3, 'ci/test', 'SUCCESSFUL', 27)],
 };
 
+/** One case: a name, the query the port is asked, the `plot-host.sh` arguments, and for a Jenkins case its scenario. */
+type ListingCase = {
+  name: string;
+  query: { state: string; limit?: number; rich?: boolean; richOpen?: boolean; since?: string; branches?: string[] };
+  args: string[];
+  jenkins?: { refused?: boolean };
+};
+
 /** The cases: a name, the query the port is asked, and the `plot-host.sh` arguments. */
-const CASES = [
+const CASES: ListingCase[] = [
   { name: 'open-plain-no-limit', query: { state: 'open' }, args: ['--state', 'open'] },
   { name: 'open-plain-limit', query: { state: 'open', limit: 100 }, args: ['--state', 'open', '--limit', '100'] },
   { name: 'open-plain-limit-below-rows', query: { state: 'open', limit: 4 }, args: ['--state', 'open', '--limit', '4'] },
@@ -112,7 +136,7 @@ CASES.splice(CASES.findIndex((one) => one.name === 'declined-plain'), 1);
  * `fixtures/bitbucket-pr-listing-jenkins/`. `jenkins.refused` leaves every
  * branch without builds, so a read by commit fails.
  */
-const JENKINS_CASES = [
+const JENKINS_CASES: ListingCase[] = [
   { name: 'jenkins-open-rich-open', query: { state: 'open', richOpen: true, limit: 50 }, args: ['--rich-open', '--state', 'open', '--limit', '50'], jenkins: {} },
   { name: 'jenkins-all-rich-open', query: { state: 'all', richOpen: true, limit: 200 }, args: ['--rich-open', '--state', 'all', '--limit', '200'], jenkins: {} },
   { name: 'jenkins-open-rich-open-refused', query: { state: 'open', richOpen: true, limit: 50 }, args: ['--rich-open', '--state', 'open', '--limit', '50'], jenkins: { refused: true } },
@@ -124,10 +148,10 @@ const JENKINS_CASES = [
  * row 4 fails the builds read, so rows 4 and 3 read broken, and rows 2 and 1 fall past the cap of
  * five lookups. Two merged rows carry colours too, which stay plain.
  */
-const jenkinsSpec = ({ refused = false }) => {
+const jenkinsSpec = ({ refused = false }: { refused?: boolean } = {}): JenkinsSpec => {
   const palette = { 9: 'blue', 8: 'red', 7: 'yellow', 6: 'blue', 5: 'notbuilt', 4: 'red', 3: 'blue', 2: 'red', 1: 'blue', 100: 'blue', 101: 'red' };
   const colours = Object.fromEntries(Object.entries(palette).map(([n, colour]) => [`feature/change-${n}`, colour]));
-  const builds = {};
+  const builds: Record<string, JenkinsSpecBuild[]> = {};
   if (!refused) {
     builds['feature/change-9'] = [{ number: 1, result: 'SUCCESS', sha: sha(9) }];
     builds['feature/change-8'] = [{ number: 2, result: 'FAILURE', sha: sha(8) }];
@@ -191,11 +215,20 @@ appendFileSync(log, JSON.stringify({ argv, path, stdout }) + '\n');
 process.stdout.write(stdout);
 `;
 
+/** One stub `bb` log line: the argv it ran, the request path, and the page it printed. */
+type StubLogLine = { argv: string[]; path: string; stdout: string };
+
+/** What one `plot-host.sh pr-list` run printed, and for a Jenkins case what the stub Jenkins and `jen` recorded. */
+type HostRun = { status: number | null; stdout: string; stderr: string; recording?: JenkinsRecording };
+
+/** One fixture this recorder writes; a Jenkins case also carries the Jenkins recording. */
+type RecordedFixture = { query: ListingCase['query']; args: string[]; calls: BitbucketCall[]; exchanges: BitbucketExchange[]; jenkins?: JenkinsRecording };
+
 /** Runs `plot-host.sh pr-list` for one case; a Jenkins case runs against a stub Jenkins and the real `jen`. */
-const runHost = async (one: { name: string; query: { state: string; limit?: undefined; rich?: undefined; richOpen?: undefined; since?: undefined; branches?: undefined; }; args: string[]; }|{ name: string; query: { state: string; limit: number; rich?: undefined; richOpen?: undefined; since?: undefined; branches?: undefined; }; args: string[]; }|{ name: string; query: { state: string; rich: boolean; limit: number; richOpen?: undefined; since?: undefined; branches?: undefined; }; args: string[]; }|{ name: string; query: { state: string; richOpen: boolean; limit: number; rich?: undefined; since?: undefined; branches?: undefined; }; args: string[]; }|{ name: string; query: { state: string; since: string; limit?: undefined; rich?: undefined; richOpen?: undefined; branches?: undefined; }; args: string[]; }|{ name: string; query: { state: string; rich: boolean; since: string; limit?: undefined; richOpen?: undefined; branches?: undefined; }; args: string[]; }|{ name: string; query: { state: string; branches: string[]; limit?: undefined; rich?: undefined; richOpen?: undefined; since?: undefined; }; args: string[]; }|{ name: string; query: { state: string; rich: boolean; branches: string[]; limit?: undefined; richOpen?: undefined; since?: undefined; }; args: string[]; }|{ name: string; query: { state: string; since: string; branches: string[]; limit?: undefined; rich?: undefined; richOpen?: undefined; }; args: string[]; }|{ name: string; query: { state: string; richOpen: boolean; limit: number; }; args: string[]; jenkins: { refused?: undefined; }; }|{ name: string; query: { state: string; richOpen: boolean; limit: number; }; args: string[]; jenkins: { refused: boolean; }; }, repo: string, bin: string) => {
-  let ci = { PLOT_CI: 'github-actions' };
+const runHost = async (one: ListingCase, repo: string, bin: string): Promise<HostRun> => {
+  let ci: Record<string, string> = { PLOT_CI: 'github-actions' };
   let path = `${bin}:${process.env.PATH}`;
-  let jenkins = null;
+  let jenkins: { scratch: ReturnType<typeof jenkinsScratch>; server: Awaited<ReturnType<typeof startJenkins>> } | null = null;
   if (one.jenkins !== undefined) {
     const scratch = jenkinsScratch(tmpdir());
     const server = await startJenkins(jenkinsRoutes(jenkinsSpec(one.jenkins)));
@@ -204,7 +237,7 @@ const runHost = async (one: { name: string; query: { state: string; limit?: unde
     ci = jenkinsEnv(server.port, scratch.store);
     path = `${scratch.bin}:${path}`;
   }
-  const ran = await new Promise((resolve) => {
+  const ran = await new Promise<HostRun>((resolve) => {
     const child = spawn('bash', [HOST, 'pr-list', ...one.args], {
       cwd: repo,
       env: { ...process.env, PATH: path, PLOT_HOST: 'bitbucket', PLOT_BUDGET_OFF: '1', ...ci },
@@ -247,9 +280,9 @@ try {
     chmodSync(join(bin, 'bb'), 0o755);
     const ran = await runHost(one, repo, bin);
     if (ran.status !== 0) throw new Error(`${one.name}: plot-host.sh exited ${ran.status}\n${ran.stderr}`);
-    const lines = readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    const lines = readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l): StubLogLine => JSON.parse(l));
     const unresolved = (p: string) => p.replace(`/repositories/${SLUG}/`, '/repositories/{ws}/{repo}/');
-    const fixture = {
+    const fixture: RecordedFixture = {
       query: one.query,
       args: one.args,
       calls: lines.map((l) => ({ argv: l.argv, stdout: l.stdout })),

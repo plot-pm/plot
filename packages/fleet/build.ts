@@ -5,6 +5,7 @@
 // the `shipped*` declarations, because the gates derive the generated set from
 // that file alone. `node build.ts` in this package builds `dist/` only.
 import esbuild from 'esbuild';
+import type { BuildOptions } from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +30,7 @@ export const prReaderArtifact = path.join(here, 'dist/plot-pr-reader.mjs');
 export const workerWrapperArtifact = path.join(here, 'dist/plot-worker-wrapper.mjs');
 export const workerStartArtifact = path.join(here, 'dist/plot-worker-start.mjs');
 
-const SHARED_OPTIONS = {
+const SHARED_OPTIONS: BuildOptions = {
   bundle: true,
   platform: 'node',
   format: 'esm',

@@ -29,7 +29,7 @@ import { installationToken, resolveApp } from './plot-github-app.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-const refuse = (code: string|number|null|undefined, message: string|null) => {
+const refuse: (code: number, message: string | null) => never = (code, message) => {
   process.stderr.write(`plot-host: pr-merge — ${message}\n`);
   process.exit(code);
 };

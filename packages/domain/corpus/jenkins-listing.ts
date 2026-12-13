@@ -10,7 +10,7 @@
  * store.
  */
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, type PathLike } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,6 +24,38 @@ export const JEN_VERSION = '0.4.0';
 const MULTIBRANCH = 'org.jenkinsci.plugins.workflow.multibranch.WorkflowMultiBranchProject';
 const JOB = 'org.jenkinsci.plugins.workflow.job.WorkflowJob';
 const T0 = 1_700_000_000_000;
+
+/** What Jenkins' `/me/api/json` answers. */
+type JenkinsMe = { fullName: string; id: string };
+
+/** What a multibranch project's `/api/json` answers: one job per branch, with its colour. */
+type JenkinsMultibranch = { _class: string; jobs: { _class: string; name: string; color: string }[] };
+
+/** One entry of a build's `actions`: empty for an action with no data, and the git plugin's `BuildData` carries the commit it built. */
+type JenkinsAction = { _class?: string; lastBuiltRevision?: { SHA1: string; branch: { SHA1: string; name: string }[] } };
+
+/** One build, as a branch job's `/api/json` lists it under `builds`. */
+type JenkinsBuild = {
+  _class: string;
+  number: number;
+  result: string | null;
+  building: boolean;
+  timestamp: number;
+  url: string;
+  actions: JenkinsAction[];
+};
+
+/** What a branch job's `/api/json` answers. */
+type JenkinsBranchJob = { _class: string; builds: JenkinsBuild[] };
+
+/** One stub route: the body it answers, and a URL fragment that makes it answer HTTP 500 instead. */
+export type JenkinsRoute = { body: JenkinsMe | JenkinsMultibranch | JenkinsBranchJob | Record<string, never>; failIf?: string };
+
+/** One build of a Jenkins scenario: its number, its result (`null` while it runs) and the commit it built. */
+export type JenkinsSpecBuild = { number: number; result: string | null; sha: string };
+
+/** One Jenkins scenario; see {@link jenkinsRoutes}. */
+export type JenkinsSpec = { colours: Record<string, string>; builds?: Record<string, JenkinsSpecBuild[]>; failing?: string[] };
 
 /** The real `jen`, refused unless it reports the version the fixtures name. */
 export const realJen = () => {
@@ -43,9 +75,9 @@ export const realJen = () => {
  *   builds read, so a read by commit cannot ask at all.
  * @returns the routes, keyed by the request path the stub serves.
  */
-export const jenkinsRoutes = (spec: { colours: any; builds: any; failing?: any; }) => {
+export const jenkinsRoutes = (spec: JenkinsSpec) => {
   const encode = (branch: string|number|boolean) => encodeURIComponent(branch);
-  const routes = {
+  const routes: Record<string, JenkinsRoute> = {
     '/me/api/json': { body: { fullName: 'Fixture User', id: 'fixture' } },
     '/job/team/job/portal/api/json': {
       body: {
@@ -58,7 +90,7 @@ export const jenkinsRoutes = (spec: { colours: any; builds: any; failing?: any; 
     routes[`/job/team/job/portal/job/${encode(branch)}/api/json`] = {
       body: {
         _class: 'x',
-        builds: builds.map((one: { number: number; result: null; sha: any; }) => ({
+        builds: builds.map((one) => ({
           _class: 'org.jenkinsci.plugins.workflow.job.WorkflowRun',
           number: one.number,
           result: one.result,
@@ -77,7 +109,7 @@ export const jenkinsRoutes = (spec: { colours: any; builds: any; failing?: any; 
 };
 
 /** A stub Jenkins on 127.0.0.1 under `/jenkins`; it keeps every request path it served. */
-export const startJenkins = async (routes: { [x: string]: any; "/me/api/json"?: { body: { fullName: string; id: string; }; }; "/job/team/job/portal/api/json"?: { body: { _class: string; jobs: { _class: string; name: string; color: unknown; }[]; }; }; }) => {
+export const startJenkins = async (routes: Record<string, JenkinsRoute>) => {
   const seen: string[] = [];
   const server = http.createServer((req, res) => {
     req.resume();
@@ -96,13 +128,15 @@ export const startJenkins = async (routes: { [x: string]: any; "/me/api/json"?: 
     }
     let text = JSON.stringify(route.body ?? {});
     const window = /%7B0,(\d+)%7D/.exec(url) ?? /\{0,(\d+)\}/.exec(url);
-    if (Array.isArray(route.body?.builds) && window !== null) text = JSON.stringify({ ...route.body, builds: route.body.builds.slice(0, Number(window[1])) });
+    if ('builds' in route.body && Array.isArray(route.body.builds) && window !== null) text = JSON.stringify({ ...route.body, builds: route.body.builds.slice(0, Number(window[1])) });
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(text);
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (address === null || typeof address === 'string') throw new Error('the stub Jenkins has no TCP address');
   return {
-    port: server.address().port,
+    port: address.port,
     seen,
     close: () =>
       new Promise((resolve) => {
@@ -138,11 +172,18 @@ export const jenShim = (bin: string, calls: string, jen: string) => {
   chmodSync(join(bin, 'jen'), 0o755);
 };
 
+/** The number in a call record's file name, `call-<n>.argv`. */
+const callNumber = (file: string) => {
+  const digits = /\d+/.exec(file);
+  if (digits === null) throw new Error(`a jen call record without a number: ${file}`);
+  return Number(digits[0]);
+};
+
 /** The `jen` calls recorded in a directory, in order, with the stub's port as `{{PORT}}`. */
-export const jenCallsIn = (dir: PathLike, port: any) =>
+export const jenCallsIn = (dir: string, port: number) =>
   readdirSync(dir)
     .filter((f) => f.endsWith('.argv'))
-    .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]))
+    .sort((a, b) => callNumber(a) - callNumber(b))
     .map((f) => {
       const base = join(dir, f.replace(/\.argv$/, ''));
       const portless = (text: string) => text.replaceAll(`127.0.0.1:${port}`, '127.0.0.1:{{PORT}}');
@@ -160,7 +201,7 @@ export const jenCallsIn = (dir: PathLike, port: any) =>
  * @param port - the stub Jenkins' port.
  * @param store - a scratch directory for `jen`'s config and `HOME`.
  */
-export const jenkinsEnv = (port: any, store: string) => ({
+export const jenkinsEnv = (port: number, store: string) => ({
   PLOT_CI: 'jenkins',
   JENKINS_INSTANCE: INSTANCE,
   HOME: store,
@@ -174,7 +215,7 @@ export const jenkinsEnv = (port: any, store: string) => ({
 });
 
 /** Makes the scratch directories one Jenkins recording needs: the shim's `bin`, the call records and the `jen` store. */
-export const jenkinsScratch = (parent: string|any[]) => {
+export const jenkinsScratch = (parent: string) => {
   const root = mkdtempSync(join(parent.length > 60 ? '/tmp' : tmpdir(), 'jlr-'));
   const dirs = { root, bin: join(root, 'jbin'), calls: join(root, 'jcalls'), store: join(root, 'jstore') };
   for (const dir of [dirs.bin, dirs.calls, dirs.store]) mkdirSync(dir);

@@ -40,6 +40,7 @@ import { loadavg, cpus } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { errorCode, errorMessage } from './error-message.ts';
 
 const run = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -48,6 +49,9 @@ const scriptsDir = join(repoRoot, 'skills/plot/scripts');
 const runs = Number(process.argv[2] ?? 5);
 const AGENT_COUNTS = [1, 4, 8];
 
+/** One timed run: wall and CPU milliseconds, or why there is no reading. */
+type Timed = { ok: true; wallMs: number; cpuMs: number } | { ok: false; why: string };
+
 /**
  * Times one child process with `/usr/bin/time -p`, which prints `real`,
  * `user` and `sys` in seconds on both BSD/macOS and GNU — the one thing
@@ -55,7 +59,7 @@ const AGENT_COUNTS = [1, 4, 8];
  * non-zero exit or an unparseable result reads as an absent reading, never
  * a zero — the carried-over rule this measurement does not relax.
  */
-const timedCpu = async (cmd: string|string[], args: string|string[], cwd: string|string[]) => {
+const timedCpu = async (cmd: string, args: readonly string[], cwd: string): Promise<Timed> => {
   try {
     const { stderr } = await run('/usr/bin/time', ['-p', cmd, ...args], { cwd, timeout: 30_000 });
     const text = stderr ?? '';
@@ -65,18 +69,19 @@ const timedCpu = async (cmd: string|string[], args: string|string[], cwd: string
     if (!Number.isFinite(real) || !Number.isFinite(user) || !Number.isFinite(sys)) return { ok: false, why: 'unparseable' };
     return { ok: true, wallMs: real * 1000, cpuMs: (user + sys) * 1000 };
   } catch (err) {
-    return { ok: false, why: err?.code !== undefined ? `exit ${err.code}` : String(err?.message ?? err) };
+    const code = errorCode(err);
+    return { ok: false, why: code !== undefined ? `exit ${String(code)}` : errorMessage(err) };
   }
 };
 
-const median = (values: any[]) => {
+const median = (values: readonly number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
 };
 
 /** One variant's shell-level cost: `['cmd', args, cwd]`, or `null` for the in-process variant (timed separately). */
-const VARIANTS = {
+const VARIANTS: Record<string, { label: string; exec: () => [cmd: string, args: string[], cwd: string] }> = {
   today: {
     label: 'today — bash + script, spawned from the loop',
     exec: () => ['bash', [join(scriptsDir, 'plot-config.sh'), 'get', 'Worker bound', '28800'], repoRoot],
@@ -107,7 +112,7 @@ const timeInProcessBatch = (concurrency: number) => {
   return { wallMs, cpuMs: (cpu.user + cpu.system) / 1000 };
 };
 
-const fmt = (n: unknown, digits = 1) => (Number.isFinite(n) ? n.toFixed(digits) : 'n/a');
+const fmt = (n: number | null, digits = 1) => (n !== null && Number.isFinite(n) ? n.toFixed(digits) : 'n/a');
 
 console.log(`machine: ${cpus().length} cpu(s), load average ${loadavg().map((l) => l.toFixed(2)).join(' ')}`);
 console.log(`runs per cell: ${runs}\n`);

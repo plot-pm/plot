@@ -7,6 +7,7 @@
 // the plot plugin ships a runnable, dependency-free board with no install step.
 // This copy is what the release pipeline commits and CI diffs for freshness.
 import esbuildApi from 'esbuild';
+import type { BuildOptions } from 'esbuild';
 import nodeFs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,10 +44,10 @@ const repoRoot = path.resolve(here, '../..');
 // `packages/domain/src/rules/local-checks.ts` reads: a changed path selects the
 // tests naming every bundle that holds it. A bundle this file only copies, such
 // as a fleet artifact, has no build here and gets no row.
-const builtInputs = new Map();
-const copiedFrom = new Map();
+const builtInputs = new Map<string, string[]>();
+const copiedFrom = new Map<string, string>();
 const repoRelative = (file: string) => path.relative(repoRoot, file).split(path.sep).join('/');
-const recordedBuild = async (options: { outfile: string; absWorkingDir: string; }) => {
+const recordedBuild = async (options: BuildOptions) => {
   const result = await esbuildApi.build({ ...options, metafile: true });
   if (options.outfile) {
     const cwd = options.absWorkingDir ?? process.cwd();
@@ -61,7 +62,7 @@ const recordedBuild = async (options: { outfile: string; absWorkingDir: string; 
 const esbuild = { ...esbuildApi, build: recordedBuild };
 const fs = {
   ...nodeFs,
-  copyFileSync: (from: nodeFs.PathLike, to: nodeFs.PathLike, mode: number|undefined) => {
+  copyFileSync: (from: string, to: string, mode?: number) => {
     nodeFs.copyFileSync(from, to, mode);
     copiedFrom.set(path.resolve(to), path.resolve(from));
   },
@@ -69,8 +70,10 @@ const fs = {
 const bundleInputsFile = path.join(here, 'dist/bundle-inputs.json');
 const writeBundleInputs = () => {
   const rows = [...copiedFrom]
-    .filter(([, from]) => builtInputs.has(from))
-    .map(([to, from]) => ({ shipped: repoRelative(to), inputs: builtInputs.get(from) }))
+    .flatMap(([to, from]) => {
+      const inputs = builtInputs.get(from);
+      return inputs ? [{ shipped: repoRelative(to), inputs }] : [];
+    })
     .sort((a, b) => (a.shipped < b.shipped ? -1 : a.shipped > b.shipped ? 1 : 0));
   const empty = rows.filter((row) => row.inputs.length === 0).map((row) => row.shipped);
   if (rows.length === 0 || empty.length > 0) {
@@ -224,8 +227,11 @@ const generatedBundles = path.join(here, 'src/contract/bundles.generated.ts');
   const pairs = [
     ...new Map(
       [...source.matchAll(/fs\.copyFileSync\(\s*([A-Za-z]\w*),\s*(shipped[A-Za-z]*)\s*\)/g)]
-        .filter((m) => entryBy.has(m[1]) && shippedBy.has(m[2]))
-        .map((m) => [shippedBy.get(m[2]), { entry: entryBy.get(m[1]), shipped: shippedBy.get(m[2]) }]),
+        .flatMap((m) => {
+          const entry = entryBy.get(m[1]);
+          const shipped = shippedBy.get(m[2]);
+          return entry !== undefined && shipped !== undefined ? [[shipped, { entry, shipped }] as const] : [];
+        }),
     ).values(),
   ].sort((a, b) => (a.shipped < b.shipped ? -1 : a.shipped > b.shipped ? 1 : 0));
   if (pairs.length === 0) {

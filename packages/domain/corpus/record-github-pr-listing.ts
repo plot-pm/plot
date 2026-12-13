@@ -25,7 +25,9 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { INSTANCE, jenCallsIn, jenShim, jenkinsEnv, jenkinsRoutes, jenkinsScratch, realJen, startJenkins } from './jenkins-listing.ts';
+import type { ListingFixture } from '../test/fixtures/github-replay.ts';
+import { INSTANCE, jenCallsIn, jenShim, jenkinsEnv, jenkinsRoutes, jenkinsScratch, realJen, startJenkins, type JenkinsSpec, type JenkinsSpecBuild } from './jenkins-listing.ts';
+import type { JenkinsRecording } from './jenkins-listing-replay.ts';
 
 const ROOT = new URL('../../..', import.meta.url).pathname.replace(/\/$/, '');
 const HOST = join(ROOT, 'skills/plot/scripts/plot-host.sh');
@@ -46,7 +48,7 @@ const sha = (n: number, salt = 'h') => {
 };
 const stamp = (n: number) => new Date(Date.UTC(2026, 9, 1) + n * 3_600_000).toISOString().replace('.000Z', 'Z');
 
-const checkRun = (name: string|any[], status: string, conclusion: string|null, workflow = 'CI') => ({
+const checkRun = (name: string, status: string, conclusion: string | null, workflow: string | null = 'CI') => ({
   __typename: 'CheckRun',
   name,
   checkSuite: { workflowRun: workflow === null ? null : { workflow: { name: workflow } } },
@@ -130,14 +132,25 @@ const pr = (n: number, state: string) => {
   };
 };
 
-const range = (from: number, count: number, state: string) => Array.from({ length: count }, (_, i) => pr(from - i, typeof state === 'function' ? state(from - i) : state));
+/** One pull request as {@link pr} builds it: GitHub's GraphQL answer for the rich fragment. */
+type GithubPullRequest = ReturnType<typeof pr>;
+
+const range = (from: number, count: number, state: string | ((n: number) => string)) => Array.from({ length: count }, (_, i) => pr(from - i, typeof state === 'function' ? state(from - i) : state));
 const mixed = (n: number) => (n % 5 === 0 ? 'OPEN' : n % 3 === 0 ? 'CLOSED' : 'MERGED');
+
+/** One case: the query the port is asked, the `pr-list` argv, the stub's pull requests, and for a Jenkins case its scenario. */
+type GithubCase = {
+  query: ListingFixture['query'];
+  args: string[];
+  nodes: GithubPullRequest[];
+  jenkins?: { numbers: number[]; refused?: boolean };
+};
 
 /**
  * The cases. `nodes` is every pull request the stub repository holds, newest
  * first; `args` is the `pr-list` argv after the op.
  */
-const CASES = {
+const CASES: Record<string, GithubCase> = {
   'open-rich-two-pages': {
     query: { state: 'open', limit: 150, rich: true },
     args: ['--rich', '--state', 'open', '--limit', '150'],
@@ -196,7 +209,7 @@ const CASES = {
  * `jenkins.refused` leaves every branch without builds, so a read by commit
  * fails. They are written to `fixtures/github-pr-listing-jenkins/`.
  */
-const JENKINS_CASES = {
+const JENKINS_CASES: Record<string, GithubCase> = {
   'jenkins-open-rich': {
     query: { state: 'open', limit: 50, rich: true },
     args: ['--rich', '--state', 'open', '--limit', '50'],
@@ -222,11 +235,11 @@ const JENKINS_CASES = {
  * through ones that settle a row (`yellow`, `notbuilt`) and ones that do not
  * (`blue`, `red`), and the fourth blue branch has only a build of another commit.
  */
-const jenkinsSpec = ({ numbers, refused = false }) => {
+const jenkinsSpec = ({ numbers, refused = false }: { numbers: number[]; refused?: boolean }): JenkinsSpec => {
   const palette = ['blue', 'red', 'yellow', 'blue', 'notbuilt', 'red', 'blue', 'blue', 'red', 'blue'];
-  const colours = {};
-  const builds = {};
-  numbers.filter((n: number) => n % 17 !== 0).slice(0, palette.length).forEach((n: any, i: number) => {
+  const colours: Record<string, string> = {};
+  const builds: Record<string, JenkinsSpecBuild[]> = {};
+  numbers.filter((n) => n % 17 !== 0).slice(0, palette.length).forEach((n, i) => {
     const branch = `feature/change-${n}`;
     colours[branch] = palette[i];
     if (refused || (palette[i] !== 'blue' && palette[i] !== 'red')) return;
@@ -237,23 +250,31 @@ const jenkinsSpec = ({ numbers, refused = false }) => {
 };
 
 /** Keeps the fields the request's fragment names. */
-const project = (node: { [x: string]: any; }, query: string) => {
+const project = (node: Record<string, unknown>, query: string) => {
   const fields = /statusCheckRollup/.test(query) ? RICH : PLAIN;
   return Object.fromEntries(fields.map((f) => [f, node[f]]));
 };
 
-const STATES_OF_SEARCH = { 'state:open': ['OPEN'], 'is:merged': ['MERGED'], 'state:closed': ['CLOSED', 'MERGED'] };
+const STATES_OF_SEARCH: Record<string, string[]> = { 'state:open': ['OPEN'], 'is:merged': ['MERGED'], 'state:closed': ['CLOSED', 'MERGED'] };
+
+/** The variables `gh` sends with a pull request page query; the introspection query sends none. */
+type GraphqlVariables = { endCursor?: string | null; limit?: number; q?: string; state?: string[] };
+
+/** One GraphQL request body `gh` sends to the stub. */
+type GraphqlRequest = { query: string; variables?: GraphqlVariables };
 
 /** Answers one GraphQL request the way GitHub pages a repository's pull requests. */
-const answer = (nodes: any[], body: { query: any; variables?: {}|undefined; }) => {
+const answer = (nodes: GithubPullRequest[], body: GraphqlRequest) => {
   const { query, variables = {} } = body;
   if (/SearchType_enumValues/.test(query)) {
     return { data: { SearchType: { enumValues: ['DISCUSSION', 'ISSUE', 'ISSUE_ADVANCED', 'REPOSITORY', 'USER'].map((name) => ({ name })) } } };
   }
   const offset = variables.endCursor ? Number(String(variables.endCursor).replace('cursor:', '')) : 0;
-  const page = (matching: any[]) => {
-    const slice = matching.slice(offset, offset + variables.limit).map((node: any) => project(node, query));
-    const more = offset + variables.limit < matching.length;
+  // An absent `limit` reads as NaN, which pages nothing, as `offset + undefined` did.
+  const limit = variables.limit ?? Number.NaN;
+  const page = (matching: GithubPullRequest[]) => {
+    const slice = matching.slice(offset, offset + limit).map((node) => project(node, query));
+    const more = offset + limit < matching.length;
     return {
       nodes: slice,
       pageInfo: { hasNextPage: more, endCursor: slice.length === 0 ? null : `cursor:${offset + slice.length}` },
@@ -264,33 +285,36 @@ const answer = (nodes: any[], body: { query: any; variables?: {}|undefined; }) =
     const since = /updated:>(\S+)/.exec(q)?.[1];
     const qualifier = Object.keys(STATES_OF_SEARCH).find((word) => q.includes(word));
     const states = qualifier === undefined ? null : STATES_OF_SEARCH[qualifier];
-    const matching = nodes.filter((n: { state: any; updatedAt: number; }) => (states === null || states.includes(n.state)) && (since === undefined || n.updatedAt > since));
+    const matching = nodes.filter((n) => (states === null || states.includes(n.state)) && (since === undefined || n.updatedAt > since));
     return { data: { search: { issueCount: matching.length, ...page(matching) } } };
   }
   const states = variables.state ?? ['OPEN'];
-  const matching = nodes.filter((n: { state: any; }) => states.includes(n.state));
+  const matching = nodes.filter((n) => states.includes(n.state));
   return { data: { repository: { pullRequests: { totalCount: matching.length, ...page(matching) } } } };
 };
 
+/** One fixture this recorder writes; a Jenkins case also carries the Jenkins recording. */
+type RecordedFixture = Omit<ListingFixture, 'name'> & { jenkins?: JenkinsRecording };
+
 /** Records one case. */
-const record = async (name: string, one: { nodes: any; jenkins: { numbers: any; refused: any; }|undefined; args: any; query: any; }, ghVersion: string) => {
+const record = async (name: string, one: GithubCase, ghVersion: string) => {
   const dir = mkdtempSync(join(tmpdir().length > 60 ? '/tmp' : tmpdir(), 'ghr-'));
-  let jenkins = null;
+  let jenkins: { scratch: ReturnType<typeof jenkinsScratch>; server: Awaited<ReturnType<typeof startJenkins>> } | null = null;
   try {
     const sock = join(dir, 's');
-    const exchanges: { request: any; response: { data: { SearchType: { enumValues: { name: string; }[]; }; search?: undefined; repository?: undefined; }; }|{ data: { search: { nodes: any; pageInfo: { hasNextPage: boolean; endCursor: string|null; }; issueCount: any; }; SearchType?: undefined; repository?: undefined; }; }|{ data: { repository: { pullRequests: { nodes: any; pageInfo: { hasNextPage: boolean; endCursor: string|null; }; totalCount: any; }; }; SearchType?: undefined; search?: undefined; }; }; }[] = [];
+    const exchanges: { request: GraphqlRequest; response: ReturnType<typeof answer> }[] = [];
     const server = http.createServer((req, res) => {
       let text = '';
       req.on('data', (chunk) => (text += chunk));
       req.on('end', () => {
-        const request = JSON.parse(text);
+        const request: GraphqlRequest = JSON.parse(text);
         const response = answer(one.nodes, request);
         exchanges.push({ request, response });
         res.writeHead(200, { 'Content-Type': 'application/json', 'X-RateLimit-Resource': 'graphql', 'X-RateLimit-Limit': '5000', 'X-RateLimit-Remaining': '4999', 'X-RateLimit-Reset': '1788003600' });
         res.end(JSON.stringify(response));
       });
     });
-    await new Promise((resolve) => server.listen(sock, resolve));
+    await new Promise<void>((resolve) => server.listen(sock, resolve));
     const config = join(dir, 'config');
     const bin = join(dir, 'bin');
     const calls = join(dir, 'calls');
@@ -311,7 +335,7 @@ const record = async (name: string, one: { nodes: any; jenkins: { numbers: any; 
     chmodSync(join(bin, 'gh'), 0o755);
     execFileSync('git', ['init', '-q'], { cwd: repo });
     execFileSync('git', ['remote', 'add', 'origin', `git@github.com:${OWNER}/${REPO}.git`], { cwd: repo });
-    let ciEnv = { PLOT_CI: 'github-actions' };
+    let ciEnv: Record<string, string> = { PLOT_CI: 'github-actions' };
     let jenkinsPath = '';
     if (one.jenkins !== undefined) {
       const { jen } = realJen();
@@ -322,7 +346,7 @@ const record = async (name: string, one: { nodes: any; jenkins: { numbers: any; 
       ciEnv = jenkinsEnv(server.port, scratch.store);
       jenkinsPath = `${scratch.bin}:`;
     }
-    const run = await new Promise((resolve) => {
+    const run = await new Promise<{ code: number | null; stderr: string }>((resolve) => {
       const child = spawn('bash', [HOST, 'pr-list', ...one.args], {
         cwd: repo,
         env: { ...process.env, PATH: `${jenkinsPath}${bin}:${process.env.PATH}`, PLOT_HOST: 'github', PLOT_BUDGET_OFF: '1', GH_TOKEN: 'fixture', ...ciEnv },
@@ -339,8 +363,8 @@ const record = async (name: string, one: { nodes: any; jenkins: { numbers: any; 
       argv: readFileSync(join(calls, f), 'utf8').replace(/\n$/, '').split('\n'),
       stdout: readFileSync(join(calls, `${f}.out`), 'utf8'),
     }));
-    const fixture = { gh: ghVersion, query: one.query, args: one.args, calls: recorded, exchanges };
-    if (jenkins !== null) {
+    const fixture: RecordedFixture = { gh: ghVersion, query: one.query, args: one.args, calls: recorded, exchanges };
+    if (jenkins !== null && one.jenkins !== undefined) {
       const spec = jenkinsSpec(one.jenkins);
       fixture.jenkins = {
         instance: INSTANCE,

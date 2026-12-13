@@ -47,8 +47,8 @@ const ms = (text: string) => {
 };
 
 /** One call: wall ms and children's CPU ms for starting each script once. */
-const once = (gates: string|any[]) => {
-  const body = `${gates.map((g: any) => `bash "${g}" "$@" <<<"$PAYLOAD" >/dev/null 2>&1`).join('\n')}\ntimes`;
+const once = (gates: readonly string[]) => {
+  const body = `${gates.map((g) => `bash "${g}" "$@" <<<"$PAYLOAD" >/dev/null 2>&1`).join('\n')}\ntimes`;
   const start = process.hrtime.bigint();
   const r = spawnSync('bash', ['-c', body], { env: { ...process.env, PAYLOAD: payload }, encoding: 'utf8' });
   const wall = Number(process.hrtime.bigint() - start) / 1e6;
@@ -56,12 +56,12 @@ const once = (gates: string|any[]) => {
   return { wall, cpu: ms(user) + ms(sys) };
 };
 
-const median = (xs: string|any[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+const median = (xs: readonly number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
 console.log(`command: ${command}`);
 console.log(`runs: ${runs}   load avg: ${loadavg()[0].toFixed(1)} on ${cpus().length} cores`);
 console.log('variant   wall ms   cpu ms');
-for (const [name, gates] of [['shell', SHELL_GATES], ['launcher', LAUNCHER]]) {
+for (const [name, gates] of [['shell', SHELL_GATES], ['launcher', LAUNCHER]] as const) {
   const samples = Array.from({ length: runs }, () => once(gates));
   console.log(`${name.padEnd(9)} ${median(samples.map((s) => s.wall)).toFixed(1).padStart(7)}   ${median(samples.map((s) => s.cpu)).toFixed(1).padStart(6)}`);
 }

@@ -5,9 +5,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const pruneStaleVendoredHelpers = (dir: fs.PathLike, keepNames: Iterable<unknown>|null|undefined) => {
+export const pruneStaleVendoredHelpers = (dir: string, keepNames: Iterable<string> | null | undefined) => {
   const keep = new Set(keepNames);
-  const removed = [];
+  const removed: string[] = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (!entry.isFile() && !entry.isSymbolicLink()) continue;
     if (!/^plot-.*\.sh$/.test(entry.name)) continue;
