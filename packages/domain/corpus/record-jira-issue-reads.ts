@@ -36,8 +36,43 @@ const BASE = 'https://jira.fixture.example';
 
 const stamp = (hours: number) => new Date(Date.UTC(2026, 9, 1) + hours * 3_600_000).toISOString().replace('Z', '+0000');
 
+/** The fields of an issue in Jira's `GET /rest/api/2/search/jql` answer that the arm asks. */
+type JiraIssueFields = {
+  summary: string;
+  created: string;
+  updated: string;
+  status: { name: string; statusCategory: { key: string; name: string } };
+  assignee: { emailAddress?: string; accountId: string } | null;
+  issuetype: { name: string } | null;
+  fixVersions: { name: string }[];
+  resolutiondate: string | null;
+  resolution?: { name: string };
+};
+
+/** An entry of `issues` in Jira's `GET /rest/api/2/search/jql` answer. */
+type JiraIssue = { key: string; fields: JiraIssueFields };
+
+/** Jira's `GET /rest/api/2/search/jql` answer: one page of issues and the token of the next. */
+type JiraSearchPage = { issues: JiraIssue[]; nextPageToken?: string };
+
+/** Jira's error answer on a refused request. */
+type JiraError = { errorMessages: string[]; errors: Record<string, string> };
+
+/** One scripted answer the curl stub serves. */
+type JiraPage = { status: number; body: JiraSearchPage | JiraError };
+
+type JiraRead = { kind: 'open' | 'inbox' | 'closed' | 'changed'; limit: number; since?: string };
+
+/** The Jira variables a case runs under; `NO_CREDENTIALS` and `NO_BASE_URL` are recorder switches, not shell variables. */
+type JiraCaseEnv = { PLOT_TICKET_PREFIXES: string; PLOT_JIRA_JQL?: string; NO_CREDENTIALS?: string; NO_BASE_URL?: string };
+
+type JiraCase = { env: JiraCaseEnv; read: JiraRead; pages: JiraPage[]; gatedByTracker?: boolean };
+
+/** One line `plot-host.sh issue-list --paged` prints: an issue row, or the next page's token. */
+type IssueListLine = { nextPageToken?: string };
+
 /** One Jira issue, every field the arm asks in any state; attributes derive from `n`. */
-const issue = (n: number, over = {}) => ({
+const issue = (n: number, over: Partial<JiraIssueFields> = {}): JiraIssue => ({
   key: `AB-${n}`,
   fields: {
     summary: n % 4 === 0 ? `Title with "quotes" and \\ backslash ${n}` : `Title ${n}`,
@@ -52,16 +87,16 @@ const issue = (n: number, over = {}) => ({
   },
 });
 const issues = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => issue(from + i));
-const page = (rows: { key: string; fields: { summary: string; created: string; updated: string; status: { name: string; statusCategory: { key: string; name: string; }; }; assignee: { emailAddress: string; accountId: string; }|{ accountId: string; emailAddress?: undefined; }|null; issuetype: { name: string; }|null; fixVersions: { name: string; }[]; resolutiondate: string|null; }; }[], nextPageToken: string|undefined) => ({ status: 200, body: { issues: rows, ...(nextPageToken === undefined ? {} : { nextPageToken }) } });
-const refused = (status: number, message: string) => ({ status, body: { errorMessages: [message], errors: {} } });
+const page = (rows: JiraIssue[], nextPageToken?: string): JiraPage => ({ status: 200, body: { issues: rows, ...(nextPageToken === undefined ? {} : { nextPageToken }) } });
+const refused = (status: number, message: string): JiraPage => ({ status, body: { errorMessages: [message], errors: {} } });
 
 const SCOPED = { PLOT_TICKET_PREFIXES: 'AB, CD' };
 const UNSCOPED = { PLOT_TICKET_PREFIXES: '' };
-const OPEN = { kind: 'open', limit: 30 };
-const CLOSED = { kind: 'closed', since: '2026-10-01T08:30:45Z', limit: 30 };
-const CHANGED = { kind: 'changed', since: '2026-10-01T08:30:00Z', limit: 30 };
+const OPEN: JiraRead = { kind: 'open', limit: 30 };
+const CLOSED: JiraRead = { kind: 'closed', since: '2026-10-01T08:30:45Z', limit: 30 };
+const CHANGED: JiraRead = { kind: 'changed', since: '2026-10-01T08:30:00Z', limit: 30 };
 
-const CASES = {
+const CASES: Record<string, JiraCase> = {
   'open-scoped-one-page': { env: SCOPED, read: OPEN, pages: [page(issues(1, 6))] },
   'open-unscoped-person-clause': { env: UNSCOPED, read: OPEN, pages: [page(issues(1, 3))] },
   'open-jql-override': { env: { ...SCOPED, PLOT_JIRA_JQL: 'project = ZZ AND labels = x ORDER BY rank' }, read: OPEN, pages: [page(issues(1, 2))] },
@@ -103,26 +138,34 @@ const CASES = {
   'no-base-url': { env: { ...SCOPED, NO_BASE_URL: '1' }, read: OPEN, pages: [] },
 };
 
+/** The `--since` a closed or changed read passes; throws where its case names none. */
+const sinceArg = (since: string | undefined) => {
+  if (since === undefined) throw new Error('a closed or changed read names no since');
+  return since;
+};
+
 const HEAD = {
   open: ['issue-list', '--paged'],
   inbox: ['issue-list', '--state', 'inbox', '--paged'],
-  closed: (since: any) => ['issue-list', '--state', 'closed', '--since', since],
-  changed: (since: any) => ['issue-list', '--state', 'changed', '--since', since],
+  closed: (since: string | undefined) => ['issue-list', '--state', 'closed', '--since', sinceArg(since)],
+  changed: (since: string | undefined) => ['issue-list', '--state', 'changed', '--since', sinceArg(since)],
 };
 
 /** The request one curl argv describes: the path and the `--data-urlencode` pairs. */
-const requestOf = (argv: any[]) => {
-  const query = {};
-  argv.forEach((word: string, i: number) => {
+const requestOf = (argv: string[]) => {
+  const query: Record<string, string> = {};
+  argv.forEach((word, i) => {
     if (word !== '--data-urlencode') return;
     const pair = argv[i + 1];
     query[pair.slice(0, pair.indexOf('='))] = pair.slice(pair.indexOf('=') + 1);
   });
-  return { path: new URL(argv.find((word: string) => word.startsWith('http'))).pathname, query };
+  const url = argv.find((word) => word.startsWith('http'));
+  if (url === undefined) throw new Error(`a curl call without a URL: ${argv.join(' ')}`);
+  return { path: new URL(url).pathname, query };
 };
 
-const run = (args: any[], env: any, cwd: string) =>
-  new Promise((resolve) => {
+const run = (args: string[], env: NodeJS.ProcessEnv, cwd: string) =>
+  new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve) => {
     const child = spawn('bash', [HOST, ...args], { cwd, env });
     let stdout = '';
     let stderr = '';
@@ -131,19 +174,19 @@ const run = (args: any[], env: any, cwd: string) =>
     child.on('close', (code) => resolve({ code, stdout, stderr }));
   });
 
-const record = async (name: string, one: { env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_JIRA_JQL: string; PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: any; body: { errorMessages: any[]; errors: {}; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: ({ status: number; body: { nextPageToken?: any; issues: any; }; }|{ status: any; body: { errorMessages: any[]; errors: {}; }; })[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: any; body: { errorMessages: any[]; errors: {}; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_JIRA_JQL: string; PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: never[]; gatedByTracker: boolean; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_JIRA_JQL: string; PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: never[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: never[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; since: string; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_JIRA_JQL: string; PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: never[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: { status: number; body: { nextPageToken?: any; issues: any; }; }[]; }|{ env: { PLOT_TICKET_PREFIXES: string; }; read: { kind: string; since: string; limit: number; }; pages: { status: any; body: { errorMessages: any[]; errors: {}; }; }[]; }|{ env: { NO_CREDENTIALS: string; PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: never[]; }|{ env: { NO_BASE_URL: string; PLOT_TICKET_PREFIXES: string; }; read: { kind: string; limit: number; }; pages: never[]; }) => {
+const record = async (name: string, one: JiraCase) => {
   const dir = mkdtempSync(join(tmpdir(), 'plot-jira-record-'));
   try {
     const bin = join(dir, 'bin');
     mkdirSync(bin);
     writeFileSync(join(bin, 'curl'), readFileSync(STUB));
     execFileSync('chmod', ['+x', join(bin, 'curl')]);
-    one.pages.forEach((p: { body: any; status: any; }, i: any) => {
+    one.pages.forEach((p, i) => {
       writeFileSync(join(dir, `call-${i}.body`), JSON.stringify(p.body));
       writeFileSync(join(dir, `call-${i}.status`), String(p.status));
     });
     const { NO_CREDENTIALS, NO_BASE_URL, ...jiraEnv } = one.env;
-    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, JIRA_STUB_DIR: dir, PLOT_TRACKER: 'jira', PLOT_BUDGET_OFF: '1', ...jiraEnv };
+    const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}:${process.env.PATH}`, JIRA_STUB_DIR: dir, PLOT_TRACKER: 'jira', PLOT_BUDGET_OFF: '1', ...jiraEnv };
     delete env.PLOT_REPO_ROOT;
     delete env.PLOT_UNATTENDED;
     if (NO_BASE_URL === undefined) env.PLOT_JIRA_BASE_URL = BASE;
@@ -154,16 +197,16 @@ const record = async (name: string, one: { env: { PLOT_TICKET_PREFIXES: string; 
     const head = typeof HEAD[kind] === 'function' ? HEAD[kind](since) : HEAD[kind];
     const calls = [];
     let rows = 0;
-    let token = null;
-    const seen = new Set();
+    let token: string | null = null;
+    const seen = new Set<string>();
     while (rows < limit) {
       const args = [...head, '--limit', String(limit - rows), ...(token === null ? [] : ['--page-token', token])];
       const said = await run(args, env, ROOT);
       calls.push({ argv: args, stdout: said.stdout, stderr: said.stderr, code: said.code });
       if (said.code !== 0) break;
-      const lines = said.stdout.split('\n').filter((l: string) => l !== '').map((l: string) => JSON.parse(l));
-      const next = lines.find((l: { nextPageToken: undefined; }) => l.nextPageToken !== undefined)?.nextPageToken ?? null;
-      const got = lines.filter((l: { nextPageToken: undefined; }) => l.nextPageToken === undefined).length;
+      const lines: IssueListLine[] = said.stdout.split('\n').filter((l) => l !== '').map((l) => JSON.parse(l));
+      const next = lines.find((l) => l.nextPageToken !== undefined)?.nextPageToken ?? null;
+      const got = lines.filter((l) => l.nextPageToken === undefined).length;
       rows += got;
       token = next;
       if (token === null || got === 0 || seen.has(token)) break;
