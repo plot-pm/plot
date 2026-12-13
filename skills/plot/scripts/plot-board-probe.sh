@@ -103,11 +103,12 @@ git rev-parse --git-dir >/dev/null 2>&1 || {
 
 # --- runtime ------------------------------------------------------------
 # The version found, and the floor the repository states. Both raw: parsing the
-# one and comparing it against the other are the rule's, not this file's.
-node_ver=""
-if command -v node >/dev/null 2>&1; then
-  node_ver=$(node --version 2>/dev/null || true)
-fi
+# one and comparing it against the other are the rule's, not this file's. The
+# version is read where the launchers read it, `plot-node-floor.sh`; its 22.18
+# verdict is the shipped scripts' floor and is not this probe's answer.
+. "$here/plot-node-floor.sh"
+plot_node_floor plot-board-probe 2>/dev/null
+node_ver=$plot_node_ver
 
 # `.nvmrc` is the one place a repository pins its major. `plot-fleetctl.sh`
 # reads the same file for the same reason — the two `engines` blocks say

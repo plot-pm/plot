@@ -13,31 +13,26 @@
 #
 # THE CHECK IS SHELL BECAUSE IT GUARDS NODE ITSELF. A bundle that judged the
 # version would run on the Node it judges, and below the floor that run is the
-# failure the check exists to name. The version grammar is `nodeMajor`'s
-# (`packages/domain/src/rules/stack.ts`): `v` optional, dot-separated digits,
-# anchored at both ends; this reads the minor beside the major, which a floor of
-# 22.18 needs and `nodeMajor` does not answer.
+# failure the check exists to name. The reading is `plot-board-probe.sh`'s
+# `node --version` read, moved here so the probe and the launchers share it; the
+# comparison is `sort -V`, because a floor of 22.18 is a minor and the existing
+# readers (`nodeMajor`, `node_floor`, `pinned_major`) each answer a major only.
 #
-# ABSENT IS NOT OLD. A `node --version` that fails or names no version refuses
-# with that reason and never as "too old". `PLOT_NODE_VERSION` replaces the
-# reading, so a test proves the refusal without installing an old Node.
+# ABSENT IS NOT OLD. A `node --version` that fails or prints no `vX.Y.Z`
+# refuses as unreadable and never as "too old". `PLOT_NODE_VERSION` replaces
+# the reading, so a test proves the refusal without installing an old Node.
 #
-# Each function exits 0 or 1 and prints its refusal on stderr. `plot_ts` reads
-# the version once per process and reuses the verdict.
+# Each function returns 0 or 1 and prints its refusal on stderr. `plot_ts`
+# checks once per process and reuses the verdict.
 
 plot_node_floor() { # <caller>
-  local v="${PLOT_NODE_VERSION-}" read="answered" rest major minor=0
-  [ -n "$v" ] || v=$(node --version 2>/dev/null) || read="could not be run, and answered"
-  plot_node_ver=$v rest=${v#v}
-  major=${rest%%.*}
-  [ "$major" = "$rest" ] || { minor=${rest#*.}; minor=${minor%%.*}; }
-  case "$major.$minor" in
-    .* | *. | *[!0-9.]*)
-      echo "$1: 'node --version' $read '$v', which names no version. Plot's shipped scripts need node 22.18 or newer." >&2
-      return 1 ;;
+  plot_node_ver=${PLOT_NODE_VERSION-}
+  [ -n "$plot_node_ver" ] || plot_node_ver=$(node --version 2>/dev/null) || plot_node_ver=""
+  case "$plot_node_ver" in
+    v[0-9]*.[0-9]*.[0-9]*) printf '%s\n' 22.18.0 "${plot_node_ver#v}" | sort -V -C && return 0
+      echo "$1: node $plot_node_ver is older than 22.18, the lowest node that runs Plot's shipped .ts scripts. Install node 22.18 or newer." >&2 ;;
+    *) echo "$1: cannot read a version from 'node --version' (it gave '$plot_node_ver'). Plot's shipped scripts need node 22.18 or newer." >&2 ;;
   esac
-  [ "$major" -gt 22 ] || { [ "$major" -eq 22 ] && [ "$minor" -ge 18 ]; } && return 0
-  echo "$1: node $v is older than 22.18, the lowest node that runs Plot's shipped .ts scripts. Install node 22.18 or newer." >&2
   return 1
 }
 
