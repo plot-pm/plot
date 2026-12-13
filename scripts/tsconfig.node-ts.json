@@ -87,7 +87,6 @@
     "../packages/fleet/test/worker-loop-restart.test.ts"
   ],
   "exclude": [
-    "../mods/plot-follow/bin/follow.ts",
-    "../test/reconcile/app-key-path.test.ts"
+    "../mods/plot-follow/bin/follow.ts"
   ]
 }

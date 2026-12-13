@@ -2900,7 +2900,7 @@ jobs:
       # generated bundles, so they run after the build above.
       - name: Gate tests
         timeout-minutes: 10
-        run: ./scripts/owned-run.sh node --test --test-reporter=tap --test-timeout=300000 test/reconcile/*gate*.test.mjs 'test/reconcile/*gate*.test.ts'
+        run: ./scripts/owned-run.sh node --test --test-reporter=tap --test-timeout=300000 'test/reconcile/*gate*.test.ts'
 
       # BOUNDED like the helper contract suite in its own two jobs: each half's
       # step carries a `timeout-minutes` because the suite once wedged until
@@ -3191,7 +3191,7 @@ jobs:
       - name: Fleet bundle tests
         if: ${{ needs.select.outputs.fleet != 'false' }}
         timeout-minutes: 10
-        run: ./scripts/owned-run.sh pnpm --filter @plot-pm/fleet exec node --test test/*.test.mjs 'test/*.test.ts'
+        run: ./scripts/owned-run.sh pnpm --filter @plot-pm/fleet exec node --test 'test/*.test.ts'
 
       # A GATE, like the domain's coverage gate above and for the same reason:
       # `loop-writes.ts` and `worker-loop.ts` are reachable from a plain call

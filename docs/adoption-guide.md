@@ -14,7 +14,7 @@ This tier is [Plot without a fleet](automation-spectrum.md#plot-without-a-fleet)
 
 1. **Check the machine.**
 
-   Do: confirm that `git --version` reports git 2.42 or later, that `command -v claude` answers, and that `gh auth status` answers for the repository's host. The board needs Node from step 5 on: use Node 26, the major in Plot's `.nvmrc`, because `/plot-fleet --start` in step 7 refuses any other major. From step 7 on, the machine must run launchd (macOS) or systemd (Linux). `python3` is optional.
+   Do: confirm that `git --version` reports git 2.42 or later, that `command -v claude` answers, and that `gh auth status` answers for the repository's host. Plot's shipped scripts and bundles run on Node 22.18 or newer. The board needs Node from step 5 on: use Node 26, the major in Plot's `.nvmrc`, because dispatch and `/plot-fleet --start` in step 7 refuse any other major. From step 7 on, the machine must run launchd (macOS) or systemd (Linux). `python3` is optional.
 
    ```
    nvm install 26 && nvm use 26

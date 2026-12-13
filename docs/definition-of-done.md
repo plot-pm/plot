@@ -13,6 +13,12 @@ Before a push, run the checks `skills/plot/scripts/board/plot-local-checks.mjs` 
       the CI gates are specified by fixtures, the plan-format contract
       (`plot-plan-meta.sh`) among them; a format change updates a fixture in
       the same commit.
+- [ ] Every hand-written source and test file is TypeScript (`.ts`), which
+      Node runs by type stripping. `scripts/check-js-allowlist.sh` refuses an
+      added `.js`, `.mjs` or `.cjs` file outside the generated bundles under
+      `skills/plot/scripts/board/` and `.changeset/changelog-functions.js`, and
+      `pnpm typecheck` runs `scripts/tsconfig.node-ts.json` over the tests,
+      tools and shipped `.ts` scripts.
 - [ ] A changeset is present when skills changed (`pnpm changeset`), and the
       plugin version is bumped per `CLAUDE.md` › Versioning.
 

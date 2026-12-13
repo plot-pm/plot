@@ -56,7 +56,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  *
  * ```
  * node <plot scripts>/board/plot-local-checks.mjs
- * node --test test/reconcile/reap.test.mjs
+ * node --test test/reconcile/reap.test.ts
  * pnpm --filter @plot-pm/domain exec tsc --noEmit
  * # CI runs these: skills/plot/scripts/plot-dispatch.sh is named by 69 test files
  * # untested here, CI runs it: docs/plans/x.md
