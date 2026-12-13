@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { ExecRecord } from './strace-execs.ts';
 
 // The census report: what a census row records, and what the merge-base
-// comparison reads. No relative runtime import, so `census-gate.mjs` loads this
+// comparison reads. No relative runtime import, so `census-gate.ts` loads this
 // file under Node's own type stripping.
 
 /** Names the JSON Lines file a census row appends its entry to. Unset: rows record nothing. */

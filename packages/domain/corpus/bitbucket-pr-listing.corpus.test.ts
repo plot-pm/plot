@@ -22,7 +22,7 @@ import { compareField, describingAs, type Disagreement } from './compare.ts';
  * Do the in-process Bitbucket PR listing and `plot-host.sh pr-list` answer the
  * same rows and the same completeness words from one recorded Bitbucket answer?
  *
- * `corpus/record-bitbucket-pr-listing.mjs` ran `plot-host.sh pr-list` against a
+ * `corpus/record-bitbucket-pr-listing.ts` ran `plot-host.sh pr-list` against a
  * stub `bb` that pages a generated dataset the way Bitbucket Cloud does, and
  * recorded every `bb` stdout and every request path. This test serves the
  * stdouts to `hostShell(...).prListing` through a stub `bb` on `PATH`, and the

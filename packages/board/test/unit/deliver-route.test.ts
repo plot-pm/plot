@@ -36,7 +36,7 @@ import {
   type DeliverRefusal,
 } from '../../src/server/deliver.ts';
 import { deliverStatus } from '../../src/server/deliver.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 import { lastModel, settled, useFakeClaude } from './fake-claude.ts';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');

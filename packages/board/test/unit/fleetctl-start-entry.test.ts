@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { run, shadowIsOther } from '../../src/server/entry/fleetctl-start.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 /** Runs one verb and collects both streams. */
 const ask = (argv: string[], uid = 501) => {

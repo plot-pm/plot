@@ -2,8 +2,8 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Page } from 'playwright';
-import { expandAgentFolds } from '../helpers.mjs';
-import { startServer } from '../helpers.mjs';
+import { expandAgentFolds } from '../helpers.ts';
+import { startServer } from '../helpers.ts';
 import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
 import {
   BOARD_ARTIFACT_PATHS, type AgentRow, type Fleet, type Stuck,

@@ -54,7 +54,7 @@ mutation. The harness invoked `../../node_modules/.bin/vite`, which does not
 exist — the binaries live in `packages/board/node_modules/.bin` — and the
 `||` guard swallowed it. **A build that never ran reads exactly like a build
 that produced the same bytes.** This is the third instance of that failure in
-this plan's history, after the suppressed `node build.mjs` and the
+this plan's history, after the suppressed `node build.ts` and the
 minifier-deleted `const x = "probe"` mutants.
 
 Every result below comes from a harness that prints `VITE FAILED` /
@@ -166,9 +166,9 @@ trade-offs, two of which the plan already argues against.
 differs from a fresh build, and in every observed case the artifact genuinely did
 differ. The gate is measuring accurately; the build is what varies.
 
-`build.mjs` is not modified. Nothing in it is wrong: no date, no path, no
+`build.ts` is not modified. Nothing in it is wrong: no date, no path, no
 version reaches the bundle, and its esbuild options are fixed. The variance is
-inside the minifier's naming, below the level `build.mjs` controls.
+inside the minifier's naming, below the level `build.ts` controls.
 
 ## Reproducing it
 
@@ -180,7 +180,7 @@ cd packages/board
 
 build() {
   vite build   >/tmp/vite.log 2>&1 || { echo "VITE FAILED";    return 1; }
-  node build.mjs >/tmp/esb.log 2>&1 || { echo "ESBUILD FAILED"; return 1; }
+  node build.ts >/tmp/esb.log 2>&1 || { echo "ESBUILD FAILED"; return 1; }
 }
 A=/tmp/drift-probe-A/skills/plot/scripts/board/board-server.mjs
 

@@ -2,16 +2,16 @@
 // `checkRestart`, `restartDeps`, `selfCheck`, the two call sites in
 // `runWorkerLoop`, and `main`'s composition. The main checkout is a real
 // repository read through `treesGit` and `refsGit`, with the real
-// `build.mjs`, so the desk-dirt filter applies as it does on `main`;
+// `build.ts`, so the desk-dirt filter applies as it does on `main`;
 // `boundedRun` and `reexec` are scripted. The restart of a real process is
-// `test/worker-loop-restart.test.mjs`.
+// `test/worker-loop-restart.test.ts`.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 import {
   agentsFixture,
   buildFixture,
@@ -62,7 +62,7 @@ const tempDir = (prefix: string): string => {
 
 const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd }).toString().trim();
 
-/** A main checkout on `main` with a committed bundle, a helper script and `build.mjs`, and an `origin` whose `HEAD` names `main`. */
+/** A main checkout on `main` with a committed bundle, a helper script and `build.ts`, and an `origin` whose `HEAD` names `main`. */
 const mainCheckout = () => {
   const dir = tempDir('plot-restart-main-');
   git(dir, 'init', '--quiet', '-b', 'main');
@@ -71,7 +71,7 @@ const mainCheckout = () => {
   const bundlePath = path.join(dir, BUNDLE_RELATIVE_PATH);
   fs.mkdirSync(path.dirname(bundlePath), { recursive: true });
   fs.mkdirSync(path.join(dir, 'packages', 'board'), { recursive: true });
-  fs.copyFileSync(path.join(REPO, 'packages', 'board', 'build.mjs'), path.join(dir, 'packages', 'board', 'build.mjs'));
+  fs.copyFileSync(path.join(REPO, 'packages', 'board', 'build.ts'), path.join(dir, 'packages', 'board', 'build.ts'));
   fs.writeFileSync(path.join(dir, 'skills', 'plot', 'scripts', 'plot-helper.sh'), 'echo one\n');
   const commit = (content: string): string => {
     fs.writeFileSync(bundlePath, content);

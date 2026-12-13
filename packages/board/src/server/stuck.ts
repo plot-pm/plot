@@ -139,7 +139,7 @@ function noCiEvidence(): Pick<
  *
  * The bundle case is provable rather than merely conventional, which is what
  * earns it a separate name: `.gitattributes` marks each file `-merge` so git
- * keeps one side whole and writes no markers, `build.mjs` embeds no timestamp
+ * keeps one side whole and writes no markers, `build.ts` embeds no timestamp
  * and no randomness so a rebuild does not depend on which side was kept, and
  * CI's no-diff gate fails the build if a committed artifact and a fresh rebuild
  * disagree. Take either side, rebuild, commit — a resolution nobody has to read

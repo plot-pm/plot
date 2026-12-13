@@ -10,7 +10,7 @@ import { failed } from '@plot-pm/domain';
 
 import { buildBoard } from '../../src/server/board.ts';
 import { type Card } from '../../src/contract/schema.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 /**
  * A DELIVERED CARD CARRIES ITS VERIFICATION — the scan's half.

@@ -25,7 +25,7 @@ import {
   type Finding,
   type FleetPulse,
 } from '../../src/contract/schema.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 const QUIET = 30;
 

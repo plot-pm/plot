@@ -16,21 +16,21 @@ import {
 
 /** The repository's own `Local checks` shape, cut to one check of each kind. */
 const CHECKS = parseLocalChecks(
-  'test/reconcile/*.test.mjs = node --test {tests}; ' +
+  'test/reconcile/*.test.ts = node --test {tests}; ' +
     'packages/domain/** = pnpm --filter @plot-pm/domain exec vitest related --run {changed}; ' +
     'packages/domain/src/** = pnpm --filter @plot-pm/domain exec tsc --noEmit -p .; ' +
     '** = ./scripts/check-script-names.sh',
 );
 
 const HOST_TEST: TestFile = {
-  path: 'test/reconcile/host.test.mjs',
+  path: 'test/reconcile/host.test.ts',
   text: "const host = path.join(scripts, 'plot-host.sh');\n",
 };
 const QUEUE_TEST: TestFile = {
   path: 'packages/domain/test/queue.test.ts',
   text: "import { queue } from '../src/rules/queue.ts';\nconst script = 'plot-merge-queue.sh';\n",
 };
-const UNRELATED: TestFile = { path: 'test/reconcile/reap.test.mjs', text: "'plot-reap.sh'\n" };
+const UNRELATED: TestFile = { path: 'test/reconcile/reap.test.ts', text: "'plot-reap.sh'\n" };
 
 const selection = (over: Partial<SelectionReadings>): SelectionReadings => ({
   changed: [],
@@ -51,7 +51,7 @@ const selection = (over: Partial<SelectionReadings>): SelectionReadings => ({
 
 describe('isTestFile', () => {
   it('marks `*.test.*` and `*.spec.*` JavaScript and TypeScript files', () => {
-    expect(isTestFile('test/reconcile/host.test.mjs')).toBe(true);
+    expect(isTestFile('test/reconcile/host.test.ts')).toBe(true);
     expect(isTestFile('packages/board/src/a.spec.tsx')).toBe(true);
     expect(isTestFile('packages/domain/corpus/refs.corpus.test.ts')).toBe(true);
     expect(isTestFile('packages/domain/src/rules/queue.ts')).toBe(false);
@@ -61,7 +61,7 @@ describe('isTestFile', () => {
 
 describe('globRoot', () => {
   it('names the directory before the first wildcard segment', () => {
-    expect(globRoot('test/reconcile/*.test.mjs')).toBe('test/reconcile');
+    expect(globRoot('test/reconcile/*.test.ts')).toBe('test/reconcile');
     expect(globRoot('packages/domain/**')).toBe('packages/domain');
     expect(globRoot('packages/*/src/**')).toBe('packages');
     expect(globRoot('docs/plans/x.md')).toBe('docs/plans');
@@ -79,27 +79,27 @@ describe('candidateTests', () => {
     expect(
       candidateTests(
         [
-          'test/reconcile/host.test.mjs',
-          'test/reconcile/helpers.mjs',
+          'test/reconcile/host.test.ts',
+          'test/reconcile/helpers.ts',
           'packages/domain/test/queue.test.ts',
           'packages/domain/src/rules/queue.ts',
           'scripts/check-script-names.sh',
-          'test/reconcile/host.test.mjs',
+          'test/reconcile/host.test.ts',
         ],
         CHECKS,
       ),
-    ).toEqual(['packages/domain/test/queue.test.ts', 'test/reconcile/host.test.mjs']);
+    ).toEqual(['packages/domain/test/queue.test.ts', 'test/reconcile/host.test.ts']);
   });
 
   it('keeps nothing when no check has a placeholder', () => {
-    expect(candidateTests(['test/reconcile/host.test.mjs'], parseLocalChecks('** = echo ok'))).toEqual([]);
+    expect(candidateTests(['test/reconcile/host.test.ts'], parseLocalChecks('** = echo ok'))).toEqual([]);
   });
 });
 
 describe('testsNaming', () => {
   it('maps a changed script to the test files that name it', () => {
     const map = testsNaming(['skills/plot/scripts/plot-host.sh'], [HOST_TEST, UNRELATED]);
-    expect(map.get('skills/plot/scripts/plot-host.sh')).toEqual(['test/reconcile/host.test.mjs']);
+    expect(map.get('skills/plot/scripts/plot-host.sh')).toEqual(['test/reconcile/host.test.ts']);
   });
 
   it('maps a TypeScript source through its `.js` import name', () => {
@@ -108,12 +108,12 @@ describe('testsNaming', () => {
   });
 
   it('answers an empty list for a path nothing names, and each test once', () => {
-    const twice: TestFile = { path: 'test/reconcile/b.test.mjs', text: 'plot-host.sh plot-host.sh' };
+    const twice: TestFile = { path: 'test/reconcile/b.test.ts', text: 'plot-host.sh plot-host.sh' };
     const map = testsNaming(['docs/x.md', 'skills/plot/scripts/plot-host.sh'], [twice, HOST_TEST, twice]);
     expect(map.get('docs/x.md')).toEqual([]);
     expect(map.get('skills/plot/scripts/plot-host.sh')).toEqual([
-      'test/reconcile/b.test.mjs',
-      'test/reconcile/host.test.mjs',
+      'test/reconcile/b.test.ts',
+      'test/reconcile/host.test.ts',
     ]);
   });
 });
@@ -131,26 +131,26 @@ describe('corpusGlobs', () => {
 describe('ciSelection', () => {
   it('a changed script selects the test that runs it', () => {
     const answer = ciSelection(selection({ changed: ['skills/plot/scripts/plot-host.sh'] }));
-    expect(answer.tests).toEqual(['test/reconcile/host.test.mjs']);
+    expect(answer.tests).toEqual(['test/reconcile/host.test.ts']);
     expect(answer.checks[0]).toEqual({
       suite: 'test/reconcile',
-      command: 'node --test test/reconcile/host.test.mjs',
-      tests: ['test/reconcile/host.test.mjs'],
+      command: 'node --test test/reconcile/host.test.ts',
+      tests: ['test/reconcile/host.test.ts'],
       always: false,
     });
     expect(answer.untested).toEqual([]);
   });
 
   it('a new test file is selected with no registration', () => {
-    const fresh: TestFile = { path: 'test/reconcile/brand-new.test.mjs', text: 'spawnSync("bash", [x, "plot-novel.sh"])' };
+    const fresh: TestFile = { path: 'test/reconcile/brand-new.test.ts', text: 'spawnSync("bash", [x, "plot-novel.sh"])' };
     const answer = ciSelection(
       selection({ changed: ['skills/plot/scripts/plot-novel.sh'], tests: [HOST_TEST, fresh] }),
     );
-    expect(answer.tests).toEqual(['test/reconcile/brand-new.test.mjs']);
+    expect(answer.tests).toEqual(['test/reconcile/brand-new.test.ts']);
   });
 
   it('selects every naming test, with no limit', () => {
-    const many = Array.from({ length: 50 }, (_, i) => ({ path: `test/reconcile/t${i}.test.mjs`, text: 'plot-host.sh' }));
+    const many = Array.from({ length: 50 }, (_, i) => ({ path: `test/reconcile/t${i}.test.ts`, text: 'plot-host.sh' }));
     const answer = ciSelection(selection({ changed: ['skills/plot/scripts/plot-host.sh'], tests: many }));
     expect(answer.tests).toHaveLength(50);
   });
@@ -165,7 +165,7 @@ describe('ciSelection', () => {
   });
 
   it('plan data selects no check, though a test names its basename', () => {
-    const fixture: TestFile = { path: 'test/reconcile/panel.test.mjs', text: "write('panel.md')\n" };
+    const fixture: TestFile = { path: 'test/reconcile/panel.test.ts', text: "write('panel.md')\n" };
     const answer = ciSelection(
       selection({ changed: ['.plot/panels/x/panel.md'], tests: [fixture, HOST_TEST] }),
     );
@@ -276,12 +276,12 @@ describe('the limit counts only the references a check can run', () => {
     const answer = localChecks({
       changed: ['packages/domain/src/rules/queue.ts'],
       generated: [],
-      references: new Map([['packages/domain/src/rules/queue.ts', [...importers, 'test/reconcile/queue.test.mjs']]]),
+      references: new Map([['packages/domain/src/rules/queue.ts', [...importers, 'test/reconcile/queue.test.ts']]]),
       checks: CHECKS,
       limit: 20,
     });
     expect(answer.overLimit).toEqual([]);
-    expect(answer.tests).toEqual(['test/reconcile/queue.test.mjs']);
+    expect(answer.tests).toEqual(['test/reconcile/queue.test.ts']);
   });
 
   it('a non-test file under both a `{tests}` and a `{changed}` glob runs only through `{tests}`', () => {

@@ -4249,7 +4249,7 @@ export const run = async (
     // path that class is empty, and this guard is defence in depth rather
     // than a fix for an observed death.
     //
-    // THE SUPERVISOR'S DEATHS ON 2026-09-22 WERE NOT THIS. `fleetctl.test.mjs`
+    // THE SUPERVISOR'S DEATHS ON 2026-09-22 WERE NOT THIS. `fleetctl.test.ts`
     // was unloading the production launchd label; `a-test-must-not-stop-the-fleet`
     // measured and fixed it. The `runs = 1` reading cited in the original plan
     // was re-measured as `38 -> 39 -> 40` in forty seconds — `KeepAlive` was

@@ -93,7 +93,7 @@ git rev-parse --git-dir >/dev/null 2>&1 || { echo "plot-fleetctl: not a git repo
 #
 # PRECEDENCE: `PLOT_FLEET_LABEL` when set and non-empty, else the `Fleet
 # label` config key, else the default. The variable stays first because
-# `test/reconcile/fleetctl.test.mjs` uses it to name a label launchd has
+# `test/reconcile/fleetctl.test.ts` uses it to name a label launchd has
 # never seen; a key that outranked it would read the operator's live fleetd
 # again. A failed or absent key read is not a value — it falls through to
 # the default, same as `plot-boardctl.sh`'s `Board port` read.

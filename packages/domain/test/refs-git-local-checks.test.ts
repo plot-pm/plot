@@ -30,8 +30,8 @@ beforeAll(() => {
   write('.gitattributes', 'skills/plot/scripts/board/*.mjs -merge\n');
   write('skills/plot/scripts/plot-reap.sh', 'echo reap\n');
   write('skills/plot/scripts/board/board-server.mjs', '// generated\n');
-  write('test/reconcile/reap.test.mjs', "const s = 'plot-reap.sh';\n");
-  write('test/reconcile/sub/deep.test.mjs', "const s = 'plot-reap.sh';\n");
+  write('test/reconcile/reap.test.ts', "const s = 'plot-reap.sh';\n");
+  write('test/reconcile/sub/deep.test.ts', "const s = 'plot-reap.sh';\n");
   write('docs/note.md', 'plot-reap.sh is named here too\n');
   git(repo, ['add', '-A']);
   git(repo, ['commit', '--quiet', '-m', 'first']);
@@ -58,15 +58,15 @@ describe('refsGit: the local-checks readings', () => {
 
   it('filesNaming searches only under the globs, with `*` inside one segment', async () => {
     const refs = refsGit({ repoRoot: repo, scriptDir: repo });
-    const one = await refs.filesNaming('plot-reap.sh', ['test/reconcile/*.test.mjs']);
-    expect(one.ok && one.value).toEqual(['test/reconcile/reap.test.mjs']);
-    const deep = await refs.filesNaming('plot-reap.sh', ['test/**/*.test.mjs']);
-    expect(deep.ok && [...deep.value].sort()).toEqual(['test/reconcile/reap.test.mjs', 'test/reconcile/sub/deep.test.mjs']);
+    const one = await refs.filesNaming('plot-reap.sh', ['test/reconcile/*.test.ts']);
+    expect(one.ok && one.value).toEqual(['test/reconcile/reap.test.ts']);
+    const deep = await refs.filesNaming('plot-reap.sh', ['test/**/*.test.ts']);
+    expect(deep.ok && [...deep.value].sort()).toEqual(['test/reconcile/reap.test.ts', 'test/reconcile/sub/deep.test.ts']);
   });
 
   it('filesNaming answers an empty list when nothing matches, and for no globs', async () => {
     const refs = refsGit({ repoRoot: repo, scriptDir: repo });
-    const none = await refs.filesNaming('no-such-name.sh', ['test/**/*.test.mjs']);
+    const none = await refs.filesNaming('no-such-name.sh', ['test/**/*.test.ts']);
     expect(none).toEqual({ ok: true, value: [] });
     expect(await refs.filesNaming('plot-reap.sh', [])).toEqual({ ok: true, value: [] });
   });

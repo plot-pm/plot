@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Fleet, AgentRow } from '../../src/contract/schema.ts';
 import type { AgentPanel } from '../../src/server/agent-panel.ts';
-import { expandAgentFolds } from '../helpers.mjs';
+import { expandAgentFolds } from '../helpers.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(here, '../../../..');

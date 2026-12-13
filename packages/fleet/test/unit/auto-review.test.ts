@@ -11,7 +11,7 @@ import { REVIEW_START_GRACE_MS } from '@plot-pm/domain/rules/review-run';
 import { runLogFile, runLogFixture } from '@plot-pm/domain/adapters';
 import { DEFAULT_BRANCH_VERSION, type DefaultBranchReading } from '@plot-pm/domain/entities/default-branch';
 import { REPAIR_RECORD_VERSION, type RepairRecord } from '@plot-pm/domain/entities/repair-record';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import {
   AUTO_REVIEW_KEY,
   autoReview,

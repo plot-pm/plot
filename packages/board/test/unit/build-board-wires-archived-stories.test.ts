@@ -9,7 +9,7 @@ import { answered } from '@plot-pm/domain';
 
 import { buildBoard } from '../../src/server/board.ts';
 import { stopFleetRefresh } from '../../src/server/fleet.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 /**
  * `buildBoard` returns the archived stories under the declared `Story directory`

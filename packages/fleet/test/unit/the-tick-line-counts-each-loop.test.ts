@@ -9,14 +9,14 @@ import { tick, tickLine } from '../../src/server/entry/registryd.ts';
 import type { SupervisorWorld } from '../../src/shared/supervisor.ts';
 import { freshScanState } from '../../src/shared/fleet-scan.ts';
 import { freshIssueState } from '../../src/shared/issue-refresh.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 // #2815: the tick line prints one requests-an-hour figure per loop, and the
 // figures account for every host call the budget record holds. The fake host
 // appends one `budget.tsv` line per call, and this file bumps each loop's tally
 // itself, so it checks the per-hour pricing and the read-and-zero window only.
 // The counting sites are tested where they live: the shell's `spend:` line
-// under `--stream` in `test/reconcile/fleetlisting.test.mjs`, and `scanOnce`
+// under `--stream` in `test/reconcile/fleetlisting.test.ts`, and `scanOnce`
 // folding it in `fleet-scan.test.ts`.
 
 const BEAT_MS = 5_000;

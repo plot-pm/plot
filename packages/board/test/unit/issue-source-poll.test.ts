@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { refreshIssues, freshCacheEntry } from '../../src/server/fleet.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 // #1131: the issue poll asks the source the domain names. A declared tracker no
 // connector lists is not asked at all, and an adapter that cannot be asked

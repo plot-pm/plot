@@ -30,7 +30,7 @@ import { compareField, describingAs, type Disagreement, type Sides } from './com
  * against — a hand-rolled second regex standing in for "the rule" would be the
  * re-typed-copy-compared-with-itself this tier's README names as the failure
  * mode that proves nothing. The PR number's correctness is the shell's own
- * `test/reconcile/scan.test.mjs` test, which has no domain-side counterpart to
+ * `test/reconcile/scan.test.ts` test, which has no domain-side counterpart to
  * pin it against.
  *
  * NEITHER SIDE IS AUTHORITATIVE. The test says they agree. On a disagreement

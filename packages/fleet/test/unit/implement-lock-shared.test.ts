@@ -8,7 +8,7 @@ import { askForBrief, askForBriefLogPath } from '../../src/shared/brief-ask.ts';
 import { boardRunsSettled } from '../../src/shared/board-run.ts';
 import { implementLockPath, implementLogPath, startImplement, takeImplementLock } from '../../src/shared/implement-run.ts';
 import { mainCheckout } from '../../src/shared/main-checkout.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 // One lock per plan, shared by the implement start, the brief run and every
 // checkout of the repository. The desk is made with a real `git worktree add`.

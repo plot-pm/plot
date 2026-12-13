@@ -20,7 +20,7 @@ import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import type { Trees } from '@plot-pm/domain/ports/trees';
 import { handleNeedsDesign } from '../../src/server/needs-design.ts';
 import { perform, type Context } from '../../src/server/entry/needs-design.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
 const BUNDLE = path.join(SCRIPTS, 'board/plot-needs-design.mjs');

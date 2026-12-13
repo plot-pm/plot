@@ -60,7 +60,7 @@ What changed to option (b):
   **declared**: the repo-root `CLAUDE.md` gained a `## Plot Config` section (plot
   had none — it relied on defaults) with `Plan template: .plot/templates/plan.md`,
   so plot dog-foods the config-key path.
-- **Tests:** the script-specific resolver test is gone; `test/reconcile/config.test.mjs`
+- **Tests:** the script-specific resolver test is gone; `test/reconcile/config.test.ts`
   now covers the `Plan template` key (present → configured path; absent → shipped
   default) via `plot-config.sh`.
 

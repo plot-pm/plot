@@ -14,12 +14,12 @@
 # JavaScript. Four separate branches then hand-resolved the same three bundles.
 #
 # THIS DEFECT WAS BORN THE WAY A PROSE REMINDER FAILS. `.gitattributes` named
-# one file, `build.mjs` gained seven more outputs, and not one of those seven
+# one file, `build.ts` gained seven more outputs, and not one of those seven
 # touched `.gitattributes`. Nothing asked. CLAUDE.md's test — can you answer
 # "did I complete this?" without doing the work? — a note asking the next author
 # to remember a list fails it, so this is a gate.
 #
-# SO THE EMITTED SET IS DERIVED FROM `build.mjs`, never listed here. The build
+# SO THE EMITTED SET IS DERIVED FROM `build.ts`, never listed here. The build
 # declares each output as `const shippedX = path.join(here, '…')`, and that
 # declaration is what an author writes when adding one. A list in this script
 # would be a second place to forget, which is the defect wearing a hat.
@@ -37,10 +37,10 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib-declared-bundles
 # The tree to check. Defaults to this script's repo, which is what CI runs. An
 # explicit root exists so the gate can be pointed at a fixture and its own
 # refusal proven — a gate nothing tests is a gate that passes because nobody
-# looked. See test/reconcile/bundle-attribute-gate.test.mjs.
+# looked. See test/reconcile/bundle-attribute-gate.test.ts.
 cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 
-BUILD='packages/board/build.mjs'
+BUILD='packages/board/build.ts'
 ATTRIBUTES='.gitattributes'
 
 for required in "$BUILD" "$ATTRIBUTES"; do

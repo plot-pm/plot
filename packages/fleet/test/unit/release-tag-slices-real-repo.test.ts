@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { planStoreRef } from '@plot-pm/domain/adapters/plan-store/plan-store-ref';
 import { releaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { releaseUnbookedReadingsFor } from '../../src/shared/release-world.ts';
 import { tagEstate, V110_BOOKED } from '../release-tag-estate.ts';
 

@@ -9,7 +9,7 @@ import path from 'node:path';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { hostFixture, planStoreFixture, treesFixture } from '@plot-pm/domain/adapters';
 import type { BuildBoardOptions } from '../../src/server/board.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 const ROOT = '/estate';
 

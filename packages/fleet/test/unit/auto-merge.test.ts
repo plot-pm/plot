@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { runLogFile, runLogFixture } from '@plot-pm/domain/adapters';
 import { OPEN_SWEEP_MS } from '@plot-pm/domain/rules/open-sweep';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { type ConversationHolds, mergeTick, type MergeRefusals, type NotOpenHolds } from '../../src/shared/auto-merge.ts';
 
 const TIP = 'c'.repeat(40);

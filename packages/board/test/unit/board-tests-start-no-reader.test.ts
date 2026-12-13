@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { detachedFor } from '../../src/server/board.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 // `test/unit/setup/no-real-detached.ts` replaces the board's default
 // `Detached` for this project. A test that passes no `detached` therefore

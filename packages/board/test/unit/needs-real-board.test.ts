@@ -44,7 +44,7 @@ await page.route('**/api/fleet', (route) => route.fulfill({ json: fleet() }));
 /** The same file, with a server bolted back on and nothing said about it. */
 const STARTS_A_BOARD_UNDECLARED = `
 import { chromium } from 'playwright';
-import { startServer } from '../helpers.mjs';
+import { startServer } from '../helpers.ts';
 const server = await startServer(FIXTURE);
 await page.route('**/api/board', (route) => route.fulfill({ json: board() }));
 await page.route('**/api/fleet', (route) => route.fulfill({ json: fleet() }));
@@ -60,7 +60,7 @@ await page.route('**/api/fleet', (route) => route.fulfill({ json: fleet() }));
  */
 const DECLARES_WITHOUT_SUPPORT = `
 import { chromium } from 'playwright';
-import { startServer } from '../helpers.mjs';
+import { startServer } from '../helpers.ts';
 // @needs-real-board: the real board is easier than building a fixture
 const server = await startServer(FIXTURE);
 await page.route('**/api/dispatch', (route) => route.fulfill({ json: { ok: true } }));
@@ -70,7 +70,7 @@ await page.route('**/api/board', (route) => route.fulfill({ json: board() }));
 /** `approve.browser.test.ts`'s shape: a POST that reaches the configured script. */
 const WRITE_REACHES_A_SCRIPT = `
 import { chromium } from 'playwright';
-import { startServer } from '../helpers.mjs';
+import { startServer } from '../helpers.ts';
 // @needs-real-board: the POST runs the configured Approve command and the card shows its sentence
 const server = await startServer(tempCopyOf(FIXTURE));
 await page.getByRole('button', { name: 'Approve' }).click();
@@ -86,7 +86,7 @@ expect(new URL(posts[0]).pathname).toBe('/api/approve');
  */
 const BINDS_NON_LOCALHOST = `
 import { chromium } from 'playwright';
-import { startServer } from '../helpers.mjs';
+import { startServer } from '../helpers.ts';
 // @needs-real-board: one test asserts what the board refuses over a non-localhost binding
 const cat = await openCatalogue();
 const tailscale = await startServer(FIXTURE, { HOST: '0.0.0.0' });
@@ -96,7 +96,7 @@ await page.route('**/api/fleet', (route) => route.fulfill({ json: fleet() }));
 /** The same shape with a LOCALHOST binding — a default said out loud earns nothing. */
 const BINDS_LOCALHOST = `
 import { chromium } from 'playwright';
-import { startServer } from '../helpers.mjs';
+import { startServer } from '../helpers.ts';
 // @needs-real-board: it is easier to start the real thing
 const server = await startServer(FIXTURE, { HOST: '127.0.0.1' });
 await page.route('**/api/board', (route) => route.fulfill({ json: board() }));
@@ -105,7 +105,7 @@ await page.route('**/api/board', (route) => route.fulfill({ json: board() }));
 /** `tiny-garden`'s shape: the page the SERVER assembles, opened in a new tab. */
 const ASSERTS_PAGE_ASSEMBLY = `
 import { chromium } from 'playwright';
-import { startServer } from '../helpers.mjs';
+import { startServer } from '../helpers.ts';
 // @needs-real-board: one test asserts the plan-back titlebar renderPlanPage adds only when embed is false
 const server = await startServer(FIXTURE);
 const [popup] = await Promise.all([
@@ -182,7 +182,7 @@ await expect.poll(() => page.url()).toContain('/plan/2099-01-01-ghost-plan.md');
 /** `dead-fetch.browser.test.ts`'s shape: a route accepted and never answered. */
 const ABANDONS_A_TRANSPORT = `
 import { chromium } from 'playwright';
-import { startServer } from '../helpers.mjs';
+import { startServer } from '../helpers.ts';
 // @needs-real-board: reproduces a socket accepted and then abandoned, which route.abort cannot
 const server = await startServer(FIXTURE);
 await page.route(PLAN_DOC, () => {
@@ -338,7 +338,7 @@ describe('the marker declares and the structure verifies', () => {
       const prose = `
 // The Implement button posts to /api/dispatch, which wave 2 gave it.
 import { chromium } from 'playwright';
-import { startServer } from '../helpers.mjs';
+import { startServer } from '../helpers.ts';
 // @needs-real-board: nothing here reaches a script
 const server = await startServer(FIXTURE);
 await page.route('**/api/implement', (route) => route.fulfill({ json: {} }));
@@ -524,7 +524,7 @@ describe('the arms have a population in the real suite', () => {
     it('does not count a server-route test that spawns the artifact', () => {
       // tiny-garden.{data,plan,story}: they speak HTTP to the real server, so
       // "serve your own state" is not a thing they could do.
-      expect(drivesAPage("import { startServer, fetchBoard } from '../helpers.mjs';"))
+      expect(drivesAPage("import { startServer, fetchBoard } from '../helpers.ts';"))
         .toBe(false);
     });
   });

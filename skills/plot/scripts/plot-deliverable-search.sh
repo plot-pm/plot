@@ -137,7 +137,7 @@ scan="$repo_root/skills/plot/scripts/plot-reconcile-scan.sh"
 #
 # THE LIST IS READ FROM `.gitattributes`, never hardcoded here. That file marks
 # each bundle `-merge`, and `scripts/check-bundle-attributes.sh` derives its
-# contents from `build.mjs` and fails when one is missing — so the exclusion
+# contents from `build.ts` and fails when one is missing — so the exclusion
 # tracks the build's real output, and a tenth bundle added tomorrow is excluded
 # without anyone remembering this script exists. A repo with no `.gitattributes`
 # excludes nothing, the honest answer for a repo that declared no generated

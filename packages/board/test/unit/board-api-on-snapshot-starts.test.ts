@@ -49,7 +49,7 @@ vi.mock('node:child_process', async (importOriginal) => {
 import { boardAnswer } from '../../src/server/controllers/board-answer.ts';
 import { realEstate } from '../../src/server/estate.ts';
 import { ensureCache, pauseFleetRefresh, stopFleetRefresh } from '../../src/server/fleet.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { servedSnapshotOf } from './served-snapshot.ts';
 
 // THE ROUTE'S SPAWN INVENTORY, plan `board-api-starts-nothing`, slices Readings

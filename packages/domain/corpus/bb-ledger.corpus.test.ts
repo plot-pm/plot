@@ -26,7 +26,7 @@ import { compareField, describingAs, type Disagreement } from './compare.ts';
 /**
  * Do the ledger rules answer what `bb` 1.15.3 (agent-skills #141) answers?
  *
- * Reads the recordings `record-bb-ledger.mjs` took from the real `bb` and
+ * Reads the recordings `record-bb-ledger.ts` took from the real `bb` and
  * needs no `bb` installed. The recorder runs once per `bb` version.
  */
 

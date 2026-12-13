@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import type { TicketLaneData } from '../../src/server/fleet.ts';
 
 /** The ticket lane data `ticketLaneData` answers, and the `topicSet` call count. */

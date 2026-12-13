@@ -8,7 +8,7 @@ import type { RunLog, RunLogLine } from '@plot-pm/domain/ports/run-log';
 import { AgentRowSchema, type AgentRow } from '../../src/contract/schema.ts';
 import { runLogCache, runLogPathOf, withNobody } from '../../src/server/run-log-read.ts';
 import { fileStatKey } from '../../src/server/stat-cache.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 const HEAD = 'a'.repeat(40);
 const made: string[] = [];

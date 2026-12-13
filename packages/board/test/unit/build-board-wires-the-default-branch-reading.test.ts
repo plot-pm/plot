@@ -11,7 +11,7 @@ import { readerLockFixture } from '@plot-pm/domain/adapters';
 import { buildBoard } from '../../src/server/board.ts';
 import { prsByNumber, stopFleetRefresh, watchFleet } from '../../src/server/fleet.ts';
 import { type Card } from '../../src/contract/schema.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 /**
  * `buildBoard` WIRES THE DEFAULT-BRANCH READING AND A CARD PR'S `checksSha`

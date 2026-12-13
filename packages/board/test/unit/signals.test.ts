@@ -13,7 +13,7 @@ import {
   unchanged,
   worktreesSignal,
 } from '../../src/server/signals.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 const dirs: string[] = [];
 afterEach(() => {

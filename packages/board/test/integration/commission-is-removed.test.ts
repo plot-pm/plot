@@ -8,7 +8,7 @@
 // behaviour — nothing here spawns an agent or writes a prompt file, because
 // there is no handler left to do either.
 import { afterAll, beforeAll, describe, it, expect } from 'vitest';
-import { startServer, fetchBoard, fetchRaw, request, makeRepo, rmTree } from '../helpers.mjs';
+import { startServer, fetchBoard, fetchRaw, request, makeRepo, rmTree } from '../helpers.ts';
 
 const DRAFT = `# A draft plan
 

@@ -11,7 +11,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { BranchMonitor, PlanMonitor, WorktreeManager, FleetMonitors, adoptBatch } from '../../src/server/monitors.ts';
 import { plansSignal, refsSignal, worktreesSignal } from '../../src/server/signals.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 const dirs: string[] = [];
 afterEach(() => {

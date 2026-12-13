@@ -5,7 +5,7 @@ import { readSpend } from '../src/rules/slice-spend-record.ts';
 import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
- * THE RULE-VERSUS-SCRIPT COMPARISON FOR `count-fleet-turns.mjs`: does its
+ * THE RULE-VERSUS-SCRIPT COMPARISON FOR `count-fleet-turns.ts`: does its
  * duplicated `sealedSlices`/`sessionIncrease` answer what `readSpend` answers,
  * over every branch in a slice-spend record built to cover the cases
  * `readSpend`'s own suite covers — a seal-only branch, a run-only branch, a
@@ -13,13 +13,13 @@ import { compareField, describingAs, type Disagreement, type Sides } from './com
  * reset, a zeroed run, and a branch carrying BOTH a seal and run lines (the
  * straddling case the script names rather than silently splitting).
  *
- * `docs/shell-and-domain.md`'s cost rule: `count-fleet-turns.mjs` runs once
+ * `docs/shell-and-domain.md`'s cost rule: `count-fleet-turns.ts` runs once
  * per OPERATOR COMMAND (a measurement script invoked by hand or by a plan
  * step), which the rule would let call through a bundle — but the domain
  * package has no built dist a plain `.mjs` at the repo root can import
  * (`package.json`'s `"main": "./src/index.ts"`, no `tsx`/`ts-node` at the
  * root), so the script duplicates the reducer instead, exactly as
- * `count-master-diagnosis.mjs` duplicates `transcriptDirFor`. The brief for
+ * `count-master-diagnosis.ts` duplicates `transcriptDirFor`. The brief for
  * `the-sdk-is-the-default-runner` asks that a duplicate judgement be declared
  * with a comparison test rather than left to drift — this is that test.
  *
@@ -38,7 +38,7 @@ import { compareField, describingAs, type Disagreement, type Sides } from './com
  * outside that set still fails.
  */
 
-const SCRIPT = new URL('../../../scripts/count-fleet-turns.mjs', import.meta.url).pathname;
+const SCRIPT = new URL('../../../scripts/count-fleet-turns.ts', import.meta.url).pathname;
 
 const SIDES: Sides = { left: 'script', right: 'rule' };
 const report = describingAs(SIDES);
@@ -182,7 +182,7 @@ const scriptSealed = (lines: readonly string[]): { weightedTokens: number } | nu
 const weighted = (t: { inputTokens: number; outputTokens: number; cacheCreationTokens: number; cacheReadTokens: number }): number =>
   t.inputTokens + t.outputTokens + t.cacheCreationTokens + t.cacheReadTokens / 10;
 
-describe('count-fleet-turns.mjs sealedSlices vs. readSpend', () => {
+describe('count-fleet-turns.ts sealedSlices vs. readSpend', () => {
   for (const testCase of cases) {
     it(`agrees with readSpend on ${testCase.name}`, () => {
       const lines = testCase.lines.map((l) => JSON.stringify(l));

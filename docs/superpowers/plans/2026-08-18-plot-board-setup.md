@@ -33,7 +33,7 @@ release process applies them.
 **Tests use sandbox repos.** `test/reconcile/*.test.mjs` are unit-style contract
 tests over a single script, built with `fs.mkdtempSync` + `git init`. They stub
 external CLIs by prepending a temp dir to `PATH` — see `stubHost()` in
-`test/e2e/helpers.mjs` for the established pattern. This plan reuses that
+`test/e2e/helpers.ts` for the established pattern. This plan reuses that
 technique for `gh` / `bb` / `jen`.
 
 **Two measured facts drive the design.** Both were verified on 2026-08-18 and
@@ -58,8 +58,8 @@ are the reason the probe looks the way it does:
 |---|---|
 | `skills/plot/scripts/plot-board-probe.sh` | **New.** Read-only. Emits one JSON object describing board prerequisites, artifact location, config presence, and CLI auth states. Decides nothing. |
 | `skills/plot/scripts/plot-board-verify.sh` | **New.** Starts the board on an OS-assigned port, fetches `/api/board`, prints the payload, and reaps the server via `trap`. The teardown is the reason this is a script rather than skill prose. |
-| `test/reconcile/boardprobe.test.mjs` | **New.** Contract tests for the probe: JSON shape, three-state auth, artifact resolution order, read-only guarantee. |
-| `test/reconcile/boardverify.test.mjs` | **New.** Contract tests for the verify script: serves a payload, reaps the server on both success and failure. |
+| `test/reconcile/boardprobe.test.ts` | **New.** Contract tests for the probe: JSON shape, three-state auth, artifact resolution order, read-only guarantee. |
+| `test/reconcile/boardverify.test.ts` | **New.** Contract tests for the verify script: serves a payload, reaps the server on both success and failure. |
 | `skills/plot-board-setup/SKILL.md` | **New.** The five interpretation steps: probe → propose → write config → verify → summarise. |
 | `skills/plot-board-setup/README.md` | **New.** Developer notes: the script/skill split, why the verify gate asserts cards rather than HTTP 200, why the Jenkins keys are not inert. |
 | `skills/plot/scripts/plot-config.sh` | **Modify.** Header comment only — document the two new keys. No logic change. |
@@ -78,11 +78,11 @@ they describe what the earlier tasks built.
 
 **Files:**
 - Create: `skills/plot/scripts/plot-board-probe.sh`
-- Create: `test/reconcile/boardprobe.test.mjs`
+- Create: `test/reconcile/boardprobe.test.ts`
 
 - [ ] **Step 1: Write the failing test**
 
-Create `test/reconcile/boardprobe.test.mjs`:
+Create `test/reconcile/boardprobe.test.ts`:
 
 ```javascript
 // Contract test for skills/plot/scripts/plot-board-probe.sh — the board
@@ -196,7 +196,7 @@ test('probe: reports not-a-git-repository as an error object, exit 1', () => {
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `node --test test/reconcile/boardprobe.test.mjs`
+Run: `node --test test/reconcile/boardprobe.test.ts`
 
 Expected: FAIL — every test errors, because `plot-board-probe.sh` does not
 exist yet (bash reports "No such file or directory").
@@ -332,7 +332,7 @@ chmod +x skills/plot/scripts/plot-board-probe.sh
 
 - [ ] **Step 4: Run the test to verify it passes**
 
-Run: `node --test test/reconcile/boardprobe.test.mjs`
+Run: `node --test test/reconcile/boardprobe.test.ts`
 
 Expected: PASS — 5 tests passing. (`artifact`, `gh`, `bb`, `jen` are
 placeholders filled in by Tasks 2 and 3; the shape test only asserts the keys
@@ -341,7 +341,7 @@ exist.)
 - [ ] **Step 5: Commit**
 
 ```bash
-git add skills/plot/scripts/plot-board-probe.sh test/reconcile/boardprobe.test.mjs
+git add skills/plot/scripts/plot-board-probe.sh test/reconcile/boardprobe.test.ts
 git commit -m "plot: add board adoption probe skeleton
 
 Read-only JSON probe reporting board prerequisites: node version, repo
@@ -361,11 +361,11 @@ fixed precedence order, so the skill can recommend a start command.
 
 **Files:**
 - Modify: `skills/plot/scripts/plot-board-probe.sh`
-- Modify: `test/reconcile/boardprobe.test.mjs`
+- Modify: `test/reconcile/boardprobe.test.ts`
 
 - [ ] **Step 1: Write the failing test**
 
-Append to `test/reconcile/boardprobe.test.mjs`:
+Append to `test/reconcile/boardprobe.test.ts`:
 
 ```javascript
 /**
@@ -476,7 +476,7 @@ test('probe: a host without a plugin directory falls through to checkout', () =>
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `node --test test/reconcile/boardprobe.test.mjs`
+Run: `node --test test/reconcile/boardprobe.test.ts`
 
 Expected: FAIL — the four new tests fail with
 `Expected values to be strictly equal: 'none' !== 'plugin'`, because the probe
@@ -556,14 +556,14 @@ Then replace the two placeholder lines in the JSON block:
 
 - [ ] **Step 4: Run the test to verify it passes**
 
-Run: `node --test test/reconcile/boardprobe.test.mjs`
+Run: `node --test test/reconcile/boardprobe.test.ts`
 
 Expected: PASS — 9 tests passing.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add skills/plot/scripts/plot-board-probe.sh test/reconcile/boardprobe.test.mjs
+git add skills/plot/scripts/plot-board-probe.sh test/reconcile/boardprobe.test.ts
 git commit -m "plot: resolve the board artifact in the probe
 
 Precedence plugin > npm > checkout. The plugin wins because it tracks the
@@ -582,17 +582,17 @@ facts in the Background section.
 
 **Files:**
 - Modify: `skills/plot/scripts/plot-board-probe.sh`
-- Modify: `test/reconcile/boardprobe.test.mjs`
+- Modify: `test/reconcile/boardprobe.test.ts`
 
 - [ ] **Step 1: Write the failing test**
 
-Append to `test/reconcile/boardprobe.test.mjs`:
+Append to `test/reconcile/boardprobe.test.ts`:
 
 ```javascript
 /**
  * PATH-stub the three CLIs. `specs` maps a CLI name to {stdout, exit}; a name
  * that is omitted is simply absent from PATH, which is how the probe learns
- * `installed: false`. Mirrors stubHost() in test/e2e/helpers.mjs.
+ * `installed: false`. Mirrors stubHost() in test/e2e/helpers.ts.
  */
 function stubClis(specs) {
   const dir = fs.mkdtempSync(path.join(tmp, 'stub-'));
@@ -719,7 +719,7 @@ test('probe: "signed in" alone never reads as ok', () => {
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `node --test test/reconcile/boardprobe.test.mjs`
+Run: `node --test test/reconcile/boardprobe.test.ts`
 
 Expected: FAIL — the nine new tests fail, because the probe still hardcodes
 `{"installed": false, "auth": "unknown"}` for all three CLIs.
@@ -800,7 +800,7 @@ Then replace the three placeholder lines in the JSON block:
 
 - [ ] **Step 4: Run the test to verify it passes**
 
-Run: `node --test test/reconcile/boardprobe.test.mjs`
+Run: `node --test test/reconcile/boardprobe.test.ts`
 
 Expected: PASS — 18 tests passing.
 
@@ -814,7 +814,7 @@ touches no existing script, so any failure here is a real regression.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add skills/plot/scripts/plot-board-probe.sh test/reconcile/boardprobe.test.mjs
+git add skills/plot/scripts/plot-board-probe.sh test/reconcile/boardprobe.test.ts
 git commit -m "plot: three-state CLI auth detection in the board probe
 
 ok | failed | unknown, never a boolean. Unrecognised output reads as
@@ -841,11 +841,11 @@ how the script exits.
 
 **Files:**
 - Create: `skills/plot/scripts/plot-board-verify.sh`
-- Create: `test/reconcile/boardverify.test.mjs`
+- Create: `test/reconcile/boardverify.test.ts`
 
 - [ ] **Step 1: Write the failing test**
 
-Create `test/reconcile/boardverify.test.mjs`:
+Create `test/reconcile/boardverify.test.ts`:
 
 ```javascript
 // Contract test for skills/plot/scripts/plot-board-verify.sh — the evidence
@@ -946,7 +946,7 @@ test('verify: exits nonzero when the artifact path does not exist', () => {
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `node --test test/reconcile/boardverify.test.mjs`
+Run: `node --test test/reconcile/boardverify.test.ts`
 
 Expected: FAIL — all four tests error, because `plot-board-verify.sh` does not
 exist.
@@ -1013,7 +1013,7 @@ chmod +x skills/plot/scripts/plot-board-verify.sh
 
 - [ ] **Step 4: Run the test to verify it passes**
 
-Run: `node --test test/reconcile/boardverify.test.mjs`
+Run: `node --test test/reconcile/boardverify.test.ts`
 
 Expected: PASS — 4 tests passing, including both no-leak assertions.
 
@@ -1031,7 +1031,7 @@ Expected: a JSON payload, and `before` equal to `after`.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add skills/plot/scripts/plot-board-verify.sh test/reconcile/boardverify.test.mjs
+git add skills/plot/scripts/plot-board-verify.sh test/reconcile/boardverify.test.ts
 git commit -m "plot: board verification as a trap-guarded script
 
 Starts the board on an OS-assigned port, fetches /api/board, reaps the
@@ -1453,7 +1453,7 @@ so no logic changes.
 
 Run: `pnpm run test:reconcile`
 
-Expected: PASS — `config.test.mjs` still green, confirming the comment edit
+Expected: PASS — `config.test.ts` still green, confirming the comment edit
 altered nothing.
 
 - [ ] **Step 3: Add the plot-init extension row**
@@ -1680,7 +1680,7 @@ UI; this PR touches no board source, so no artifact rebuild is involved.
 
 ## Testing
 
-- 18 new contract tests in `test/reconcile/boardprobe.test.mjs`
+- 18 new contract tests in `test/reconcile/boardprobe.test.ts`
 - `pnpm test`, `test:reconcile`, `test:e2e`, `test:board` all green
 - Verify gate exercised by hand in a sandbox repo, both good and malformed plans
 

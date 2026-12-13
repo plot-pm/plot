@@ -11,7 +11,7 @@ import type { Host } from '@plot-pm/domain/ports/host';
 import { prIndexRowsOf } from '@plot-pm/fleet/shared/walk-index';
 
 import { deskMergedWords } from '../../src/server/entry/main.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 const row = (number: number, head: string, state: string, draft = false): PrIndexRow => ({
   number,

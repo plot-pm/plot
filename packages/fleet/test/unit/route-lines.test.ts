@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import { runLogFile } from '@plot-pm/domain/adapters';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { routeLinesTick, type RouteLinesWorld } from '../../src/shared/route-lines.ts';
 
 const HEAD = 'a'.repeat(40);

@@ -307,13 +307,13 @@ if [ "$verify_only" = 1 ]; then
   probe_bundle_commit_gate() { # $1=gate path → 0 refused, 1 permitted, 2 unprobeable, 3 ended by a signal
     local d
     d="$(new_scratch_repo)" || return 2
-    # A staged generated path, declared by a `build.mjs` the gate's own
+    # A staged generated path, declared by a `build.ts` the gate's own
     # derivation reads. No remote is needed to demonstrate the refusal: the
     # gate's merge-base lookup against `origin/main` is best-effort, and its
     # fallback message still names the staged path without one.
     mkdir -p "$d/packages/board" "$d/skills/plot/scripts/board" || return 2
     printf "const shippedArtifact = path.join(here, '../../skills/plot/scripts/board/board-server.mjs');\n" \
-      > "$d/packages/board/build.mjs" || return 2
+      > "$d/packages/board/build.ts" || return 2
     printf 'bundle\n' > "$d/skills/plot/scripts/board/board-server.mjs" || return 2
     git -C "$d" add -A >/dev/null 2>&1 || return 2
     drive_gate "$1" "$d" "git commit -m x"

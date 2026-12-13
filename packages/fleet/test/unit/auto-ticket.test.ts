@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runLogFile, runLogFixture } from '@plot-pm/domain/adapters';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { whoseTurn } from '@plot-pm/domain/rules/whose-turn';
 import { ticketTick, type TicketTickReadings, type TicketTickWorld } from '../../src/shared/auto-ticket.ts';
 

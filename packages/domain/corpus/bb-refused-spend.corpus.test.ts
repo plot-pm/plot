@@ -17,7 +17,7 @@ import { compareField, describingAs, type Disagreement } from './compare.ts';
  * answer is `bbThrottleCause(stderr) !== 'host'` under exit 75. The shell's side
  * is the row count a stub `bb` call leaves, read through `plot-host.sh pr-state`.
  *
- * The texts are every stderr `record-bb-ledger.mjs` recorded from `bb` 1.15.3
+ * The texts are every stderr `record-bb-ledger.ts` recorded from `bb` 1.15.3
  * under exit 75, plus variants that change one word of a phrase.
  */
 

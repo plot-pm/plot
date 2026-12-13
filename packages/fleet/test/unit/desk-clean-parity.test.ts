@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { deskCleanliness } from '../../src/shared/registry.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 const DESK_DIRT_LIB = fileURLToPath(new URL('../../../../skills/plot/scripts/plot-desk-dirt.sh', import.meta.url));
 
@@ -85,7 +85,7 @@ const desk = (name: string, arrange: (wt: string, git: (...a: string[]) => void)
   fs.writeFileSync(path.join(wt, 'README.md'), 'r\n');
   fs.writeFileSync(path.join(wt, 'docs', 'a.md'), 'a\n');
   fs.mkdirSync(path.join(wt, 'packages', 'board'), { recursive: true });
-  fs.writeFileSync(path.join(wt, 'packages', 'board', 'build.mjs'), BUILD);
+  fs.writeFileSync(path.join(wt, 'packages', 'board', 'build.ts'), BUILD);
   fs.mkdirSync(path.dirname(path.join(wt, BUNDLE)), { recursive: true });
   fs.writeFileSync(path.join(wt, BUNDLE), 'original\n');
   git('add', '-A');
@@ -94,7 +94,7 @@ const desk = (name: string, arrange: (wt: string, git: (...a: string[]) => void)
   return wt;
 };
 
-/** `shippedRestartStoppedCommand` in `packages/board/build.mjs` wraps its `path.join(` over four lines. */
+/** `shippedRestartStoppedCommand` in `packages/board/build.ts` wraps its `path.join(` over four lines. */
 const WRAPPED =
   "const shippedWrapped = path.join(\n  here,\n  '../../skills/plot/scripts/board/plot-wrapped.mjs',\n);\n";
 const WRAPPED_BUNDLE = path.join('skills', 'plot', 'scripts', 'board', 'plot-wrapped.mjs');
@@ -155,13 +155,13 @@ const shapes: Array<[string, (wt: string, git: (...a: string[]) => void) => void
   }],
   ['own-build-names-another-bundle', (wt) => {
     fs.writeFileSync(
-      path.join(wt, 'packages', 'board', 'build.mjs'),
+      path.join(wt, 'packages', 'board', 'build.ts'),
       "const shippedOther = path.join(here, '../../docs/a.md');\n",
     );
     fs.writeFileSync(path.join(wt, 'docs', 'a.md'), 'rebuilt\n');
   }],
   ['rebuilt-wrapped-bundle', (wt, git) => {
-    fs.appendFileSync(path.join(wt, 'packages', 'board', 'build.mjs'), WRAPPED);
+    fs.appendFileSync(path.join(wt, 'packages', 'board', 'build.ts'), WRAPPED);
     fs.writeFileSync(path.join(wt, WRAPPED_BUNDLE), 'original\n');
     git('add', '-A');
     git('commit', '-qm', 'wrapped');

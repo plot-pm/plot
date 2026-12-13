@@ -3,17 +3,17 @@ import { execFileSync } from 'node:child_process';
 import type { MergerAppReading } from '../../rules/merge-identity.ts';
 import { scriptPath, type ShellContext } from '../scripts.ts';
 
-/** `plot-merger-token.mjs`, the Merger App's half of `plot-host.sh pr-merge`. */
-const MERGER_TOKEN_SCRIPT = 'plot-merger-token.mjs';
+/** `plot-merger-token.ts`, the Merger App's half of `plot-host.sh pr-merge`. */
+const MERGER_TOKEN_SCRIPT = 'plot-merger-token.ts';
 
 /**
- * Reads whether the `Merger app` key is usable, through `plot-merger-token.mjs
+ * Reads whether the `Merger app` key is usable, through `plot-merger-token.ts
  * --check` — never `gh` directly, and never through `readConfig`, which cannot
  * tell an undeclared key from one `plot-config.sh` failed to read.
  *
  * Mints no token and makes no network call for a usable key: `--check` stops
  * at validation. Exit 0 reads `usable`; exit 4 reads `invalid` with the
- * reason `plot-merger-token.mjs` wrote to stderr; exit 5 reads `absent`. Any
+ * reason `plot-merger-token.ts` wrote to stderr; exit 5 reads `absent`. Any
  * other exit, or a process that could not start at all, reads `unread` — the
  * same hold {@link mergeIdentity} gives an absent reading, so a broken check
  * never merges in its place.

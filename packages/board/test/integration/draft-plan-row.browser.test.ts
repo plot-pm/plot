@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { expandAgentFolds } from '../helpers.mjs';
+import { expandAgentFolds } from '../helpers.ts';
 import { openCatalogue, scenario, board as buildBoard, card, column, fleet as buildFleet, type Catalogue } from '../catalogue/index.ts';
 import { DRAFT_PLAN_NOTE, type Fleet } from '../../src/contract/schema.ts';
 
