@@ -84,11 +84,7 @@ done
 # shellcheck source=plot-desk-root.sh
 . "$script_dir/plot-desk-root.sh"
 repo_root=$(plot_repo_root)
-if [ -n "$worktrees" ]; then
-  worktrees=$(plot_desk_root "$repo_root" "$worktrees") || exit 3
-else
-  worktrees=$(plot_desk_root "$repo_root") || exit 3
-fi
+worktrees=$(plot_desk_root "$repo_root" ${worktrees:+"$worktrees"}) || exit 3
 
 # THE MONITOR'S OWN WINDOW, read from the same variable the monitor reads.
 # The report compares every measured stretch against it, because "longer than
@@ -115,10 +111,8 @@ if [ "$live" = 1 ] && [ -d "$worktrees" ]; then
     pid=$(cat "$pidfile" 2>/dev/null) || continue
     case "$pid" in ''|*[!0-9]*) continue ;; esac
     kill -0 "$pid" 2>/dev/null || continue
-    act=''
-    if command -v plot_worker_activity >/dev/null 2>&1; then
-      act=$(plot_worker_activity "$pid" 2>/dev/null)
-    fi
+    # Empty where the classifier did not source: the row reads `unknown`.
+    act=$(plot_worker_activity "$pid" 2>/dev/null)
     live_rows="${live_rows}${wt}	${pid}	${act:-unknown}
 "
   done
