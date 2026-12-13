@@ -18,6 +18,7 @@
 - **Started:** 2026-12-13, Jan Wloka, `infra/bundles-target-node-22`
 - **Started:** 2026-12-13, Jan Wloka, `infra/type-tools-corpus-and-shipped-scripts`
 - **Started:** 2026-12-13, Jan Wloka, `infra/type-package-and-e2e-tests`
+- **Started:** 2026-12-13, Jan Wloka, `infra/type-contract-tests-b`
 
 ## Changelog
 
