@@ -17,6 +17,7 @@
 - **Started:** 2026-12-12, Jan Wloka, `infra/js-renamed-and-autotyped`
 - **Started:** 2026-12-13, Jan Wloka, `infra/bundles-target-node-22`
 - **Started:** 2026-12-13, Jan Wloka, `infra/type-tools-corpus-and-shipped-scripts`
+- **Started:** 2026-12-13, Jan Wloka, `infra/type-package-and-e2e-tests`
 
 ## Changelog
 
