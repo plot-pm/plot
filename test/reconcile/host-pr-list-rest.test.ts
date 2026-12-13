@@ -23,7 +23,7 @@ const adapter = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-h
 const ACCOUNT = 'test-account';
 
 /** One PR in the shape GitHub's REST `pulls` list returns. */
-const restPr = (number: number, { state = 'open', merged = false, draft = false, head = `feature/b${number}`, updated }: { state?: string; merged?: boolean; draft?: true; head?: string; updated?: string; }) => ({
+const restPr = (number: number, { state = 'open', merged = false, draft = false, head = `feature/b${number}`, updated }: { state?: string; merged?: boolean; draft?: boolean; head?: string; updated?: string; }) => ({
   number,
   title: `PR ${number}`,
   state,
@@ -36,8 +36,11 @@ const restPr = (number: number, { state = 'open', merged = false, draft = false,
   base: { ref: 'main' },
 });
 
+/** One fixture PR in GitHub's REST shape. */
+type RestPr = ReturnType<typeof restPr>;
+
 /** The same PR as `gh pr list --json …` prints it: GitHub's own GraphQL answer, modelled. */
-const graphqlOf = (p: { number: any; title: any; merged_at: any; state: string; head: { ref: any; sha: any; }; base: { ref: any; }; draft: any; html_url: any; updated_at: any; user: { login: any; }; }) => ({
+const graphqlOf = (p: RestPr) => ({
   number: p.number,
   title: p.title,
   state: p.merged_at ? 'MERGED' : p.state.toUpperCase(),
@@ -52,15 +55,15 @@ const graphqlOf = (p: { number: any; title: any; merged_at: any; state: string; 
 });
 
 /** What GitHub's GraphQL `gh pr list` answers for these flags: newest first, filtered, cut at the limit. */
-const graphqlAnswer = (prs: any[], { state = 'open', limit = 30, head = '', since = '' } = {}) =>
+const graphqlAnswer = (prs: RestPr[], { state = 'open', limit = 30, head = '', since = '' }: { state?: string; limit?: number; head?: string; since?: string } = {}) =>
   prs
-    .filter((p: { state: string; merged_at: null; }) => state === 'all'
+    .filter((p) => state === 'all'
       || (state === 'open' && p.state === 'open')
       || (state === 'merged' && p.merged_at !== null)
       || (state === 'closed' && p.state === 'closed' && p.merged_at === null))
-    .filter((p: { head: { ref: string; }; }) => head === '' || p.head.ref === head)
-    .filter((p: { updated_at: number; }) => since === '' || p.updated_at > since)
-    .sort((a: { number: number; }, b: { number: number; }) => b.number - a.number)
+    .filter((p) => head === '' || p.head.ref === head)
+    .filter((p) => since === '' || p.updated_at > since)
+    .sort((a, b) => b.number - a.number)
     .slice(0, limit)
     .map(graphqlOf);
 
@@ -93,7 +96,7 @@ echo '{}'
 `;
 
 /** A scratch repo with the stub `gh` first on PATH and a budget record of its own. */
-const sandbox = ({ prs, gql = [], graphqlRemaining = null } = {}) => {
+const sandbox = ({ prs, gql = [], graphqlRemaining = null }: { prs?: RestPr[]; gql?: ReturnType<typeof graphqlOf>[]; graphqlRemaining?: number | null } = {}) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-host-pr-list-rest-'));
   made.push(root);
   execFileSync('git', ['init', '-q', root]);
@@ -127,7 +130,7 @@ const pristineEnv = () => {
 };
 
 /** Runs `plot-host.sh pr-list …` in the sandbox: exit code, both streams, and the stub's argv log. */
-const prList = (box: { root: any; bin: any; budgetHome: any; rest: any; gqlFile: any; calls: any; }, args: any[], env = {}) => {
+const prList = (box: ReturnType<typeof sandbox>, args: string[], env: Record<string, string> = {}) => {
   const res = spawnSync('bash', [adapter, 'pr-list', ...args], {
     cwd: box.root,
     encoding: 'utf8',
@@ -148,8 +151,8 @@ const prList = (box: { root: any; bin: any; budgetHome: any; rest: any; gqlFile:
   return { code: res.status, stdout: res.stdout, stderr: res.stderr, calls };
 };
 
-const restCalls = (calls: any[]) => calls.filter((c: string) => c.startsWith('api repos/'));
-const graphqlCalls = (calls: any[]) => calls.filter((c: string) => c.startsWith('pr list'));
+const restCalls = (calls: string[]) => calls.filter((c) => c.startsWith('api repos/'));
+const graphqlCalls = (calls: string[]) => calls.filter((c) => c.startsWith('pr list'));
 
 // Open, draft, merged and closed-unmerged PRs, on distinct branches and stamps.
 const FIXTURE = [

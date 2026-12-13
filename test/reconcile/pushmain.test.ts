@@ -24,6 +24,7 @@ import { existsSync as fsExistsSync, readFileSync, mkdirSync, mkdtempSync, readd
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { makeApproveSandbox, pushPlanHead } from './approve-sandbox.ts';
+import { execFailure } from './exec-failure.ts';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
@@ -100,7 +101,8 @@ function push(work: string, branch: string, target: string) {
       code: 0,
       out: execFileSync('bash', [helper, branch, target], { cwd: work, encoding: 'utf8' }),
     };
-  } catch (err) {
+  } catch (caught) {
+    const err = execFailure(caught);
     return { code: err.status, out: `${err.stdout ?? ''}${err.stderr ?? ''}` };
   }
 }
@@ -309,7 +311,7 @@ test('push-main: an id-only Writer app line with no key in the config folder ref
 // one invocation — proved here by a helper that, if consulted, would record
 // the fact and supply a bogus credential of its own.
 test('push-main: a configured credential helper is not consulted during the App push', () => {
-  const { dir, work, bare } = githubRepo(null);
+  const { dir, work } = githubRepo(null);
   const keyPath = throwawayKey(dir);
   writeFileSync(path.join(work, 'CLAUDE.md'), `## Plot Config\n\n- **Writer app:** 999001 ${keyPath}\n`);
 
@@ -389,7 +391,7 @@ test('push-main: a second writer waits for the lock and lands after the holder r
   writeFileSync(path.join(lockDir(work), 'owner'), `${process.pid}\t${Date.now()}\tholder\n`);
   setTimeout(() => freeLock(work), 1500);
   const started = Date.now();
-  const r = await new Promise((resolve) => {
+  const r = await new Promise<{ code: number | null; out: string }>((resolve) => {
     const child = spawn('bash', [helper, 'plot/tmp', 'main'], { cwd: work });
     let out = '';
     child.stdout.on('data', (d) => (out += d));
@@ -537,7 +539,7 @@ const dead7DigitPid = () => {
     try {
       process.kill(pid, 0);
     } catch (err) {
-      if (err.code === 'ESRCH') return pid;
+      if (execFailure(err).code === 'ESRCH') return pid;
     }
   }
 };
@@ -645,13 +647,13 @@ else { process.stdout.write('{}'); }
 `);
 };
 
-const run = (cmd: string, args: readonly string[], opts: SpawnSyncOptionsWithStringEncoding) => {
+const run = (cmd: string, args: readonly string[], opts: Omit<SpawnSyncOptionsWithStringEncoding, 'encoding'>) => {
   const r = spawnSync(cmd, args, { encoding: 'utf8', ...opts });
   return { code: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}` };
 };
 
-const cleanEnv = (extra = {}) => {
-  const env = { ...process.env, ...extra };
+const cleanEnv = (extra: Record<string, string> = {}) => {
+  const env: NodeJS.ProcessEnv = { ...process.env, ...extra };
   delete env.PLOT_REPO_ROOT;
   delete env.PLOT_UNATTENDED;
   return env;
@@ -698,7 +700,7 @@ test('state branch: approve and deliver land on the state ref and the default br
 });
 
 test('state branch: a second write cuts from the state tip and keeps main an ancestor', () => {
-  const { tmp, origin, repo, deliverRel } = stateSandbox('plot/state');
+  const { origin, repo, deliverRel } = stateSandbox('plot/state');
   // A write by someone else lands on main after the state branch was created.
   const env = cleanEnv();
   const first = run('bash', [path.join(SCRIPTS, 'plot-deliver.sh'), 'to-deliver'], { cwd: repo, env });

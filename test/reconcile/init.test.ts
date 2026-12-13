@@ -15,7 +15,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const detect = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-detect-repo.sh');
 
-let tmp: fs.PathLike;
+let tmp: string;
 function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
@@ -23,7 +23,7 @@ function probe(cwd: string, env = process.env) {
   return JSON.parse(execFileSync('bash', [detect], { encoding: 'utf8', cwd, env }));
 }
 /** A repo with the given files, committed. */
-function repoWith(files: { [s: string]: unknown; }|ArrayLike<unknown>, { remote, commits = [] } = {}) {
+function repoWith(files: Record<string, string>, { remote, commits = [] }: { remote?: string; commits?: string[] } = {}) {
   const r = fs.mkdtempSync(path.join(tmp, 'repo-'));
   git(r, 'init', '-q', '-b', 'main');
   git(r, 'config', 'user.email', 'test@example.invalid');

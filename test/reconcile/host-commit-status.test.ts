@@ -9,7 +9,8 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createVerify, generateKeyPairSync } from 'node:crypto';
-import { createServer, ServerResponse, Server, IncomingMessage } from 'node:http';
+import { createServer, Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -18,7 +19,7 @@ import path from 'node:path';
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
 const made: string[] = [];
-const servers: Server<IncomingMessage,ServerResponse>[] = [];
+const servers: Server[] = [];
 const scratch = (prefix: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   made.push(dir);
@@ -38,14 +39,14 @@ const INSTALLATION_TOKEN = 'installation-token-abc';
  * routes the op calls; `statusCode` sets the statuses write's answer.
  */
 const fakeGitHub = async ({ statusCode = 201 } = {}) => {
-  const requests: { method: string|undefined; url: string|undefined; auth: string; body: string; }[] = [];
+  const requests: { method: string|undefined; url: string; auth: string; body: string; }[] = [];
   const server = createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => {
       body += chunk;
     });
     req.on('end', () => {
-      requests.push({ method: req.method, url: req.url, auth: req.headers.authorization || '', body });
+      requests.push({ method: req.method, url: req.url!, auth: req.headers.authorization || '', body });
       const reply = (code: number, json: { id?: number; token?: string; message?: string; }) => {
         res.writeHead(code, { 'content-type': 'application/json' });
         res.end(JSON.stringify(json));
@@ -54,13 +55,13 @@ const fakeGitHub = async ({ statusCode = 201 } = {}) => {
       if (req.method === 'POST' && req.url === '/app/installations/999/access_tokens') {
         return reply(201, { token: INSTALLATION_TOKEN });
       }
-      if (req.method === 'POST' && req.url.startsWith('/repos/octo/repo/statuses/')) return reply(statusCode, {});
+      if (req.method === 'POST' && req.url!.startsWith('/repos/octo/repo/statuses/')) return reply(statusCode, {});
       return reply(404, { message: 'unexpected route' });
     });
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   servers.push(server);
-  return { url: `http://127.0.0.1:${server.address().port}`, requests };
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, requests };
 };
 
 /**
@@ -97,8 +98,11 @@ const sandbox = ({ withKey = true } = {}) => {
   return { root, bin, calls, publicKey };
 };
 
-const commitStatus = (box: { root: any; bin: any; calls?: string; publicKey?: string; }, args: string[], api: string, extra = {}) =>
-  new Promise((resolve) => {
+/** What a `plot-host.sh commit-status` run ended with. */
+type CommandRun = { code: number | null; out: string; err: string };
+
+const commitStatus = (box: { root: string; bin: string }, args: string[], api: string, extra: NodeJS.ProcessEnv = {}) =>
+  new Promise<CommandRun>((resolve) => {
     const child = spawn('bash', [adapter, 'commit-status', ...args], {
       cwd: box.root,
       env: { ...process.env, PATH: `${box.bin}:${process.env.PATH}`, PLOT_HOST: 'github', GITHUB_API_URL: api, ...extra },
@@ -114,7 +118,7 @@ const commitStatus = (box: { root: any; bin: any; calls?: string; publicKey?: st
     child.on('close', (code) => resolve({ code, out: out.trim(), err }));
   });
 
-const callLog = (box: { root?: string; bin?: string; calls: any; publicKey?: string; }) => (fs.existsSync(box.calls) ? fs.readFileSync(box.calls, 'utf8') : '');
+const callLog = (box: { calls: string }) => (fs.existsSync(box.calls) ? fs.readFileSync(box.calls, 'utf8') : '');
 
 const ARGS = ['deadbeef', 'success', 'plot/review', 'build is green', 'https://example.com/run/1'];
 
@@ -159,7 +163,7 @@ test('commit-status: reads the App id/key from ## Plot Config, not PLOT_REVIEW_A
   assert.equal(got.code, 0, got.err);
   const jwt = api.requests[0].auth.replace(/^Bearer /, '');
   const [header, payload, signature] = jwt.split('.');
-  assert.equal(JSON.parse(Buffer.from(payload, 'base64url')).iss, '123456');
+  assert.equal(JSON.parse(Buffer.from(payload, 'base64url').toString()).iss, '123456');
   const verified = createVerify('RSA-SHA256')
     .update(`${header}.${payload}`)
     .verify(box.publicKey, Buffer.from(signature, 'base64url'));
@@ -224,7 +228,7 @@ test('commit-status: posts state, context, description and target_url on the giv
   const api = await fakeGitHub();
   const got = await commitStatus(box, ARGS, api.url);
   assert.equal(got.code, 0, got.err);
-  const write = api.requests.find((r) => r.url.includes('/statuses/'));
+  const write = api.requests.find((r) => r.url.includes('/statuses/'))!;
   assert.equal(write.url, '/repos/octo/repo/statuses/deadbeef');
   assert.deepEqual(JSON.parse(write.body), {
     state: 'success',
@@ -282,27 +286,27 @@ test('commit-status: a missing argument exits 1 before gh or the API is asked', 
  * build-status route; `statusCode` sets its answer.
  */
 const fakeBitbucket = async ({ statusCode = 201 } = {}) => {
-  const requests: { method: string|undefined; url: string|undefined; auth: string; body: string; }[] = [];
+  const requests: { method: string|undefined; url: string; auth: string; body: string; }[] = [];
   const server = createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => {
       body += chunk;
     });
     req.on('end', () => {
-      requests.push({ method: req.method, url: req.url, auth: req.headers.authorization || '', body });
+      requests.push({ method: req.method, url: req.url!, auth: req.headers.authorization || '', body });
       const reply = (code: number, json: { type?: string; error?: { message: string; }; }) => {
         res.writeHead(code, { 'content-type': 'application/json' });
         res.end(JSON.stringify(json));
       };
-      if (req.method === 'POST' && /^\/repositories\/[^/]+\/[^/]+\/commit\/deadbeef\/statuses\/build$/.test(req.url)) {
+      if (req.method === 'POST' && /^\/repositories\/[^/]+\/[^/]+\/commit\/deadbeef\/statuses\/build$/.test(req.url!)) {
         return reply(statusCode, {});
       }
       return reply(404, { type: 'error', error: { message: 'unexpected route' } });
     });
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   servers.push(server);
-  return { url: `http://127.0.0.1:${server.address().port}`, requests };
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, requests };
 };
 
 /**
@@ -311,7 +315,10 @@ const fakeBitbucket = async ({ statusCode = 201 } = {}) => {
  * argv then runs the real interpreter. No `curl` stub: the write goes through
  * `fetch` inside the Node process, not a child.
  */
-const bbSandbox = ({ withEnv = {}, remote = 'git@bitbucket.org:myws/myrepo.git', config = '' } = {}) => {
+/** The options of a Bitbucket sandbox: a `.env` body to write, the origin remote, and the Plot Config lines. */
+type BbSandboxOptions = { withEnv?: { dotenv?: string }; remote?: string; config?: string };
+
+const bbSandbox = ({ withEnv = {}, remote = 'git@bitbucket.org:myws/myrepo.git', config = '' }: BbSandboxOptions = {}) => {
   const root = scratch('plot-host-commit-status-bb-');
   execFileSync('git', ['init', '-q', root]);
   execFileSync('git', ['-C', root, 'remote', 'add', 'origin', remote]);
@@ -331,8 +338,8 @@ const bbSandbox = ({ withEnv = {}, remote = 'git@bitbucket.org:myws/myrepo.git',
   return { root, bin, calls };
 };
 
-const bbCommitStatus = (box: { root: any; bin: any; calls?: string; worktree?: string; }, args: string[], api: string, extra = {}) =>
-  new Promise((resolve) => {
+const bbCommitStatus = (box: { root: string; bin: string }, args: string[], api: string, extra: NodeJS.ProcessEnv = {}) =>
+  new Promise<CommandRun>((resolve) => {
     const child = spawn('bash', [adapter, 'commit-status', ...args], {
       cwd: box.root,
       env: {
@@ -396,7 +403,7 @@ test('commit-status (bitbucket): reads the credential from this repository\'s .e
  * `.env` is untracked, so it exists only where `withEnv.dotenv`/`worktreeEnv`
  * write it — the main root, the worktree, or both.
  */
-const bbWorktreeSandbox = ({ withEnv = {}, worktreeEnv, remote = 'git@bitbucket.org:myws/myrepo.git', config = '' } = {}) => {
+const bbWorktreeSandbox = ({ withEnv = {}, worktreeEnv, remote = 'git@bitbucket.org:myws/myrepo.git', config = '' }: BbSandboxOptions & { worktreeEnv?: string } = {}) => {
   const box = bbSandbox({ withEnv, remote, config });
   execFileSync('git', ['-C', box.root, 'config', 'user.email', 't@t']);
   execFileSync('git', ['-C', box.root, 'config', 'user.name', 't']);
@@ -597,11 +604,11 @@ test('commit-status (bitbucket): an API that never answers exits 3 naming the ti
   // CATCHES a timeout constant declared but never passed to `fetch` — without
   // this test, that half-wiring still passes every other case.
   const server = createServer(() => {}); // never responds, never closes the socket
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   servers.push(server);
   const box = bbSandbox();
   const start = Date.now();
-  const got = await bbCommitStatus(box, ARGS, `http://127.0.0.1:${server.address().port}`, BB_CRED);
+  const got = await bbCommitStatus(box, ARGS, `http://127.0.0.1:${(server.address() as AddressInfo).port}`, BB_CRED);
   const elapsed = Date.now() - start;
   assert.equal(got.code, 3);
   assert.match(got.err, /timed out/);
@@ -611,17 +618,17 @@ test('commit-status (bitbucket): an API that never answers exits 3 naming the ti
 test('commit-status (bitbucket): a workspace, repo or sha containing "/" or "?" reaches the API as an encoded path segment', async () => {
   // Asserts the recorded REQUEST PATH, not the helper's return — the brief's
   // own warning that a naive patch passes without this.
-  const requests: { url: unknown; }[] = [];
+  const requests: { method: string | undefined; url: string | undefined }[] = [];
   const server = createServer((req, res) => {
     requests.push({ method: req.method, url: req.url });
     res.writeHead(201, { 'content-type': 'application/json' });
     res.end('{}');
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   servers.push(server);
   const box = bbSandbox({ remote: 'git@bitbucket.org:my-ws/odd%20repo.git' });
   const oddShaArgs = ['sha/with?odd', 'success', 'plot/review', 'build is green', 'https://example.com/run/1'];
-  const got = await bbCommitStatus(box, oddShaArgs, `http://127.0.0.1:${server.address().port}`, BB_CRED);
+  const got = await bbCommitStatus(box, oddShaArgs, `http://127.0.0.1:${(server.address() as AddressInfo).port}`, BB_CRED);
   assert.equal(got.code, 0, got.err);
   assert.equal(requests.length, 1);
   assert.equal(requests[0].url, '/repositories/my-ws/odd%2520repo/commit/sha%2Fwith%3Fodd/statuses/build');
@@ -767,14 +774,15 @@ test('commit-status (bitbucket): no dedicated pair and no operator credential ex
 
 test('commit-status (bitbucket): the operator credential never appears in stdout, stderr, a child argv or any file the run leaves', async () => {
   const state = scratch('plot-host-commit-status-bb-state-');
-  for (const extra of [OPERATOR, { BB_ACCESS_TOKEN: 'access-token-secret' }]) {
+  const extras: { BB_EMAIL?: string; BB_TOKEN?: string; BB_ACCESS_TOKEN?: string }[] = [OPERATOR, { BB_ACCESS_TOKEN: 'access-token-secret' }];
+  for (const extra of extras) {
     const box = bbSandbox();
     const api = await fakeBitbucket();
     const got = await bbCommitStatus(box, ARGS, api.url, { ...NO_DEDICATED, ...extra, XDG_STATE_HOME: state, PLOT_STATE_DIR: state });
     assert.equal(got.code, 0, got.err);
-    const secrets = [extra.BB_TOKEN, extra.BB_ACCESS_TOKEN, extra.BB_EMAIL].filter(Boolean);
+    const secrets = [extra.BB_TOKEN, extra.BB_ACCESS_TOKEN, extra.BB_EMAIL].filter((secret): secret is string => Boolean(secret));
     const left: string[] = [];
-    const walk = (dir: fs.PathLike) => {
+    const walk = (dir: string) => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
         if (entry.name === '.git') continue;
