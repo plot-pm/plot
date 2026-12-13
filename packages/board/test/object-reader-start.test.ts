@@ -32,7 +32,7 @@ const repoWithPlan = () => {
  * A `git` that logs each start's arguments to `log`, answers `--version` with
  * `version` where one is given, and runs the real git otherwise.
  */
-const stubGit = (version: string|undefined) => {
+const stubGit = (version?: string) => {
   const bin = boxedDir('plot-git-stub-');
   fs.mkdirSync(bin);
   made.push(bin);

@@ -14,7 +14,7 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { startServer, makeRepo, makeStubScripts, request, rmTree } from './helpers.ts';
+import { startServer, makeRepo, makeStubScripts, request, rmTree, type RunningServer } from './helpers.ts';
 
 const APPROVED = `# Ship the widget
 ## Status
@@ -42,7 +42,7 @@ echo "summary: dispatched=1 reused=0 skipped=0 started=0 brief=missing worker=su
 }
 
 describe('POST /api/claim: wraps the ref-push claim and returns the resulting state', () => {
-  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; }, marker: fs.PathOrFileDescriptor;
+  let tmp: string, server: RunningServer, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; }, marker: fs.PathOrFileDescriptor;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -114,7 +114,7 @@ describe('POST /api/claim: wraps the ref-push claim and returns the resulting st
 });
 
 describe('POST /api/claim: losing the race is a normal answer, not an error', () => {
-  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
+  let tmp: string, server: RunningServer, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });

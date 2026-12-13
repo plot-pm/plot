@@ -57,7 +57,7 @@ const repository = () => {
   const desk = path.join(scratch('plot-restart-desks-'), 'desk');
   git(main, 'worktree', 'add', '--quiet', '-b', 'infra/desk', desk);
   /** Commits a new build of main's bundle: the built bundle plus a line. */
-  const build = (line: any) => {
+  const build = (line: string) => {
     fs.appendFileSync(path.join(main, RELATIVE), `\n${line}\n`);
     git(main, 'commit', '--quiet', '-am', line);
   };
@@ -65,7 +65,7 @@ const repository = () => {
 };
 
 /** The loop's environment: a free, hand-started loop, and no worker variable of the caller's. */
-const loopEnv = (home: string, desk: any, boundSeconds: any) => {
+const loopEnv = (home: string, desk: string, boundSeconds: number) => {
   const env = { ...process.env };
   for (const key of Object.keys(env)) if (key.startsWith('PLOT_')) delete env[key];
   return {
@@ -87,17 +87,21 @@ const start = (desk: string, boundSeconds: number) => {
     env: loopEnv(scratch('plot-restart-home-'), desk, boundSeconds),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  const run = { child, log: '', startedAt: Date.now() };
+  const run = {
+    child,
+    log: '',
+    startedAt: Date.now(),
+    exited: new Promise<{ code: number | null; at: number }>((resolve) => child.on('exit', (code) => resolve({ code, at: Date.now() }))),
+    until: async (predicate: () => boolean, what: string) => {
+      const deadline = Date.now() + 40_000;
+      while (!predicate()) {
+        if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}; log:\n${run.log}`);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    },
+  };
   child.stdout.on('data', (chunk) => (run.log += chunk));
   child.stderr.on('data', (chunk) => (run.log += chunk));
-  run.exited = new Promise((resolve) => child.on('exit', (code) => resolve({ code, at: Date.now() })));
-  run.until = async (predicate: () => any, what: any) => {
-    const deadline = Date.now() + 40_000;
-    while (!predicate()) {
-      if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}; log:\n${run.log}`);
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-  };
   return run;
 };
 

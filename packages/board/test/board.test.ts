@@ -6,7 +6,8 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { startServer, fetchBoard, makeRepo, rmTree } from './helpers.ts';
+import { startServer, fetchBoard, makeRepo, rmTree, type RunningServer } from './helpers.ts';
+import type { Board } from '../src/contract/schema.ts';
 
 // ── Plan / sprint / story fixtures ───────────────────────────────────────────
 
@@ -93,7 +94,7 @@ const DESIGN = `# Spike the sync protocol
 // ── Rich repo: contract fields, phase mapping, discovery ─────────────────────
 
 describe('board: contract fields + frontmatter visibility', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
 
   before(async () => {
     tmp = makeRepo({
@@ -136,7 +137,9 @@ describe('board: contract fields + frontmatter visibility', () => {
     const board = await fetchBoard(server.port);
     // An approved plan with no Started record is Development now, not Design —
     // work waiting for an agent, beside the Start button that offers it.
-    const approved = board.columns.find((c: { phase: string; }) => c.phase === 'Development').cards;
+    const development = board.columns.find((c: { phase: string; }) => c.phase === 'Development');
+    assert.ok(development);
+    const approved = development.cards;
     const fm = approved.find((c: { slug: string; }) => c.slug === 'frontmatter-plan');
     assert.ok(fm, 'frontmatter plan must render (it was invisible before)');
     assert.equal(fm.title, 'Frontmatter plan renders now', 'frontmatter title wins over H1');
@@ -150,7 +153,9 @@ describe('board: contract fields + frontmatter visibility', () => {
     // Design column's only member now that approved-unstarted work went to
     // Development, and a column is a partition.
     const board = await fetchBoard(server.port);
-    const design = board.columns.find((c: { phase: string; }) => c.phase === 'Design').cards;
+    const designColumn = board.columns.find((c: { phase: string; }) => c.phase === 'Design');
+    assert.ok(designColumn);
+    const design = designColumn.cards;
     const spike = design.find((c: { slug: string; }) => c.slug === 'sync-spike');
     assert.ok(spike, 'a Design-phase plan belongs in the Design column');
     assert.equal(spike.title, 'Spike the sync protocol');
@@ -163,7 +168,9 @@ describe('board: contract fields + frontmatter visibility', () => {
 
   it('extracts title / type / sprint / story / assignee from a canonical plan', async () => {
     const board = await fetchBoard(server.port);
-    const approved = board.columns.find((c: { phase: string; }) => c.phase === 'Development').cards;
+    const development = board.columns.find((c: { phase: string; }) => c.phase === 'Development');
+    assert.ok(development);
+    const approved = development.cards;
     const card = approved.find((c: { slug: string; }) => c.slug === 'board-sync');
     assert.ok(card);
     assert.equal(card.title, 'Sync board columns');
@@ -251,6 +258,7 @@ describe('board: contract fields + frontmatter visibility', () => {
       hasSessionLog: false,
     });
     // The card facts: a live story with one plan, assigned to nobody.
+    assert.ok(facts);
     assert.equal(facts.identity.kind, 'story');
     assert.deepEqual(facts.progress.state, { value: { kind: 'story', status: 'active' } });
     assert.deepEqual(facts.progress.work, { unit: 'plans', done: { value: 0 }, total: 1 });
@@ -261,7 +269,7 @@ describe('board: contract fields + frontmatter visibility', () => {
 // ── Edge cases: missing dirs, symlink dedup, broken symlinks ─────────────────
 
 describe('board: missing optional dirs', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-01-15-webhook-support.md', content: DRAFT }] });
     server = await startServer(tmp);
@@ -277,12 +285,14 @@ describe('board: missing optional dirs', () => {
     assert.equal(board.columns.length, 4);
     assert.deepEqual(board.sprints, []);
     assert.deepEqual(board.stories, []);
-    assert.equal(board.columns.find((c: { phase: string; }) => c.phase === 'Design').cards[0].slug, 'webhook-support');
+    const design = board.columns.find((c: { phase: string; }) => c.phase === 'Design');
+    assert.ok(design);
+    assert.equal(design.cards[0].slug, 'webhook-support');
   });
 });
 
 describe('board: symlink dedup + broken symlink tolerance', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
   before(async () => {
     tmp = makeRepo({
       plans: [{ name: '2026-03-15-board-sync.md', content: APPROVED }],
@@ -306,7 +316,7 @@ describe('board: symlink dedup + broken symlink tolerance', () => {
 });
 
 describe('board: a directory named *.md is ignored, not fed to the parser', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-03-15-board-sync.md', content: APPROVED }] });
     // A directory whose name ends in .md would pass the extension check; the
@@ -336,7 +346,7 @@ describe('board: a directory named *.md is ignored, not fed to the parser', () =
 // the Ready badge and Start button key on; it just no longer moves the column.
 
 describe('board: Approved is Development, Ready or In progress, via the started flag', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
 
   before(async () => {
     tmp = makeRepo({
@@ -360,6 +370,7 @@ describe('board: Approved is Development, Ready or In progress, via the started 
     // still carries `started: false` so the Ready badge and button know it.
     const board = await fetchBoard(server.port);
     const dev = board.columns.find((c: { phase: string; }) => c.phase === 'Development');
+    assert.ok(dev);
     const ready = dev.cards.find((c: { slug: string; }) => c.slug === 'ready-plan');
     assert.ok(ready, 'a Ready plan is Development now, not Design');
     assert.equal(ready.started, false);
@@ -367,12 +378,14 @@ describe('board: Approved is Development, Ready or In progress, via the started 
     // ...and it must NOT appear in Design: Design is design in progress, and a
     // plan waiting for an agent is not being designed.
     const design = board.columns.find((c: { phase: string; }) => c.phase === 'Design');
+    assert.ok(design);
     assert.ok(!design.cards.some((c: { slug: string; }) => c.slug === 'ready-plan'));
   });
 
   it('an Approved plan WITH a Started record is in Development', async () => {
     const board = await fetchBoard(server.port);
     const dev = board.columns.find((c: { phase: string; }) => c.phase === 'Development');
+    assert.ok(dev);
     const started = dev.cards.find((c: { slug: string; }) => c.slug === 'started-plan');
     assert.ok(started, 'work in flight is agent-led and belongs in Development');
     assert.equal(started.started, true);
@@ -384,6 +397,7 @@ describe('board: Approved is Development, Ready or In progress, via the started 
     // carry no flag that implies otherwise.
     const board = await fetchBoard(server.port);
     const design = board.columns.find((c: { phase: string; }) => c.phase === 'Design');
+    assert.ok(design);
     const card = design.cards.find((c: { slug: string; }) => c.slug === 'draft-plan');
     assert.ok(card, 'a Draft plan belongs in Design');
     assert.equal(card.started, undefined);
@@ -398,7 +412,7 @@ describe('board: Approved is Development, Ready or In progress, via the started 
 });
 
 describe('board: the checklist badge reads the newest release by version', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-01-15-webhook-support.md', content: DRAFT }] });
     const releases = path.join(tmp, 'docs/releases');
@@ -435,7 +449,7 @@ const WITH_PRS = `# Ship the widget
 `;
 
 describe('board: PR numbers reach the card, links never get invented', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
   before(async () => {
     tmp = makeRepo({ plans: [
       { name: '2026-08-16-ship-the-widget.md', content: WITH_PRS },
@@ -523,7 +537,7 @@ END-CHALLENGE-THE-PLAN-METADATA -->
 `;
 
 describe('board: a card carries its interrogation round, or carries nothing', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
   before(async () => {
     tmp = makeRepo({ plans: [
       { name: '2026-08-17-questioned-draft.md', content: INTERROGATED },
@@ -537,7 +551,7 @@ describe('board: a card carries its interrogation round, or carries nothing', ()
     if (tmp) rmTree(tmp);
   });
 
-  const cardOf = (board: unknown, slug: string) =>
+  const cardOf = (board: Board, slug: string) =>
     board.columns.flatMap((c: { cards: any; }) => c.cards).find((c: { slug: any; }) => c.slug === slug);
 
   it('reads the round out of the real metadata block', async () => {

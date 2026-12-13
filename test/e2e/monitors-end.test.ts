@@ -24,7 +24,6 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { makeSandbox, sh, staffDesk } from './helpers.ts';
 import { record, signalOwn, signalRecorded } from '../reconcile/own-process.ts';
-import type { URL } from 'node:url';
 
 const PLAN_CONFIG = '- **Plan directory:** docs/plans/\n- **Active index:** docs/plans/active/\n';
 
@@ -96,7 +95,7 @@ function waitForFile(file: fs.PathLike, ms = 15000) {
  * a pid `alive()` then polls forever against. This waits past that empty read
  * until the file holds a parseable positive integer.
  */
-function waitForPid(file: string|number|Buffer<ArrayBufferLike>|URL, ms = 15000) {
+function waitForPid(file: fs.PathLike, ms = 15000) {
   const deadline = Date.now() + ms;
   let pid = NaN;
   do {
@@ -170,23 +169,6 @@ function agentMonitorPids(worktree: fs.PathLike) {
         return false;
       }
     });
-}
-
-/**
- * Poll until `fn()` returns something truthy, and return it; null on timeout.
- *
- * The counterpart to `waitUntil` for the cases that need the VALUE rather than
- * the fact — a pid list, a set of findings. Polling matters because the worker
- * is detached: nothing about a dispatch is synchronous with the test.
- */
-function waitFor(fn: () => any, ms = 20000) {
-  const deadline = Date.now() + ms;
-  for (;;) {
-    const got = fn();
-    if (got) return got;
-    if (Date.now() >= deadline) return null;
-    execFileSync('sleep', ['0.25']);
-  }
 }
 
 /** Poll until `fn()` holds, or the deadline passes. Returns whether it held. */

@@ -21,6 +21,7 @@ import {
   writeImplementCommand,
   request,
   rmTree,
+  type RunningServer,
 } from './helpers.ts';
 
 const APPROVED = `# Ship the widget
@@ -44,7 +45,7 @@ async function settle(ms = 400) {
  * what replaces the old synchronous ordering — raising `settle`'s sleep instead
  * would trade a race for a slower race.
  */
-async function until(read: { (): boolean; (): boolean; (): Promise<any>; (): Promise<boolean>; (): any; }, what: string, timeoutMs = 10_000) {
+async function until<T>(read: () => T | Promise<T>, what: string, timeoutMs = 10_000) {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const value = await read();
@@ -55,7 +56,7 @@ async function until(read: { (): boolean; (): boolean; (): Promise<any>; (): Pro
 }
 
 describe('POST /api/dispatch: allow-listed ahead of the 405, and only then', () => {
-  let tmp: string, server: unknown, stub: { implementBin: any; dir: any; cleanup: any; implementRuns: any; runs: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; };
+  let tmp: string, server: RunningServer, stub: { implementBin: any; dir: any; cleanup: any; implementRuns: any; runs: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -141,7 +142,7 @@ describe('POST /api/dispatch: allow-listed ahead of the 405, and only then', () 
 });
 
 describe('POST /api/dispatch: a refused request spawns NOTHING', () => {
-  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; runs: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; implementRuns?: () => string[]; };
+  let tmp: string, server: RunningServer, stub: { dir: any; cleanup: any; runs: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -201,7 +202,7 @@ describe('POST /api/dispatch: a refused request spawns NOTHING', () => {
 });
 
 describe('POST /api/dispatch: the binding is the authorisation', () => {
-  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; runs: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; implementRuns?: () => string[]; };
+  let tmp: string, server: RunningServer, stub: { dir: any; cleanup: any; runs: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -248,7 +249,7 @@ describe('POST /api/dispatch: the binding is the authorisation', () => {
 });
 
 describe('GET /api/board reports dispatch as available on localhost', () => {
-  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
+  let tmp: string, server: RunningServer, stub: { dir: any; cleanup: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -269,7 +270,7 @@ describe('GET /api/board reports dispatch as available on localhost', () => {
 });
 
 describe('POST /api/dispatch: the brief gate (wave 2 of a-dispatch-hands-over-a-brief)', () => {
-  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; implementRuns: any; runs: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; };
+  let tmp: string, server: RunningServer, stub: { dir: any; cleanup: any; implementRuns: any; runs: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; };
 
   before(async () => {
     // No Implement command configured — dispatch should refuse.
@@ -307,7 +308,7 @@ describe('POST /api/dispatch: the brief gate (wave 2 of a-dispatch-hands-over-a-
 });
 
 describe('POST /api/dispatch: implement failure stops dispatch', () => {
-  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; runs: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; implementRuns?: () => string[]; };
+  let tmp: string, server: RunningServer, stub: { dir: any; cleanup: any; runs: any; marker?: string; implementBin?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -388,7 +389,7 @@ describe('POST /api/dispatch: implement failure stops dispatch', () => {
 // exact shape this branch exists to refuse.
 // ────────────────────────────────────────────────────────────────────────────
 describe('POST /api/dispatch: the 202 names the act, not an outcome', () => {
-  let tmp: string, server: unknown, stub: { blockingImplementBin: any; dir: any; release: any; cleanup: any; runs: any; marker?: string; implementBin?: string; implementMarker?: string; implementRuns?: () => string[]; };
+  let tmp: string, server: RunningServer, stub: { blockingImplementBin: any; dir: any; release: any; cleanup: any; runs: any; marker?: string; implementBin?: string; implementMarker?: string; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });

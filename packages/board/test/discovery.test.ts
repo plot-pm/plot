@@ -16,7 +16,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { startServer, fetchBoard, fetchRaw, git, rmTree } from './helpers.ts';
+import { startServer, fetchBoard, fetchRaw, git, rmTree, type RunningServer } from './helpers.ts';
+import type { Board } from '../src/contract/schema.ts';
 
 /** A plan on the default branch: approved, started — Development. */
 const APPROVED_PLAN = `# The board acts through plot
@@ -145,7 +146,7 @@ function makeRepoUnderReview() {
 }
 
 describe('board: a Draft plan under review appears in Design', () => {
-  let fixture: { repo: any; cleanup: any; draftPath: any; }, server: unknown, board: unknown;
+  let fixture: { repo: any; cleanup: any; draftPath: any; }, server: RunningServer, board: Board;
 
   before(async () => {
     fixture = makeRepoUnderReview();
@@ -159,8 +160,11 @@ describe('board: a Draft plan under review appears in Design', () => {
   });
 
   const cards = () => board.columns.flatMap((c: { cards: any; }) => c.cards);
-  const inPhase = (phase: string) =>
-    board.columns.find((c: { phase: any; }) => c.phase === phase).cards.map((c: { slug: any; }) => c.slug).sort();
+  const inPhase = (phase: string) => {
+    const column = board.columns.find((c: { phase: any; }) => c.phase === phase);
+    assert.ok(column);
+    return column.cards.map((c: { slug: any; }) => c.slug).sort();
+  };
 
   it('renders the Draft plan that exists only on an idea branch', () => {
     // The headline, and the reason both halves of this change are one change:
@@ -230,6 +234,7 @@ describe('board: a Draft plan under review appears in Design', () => {
 
     const next = await fetchBoard(server.port);
     const discovery = next.columns.find((c: { phase: string; }) => c.phase === 'Design');
+    assert.ok(discovery);
     assert.ok(
       discovery.cards.some((c: { slug: string; }) => c.slug === 'arrived-late'),
       'a plan on a new branch must not be hidden by the tip cache',
@@ -242,6 +247,7 @@ describe('board: a Draft plan under review appears in Design', () => {
     // "Failed to load plan: HTTP 404" — one consumer seeing half the sources.
     const board = await fetchBoard(server.port);
     const discovery = board.columns.find((c: { phase: string; }) => c.phase === 'Design');
+    assert.ok(discovery);
     assert.ok(discovery.cards.length > 0, 'fixture must produce a Draft card');
 
     for (const card of discovery.cards) {
@@ -278,7 +284,7 @@ describe('board: a Draft plan under review appears in Design', () => {
 });
 
 describe('board: a repo with no prefixed branches behaves exactly as before', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
 
   before(async () => {
     // The common case for an adopting project: plans on disk, no idea branches,
@@ -311,7 +317,7 @@ describe('board: a repo with no prefixed branches behaves exactly as before', ()
 });
 
 describe('board: a plans dir NESTED in an unrelated repo borrows nothing from it', () => {
-  let tmp: string, outer, server: unknown;
+  let tmp: string, outer, server: RunningServer;
 
   before(async () => {
     // git resolves upwards from the cwd, so a plans directory that merely sits
@@ -390,7 +396,7 @@ describe('board: a plan in the working tree AND on its branch is ONE card', () =
   // `readBranchPlans` excludes a path already on `origin/<default>` or already
   // seen on another branch. A local-only path is in neither population, which
   // is why the rule is right and simply was not asked here.
-  let tmp: string, server: unknown, board: unknown;
+  let tmp: string, server: RunningServer, board: Board;
 
   before(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-board-one-card-'));
@@ -480,6 +486,7 @@ describe('board: a plan in the working tree AND on its branch is ONE card', () =
     // Dropping the wrong copy, or dropping both, would empty the column that
     // the whole surrounding suite exists to keep full.
     const discovery = board.columns.find((c: { phase: string; }) => c.phase === 'Design');
+    assert.ok(discovery);
     assert.deepEqual(discovery.cards.map((c: { slug: any; }) => c.slug), ['board-shows-discovery']);
   });
 });

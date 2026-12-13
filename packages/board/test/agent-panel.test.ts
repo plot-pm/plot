@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { startServer, makeRepo, request, rmTree, SCRIPTS_DIR, ownTheScan } from './helpers.ts';
+import { startServer, makeRepo, request, rmTree, SCRIPTS_DIR, ownTheScan, type RunningServer } from './helpers.ts';
 
 const PLAN = `# The agent panel
 ## Status
@@ -155,7 +155,7 @@ async function settle(port: any) {
 }
 
 describe('GET /api/agent-panel: the run, assembled on demand', () => {
-  let tmp: string, server: unknown, stub: { own: any; dir: any; cleanup: any; }, wt: string, home: string;
+  let tmp: string, server: RunningServer, stub: { own: any; dir: any; cleanup: any; }, wt: string, home: string;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-17-working-shows-the-agent.md', content: PLAN }] });
@@ -223,7 +223,7 @@ describe('GET /api/agent-panel: the run, assembled on demand', () => {
 // cost the panel those three fields and nothing else — no error, no placeholder,
 // and above all no stale value.
 describe('an unreadable transcript omits its fields silently', () => {
-  let tmp: string, server: unknown, stub: { own: any; dir: any; cleanup: any; }, wt: string, home: string;
+  let tmp: string, server: RunningServer, stub: { own: any; dir: any; cleanup: any; }, wt: string, home: string;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-17-working-shows-the-agent.md', content: PLAN }] });
@@ -270,7 +270,7 @@ describe('an unreadable transcript omits its fields silently', () => {
 // A worker that has exited has NO uptime. A stored launch timestamp would still
 // be here and would still be counting; this asserts the number is a reading.
 describe('a worker that has exited shows no fabricated uptime', () => {
-  let tmp: string, server: unknown, stub: { own: any; dir: any; cleanup: any; }, wt: string, home: string;
+  let tmp: string, server: RunningServer, stub: { own: any; dir: any; cleanup: any; }, wt: string, home: string;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-17-working-shows-the-agent.md', content: PLAN }] });
@@ -314,7 +314,7 @@ describe('a worker that has exited shows no fabricated uptime', () => {
 // carrying every agent's state is a different product — and that argument is
 // kept only by the pulse staying exactly as it was.
 describe('the pulse carries no panel', () => {
-  let tmp: string, server: unknown, stub: { own: any; dir: any; cleanup: any; }, wt: string, home: string;
+  let tmp: string, server: RunningServer, stub: { own: any; dir: any; cleanup: any; }, wt: string, home: string;
   const SECRET_MODEL = 'SENTINEL-MODEL-THAT-MUST-NOT-TRAVEL';
 
   before(async () => {

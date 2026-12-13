@@ -38,14 +38,6 @@ board.stdout.on('data', (chunk) => {
   say(`board ${board.pid} ${m[1]}`);
 });
 
-const signal = (sig: string|number|undefined) => {
-  try {
-    process.kill(-board.pid, sig);
-  } catch {
-    // the group is gone
-  }
-};
-
 /** Every descendant of `root` that `ps` lists now, by its parent pid. */
 const descendantsOf = (root: number|undefined) => {
   const listed = spawnSync('ps', ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8' }).stdout ?? '';
@@ -77,7 +69,9 @@ const alive = (pid: number) => {
 };
 
 /** Signals `pid` and the process group it leads, where it leads one. */
-const signalPid = (pid: unknown, sig: string|number|undefined) => {
+const signalPid = (pid: number | undefined, sig: string|number|undefined) => {
+  // process.kill throws on an undefined pid, and the loop caught both throws
+  if (pid === undefined) return;
   for (const target of [-pid, pid]) {
     try {
       process.kill(target, sig);
@@ -88,8 +82,8 @@ const signalPid = (pid: unknown, sig: string|number|undefined) => {
 };
 
 /** Resolves once none of `pids` is alive, or with the ones still alive after `ms`. */
-const awaitGone = (pids: any[], ms: number) =>
-  new Promise((resolve) => {
+const awaitGone = (pids: number[], ms: number) =>
+  new Promise<number[]>((resolve) => {
     const until = Date.now() + ms;
     const check = () => {
       const left = pids.filter(alive);
@@ -102,7 +96,7 @@ const awaitGone = (pids: any[], ms: number) =>
 const stop = async () => {
   // FREEZE FIRST, THEN LIST: a listing of a running tree misses a child
   // started after it, and that child outlives the board in a group of its own.
-  const frozen = new Set();
+  const frozen = new Set<number>();
   signalPid(board.pid, 'SIGSTOP');
   for (;;) {
     const found = descendantsOf(board.pid).filter((pid) => !frozen.has(pid));

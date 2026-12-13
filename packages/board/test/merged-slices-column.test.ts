@@ -17,7 +17,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { startServer, fetchBoard, SCRIPTS_DIR, rmTree } from './helpers.ts';
+import { startServer, fetchBoard, SCRIPTS_DIR, rmTree, type RunningServer } from './helpers.ts';
+import type { Board } from '../src/contract/schema.ts';
 
 const BRIDGE = '.plot/state/last-pulse.json';
 
@@ -116,7 +117,7 @@ const cardIn = (board: { columns: any[]; }, phase: string, name: string) =>
   board.columns.find((c: { phase: any; }) => c.phase === phase)?.cards.find((k: { path: string; }) => path.basename(k.path) === name);
 
 describe('merged waves reach the phase after Development on their own', () => {
-  let fixture: { tmp: any; cleanup: any; }, broken: { dir: any; cleanup: any; }, server: unknown, board: unknown;
+  let fixture: { tmp: any; cleanup: any; }, broken: { dir: any; cleanup: any; }, server: RunningServer, board: Board;
 
   before(async () => {
     fixture = makeRepo();
