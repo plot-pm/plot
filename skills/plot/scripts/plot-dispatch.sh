@@ -1971,7 +1971,7 @@ if [ "$mode" = "start" ]; then
   #
   # A SOURCE IMPORT CANNOT REACH A PLUGIN INSTALL, and this block used to be
   # one. It imported `rules/fleet-size.ts` and `entities/machine.ts` as `file://`
-  # sources. Node 24 strips types, so the TypeScript was never the obstacle — the
+  # sources. Node 22.18 and newer strip types, so the TypeScript was never the obstacle — the
   # SECOND import is: `machine.ts` opens with `import { z } from 'zod'`, and an
   # install carrying no `node_modules` cannot resolve it. Measured 2026-09-17
   # against a copy with no `node_modules` on the path:
