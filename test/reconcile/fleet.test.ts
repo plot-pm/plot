@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 // EVERY TEMP PATH THIS FILE CREATES, REMOVED BY THE EXACT NAME `mkdtempSync`
 // RETURNED. Measured 2026-09-30 with GNU `mktemp` first on PATH: the four scan
@@ -31,6 +32,9 @@ import path from 'node:path';
 function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
+}
+declare namespace trackTemp {
+  let paths: string[] | undefined;
 }
 process.on('exit', () => {
   for (const dir of trackTemp.paths ?? []) fs.rmSync(dir, { recursive: true, force: true });
@@ -205,7 +209,7 @@ test('fleet: a deferred branch never counts as outstanding work', () => {
 test('fleet: emits a machine-countable summary footer', () => {
   // Same contract shape as plot-reconcile-scan.sh: callers read the footer,
   // never re-count the body.
-  const footer = report.trim().split('\n').at(-1);
+  const footer = report.trim().split('\n').at(-1)!;
   assert.match(footer, /^summary: /);
   assert.match(footer, /plans=2/);
   // 3 waves in the fleet plan + 1 unnamed wave in the legacy plan.
@@ -345,12 +349,12 @@ test('fleet: --next exits 1 in a repo with no plans at all', () => {
   git(r, 'commit', '-qm', 'init');
   git(r, 'push', '-q', 'origin', 'main');
 
-  let code = 0, stdout = '';
+  let code: number | null | undefined = 0, stdout = '';
   try {
     stdout = execFileSync('bash', [scan, '--offline', '--next'], { encoding: 'utf8', cwd: r });
   } catch (e) {
-    code = e.status;
-    stdout = e.stdout ?? '';
+    code = execFailure(e).status;
+    stdout = execFailure(e).stdout ?? '';
   }
   assert.equal(code, 1, '--next must exit 1 when there is nothing to start');
   assert.equal(stdout.trim(), '', '--next must print nothing but a branch name');
@@ -378,12 +382,12 @@ test('fleet: --next stays silent when nothing is claimable', () => {
   git(r, 'commit', '-qm', 'plan');
   git(r, 'push', '-q', 'origin', 'main');
 
-  let stdout = '', code = 0;
+  let stdout = '', code: number | null | undefined = 0;
   try {
     stdout = execFileSync('bash', [scan, '--offline', '--next'], { encoding: 'utf8', cwd: r });
   } catch (e) {
-    stdout = e.stdout ?? '';
-    code = e.status;
+    stdout = execFailure(e).stdout ?? '';
+    code = execFailure(e).status;
   }
   assert.equal(stdout.trim(), '');
   assert.equal(code, 1);
@@ -882,7 +886,7 @@ function makeRepo(prefix: string, planBody: string|NodeJS.ArrayBufferView<ArrayB
       git(r, 'commit', '-qm', `work on ${br}`);
     },
     push(...args: string[]) { git(r, 'push', '-q', ...args); },
-    run(extra = [], env = {}) {
+    run(extra: string[] = [], env: Record<string, string> = {}) {
       return execFileSync('bash', [scan, '--offline', ...extra],
         { encoding: 'utf8', cwd: r, env: { ...process.env, ...env } });
     },
@@ -921,11 +925,11 @@ test('fleet: --next does not name a merged-and-deleted branch', () => {
   f.push('origin', 'main');
   f.push('origin', '--delete', 'feature/landed');
 
-  let code = 0, stdout = '';
+  let code: number | null | undefined = 0, stdout = '';
   try {
     stdout = execFileSync('bash', [scan, '--offline', '--next'],
       { encoding: 'utf8', cwd: f.dir });
-  } catch (e) { code = e.status; stdout = e.stdout ?? ''; }
+  } catch (e) { code = execFailure(e).status; stdout = execFailure(e).stdout ?? ''; }
   assert.equal(stdout.trim(), '', '--next must not offer finished work');
   assert.equal(code, 1, 'nothing to start is exit 1, not an empty name');
   f.cleanup();
@@ -2493,7 +2497,7 @@ test('fleet: the local signal stays git-only — no host call, and no cap', () =
   const f = makeRepo('plot-fleet-nocap-',
     '# P\n\n## Status\n\n- **Phase:** Approved\n\n## Branches\n\n### One\n' +
     names.map((n) => `- \`feature/${n}\` — work\n`).join(''));
-  const trees = {};
+  const trees: Record<string, string> = {};
   for (const n of names) {
     f.work(`feature/${n}`, `${n}.txt`);
     f.push('-u', 'origin', `feature/${n}`);
@@ -3186,7 +3190,7 @@ test('fleet: the local signal leaves the human report byte-identical', () => {
 // it.
 
 /** The worker record `plot-dispatch` writes, or the half of it that exists. */
-function writeWorker(wt: string, pid: string|number|null|undefined, exitCode: string|number|undefined) {
+function writeWorker(wt: string, pid: string|number|null|undefined, exitCode?: string|number) {
   if (pid !== null) fs.writeFileSync(path.join(wt, '.plot-worker.pid'), `${pid}\n`);
   if (exitCode !== undefined) {
     fs.writeFileSync(path.join(wt, '.plot-worker.exit'), `${exitCode}\n`);
@@ -4833,7 +4837,18 @@ const RICH_OPEN_ROW = (n: number, head: string, checks: string) =>
 const PLAIN_ROW = (n: number, state: string, head: string) =>
   `{"number":${n},"title":"t","state":"${state}","head":"${head}","author":"a"}`;
 
-const stateAwareHost = ({ open = [], all = [], openExit = 0, allExit = 0, openErr = '', allErr = '', backend = 'github' }) => `#!/usr/bin/env bash
+/** What `stateAwareHost` answers: the rows of each listing, and how each listing ends. */
+type StateAwareHostOptions = {
+  open?: string[];
+  all?: string[];
+  openExit?: number;
+  allExit?: number;
+  openErr?: string;
+  allErr?: string;
+  backend?: string;
+};
+
+const stateAwareHost = ({ open = [], all = [], openExit = 0, allExit = 0, openErr = '', allErr = '', backend = 'github' }: StateAwareHostOptions) => `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$PLOT_TEST_CALLS"
 case "$1" in
   backend) echo ${backend} ;;
@@ -5889,7 +5904,7 @@ esac
 // A host whose `pr-list` reports which branches it was asked about, so the test
 // can prove the scan passed them, and states its sweep complete the way
 // `plot-host.sh`'s `pr_sweep_report` does.
-const sweepingHost = (opts = {}) => `#!/usr/bin/env bash
+const sweepingHost = (opts: { rows?: string; partial?: boolean } = {}) => `#!/usr/bin/env bash
 printf '%s\\n' "$1" >> "\${PLOT_TEST_CALLS:-/dev/null}"
 case "$1" in
   backend) echo bitbucket ;;

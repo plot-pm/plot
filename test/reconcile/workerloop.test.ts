@@ -127,7 +127,7 @@ function makeIdleDeskReady(dir: string) {
 }
 
 /** Process groups `runLoop` started; `reap` signals nothing outside them. */
-const ownGroups = new Set();
+const ownGroups = new Set<number | undefined>();
 
 /**
  * Run the loop to completion (or until `killAfterMs`, when set, sends `signal`
@@ -145,8 +145,24 @@ function killGroup(pid: number|undefined, signal: string|number|undefined) {
   try { process.kill(-pid, signal); } catch { /* already gone */ }
 }
 
-function runLoop(cwd: string, { env = {}, killAfterMs = 0, signal = 'SIGTERM', script = loop } = {}) {
-  return new Promise((resolve) => {
+/** What `runLoop` resolves with once the loop process exits. */
+type LoopRun = {
+  code: number | null;
+  signal: NodeJS.Signals | null;
+  stdout: string;
+  stderr: string;
+  pid: number | undefined;
+};
+
+type LoopOptions = {
+  env?: Record<string, string>;
+  killAfterMs?: number;
+  signal?: NodeJS.Signals;
+  script?: string;
+};
+
+function runLoop(cwd: string, { env = {}, killAfterMs = 0, signal = 'SIGTERM', script = loop }: LoopOptions = {}) {
+  return new Promise<LoopRun>((resolve) => {
     // `detached` MAKES THE LOOP A PROCESS-GROUP LEADER, so it can be killed as
     // a GROUP. Without it the loop shares the runner's group, `child.kill()`
     // signals one pid, and the loop's descendants — the prompt, the watchdog,
@@ -259,7 +275,7 @@ function runLoop(cwd: string, { env = {}, killAfterMs = 0, signal = 'SIGTERM', s
  * @param r the resolved `runLoop` result
  * @param why what the caller is really asserting, for the failure message
  */
-function assertRanToItsOwnEnd(r: unknown, why: string) {
+function assertRanToItsOwnEnd(r: LoopRun, why: string) {
   assert.match(r.stderr, /free on /,
     `${why} — the agent must have reported itself free, meaning its prompt finished: ${r.stderr}`);
   assert.doesNotMatch(r.stderr, /the agent went quiet on /,
@@ -274,12 +290,12 @@ function assertRanToItsOwnEnd(r: unknown, why: string) {
 // a leaked prompt or watchdog. A unique per-test duration keeps tests from
 // seeing each other's; `ownGroups` keeps this file from seeing a `sleep` in a
 // group it did not start.
-const ownSleeps = (secs: any) => {
+const ownSleeps = (secs: number) => {
   const ps = spawnSync('ps', ['-A', '-o', 'pid=,pgid=,command='], { encoding: 'utf8' });
   const wanted = new RegExp(`(^|[\\s/])sleep ${secs}(\\s|$)`);
   return (ps.stdout ?? '').split('\n')
     .map((line) => line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/))
-    .filter((m) => m && ownGroups.has(Number(m[2])) && wanted.test(m[3]));
+    .filter((m): m is RegExpMatchArray => m !== null && ownGroups.has(Number(m[2])) && wanted.test(m[3]));
 };
 
 const sleepCount = (secs: number) => ownSleeps(secs).length;
@@ -304,7 +320,7 @@ test('worker-loop: sleepCount counts only sleeps inside ownGroups', async () => 
     assert.equal(sleepCount(secs), 1, 'the same sleep is counted once its group is in ownGroups');
   } finally {
     ownGroups.delete(sleeper.pid);
-    try { process.kill(sleeper.pid, 'SIGKILL'); } catch { /* already gone */ }
+    try { process.kill(sleeper.pid!, 'SIGKILL'); } catch { /* already gone */ }
   }
   assert.equal(sleepCount(secs), 0, 'a group removed from ownGroups is no longer counted');
 });
@@ -519,7 +535,7 @@ test('worker-loop: no stray sleep after the loop itself is killed', serial, asyn
  * test that agreed with the loop but not with that default would pass while
  * the fleet stayed broken.
  */
-function publishFinding(dir: string, finding: string, { monitor = 'WorkerMonitor', file } = {}) {
+function publishFinding(dir: string, finding: string, { monitor = 'WorkerMonitor', file }: { monitor?: string; file?: string } = {}) {
   const now = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
   const line = JSON.stringify({
     monitor,

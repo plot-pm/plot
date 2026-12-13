@@ -224,7 +224,6 @@
     "../test/reconcile/fixed-answers-once.test.ts",
     "../test/reconcile/fleet-cap-raise.test.ts",
     "../test/reconcile/fleet-commit-slices.test.ts",
-    "../test/reconcile/fleet.test.ts",
     "../test/reconcile/fleetbatch.test.ts",
     "../test/reconcile/fleetclaimable.test.ts",
     "../test/reconcile/fleetctl.test.ts",
@@ -343,7 +342,6 @@
     "../test/reconcile/worker-start.test.ts",
     "../test/reconcile/worker-wrapper.test.ts",
     "../test/reconcile/workeridle.test.ts",
-    "../test/reconcile/workerloop.test.ts",
     "../test/reconcile/workerprompt.test.ts",
     "../test/reconcile/workerstate-idle.test.ts",
     "../test/reconcile/workerstate.test.ts"
