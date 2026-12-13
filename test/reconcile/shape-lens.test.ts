@@ -21,7 +21,7 @@ const section = (text: string, title: string) => {
   const lines = text.split('\n');
   const start = lines.findIndex((l: string) => /^#{2,6} /.test(l) && l.replace(/^#+ /, '').trim().startsWith(title));
   if (start < 0) return '';
-  const level = lines[start].match(/^#+/)[0].length;
+  const level = lines[start].match(/^#+/)![0].length;
   const rest = lines.slice(start + 1);
   const end = rest.findIndex((l: string) => {
     const m = l.match(/^(#+) /);

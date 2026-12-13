@@ -16,20 +16,21 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const deliver = path.join(SCRIPTS, 'plot-deliver.sh');
 
-let tmp: fs.PathLike, origin, repo: string, stubDir: fs.PathLike;
+let tmp: string, origin: string, repo: string, stubDir: string;
 
 function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
-function run(args: string[], { cwd = repo, expectFail = false } = {}) {
+function run(args: string[], { cwd = repo, expectFail = false }: { cwd?: string; expectFail?: boolean } = {}) {
   try {
-    const childEnv = {
+    const childEnv: NodeJS.ProcessEnv = {
       ...process.env,
       PATH: `${stubDir}:${process.env.PATH}`,
       PLOT_HOST: 'github',
@@ -44,7 +45,8 @@ function run(args: string[], { cwd = repo, expectFail = false } = {}) {
     });
     if (expectFail) assert.fail(`expected a refusal, got:\n${out}`);
     return { code: 0, out, err: '' };
-  } catch (e) {
+  } catch (caught) {
+    const e = execFailure(caught);
     if (!expectFail) assert.fail(`unexpected failure:\n${e.stdout}\n${e.stderr}`);
     return { code: e.status, out: e.stdout || '', err: e.stderr || '' };
   }
@@ -91,7 +93,7 @@ after(() => {
   if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-const PLAN = (extra = {}) => `# Release me
+const PLAN = (extra: { phase?: string; deliveredDate?: string; released?: string; pr?: number } = {}) => `# Release me
 
 ## Status
 

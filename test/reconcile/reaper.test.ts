@@ -104,7 +104,7 @@ test('reaper: a bare claim needs judgment and gets no deletion command', () => {
 });
 
 test('reaper: claims are counted separately in the summary footer', () => {
-  const footer = report.trim().split('\n').at(-1);
+  const footer = report.trim().split('\n').at(-1)!;
   assert.match(footer, /^summary: /);
   assert.match(footer, /claims=2/);
 });

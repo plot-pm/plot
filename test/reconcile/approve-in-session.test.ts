@@ -10,32 +10,32 @@
 // exercises for `pr`, with one difference: the `--who` reaching the write is
 // never defaulted, because a default here is the one thing a script must
 // never do for a channel that exists because a human is in the room.
-import { test, before, after, beforeEach } from 'node:test';
+import { test, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { makeApproveSandbox } from './approve-sandbox.ts';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const approve = path.join(SCRIPTS, 'plot-approve.sh');
 
-let tmp: fs.PathLike, origin, repo: string;
+let tmp: string, repo: string;
 
 function git(cwd: any, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
 }
 
-function run(args: string[], { cwd = repo, expectFail = false, env = {} } = {}) {
+function run(args: string[], { cwd = repo, expectFail = false, env = {} }: { cwd?: string; expectFail?: boolean; env?: Record<string, string> } = {}) {
   try {
     // `PLOT_UNATTENDED=1` MAY ALREADY BE SET IN THE AMBIENT ENVIRONMENT this
     // suite runs under (a fleet worker's own loop sets it for itself), which
     // would make every test here hit the unattended refusal unless explicitly
     // cleared. Only the one test that means to assert that refusal re-adds it.
-    const childEnv = { ...process.env, ...env };
+    const childEnv: NodeJS.ProcessEnv = { ...process.env, ...env };
     if (!('PLOT_UNATTENDED' in env)) delete childEnv.PLOT_UNATTENDED;
     const out = execFileSync('bash', [approve, ...args], {
       encoding: 'utf8',
@@ -45,13 +45,14 @@ function run(args: string[], { cwd = repo, expectFail = false, env = {} } = {}) 
     });
     if (expectFail) assert.fail(`expected a refusal, got:\n${out}`);
     return { code: 0, out, err: '' };
-  } catch (e) {
+  } catch (caught) {
+    const e = execFailure(caught);
     if (!expectFail) assert.fail(`unexpected failure:\n${e.stdout}\n${e.stderr}`);
     return { code: e.status, out: e.stdout || '', err: e.stderr || '' };
   }
 }
 
-const PLAN = (extra = {}) => `# Approve me in session
+const PLAN = (extra: { phase?: string; approved?: string } = {}) => `# Approve me in session
 
 ## Status
 
@@ -76,7 +77,7 @@ after(() => {
 /** A fresh sandbox with a real bare origin — the script pushes for real. `People` declares `jwloka`. */
 function makeRepo(planBody = PLAN()) {
   if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
-  ({ tmp, origin, repo } = makeApproveSandbox({
+  ({ tmp, repo } = makeApproveSandbox({
     prefix: 'plot-approve-is-',
     claudeMd: '## Plot Config\n\n- **Plan directory:** docs/plans/\n- **Active index:** docs/plans/active/\n'
       + '- **People:** jwloka = Jan Wloka; eins78 = Max Albrecht\n',

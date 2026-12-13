@@ -17,7 +17,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 
-let tmp: fs.PathLike;
+let tmp: string;
 
 before(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-openpr-lookup-'));

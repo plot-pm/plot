@@ -26,7 +26,7 @@ after(() => {
 });
 
 /** A bare origin and a clone on `main`, with `files` committed and pushed. */
-const makeRepo = (label: string, files: { [s: string]: unknown; }|ArrayLike<unknown>) => {
+const makeRepo = (label: string, files: Record<string, string>) => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `plot-stale-booking-${label}-`)));
   temps.push(root);
   const origin = path.join(root, 'origin.git');
@@ -62,7 +62,7 @@ test('plot-story-status.mjs: a cutBooking caller clears a dead booking\'s leftov
   const bookbr = 'plot/story-status-a-story';
   const planted = plantLeftover(repo, '.plot-story-status-a-story', deadPid(), bookbr);
 
-  const r = runBoth('node', [path.join(board, 'plot-story-status.mjs'), '--who', 'jw', 'a-story', 'active'], { cwd: repo, env: childEnv() });
+  const r = runBoth('node', [path.join(board, 'plot-story-status.mjs'), '--who', 'jw', 'a-story', 'active'], { cwd: repo, env: childEnv(), encoding: 'utf8' });
   assert.equal(r.code, 0, r.out);
   assertCleared(repo, bookbr, planted, r.out);
   assert.match(git(origin, 'show', `main:${story}`), /\nstatus: active\n/);
@@ -84,7 +84,7 @@ test('plot-deliver.mjs --branch: clears a dead booking\'s leftover worktree befo
   const bookbr = 'plot/deliver-p';
   const planted = plantLeftover(repo, '.plot-deliver-p', deadPid(), bookbr);
 
-  const r = runBoth('node', [path.join(board, 'plot-deliver.mjs'), '--who', 'jw', '--branch', 'sprint/leftover', 'p'], { cwd: repo, env: childEnv() });
+  const r = runBoth('node', [path.join(board, 'plot-deliver.mjs'), '--who', 'jw', '--branch', 'sprint/leftover', 'p'], { cwd: repo, env: childEnv(), encoding: 'utf8' });
   assert.equal(r.code, 0, r.out);
   assertCleared(repo, bookbr, planted, r.out);
   assert.match(git(origin, 'show', `sprint/leftover:${plan}`), /- \*\*State:\*\* Delivered/);

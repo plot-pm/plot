@@ -20,7 +20,7 @@ const gate = path.join(repoRoot, 'scripts', 'check-host-https-callers.sh');
 const run = (root: string) => spawnSync('bash', [gate, root], { encoding: 'utf8' });
 
 /** A throwaway tree holding the given files, keyed by relative path. */
-const treeWith = (files: { [s: string]: unknown; }|ArrayLike<unknown>) => {
+const treeWith = (files: Record<string, string>) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'plot-hosthttps-'));
   for (const [rel, body] of Object.entries(files)) {
     const full = path.join(dir, rel);

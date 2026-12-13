@@ -42,7 +42,7 @@ const printed = (vars: { PLOT_HARNESS: string; }) => {
         `#!/bin/sh\nfor a in "$@"; do printf '%s\\n' "$a"; done > ${JSON.stringify(launched)}\n`);
       fs.chmodSync(path.join(dir, name), 0o755);
     }
-    const env = {
+    const env: NodeJS.ProcessEnv = {
       ...process.env,
       PATH: `${dir}${path.delimiter}${process.env.PATH}`,
       PLOT_BRANCH: 'feature/x',

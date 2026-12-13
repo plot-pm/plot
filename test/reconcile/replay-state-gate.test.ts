@@ -19,6 +19,10 @@ function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
+/** The list of temporary directories this file made, hanging off `trackTemp`. */
+declare namespace trackTemp {
+  let paths: string[] | undefined;
+}
 process.on('exit', () => {
   for (const dir of trackTemp.paths ?? []) rmSync(dir, { recursive: true, force: true });
 });
@@ -48,7 +52,7 @@ function run(dir: string, command = 'git commit -m x') {
 // `stagedState` — the same shape `git rebase` leaves a conflict in. No
 // receipt is recorded for the picked commit: this fixture is its SECOND
 // presentation to the gate, after the receipt its first run spent is gone.
-function replayRepo({ pickedState, stagedState }) {
+function replayRepo({ pickedState, stagedState }: { pickedState: string; stagedState: string }) {
   const tmp = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-replay-gate-')));
   const dir = path.join(tmp, 'repo');
   mkdirSync(dir, { recursive: true });

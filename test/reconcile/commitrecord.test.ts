@@ -19,21 +19,23 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const recorder = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-commit-record.sh');
 const installer = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-install-commit-record.sh');
 
-let tmp: fs.PathLike;
+let tmp: string;
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { encoding: 'utf8', cwd, stdio: ['ignore', 'pipe', 'pipe'] });
 
 /** Run a script in `cwd`; never throws, so the outcome word is readable. */
-const run = (script: string, cwd: string, ...args: (string|undefined)[]) => {
+const run = (script: string, cwd: string, ...args: string[]) => {
   try {
     return { code: 0, out: execFileSync('bash', [script, ...args], { encoding: 'utf8', cwd, stdio: ['ignore', 'pipe', 'pipe'] }) };
-  } catch (e) {
+  } catch (caught) {
+    const e = execFailure(caught);
     return { code: e.status, out: `${e.stdout ?? ''}${e.stderr ?? ''}` };
   }
 };
@@ -76,7 +78,7 @@ const estate = () => {
 };
 
 /** An agent advances `origin/main`, exactly as the fleet does. */
-const agentPushes = ({ root, bare }, content = 'v2-newer\n') => {
+const agentPushes = ({ root, bare }: { root: string; bare: string }, content = 'v2-newer\n') => {
   const agent = fs.mkdtempSync(path.join(root, 'agent-'));
   git(root, 'clone', '-q', bare, agent);
   git(agent, 'config', 'user.email', 'a@b.c');

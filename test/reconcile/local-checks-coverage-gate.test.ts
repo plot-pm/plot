@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // gate basename -> why it cannot run locally
-const CI_ONLY = {
+const CI_ONLY: Record<string, string> = {
   'check-host-https-callers.sh':
     'github-reads-in-process names it a CI gate and adds no Local checks entry; its contract test runs locally with the gate tests',
 };

@@ -25,7 +25,7 @@
 // `command -v gh` before calling it.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, type ExecFileSyncOptionsWithStringEncoding } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -101,7 +101,10 @@ function plan(repo: string, slug: string, branch: string, { deferred = false } =
   );
 }
 
-function stubGh(tmp: string, prs: { [x: number]: { mergedAt: string; number: any; }[]; "feature/squash-landed"?: { mergedAt: string; number: number; }[]; "feature/ahead-of-main-forever"?: { mergedAt: string; number: number; }[]; "feature/closed-but-merged"?: { mergedAt: string; number: number; state: string; }[]; "feature/genuinely-unlanded"?: { mergedAt: null; number: number; open: boolean; }[]; "feature/somebody-is-reading-it"?: { mergedAt: string; number: number; }[]; main?: { mergedAt: string; number: number; }[]; "feature/commits-after-the-merge"?: { mergedAt: string; number: number; headRefOid: string; }[]; feature?: { mergedAt: string; number: number; }[]; "feature/x"?: { mergedAt: string; number: number; }[]|{ mergedAt: string; number: number; }[]; "feature/reaped-twice"?: { mergedAt: string; number: number; }[]; "feature/pin-aged-out"?: { mergedAt: string; number: number; }[]; "feature/unrelated"?: { mergedAt: string; number: number; }[]; "feature/pin-still-young"?: { mergedAt: string; number: number; }[]; "feature/unrelated2"?: { mergedAt: string; number: number; }[]; "feature/never-diverged"?: { mergedAt: null; number: number; open: boolean; }[]; "feature/refusal-still-holds"?: { mergedAt: string; number: number; }[]; }) {
+/** One PR the stub `gh` answers for a branch. */
+type StubPr = { mergedAt: string | null; number: number; state?: string; open?: boolean; headRefOid?: string };
+
+function stubGh(tmp: string, prs: Record<string, StubPr[]>) {
   const bin = path.join(tmp, 'bin');
   fs.mkdirSync(bin, { recursive: true });
   const gh = path.join(bin, 'gh');
@@ -136,7 +139,7 @@ function brokenGh(tmp: string) {
  * produce that record — a bare `--yes` with no record acts on nothing.
  */
 function run(repo: string, bin: string, ...args: string[]) {
-  const opts = {
+  const opts: ExecFileSyncOptionsWithStringEncoding = {
     encoding: 'utf8',
     cwd: repo,
     env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
@@ -365,7 +368,7 @@ test('a branch with a commit after the merged PR head survives --yes', () => {
 test('--max bounds the branch sweep', () => {
   const { tmp, repo } = makeRepo();
   const branches = ['feature/one', 'feature/two', 'feature/three'];
-  const prs = {};
+  const prs: Record<string, StubPr[]> = {};
   branches.forEach((b, i) => {
     squashedBranch(repo, b);
     prs[b] = [{ mergedAt: '2026-09-01T10:00:00Z', number: 600 + i }];
@@ -567,7 +570,7 @@ test('a contained branch with no commits of its own is kept by both kinds', () =
 });
 
 /** A plan file in `docs/plans/` linked from no index, or only from `delivered/`. */
-function plainPlan(repo: string, slug: string, branch: string, { phase = 'Released', annotation = 'deferred: moved to a-row-is-a-tuple', index = null } = {}) {
+function plainPlan(repo: string, slug: string, branch: string, { phase = 'Released', annotation = 'deferred: moved to a-row-is-a-tuple', index = null }: { phase?: string; annotation?: string; index?: string | null } = {}) {
   const file = path.join(repo, 'docs', 'plans', `${slug}.md`);
   fs.writeFileSync(
     file,

@@ -20,21 +20,23 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const install = path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-install-prompt.sh');
 const template = path.join(repoRoot, 'skills', 'plot', 'templates', 'worker-prompt.sh');
 
-let tmp: fs.PathLike;
+let tmp: string;
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /** Run the installer in `cwd`; never throws, so the outcome word is readable. */
-const run = (cwd: string, ...args: (string|undefined)[]) => {
+const run = (cwd: string, ...args: string[]) => {
   try {
     return { code: 0, out: execFileSync('bash', [install, ...args], { encoding: 'utf8', cwd, stdio: ['ignore', 'pipe', 'pipe'] }) };
   } catch (e) {
-    return { code: e.status, out: `${e.stdout ?? ''}${e.stderr ?? ''}` };
+    const failure = execFailure(e);
+    return { code: failure.status, out: `${failure.stdout ?? ''}${failure.stderr ?? ''}` };
   }
 };
 
@@ -86,10 +88,10 @@ test('template: carries the invocation and no session decision of its own', () =
 // person's answer sits below every earlier finding. Measured 2026-11-15: an
 // agent read the first 40 lines, found only an old restart entry and stayed
 // blocked. The prompt names the answer's heading only when the loop passes one.
-const promptText = (file: string, heading: string|undefined, amendment: string|undefined) => {
+const promptText = (file: string, heading?: string, amendment?: string) => {
   const fake = path.join(tmp, 'fake-harness');
   fs.writeFileSync(fake, '#!/usr/bin/env bash\nprintf \'%s\\n\' "$@"\n', { mode: 0o755 });
-  const env = { ...process.env, PLOT_HARNESS: fake, PLOT_BRANCH: 'feature/x', PLOT_SESSION_ID: '' };
+  const env: NodeJS.ProcessEnv = { ...process.env, PLOT_HARNESS: fake, PLOT_BRANCH: 'feature/x', PLOT_SESSION_ID: '' };
   delete env.PLOT_CONTINUATION_HEADING;
   delete env.PLOT_AMENDMENT_HEADING;
   if (heading !== undefined) env.PLOT_CONTINUATION_HEADING = heading;

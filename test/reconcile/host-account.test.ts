@@ -53,8 +53,8 @@ const sandbox = (remote: string) => {
   return { root, ghConfig, bin, called };
 };
 
-const account = (box: { root: any; ghConfig: any; bin: any; called?: string; }, backend: string, extra = {}) => {
-  const env = {
+const account = (box: { root: any; ghConfig: any; bin: any; called?: string; }, backend: string, extra: Record<string, string> = {}) => {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     PATH: `${box.bin}:${process.env.PATH}`,
     PLOT_HOST: backend,

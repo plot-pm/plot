@@ -11,16 +11,17 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath, URL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const deliver = path.join(SCRIPTS, 'plot-deliver.sh');
 
-let tmp: fs.PathLike, origin, repo: string, stubDir: fs.PathLike, issueCalls: string|number|URL|Buffer<ArrayBufferLike>, repoLabelsFile: fs.PathOrFileDescriptor, issueLabelsFile: fs.PathOrFileDescriptor;
+let tmp: string, origin: string, repo: string, stubDir: string, issueCalls: string, repoLabelsFile: string, issueLabelsFile: string;
 
 function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', cwd });
@@ -28,7 +29,7 @@ function git(cwd: string, ...args: string[]) {
 
 function run(args: string[], { cwd = repo, expectFail = false } = {}) {
   try {
-    const childEnv = {
+    const childEnv: NodeJS.ProcessEnv = {
       ...process.env,
       PATH: `${stubDir}:${process.env.PATH}`,
       PLOT_HOST: 'github',
@@ -45,7 +46,8 @@ function run(args: string[], { cwd = repo, expectFail = false } = {}) {
     });
     if (expectFail) assert.fail(`expected a refusal, got:\n${out}`);
     return { code: 0, out, err: '' };
-  } catch (e) {
+  } catch (caught) {
+    const e = execFailure(caught);
     if (!expectFail) assert.fail(`unexpected failure:\n${e.stdout}\n${e.stderr}`);
     return { code: e.status, out: e.stdout || '', err: e.stderr || '' };
   }
@@ -150,7 +152,7 @@ after(() => {
   if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-const PLAN = (extra = {}) => `# Release me
+const PLAN = (extra: { issue?: string; pr?: number } = {}) => `# Release me
 
 ## Status
 
@@ -184,7 +186,7 @@ const OTHER_PLAN = (issue: string, phase = 'Approved') => `# Other plan
 - \`feature/beta\` — in flight
 `;
 
-function makeRepo(planBody = PLAN({ issue: '#7' }), { otherPlan, otherPlanActive = true } = {}) {
+function makeRepo(planBody = PLAN({ issue: '#7' }), { otherPlan, otherPlanActive = true }: { otherPlan?: string; otherPlanActive?: boolean } = {}) {
   if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-release-tracker-'));
   issueCalls = path.join(tmp, 'issue.calls');
@@ -228,7 +230,7 @@ function issueCallLines() {
 }
 
 /** The current label set a file tracks, comma-joined by the stub; [] once no file is seeded. */
-function labelSet(file: string|number|URL|Buffer<ArrayBufferLike>) {
+function labelSet(file: string) {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split(',').filter(Boolean) : [];
 }
 

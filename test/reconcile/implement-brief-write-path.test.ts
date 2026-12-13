@@ -25,7 +25,7 @@ const skillPath = path.join(repoRoot, 'skills', 'plot-implement', 'SKILL.md');
 const skill = readFileSync(skillPath, 'utf8');
 
 /** Returns the text of step 4 ("Hand-off Brief") through the end of step 5, and fails where either heading is missing. */
-const stepsOf = (text: string|string[]) => {
+const stepsOf = (text: string) => {
   const from = text.indexOf('### 4. Hand-off Brief');
   const to = text.indexOf('### 6. Summary');
   assert.ok(from >= 0, 'SKILL.md must carry the heading "### 4. Hand-off Brief"');

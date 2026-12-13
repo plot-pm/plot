@@ -54,6 +54,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFailure } from './exec-failure.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dispatch = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-dispatch.sh');
@@ -65,7 +66,7 @@ const alive = (pid: number) => {
     process.kill(pid, 0);
     return true;
   } catch (e) {
-    return e.code === 'EPERM';
+    return execFailure(e).code === 'EPERM';
   }
 };
 
@@ -149,7 +150,7 @@ test('a sandboxed dispatch writes no manifest into the root PLOT_REPO_ROOT names
     // The env is built the way the helper under test builds it, INCLUDING the
     // scrub. This asserts the shape the three choke points now share: a run
     // handed `PLOT_REPO_ROOT` writes where its own `## Plot Config` says.
-    const env = { ...process.env, PLOT_REPO_ROOT: decoy };
+    const env: NodeJS.ProcessEnv = { ...process.env, PLOT_REPO_ROOT: decoy };
     delete env.PLOT_REPO_ROOT;
     // The restart controller refuses an unanswered PR question, so the
     // sandbox's host answers "no PR".

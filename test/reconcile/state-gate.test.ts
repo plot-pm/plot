@@ -30,6 +30,10 @@ function trackTemp(dir: string) {
   (trackTemp.paths ??= []).push(dir);
   return dir;
 }
+/** The list of temporary directories this file made, hanging off `trackTemp`. */
+declare namespace trackTemp {
+  let paths: string[] | undefined;
+}
 process.on('exit', () => {
   for (const dir of trackTemp.paths ?? []) rmSync(dir, { recursive: true, force: true });
 });
@@ -43,14 +47,14 @@ const plan = (state: string) => `# P\n\n## Status\n\n- **State:** ${state}\n- **
 const sprint = (state: string) => `# S\n\n## Status\n\n- **State:** ${state}\n- **Release:** 1.0.0\n`;
 
 // A repo carrying one committed plan, plus whatever the case stages on top.
-function repo({ files = {}, committed = {} } = {}) {
+function repo({ files = {}, committed = {} }: { files?: Record<string, string>; committed?: Record<string, string> } = {}) {
   const tmp = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-state-gate-')));
   const dir = path.join(tmp, 'repo');
   mkdirSync(dir, { recursive: true });
   const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
   sh('git init -q -b main && git config user.email t@t && git config user.name t && git config commit.gpgsign false');
 
-  const write = (rel: string, body: unknown) => {
+  const write = (rel: string, body: string) => {
     const full = path.join(dir, rel);
     mkdirSync(path.dirname(full), { recursive: true });
     writeFileSync(full, body);
@@ -700,7 +704,7 @@ test('state gate: removing a Spike approved record is refused and no command own
 // `origin` names what `refs/remotes/origin/main` points at: `side` (the
 // default) makes the other parent one `origin/main` contains, `base` makes it
 // one it does not (`no`), and `none` leaves the ref absent (`unknown`).
-function mergeFixture({ path: rel, base, ours, theirs, receiptForTheirs, origin = 'side' }) {
+function mergeFixture({ path: rel, base, ours, theirs, receiptForTheirs, origin = 'side' }: { path: string; base: string; ours?: string; theirs: string; receiptForTheirs?: string; origin?: string }) {
   const dir = repo({ committed: { [rel]: base } });
   const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
   if (origin === 'base') sh('git update-ref refs/remotes/origin/main HEAD');
@@ -828,7 +832,7 @@ test('state gate: an octopus merge matching only the second other parent still p
 // A plan `origin/main` added with its spike record after the desk branched off
 // is missing at the merge base. A missing file holds no record, which equals
 // `HEAD`'s side, so the merge carries main's record with no receipt.
-const newPlanFromMain = ({ origin }) => {
+const newPlanFromMain = ({ origin }: { origin: string }) => {
   const dir = repo({ committed: { 'README.md': 'base\n' } });
   const sh = (c: string) => execSync(c, { cwd: dir, stdio: 'pipe' });
   sh('git checkout -qb side');
@@ -959,7 +963,7 @@ test('state gate: an issue added to a Draft plan passes with no receipt', () => 
 
 // A repo whose declared state ref holds an Approved plan, with the main
 // checkout staging a squash of that tip (D14). `extra` stages more on top.
-function squashRepo({ key = 'plot/state', trackRef = 'refs/remotes/origin/plot/state', extra = {} } = {}) {
+function squashRepo({ key = 'plot/state', trackRef = 'refs/remotes/origin/plot/state', extra = {} }: { key?: string; trackRef?: string; extra?: Record<string, string> } = {}) {
   const claude = `# R\n\n## Plot Config\n\n${key === '' ? '' : `- **State branch:** ${key}\n`}`;
   const planPath = 'docs/plans/2026-01-01-x.md';
   const dir = repo({ committed: { 'CLAUDE.md': claude, [planPath]: plan('Draft') } });
