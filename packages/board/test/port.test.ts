@@ -21,6 +21,7 @@ import {
   writeImplementCommand,
   request,
   rmTree,
+  type RunningServer,
 } from './helpers.ts';
 
 const APPROVED = `# Ship the widget
@@ -66,7 +67,7 @@ function runServer(cwd: any, env = {}) {
 }
 
 describe('PORT=0 binds zero and reports what the OS gave', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -95,7 +96,7 @@ describe('PORT=0 binds zero and reports what the OS gave', () => {
 });
 
 describe('the BOUND port reaches the same-origin check', () => {
-  let tmp: string, server: unknown, stub: { implementBin: any; dir: any; cleanup: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
+  let tmp: string, server: RunningServer, stub: { implementBin: any; dir: any; cleanup: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
@@ -193,7 +194,7 @@ describe('the default port is unchanged', () => {
 });
 
 describe('the board answers on both loopback families', () => {
-  let tmp: string, server: unknown, stub: { implementBin: any; dir: any; cleanup: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
+  let tmp: string, server: RunningServer, stub: { implementBin: any; dir: any; cleanup: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });

@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { startServer, fetchBoard, makeRepo, rmTree, SCRIPTS_DIR } from './helpers.ts';
+import { startServer, fetchBoard, makeRepo, rmTree, SCRIPTS_DIR, type RunningServer } from './helpers.ts';
 
 const PLAN = `# Ship the widget
 
@@ -67,7 +67,7 @@ const attachClient = (port: any) => new Promise((resolve, reject) => {
 describe('/api/board carries whose a card\'s PR is', () => {
   let tmp: string;
   let scripts: string;
-  let server: unknown;
+  let server: RunningServer;
   let detach: unknown;
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-09-25-ship-the-widget.md', content: PLAN }] });

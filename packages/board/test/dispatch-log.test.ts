@@ -13,7 +13,7 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { startServer, makeRepo, request, rmTree } from './helpers.ts';
+import { startServer, makeRepo, request, rmTree, type RunningServer } from './helpers.ts';
 
 const PLAN = `# Ship the widget
 ## Status
@@ -25,7 +25,7 @@ const PLAN = `# Ship the widget
 const logPathFor = (repoRoot: string, slug: string) => path.join(repoRoot, '.worktrees', `plot-dispatch-${slug}.log`);
 
 describe('GET /api/dispatch-log: the dispatcher log, keyed by slug', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
   const written: string[] = [];
 
   before(async () => {

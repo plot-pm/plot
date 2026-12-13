@@ -5,7 +5,8 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { startServer, fetchBoard, makeRepo, rmTree } from './helpers.ts';
+import { startServer, fetchBoard, makeRepo, rmTree, type RunningServer } from './helpers.ts';
+import type { Board } from '../src/contract/schema.ts';
 
 const plan = (title: string, phase: string) => `# ${title}
 ## Status
@@ -31,7 +32,7 @@ const withConfig = (tmp: string, phases: string) =>
 describe('board: a declared map with three phases', () => {
   const MAP = 'Idea = plan:draft, plan:design; Build = plan:approved; Done = plan:delivered, plan:released';
   const NAMES = ['Idea', 'Build', 'Done'];
-  let tmp: string, server: unknown, board: unknown;
+  let tmp: string, server: RunningServer, board: Board;
 
   before(async () => {
     tmp = makeRepo({ plans: PLANS });
@@ -85,7 +86,7 @@ describe('board: a declared map with three phases', () => {
 });
 
 describe('board: a refused map falls back to the defaults and says why', () => {
-  let tmp: string, server: unknown, board: unknown;
+  let tmp: string, server: RunningServer, board: Board;
 
   before(async () => {
     tmp = makeRepo({ plans: PLANS });

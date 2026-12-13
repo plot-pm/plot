@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { startServer, makeRepo, request, rmTree, SCRIPTS_DIR } from './helpers.ts';
+import { startServer, makeRepo, request, rmTree, SCRIPTS_DIR, type RunningServer } from './helpers.ts';
 
 const PLAN = `# Registry
 ## Status
@@ -71,7 +71,7 @@ async function fleet(port: any) {
 }
 
 describe('the fleet payload carries the agent registry', () => {
-  let tmp: string, server: unknown, stub: { dir: any; }, home: string;
+  let tmp: string, server: RunningServer, stub: { dir: any; }, home: string;
   const WT = '/tmp/plot-registry-wt';
   const SESSION = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 
@@ -149,7 +149,7 @@ describe('an agent whose process is genuinely alive reaches the wire as running'
   // The wave's reason to exist, end to end: a manifest with a pid and a worktree
   // carrying a live `.plot-worker.pid` must reach the board payload as `running`,
   // through the real `plot-worker-state.sh` the server reuses.
-  let tmp: string, server: unknown, stub: { dir: any; }, wt: string;
+  let tmp: string, server: RunningServer, stub: { dir: any; }, wt: string;
   const SESSION = 'cccccccc-1111-2222-3333-444444444444';
 
   before(async () => {
@@ -175,7 +175,7 @@ describe('an agent whose process is genuinely alive reaches the wire as running'
 });
 
 describe('a repo where no dispatch has run', () => {
-  let tmp: string, server: unknown, stub: { dir: any; };
+  let tmp: string, server: RunningServer, stub: { dir: any; };
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-20-registry.md', content: PLAN }] });

@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { startServer, makeRepo, request, rmTree, SCRIPTS_DIR } from './helpers.ts';
+import { startServer, makeRepo, request, rmTree, SCRIPTS_DIR, type RunningServer } from './helpers.ts';
 
 const DELIVERED_NO_PR = `# Ship the widget
 ## Status
@@ -106,7 +106,7 @@ function makeBlockingDeliverStub() {
 }
 
 describe('POST /api/release: answers 202 and starts plot-deliver.sh --release', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: DELIVERED_NO_PR }] });
@@ -179,7 +179,7 @@ describe('POST /api/release: answers 202 and starts plot-deliver.sh --release', 
 });
 
 describe('POST /api/release: validates its body before starting anything', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: DELIVERED_NO_PR }] });
@@ -218,7 +218,7 @@ describe('POST /api/release: validates its body before starting anything', () =>
 });
 
 describe('POST /api/release: a refused request runs nothing', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: DELIVERED_NO_PR }] });
@@ -244,7 +244,7 @@ describe('POST /api/release: a refused request runs nothing', () => {
 });
 
 describe('POST /api/release: the binding is the authorisation', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: DELIVERED_NO_PR }] });
@@ -264,7 +264,7 @@ describe('POST /api/release: the binding is the authorisation', () => {
 });
 
 describe('POST /api/release: a second call for a running slug is refused, per slug', () => {
-  let tmp: string, server: unknown, stub: { dir: any; cleanup: any; release: any; block: any; };
+  let tmp: string, server: RunningServer, stub: { dir: any; cleanup: any; release: any; block: any; };
 
   before(async () => {
     tmp = makeRepo({

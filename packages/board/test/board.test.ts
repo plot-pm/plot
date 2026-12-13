@@ -6,7 +6,8 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { startServer, fetchBoard, makeRepo, rmTree } from './helpers.ts';
+import { startServer, fetchBoard, makeRepo, rmTree, type RunningServer } from './helpers.ts';
+import type { Board } from '../src/contract/schema.ts';
 
 // ── Plan / sprint / story fixtures ───────────────────────────────────────────
 
@@ -93,7 +94,7 @@ const DESIGN = `# Spike the sync protocol
 // ── Rich repo: contract fields, phase mapping, discovery ─────────────────────
 
 describe('board: contract fields + frontmatter visibility', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
 
   before(async () => {
     tmp = makeRepo({
@@ -261,7 +262,7 @@ describe('board: contract fields + frontmatter visibility', () => {
 // ── Edge cases: missing dirs, symlink dedup, broken symlinks ─────────────────
 
 describe('board: missing optional dirs', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-01-15-webhook-support.md', content: DRAFT }] });
     server = await startServer(tmp);
@@ -282,7 +283,7 @@ describe('board: missing optional dirs', () => {
 });
 
 describe('board: symlink dedup + broken symlink tolerance', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
   before(async () => {
     tmp = makeRepo({
       plans: [{ name: '2026-03-15-board-sync.md', content: APPROVED }],
@@ -306,7 +307,7 @@ describe('board: symlink dedup + broken symlink tolerance', () => {
 });
 
 describe('board: a directory named *.md is ignored, not fed to the parser', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-03-15-board-sync.md', content: APPROVED }] });
     // A directory whose name ends in .md would pass the extension check; the
@@ -336,7 +337,7 @@ describe('board: a directory named *.md is ignored, not fed to the parser', () =
 // the Ready badge and Start button key on; it just no longer moves the column.
 
 describe('board: Approved is Development, Ready or In progress, via the started flag', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
 
   before(async () => {
     tmp = makeRepo({
@@ -398,7 +399,7 @@ describe('board: Approved is Development, Ready or In progress, via the started 
 });
 
 describe('board: the checklist badge reads the newest release by version', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-01-15-webhook-support.md', content: DRAFT }] });
     const releases = path.join(tmp, 'docs/releases');
@@ -435,7 +436,7 @@ const WITH_PRS = `# Ship the widget
 `;
 
 describe('board: PR numbers reach the card, links never get invented', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
   before(async () => {
     tmp = makeRepo({ plans: [
       { name: '2026-08-16-ship-the-widget.md', content: WITH_PRS },
@@ -523,7 +524,7 @@ END-CHALLENGE-THE-PLAN-METADATA -->
 `;
 
 describe('board: a card carries its interrogation round, or carries nothing', () => {
-  let tmp: string, server: unknown;
+  let tmp: string, server: RunningServer;
   before(async () => {
     tmp = makeRepo({ plans: [
       { name: '2026-08-17-questioned-draft.md', content: INTERROGATED },
@@ -537,7 +538,7 @@ describe('board: a card carries its interrogation round, or carries nothing', ()
     if (tmp) rmTree(tmp);
   });
 
-  const cardOf = (board: unknown, slug: string) =>
+  const cardOf = (board: Board, slug: string) =>
     board.columns.flatMap((c: { cards: any; }) => c.cards).find((c: { slug: any; }) => c.slug === slug);
 
   it('reads the round out of the real metadata block', async () => {

@@ -18,7 +18,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { startServer, fetchBoard, fetchRaw, rmTree, SCRIPTS_DIR } from './helpers.ts';
+import { startServer, fetchBoard, fetchRaw, rmTree, SCRIPTS_DIR, type RunningServer } from './helpers.ts';
+import type { Board } from '../src/contract/schema.ts';
 
 const RUN = (cwd: string) => (...args: readonly string[]) =>
   execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
@@ -86,13 +87,13 @@ function pushToRef(fx: { tmp?: string; bare?: string; author: any; board: any; }
   RUN(fx.board)('fetch', '-q', 'origin');
 }
 
-const cardsOf = (board: unknown) => board.columns.flatMap((c: { cards: any; }) => c.cards);
-const cardFor = (board: unknown, slug: string) => cardsOf(board).find((c: { slug: any; }) => c.slug === slug);
+const cardsOf = (board: Board) => board.columns.flatMap((c: { cards: any; }) => c.cards);
+const cardFor = (board: Board, slug: string) => cardsOf(board).find((c: { slug: any; }) => c.slug === slug);
 
 describe('the board reads the ref, not the checkout', () => {
   describe('a plan approved on the ref and never pulled', () => {
     let fx: { board: any; tmp: any; bare?: string; author?: string; };
-    let server: unknown;
+    let server: RunningServer;
     before(async () => {
       // Item 1, in the measured shape: the ref says Approved, the checkout has
       // never seen that commit and still says Draft.
@@ -136,7 +137,7 @@ describe('the board reads the ref, not the checkout', () => {
 
   describe('the one-directional merge', () => {
     let fx: { board: any; tmp: any; bare?: string; author?: string; };
-    let server: unknown;
+    let server: RunningServer;
     before(async () => {
       fx = makeSplitRepo({
         onRef: { '2026-01-01-shared.md': plan({ phase: 'Approved', title: 'Shared plan' }) },
