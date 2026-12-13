@@ -39,13 +39,23 @@ const USAGE =
   '       census-gate.ts --only before (--base <ref> | --before <sha>) --report <file> [--build <sh>] [--run <sh>]\n' +
   '       census-gate.ts --compare <head report> <before report>';
 
-const usage = (why: string) => {
+const usage: (why: string) => never = (why) => {
   console.error(`census-gate: ${why}\n${USAGE}`);
   process.exit(2);
 };
 
-const parseArgs = (argv: string|any[]) => {
-  const opts = { build: DEFAULT_BUILD, run: DEFAULT_RUN };
+type CensusOpts = {
+  build: string;
+  run: string;
+  compare?: { head: string; before: string };
+  base?: string;
+  before?: string;
+  only?: 'head' | 'before';
+  report?: string;
+};
+
+const parseArgs = (argv: string[]) => {
+  const opts: CensusOpts = { build: DEFAULT_BUILD, run: DEFAULT_RUN };
   for (let i = 0; i < argv.length; ) {
     const flag = argv[i];
     if (flag === '--compare') {
@@ -82,6 +92,9 @@ const parseArgs = (argv: string|any[]) => {
   return opts;
 };
 
+/** Reads a value `parseArgs` has already required; it never reaches `usage` after a parsed argv. */
+const required = (value: string | undefined, flag: string): string => value ?? usage(`${flag} needs a value`);
+
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
 const sh = (cwd: string, command: string, env: NodeJS.ProcessEnv) => spawnSync('sh', ['-c', command], { cwd, env, stdio: 'inherit' }).status;
@@ -93,11 +106,11 @@ const printComparison = (baseReport: string, headReport: string) => {
   return ok;
 };
 
-const resolveBefore = (root: string, opts: { build?: string; run?: string; before?: any; base?: any; }) =>
-  opts.before !== undefined ? git(root, 'rev-parse', '--verify', `${opts.before}^{commit}`) : git(root, 'merge-base', 'HEAD', opts.base);
+const resolveBefore = (root: string, opts: CensusOpts) =>
+  opts.before !== undefined ? git(root, 'rev-parse', '--verify', `${opts.before}^{commit}`) : git(root, 'merge-base', 'HEAD', required(opts.base, '--base'));
 
 /** Builds the "before" tree and runs HEAD's rows against it. Returns false when the build failed. */
-const runBefore = (root: string, tmp: string, opts: { build: any; run: any; }, before: string, report: string) => {
+const runBefore = (root: string, tmp: string, opts: CensusOpts, before: string, report: string) => {
   const baseTree = join(tmp, 'before');
   git(root, 'worktree', 'add', '--detach', baseTree, before);
   try {
@@ -123,7 +136,7 @@ const main = () => {
   try {
     if (opts.only === 'head') {
       console.log(`census-gate: HEAD ${head}`);
-      const status = sh(root, opts.run, { ...process.env, [CENSUS_REPORT_ENV]: resolve(opts.report), [CENSUS_PRODUCT_ENV]: root });
+      const status = sh(root, opts.run, { ...process.env, [CENSUS_REPORT_ENV]: resolve(required(opts.report, '--report')), [CENSUS_PRODUCT_ENV]: root });
       if (status !== 0) console.log(`census-gate: the census against HEAD exited ${status}`);
       return status === 0 ? 0 : 1;
     }
@@ -131,7 +144,7 @@ const main = () => {
     console.log(`census-gate: HEAD ${head}, before ${before}`);
     if (opts.only === 'before') {
       if (before === head) console.log('census-gate: the "before" is HEAD itself; nothing to compare');
-      else runBefore(root, tmp, opts, before, resolve(opts.report));
+      else runBefore(root, tmp, opts, before, resolve(required(opts.report, '--report')));
       return 0;
     }
     const headReport = join(tmp, 'head.jsonl');

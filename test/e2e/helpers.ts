@@ -15,6 +15,12 @@ export const REPO_ROOT = path.resolve(here, '..', '..');
 export const SCRIPTS = path.join(REPO_ROOT, 'skills', 'plot', 'scripts');
 export const TEMPLATE = path.join(REPO_ROOT, 'skills', 'plot', 'templates', 'plan.md');
 
+/** The fields `execFileSync` and `execSync` attach to the error they throw. */
+export type ExecFailure = Error & { status?: number | null; stdout?: string | Buffer; stderr?: string | Buffer };
+
+/** Reads a caught value as an `execFileSync` failure; every error it throws is an `Error`. */
+export const isExecFailure = (e: unknown): e is ExecFailure => e instanceof Error;
+
 export function sh(cwd: string, cmd: string) {
   return execSync(cmd, { cwd, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
 }
@@ -96,7 +102,8 @@ export function staffDesk(work: string, branch: string,
   return { worktree, out };
 }
 
-export function runScript(script: string, args: any[], { cwd, stub, env = {} }: { cwd: any; stub?: any; }) {
+export function runScript(script: string, args: string[],
+  { cwd, stub, env = {} }: { cwd: string; stub?: { dir: string }; env?: NodeJS.ProcessEnv }) {
   return execFileSync('bash', [path.join(SCRIPTS, script), ...args], {
     cwd,
     encoding: 'utf8',
@@ -108,9 +115,9 @@ export function runScript(script: string, args: any[], { cwd, stub, env = {} }: 
   });
 }
 
-export function planMeta(cwd: string, file: string, stub: { dir: string; calls: () => string[]; }|undefined) {
+export function planMeta(cwd: string, file: string, stub?: { dir: string; calls: () => string[]; }) {
   const out = runScript('plot-plan-meta.sh', [file], { cwd, stub });
-  return JSON.parse(out.trim().split('\n').pop());
+  return JSON.parse(out.trim().split('\n').pop() ?? '');
 }
 
 /**
@@ -123,7 +130,7 @@ export function planMeta(cwd: string, file: string, stub: { dir: string; calls: 
  * lifecycle step that required the link to exist — the harness guaranteed the
  * precondition that was under test.
  */
-export function instantiatePlan(work: string, { date, slug, title, fields = {}, link = true }: { date: string; slug: any; title: any; link?: false; fields?: { Review: string; Impl: string; }|{ Review: string; Impl: string; }|{ Review: string; Impl: string; }|{ Type: string; Review: string; Impl: string; }; }) {
+export function instantiatePlan(work: string, { date, slug, title, fields = {}, link = true }: { date: string; slug: string; title: string; link?: boolean; fields?: Record<string, string>; }) {
   let t = fs.readFileSync(TEMPLATE, 'utf8')
     .replace(/<title>/g, title)
     .replace(/<slug>/g, slug);
@@ -173,7 +180,7 @@ export function recordApproval(work: string, rel: string, { who = 'alice', chann
   fs.writeFileSync(f, t);
 }
 
-export function recordStarted(work: string, rel: string, { who = 'alice', branch, date = '2026-07-31' }: { branch: string; }) {
+export function recordStarted(work: string, rel: string, { who = 'alice', branch, date = '2026-07-31' }: { who?: string; branch: string; date?: string; }) {
   const f = path.join(work, rel);
   let t = fs.readFileSync(f, 'utf8');
   t = t.replace(/- \*\*Approved:\*\* [^\n]*/, (m) => `${m}\n- **Started:** ${date}, ${who}, \`${branch}\``);
@@ -209,6 +216,7 @@ export function runGate(cwd: string, command: string) {
     execFileSync('bash', [path.join(SCRIPTS, 'plot-phase-gate.sh')], { cwd, input, encoding: 'utf8' });
     return 0;
   } catch (e) {
+    if (!isExecFailure(e)) throw e;
     return e.status;
   }
 }
