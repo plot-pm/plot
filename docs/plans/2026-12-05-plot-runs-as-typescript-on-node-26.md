@@ -20,6 +20,7 @@
 - **Started:** 2026-12-13, Jan Wloka, `infra/type-package-and-e2e-tests`
 - **Started:** 2026-12-13, Jan Wloka, `infra/type-contract-tests-b`
 - **Started:** 2026-12-13, Jan Wloka, `infra/type-contract-tests-a`
+- **Started:** 2026-12-13, Jan Wloka, `infra/type-contract-tests-c`
 
 ## Changelog
 
