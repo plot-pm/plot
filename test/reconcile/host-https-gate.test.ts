@@ -55,11 +55,11 @@ for (const [pattern, body] of Object.entries(VIOLATIONS)) {
 }
 
 test('host HTTPS gate: refuses a shipped script outside the named exceptions', () => {
-  const dir = treeWith({ 'skills/plot/scripts/plot-reach.mjs': "const r = await fetch('https://api.github.com/user');\n" });
+  const dir = treeWith({ 'skills/plot/scripts/plot-reach.ts': "const r = await fetch('https://api.github.com/user');\n" });
   try {
     const got = run(dir);
     assert.equal(got.status, 1, got.stdout);
-    assert.match(got.stdout, /skills\/plot\/scripts\/plot-reach\.mjs:1:/);
+    assert.match(got.stdout, /skills\/plot\/scripts\/plot-reach\.ts:1:/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

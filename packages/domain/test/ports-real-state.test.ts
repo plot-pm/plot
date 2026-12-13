@@ -209,7 +209,7 @@ describe('Refs reads this repository’s git state', () => {
       [
         '.changeset/a-harness-this-machine-cannot-run-refuses.md',
         'skills/plot/scripts/plot-dispatch.sh',
-        'test/reconcile/launch-resolution.test.ts',
+        'test/reconcile/launch-resolution.test.mjs',
       ],
     ],
   ])('reads what merge commit %s changed', async (sha, expected) => {

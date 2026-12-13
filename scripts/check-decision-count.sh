@@ -42,7 +42,7 @@
 #
 # THE NAME IS THE BACKTICKED TOKEN in the first cell, as `check-helper-table.sh`
 # reads it, so `` `x.sh` (sourced) `` names `x.sh`. A table row whose first cell
-# holds no backticked `.sh` or `.mjs` name fails. The bundle rows
+# holds no backticked `.sh`, `.mjs` or `.ts` name fails. The bundle rows
 # (`board/*.mjs`) share the table, have no Kind, and are not counted.
 #
 # THE TABLE ENDS AT ITS FIRST NON-TABLE LINE. A `.sh` row anywhere else in the
@@ -91,7 +91,7 @@ rows() {
     intable && /^\|[- |]+\|?$/ { next }
     intable && /^\|/ {
       name = token($2)
-      if (name ~ /\.mjs$/) next
+      if (name ~ /\.(mjs|ts)$/) next
       if (name !~ /\.sh$/) { print "!" NR ": the first cell names no backticked .sh script: " trim($2); next }
       kind = tolower(trim($(NF - 3)))
       if (NF != headerCells && index(known, " " kind " ") == 0) {

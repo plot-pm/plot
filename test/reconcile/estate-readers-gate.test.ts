@@ -42,14 +42,14 @@ const HEAD = `const here = path.dirname(fileURLToPath(import.meta.url));\nconst 
 const WALK_PLANS = `${HEAD}const files = readdirSync(path.join(repoRoot, ${PLANS}));\n`;
 
 test('a file that walks the plan directory with no marker fails, by name and directory', () => {
-  const r = run(rootWith({ 'walk.test.mjs': WALK_PLANS }));
+  const r = run(rootWith({ 'walk.test.ts': WALK_PLANS }));
   assert.equal(r.status, 1, r.stdout + r.stderr);
-  assert.match(r.stdout, /^ {2}test\/reconcile\/walk\.test\.mjs {2}reads docs\/plans$/m);
+  assert.match(r.stdout, /^ {2}test\/reconcile\/walk\.test\.ts {2}reads docs\/plans$/m);
   assert.match(r.stdout, /plot-reads: <dir>/);
 });
 
 test('the same file passes with the marker', () => {
-  const r = run(rootWith({ 'walk.test.mjs': `// plot-reads: docs/plans\n${WALK_PLANS}` }));
+  const r = run(rootWith({ 'walk.test.ts': `// plot-reads: docs/plans\n${WALK_PLANS}` }));
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
@@ -59,36 +59,36 @@ test("a path built from '..' segments or a 'docs/plans' string counts too", () =
     `${HEAD}readdirSync(path.join(repoRoot, '${['docs', 'plans'].join('/')}'));\n`,
     `${HEAD}readdirSync(\`\${repoRoot}/${['docs', 'plans'].join('/')}\`);\n`,
   ]) {
-    const r = run(rootWith({ 'walk.test.mjs': text }));
+    const r = run(rootWith({ 'walk.test.ts': text }));
     assert.equal(r.status, 1, `${text}\n${r.stdout}`);
   }
 });
 
 test('a marker for the plan directory does not cover the sprint directory', () => {
   const text = `// plot-reads: docs/plans\n${HEAD}readdirSync(path.join(repoRoot, ${SPRINTS}));\n`;
-  const r = run(rootWith({ 'sprints.test.mjs': text }));
+  const r = run(rootWith({ 'sprints.test.ts': text }));
   assert.equal(r.status, 1, r.stdout + r.stderr);
-  assert.match(r.stdout, /sprints\.test\.mjs {2}reads docs\/sprints/);
+  assert.match(r.stdout, /sprints\.test\.ts {2}reads docs\/sprints/);
 });
 
 test("a sandbox's plan directory does not count", () => {
   const text = "const repo = mkdtempSync('x');\nreaddirSync(path.join(repo, 'docs', 'plans', 'active'));\n";
-  const r = run(rootWith({ 'sandbox.test.mjs': text }));
+  const r = run(rootWith({ 'sandbox.test.ts': text }));
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
 test('a file with no readdirSync call does not count', () => {
-  const r = run(rootWith({ 'read.test.mjs': `${HEAD}readFileSync(path.join(repoRoot, ${PLANS}, 'x.md'));\n` }));
+  const r = run(rootWith({ 'read.test.ts': `${HEAD}readFileSync(path.join(repoRoot, ${PLANS}, 'x.md'));\n` }));
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
 test('the configured Plan directory is the one the gate reads', () => {
   const claude = '# X\n\n## Plot Config\n\n- **Plan directory:** plans/\n';
   const text = `${HEAD}readdirSync(path.join(repoRoot, 'plans'));\n`;
-  const r = run(rootWith({ 'walk.test.mjs': text }, claude));
+  const r = run(rootWith({ 'walk.test.ts': text }, claude));
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /reads plans$/m);
-  assert.equal(run(rootWith({ 'walk.test.mjs': `// plot-reads: plans/\n${text}` }, claude)).status, 0);
+  assert.equal(run(rootWith({ 'walk.test.ts': `// plot-reads: plans/\n${text}` }, claude)).status, 0);
 });
 
 test('this repository passes', () => {

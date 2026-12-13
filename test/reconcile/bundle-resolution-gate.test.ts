@@ -106,26 +106,20 @@ test('bundle gate: plot-board-probe.sh passes only because it is exempted by nam
     'the exemption names a line that no longer exists — delete the exemption');
 });
 
-test('bundle gate: plot-desk-dirt.sh and plot-bundle-commit-gate.sh pass only because they read build.ts, not a bundle', () => {
-  // `$wt/packages/board/build.ts` matches the SHAPE (`.../board/<name>.mjs`)
-  // without being a shipped bundle at all — it is the source the bundles are
-  // derived from, read against the worktree BEING ASKED ABOUT rather than this
-  // repository's own checkout. Exempted by name for that reason.
+test('bundle gate: a read of build.ts is not a bundle path, under any name', () => {
+  // `$wt/packages/board/build.ts` is the source the bundles are derived from.
+  // It ends in `.ts`, not `board/<name>.mjs`, so the pattern does not match it
+  // and `plot-desk-dirt.sh` and `plot-bundle-commit-gate.sh` need no exemption.
   const line = 'bundle="$wt/packages/board/build.ts"';
   for (const rel of [
     'skills/plot/scripts/plot-desk-dirt.sh',
     'skills/plot/scripts/plot-bundle-commit-gate.sh',
+    'skills/plot/scripts/plot-other.sh',
   ]) {
-    const exempt = treeWith(`#!/usr/bin/env bash\n${line}\n`, rel);
-    assert.equal(run(exempt).status, 0, `${rel} must pass: ${run(exempt).stdout}`);
-    rmSync(exempt, { recursive: true, force: true });
+    const tree = treeWith(`#!/usr/bin/env bash\n${line}\n`, rel);
+    assert.equal(run(tree).status, 0, `${rel} must pass: ${run(tree).stdout}`);
+    rmSync(tree, { recursive: true, force: true });
   }
-
-  // THE SAME LINE UNDER ANY OTHER NAME FAILS, so the pass above is the
-  // exemption and not a blind spot the pattern itself has.
-  const other = treeWith(`#!/usr/bin/env bash\n${line}\n`, 'skills/plot/scripts/plot-other.sh');
-  assert.equal(run(other).status, 1, 'the same line must fail outside the exempted files');
-  rmSync(other, { recursive: true, force: true });
 });
 
 test("bundle gate: passes on the repository's own tree", () => {

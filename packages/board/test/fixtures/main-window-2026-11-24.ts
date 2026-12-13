@@ -13,7 +13,7 @@ import type { UnsettledCommit, UnsettledReading } from '@plot-pm/domain/rules/se
 /** The commit at which {@link WINDOW_PATH_SET} was read: origin/main when the fix slice starts. */
 export const WINDOW_PATH_SET_AT = 'c7df7667de7890cfd2c1e46a6b12012b19dceaf5';
 
-/** `plotPathSetOf` at {@link WINDOW_PATH_SET_AT}: the sync paths and the bundles `packages/board/build.ts` declares. */
+/** `plotPathSetOf` at {@link WINDOW_PATH_SET_AT}: the sync paths and the bundles `packages/board/build.mjs` declares. */
 export const WINDOW_PATH_SET: readonly string[] = [
   "docs/plans/",
   "docs/plans/active/",
@@ -174,9 +174,9 @@ export const WINDOW_COMMITS: readonly WindowCommit[] = [
     committedAt: "2026-11-25T00:44:46Z",
     pushedAt: "2026-11-25T00:44:50Z",
     subject: "Merge pull request #3718 from plot-pm/bug/the-board-refuses-the-remote-write-opt-in",
-    files: [".changeset/the-board-refuses-the-remote-write-opt-in.md", "packages/board/src/server/index.ts", "packages/board/src/server/mock-fleet.ts", "packages/board/src/server/write-gate.ts", "packages/board/test/unit/write-gate.test.ts", "packages/board/test/write-gate.test.ts", "skills/plot-board/README.md"],
+    files: [".changeset/the-board-refuses-the-remote-write-opt-in.md", "packages/board/src/server/index.ts", "packages/board/src/server/mock-fleet.ts", "packages/board/src/server/write-gate.ts", "packages/board/test/unit/write-gate.test.ts", "packages/board/test/write-gate.test.mjs", "skills/plot-board/README.md"],
     ci: { conclusion: "success", at: "2026-11-25T01:04:59Z" },
-    verdict: { outside: [".changeset/the-board-refuses-the-remote-write-opt-in.md", "packages/board/src/server/index.ts", "packages/board/src/server/mock-fleet.ts", "packages/board/src/server/write-gate.ts", "packages/board/test/unit/write-gate.test.ts", "packages/board/test/write-gate.test.ts", "skills/plot-board/README.md"] },
+    verdict: { outside: [".changeset/the-board-refuses-the-remote-write-opt-in.md", "packages/board/src/server/index.ts", "packages/board/src/server/mock-fleet.ts", "packages/board/src/server/write-gate.ts", "packages/board/test/unit/write-gate.test.ts", "packages/board/test/write-gate.test.mjs", "skills/plot-board/README.md"] },
   },
   {
     sha: "f26de1cc0beb865f5f8b890b8e3ea347559dd050",
@@ -204,9 +204,9 @@ export const WINDOW_COMMITS: readonly WindowCommit[] = [
     committedAt: "2026-11-25T00:19:39Z",
     pushedAt: "2026-11-25T00:19:43Z",
     subject: "Merge pull request #3717 from plot-pm/bug/the-checklist-badge-orders-by-version",
-    files: [".changeset/the-checklist-badge-orders-by-version.md", "packages/board/src/server/board.ts", "packages/board/test/board.test.ts", "packages/domain/src/rules/release-checklist.ts", "packages/domain/test/release-checklist.test.ts"],
+    files: [".changeset/the-checklist-badge-orders-by-version.md", "packages/board/src/server/board.ts", "packages/board/test/board.test.mjs", "packages/domain/src/rules/release-checklist.ts", "packages/domain/test/release-checklist.test.ts"],
     ci: { conclusion: "cancelled", at: "2026-11-25T00:20:34Z" },
-    verdict: { outside: [".changeset/the-checklist-badge-orders-by-version.md", "packages/board/src/server/board.ts", "packages/board/test/board.test.ts", "packages/domain/src/rules/release-checklist.ts", "packages/domain/test/release-checklist.test.ts"] },
+    verdict: { outside: [".changeset/the-checklist-badge-orders-by-version.md", "packages/board/src/server/board.ts", "packages/board/test/board.test.mjs", "packages/domain/src/rules/release-checklist.ts", "packages/domain/test/release-checklist.test.ts"] },
   },
   {
     sha: "dd820d8c3bdd6b6f1159030ff3f5b525774cdb7b",
@@ -254,9 +254,9 @@ export const WINDOW_COMMITS: readonly WindowCommit[] = [
     committedAt: "2026-11-24T23:34:17Z",
     pushedAt: "2026-11-24T23:34:21Z",
     subject: "Merge pull request #3713 from plot-pm/bug/a-refused-bb-call-writes-no-budget-row",
-    files: [".changeset/a-refused-bb-call-writes-no-budget-row.md", "packages/domain/corpus/bb-refused-spend.corpus.test.ts", "skills/plot/scripts/plot-host.sh", "test/reconcile/bb-refused-budget.test.ts"],
+    files: [".changeset/a-refused-bb-call-writes-no-budget-row.md", "packages/domain/corpus/bb-refused-spend.corpus.test.ts", "skills/plot/scripts/plot-host.sh", "test/reconcile/bb-refused-budget.test.mjs"],
     ci: { conclusion: "success", at: "2026-11-25T00:02:00Z" },
-    verdict: { outside: [".changeset/a-refused-bb-call-writes-no-budget-row.md", "packages/domain/corpus/bb-refused-spend.corpus.test.ts", "skills/plot/scripts/plot-host.sh", "test/reconcile/bb-refused-budget.test.ts"] },
+    verdict: { outside: [".changeset/a-refused-bb-call-writes-no-budget-row.md", "packages/domain/corpus/bb-refused-spend.corpus.test.ts", "skills/plot/scripts/plot-host.sh", "test/reconcile/bb-refused-budget.test.mjs"] },
   },
   {
     sha: "1b705fd5ae9c6a89b76ba6984246d30bebc694cd",

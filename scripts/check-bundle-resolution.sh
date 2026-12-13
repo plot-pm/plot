@@ -42,24 +42,17 @@
 #   exemption rests on provenance, not on order: the probe names where the
 #   artifact came from, and a checkout is one place an artifact lives.
 #
-# `plot-desk-dirt.sh` and `plot-bundle-commit-gate.sh` — NOT A SHIPPED BUNDLE
-#   AT ALL. `$wt/packages/board/build.ts` and `$root/packages/board/build.ts`
-#   read `build.ts`, the SOURCE the generated bundles are derived from — never
-#   one of the bundles under `skills/plot/scripts/board/` this gate exists to
-#   protect. It matches the pattern only because the path happens to end in
-#   `board/<name>.mjs`. `$wt` and `$root` are the worktree BEING ASKED ABOUT,
-#   not this repository's own checkout: a project with no `packages/board/` at
-#   all (Plot installed as a plugin, asked about a desk in that project) simply
-#   has no file there, and both derivations fail safe — `bundle_paths` prints
-#   nothing, the gate refuses nothing. There is no consumer path this could
-#   resolve wrongly, because there is no bundle involved in the read.
-#
 # `plot-install-hooks.sh` — A SCRATCH TEST FIXTURE, NOT A RESOLUTION. `--verify`
-#   builds a throwaway repo per gate and writes `$d/packages/board/build.ts`
-#   into it to drive `plot-bundle-commit-gate.sh`'s own prober — `$d` is that
-#   fixture's root, never this repository or a consumer's. The same shape as
-#   the two exemptions above: a path ending in `board/<name>.mjs` with nothing
-#   shipped behind it.
+#   builds a throwaway repo per gate and writes
+#   `$d/skills/plot/scripts/board/board-server.mjs` into it to drive
+#   `plot-bundle-commit-gate.sh`'s own prober — `$d` is that fixture's root,
+#   never this repository or a consumer's: a path ending in `board/<name>.mjs`
+#   with nothing shipped behind it.
+#
+# `plot-desk-dirt.sh` and `plot-bundle-commit-gate.sh` read
+#   `packages/board/build.ts`, the source the bundles are derived from. The
+#   path ends in `.ts`, so the pattern does not match it and neither file is
+#   exempted.
 
 set -uo pipefail
 
@@ -76,8 +69,6 @@ cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 ROOTS='skills hooks'
 
 ALLOWED='skills/plot/scripts/plot-board-probe.sh
-skills/plot/scripts/plot-desk-dirt.sh
-skills/plot/scripts/plot-bundle-commit-gate.sh
 skills/plot/scripts/plot-install-hooks.sh'
 
 # The anchors that mean "this script's own directory". `PLOT_SCRIPT_DIR` is
