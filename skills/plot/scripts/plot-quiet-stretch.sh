@@ -106,7 +106,6 @@ interval="${PLOT_MONITOR_INTERVAL:-30}"
 live_rows=''
 if [ "$live" = 1 ] && [ -d "$worktrees" ]; then
   for pidfile in "$worktrees"/*/.plot-worker.pid; do
-    [ -f "$pidfile" ] || continue
     wt=$(dirname "$pidfile")
     pid=$(cat "$pidfile" 2>/dev/null) || continue
     case "$pid" in ''|*[!0-9]*) continue ;; esac
@@ -138,7 +137,6 @@ fi
 merged_rows=''
 if [ "$merged_only" = 1 ] && [ -d "$worktrees" ]; then
   for wt in "$worktrees"/*/; do
-    [ -d "$wt" ] || continue
     wt="${wt%/}"
     br=$(git -C "$wt" rev-parse --abbrev-ref HEAD 2>/dev/null) || continue
     [ -n "$br" ] || continue

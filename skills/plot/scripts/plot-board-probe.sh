@@ -115,26 +115,25 @@ node_ver=$plot_node_ver
 # `>=26`, which is a floor rather than a pin — and `null` is what a repository
 # pinning nothing reports, never a number invented here.
 #
-# READ BEFORE `git_root` IS RESOLVED, so it uses the repo root the same way:
-# the file sits at the top of the checkout, not in whatever directory the
-# probe was started from.
+# READ FROM `git_root`, the repo root the repo-shape section below uses: the
+# file sits at the top of the checkout, not in whatever directory the probe
+# was started from.
+git_root=$(git rev-parse --show-toplevel 2>/dev/null || echo "")
 node_floor=null
-_nvmrc_root=$(git rev-parse --show-toplevel 2>/dev/null || echo "")
-if [ -n "$_nvmrc_root" ] && [ -f "$_nvmrc_root/.nvmrc" ]; then
-  _pin=$(tr -d ' \tv\n\r' < "$_nvmrc_root/.nvmrc" 2>/dev/null)
+if [ -n "$git_root" ] && [ -f "$git_root/.nvmrc" ]; then
+  _pin=$(tr -d ' \tv\n\r' < "$git_root/.nvmrc" 2>/dev/null)
   _pin=${_pin%%.*}
   # A digits-only major, or nothing. `lts/iron` is a valid `.nvmrc` and names
   # no number this can compare — reporting `null` there says the floor could
   # not be read, which the rule answers *cannot verify* for rather than
   # inventing a major from an alias table that would go stale.
   case "$_pin" in
-    ''|*[!0-9]*) node_floor=null ;;
+    ''|*[!0-9]*) ;;
     *) node_floor=$_pin ;;
   esac
 fi
 
 # --- repo shape ---------------------------------------------------------
-git_root=$(git rev-parse --show-toplevel 2>/dev/null || echo "")
 cwd_is_root=false
 if [ -n "$git_root" ]; then
   # realpath both sides: the board compares resolved paths, so a symlinked
