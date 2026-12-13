@@ -103,7 +103,7 @@ if (!fs.existsSync(registry)) {
 // while a recorded desk path reads `/private/var/folders/…` — the same
 // directory through a symlink. A raw string compare misses every fixture on
 // this platform, which is the one the defect was measured on.
-const real = (p: fs.PathLike) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+const real = (p: string) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
 
 // "THE SYSTEM TEMP DIRECTORY" IS A SET HERE, NOT A PATH. On macOS `os.tmpdir()`
 // is the per-user `/var/folders/…/T`, and `/tmp` is a SEPARATE temp root
@@ -114,7 +114,7 @@ const real = (p: fs.PathLike) => { try { return fs.realpathSync(p); } catch { re
 // that overrides it puts fixtures somewhere neither constant names.
 const tmpRoots = [...new Set(
   [os.tmpdir(), process.env.TMPDIR, '/tmp', '/var/tmp']
-    .filter((p) => typeof p === 'string' && p !== '')
+    .filter((p): p is string => typeof p === 'string' && p !== '')
     .filter((p) => fs.existsSync(p))
     .map(real),
 )];

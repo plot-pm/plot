@@ -55,6 +55,138 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+/** A transcript response's `usage` block. */
+type Usage = {
+  input_tokens?: number;
+  output_tokens?: number;
+  cache_creation_input_tokens?: number;
+  cache_read_input_tokens?: number;
+};
+
+/** One content block of a transcript message: a tool_use, a tool_result, or text. */
+type ContentBlock = {
+  type?: string;
+  name?: string;
+  id?: string;
+  input?: { command?: unknown; file_path?: unknown };
+  tool_use_id?: string;
+  content?: unknown;
+};
+
+/** The fields this script reads from one parsed transcript line. */
+type TranscriptLine = {
+  entrypoint?: unknown;
+  sessionId?: unknown;
+  gitBranch?: unknown;
+  timestamp?: unknown;
+  message?: {
+    role?: string;
+    id?: unknown;
+    usage?: Usage;
+    model?: string;
+    content?: string | ContentBlock[];
+  };
+};
+
+/** One API response's weighted tokens and context. */
+type Turn = { weightedTokens: number; peakContext: number; model: string | null };
+
+/** One polling-shaped call and whether the rule refused it. */
+type Poll = { shape: string; refused: boolean };
+
+/** One parsed transcript. */
+type FleetSession = {
+  entrypoint: string | null;
+  sessionId: string | null;
+  gitBranch: string | null;
+  firstAt: string | null;
+  blocked: boolean;
+  turns: Turn[];
+  polls: Poll[];
+};
+
+/** The runner a fleet session or slice ran on. */
+type Runner = 'command' | 'sdk';
+
+/** Token counts with every field present. */
+type TokenTotals = { inputTokens: number; outputTokens: number; cacheCreationTokens: number; cacheReadTokens: number };
+
+/** Token counts as a record line carries them. */
+type TokenSpend = Partial<TokenTotals>;
+
+/** A slice-spend run line (`kind: 'run'`), written per `sdk` run. */
+type RunLine = {
+  kind: 'run';
+  branch: string;
+  sessionId: string;
+  at: string;
+  costUsd?: number;
+  models?: Record<string, TokenSpend>;
+  turns?: number;
+};
+
+/** A slice-spend seal line (no `kind`), written when a `command` slice is sealed. */
+type SealLine = { kind?: undefined; branch: string; at: string; tokens: TokenSpend; turns?: number };
+
+/** One sealed slice's spend. */
+type SealedSlice = { runner: Runner; weightedTokens: number; turns: number | null; runs: number | null; at: string };
+
+/** Completed and refused polls of one shape. */
+type PollTally = { completed: number; refused: number };
+
+/** One runner's figures over a window. */
+type RunnerBucket = {
+  sessions: number;
+  turns: number;
+  weightedTokens: number;
+  peakContextSum: number;
+  runTurns: number[];
+  polls: Record<string, PollTally>;
+};
+
+/** One session's summary for the slice reading. */
+type SessionSummary = { runner: Runner | 'unknown'; branch: string | null; turns: number; blocked: boolean };
+
+/** One window's reading. */
+type WindowCount = {
+  measured: boolean;
+  byRunner: Record<string, RunnerBucket>;
+  byDay: Record<string, Record<string, RunnerBucket>>;
+  sessions: SessionSummary[];
+};
+
+/** One slice one side of the bar counts. */
+type SideSlice = { branch: string; weightedTokens: number; changedLines: number; endedAtPerson: boolean };
+
+/** One size group's figures in the bar comparison. */
+type GroupFigures = {
+  label: string;
+  baselineCount: number;
+  sdkCount: number;
+  baselineBranches: string[];
+  sdkBranches: string[];
+  baselineMedian: number | null;
+  sdkMedian: number | null;
+  tooFew: boolean;
+  sdkPctOfBaseline: number | null;
+  met: boolean | null;
+};
+
+/** The bar comparison. */
+type BarComparison = {
+  byGroup: Record<string, GroupFigures>;
+  baselineEmpty: boolean;
+  baselineTooSmall: boolean;
+  sdkWindowEmpty: boolean;
+  sdkTooSmall: boolean;
+  sdkPollsCompleted: number | null;
+  pollsMet: boolean | null;
+  baselineShareAtPerson: number | null;
+  sdkShareAtPerson: number | null;
+  shareMet: boolean | null;
+  barHolds: boolean;
+};
+
 /** Where the runtime keeps a checkout's transcripts — mirrors `transcriptDirFor` in `slice-spend-file.ts`. */
 export const transcriptDirFor = (checkout: string, home: string) =>
   join(home, '.claude', 'projects', resolve(checkout).replace(/[/.]/g, '-'));
@@ -71,7 +203,7 @@ export const transcriptDirFor = (checkout: string, home: string) =>
 export const fleetTranscriptDirs = (checkout: string, home: string, worktreeRoot = join(checkout, '.worktrees')) => {
   const projects = join(home, '.claude', 'projects');
   const deskPrefix = `${transcriptDirFor(worktreeRoot, home).split('/').at(-1)}-`;
-  let names = [];
+  let names: string[] = [];
   try {
     names = readdirSync(projects);
   } catch {
@@ -79,7 +211,7 @@ export const fleetTranscriptDirs = (checkout: string, home: string, worktreeRoot
   }
   const own = transcriptDirFor(checkout, home);
   const desks = names.filter((name) => name.startsWith(deskPrefix)).map((name) => join(projects, name));
-  return [...(names.includes(own.split('/').at(-1)) ? [own] : []), ...desks];
+  return [...(names.includes(own.split('/').at(-1) ?? '') ? [own] : []), ...desks];
 };
 
 /** The fixed prefix a refused poll's tool result always opens with (`poll-refusal.ts`'s `POLL_REFUSAL_PREFIX`). */
@@ -92,7 +224,7 @@ export const FLEET_ENTRYPOINTS = ['sdk-cli', 'sdk-ts'];
 const wordBasename = (word: string) => word.split('/').at(-1) ?? word;
 
 /** The reporting-only shape one Bash segment's words take, or `null` where it is not poll-shaped. */
-const bashSegmentShape = (words: string|any[]) => {
+const bashSegmentShape = (words: string[]) => {
   const first = wordBasename(words[0] ?? '');
   const args = words.slice(1);
   if (first === 'true' && args.length === 0) return 'true';
@@ -122,7 +254,7 @@ const bashPollShape = (command: string) => {
  * the per-shape tally, after the real transcript already recorded whether
  * the rule refused it.
  */
-export const classifyPoll = (block: { type: any; name: any; id?: string; input: any; }) => {
+export const classifyPoll = (block: ContentBlock) => {
   if (block?.type !== 'tool_use') return null;
   if (block.name === 'ScheduleWakeup') return 'ScheduleWakeup';
   if (block.name === 'ListAgents') return 'ListAgents';
@@ -133,13 +265,13 @@ export const classifyPoll = (block: { type: any; name: any; id?: string; input: 
 };
 
 /** A tool_result's content as text. */
-const resultText = (block: { content: any; }) => (typeof block.content === 'string' ? block.content : JSON.stringify(block.content ?? ''));
+const resultText = (block: ContentBlock) => (typeof block.content === 'string' ? block.content : JSON.stringify(block.content ?? ''));
 
 /** Whether one tool result is a refused poll — the only test; everything else polling-shaped is completed. */
-const isRefusedResult = (text: string|string[]) => text.includes(POLL_REFUSAL_PREFIX);
+const isRefusedResult = (text: string) => text.includes(POLL_REFUSAL_PREFIX);
 
 /** Whether one tool_use block writes the `PLOT-BLOCKED.md` marker. */
-const writesBlockedMarker = (block: { type: string; input: { file_path: any; command: any; }; name: string; }) => {
+const writesBlockedMarker = (block: ContentBlock) => {
   if (block?.type !== 'tool_use') return false;
   const file = block.input?.file_path;
   if ((block.name === 'Write' || block.name === 'Edit') && typeof file === 'string') return /(^|\/)PLOT-BLOCKED\.md$/.test(file);
@@ -148,7 +280,7 @@ const writesBlockedMarker = (block: { type: string; input: { file_path: any; com
 };
 
 /** One API response's weighted tokens and context, from its `usage`. */
-const turnOf = (usage: { input_tokens: any; output_tokens: any; cache_creation_input_tokens: any; cache_read_input_tokens: any; }, model: any) => ({
+const turnOf = (usage: Usage, model: string | undefined): Turn => ({
   weightedTokens:
     (usage.input_tokens ?? 0) +
     (usage.output_tokens ?? 0) +
@@ -168,20 +300,20 @@ const turnOf = (usage: { input_tokens: any; output_tokens: any; cache_creation_i
  * this keeps one turn per `message.id`, read from its last line, and counts a
  * line without an id as its own turn.
  */
-const parseSession = (text: string) => {
-  let entrypoint = null;
-  let sessionId = null;
-  let gitBranch = null;
-  let firstAt = null;
+const parseSession = (text: string): FleetSession | null => {
+  let entrypoint: string | null = null;
+  let sessionId: string | null = null;
+  let gitBranch: string | null = null;
+  let firstAt: string | null = null;
   let blocked = false;
-  const responses = new Map(); // message.id -> turn
-  const polls = []; // { shape, refused }
-  const idToShape = new Map();
+  const responses: Map<string, Turn> = new Map(); // message.id -> turn
+  const polls: Poll[] = []; // { shape, refused }
+  const idToShape: Map<string, string> = new Map();
   let anonymous = 0;
 
   for (const line of text.split('\n')) {
     if (line === '') continue;
-    let parsed;
+    let parsed: TranscriptLine;
     try {
       parsed = JSON.parse(line);
     } catch {
@@ -226,7 +358,7 @@ const parseSession = (text: string) => {
 export const readFleetSession = (text: string) => {
   const session = parseSession(text);
   if (session === null) return null;
-  if (!FLEET_ENTRYPOINTS.includes(session.entrypoint)) return null;
+  if (session.entrypoint === null || !FLEET_ENTRYPOINTS.includes(session.entrypoint)) return null;
   return session;
 };
 
@@ -237,7 +369,7 @@ export const readFleetSession = (text: string) => {
  * @param sdkSessionIds - the session ids on the slice-spend record's run lines.
  * @returns `sdk` for a session id on a run line or an `sdk-ts` entrypoint, `command` for `sdk-cli`.
  */
-export const sessionRunner = (session: { sessionId: any; entrypoint: any; }, sdkSessionIds: Set<unknown>) => {
+export const sessionRunner = (session: Pick<FleetSession, 'sessionId' | 'entrypoint'>, sdkSessionIds: Set<string>): Runner | null => {
   if (session.sessionId !== null && sdkSessionIds.has(session.sessionId)) return 'sdk';
   if (session.entrypoint === 'sdk-ts') return 'sdk';
   if (session.entrypoint === 'sdk-cli') return 'command';
@@ -245,16 +377,16 @@ export const sessionRunner = (session: { sessionId: any; entrypoint: any; }, sdk
 };
 
 /** The largest context one session's turns read; 0 for a session with none. */
-const peakContextOf = (turns: any[]) => turns.reduce((max: number, t: { peakContext: number; }) => Math.max(max, t.peakContext), 0);
+const peakContextOf = (turns: Turn[]) => turns.reduce((max: number, t: Turn) => Math.max(max, t.peakContext), 0);
 
 /** Sum of weighted tokens across a session's turns. */
-const sumWeighted = (turns: any[]) => turns.reduce((s: any, t: { weightedTokens: any; }) => s + t.weightedTokens, 0);
+const sumWeighted = (turns: Turn[]) => turns.reduce((s: number, t: Turn) => s + t.weightedTokens, 0);
 
 /**
  * Whether one run line's figures are all zero — a run that did not start.
  * Mirrors `isZeroedRun` in `slice-spend-record.ts`.
  */
-const isZeroedRun = (run: { costUsd: number; models: any; }) =>
+const isZeroedRun = (run: RunLine) =>
   run.costUsd === 0 &&
   Object.values(run.models ?? {}).every((m) => Object.values(m).every((v) => v === 0));
 
@@ -263,17 +395,17 @@ const isZeroedRun = (run: { costUsd: number; models: any; }) =>
  * `sessionIncrease` in `slice-spend-record.ts`. See the module header for
  * why this is a declared duplicate rather than an import.
  */
-const sessionIncrease = (runs: any) => {
-  const models = {};
+const sessionIncrease = (runs: RunLine[]) => {
+  const models: Record<string, TokenTotals> = {};
   let costUsd = 0;
-  let previous = null;
-  const addTokens = (into: { inputTokens: any; outputTokens: any; cacheCreationTokens: any; cacheReadTokens: any; }, add: unknown) => {
+  let previous: RunLine | null = null;
+  const addTokens = (into: TokenTotals, add: TokenSpend) => {
     into.inputTokens = (into.inputTokens ?? 0) + (add.inputTokens ?? 0);
     into.outputTokens = (into.outputTokens ?? 0) + (add.outputTokens ?? 0);
     into.cacheCreationTokens = (into.cacheCreationTokens ?? 0) + (add.cacheCreationTokens ?? 0);
     into.cacheReadTokens = (into.cacheReadTokens ?? 0) + (add.cacheReadTokens ?? 0);
   };
-  const subtract = (spend: unknown, prior: { inputTokens: any; outputTokens: any; cacheCreationTokens: any; cacheReadTokens: any; }) => ({
+  const subtract = (spend: TokenSpend, prior: TokenSpend): TokenTotals => ({
     inputTokens: Math.max(0, (spend.inputTokens ?? 0) - (prior.inputTokens ?? 0)),
     outputTokens: Math.max(0, (spend.outputTokens ?? 0) - (prior.outputTokens ?? 0)),
     cacheCreationTokens: Math.max(0, (spend.cacheCreationTokens ?? 0) - (prior.cacheCreationTokens ?? 0)),
@@ -304,7 +436,7 @@ const sessionIncrease = (runs: any) => {
 };
 
 /** Weighted tokens (cache read at 1/10) summed across a model-keyed token map. */
-const weightedFromModels = (models: { [s: string]: unknown; }|ArrayLike<unknown>) =>
+const weightedFromModels = (models: Record<string, TokenSpend>) =>
   Object.values(models).reduce(
     (sum, t) =>
       sum + (t.inputTokens ?? 0) + (t.outputTokens ?? 0) + (t.cacheCreationTokens ?? 0) + (t.cacheReadTokens ?? 0) / 10,
@@ -325,13 +457,13 @@ const weightedFromModels = (models: { [s: string]: unknown; }|ArrayLike<unknown>
  *   `runs` is the run-line session count on `sdk` and `null` on `command`, whose seal names none.
  */
 export const sealedSlices = (lines: string[]) => {
-  const bySession = new Map(); // branch -> sessionId -> run[]
-  const seals = new Map(); // branch -> newest seal
-  const runAt = new Map(); // branch -> newest run `at`
+  const bySession: Map<string, Map<string, RunLine[]>> = new Map(); // branch -> sessionId -> run[]
+  const seals: Map<string, SealLine> = new Map(); // branch -> newest seal
+  const runAt: Map<string, string> = new Map(); // branch -> newest run `at`
 
   for (const line of lines) {
     if (typeof line !== 'string' || line.trim() === '') continue;
-    let record;
+    let record: RunLine | SealLine;
     try {
       record = JSON.parse(line);
     } catch {
@@ -352,8 +484,8 @@ export const sealedSlices = (lines: string[]) => {
     }
   }
 
-  const sealed = new Map();
-  const straddling = [];
+  const sealed: Map<string, SealedSlice> = new Map();
+  const straddling: string[] = [];
   const branches = new Set([...bySession.keys(), ...seals.keys()]);
   for (const branch of branches) {
     const perSession = bySession.get(branch);
@@ -365,7 +497,7 @@ export const sealedSlices = (lines: string[]) => {
       straddling.push(branch);
       const newestRunAt = runAt.get(branch);
       const runner = newestRunAt !== undefined && newestRunAt > seal.at ? 'sdk' : 'command';
-      if (runner === 'sdk') {
+      if (runner === 'sdk' && newestRunAt !== undefined) {
         let weightedTokens = 0;
         for (const runs of perSession.values()) weightedTokens += weightedFromModels(sessionIncrease(runs).models);
         sealed.set(branch, { runner: 'sdk', weightedTokens, turns: runTurns(perSession), runs: perSession.size, at: newestRunAt });
@@ -377,11 +509,13 @@ export const sealedSlices = (lines: string[]) => {
 
     if (hasRuns) {
       let weightedTokens = 0;
-      let newestAt = null;
+      let newestAt: string | null = null;
       for (const runs of perSession.values()) {
         weightedTokens += weightedFromModels(sessionIncrease(runs).models);
         for (const run of runs) if (newestAt === null || run.at > newestAt) newestAt = run.at;
       }
+      // Every session holds at least one run line, so `newestAt` is set here.
+      if (newestAt === null) continue;
       sealed.set(branch, { runner: 'sdk', weightedTokens, turns: runTurns(perSession), runs: perSession.size, at: newestAt });
       continue;
     }
@@ -395,10 +529,10 @@ export const sealedSlices = (lines: string[]) => {
 };
 
 /** Turns summed over every run line of a branch — a run line's `turns` is per run, never cumulative. */
-const runTurns = (perSession: any[]) => [...perSession.values()].flat().reduce((sum, run) => sum + (run.turns ?? 0), 0);
+const runTurns = (perSession: Map<string, RunLine[]>) => [...perSession.values()].flat().reduce((sum, run) => sum + (run.turns ?? 0), 0);
 
 /** A `command` slice's entry from its newest seal line. */
-const sealEntry = (seal: { tokens: any; turns: any; at: any; }) => ({
+const sealEntry = (seal: SealLine): SealedSlice => ({
   runner: 'command',
   weightedTokens: weightedFromModels({ seal: seal.tokens }),
   turns: seal.turns ?? null,
@@ -407,7 +541,7 @@ const sealEntry = (seal: { tokens: any; turns: any; at: any; }) => ({
 });
 
 /** Median of a numeric array; `null` for an empty array. */
-export const median = (values: string|any[]) => {
+export const median = (values: number[]) => {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
@@ -416,7 +550,7 @@ export const median = (values: string|any[]) => {
 
 
 /** The percentile `p` (0..1) of a numeric array, nearest rank; `null` for an empty array. */
-const percentile = (values: string|any[], p: number) => {
+const percentile = (values: number[], p: number) => {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
@@ -454,7 +588,7 @@ export const readSpendRecord = (checkout: string, env = process.env) => {
 
 /** The session ids on the record's run lines — each one an `sdk` session. */
 export const sdkSessionIdsOf = (lines: string[]|null) => {
-  const ids = new Set();
+  const ids: Set<string> = new Set();
   for (const line of lines ?? []) {
     try {
       const record = JSON.parse(line);
@@ -468,12 +602,12 @@ export const sdkSessionIdsOf = (lines: string[]|null) => {
 
 const RUNNERS = ['command', 'sdk', 'unknown'];
 
-const emptyRunnerBucket = () => ({ sessions: 0, turns: 0, weightedTokens: 0, peakContextSum: 0, runTurns: [], polls: {} });
+const emptyRunnerBucket = (): RunnerBucket => ({ sessions: 0, turns: 0, weightedTokens: 0, peakContextSum: 0, runTurns: [], polls: {} });
 
-const emptyRunners = () => Object.fromEntries(RUNNERS.map((runner) => [runner, emptyRunnerBucket()]));
+const emptyRunners = (): Record<string, RunnerBucket> => Object.fromEntries(RUNNERS.map((runner) => [runner, emptyRunnerBucket()]));
 
 /** Adds one session to a runner bucket. */
-const addSession = (bucket: { sessions: any; turns: any; weightedTokens: any; peakContextSum: any; runTurns: any; polls: any; }, session: { entrypoint?: any; sessionId?: any; gitBranch?: any; firstAt?: any; blocked?: boolean; turns: any; polls: any; }) => {
+const addSession = (bucket: RunnerBucket, session: FleetSession) => {
   bucket.sessions += 1;
   bucket.turns += session.turns.length;
   bucket.runTurns.push(session.turns.length);
@@ -498,11 +632,16 @@ const addSession = (bucket: { sessions: any; turns: any; weightedTokens: any; pe
  *   AN EMPTY WINDOW IS UNMEASURED, NEVER ZERO. `sessions` lists each session's
  *   runner, branch, turns and marker, for the slice reading.
  */
-export const countWindow = (transcriptDirs: string|string[], since: number|Date, until: number|Date, runnerOf: { (session: any): "command"|"sdk"|null; (): string; (): string; (): string; (): string; (): null; (): string; (s: any): "command"|"sdk"|null; (arg0: { entrypoint: any; sessionId: any; gitBranch: any; firstAt: any; blocked: boolean; turns: any[]; polls: { shape: any; refused: any; }[]; }): string; }) => {
+export const countWindow = (
+  transcriptDirs: string | string[],
+  since: number | Date,
+  until: number | Date,
+  runnerOf: (session: FleetSession) => Runner | null,
+): WindowCount => {
   const dirs = Array.isArray(transcriptDirs) ? transcriptDirs : [transcriptDirs];
   const byRunner = emptyRunners();
-  const byDay = {};
-  const sessions = [];
+  const byDay: Record<string, Record<string, RunnerBucket>> = {};
+  const sessions: SessionSummary[] = [];
 
   for (const dir of dirs) {
     let files;
@@ -540,10 +679,10 @@ export const countWindow = (transcriptDirs: string|string[], since: number|Date,
 };
 
 /** Total completed polls across every shape in a runner bucket. */
-export const completedPolls = (bucket: { sessions?: number; turns?: number; weightedTokens?: number; peakContextSum?: number; runTurns?: never[]; polls: any; }) => Object.values(bucket.polls).reduce((s, p) => s + p.completed, 0);
+export const completedPolls = (bucket: RunnerBucket) => Object.values(bucket.polls).reduce((s, p) => s + p.completed, 0);
 
 /** Total refused polls across every shape in a runner bucket. */
-export const refusedPolls = (bucket: { sessions?: number; turns?: number; weightedTokens?: number; peakContextSum?: number; runTurns?: never[]; polls: any; }) => Object.values(bucket.polls).reduce((s, p) => s + p.refused, 0);
+export const refusedPolls = (bucket: RunnerBucket) => Object.values(bucket.polls).reduce((s, p) => s + p.refused, 0);
 
 /**
  * The PR number each branch's plan line names, from `→ #N` in `## Slices`.
@@ -552,7 +691,7 @@ export const refusedPolls = (bucket: { sessions?: number; turns?: number; weight
  * @returns branch -> PR number; the last line naming a branch wins.
  */
 export const prNumbersFromPlans = (planText: string) => {
-  const numbers = new Map();
+  const numbers: Map<string, number> = new Map();
   for (const match of planText.matchAll(/^\s*-\s*`([^`]+)`[^\n]*?→\s*#(\d+)/gm)) numbers.set(match[1], Number(match[2]));
   return numbers;
 };
@@ -574,9 +713,9 @@ export const prNumberOfSubject = (subject: string) => {
  *
  * @returns branch -> changed lines; a branch with no PR or no commit is absent.
  */
-const changedLinesOf = (checkout: string, branches: any[], ref: string) => {
-  const git = (args: any[]|readonly string[]) => execFileSync('git', args, { cwd: checkout, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-  const sizes = new Map();
+const changedLinesOf = (checkout: string, branches: string[], ref: string) => {
+  const git = (args: string[]) => execFileSync('git', args, { cwd: checkout, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  const sizes: Map<string, number> = new Map();
   let plans = '';
   let subjects = '';
   try {
@@ -590,14 +729,16 @@ const changedLinesOf = (checkout: string, branches: any[], ref: string) => {
     return sizes;
   }
   const prs = prNumbersFromPlans(plans);
-  const commitOfPr = new Map();
+  const commitOfPr: Map<number, string> = new Map();
   for (const row of subjects.split('\n')) {
     const [sha, subject = ''] = row.split('\t');
     const number = prNumberOfSubject(subject);
     if (number !== null && !commitOfPr.has(number)) commitOfPr.set(number, sha);
   }
   for (const branch of branches) {
-    const sha = commitOfPr.get(prs.get(branch));
+    const pr = prs.get(branch);
+    if (pr === undefined) continue;
+    const sha = commitOfPr.get(pr);
     if (sha === undefined) continue;
     const stat = git(['diff', '--shortstat', `${sha}^1`, sha]);
     const added = Number(/(\d+) insertion/.exec(stat)?.[1] ?? 0);
@@ -624,34 +765,39 @@ export const MIN_GROUP_SLICES = 5;
  * @param sdkWindowEmpty - true when the SDK side has zero sealed slices — reported as "no SDK window", never "0 completed polls" as if that were evidence.
  * @returns the per-group figures, each condition's answer (`null` where unmeasured) and `barHolds`.
  */
-export const compareBar = (baselineSlices: any[], sdkSlices: any[], sdkPollsCompleted: unknown, sdkWindowEmpty: boolean) => {
+export const compareBar = (
+  baselineSlices: SideSlice[],
+  sdkSlices: SideSlice[],
+  sdkPollsCompleted: number,
+  sdkWindowEmpty: boolean,
+): BarComparison => {
   const groups = [
-    { key: 'small', label: '≤200 changed lines', test: (s: { changedLines: number; }) => s.changedLines <= 200 },
-    { key: 'large', label: '>200 changed lines', test: (s: { changedLines: number; }) => s.changedLines > 200 },
+    { key: 'small', label: '≤200 changed lines', test: (s: SideSlice) => s.changedLines <= 200 },
+    { key: 'large', label: '>200 changed lines', test: (s: SideSlice) => s.changedLines > 200 },
   ];
 
-  const byGroup = {};
+  const byGroup: Record<string, GroupFigures> = {};
   for (const group of groups) {
     const base = baselineSlices.filter(group.test);
     const sdk = sdkSlices.filter(group.test);
     const tooFew = base.length < MIN_GROUP_SLICES || sdk.length < MIN_GROUP_SLICES;
-    const baseMedian = median(base.map((s: { weightedTokens: any; }) => s.weightedTokens));
-    const sdkMedian = median(sdk.map((s: { weightedTokens: any; }) => s.weightedTokens));
+    const baseMedian = median(base.map((s) => s.weightedTokens));
+    const sdkMedian = median(sdk.map((s) => s.weightedTokens));
     byGroup[group.key] = {
       label: group.label,
       baselineCount: base.length,
       sdkCount: sdk.length,
-      baselineBranches: base.map((s: { branch: any; }) => s.branch),
-      sdkBranches: sdk.map((s: { branch: any; }) => s.branch),
+      baselineBranches: base.map((s) => s.branch),
+      sdkBranches: sdk.map((s) => s.branch),
       baselineMedian: baseMedian,
       sdkMedian,
       tooFew,
-      sdkPctOfBaseline: tooFew || baseMedian === null || baseMedian === 0 ? null : (sdkMedian / baseMedian) * 100,
+      sdkPctOfBaseline: tooFew || baseMedian === null || baseMedian === 0 || sdkMedian === null ? null : (sdkMedian / baseMedian) * 100,
       met: tooFew ? null : sdkMedian !== null && baseMedian !== null && baseMedian > 0 && sdkMedian <= baseMedian * 0.85,
     };
   }
 
-  const shareAtPerson = (slices: { length: number; filter: (arg0: (s: any) => any) => { (): any; new(): any; length: number; }; }) => (slices.length === 0 ? null : slices.filter((s: { endedAtPerson: any; }) => s.endedAtPerson).length / slices.length);
+  const shareAtPerson = (slices: SideSlice[]) => (slices.length === 0 ? null : slices.filter((s) => s.endedAtPerson).length / slices.length);
   const baselineShare = shareAtPerson(baselineSlices);
   const sdkShare = shareAtPerson(sdkSlices);
   const baselineEmpty = baselineSlices.length === 0;
@@ -693,22 +839,30 @@ export const compareBar = (baselineSlices: any[], sdkSlices: any[], sdkPollsComp
  * @param sessions - every fleet session read, for the `PLOT-BLOCKED.md` marker.
  * @returns `{ slices, unsized }` — `unsized` names the slices with no size, which no group counts.
  */
-export const sideSlices = (sealed: Map<any,any>, runner: string, since: number|Date, until: number|Date, sizes: Map<any,any>, sessions: any[]) => {
-  const slices = [];
-  const unsized = [];
+export const sideSlices = (
+  sealed: Map<string, SealedSlice>,
+  runner: Runner,
+  since: number | Date,
+  until: number | Date,
+  sizes: Map<string, number>,
+  sessions: SessionSummary[],
+) => {
+  const slices: SideSlice[] = [];
+  const unsized: string[] = [];
   for (const [branch, entry] of sealed) {
     if (entry.runner !== runner) continue;
     const at = new Date(entry.at);
     if (at < since || at >= until) continue;
-    if (!sizes.has(branch)) {
+    const changedLines = sizes.get(branch);
+    if (changedLines === undefined) {
       unsized.push(branch);
       continue;
     }
     slices.push({
       branch,
       weightedTokens: entry.weightedTokens,
-      changedLines: sizes.get(branch),
-      endedAtPerson: sessions.some((s: { branch: any; blocked: any; }) => s.branch === branch && s.blocked),
+      changedLines,
+      endedAtPerson: sessions.some((s) => s.branch === branch && s.blocked),
     });
   }
   return { slices, unsized };
@@ -717,19 +871,19 @@ export const sideSlices = (sealed: Map<any,any>, runner: string, since: number|D
 const fmtK = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : `${Math.round(n)}`);
 
 /** One runner's line of the per-day table, or `null` for a runner with no session. */
-const formatRow = (day: string, runner: string, bucket: { sessions: number; turns: number; peakContextSum: number; weightedTokens: any; }) =>
+const formatRow = (day: string, runner: string, bucket: RunnerBucket) =>
   bucket.sessions === 0
     ? null
     : `| ${day} | ${runner} | ${bucket.sessions} | ${Math.round(bucket.turns / bucket.sessions)} | ${fmtK(bucket.peakContextSum / bucket.sessions)} | ${fmtK(bucket.weightedTokens)} | ${completedPolls(bucket)} | ${refusedPolls(bucket)} |`;
 
 /** The turns-per-run line for one runner. */
-const formatRuns = (runner: string, bucket: { sessions: number; runTurns: { filter: (arg0: (t: any) => boolean) => { (): any; new(): any; length: any; }; }; }) =>
+const formatRuns = (runner: string, bucket: RunnerBucket) =>
   bucket.sessions === 0
     ? `  ${runner}: no runs`
-    : `  ${runner}: ${bucket.sessions} runs, median ${median(bucket.runTurns)}, p90 ${percentile(bucket.runTurns, 0.9)}, max ${Math.max(...bucket.runTurns)}, ${bucket.runTurns.filter((t: number) => t > 150).length} above 150`;
+    : `  ${runner}: ${bucket.sessions} runs, median ${median(bucket.runTurns)}, p90 ${percentile(bucket.runTurns, 0.9)}, max ${Math.max(...bucket.runTurns)}, ${bucket.runTurns.filter((t) => t > 150).length} above 150`;
 
 /** The report for one window: the per-day table, turns per run, poll shapes, and its sealed slices. */
-export const formatReport = (label: string, report: { measured: any; byRunner: any; byDay: any; sessions?: { runner: any; branch: any; turns: number; blocked: boolean; }[]; }, sealedInWindow: string|any[]) => {
+export const formatReport = (label: string, report: WindowCount, sealedInWindow: [string, SealedSlice][]) => {
   if (!report.measured) return `${label}: unmeasured (no fleet session started in this window)`;
   const lines = [
     `${label}:`,
@@ -759,16 +913,16 @@ export const formatReport = (label: string, report: { measured: any; byRunner: a
 };
 
 /** The bar's comparison as text, naming every slice counted on each side. */
-export const formatCompare = (compare: { byGroup: any; baselineEmpty: any; baselineTooSmall: any; sdkWindowEmpty: any; sdkTooSmall: any; sdkPollsCompleted: any; pollsMet: any; baselineShareAtPerson: any; sdkShareAtPerson: any; shareMet: any; barHolds: any; }, baselineUnsized: any[], sdkUnsized: any[]) => {
+export const formatCompare = (compare: BarComparison, baselineUnsized: string[], sdkUnsized: string[]) => {
   const lines = ['bar comparison:'];
-  const count = (group: unknown) => group.baselineCount + group.sdkCount;
+  const count = (group: GroupFigures) => group.baselineCount + group.sdkCount;
   const base = Object.values(compare.byGroup).reduce((s, g) => s + g.baselineCount, 0);
   const sdk = Object.values(compare.byGroup).reduce((s, g) => s + g.sdkCount, 0);
   lines.push(`  baseline: ${compare.baselineEmpty ? 'no baseline' : `${base} sized slices`}${compare.baselineTooSmall ? ` — too small (fewer than ${MIN_WINDOW_SLICES})` : ''}`);
   lines.push(`  sdk window: ${compare.sdkWindowEmpty ? 'no SDK window' : `${sdk} sized slices`}${!compare.sdkWindowEmpty && compare.sdkTooSmall ? ` — too small (fewer than ${MIN_WINDOW_SLICES})` : ''}`);
   for (const group of Object.values(compare.byGroup)) {
     const names = `baseline ${group.baselineCount} [${group.baselineBranches.join(', ')}], sdk ${group.sdkCount} [${group.sdkBranches.join(', ')}]`;
-    if (group.tooFew || count(group) === 0) {
+    if (group.tooFew || count(group) === 0 || group.baselineMedian === null || group.sdkMedian === null) {
       lines.push(`  ${group.label}: too few (${names})`);
       continue;
     }
@@ -792,16 +946,16 @@ const USAGE = [
 ].join('\n');
 
 /** The sources one run reads: transcript directories, the spend record, and each session's runner. */
-const sourcesFor = (checkout: string, worktreeRoot: string|undefined) => {
+const sourcesFor = (checkout: string, worktreeRoot: string | undefined) => {
   const home = process.env.PLOT_TRANSCRIPT_HOME ?? homedir();
   const dirs = fleetTranscriptDirs(checkout, home, worktreeRoot);
   const record = readSpendRecord(checkout);
   const sdkIds = sdkSessionIdsOf(record.lines);
-  return { dirs, record, runnerOf: (session: any) => sessionRunner(session, sdkIds) };
+  return { dirs, record, runnerOf: (session: FleetSession) => sessionRunner(session, sdkIds) };
 };
 
 /** The sealed slices whose seal or newest run falls in one window. */
-const sealedIn = (sealed: Map<any,any>, since: number|Date, until: number|Date) =>
+const sealedIn = (sealed: Map<string, SealedSlice>, since: number | Date, until: number | Date) =>
   [...sealed].filter(([, entry]) => new Date(entry.at) >= since && new Date(entry.at) < until).sort((a, b) => a[1].at.localeCompare(b[1].at));
 
 const main = () => {
@@ -823,7 +977,7 @@ const main = () => {
   console.log(`transcripts: ${dirs.length} directories; slice-spend record: ${record.path ?? 'not found'}${record.lines === null ? ' (unreadable)' : ''}`);
   if (straddling.length > 0) console.log(`straddling the runner switch, counted once under the newest run: ${straddling.join(', ')}`);
 
-  const windows = [];
+  const windows: [string, string][] = [];
   for (let i = 0; i < windowArgs; i += 2) windows.push([positional[i], positional[i + 1]]);
   const reports = windows.map(([a, b]) => {
     const since = new Date(a);

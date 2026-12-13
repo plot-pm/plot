@@ -16,9 +16,10 @@
 // A glob supports `*` (any characters within one path segment), `?` (one
 // character within a segment) and `**` (any number of whole segments,
 // including none). A base that does not exist holds no files.
-import { readFileSync, readdirSync, statSync, type PathOrFileDescriptor } from 'node:fs';
+import { readFileSync, readdirSync, statSync, type Dirent, type PathOrFileDescriptor } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { errorCode, errorMessage } from './error-message.ts';
 
 const BASES = ['home/.plot', 'budget', 'pr-index'];
 
@@ -35,14 +36,14 @@ const BOUNDS = [
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-const fail = (message: string) => {
+const fail = (message: string): never => {
   console.error(`check-state-inventory: ${message}`);
   process.exit(2);
 };
 
 const escapeRegex = (s: string) => s.replace(/[.+^${}()|[\]\\]/g, '\\$&');
 
-export const globToRegex = (glob: string|any[]) => {
+export const globToRegex = (glob: string) => {
   let out = '';
   for (let i = 0; i < glob.length; i += 1) {
     const c = glob[i];
@@ -66,15 +67,18 @@ export const globToRegex = (glob: string|any[]) => {
   return new RegExp(`^${out}$`);
 };
 
+/** One entry of `state-inventory.json`, as the manifest declares it. */
+type ManifestEntry = { glob: string; base: string; bound: string; writer: string };
+
 const readManifest = (file: PathOrFileDescriptor) => {
   let parsed;
   try {
     parsed = JSON.parse(readFileSync(file, 'utf8'));
   } catch (err) {
-    fail(`cannot read the manifest ${file}: ${err.message}`);
+    fail(`cannot read the manifest ${file}: ${errorMessage(err)}`);
   }
   if (!parsed || !Array.isArray(parsed.entries)) fail(`${file} has no "entries" array`);
-  return parsed.entries.map((entry: { glob: string; base: string; bound: string; writer: string; }, index: any) => {
+  return parsed.entries.map((entry: ManifestEntry, index: number) => {
     const label = `entry ${index} (${entry?.glob ?? 'no glob'})`;
     if (!entry || typeof entry !== 'object') fail(`${label} is not an object`);
     if (!BASES.includes(entry.base)) fail(`${label} names base "${entry.base}", not one of: ${BASES.join(', ')}`);
@@ -89,13 +93,13 @@ const readManifest = (file: PathOrFileDescriptor) => {
 
 // Every regular file under `dir`, as paths relative to it. A symlink is listed
 // as a file and not followed.
-const listFiles = (dir: string, rel = '') => {
-  let names;
+const listFiles = (dir: string, rel = ''): string[] => {
+  let names: Dirent[];
   try {
     names = readdirSync(path.join(dir, rel), { withFileTypes: true });
   } catch (err) {
-    if (err.code === 'ENOENT' && rel === '') return [];
-    fail(`cannot list ${path.join(dir, rel)}: ${err.message}`);
+    if (errorCode(err) === 'ENOENT' && rel === '') return [];
+    return fail(`cannot list ${path.join(dir, rel)}: ${errorMessage(err)}`);
   }
   return names.flatMap((d) => {
     const child = rel === '' ? d.name : `${rel}/${d.name}`;
@@ -109,14 +113,14 @@ const main = () => {
   try {
     if (!statSync(root).isDirectory()) fail(`${root} is not a directory`);
   } catch (err) {
-    fail(`cannot read the root ${root}: ${err.message}`);
+    fail(`cannot read the root ${root}: ${errorMessage(err)}`);
   }
   const entries = readManifest(manifestArg ?? path.join(here, 'state-inventory.json'));
 
   const undeclared = BASES.flatMap((base) =>
     listFiles(path.join(root, base))
-      .filter((rel: any) => !entries.some((e: { base: string; regex: { test: (arg0: any) => any; }; }) => e.base === base && e.regex.test(rel)))
-      .map((rel: any) => `${base}\t${rel}`),
+      .filter((rel) => !entries.some((e: ManifestEntry & { regex: RegExp }) => e.base === base && e.regex.test(rel)))
+      .map((rel) => `${base}\t${rel}`),
   );
 
   if (undeclared.length === 0) return 0;

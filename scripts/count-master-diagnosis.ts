@@ -27,7 +27,7 @@
  * patterns apply whether the window ran on `shell` or on `js`, because the
  * comparison is only honest if both sides were asked the same question.
  */
-import { readdirSync, readFileSync, statSync, type PathLike } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -157,7 +157,7 @@ export const countSession = (text: string) => {
  * @returns the report; `measured: false` when the directory holds no master
  *   session in range — an EMPTY WINDOW IS UNMEASURED, never zero.
  */
-export const countWindow = (transcriptDir: PathLike, since: number|Date, until: number|Date, slices: number) => {
+export const countWindow = (transcriptDir: string, since: number|Date, until: number|Date, slices: number) => {
   let files;
   try {
     files = readdirSync(transcriptDir, { withFileTypes: true });
@@ -196,7 +196,7 @@ export const countWindow = (transcriptDir: PathLike, since: number|Date, until: 
   return { measured: true, calls, chars, tokenEstimate: Math.round(chars / 4), sessions, slices };
 };
 
-const formatReport = (label: string, report: { measured: any; calls: any; chars: any; tokenEstimate: any; sessions: any; slices: any; }) => {
+const formatReport = (label: string, report: ReturnType<typeof countWindow>) => {
   if (!report.measured) return `${label}: unmeasured (no master session found in this window)`;
   const perSlice = report.slices > 0 ? ` (${(report.calls / report.slices).toFixed(1)} calls/slice)` : '';
   return [
