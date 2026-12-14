@@ -23,6 +23,7 @@ Release 2.47.0 made the board, the dispatch check and the hook installer read th
 - [x] [the-helper-tests-start-no-real-process] The helper tests start no real process (#1853) <!-- pr: #4197, branch: bug/the-helper-tests-start-no-real-process -->
 - [x] [a-new-mjs-file-fails-its-own-pr] A new mjs file fails its own PR (#4211) <!-- pr: #4212, branch: bug/a-new-mjs-file-fails-its-own-pr -->
 - [ ] [a-gone-desk-does-not-stop-the-restart] A gone desk does not stop the restart (#4227) <!-- pr: #4228, branch: bug/a-gone-desk-does-not-stop-the-restart -->
+- [ ] [sprints-read-the-plan-source] Sprints read the plan source (#4230) <!-- pr: #4232, branch: bug/sprints-read-the-plan-source -->
 
 ### Could Have
 - [x] [the-review-nits-of-october-close-round-two] The review nits of October close, round two (#2862) <!-- pr: #4199, branch: bug/the-review-nits-of-october-close-round-two -->
@@ -42,4 +43,5 @@ Release 2.47.0 made the board, the dispatch check and the hook installer read th
 - 2026-12-12: Added [verify-reaches-git-and-node-through-ports] to Could — triaged 2026-12-12; approved by jwloka
 - 2026-12-12: Added [a-new-mjs-file-fails-its-own-pr] to Should — main went red twice on new .mjs tests (#4211); approved by jwloka 2026-12-12
 - 2026-12-14: Added [a-gone-desk-does-not-stop-the-restart] to Should — #4227: restart of stopped desks crashes on a gone desk after the 2.47.0 upgrade; approved by jwloka 2026-12-14
+- 2026-12-14: Added [sprints-read-the-plan-source] to Should — #4230: Delivery misses sprint members that only origin/main holds; approved by jwloka 2026-12-14
 
