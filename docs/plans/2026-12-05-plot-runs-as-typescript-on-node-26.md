@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** infra
 - **Sprint:** plot-runs-what-is-installed
 - **Assignee:** eins78
@@ -23,6 +23,7 @@
 - **Started:** 2026-12-13, Jan Wloka, `infra/type-contract-tests-c`
 - **Started:** 2026-12-13, Jan Wloka, `infra/type-contract-tests-d`
 - **Started:** 2026-12-13, Jan Wloka, `infra/typed-js-closed`
+- **Delivered:** 2026-12-14
 
 ## Changelog
 
@@ -260,7 +261,7 @@ The Runtime slice and the typing slices touch disjoint files and are one wave, s
 
 ### Close
 
-- `infra/typed-js-closed` — the tsconfig `exclude` array is empty and removed, the `.mjs` half of every dual glob is removed, the allowlist gate has no test file left to allow, `CLAUDE.md` (Testing, `Local checks`, `CI suites`), `AGENTS.md`, `skills/plot/scripts/README.md`, `docs/definition-of-done.md` and the adoption guide say `.ts` and the floor Q1 chose (for the shipped scripts and bundles, with the dispatch and fleet pin stated), and a changeset names the skills it touches; **the integration branch passes `pnpm typecheck` (which runs the new config) and every check `plot-local-checks.mjs` prints, and the one pull request opens**
+- `infra/typed-js-closed` — the tsconfig `exclude` array is empty and removed, the `.mjs` half of every dual glob is removed, the allowlist gate has no test file left to allow, `CLAUDE.md` (Testing, `Local checks`, `CI suites`), `AGENTS.md`, `skills/plot/scripts/README.md`, `docs/definition-of-done.md` and the adoption guide say `.ts` and the floor Q1 chose (for the shipped scripts and bundles, with the dispatch and fleet pin stated), and a changeset names the skills it touches; **the integration branch passes `pnpm typecheck` (which runs the new config) and every check `plot-local-checks.mjs` prints, and the one pull request opens** → #4225
 
 ## Notes
 

@@ -768,3 +768,4 @@ export * from './rules/checkout-restore.ts';
 export * from './rules/live-review.ts';
 export * from './rules/pr-index-failure.ts';
 export * from './rules/stream-reopen-delay.ts';
+export * from './rules/stopped-entry.ts';

@@ -162,6 +162,8 @@ agents. `N` is optional and passed straight through: **the count and its
 default of three live in `/plot-dispatch`**, which also owns the machine bound
 and reports any shortfall.
 
+**Before the agents, `--start` restarts the branches the last `--stop` recorded** in `.plot/state/fleet-stopped.json`, each through the restart controller, and prints one line per branch. A recorded desk that no longer exists is skipped and leaves the record: `<branch>: skipped — worktree gone`, or `worktree gone, branch merged` where the PR index names a merged PR. `plot-restart-command <branch>` cuts a new desk on request. Where a restart fails or the record cannot be written back, the pass exits 1 and `--start` prints `plot-fleetctl: restart of stopped branches exited 1 — see above` to stderr, then starts the agents and exits as before.
+
 Nothing on the machine changes until every probe passes.
 
 ### 4. Read the refusal
