@@ -827,7 +827,7 @@ test('--start skips a recorded branch whose desk a person removed, and exits 0 w
 });
 
 test('--start reports a restart pass that exits non-zero, and still starts the agents', () => {
-  const { root, box, ctl, guardBin } = sandbox('restart-exit');
+  const { root, box, ctl } = sandbox('restart-exit');
   const scriptsDir = path.join(root, 'skills', 'plot', 'scripts');
   const dispatched = path.join(box, 'dispatched');
   fs.writeFileSync(path.join(scriptsDir, 'plot-dispatch.sh'), `#!/usr/bin/env bash\necho dispatch >> '${dispatched}'\nexit 0\n`);
