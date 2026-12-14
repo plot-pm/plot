@@ -2677,6 +2677,8 @@ describe('the queue world asks a known PR by number when the listing fails (#114
         claimedBranches: async () => new Set<string>(),
         briefPresent: async () => true,
         queuedHasLanded: async () => 'not-landed',
+        // THE PLAN FILE IS A STUB no ref holds, so its `Base:` line is not read here.
+        sliceBase: async () => ({ kind: 'based', home: '', base: '' }),
       });
       expect(slices.map((slice) => [slice.branch, whyNotReady(slice)])).toEqual([['feature/two', null]]);
     } finally {

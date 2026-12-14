@@ -19,6 +19,7 @@ export interface AgentsFixture {
     attempts: { worktree: string; attempts: number }[];
     corrections: { worktree: string; correctionAttempts: number }[];
     clearedAssignments: string[];
+    cuts?: { session: string; cutFrom: string }[];
     registered?: AgentRegistration[];
     deregistered?: string[];
   };
@@ -129,6 +130,11 @@ export const agentsFixture = (fixture: AgentsFixture = {}): Agents => {
 
     clearAssignment: async (session): Promise<PortResult<void>> => {
       fixture.calls?.clearedAssignments.push(session);
+      return answered(undefined);
+    },
+
+    recordCut: async (session, cutFrom): Promise<PortResult<void>> => {
+      fixture.calls?.cuts?.push({ session, cutFrom });
       return answered(undefined);
     },
   };

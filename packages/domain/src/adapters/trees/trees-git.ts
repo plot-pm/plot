@@ -744,8 +744,31 @@ export const treesGit = (
       return failed<void>(refusalCause(attach.stderr));
     },
 
-    commit: async (path, message): Promise<PortResult<void>> => {
-      const run = await runProcess('git', ['-C', path, 'commit', '--allow-empty', '-m', message], inRepo);
+    claimBaseTrailer: async (path, branch): Promise<PortResult<string>> => {
+      const git: GitIn = (args) => runProcess('git', ['-C', path, ...args], inRepo);
+      const base = await defaultBase(git);
+      if (base === '') return failed<string>();
+      const log = await git([
+        'log',
+        '--reverse',
+        '--format=%s%x1f%(trailers:key=Plot-Base,valueonly,separator=%x2C)%x1e',
+        `${base}..refs/heads/${branch}`,
+        '--',
+      ]);
+      if (log.code !== 0) return failed<string>();
+      const claim = log.stdout
+        .split('\x1e')
+        .map((record) => record.replace(/^\n/, '').split('\x1f'))
+        .find(([subject]) => subject === `plot: claim ${branch}`);
+      return answered(claim === undefined ? '' : (claim[1] ?? '').split(',')[0]!.trim());
+    },
+
+    commit: async (path, message, trailers = []): Promise<PortResult<void>> => {
+      const run = await runProcess(
+        'git',
+        ['-C', path, 'commit', '--allow-empty', '-m', message, ...trailers.flatMap((trailer) => ['--trailer', trailer])],
+        inRepo,
+      );
       return run.code === 0 ? answered(undefined) : failed<void>();
     },
 

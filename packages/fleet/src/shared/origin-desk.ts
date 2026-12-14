@@ -15,6 +15,7 @@ import { planNamesBranch } from '@plot-pm/domain/rules/plan-names-branch';
 import { planSlug } from '@plot-pm/domain/rules/auto-dispatch';
 import { chooseSprintPlans, sliceBaseRef, SPRINT_BRANCH_PREFIX, type BasedPlan } from '@plot-pm/domain/rules/slice-base';
 import { deskRoot, deskRootPlacement } from '@plot-pm/domain/rules/desk-root';
+import { readSliceBase } from '@plot-pm/domain/workflows/slice-base-reader';
 import {
   originResume,
   type LocalBranchReading,
@@ -99,13 +100,22 @@ const namedPlan = (record: PlanRecord, branch: string, base: string): OriginPlan
 /** Reads the plans one ref holds that a lookup selects. */
 type PlansOn = (ref: string, planDir: string) => Promise<PortResult<readonly PlanRecord[]>>;
 
-/** What {@link originPlanBy} found: the chosen plan with its base, `none`, or `unreadable`. */
-type OriginPlanChoice = { kind: 'chosen'; plan: BasedPlan } | { kind: 'none' } | { kind: 'unreadable' };
+/**
+ * What {@link originPlanBy} found: the chosen plan with its home and slice
+ * base, the home of a plan whose declared base is unreadable, `none`, or
+ * `unreadable`.
+ */
+type OriginPlanChoice =
+  | { kind: 'chosen'; plan: BasedPlan & { readonly home: string } }
+  | { kind: 'held'; home: string }
+  | { kind: 'none' }
+  | { kind: 'unreadable' };
 
 /**
  * The plan `plansOn` selects, read on `origin/<default>` first and then on
  * each `origin/sprint/*` tip the default branch does not contain.
- * `chooseSprintPlans` picks the sprint branch where several hold the plan.
+ * `chooseSprintPlans` picks the sprint branch where several hold the plan,
+ * and `readSliceBase` reads the chosen plan's `Base:` on its home.
  */
 const originPlanBy = async (
   refs: Refs,
@@ -118,7 +128,7 @@ const originPlanBy = async (
   const planDir = configured.ok && configured.value.trim() !== '' ? configured.value.trim() : 'docs/plans/';
   const onMain = await plansOn(`origin/${main.value}`, planDir);
   if (!onMain.ok) return { kind: 'unreadable' };
-  if (onMain.value.length > 0) return { kind: 'chosen', plan: { record: onMain.value[0]!, base: '' } };
+  if (onMain.value.length > 0) return basedChoice(refs, onMain.value[0]!, '', main.value);
   const tips = await refs.branchTips([`refs/remotes/origin/${SPRINT_BRANCH_PREFIX}*`]);
   if (!tips.ok) return { kind: 'unreadable' };
   const candidates: BasedPlan[] = [];
@@ -133,8 +143,38 @@ const originPlanBy = async (
     for (const record of records.value) candidates.push({ record, base: tip.branch });
   }
   const chosen = chooseSprintPlans(candidates)[0];
-  return chosen === undefined ? { kind: 'none' } : { kind: 'chosen', plan: chosen };
+  return chosen === undefined ? { kind: 'none' } : basedChoice(refs, chosen.record, chosen.base, main.value);
 };
+
+/**
+ * The choice for a plan found on `home`, with the slice base its `Base:` declares.
+ *
+ * @param refs - the ref reader.
+ * @param record - the plan.
+ * @param home - the branch the plan was read from, without `origin/`; `''` for the default branch.
+ * @param defaultBranch - the default branch's name.
+ * @returns `chosen` with the home and the base, or `held` with the home where
+ *   the declared base is unreadable.
+ */
+const basedChoice = async (refs: Refs, record: PlanRecord, home: string, defaultBranch: string): Promise<OriginPlanChoice> => {
+  const answer = await readSliceBase(refs, {
+    record,
+    onDefault: home === '',
+    carriers: home === '' ? [] : [home],
+    defaultBranch,
+  });
+  return answer.kind === 'based'
+    ? { kind: 'chosen', plan: { record, home: answer.home, base: answer.base } }
+    : { kind: 'held', home: answer.home };
+};
+
+/** The plan reading of a choice; a held base reads `unreadable`, never a base. */
+const readingOf = (found: OriginPlanChoice, branch: string): OriginPlanReading =>
+  found.kind === 'chosen'
+    ? namedPlan(found.plan.record, branch, found.plan.base)
+    : found.kind === 'held'
+      ? { kind: 'unreadable' }
+      : found;
 
 /**
  * The plan whose slice names `branch`, read on `origin/<default>` first and
@@ -143,7 +183,8 @@ const originPlanBy = async (
  * @param refs - the ref reader.
  * @param context - where the scripts live and which repository to parse in.
  * @param branch - the branch to find.
- * @returns the plan with its base, `none`, or `unreadable` where a listing failed.
+ * @returns the plan with its slice base, `none`, or `unreadable` where a
+ *   listing failed or the plan's declared base is unreadable.
  */
 export const originPlanFor = async (
   refs: Refs,
@@ -151,7 +192,7 @@ export const originPlanFor = async (
   branch: string,
 ): Promise<OriginPlanReading> => {
   const found = await originPlanBy(refs, context, (ref, planDir) => plansNaming(refs, context, ref, planDir, branch));
-  return found.kind === 'chosen' ? namedPlan(found.plan.record, branch, found.plan.base) : found;
+  return readingOf(found, branch);
 };
 
 /**
@@ -162,7 +203,8 @@ export const originPlanFor = async (
  * @param refs - the ref reader.
  * @param context - where the scripts live and which repository to parse in.
  * @param branch - the branch to find.
- * @returns the plan with its base, `none`, or `unreadable` where a listing failed.
+ * @returns the plan with its slice base, `none`, or `unreadable` where a
+ *   listing failed or the plan's declared base is unreadable.
  */
 export const originNamingPlanFor = async (
   refs: Refs,
@@ -171,7 +213,7 @@ export const originNamingPlanFor = async (
 ): Promise<OriginPlanReading> => {
   const found = await originPlanBy(refs, context, (ref, planDir) =>
     plansNaming(refs, context, ref, planDir, branch, (record) => planNamesBranch(record, branch)));
-  return found.kind === 'chosen' ? namedPlan(found.plan.record, branch, found.plan.base) : found;
+  return readingOf(found, branch);
 };
 
 /** Plan files under `planDir` on `ref` whose slug is `slug`. */
@@ -194,8 +236,8 @@ const plansSlugged = async (
 };
 
 /**
- * The branch a plan lives on: the base of its slices, read as
- * {@link originPlanFor} reads it.
+ * The branch a plan lives on: its home, where its file and briefs are read,
+ * found as {@link originPlanFor} finds it. A declared `Base:` does not move it.
  *
  * With `branch`, the plan is the one whose slice names that branch. Without,
  * it is the plan file whose slug is `slug`.
@@ -216,7 +258,8 @@ export const originPlanHome = async (
   const found = await originPlanBy(refs, context, (ref, planDir) =>
     branch === null ? plansSlugged(refs, context, ref, planDir, slug) : plansNaming(refs, context, ref, planDir, branch),
   );
-  return found.kind === 'chosen' ? found.plan.base : '';
+  if (found.kind === 'chosen') return found.plan.home;
+  return found.kind === 'held' ? found.home : '';
 };
 
 /** The sessions of manifests naming `branch` whose `pid` or `wrapperPid` is alive. */

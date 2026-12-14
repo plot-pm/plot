@@ -15,7 +15,9 @@ import {
   type RestartVerdict,
 } from './continuation.ts';
 import type { DeskMonitors } from '@plot-pm/domain';
-import { deskFromOrigin, type OriginDesk, type OriginDeskInput } from './origin-desk.ts';
+import { deskFromOrigin, originPlanFor, type OriginDesk, type OriginDeskInput } from './origin-desk.ts';
+import type { OriginPlanReading } from '@plot-pm/domain/rules/origin-resume';
+import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { prIndexRowsOf } from './walk-index.ts';
 import { stateHomeOfOpts } from './action-log.ts';
 import { editHoldReader } from './edit-hold-read.ts';
@@ -74,6 +76,11 @@ export interface RestartBranchInput {
   readers?: RestartReaders;
   /** Cuts a desk at `origin/<branch>` where this machine holds none; {@link deskFromOrigin} where absent. */
   originDesk?: (input: OriginDeskInput) => Promise<OriginDesk>;
+  /**
+   * The plan naming the branch, with its slice base, for a desk this machine
+   * already holds; {@link originPlanFor} where absent.
+   */
+  planOf?: (branch: string) => Promise<OriginPlanReading>;
   /** The run log a started run appends its `person` line to; the repository's own where absent; `null` appends none. */
   runLog?: RunLog | null;
 }
@@ -151,7 +158,9 @@ const markerFile = (worktree: string): string => {
  * worktree stands in for the first two. Where no worktree on this machine holds
  * the branch, {@link deskFromOrigin} cuts one at `origin/<branch>` or refuses
  * with the reason `originResume` names, and the new manifest records the
- * slice's base. Then {@link continueOnDesk} holds the desk's continue lock, and under it this
+ * slice's base. Where a worktree here holds the branch, the plan naming it is
+ * read again and its slice base replaces the manifest's; an unreadable plan
+ * or declared base refuses `origin-unreadable`. Then {@link continueOnDesk} holds the desk's continue lock, and under it this
  * reads the PR index's merged reading, the edit hold, the pull request, the worker and the live loop, asks `restartWorker`,
  * and starts a new worker only on its decision. A started worker appends one
  * `person` line, `restart: <branch>`, to the run log, unless `runLog` is
@@ -174,6 +183,8 @@ export const restartBranch = async (input: RestartBranchInput): Promise<DeskCont
   const { opts, branch } = input;
   let worktree = found.worktree || input.worktree || '';
   let base: string | undefined;
+  const cutHere = !worktree;
+  const context = { repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir };
   if (!worktree) {
     const cut = await (input.originDesk ?? deskFromOrigin)({
       opts,
@@ -207,8 +218,20 @@ export const restartBranch = async (input: RestartBranchInput): Promise<DeskCont
       loop,
       caller: input.caller,
     });
-    if (outcome.outcome === 'decided') return { ok: true, answer: restartAnswer(pr) };
-    return { ok: false, status: 409, reason: continueReason(outcome.reason), detail: outcome.detail };
+    if (outcome.outcome !== 'decided') return { ok: false, status: 409, reason: continueReason(outcome.reason), detail: outcome.detail };
+    if (cutHere) return { ok: true, answer: restartAnswer(pr) };
+    // A LOCAL DESK'S MANIFEST MAY PREDATE `Base:`, so the base is read again
+    // from the plan on its home and replaces the manifest's.
+    const plan = await (input.planOf ?? ((name: string) => originPlanFor(refsGit(context), context, name)))(branch);
+    if (plan.kind === 'unreadable') {
+      return {
+        ok: false,
+        status: 409,
+        reason: 'origin-unreadable',
+        detail: `the plan naming ${branch} or its declared base could not be read; no worker starts on a guessed base`,
+      };
+    }
+    return { ok: true, answer: restartAnswer(pr), ...(plan.kind === 'named' ? { base: plan.base } : {}) };
   };
   const outcome = await continueOnDesk({
     opts,

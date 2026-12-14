@@ -564,9 +564,25 @@ export interface Trees {
    *
    * @param path - the checkout to commit in, absolute.
    * @param message - the commit message.
+   * @param trailers - trailers to add, each `<token>: <value>`, passed as
+   *   `--trailer`; absent or empty for none.
    * @returns nothing; a failure means git refused the commit.
    */
-  commit(path: string, message: string): Promise<PortResult<void>>;
+  commit(path: string, message: string, trailers?: readonly string[]): Promise<PortResult<void>>;
+
+  /**
+   * The `Plot-Base` trailer of a local branch's oldest claim commit.
+   *
+   * Reads the commits of `origin/<default>..<branch>`, oldest first, and takes
+   * the first whose subject is `plot: claim <branch>`.
+   *
+   * @param path - a checkout of the repository, absolute.
+   * @param branch - the local branch to read.
+   * @returns the trailer's value; `''` where no claim commit exists or the
+   *   oldest one carries no trailer; `failed` where the commits could not be
+   *   read.
+   */
+  claimBaseTrailer(path: string, branch: string): Promise<PortResult<string>>;
 
   /**
    * Pushes a branch to `origin` from a checkout, setting the upstream.

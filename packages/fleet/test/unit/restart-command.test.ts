@@ -184,6 +184,11 @@ describe('the restart on a desk', () => {
     for (const d of [repo, desk, manifests]) fs.mkdirSync(d, { recursive: true });
     const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-C', cwd, ...args], { stdio: 'ignore' });
     git(repo, 'init', '-q', '-b', 'main');
+    // AN ORIGIN/MAIN WITH NO PLAN: a local restart reads the plan naming the
+    // branch, and finds none.
+    git(repo, '-c', 'user.email=t@example.com', '-c', 'user.name=T', 'commit', '-q', '--allow-empty', '-m', 'trunk');
+    git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
     git(desk, 'init', '-q', '-b', 'main');
     git(desk, 'config', 'user.email', 't@example.com');
     git(desk, 'config', 'user.name', 'T');

@@ -360,25 +360,33 @@ export const writeResumeId = (manifestPath: string, resumeId: string): boolean =
 /**
  * Writes `branch` into a manifest whose `branch` is empty or absent,
  * atomically. A free loop's manifest holds `branch: ''`, and a loop started on
- * it reads no assignment. A `base` field is removed; every other field is
- * kept, and a non-empty `branch` is left as it is.
+ * it reads no assignment. A non-empty `base` is written as `base`, and an
+ * empty one removes the field; every other field is kept. A manifest that
+ * already names `branch` takes only a given `base`, and a manifest naming
+ * another branch is left as it is.
  *
  * @param manifestPath - the manifest file.
  * @param branch - the branch the desk holds, non-empty.
+ * @param base - the slice's base without `origin/`; `''` for the default
+ *   branch; absent leaves a manifest that already names `branch` as it is
+ *   and removes the field from one that names no branch.
  * @returns true when the manifest names a branch afterwards, false where it
  *   could not be read, parsed or written, or where `branch` is empty.
  */
-export const assignEmptyManifestBranch = (manifestPath: string, branch: string): boolean => {
+export const assignEmptyManifestBranch = (manifestPath: string, branch: string, base?: string): boolean => {
   if (branch === '') return false;
   const tmp = `${manifestPath}.plot-branch-tmp`;
   try {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as Record<string, unknown>;
     if (manifest === null || typeof manifest !== 'object' || Array.isArray(manifest)) return false;
-    if (typeof manifest.branch === 'string' && manifest.branch !== '') return true;
+    const named = typeof manifest.branch === 'string' && manifest.branch !== '';
+    if (named && (manifest.branch !== branch || base === undefined)) return true;
     manifest.branch = branch;
-    // A BASE AN EARLIER SLICE LEFT DOES NOT NAME THIS BRANCH'S BASE, so the
-    // desk is not reset onto it.
-    delete manifest.base;
+    // A BASE AN EARLIER SLICE OR AN OLDER WRITER LEFT DOES NOT NAME THIS
+    // BRANCH'S BASE, so the slice's own base replaces it, and an empty one
+    // removes it.
+    if (base !== undefined && base.trim() !== '') manifest.base = base.trim();
+    else delete manifest.base;
     fs.writeFileSync(tmp, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
     fs.renameSync(tmp, manifestPath);
     return true;

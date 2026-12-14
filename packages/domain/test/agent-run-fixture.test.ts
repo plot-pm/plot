@@ -33,6 +33,7 @@ const freeLoop: AgentLoopReadings = {
   claim: 'held-by-agent',
   takeUpRefused: null,
   takeUpCause: '',
+  cut: { verdict: 'ok', plotBase: 'main', declared: '', recorded: '' },
   base: 'origin/main',
   continuation: null,
   running: null,
@@ -187,6 +188,7 @@ describe('agentRunFixture — a worker that hands back checks then pushed', () =
     expect(performed).toEqual([
       'desk-reset',
       'commit',
+      'cut-record',
       'push',
       'prompt-run',
       'checks',

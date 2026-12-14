@@ -5,6 +5,7 @@ import type { Mergeability } from '../entities/pr.ts';
 import { markReadyDecision } from '../rules/mark-ready.ts';
 import type { PromptExit } from '../rules/prompt-exit.ts';
 import type { ResetRefusal } from '../rules/reapable.ts';
+import type { WrongCut } from '../rules/slice-base.ts';
 import type { CommitReading, MonitorVerdict, PermissionDenialReading } from '../rules/sample.ts';
 import { backgroundDropCorrection } from '../rules/background-drop.ts';
 import { mergeConflictCorrection } from '../rules/merge-conflict.ts';
@@ -77,6 +78,8 @@ export interface AgentLoopReadings {
    * take-up only.
    */
   readonly base: string;
+  /** Where the take-up cuts the branch from, and what the branch already records. Read at take-up only. */
+  readonly cut: CutReading;
   /**
    * The answer waiting in `.plot-worker.continue.md`, read at take-up only.
    * `null` where no continuation file sits on the desk.
@@ -336,6 +339,18 @@ export type LocalChecksReading =
  * @returns `: <cause>`, or `''` for an empty cause.
  */
 const causeClause = (cause: string): string => (cause === '' ? '' : `: ${cause}`);
+
+/** The take-up's reading of its slice base, as {@link AgentLoopReadings.cut} carries it. */
+export interface CutReading {
+  /** `wrongCut`'s verdict for the assigned branch. */
+  readonly verdict: WrongCut;
+  /** The `Plot-Base` value the claim commit carries: `<base>@<sha>`, or `<base>` where the base's tip was unread. */
+  readonly plotBase: string;
+  /** The plan's declared base without `origin/`; `''` for a plan without `Base:`. */
+  readonly declared: string;
+  /** The base the branch's oldest claim commit records; `''` where it records none or was unread. */
+  readonly recorded: string;
+}
 
 /** The take-up write that was refused, as {@link AgentLoopReadings.takeUpRefused} names it. */
 export type TakeUpRefusal = 'desk-reset' | 'commit' | 'push';
@@ -779,11 +794,38 @@ export const agentLoop = (readings: AgentLoopReadings): Decision<AgentLoopDetail
         note: `the desk holds its own unlanded work on \`${branch}\`; no reset, no claim commit`,
       });
     }
+    // A LOCAL BRANCH CUT FROM ANOTHER BASE IS NOT TAKEN UP, decided before
+    // the reset so a refusal resets nothing and commits nothing. A mismatch
+    // waits for a person and is recorded; an unread record is not, so the
+    // next pass reads it again.
+    if (readings.cut.verdict === 'base-mismatch') {
+      return decide(
+        'agent-loop',
+        [
+          {
+            kind: 'refused-slice',
+            branch,
+            session: readings.session,
+            reason: `base-mismatch: the branch records ${readings.cut.recorded}, the plan declares ${readings.cut.declared}; delete or re-cut the local branch`,
+          },
+          { kind: 'assignment-clear', session: readings.session },
+        ],
+        { branch, exitCode: null, note: `base-mismatch: the branch records ${readings.cut.recorded}, the plan declares ${readings.cut.declared}; the assignment is cleared` },
+      );
+    }
+    if (readings.cut.verdict === 'base-unreadable') {
+      return decide('agent-loop', [{ kind: 'assignment-clear', session: readings.session }], {
+        branch,
+        exitCode: null,
+        note: 'base-unreadable: the base the branch records could not be read; the assignment is cleared',
+      });
+    }
     return decide(
       'agent-loop',
       [
         { kind: 'desk-reset', worktree, branch, base: readings.base },
-        { kind: 'commit', message: `plot: claim ${branch}`, paths: [] },
+        { kind: 'commit', message: `plot: claim ${branch}`, paths: [], trailers: [`Plot-Base: ${readings.cut.plotBase}`] },
+        { kind: 'cut-record', session: readings.session, cutFrom: readings.cut.plotBase },
         { kind: 'push', branch, onto: '' },
         { kind: 'prompt-run', worktree, branch },
       ],
