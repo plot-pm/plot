@@ -16,24 +16,35 @@ afterEach(() => {
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-/** A git repository whose `CLAUDE.md` declares `planDir`, with `files` written into it. */
+/**
+ * A git repository whose `CLAUDE.md` declares `planDir`, with `files` written
+ * into it, committed and pushed to a bare origin whose `HEAD` is `main`.
+ */
 const repoWith = (planDir: string, files: Record<string, string>): string => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'plot-plan-for-branch-entry-'));
-  made.push(dir);
-  execFileSync('git', ['init', '-q', '-b', 'main', dir]);
+  const root = mkdtempSync(path.join(tmpdir(), 'plot-plan-for-branch-entry-'));
+  made.push(root);
+  const origin = path.join(root, 'origin.git');
+  const dir = path.join(root, 'repo');
+  execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+  execFileSync('git', ['clone', '-q', origin, dir], { stdio: 'ignore' });
   writeFileSync(path.join(dir, 'CLAUDE.md'), `## Plot Config\n\n- **Plan directory:** ${planDir}\n`);
   for (const [rel, body] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     writeFileSync(path.join(dir, rel), body);
   }
+  const git = (...args: string[]) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args], { stdio: 'ignore' });
+  git('add', '-A');
+  git('commit', '-qm', 'plan');
+  git('push', '-q', 'origin', 'main');
+  git('remote', 'set-head', 'origin', 'main');
   return dir;
 };
 
 /** Runs the entry in `cwd`, collecting stdout and stderr. */
-const runIn = async (cwd: string, branch: string) => {
+const runIn = async (cwd: string, branch: string, explicitBase = '') => {
   let out = '';
   let err = '';
-  const code = await run(branch, cwd, scriptDir, (s) => { out += s; }, (s) => { err += s; });
+  const code = await run(branch, cwd, scriptDir, (s) => { out += s; }, (s) => { err += s; }, explicitBase);
   return { code, out, err };
 };
 
@@ -44,6 +55,22 @@ describe('plot-plan-for-branch run', () => {
     expect(code).toBe(0);
     expect(out.split('\t')[1]).toBe('The slice');
     expect(err).toBe('');
+  });
+
+  it('exits 2 naming base-mismatch where --base names another branch than Base:', async () => {
+    const repo = repoWith('docs/plans/', { 'docs/plans/2026-12-01-a-plan.md': PLAN.replace('- **State:** Approved\n', '- **State:** Approved\n- **Base:** main\n') });
+    const { code, out, err } = await runIn(repo, 'feature/alpha', 'integration/y');
+    expect(code).toBe(2);
+    expect(out).toBe('');
+    expect(err).toMatch(/^plot-plan-for-branch: base-mismatch: [^\n]*\n$/);
+  });
+
+  it('exits 2 naming base-unreadable, and prints no base, where Base: names a branch origin lacks', async () => {
+    const repo = repoWith('docs/plans/', { 'docs/plans/2026-12-01-a-plan.md': PLAN.replace('- **State:** Approved\n', '- **State:** Approved\n- **Base:** integration/x\n') });
+    const { code, out, err } = await runIn(repo, 'feature/alpha');
+    expect(code).toBe(2);
+    expect(out).toBe('');
+    expect(err).toMatch(/^plot-plan-for-branch: base-unreadable: [^\n]*\n$/);
   });
 
   it('exits 1 with nothing on stderr when no plan names the branch', async () => {

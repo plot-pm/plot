@@ -7,9 +7,10 @@
 //   node plot-record-pr.mjs [--branch <name>] <branch> <pr-number>
 //
 // --branch <name> cuts the worktree from `origin/<name>` and pushes there, as
-// `plot-brief-book.mjs --branch` does. Without it, the plan's base in the
-// caller's tree decides (`planBaseFor`): a plan that only a sprint branch holds
-// is recorded on that sprint branch.
+// `plot-brief-book.mjs --branch` does. Without it, the plan's home decides
+// (`planBaseFor`): a plan that only a sprint branch holds is recorded on that
+// sprint branch, and a plan's `Base:` never moves the record off its home. A
+// default branch or plan file that does not read refuses.
 //
 // With `Plan source` declared, the record goes to the planning clone's plan
 // file, in the long form `→ owner/repo#N` with this repository's `owner/repo`,
@@ -40,7 +41,7 @@ export interface RecordPrContext extends LadderContext {
   /** Names the booking worktree apart from a concurrent run's. */
   pid: number;
   /** The ref reader `planBaseFor` asks where the plan file is held. */
-  refs: Pick<Refs, 'defaultBranch' | 'fileExistsSync' | 'branchTips' | 'contains' | 'resolve'>;
+  refs: Refs;
   /** The planning clone the record goes to; absent records in this repository. */
   source?: RecordSource;
 }
@@ -74,12 +75,14 @@ export const parseRecordPrArgs = (argv: readonly string[]): RecordPrArgs | strin
 };
 
 /**
- * The sprint branch the plan naming `branch` lives on, read in the caller's
- * tree: `planBaseFor` over the plan file `findPlanForBranch` finds there.
+ * The home of the plan naming `branch`: `planBaseFor`'s home over the plan
+ * file `findPlanForBranch` finds in the caller's tree. A plan whose `Base:`
+ * names another branch is still recorded on its home, never on that base.
  *
  * @returns the branch without `origin/`; `''` for the default branch, and where
  *   the caller's tree holds no plan naming `branch`. Throws {@link Refused}
- *   where the caller's plan directory does not read.
+ *   where the caller's plan directory, the default branch or the plan file
+ *   does not read.
  */
 const planHome = async (ctx: RecordPrContext, branch: string): Promise<string> => {
   const store = ctx.planStoreAt(ctx.repoRoot);
@@ -89,7 +92,9 @@ const planHome = async (ctx: RecordPrContext, branch: string): Promise<string> =
   // record the PR on a base nobody read.
   if (found.kind === 'unread') throw new Refused(`${found.reason} — cannot tell which branch the plan naming '${branch}' lives on`);
   if (found.kind === 'none') return '';
-  return planBaseFor(ctx.refs, store, path.relative(ctx.repoRoot, path.resolve(ctx.repoRoot, found.plan.file)));
+  const read = await planBaseFor(ctx.refs, store, path.relative(ctx.repoRoot, path.resolve(ctx.repoRoot, found.plan.file)));
+  if (read.kind === 'unread') throw new Refused(`${read.reason} — cannot tell which branch the plan naming '${branch}' lives on`);
+  return read.home;
 };
 
 /** Reads one config key in `root`, falling back where the read fails or is empty. */

@@ -83,7 +83,10 @@ repo_root="$(git rev-parse --show-toplevel)"
 # branch, and any other code a lookup that did not read. That last one refuses
 # with the code and the bundle's stderr and opens nothing, `--dry-run` too: a PR
 # opened on a failed lookup carries no plan title. Node also exits 1 for a throw
-# before the entry runs, which reads as "no plan names it" here.
+# before the entry runs, which reads as "no plan names it" here. An explicit
+# `--base` goes to the bundle, which exits 2 naming `base-mismatch` where the
+# plan's `Base:` names another branch, and `base-unreadable` where that branch
+# does not read.
 #
 # THE PLAN DIRECTORY IS ASKED, NOT THE ACTIVE INDEX. Measured 2026-09-09 on this
 # very branch: `the-master-agent-uses-the-controllers` is Approved and carries
@@ -98,13 +101,14 @@ repo_root="$(git rev-parse --show-toplevel)"
 # name it, so the filter changes only how many files are read.
 plan_slug="" plan_file="" slice_name="" plan_title="" plan_base=""
 plot_tmpfile err_file open-pr-err || { echo "plot-open-pr: no temp file could be made" >&2; exit 2; }
-found=$(node "$lookup" "$branch" 2>"$err_file")
+found=$(node "$lookup" "$branch" ${base:+--base "$base"} 2>"$err_file")
 rc=$?
 if [ "$rc" = 0 ]; then
   # A tab is IFS whitespace, so an empty `<base>` would collapse into the next
   # field; the fields are split on \x1f instead.
   IFS=$'\x1f' read -r plan_file slice_name plan_base plan_title <<<"${found//$'\t'/$'\x1f'}"
   # The plan's base, the branch fleetd cut the slice from (`planBaseFor`).
+  # An explicit `--base` the bundle accepted wins.
   base=${base:-$plan_base}
   plan_slug=$(basename "$plan_file" .md | sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}-//')
 elif [ "$rc" != 1 ]; then
