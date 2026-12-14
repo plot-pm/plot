@@ -24,7 +24,7 @@ Release 2.47.0 made the board, the dispatch check and the hook installer read th
 - [x] [a-new-mjs-file-fails-its-own-pr] A new mjs file fails its own PR (#4211) <!-- pr: #4212, branch: bug/a-new-mjs-file-fails-its-own-pr -->
 - [x] [a-gone-desk-does-not-stop-the-restart] A gone desk does not stop the restart (#4227) <!-- pr: #4228, branch: bug/a-gone-desk-does-not-stop-the-restart -->
 - [ ] [sprints-read-the-plan-source] Sprints read the plan source (#4230) <!-- pr: #4232, branch: bug/sprints-read-the-plan-source -->
-- [ ] [a-slice-is-cut-from-its-plans-base] A slice is cut from its plan's base (#4216) <!-- pr: #4229, branch: bug/slice-base-every-cut -->
+- [x] [a-slice-is-cut-from-its-plans-base] A slice is cut from its plan's base (#4216) <!-- pr: #4229, branch: bug/slice-base-every-cut -->
 - [x] [local-checks-hold-the-domain-coverage] Local checks hold the domain coverage (#4239) <!-- pr: #4240, branch: bug/local-checks-hold-the-domain-coverage -->
 
 ### Could Have
