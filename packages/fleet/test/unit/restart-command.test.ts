@@ -258,6 +258,34 @@ describe('the restart on a desk', () => {
     for (const m of written) expect(m.base).toBe('integration/x');
   });
 
+  it('refuses origin-unreadable where the plan naming the branch declares a base that cannot be read', async () => {
+    const { repo, desk } = fixture('true');
+    const r = await restartBranch({
+      opts: { repoRoot: repo, scriptsDir: scriptDir },
+      pulse: pulseOf(branch, desk),
+      branch,
+      caller: 'person',
+      readers: deadWorker,
+      monitors,
+      planOf: async () => ({ kind: 'held', home: '' }),
+    });
+    expect(r).toMatchObject({ kind: 'refused', reason: 'origin-unreadable' });
+  });
+
+  it('keeps the manifest base and starts where the plan listing cannot be read', async () => {
+    const { repo, desk } = fixture('true');
+    const r = await restartBranch({
+      opts: { repoRoot: repo, scriptsDir: scriptDir },
+      pulse: pulseOf(branch, desk),
+      branch,
+      caller: 'person',
+      readers: deadWorker,
+      monitors,
+      planOf: async () => ({ kind: 'unreadable' }),
+    });
+    expect(r.kind).toBe('started');
+  });
+
   it('a landed restart appends exactly one person line, restart: <branch>, that the reader decodes', async () => {
     const { repo, desk } = fixture('true');
     const code = await run([branch], repo, scriptDir, { pulse: () => pulseOf(branch, desk), readers: deadWorker, monitors, caller: 'person' }, () => {}, () => {});

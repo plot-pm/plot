@@ -15,8 +15,7 @@ import {
   type RestartVerdict,
 } from './continuation.ts';
 import type { DeskMonitors } from '@plot-pm/domain';
-import { deskFromOrigin, originPlanFor, type OriginDesk, type OriginDeskInput } from './origin-desk.ts';
-import type { OriginPlanReading } from '@plot-pm/domain/rules/origin-resume';
+import { deskFromOrigin, originBaseFor, type OriginBaseReading, type OriginDesk, type OriginDeskInput } from './origin-desk.ts';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { prIndexRowsOf } from './walk-index.ts';
 import { stateHomeOfOpts } from './action-log.ts';
@@ -78,9 +77,9 @@ export interface RestartBranchInput {
   originDesk?: (input: OriginDeskInput) => Promise<OriginDesk>;
   /**
    * The plan naming the branch, with its slice base, for a desk this machine
-   * already holds; {@link originPlanFor} where absent.
+   * already holds; {@link originBaseFor} where absent.
    */
-  planOf?: (branch: string) => Promise<OriginPlanReading>;
+  planOf?: (branch: string) => Promise<OriginBaseReading>;
   /** The run log a started run appends its `person` line to; the repository's own where absent; `null` appends none. */
   runLog?: RunLog | null;
 }
@@ -221,14 +220,15 @@ export const restartBranch = async (input: RestartBranchInput): Promise<DeskCont
     if (outcome.outcome !== 'decided') return { ok: false, status: 409, reason: continueReason(outcome.reason), detail: outcome.detail };
     if (cutHere) return { ok: true, answer: restartAnswer(pr) };
     // A LOCAL DESK'S MANIFEST MAY PREDATE `Base:`, so the base is read again
-    // from the plan on its home and replaces the manifest's.
-    const plan = await (input.planOf ?? ((name: string) => originPlanFor(refsGit(context), context, name)))(branch);
-    if (plan.kind === 'unreadable') {
+    // from the plan on its home and replaces the manifest's. A failed listing
+    // or no plan keeps the manifest's base; a held declared base refuses.
+    const plan = await (input.planOf ?? ((name: string) => originBaseFor(refsGit(context), context, name)))(branch);
+    if (plan.kind === 'held') {
       return {
         ok: false,
         status: 409,
         reason: 'origin-unreadable',
-        detail: `the plan naming ${branch} or its declared base could not be read; no worker starts on a guessed base`,
+        detail: `the plan naming ${branch} on ${plan.home === '' ? 'the default branch' : plan.home} declares a base that could not be read; no worker starts on a guessed base`,
       };
     }
     return { ok: true, answer: restartAnswer(pr), ...(plan.kind === 'named' ? { base: plan.base } : {}) };

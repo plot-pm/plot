@@ -195,6 +195,28 @@ export const originPlanFor = async (
   return readingOf(found, branch);
 };
 
+/** A plan reading that keeps a held declared base apart from a failed listing. */
+export type OriginBaseReading = OriginPlanReading | { readonly kind: 'held'; readonly home: string };
+
+/**
+ * The plan whose slice names `branch`, read as {@link originPlanFor} reads it,
+ * with a held declared base answered as `held` rather than `unreadable`.
+ *
+ * @param refs - the ref reader.
+ * @param context - where the scripts live and which repository to parse in.
+ * @param branch - the branch to find.
+ * @returns the plan with its slice base, `held` with the plan's home where the
+ *   declared base is unreadable, `none`, or `unreadable` where a listing failed.
+ */
+export const originBaseFor = async (
+  refs: Refs,
+  context: { repoRoot: string; scriptDir: string },
+  branch: string,
+): Promise<OriginBaseReading> => {
+  const found = await originPlanBy(refs, context, (ref, planDir) => plansNaming(refs, context, ref, planDir, branch));
+  return found.kind === 'held' ? found : readingOf(found, branch);
+};
+
 /**
  * The plan that names `branch` by `planNamesBranch`, read as {@link originPlanFor}
  * reads it: a finished plan is skipped, so a plan that is not finished and also
