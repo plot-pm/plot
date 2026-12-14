@@ -398,6 +398,168 @@ test('open-pr: a slice whose plan only a sprint branch holds targets that sprint
   assert.equal(argv[argv.indexOf('--title') + 1], 'A plan with waves: The slice that opens its own PR');
 });
 
+// --- the declared base (#4216) -------------------------------------------------
+
+const LOOKUP = path.join(SCRIPTS, 'board', 'plot-plan-for-branch.mjs');
+const PLAN_PATH_REL = path.join('docs', 'plans', '2026-09-09-a-plan-with-waves.md');
+const withBase = (base: string) => PLAN.replace('- **State:** Approved\n', `- **State:** Approved\n- **Base:** ${base}\n`);
+
+/** Runs the plan lookup bundle in `cwd`, returning its exit code and output. */
+function lookup(branch: string, cwd = repo) {
+  try {
+    const out = execFileSync('node', [LOOKUP, branch], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    return { code: 0, out, err: '' };
+  } catch (caught) {
+    const e = execFailure(caught);
+    return { code: e.status, out: e.stdout || '', err: String(e.stderr || '') };
+  }
+}
+
+/**
+ * The plan on `main` declares `Base: <declared>`; where `present`, origin
+ * holds `integration/x` cut from `main`, and `feature/alpha` is cut from it
+ * with one commit of work.
+ */
+function makeBasedRepo(declared: string, present: boolean) {
+  makeRepo({ branch: '' });
+  fs.writeFileSync(path.join(repo, PLAN_PATH_REL), withBase(declared));
+  git(repo, 'commit', '-qam', 'declare the base');
+  git(repo, 'push', '-q', 'origin', 'main');
+  if (present) git(repo, 'push', '-q', 'origin', 'main:refs/heads/integration/x');
+  git(repo, 'fetch', '-q', 'origin');
+  git(repo, 'checkout', '-q', '-b', 'feature/alpha', present ? 'origin/integration/x' : 'origin/main');
+  fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'src', 'alpha.ts'), 'export const a = 1;\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-qm', 'alpha');
+}
+
+test('open-pr: a main-held plan with Base: integration/x opens its PR against integration/x', () => {
+  makeBasedRepo('integration/x', true);
+  run([]);
+
+  const argv = created();
+  assert.ok(argv, `nothing was opened:\n${calls()}`);
+  assert.equal(argv[argv.indexOf('--base') + 1], 'integration/x');
+});
+
+test('open-pr: a declared base origin lacks refuses as base-unreadable and opens nothing', () => {
+  makeBasedRepo('integration/x', false);
+  for (const args of [[], ['--dry-run']]) {
+    const { code, out, err } = run(args, { expectFail: true });
+    assert.equal(code, 1, err);
+    assert.match(err, /base-unreadable/, err);
+    assert.equal(out, '');
+    assert.equal(created(), null);
+  }
+  const direct = lookup('feature/alpha');
+  assert.equal(direct.code, 2, direct.err);
+  assert.equal(direct.out, '', 'an absent declared base never prints a base, empty or not');
+});
+
+test('open-pr: an explicit --base other than Base: refuses as base-mismatch and opens nothing', () => {
+  makeBasedRepo('integration/x', true);
+  for (const args of [['--base', 'main'], ['--base', 'main', '--dry-run']]) {
+    const { code, out, err } = run(args, { expectFail: true });
+    assert.equal(code, 1, err);
+    assert.match(err, /base-mismatch/, err);
+    assert.equal(out, '');
+    assert.equal(created(), null);
+  }
+});
+
+test('open-pr: an explicit --base equal to Base: opens against it', () => {
+  makeBasedRepo('integration/x', true);
+  run(['--base', 'integration/x']);
+
+  const argv = created();
+  assert.ok(argv, `nothing was opened:\n${calls()}`);
+  assert.equal(argv[argv.indexOf('--base') + 1], 'integration/x');
+});
+
+test('open-pr: an explicit --base on a plan with no Base: wins, as before', () => {
+  makeRepo();
+  git(repo, 'push', '-q', 'origin', 'main:refs/heads/integration/y');
+  git(repo, 'fetch', '-q', 'origin');
+  run(['--base', 'integration/y']);
+
+  const argv = created();
+  assert.ok(argv, `nothing was opened:\n${calls()}`);
+  assert.equal(argv[argv.indexOf('--base') + 1], 'integration/y');
+});
+
+test('plot-plan-for-branch: a desk whose copy lacks Base: prints the base the plan on origin declares', () => {
+  // The desk is cut before a person adds `Base:` on main, so its tree holds a
+  // copy without the field.
+  makeRepo();
+  git(repo, 'checkout', '-q', 'main');
+  fs.writeFileSync(path.join(repo, PLAN_PATH_REL), withBase('integration/x'));
+  git(repo, 'commit', '-qam', 'declare the base');
+  git(repo, 'push', '-q', 'origin', 'main', 'main:refs/heads/integration/x');
+  git(repo, 'checkout', '-q', 'feature/alpha');
+  assert.doesNotMatch(fs.readFileSync(path.join(repo, PLAN_PATH_REL), 'utf8'), /Base:/);
+
+  const { code, out, err } = lookup('feature/alpha');
+  assert.equal(code, 0, err);
+  assert.equal(out.split('\t')[2], 'integration/x');
+});
+
+test('plot-plan-for-branch: a plan file that does not read on origin exits 2, and open-pr opens nothing', () => {
+  // The plan exists only in this tree: origin's default branch never received it.
+  makeRepo();
+  git(repo, 'checkout', '-q', 'main');
+  fs.writeFileSync(path.join(repo, 'docs', 'plans', '2026-09-10-local-only.md'), PLAN.replace(/feature\/alpha/g, 'feature/gamma').replace(/feature\/beta/g, 'feature/delta'));
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-qm', 'a plan nobody pushed');
+  git(repo, 'checkout', '-q', '-b', 'feature/gamma');
+  fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'src', 'gamma.ts'), 'export const g = 1;\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-qm', 'gamma');
+
+  const direct = lookup('feature/gamma');
+  assert.equal(direct.code, 2, direct.err);
+  assert.equal(direct.out, '');
+  assert.match(direct.err, /^plot-plan-for-branch: [^\n]+\n$/);
+
+  const { code, err } = run(['--dry-run'], { expectFail: true });
+  assert.equal(code, 1, err);
+  assert.match(err, /plan lookup exited 2/);
+  assert.equal(created(), null);
+});
+
+test('plot-plan-for-branch: a Plan source plan prints an empty base, whatever its Base: says', () => {
+  makeRepo({ branch: '' });
+  const plans = path.join(tmp, 'plans');
+  const plansBare = path.join(tmp, 'plans.git');
+  git(tmp, 'init', '--bare', '-q', '-b', 'main', plansBare);
+  git(tmp, 'clone', '-q', plansBare, plans);
+  git(plans, 'config', 'user.email', 'test@example.invalid');
+  git(plans, 'config', 'user.name', 'Plot Test');
+  git(plans, 'config', 'commit.gpgsign', 'false');
+  fs.mkdirSync(path.join(plans, 'docs', 'plans'), { recursive: true });
+  fs.writeFileSync(path.join(plans, 'CLAUDE.md'), '## Plot Config\n\n- **Plan directory:** docs/plans/\n');
+  fs.writeFileSync(path.join(plans, 'docs', 'plans', '2026-09-09-sourced.md'), withBase('integration/x').replace(/feature\/alpha/g, 'feature/sourced'));
+  git(plans, 'add', '-A');
+  git(plans, 'commit', '-qm', 'plan');
+  git(plans, 'push', '-q', 'origin', 'main');
+  git(plans, 'remote', 'set-head', 'origin', 'main');
+  // The clone is read offline, and its origin must name an `owner/repo`.
+  git(plans, 'remote', 'set-url', 'origin', 'plans.invalid:acme/plans.git');
+
+  fs.writeFileSync(path.join(repo, 'CLAUDE.md'), `## Plot Config\n\n- **Plan directory:** docs/plans/\n- **Plan source:** ${plans}\n`);
+  git(repo, 'rm', '-q', PLAN_PATH_REL);
+  git(repo, 'commit', '-qam', 'plans live elsewhere');
+  git(repo, 'push', '-q', 'origin', 'main');
+  git(repo, 'checkout', '-q', '-b', 'feature/sourced');
+
+  const { code, out, err } = lookup('feature/sourced');
+  assert.equal(code, 0, err);
+  const fields = out.split('\t');
+  assert.equal(fields[1], 'The slice that opens its own PR');
+  assert.equal(fields[2], '');
+});
+
 test('open-pr: refuses a branch holding no commit its base does not', () => {
   makeRepo({ files: {} });
   const { err } = run([], { expectFail: true });
