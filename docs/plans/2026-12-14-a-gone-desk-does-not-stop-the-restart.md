@@ -12,6 +12,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-14, jwloka, plan-PR #4228 merged
+- **Started:** 2026-12-14, Jan Wloka, `bug/a-gone-desk-does-not-stop-the-restart`
 
 ## Changelog
 
