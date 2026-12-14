@@ -165,6 +165,20 @@ describe('the cut onto the declared base', () => {
     expect(cut).toMatchObject({ verdict: 'base-mismatch', recorded: 'main' });
   });
 
+  it('skips a commit with a claim subject that changes a file, and reads the empty claim after it', async () => {
+    const { repo } = fixture();
+    git(repo, 'branch', '-q', '--no-track', branch, `origin/${declared}`);
+    const side = path.join(path.dirname(repo), 'side');
+    git(repo, 'worktree', 'add', '-q', side, branch);
+    fs.writeFileSync(path.join(side, 'work.txt'), 'work\n');
+    git(side, 'add', '-A');
+    git(side, 'commit', '-q', '-m', `plot: claim ${branch}`, '--trailer', 'Plot-Base: main@aaaaaaa');
+    git(side, 'commit', '-q', '--allow-empty', '-m', `plot: claim ${branch}`, '--trailer', `Plot-Base: ${declared}@bbbbbbb`);
+    git(repo, 'worktree', 'remove', side);
+    const cut = await readCut(cutPorts(repo), repo, branch, `origin/${declared}`, declared);
+    expect(cut).toMatchObject({ verdict: 'ok', recorded: declared });
+  });
+
   it('reads no trailer and reuses the branch where the plan declares no base', async () => {
     const { repo } = fixture('');
     claimLocally(repo, 'origin/main', [`${declared}@bbbbbbb`]);

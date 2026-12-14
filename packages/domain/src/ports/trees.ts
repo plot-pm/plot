@@ -574,7 +574,7 @@ export interface Trees {
    * The `Plot-Base` trailer of a local branch's oldest claim commit.
    *
    * Reads the commits of `origin/<default>..<branch>`, oldest first, and takes
-   * the first whose subject is `plot: claim <branch>`.
+   * the first empty claim marker (`isEmptyClaim`) whose subject names `<branch>`.
    *
    * @param path - a checkout of the repository, absolute.
    * @param branch - the local branch to read.

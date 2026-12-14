@@ -9,7 +9,7 @@ import type { ContinueLockReading } from '../../rules/continue-lock.ts';
 import type { TreePresence } from '../../rules/reapable.ts';
 import { bundlePathsOf, deskDirtFilter } from '../../rules/desk-dirt-filter.ts';
 import { AGENT_FINDINGS_FILE, DESK_LOG_FILE, deskQuietSeconds } from '../../rules/desk-quiet.ts';
-import { realCommits, type CommitReading as ClaimCommit } from '../../rules/empty-claim.ts';
+import { CLAIM_SUBJECT_PREFIX, isEmptyClaim, realCommits, type CommitReading as ClaimCommit } from '../../rules/empty-claim.ts';
 import { PASS_FILE } from '../../rules/worker-liveness.ts';
 import type { CommitReading } from '../../rules/sample.ts';
 import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
@@ -144,17 +144,27 @@ const commitsIn = async (git: GitIn, range: readonly string[]): Promise<readonly
       const [tree = '', parents = '', ...subject] = line.split('\t');
       return { tree, parent: parents.split(' ')[0] ?? '', subject: subject.join('\t') };
     });
-  const parents = [...new Set(rows.map((row) => row.parent).filter((parent) => parent !== ''))];
-  const trees = new Map<string, string>();
-  if (parents.length > 0) {
-    const read = await git(['rev-parse', ...parents.map((parent) => `${parent}^{tree}`)]);
-    const lines = read.code === 0 ? read.stdout.split('\n') : [];
-    parents.forEach((parent, at) => {
-      const tree = lines[at]?.trim() ?? '';
-      if (tree !== '') trees.set(parent, tree);
-    });
-  }
+  const trees = await parentTreesOf(git, rows.map((row) => row.parent));
   return rows.map((row) => ({ subject: row.subject, tree: row.tree, parentTree: trees.get(row.parent) ?? null }));
+};
+
+/**
+ * The tree of each named parent commit, read in one `git rev-parse` call.
+ *
+ * @returns a map from parent hash to tree id; a parent whose tree could not be
+ *   read is absent.
+ */
+const parentTreesOf = async (git: GitIn, named: readonly string[]): Promise<ReadonlyMap<string, string>> => {
+  const parents = [...new Set(named.filter((parent) => parent !== ''))];
+  const trees = new Map<string, string>();
+  if (parents.length === 0) return trees;
+  const read = await git(['rev-parse', ...parents.map((parent) => `${parent}^{tree}`)]);
+  const lines = read.code === 0 ? read.stdout.split('\n') : [];
+  parents.forEach((parent, at) => {
+    const tree = lines[at]?.trim() ?? '';
+    if (tree !== '') trees.set(parent, tree);
+  });
+  return trees;
 };
 
 /**
@@ -751,16 +761,28 @@ export const treesGit = (
       const log = await git([
         'log',
         '--reverse',
-        '--format=%s%x1f%(trailers:key=Plot-Base,valueonly,separator=%x2C)%x1e',
+        '--format=%T%x1f%P%x1f%s%x1f%(trailers:key=Plot-Base,valueonly,separator=%x2C)%x1e',
         `${base}..refs/heads/${branch}`,
         '--',
       ]);
       if (log.code !== 0) return failed<string>();
-      const claim = log.stdout
+      const rows = log.stdout
         .split('\x1e')
-        .map((record) => record.replace(/^\n/, '').split('\x1f'))
-        .find(([subject]) => subject === `plot: claim ${branch}`);
-      return answered(claim === undefined ? '' : (claim[1] ?? '').split(',')[0]!.trim());
+        .map((record) => record.replace(/^\n/, ''))
+        .filter((record) => record !== '')
+        .map((record) => {
+          const [tree = '', parents = '', subject = '', trailer = ''] = record.split('\x1f');
+          return { tree, parent: parents.split(' ')[0] ?? '', subject, trailer };
+        });
+      // A CLAIM IS EMPTY AND NAMES THIS BRANCH: `isEmptyClaim` decides the
+      // first half, so a non-empty commit with a claim's subject is work.
+      const trees = await parentTreesOf(git, rows.map((row) => row.parent));
+      const claim = rows.find(
+        (row) =>
+          isEmptyClaim({ subject: row.subject, tree: row.tree, parentTree: trees.get(row.parent) ?? null }) &&
+          row.subject.slice(CLAIM_SUBJECT_PREFIX.length) === branch,
+      );
+      return answered(claim === undefined ? '' : (claim.trailer.split(',')[0] ?? '').trim());
     },
 
     commit: async (path, message, trailers = []): Promise<PortResult<void>> => {
