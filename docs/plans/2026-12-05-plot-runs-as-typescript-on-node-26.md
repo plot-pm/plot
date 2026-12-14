@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** infra
 - **Sprint:** plot-runs-what-is-installed
 - **Assignee:** eins78
@@ -23,6 +23,7 @@
 - **Started:** 2026-12-13, Jan Wloka, `infra/type-contract-tests-c`
 - **Started:** 2026-12-13, Jan Wloka, `infra/type-contract-tests-d`
 - **Started:** 2026-12-13, Jan Wloka, `infra/typed-js-closed`
+- **Delivered:** 2026-12-14
 
 ## Changelog
 
