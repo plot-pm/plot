@@ -25,6 +25,7 @@ Release 2.47.0 made the board, the dispatch check and the hook installer read th
 - [x] [a-gone-desk-does-not-stop-the-restart] A gone desk does not stop the restart (#4227) <!-- pr: #4228, branch: bug/a-gone-desk-does-not-stop-the-restart -->
 - [ ] [sprints-read-the-plan-source] Sprints read the plan source (#4230) <!-- pr: #4232, branch: bug/sprints-read-the-plan-source -->
 - [ ] [a-slice-is-cut-from-its-plans-base] A slice is cut from its plan's base (#4216) <!-- pr: #4229, branch: bug/slice-base-every-cut -->
+- [ ] [local-checks-hold-the-domain-coverage] Local checks hold the domain coverage (#4239) <!-- pr: #4240, branch: bug/local-checks-hold-the-domain-coverage -->
 
 ### Could Have
 - [x] [the-review-nits-of-october-close-round-two] The review nits of October close, round two (#2862) <!-- pr: #4199, branch: bug/the-review-nits-of-october-close-round-two -->
@@ -46,4 +47,5 @@ Release 2.47.0 made the board, the dispatch check and the hook installer read th
 - 2026-12-14: Added [a-gone-desk-does-not-stop-the-restart] to Should — #4227: restart of stopped desks crashes on a gone desk after the 2.47.0 upgrade; approved by jwloka 2026-12-14
 - 2026-12-14: Added [sprints-read-the-plan-source] to Should — #4230: Delivery misses sprint members that only origin/main holds; approved by jwloka 2026-12-14
 - 2026-12-14: Added [a-slice-is-cut-from-its-plans-base] to Should — #4216: dispatch cut four of seven slices of a sprint-based plan from main; panel round 1 and two reviews amended; approved by jwloka 2026-12-14
+- 2026-12-14: Added [local-checks-hold-the-domain-coverage] to Should — #4239: two slice PRs learned the domain coverage threshold only in CI; approved by jwloka 2026-12-14
 
