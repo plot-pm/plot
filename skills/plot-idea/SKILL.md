@@ -375,6 +375,8 @@ The annotation is what makes the next plan's step-3 search possible: it is the
 record of what this plan claimed to build, and `plot-plan-meta.sh` reports it as
 `slices[].builds`.
 
+**`Base:` is the other optional status field.** `- **Base:** <branch>` names the branch every slice of the plan is cut from and its PRs target, without `origin/`. Leave it out for a plan whose slices start from the default branch. Pull-request CI runs only into `main` and `sprint/**` (`ci.yml:5`), so a slice PR into any other base gets no `validate` check. A base that is absent or does not read holds the slice as `base-unreadable`, and the Delivery tab shows the hold; edit or remove `Base:` to clear it.
+
 Ask the user what **Type** to use, presenting this reference:
 
 | Type | Use when | Examples |

@@ -13,6 +13,7 @@
 - **State:** Draft
 - **Type:** feature | bug | docs | infra
 - **Sprint:** <!-- optional, filled when plan is added to a sprint -->
+- **Base:** <!-- optional, the branch every slice of this plan is cut from and its PRs target, without `origin/`. Leave it out for a plan whose slices start from the default branch. `ci.yml:5` runs pull-request CI only into `main` and `sprint/**`, so a slice PR into any other base gets no `validate` check. A base that is absent or does not read holds the slice as `base-unreadable`; edit or remove `Base:` to clear the hold -->
 - **Issue:** <!-- optional, tracker issue(s) this plan answers (`#228`, or `#226, #228`) — the board removes an issue from its inbox once a plan names it here -->
 - **Story:** <!-- optional, story slug this plan is part of (docs/stories/<slug>/) -->
 - **Review:** <!-- pr | in-session | ballot — how is this plan reviewed & approved? -->
