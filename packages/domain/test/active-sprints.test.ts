@@ -88,6 +88,30 @@ describe('activeSprintFiles', () => {
     expect(read.ok && read.value.map(({ entry }) => entry)).toEqual(['docs/sprints/active/the-sprint.md']);
   });
 
+  it('resolves `.` and empty segments, and drops a link above the root, an absolute link and an unreadable link blob', async () => {
+    const refs = refsOver(
+      {
+        'origin/main docs/sprints': answered([
+          blob('docs/sprints/2026-W50-the-sprint.md', SPRINT_SHA),
+          blob('docs/sprints/active/absolute.md', '5'.repeat(40), '120000'),
+          blob('docs/sprints/active/above-root.md', '6'.repeat(40), '120000'),
+          blob('docs/sprints/active/dotted.md', LINK_SHA, '120000'),
+          blob('docs/sprints/active/unreadable.md', '7'.repeat(40), '120000'),
+        ]),
+      },
+      {
+        [SPRINT_SHA]: SPRINT,
+        [LINK_SHA]: './..//2026-W50-the-sprint.md\n',
+        ['5'.repeat(40)]: '/docs/sprints/2026-W50-the-sprint.md',
+        ['6'.repeat(40)]: '../../../../2026-W50-the-sprint.md',
+      },
+    );
+    const read = await activeSprintFiles(refs, 'origin/main', 'docs/sprints');
+    expect(read.ok && read.value.map(({ path, entry }) => [entry, path])).toEqual([
+      ['docs/sprints/active/dotted.md', 'docs/sprints/2026-W50-the-sprint.md'],
+    ]);
+  });
+
   it('reads a regular file under active/ as itself', async () => {
     const refs = refsOver(
       { 'origin/main docs/sprints': answered([blob('docs/sprints/active/2026-W50-s.md', SPRINT_SHA)]) },

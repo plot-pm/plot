@@ -117,8 +117,7 @@ export const activeSprintFiles = async (
   for (const entry of activeEntriesOf(blobs, dir)) {
     const resolved = await resolveActiveEntry(refs, ref, entry, dir, blobs);
     if ('why' in resolved) continue;
-    const target = blobs.find((blob) => blob.path === resolved.path);
-    if (target !== undefined) found.push({ entry: entry.path, target });
+    for (const target of blobs.filter((blob) => blob.path === resolved.path)) found.push({ entry: entry.path, target });
   }
   if (found.length === 0) return answered([]);
   const texts = await refs.readBlobs(found.map(({ target }) => target.sha));
