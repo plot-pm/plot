@@ -791,3 +791,19 @@ test('this repository declares its Local checks cheapest first', () => {
   assert.deepEqual(tiers, [...tiers].sort((a, b) => a - b), `the key is not cheapest first: ${tiers}`);
   assert.ok(commands.findLastIndex((c) => c.includes('tsc --noEmit')) < at('*gate*.test.ts'));
 });
+
+test('a changed domain source selects the scoped coverage check, and a changed domain test does not', async () => {
+  const { parseLocalChecks, localChecks } = await import('../../packages/domain/src/rules/local-checks.ts');
+  const text = fs.readFileSync(path.join(repoRoot, 'CLAUDE.md'), 'utf8');
+  const checks = parseLocalChecks(/^- \*\*Local checks:\*\* (.+)$/m.exec(text)?.[1] ?? '');
+  const commandsFor = (file: string) =>
+    localChecks({ changed: [file], generated: [], references: new Map(), checks, limit: 20 }).commands;
+  const source = commandsFor('packages/domain/src/rules/x.ts');
+  assert.ok(
+    source.some((command) => command.includes('test:coverage:changed') && command.endsWith('packages/domain/src/rules/x.ts')),
+    source.join('\n'),
+  );
+  const testFile = commandsFor('packages/domain/test/x.test.ts');
+  assert.ok(!testFile.some((command) => command.includes('test:coverage:changed')), testFile.join('\n'));
+  assert.ok(testFile.some((command) => command.includes('vitest related')), testFile.join('\n'));
+});

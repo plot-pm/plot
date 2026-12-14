@@ -72,6 +72,7 @@
     "../packages/domain/corpus/record-github-pr-listing.ts",
     "../packages/domain/corpus/record-jenkins-reads.ts",
     "../packages/domain/corpus/record-jira-issue-reads.ts",
+    "../packages/domain/scripts/coverage-of-changed.ts",
     "../packages/domain/test/fixtures/bounded-run-group-standin.ts",
     "../packages/domain/test/fixtures/bounded-run-prompt.ts",
     "../packages/fleet/build.ts",
