@@ -33,9 +33,10 @@ export interface PlanRecord {
   sprint: string;
   /**
    * The branch its `## Status` `Base:` line declares, without `origin/`, or
-   * `''` where the plan declares none (`declaredBaseOf`).
+   * `''` where the plan declares none (`declaredBaseOf`). Absent where the
+   * record came through the snapshot, whose plan entry does not carry it.
    */
-  base: string;
+  base?: string;
   /** The story slug the plan belongs to, or `''`. */
   story: string;
   /** The person accountable for the plan, or `''`. */
