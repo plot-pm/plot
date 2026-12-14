@@ -786,8 +786,8 @@ test('this repository declares its Local checks cheapest first', () => {
   const key = /^- \*\*Local checks:\*\* (.+)$/m.exec(text)?.[1] ?? '';
   const commands = key.split(';').map((pair) => pair.slice(pair.indexOf('=') + 1).trim());
   const at = (needle: string) => commands.findIndex((command) => command.includes(needle));
-  const tiers = [at('check-script-names.sh'), at('tsc --noEmit'), at('*gate*.test.mjs'), at('node --test {tests}'), at('vitest related')];
+  const tiers = [at('check-script-names.sh'), at('tsc --noEmit'), at('*gate*.test.ts'), at('node --test {tests}'), at('vitest related')];
   assert.ok(tiers.every((index) => index >= 0), `a tier is missing: ${tiers}`);
   assert.deepEqual(tiers, [...tiers].sort((a, b) => a - b), `the key is not cheapest first: ${tiers}`);
-  assert.ok(commands.findLastIndex((c) => c.includes('tsc --noEmit')) < at('*gate*.test.mjs'));
+  assert.ok(commands.findLastIndex((c) => c.includes('tsc --noEmit')) < at('*gate*.test.ts'));
 });
