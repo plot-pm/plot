@@ -672,7 +672,7 @@ export function RowActions({
 }
 
 /** A slice row's own facts, which `SliceActions` and a slice row's `BranchMenu` pass to `rowMenuOf`. */
-export type SliceMenuOwn = Pick<SliceMenuFacts, 'wave' | 'slug' | 'eligible' | 'unsliced' | 'reslice' | 'foreignReason'>;
+export type SliceMenuOwn = Pick<SliceMenuFacts, 'wave' | 'slug' | 'eligible' | 'unsliced' | 'reslice' | 'foreignReason' | 'baseHold'>;
 
 /**
  * The trigger of a slice row's `⋯`: `data-slice-actions` names the slice, and the button carries the slice label.

@@ -8,6 +8,7 @@
 - **Type:** feature | bug | docs | infra
 - **Story:** <!-- optional, story slug (docs/stories/<slug>/) — the durable intent this plan serves -->
 - **Sprint:** <!-- optional, filled when plan is added to a sprint — a time-boxed selection of planned work -->
+- **Base:** <!-- optional, the branch every slice of this plan is cut from and its PRs target, without `origin/`. Leave it out for a plan whose slices start from the default branch. `ci.yml:5` runs pull-request CI only into `main` and `sprint/**`, so a slice PR into any other base gets no `validate` check. A base that is absent or does not read holds the slice as `base-unreadable`; edit or remove `Base:` to clear the hold -->
 - **Issue:** <!-- optional, tracker issue(s) this plan answers (`#228`, or `#226, #228`) — the board removes an issue from its inbox once a plan names it here -->
 - **Review:** <!-- pr | in-session | ballot — how is this plan reviewed & approved? -->
 - **Impl:** <!-- own branches | same branch | other repo | none — where does implementation happen? -->

@@ -345,7 +345,7 @@ For each plan-backed item (`[slug]`) added in step 4, record sprint membership t
 node ../plot/scripts/board/plot-sprint-member.mjs add <sprint-slug> <slug> --tier must|should|could --no-commit
 ```
 
-The writer sets the plan's `- **Sprint:** <sprint-slug>` field. It refuses a plan that another sprint already lists (`listed-elsewhere`) and a plan whose `Sprint:` field holds a record comment (`field-record`). A refusal ends that item — do not hand-edit the field. Sprint awareness in `/plot-approve` and `/plot-deliver` reads this field.
+The writer sets the plan's `- **Sprint:** <sprint-slug>` field and leaves `- **Base:**` as it is: a plan whose slices are to be cut from a branch other than the default branch, and whose slice PRs target it, declares that branch in `Base:` itself, without `origin/`. A plan without `Base:` cuts its slices from the default branch, or from the sprint branch where only that branch holds the plan. It refuses a plan that another sprint already lists (`listed-elsewhere`) and a plan whose `Sprint:` field holds a record comment (`field-record`). A refusal ends that item — do not hand-edit the field. Sprint awareness in `/plot-approve` and `/plot-deliver` reads this field.
 
 #### 7. Commit Skeleton to Main
 

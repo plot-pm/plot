@@ -248,6 +248,8 @@ export interface SliceMenuFacts {
   unsliced: boolean;
   /** Why the slice's branches do not start here, as the domain words it; absent or `null` where they live in this repository. */
   foreignReason?: string | null;
+  /** The note of the slice's base hold, where every branch's plan base does not read; absent or `null` otherwise. */
+  baseHold?: string | null;
   dispatch?: DispatchInfo;
   reslice?: DispatchInfo;
   /** The facts of the slice's one branch; `null` where the slice holds several or none. */
@@ -412,7 +414,7 @@ const branchItems = (f: BranchMenuFacts): RowMenuItem[] => [
 
 const sliceItems = (f: SliceMenuFacts): RowMenuItem[] => [
   item('start-work', 'Start work', firstReason(
-    f.foreignReason, f.branch?.foreignReason, !f.eligible && 'the slice is not eligible to start', startReason(f.card, f.dispatch),
+    f.foreignReason, f.branch?.foreignReason, f.baseHold, !f.eligible && 'the slice is not eligible to start', startReason(f.card, f.dispatch),
   )),
   item('reslice', 'Slice this plan', firstReason(!f.unsliced && 'the slice holds one branch', bindingReason(f.reslice, 'reslice')),
       resliceConfirm(f.slug)),

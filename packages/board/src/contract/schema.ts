@@ -3388,6 +3388,13 @@ export const AgentRowSchema = z.object({
    */
   foreignReason: z.string().optional(),
   /**
+   * The queue hold of a branch whose plan declares a `Base:` that is absent or
+   * does not read, as the shared reader `readSliceBase` answers it. Absent
+   * where the base reads, where the plan declares none, where the read failed,
+   * and from an older server.
+   */
+  baseHold: z.literal('base-unreadable').optional(),
+  /**
    * Why this branch cannot move, or null — a fact ADDED to the row, never a
    * replacement for one.
    *
