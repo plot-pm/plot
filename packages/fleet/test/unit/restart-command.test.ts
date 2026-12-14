@@ -232,6 +232,32 @@ describe('the restart on a desk', () => {
     expect(fs.readFileSync(path.join(desk, '.plot-worker.pid'), 'utf8').trim()).toBe(pid);
   });
 
+  it('records the base the plan declares in the manifest, over an older manifest that names none', async () => {
+    const { repo, desk } = fixture('true');
+    const manifests = path.join(path.dirname(repo), 'manifests');
+    fs.writeFileSync(
+      path.join(manifests, 'old123.json'),
+      `${JSON.stringify({ session: 'old123', branch, worktree: desk, command: 'true', pid: '', attempts: 0, startedAt: '2026-12-14T10:00:00Z' }, null, 2)}\n`,
+    );
+    const r = await restartBranch({
+      opts: { repoRoot: repo, scriptsDir: scriptDir },
+      pulse: pulseOf(branch, desk),
+      branch,
+      caller: 'person',
+      readers: deadWorker,
+      monitors,
+      planOf: async () => ({ kind: 'named', file: 'docs/plans/p.md', phase: 'approved', deferred: false, base: 'integration/x' }),
+    });
+    expect(r.kind).toBe('started');
+    const written = fs
+      .readdirSync(manifests)
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => JSON.parse(fs.readFileSync(path.join(manifests, f), 'utf8')) as Record<string, unknown>)
+      .filter((m) => m.worktree === desk);
+    expect(written.length).toBeGreaterThan(0);
+    for (const m of written) expect(m.base).toBe('integration/x');
+  });
+
   it('a landed restart appends exactly one person line, restart: <branch>, that the reader decodes', async () => {
     const { repo, desk } = fixture('true');
     const code = await run([branch], repo, scriptDir, { pulse: () => pulseOf(branch, desk), readers: deadWorker, monitors, caller: 'person' }, () => {}, () => {});
