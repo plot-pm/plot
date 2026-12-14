@@ -107,6 +107,15 @@ export interface QueuedSlice {
    */
   priorUnknown: boolean;
   /**
+   * Whether the plan's declared `Base:` names a branch whose `origin/<base>`
+   * ref reads absent or unknown this pass (`sliceBaseOf` answering `held`).
+   *
+   * A reading the caller derives each pass and never persists: the next pass
+   * that reads the ref present lifts the hold. `false` for a plan without
+   * `Base:`.
+   */
+  baseUnreadable: boolean;
+  /**
    * Whether an agent was handed this slice and wrote a marker rather than
    * working it.
    *
@@ -467,6 +476,16 @@ export type QueueHold =
    */
   | 'waits'
   /**
+   * The plan declares a `Base:` whose `origin/<base>` ref is absent or
+   * unreadable, so no desk can be cut from it.
+   *
+   * Derived each pass from {@link QueuedSlice.baseUnreadable} and never
+   * recorded, so the pass that reads the ref present lifts it. Tested only of
+   * a claimable slice, after `waits` and before `slice-unnamed`. The repair is
+   * to push the base branch, or to edit or remove `Base:`.
+   */
+  | 'base-unreadable'
+  /**
    * The plan names this branch under no slice heading.
    *
    * **THE SAME WORD THE APPROVAL REFUSES ON**, so an operator meeting it at the
@@ -532,6 +551,7 @@ export const QUEUE_HOLDS: readonly QueueHold[] = [
   'default-branch-red',
   'assigned',
   'waits',
+  'base-unreadable',
   'slice-unnamed',
   'refused',
   'no-brief',
@@ -649,6 +669,9 @@ export const whyNotReady = (
   if (defaultBranchRed) return 'default-branch-red';
   if (slice.assignedTo !== '') return 'assigned';
   if (slice.waitHeld !== '') return 'waits';
+  // BOUNDED TO A CLAIMABLE SLICE, as `slice-unnamed` is: a slice no plan makes
+  // startable yet reads `not-claimable`.
+  if (slice.claimable && slice.baseUnreadable) return 'base-unreadable';
   // AN UNNAMED SLICE IS HELD ONLY WHERE IT WOULD OTHERWISE BE HANDED OVER, and
   // the claimable test is what bounds it to the queue: `not-claimable` covers
   // the estate's backlog, and a plan that makes no slice startable yet is not
@@ -1062,6 +1085,7 @@ export const planQueue = (
         base,
         claimable,
         unnamed: unnamed.has(line.branch),
+        baseUnreadable: false,
         slice: index,
         waitsOn: unresolved.map((a) => a.waitsOn),
         waitHeld,
