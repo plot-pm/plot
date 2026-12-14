@@ -73,7 +73,7 @@ function makeSplitRepo({
   // A sprint as `plot-sprint-state.sh` writes it: the dated file, and a
   // mode-120000 link `active/<slug>.md -> ../<dated>.md`. A regular file under
   // `active/` would hide a ref reader that drops the link.
-  const writeSprint = (root, { name, content }) => {
+  const writeSprint = (root: string, { name, content }: SprintFile) => {
     write(root, `docs/sprints/${name}`, content);
     const link = path.join(root, 'docs/sprints/active', `${name.replace(/^\d{4}-W\d{2}-/, '')}`);
     fs.mkdirSync(path.dirname(link), { recursive: true });
