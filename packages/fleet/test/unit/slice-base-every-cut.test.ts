@@ -195,6 +195,18 @@ describe('the cut onto the declared base', () => {
     expect(cut.verdict).toBe('ok');
     expect(trailerReads).toBe(0);
   });
+
+  it('reads base-unreadable where the local branch cannot be read, and an unread record where its claim cannot', async () => {
+    const { repo } = fixture();
+    claimLocally(repo, `origin/${declared}`, [`${declared}@${git(repo, 'rev-parse', `origin/${declared}`)}`]);
+    const ports = cutPorts(repo);
+    const noBranch: Trees = { ...ports.trees, hasRef: async () => ({ ok: false }) as never };
+    expect((await readCut({ refs: ports.refs, trees: noBranch }, repo, branch, `origin/${declared}`, declared)).verdict).toBe('base-unreadable');
+    const noClaim: Trees = { ...ports.trees, claimBaseTrailer: async () => ({ ok: false }) as never };
+    const cut = await readCut({ refs: ports.refs, trees: noClaim }, repo, branch, `origin/${declared}`, declared);
+    expect(cut.verdict).toBe('base-unreadable');
+    expect(cut.recorded).toBe('');
+  });
 });
 
 describe('the cut from origin reads the declared base', () => {
