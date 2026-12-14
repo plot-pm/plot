@@ -264,6 +264,7 @@ const FIELD_SOURCES: Readonly<Record<string, Source>> = {
   versions: { keys: ['releaseVersions'] },
   unmerged: { keys: ['unmerged'] },
   claimOnly: { keys: ['unmerged'] },
+  baseHolds: { board: "each plan's Base: read through readSliceBase on an own-read beat; the snapshot path clears it" },
   questions: { keys: ['questions'] },
   running: { board: 'whether the board runs a refresh now' },
   heartbeat: { board: "fleetd's heartbeat file, read on every beat to pick the source" },

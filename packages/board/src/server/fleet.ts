@@ -3489,6 +3489,9 @@ export const installSnapshotView = (entry: CacheEntry, held: HeldSnapshot, now: 
   if (view.versions !== 'unknown') entry.versions = view.versions;
   if (view.unmerged !== 'unknown') entry.unmerged = view.unmerged;
   if (view.claimOnly !== 'unknown') entry.claimOnly = view.claimOnly;
+  // The snapshot carries no base reading, and this path reads nothing itself,
+  // so a hold read on an earlier own-read beat is cleared rather than kept.
+  entry.baseHolds = new Map();
   if (view.questions !== 'unknown') entry.questions = view.questions;
   if (view.prs !== null && view.prsByNumber !== null && view.prsByHead !== null) {
     applyPrMaps(entry, { prs: view.prs, byNumber: view.prsByNumber, byHead: view.prsByHead });
