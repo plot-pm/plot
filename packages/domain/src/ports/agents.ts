@@ -199,6 +199,19 @@ export interface Agents {
   clearAssignment(session: string): Promise<PortResult<void>>;
 
   /**
+   * Records in a manifest's `cutFrom` field the base the desk was cut from.
+   *
+   * The value is `<base>@<sha>`, or `<base>` where the base tip was unread,
+   * the same value the claim commit's `Plot-Base` trailer carries.
+   * {@link clearAssignment} removes it with the branch.
+   *
+   * @param session - the agent's session id, naming its manifest.
+   * @param cutFrom - the base the desk was cut from.
+   * @returns nothing; absent is not a failure, matching {@link raiseAttempts}.
+   */
+  recordCut(session: string, cutFrom: string): Promise<PortResult<void>>;
+
+  /**
    * Registers a new agent: writes its manifest, naming a desk it will work in.
    *
    * **A DECLARED TWIN OF `write_agent_manifest`** in the dispatcher, and the

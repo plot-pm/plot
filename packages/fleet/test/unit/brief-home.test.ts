@@ -9,7 +9,7 @@ import path from 'node:path';
 
 import { briefHomeOf, findMissingBriefs, type BriefHome } from '../../src/shared/auto-dispatch.ts';
 import { briefAskPrompt } from '../../src/shared/brief-ask.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 const git = (cwd: string, ...args: string[]): string =>
   execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {

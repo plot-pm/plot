@@ -10,7 +10,7 @@ import type { BridgedPulse } from '@plot-pm/domain/ports/fleet-state';
 import type { FleetReading } from '@plot-pm/domain/entities/fleet';
 
 import { freshCacheEntry, maybeRefreshPrs, refresh, stopFleetRefresh } from '../../src/server/fleet.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 import { writeFleetdHeartbeat } from './live-fleetd.ts';
 
 // Under a fleet the board reads its inbox from `issues.json` and makes no

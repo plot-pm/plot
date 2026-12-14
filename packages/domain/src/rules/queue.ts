@@ -28,11 +28,17 @@ export interface QueuedSlice {
   /** The plan slug the slice belongs to, for the agent's own scope. */
   slug: string;
   /**
-   * The branch the slice is cut from and its brief is read on, without
-   * `origin/`; `''` for the default branch. A plan that only a sprint branch
-   * holds has that branch as its base (`rules/slice-base.ts`).
+   * The branch the desk is cut from and the slice PR targets, without
+   * `origin/`; `''` for the default branch. It is the plan's declared `Base:`
+   * where the plan has one, else the plan's home (`rules/slice-base.ts`).
    */
   base: string;
+  /**
+   * The branch the plan file and the slice's brief are read on, without
+   * `origin/`; `''` for the default branch. Absent where the reader read only
+   * the base, which then is also the home.
+   */
+  home?: string;
   /**
    * Whether a usable brief exists on the ref the agent will read.
    *
@@ -106,6 +112,15 @@ export interface QueuedSlice {
    * {@link behindUnknownLanding} answers it per plan; the caller sets it.
    */
   priorUnknown: boolean;
+  /**
+   * Whether the plan's declared `Base:` names a branch whose `origin/<base>`
+   * ref reads absent or unknown this pass (`sliceBaseOf` answering `held`).
+   *
+   * A reading the caller derives each pass and never persists: the next pass
+   * that reads the ref present lifts the hold. `false` for a plan without
+   * `Base:`.
+   */
+  baseUnreadable: boolean;
   /**
    * Whether an agent was handed this slice and wrote a marker rather than
    * working it.
@@ -467,6 +482,16 @@ export type QueueHold =
    */
   | 'waits'
   /**
+   * The plan declares a `Base:` whose `origin/<base>` ref is absent or
+   * unreadable, so no desk can be cut from it.
+   *
+   * Derived each pass from {@link QueuedSlice.baseUnreadable} and never
+   * recorded, so the pass that reads the ref present lifts it. Tested only of
+   * a claimable slice, after `waits` and before `slice-unnamed`. The repair is
+   * to push the base branch, or to edit or remove `Base:`.
+   */
+  | 'base-unreadable'
+  /**
    * The plan names this branch under no slice heading.
    *
    * **THE SAME WORD THE APPROVAL REFUSES ON**, so an operator meeting it at the
@@ -532,6 +557,7 @@ export const QUEUE_HOLDS: readonly QueueHold[] = [
   'default-branch-red',
   'assigned',
   'waits',
+  'base-unreadable',
   'slice-unnamed',
   'refused',
   'no-brief',
@@ -649,6 +675,9 @@ export const whyNotReady = (
   if (defaultBranchRed) return 'default-branch-red';
   if (slice.assignedTo !== '') return 'assigned';
   if (slice.waitHeld !== '') return 'waits';
+  // BOUNDED TO A CLAIMABLE SLICE, as `slice-unnamed` is: a slice no plan makes
+  // startable yet reads `not-claimable`.
+  if (slice.claimable && slice.baseUnreadable) return 'base-unreadable';
   // AN UNNAMED SLICE IS HELD ONLY WHERE IT WOULD OTHERWISE BE HANDED OVER, and
   // the claimable test is what bounds it to the queue: `not-claimable` covers
   // the estate's backlog, and a plan that makes no slice startable yet is not
@@ -1062,6 +1091,7 @@ export const planQueue = (
         base,
         claimable,
         unnamed: unnamed.has(line.branch),
+        baseUnreadable: false,
         slice: index,
         waitsOn: unresolved.map((a) => a.waitsOn),
         waitHeld,

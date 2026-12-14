@@ -8,7 +8,7 @@ import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { Detached } from '@plot-pm/domain/ports/detached';
 import type { Notifier } from '@plot-pm/domain/ports/notifier';
 import { runLogFixture } from '@plot-pm/domain/adapters/run-log/run-log-fixture';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import type { Finding, MonitorName, ReleaseUnbookedReadings } from '@plot-pm/domain';
 import { releaseLine, releaseTick, type ReleaseChannel, type ReleaseTickPorts } from '../../src/shared/release-tick.ts';
 

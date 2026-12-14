@@ -17,7 +17,7 @@ import { compareField, describingAs, type Disagreement } from './compare.ts';
  * the same issues, the same completeness and the same outcome from one
  * recorded GitHub answer?
  *
- * `corpus/record-github-issues-runs.mjs` ran `plot-host.sh issue-list` with
+ * `corpus/record-github-issues-runs.ts` ran `plot-host.sh issue-list` with
  * the real `gh`, pointed at a stub GitHub through `gh`'s `http_unix_socket`,
  * and recorded every GraphQL exchange and every `gh` stdout, stderr and exit
  * code. This test serves the exchanges to `trackerGithub(context, api)` over

@@ -31,7 +31,7 @@ import { run as askEntry } from '../../src/server/entry/main.ts';
 import { FleetReadingSchema, type FleetReading } from '../../src/contract/schema.ts';
 import type { AgentEntry } from '@plot-pm/fleet/shared/registry';
 import type { FleetSettings } from '../../src/server/fleet-settings.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 const made: string[] = [];
 const releases: Array<() => void> = [];

@@ -8,7 +8,7 @@ import { shapeRoundRecordFile, ticketPlanRecordFile } from '@plot-pm/domain/adap
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { ShapeRoundRecord } from '@plot-pm/domain/entities/shape-round-record';
 import type { TreeBlob } from '@plot-pm/domain/ports/refs';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import type { BoardRunSpec } from '../../src/shared/board-run.ts';
 import { runAutoShapeRoundPass, type ShapeRoundWorld } from '../../src/shared/auto-shape-round.ts';
 

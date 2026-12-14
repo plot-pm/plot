@@ -93,3 +93,23 @@ export const scanEndedSince = (bridge: BridgeReading, sinceMs: number): boolean 
  */
 export const passSettled = (reading: { inFlight: number; sinceSettledMs: number; scanBusy: boolean; quietMs: number }): boolean =>
   reading.inFlight === 0 && reading.sinceSettledMs >= reading.quietMs && !reading.scanBusy;
+
+/**
+ * Wraps a synchronous start so that its return, or its throw, counts as a settle.
+ *
+ * A synchronous start is never in flight, and the quiet window is measured
+ * from the last settle. Without this wrapper a chain of synchronous starts
+ * reads as quiet, and a pass can place its mark while the chain still runs.
+ *
+ * @param call - the synchronous start, such as `spawnSync` or `execFileSync`.
+ * @param settled - what records the settle; the entry sets its `lastSettled`.
+ * @returns a function with `call`'s signature that calls `settled` after `call` returns or throws.
+ */
+export const settleOnReturn = <A extends unknown[], R>(call: (...args: A) => R, settled: () => void): ((...args: A) => R) =>
+  (...args: A): R => {
+    try {
+      return call(...args);
+    } finally {
+      settled();
+    }
+  };

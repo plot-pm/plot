@@ -27,7 +27,7 @@ import { markBoardRun } from '../../src/server/board-run.ts';
 import {
   implementBranchRecordPath, implementBranchStatePath, implementLogPath, implementStatePath,
 } from '../../src/server/implement.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 const BRANCH = 'bug/a-brief-the-fleet-writes-shows-as-asked';
 const BRANCH_SLUG = 'a-brief-the-fleet-writes-shows-as-asked';

@@ -21,7 +21,7 @@ after(() => {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
-const COPIED = ['plot-quiet-stretch.sh', 'plot-quiet-stretch.mjs', 'plot-desk-root.sh', 'plot-config.sh', 'board/plot-desk-root.mjs', 'board/plot-plugin-install.mjs'];
+const COPIED = ['plot-quiet-stretch.sh', 'plot-quiet-stretch.ts', 'plot-tmp.sh', 'plot-desk-root.sh', 'plot-config.sh', 'board/plot-desk-root.mjs', 'board/plot-plugin-install.mjs'];
 const INSTALL = '/plugins-elsewhere/cache/m/plot/2.46.0';
 
 /** One `installed_plugins.json` record. `projectPath` is set where `scope` is `project`. */

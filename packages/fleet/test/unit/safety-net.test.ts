@@ -14,7 +14,7 @@ import { startSafetyNet, type SafetyNet } from '../../src/shared/safety-net.ts';
 import { createSnapshotHolder, readOf, type SnapshotHolder } from '../../src/shared/snapshot-fill.ts';
 import type { ScanPlan } from '@plot-pm/domain';
 import { startWatchSet, type RunningWatchSet } from '../../src/shared/watch-set.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 const git = (cwd: string, ...args: string[]): string =>
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });

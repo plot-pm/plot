@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deskFs } from '@plot-pm/domain/adapters';
 import { findingsFor } from '../../src/server/findings.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 let desk = '';
 beforeAll(() => {

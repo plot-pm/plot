@@ -12,7 +12,7 @@ import { boardState } from '../../src/server/controllers/fleet-state.ts';
 import { askOnce } from '../../src/server/entry/ask.ts';
 import { boardQueryFor, mockEstate, realEstate } from '../../src/server/estate.ts';
 import { stopFleetRefresh } from '../../src/server/fleet.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { gitStateHome } from '../state-home-root.ts';
 
 /**

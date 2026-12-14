@@ -13,7 +13,7 @@ import type { Refs } from '@plot-pm/domain/ports/refs';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import { bitbucketRichRow } from '@plot-pm/domain/rules/bitbucket-pr-row';
 import type { PrRecord } from '@plot-pm/domain/rules/pr-maps';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { baseUnreadLine, declaredOnce, readFixerPass } from '../../src/shared/auto-fixer.ts';
 import { readReviewOwners, readReviewPass } from '../../src/shared/auto-review.ts';
 import { storeRow } from '../../src/shared/pr-refresh.ts';

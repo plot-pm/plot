@@ -29,6 +29,7 @@ const freeLoop: AgentLoopReadings = {
   claim: null,
   takeUpRefused: null,
   takeUpCause: '',
+  cut: { verdict: 'ok', plotBase: 'main', declared: '', recorded: '' },
   base: 'origin/main',
   continuation: null,
   running: null,
@@ -175,12 +176,57 @@ describe('agentLoop — row 4: an assignment', () => {
     const result = agentLoop({ ...freeLoop, assignedBranch: BRANCH, claim: 'absent' });
     expect(result.writes).toEqual([
       { kind: 'desk-reset', worktree: WORKTREE, branch: BRANCH, base: 'origin/main' },
-      { kind: 'commit', message: `plot: claim ${BRANCH}`, paths: [] },
+      { kind: 'commit', message: `plot: claim ${BRANCH}`, paths: [], trailers: ['Plot-Base: main'] },
+      { kind: 'cut-record', session: SESSION, cutFrom: 'main' },
       { kind: 'push', branch: BRANCH, onto: '' },
       { kind: 'prompt-run', worktree: WORKTREE, branch: BRANCH },
     ]);
     expect(result.detail.exitCode).toBeNull();
     expect(result.detail.note).toContain('desk reset');
+  });
+
+  it('refuses a local branch that records another base, before the reset', () => {
+    const result = agentLoop({
+      ...freeLoop,
+      assignedBranch: BRANCH,
+      claim: 'absent',
+      base: 'origin/integration/x',
+      cut: { verdict: 'base-mismatch', plotBase: 'integration/x@abc123', declared: 'integration/x', recorded: 'main' },
+    });
+    expect(result.writes).toEqual([
+      {
+        kind: 'refused-slice',
+        branch: BRANCH,
+        session: SESSION,
+        reason: 'base-mismatch: the branch records main, the plan declares integration/x; delete or re-cut the local branch',
+      },
+      { kind: 'assignment-clear', session: SESSION },
+    ]);
+  });
+
+  it('clears the assignment without a refused record where the recorded base is unread', () => {
+    const cut = { verdict: 'base-unreadable', plotBase: 'integration/x', declared: 'integration/x', recorded: '' } as const;
+    const result = agentLoop({ ...freeLoop, assignedBranch: BRANCH, claim: 'absent', base: 'origin/integration/x', cut });
+    expect(result.writes).toEqual([{ kind: 'assignment-clear', session: SESSION }]);
+    const next = agentLoop({ ...freeLoop, assignedBranch: BRANCH, claim: 'absent', base: 'origin/integration/x', cut: { ...cut, verdict: 'ok' } });
+    expect(kindsOf(next.writes)).toEqual(['desk-reset', 'commit', 'cut-record', 'push', 'prompt-run']);
+  });
+
+  it('cuts from the declared base and records it in the claim trailer and the manifest', () => {
+    const result = agentLoop({
+      ...freeLoop,
+      assignedBranch: BRANCH,
+      claim: 'absent',
+      base: 'origin/integration/x',
+      cut: { verdict: 'ok', plotBase: 'integration/x@abc123', declared: 'integration/x', recorded: '' },
+    });
+    expect(result.writes).toEqual([
+      { kind: 'desk-reset', worktree: WORKTREE, branch: BRANCH, base: 'origin/integration/x' },
+      { kind: 'commit', message: `plot: claim ${BRANCH}`, paths: [], trailers: ['Plot-Base: integration/x@abc123'] },
+      { kind: 'cut-record', session: SESSION, cutFrom: 'integration/x@abc123' },
+      { kind: 'push', branch: BRANCH, onto: '' },
+      { kind: 'prompt-run', worktree: WORKTREE, branch: BRANCH },
+    ]);
   });
 
   it('reports the claim read the caller supplied', () => {
@@ -356,7 +402,7 @@ describe('agentLoop — row 4: the desk is already on the assigned branch — ow
 
   it('resets and claims as before on its own branch when the desk holds no unlanded work', () => {
     const result = agentLoop({ ...freeLoop, assignedBranch: BRANCH, deskBranch: BRANCH, claim: 'absent' });
-    expect(kindsOf(result.writes)).toEqual(['desk-reset', 'commit', 'push', 'prompt-run']);
+    expect(kindsOf(result.writes)).toEqual(['desk-reset', 'commit', 'cut-record', 'push', 'prompt-run']);
   });
 
   it('still ends blocked when the only refusal is the marker, even on the desk\'s own branch', () => {
@@ -454,12 +500,12 @@ describe('agentLoop — row 4: a continuation answer resumes the blocked session
       claim: 'absent',
       continuation: { resumeId: 'sess-abc123', text: 'use fetch' },
     });
-    expect(kindsOf(result.writes)).toEqual(['desk-reset', 'commit', 'push', 'prompt-run']);
+    expect(kindsOf(result.writes)).toEqual(['desk-reset', 'commit', 'cut-record', 'push', 'prompt-run']);
   });
 
   it('takes the ordinary take-up path once the continuation reading is absent', () => {
     const result = agentLoop({ ...freeLoop, assignedBranch: BRANCH, claim: 'absent', continuation: null });
-    expect(kindsOf(result.writes)).toEqual(['desk-reset', 'commit', 'push', 'prompt-run']);
+    expect(kindsOf(result.writes)).toEqual(['desk-reset', 'commit', 'cut-record', 'push', 'prompt-run']);
   });
 });
 

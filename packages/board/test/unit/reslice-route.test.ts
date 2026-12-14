@@ -29,7 +29,7 @@ import {
   type ResliceDeps,
   type ResliceRefusal,
 } from '../../src/server/reslice.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
 

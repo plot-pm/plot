@@ -37,7 +37,7 @@ import {
   type IssueDetail,
 } from '../../src/server/idea.ts';
 import type { Known, Ref } from '@plot-pm/domain/entities/card-facts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
 
@@ -171,7 +171,7 @@ describe('the action creates a Draft, and says so', () => {
     const prompt = fs.readFileSync(ideaPromptPath(dir, 228), 'utf8');
     // Asserted on the INSTRUCTION, because the instruction is what an agent
     // acts on. The adapter half — that no write op is invoked — is asserted in
-    // test/reconcile/host.test.mjs against the argv `gh` actually receives.
+    // test/reconcile/host.test.ts against the argv `gh` actually receives.
     assert.match(prompt, /Write nothing to the tracker/);
     for (const write of ['gh issue comment', 'gh issue close', 'gh issue edit', '--add-label']) {
       assert.ok(!prompt.includes(write), `the prompt must not ask for \`${write}\``);
@@ -328,7 +328,7 @@ describe('an action that cannot work is not offered', () => {
     // been the one ungated write endpoint.
     //
     // The refusal itself is asserted end-to-end over every write route in
-    // `test/write-gate.test.mjs`, including that a refused request spawned
+    // `test/write-gate.test.ts`, including that a refused request spawned
     // nothing — which is the assertion that matters and which calling a
     // handler directly cannot make.
     assert.equal(ideaAvailability('0.0.0.0').available, false);

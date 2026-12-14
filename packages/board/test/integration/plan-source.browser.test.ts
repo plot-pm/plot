@@ -8,7 +8,7 @@ import type { PlanSource } from '../../src/contract/schema.ts';
  * seen.
  *
  * Driven through a RENDERED PAGE rather than the payload, which is why this file
- * exists beside `plan-source.test.mjs`. A payload assertion proves the server
+ * exists beside `plan-source.test.ts`. A payload assertion proves the server
  * SENT the marker and says nothing about whether anything drew it; only a page
  * settles that, and `Done when` item 9 asks for exactly this.
  *

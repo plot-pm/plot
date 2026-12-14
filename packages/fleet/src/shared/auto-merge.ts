@@ -374,10 +374,10 @@ export const mergeTick = async (
 
 /**
  * The paths Plot's own commits change: the sync path set and the generated
- * board bundles `packages/board/build.mjs` declares.
+ * board bundles `packages/board/build.ts` declares.
  *
  * @param opts - where the fleet acts.
- * @returns the set; without a readable `build.mjs` it holds the sync paths only.
+ * @returns the set; without a readable `build.ts` it holds the sync paths only.
  */
 export const plotPathSetOf = (opts: ActOptions): readonly string[] => {
   const dirs = {
@@ -387,7 +387,7 @@ export const plotPathSetOf = (opts: ActOptions): readonly string[] => {
     sprintDir: readConfig(opts, 'Sprint directory', 'docs/sprints/'),
     releaseDir: DEFAULT_RELEASE_DIR,
   };
-  const build = join(opts.repoRoot, 'packages/board/build.mjs');
+  const build = join(opts.repoRoot, 'packages/board/build.ts');
   let shipped: readonly string[] = [];
   try {
     if (existsSync(build)) shipped = shippedPathsOf(readFileSync(build, 'utf8'));

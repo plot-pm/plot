@@ -49,7 +49,7 @@
 set -uo pipefail
 
 # The tree to check. Defaults to this script's repo, which is what CI runs. An
-# explicit root lets test/reconcile/temp-paths-gate.test.mjs prove the refusals.
+# explicit root lets test/reconcile/temp-paths-gate.test.ts prove the refusals.
 cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 
 EXCEPTIONS=''

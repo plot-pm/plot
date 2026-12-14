@@ -21,7 +21,7 @@ import {
   transcriptHead,
   TRANSCRIPT_HEAD_BYTES,
 } from '../../src/shared/transcript.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 /** An assistant line shaped exactly as the runtime writes one. */
 function assistantLine(over: Record<string, unknown> = {}) {

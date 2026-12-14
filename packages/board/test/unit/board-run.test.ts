@@ -27,8 +27,8 @@ import {
   STOPPED_RECORD,
   type BoardConfigReader,
 } from '../../src/server/board-run.ts';
-import { rmTree } from '../helpers.mjs';
-import { signalRecorded } from '../../../../test/reconcile/own-process.mjs';
+import { rmTree } from '../helpers.ts';
+import { signalRecorded } from '../../../../test/reconcile/own-process.ts';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
 const FAKE_CLAUDE_DIR = path.resolve(__dirname, '../fixtures/fake-claude');

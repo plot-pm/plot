@@ -409,4 +409,10 @@ describe('Start work on a branch of another repository', () => {
     const item = find(rowMenuOf({ ...sliceOn, eligible: false, foreignReason: REASON }), 'start-work');
     expect(item.reason).toBe(REASON);
   });
+
+  it('a slice whose base does not read lists Start work disabled with the hold\'s note', () => {
+    const note = 'base-unreadable — edit or remove Base:';
+    const item = find(rowMenuOf({ ...sliceOn, eligible: false, baseHold: note }), 'start-work');
+    expect(item.reason).toBe(note);
+  });
 });

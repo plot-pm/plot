@@ -119,7 +119,7 @@ is the same reading `plot-quiet-stretch.sh` takes for a different consumer.
 
 ## Testing
 
-`test/reconcile/fleetctl.test.mjs` drives the script against fabricated
+`test/reconcile/fleetctl.test.ts` drives the script against fabricated
 repositories: each refusal, the fill verification, the stop ordering, and
 `--status`'s exit code.
 

@@ -10,12 +10,12 @@ import { startChannel, type RunningChannel } from '../src/adapters/channel/chann
 import type { Finding } from '../src/entities/finding.ts';
 
 /**
- * The mod's follower against a real channel socket. `follow.mjs` is a declared
+ * The mod's follower against a real channel socket. `follow.ts` is a declared
  * duplicate of `channel-client.ts` and of `channel-address.ts`, and this is the
  * test that holds both pairs.
  */
 
-const FOLLOWER = resolve(__dirname, '../../../mods/plot-follow/bin/follow.mjs');
+const FOLLOWER = resolve(__dirname, '../../../mods/plot-follow/bin/follow.ts');
 
 const finding: Finding = {
   monitor: 'IndexMonitor',

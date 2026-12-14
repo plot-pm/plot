@@ -360,7 +360,10 @@ export type DeskContinuation =
  *
  * An `ok` verdict may carry `answer`, which replaces the input's answer for the new run.
  */
-export type RestartVerdict = { ok: true; answer?: string } | { ok: false; status: number; reason: ContinueRefusal; detail: string };
+export type RestartVerdict =
+  /** `base`, where present, replaces {@link DeskContinuationInput.base} for the manifest the start writes. */
+  | { ok: true; answer?: string; base?: string }
+  | { ok: false; status: number; reason: ContinueRefusal; detail: string };
 
 /** What {@link continueOnDesk} needs to start a continuation on a desk. */
 export interface DeskContinuationInput {
@@ -934,12 +937,14 @@ export const continueOnDesk = async (input: DeskContinuationInput): Promise<Desk
     releaseContinueLock(worktree, holder);
   };
 
+  let base = input.base;
   try {
     if (input.onLocked !== undefined) await input.onLocked();
     if (input.restart !== undefined) {
       const verdict = await input.restart();
       if (!verdict.ok) return refused(verdict.status, verdict.reason, verdict.detail);
       if (verdict.answer !== undefined) answer = verdict.answer;
+      if (verdict.base !== undefined) base = verdict.base;
     }
     if (input.amend !== undefined) {
       const verdict = await input.amend();
@@ -1213,7 +1218,7 @@ export const continueOnDesk = async (input: DeskContinuationInput): Promise<Desk
         resumeId: chosen.handle,
         // No `sliceRuns`: the loop counts every run it starts, so the count
         // stays absent (read as `0`) until the loop's first raise.
-        base: input.base,
+        base,
       });
       if (written === null) {
         fs.closeSync(out);
@@ -1225,7 +1230,7 @@ export const continueOnDesk = async (input: DeskContinuationInput): Promise<Desk
     // A FREE LOOP'S MANIFEST NAMES NO BRANCH, and a loop started on it waits
     // free without reading the continuation. The asked branch is written before
     // the start.
-    if (target.manifest === 'stamp' && !assignEmptyManifestBranch(manifestPath, branch)) {
+    if (target.manifest === 'stamp' && !assignEmptyManifestBranch(manifestPath, branch, base)) {
       fs.closeSync(out);
       return failed(`cannot write the branch into ${manifestPath}; a start now would wait free`);
     }

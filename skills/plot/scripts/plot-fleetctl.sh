@@ -93,7 +93,7 @@ git rev-parse --git-dir >/dev/null 2>&1 || { echo "plot-fleetctl: not a git repo
 #
 # PRECEDENCE: `PLOT_FLEET_LABEL` when set and non-empty, else the `Fleet
 # label` config key, else the default. The variable stays first because
-# `test/reconcile/fleetctl.test.mjs` uses it to name a label launchd has
+# `test/reconcile/fleetctl.test.ts` uses it to name a label launchd has
 # never seen; a key that outranked it would read the operator's live fleetd
 # again. A failed or absent key read is not a value — it falls through to
 # the default, same as `plot-boardctl.sh`'s `Board port` read.
@@ -1286,13 +1286,14 @@ if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
       ;;
   esac
   pid=$(supervisor_pid)
-  echo "supervisor loaded${pid:+ (pid $pid)} — $LABEL"
-  echo "  log: $repo_root/.plot/logs/fleetd.log"
+  printf 'supervisor loaded%s — %s\n  log: %s\n' "${pid:+ (pid $pid)}" "$LABEL" "$repo_root/.plot/logs/fleetd.log"
 
   # EXACTLY WHAT THE LAST "--stop" STOPPED, through the restart controller —
   # never a branch stopped by other means. It runs BEFORE dispatch, so the
-  # live-loop count below includes every agent restarted here.
-  PLOT_REPO_ROOT="$repo_root" node "$script_dir/board/plot-restart-stopped-command.mjs"
+  # live-loop count below includes every agent restarted here. A non-zero exit
+  # is reported and does not stop the start: the supervisor is loaded already.
+  PLOT_REPO_ROOT="$repo_root" node "$script_dir/board/plot-restart-stopped-command.mjs" ||
+    echo "plot-fleetctl: restart of stopped branches exited $? — see above" >&2
 
   # THE AGENTS, because a supervisor with no agents does nothing. The count and
   # its default live in `plot-dispatch.sh --start`, which owns the machine bound

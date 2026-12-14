@@ -48,7 +48,7 @@ import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import type { ChildProcess } from 'node:child_process';
 
-import { passSettled, scanBusy, scanEndedSince, type BridgeReading } from './census-settle.ts';
+import { passSettled, scanBusy, scanEndedSince, settleOnReturn, type BridgeReading } from './census-settle.ts';
 
 /** The image a mark starts; the census filters it out by its first argument. */
 export const MARK_IMAGE = '/usr/bin/true';
@@ -159,14 +159,19 @@ if (originalExecFilePromise !== undefined) {
     },
   });
 }
-// A SYNCHRONOUS START IS LOGGED AND NEVER IN FLIGHT: it has ended when the call returns.
+// A SYNCHRONOUS START IS LOGGED AND NEVER IN FLIGHT: it has ended when the call
+// returns, and its return is a settle, so the quiet window starts after it.
 const syncTracked = <F>(original: F): F =>
   ((file: string, ...given: unknown[]) => {
     const rest = withCaller(file, given);
     if (spawnLog !== '' && file !== MARK_IMAGE) {
       appendFileSync(spawnLog, `${JSON.stringify({ at: Math.round(performance.now()), file, args: argsOf(rest).filter((a) => typeof a === 'string'), sync: true })}\n`);
     }
-    return (original as (...a: unknown[]) => unknown)(file, ...rest);
+    const start = (): unknown => (original as (...a: unknown[]) => unknown)(file, ...rest);
+    if (file === MARK_IMAGE) return start();
+    return settleOnReturn(start, () => {
+      lastSettled = performance.now();
+    })();
   }) as F;
 const spawnSyncTracked = syncTracked(cp.spawnSync);
 const execFileSyncTracked = syncTracked(cp.execFileSync);

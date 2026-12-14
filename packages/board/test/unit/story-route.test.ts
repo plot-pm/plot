@@ -34,7 +34,7 @@ import {
   type StoryRefusal,
 } from '../../src/server/story.ts';
 import type { IssueDetail } from '../../src/server/idea.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
 

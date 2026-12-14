@@ -2469,7 +2469,7 @@ export type StuckState = z.infer<typeof StuckStateSchema>;
  *
  * Their resolution is provable rather than conventional, which is what earns
  * them a name at all: `.gitattributes` marks each `-merge`, so git keeps one
- * side whole and writes no conflict markers; `build.mjs` embeds no timestamp and
+ * side whole and writes no conflict markers; `build.ts` embeds no timestamp and
  * no randomness, so a rebuild's output does not depend on which side was kept;
  * and CI's no-diff gate fails the build if a committed artifact does not match a
  * fresh rebuild.
@@ -2482,7 +2482,7 @@ export type StuckState = z.infer<typeof StuckStateSchema>;
  * automatically: same class of conflict, opposite outcome, one filename apart.
  *
  * **DERIVED SINCE 2026-09-07, AND THIS IS NO LONGER A LIST.** It is re-exported
- * from `bundles.generated.ts`, which `build.mjs` writes from its own
+ * from `bundles.generated.ts`, which `build.ts` writes from its own
  * `shippedX = path.join(…)` declarations. Adding a bundle to the build and
  * rebuilding is now the whole change; this file needs no edit.
  *
@@ -2495,7 +2495,7 @@ export type StuckState = z.infer<typeof StuckStateSchema>;
  * **THE THIRD READER, NOT A FOURTH DEFINITION.**
  * `scripts/check-bundle-attributes.sh` derives from those same declarations;
  * the generator uses its regex. The shell and the TypeScript still cannot
- * import each other, so `test/reconcile/bundle-attribute-gate.test.mjs`
+ * import each other, so `test/reconcile/bundle-attribute-gate.test.ts`
  * asserts SET EQUALITY between them — "asserted by a test rather than
  * trusted."
  *
@@ -3387,6 +3387,13 @@ export const AgentRowSchema = z.object({
    * native branch and from an older server.
    */
   foreignReason: z.string().optional(),
+  /**
+   * The queue hold of a branch whose plan declares a `Base:` that is absent or
+   * does not read, as the shared reader `readSliceBase` answers it. Absent
+   * where the base reads, where the plan declares none, where the read failed,
+   * and from an older server.
+   */
+  baseHold: z.literal('base-unreadable').optional(),
   /**
    * Why this branch cannot move, or null — a fact ADDED to the row, never a
    * replacement for one.

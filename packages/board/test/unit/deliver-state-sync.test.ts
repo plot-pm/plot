@@ -34,7 +34,7 @@ describe('a delivery asks for the sync PR as the command caller', () => {
       writeFileSync(file, '#!/usr/bin/env bash\necho "summary: tracker=none"\n');
       chmodSync(file, 0o755);
     }
-    // Where `build.mjs` ships the bundle: `skills/plot/scripts/board/`.
+    // Where `build.ts` ships the bundle: `skills/plot/scripts/board/`.
     const sync = path.join(scripts, 'board', 'plot-state-sync.mjs');
     mkdirSync(path.dirname(sync), { recursive: true });
     rmSync(sync, { force: true });

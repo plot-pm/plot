@@ -11,7 +11,7 @@ import { clockManual, fleetdHeartbeatIn, hostFixture, readerLockFile, readerLock
 import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 
 import { run, scriptDirFor, stillFollowed } from '../../src/server/entry/pr-reader.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 /** A fleetd heartbeat file that beat at `beatAt`. */
 const fleetdBeat = (beatAt: number): FleetdHeartbeat => ({

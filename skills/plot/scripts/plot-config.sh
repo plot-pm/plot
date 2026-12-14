@@ -358,11 +358,11 @@
 #                       command`, auto-shape-round.ts). `AUTO_ADMIT_SWITCH_KEY`.
 #   Review app          `<app id> [<key path>]`: the GitHub App that writes the
 #                       `plot/review` status. Read by `resolveApp` in
-#                       skills/plot/scripts/plot-github-app.mjs, for
-#                       plot-commit-status.mjs and plot-review-writer.mjs, and
+#                       skills/plot/scripts/plot-github-app.ts, for
+#                       plot-commit-status.ts and plot-review-writer.ts, and
 #                       by `APP_KEY_CONFIG_KEYS`
 #                       (packages/domain/src/rules/app-key-start-lines.ts).
-#                       Absent = no App: `plot-commit-status.mjs` refuses, and
+#                       Absent = no App: `plot-commit-status.ts` refuses, and
 #                       the reading of `plot/review` is unchecked. See
 #                       docs/automation-spectrum.md row 6.
 #   Review identity     operator | separate (case-insensitive): who writes the
@@ -374,8 +374,8 @@
 #                       Plot's host calls use) writes it, named on stderr and
 #                       marked ` (operator account)` in the description, and
 #                       that status counts. `separate` = the strict rule:
-#                       plot-bitbucket-commit-status.mjs exits 4 without the
-#                       dedicated pair, and plot-review-writer.mjs answers
+#                       plot-bitbucket-commit-status.ts exits 4 without the
+#                       dedicated pair, and plot-review-writer.ts answers
 #                       `review account`, so `checkedReview` refuses an
 #                       operator-marked status as `review-foreign-writer`. The
 #                       writer reads the working tree; the check reads
@@ -385,12 +385,12 @@
 #   Merger app          `<app id> [<key path>]`: the GitHub App fleetd's merge
 #                       arm merges as (`MERGER_APP_KEY`,
 #                       packages/fleet/src/shared/auto-merge.ts;
-#                       plot-merger-token.mjs). It must not name the `Writer app`
+#                       plot-merger-token.ts). It must not name the `Writer app`
 #                       id. Absent = on GitHub the arm holds every PR as
 #                       `merger-app-missing`; on Bitbucket it holds nothing. See
 #                       docs/automation-spectrum.md row 8.
 #   Writer app          `<app id> [<key path>]`: the GitHub App a fleet push
-#                       runs as (plot-push-writer-app.mjs, through
+#                       runs as (plot-push-writer-app.ts, through
 #                       `resolveApp`). Absent = the ambient identity pushes.
 #                       See docs/automation-spectrum.md row 8.
 #   Review required since
@@ -557,7 +557,7 @@ case "$cmd" in get) ;; get-raw) prose='s/^`([^`]*)`.*/\1/; s/`//g;' ;; *) echo "
 # this script runs once per config key, so a caller reading several keys pays
 # for the same constant repeatedly. Measured on CI 2026-09-25: one board build
 # spawned `git rev-parse --show-toplevel` 21 times out of 42 git processes
-# total, which `plan-read-shape.test.mjs` caught as the spawn count crossing
+# total, which `plan-read-shape.test.ts` caught as the spawn count crossing
 # its bound. The board already exports `PLOT_REPO_ROOT` (`index.ts:65`) and
 # `plot-deliver.sh` and `plot-issue-status.sh` already read it.
 #

@@ -1,11 +1,11 @@
-import { readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fleetStateVouched, fleetStoppedFile } from '@plot-pm/domain/adapters';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
-import { callerOf, mergeStopped, restartKept, type Caller, type FleetReading } from '@plot-pm/domain';
+import { callerOf, mergeStopped, restartKept, stoppedEntryDecision, type Caller, type FleetReading } from '@plot-pm/domain';
 import { FLEET_STOPPED_VERSION } from '@plot-pm/domain';
-import { restartBranch as realRestartBranch, type RestartBranchInput } from '../../shared/restart-command.ts';
+import { adapterReaders, restartBranch as realRestartBranch, type RestartBranchInput } from '../../shared/restart-command.ts';
 import type { DeskContinuation } from '../../shared/continuation.ts';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 
@@ -30,9 +30,11 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * outcome by name, and writes back every branch {@link restartKept} keeps,
  * with its recorded desk path; the file is cleared only when none is kept. A recorded desk
  * path reaches the controller as `worktree`, so a branch restarts without a
- * fresh pulse. A branch's refusal is reported and does not stop the rest of
- * the list. An absent or unparseable file restarts nothing and exits 0 —
- * there is nothing to restart.
+ * fresh pulse. A recorded desk path that no longer exists is skipped through
+ * {@link stoppedEntryDecision}, reported as `<branch>: skipped — worktree gone`,
+ * and leaves the record. A branch's refusal, and a controller that throws, is
+ * reported and does not stop the rest of the list. An absent or unparseable
+ * file restarts nothing and exits 0 — there is nothing to restart.
  */
 
 type Printer = (s: string) => void;
@@ -85,7 +87,35 @@ export interface RestartRecordedDeps {
   pulse: FleetReading | null;
   caller: Caller;
   restartBranch: (input: RestartBranchInput) => Promise<DeskContinuation>;
+  /** Whether a recorded desk path exists; `fs.existsSync` where absent. */
+  deskExists?: (worktree: string) => boolean | 'unread';
+  /** The PR the index settles the branch as merged by; the PR index's reader where absent. */
+  merged?: (branch: string) => Promise<number | null>;
 }
+
+/** The line a skipped entry writes, by the rule's reason. */
+const SKIP_LINE = {
+  'worktree-gone': 'worktree gone',
+  'worktree-gone-merged': 'worktree gone, branch merged',
+} as const;
+
+/**
+ * Calls the restart controller and turns a throw into a failed continuation.
+ *
+ * @param restart - the restart controller.
+ * @param input - what the controller needs.
+ * @returns the controller's answer, or `{ kind: 'failed', error }` where it throws.
+ */
+const restartOrFailed = async (
+  restart: (input: RestartBranchInput) => Promise<DeskContinuation>,
+  input: RestartBranchInput,
+): Promise<DeskContinuation> => {
+  try {
+    return await restart(input);
+  } catch (error) {
+    return { kind: 'failed', error: error instanceof Error ? error.message : String(error) };
+  }
+};
 
 /**
  * Restarts every branch the stopped-branches record lists, then writes back
@@ -94,9 +124,11 @@ export interface RestartRecordedDeps {
  * @param repoRoot - the repository root.
  * @param scriptDir - where the helper scripts are.
  * @param deps - the restart controller and the readings it needs; the real
- *   bridged pulse, `PLOT_UNATTENDED` and {@link realRestartBranch} where absent.
- * @returns the process exit code — 0 whether or not any branch was listed,
- *   and 0 when the write-back fails, which it reports.
+ *   bridged pulse, `PLOT_UNATTENDED`, {@link realRestartBranch}, `fs.existsSync`
+ *   and the PR index's merged reading where absent.
+ * @returns the process exit code — 1 where a branch's restart failed or threw,
+ *   or the write-back failed; otherwise 0, including for a skip, a refusal and
+ *   an empty record.
  */
 const restartRecorded = async (
   repoRoot: string,
@@ -117,10 +149,25 @@ const restartRecorded = async (
   // maps to 'unattended', never to 'fleetd'.
   const caller = deps ? deps.caller : callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' });
   const restart = deps ? deps.restartBranch : realRestartBranch;
+  const deskExists = deps?.deskExists ?? existsSync;
+  const merged = deps?.merged ?? adapterReaders({ repoRoot, scriptsDir: scriptDir }).merged;
   const kept: string[] = [];
+  let failed = false;
   for (const branch of found.branches) {
     const worktree = found.worktrees?.[branch];
-    const started = await restart({
+    if (worktree) {
+      const exists = deskExists(worktree);
+      const decision = stoppedEntryDecision({
+        worktree,
+        deskExists: exists,
+        mergedPr: exists === false ? await merged(branch) : null,
+      });
+      if (decision.kind === 'skip') {
+        write(`${branch}: skipped — ${SKIP_LINE[decision.reason]}\n`);
+        continue;
+      }
+    }
+    const started = await restartOrFailed(restart, {
       opts: { repoRoot, scriptsDir: scriptDir },
       pulse,
       branch,
@@ -132,6 +179,7 @@ const restartRecorded = async (
     if (started.kind === 'refused') {
       warn(`${branch}: refused ${started.reason}: ${started.detail}\n`);
     } else if (started.kind === 'failed') {
+      failed = true;
       warn(`${branch}: ${started.error}\n`);
     } else {
       write(`${branch}: restarted pid ${started.pid} (replaces ${started.previousPid || 'none'})\n`);
@@ -139,8 +187,12 @@ const restartRecorded = async (
     if (restartKept(started) === 'kept') kept.push(branch);
   }
   if (kept.length === 0) {
-    await store.clear();
-    return 0;
+    const cleared = await store.clear();
+    if (!cleared.ok) {
+      warn('plot-restart-stopped-command: could not clear the stopped-branches record\n');
+      return 1;
+    }
+    return failed ? 1 : 0;
   }
   const worktrees = Object.fromEntries(
     kept.flatMap((branch) => {
@@ -149,8 +201,11 @@ const restartRecorded = async (
     }),
   );
   const written = await store.write({ v: FLEET_STOPPED_VERSION, branches: kept, worktrees, at: found.at });
-  if (!written.ok) warn('plot-restart-stopped-command: could not write back the branches still stopped\n');
-  return 0;
+  if (!written.ok) {
+    warn('plot-restart-stopped-command: could not write back the branches still stopped\n');
+    return 1;
+  }
+  return failed ? 1 : 0;
 };
 
 /**

@@ -13,7 +13,7 @@ import { briefGapNote, needsBrief } from '../../src/app/lib/agent-rows/row-ident
 import {
   AgentRowSchema, ELIGIBLE_NOTE, type AgentRow, type FleetReading,
 } from '../../src/contract/schema.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 /**
  * A NOT STARTED row distinguishes *ready* from *needs a brief*.

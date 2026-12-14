@@ -27,7 +27,7 @@ import { execFileSync } from 'node:child_process';
 import { installObjectsReader, processObjects } from '@plot-pm/domain/adapters';
 
 import { releaseVersions } from '../../src/server/fleet.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 const git = (cwd: string, ...args: string[]): void => {
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {

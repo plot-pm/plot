@@ -2,7 +2,7 @@
 // fixtures and a scripted `boundedRun`, plus the idle watch and the process
 // entry. No process starts: the prompt is a function the test supplies.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 import {
   agentDesk,
   agentManifest,
@@ -1312,7 +1312,14 @@ describe('runWorkerLoop — after the prompt', () => {
         ...r.ports,
         refs: {
           ...r.ports.refs,
-          resolve: async () => (resolved++ === 0 ? { ok: true, value: 'sha-1' } : { ok: false, why: 'failed' }),
+          // THE TAKE-UP RESOLVES THE BASE'S TIP for the claim's `Plot-Base`
+          // trailer; only the HEAD reads count here.
+          resolve: async (ref: string) =>
+            ref.startsWith('origin/')
+              ? { ok: true, value: 'base-sha' }
+              : resolved++ === 0
+                ? { ok: true, value: 'sha-1' }
+                : { ok: false, why: 'failed' },
         },
         build: {
           ...r.ports.build,

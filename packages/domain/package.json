@@ -22,6 +22,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:coverage:changed": "node scripts/coverage-of-changed.ts",
     "test:corpus": "vitest run --config vitest.corpus.config.ts"
   },
   "devDependencies": {

@@ -15,7 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { assignEmptyManifestBranch, stampManifest, writeDeskManifest, writeManifestStamp, writeResumeId } from '../../src/shared/manifest-stamp.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 /** The manifest a first dispatch writes — two-space indent, no trailing comma. */
 function firstDispatch(pid = '', extra: string[] = []): string {

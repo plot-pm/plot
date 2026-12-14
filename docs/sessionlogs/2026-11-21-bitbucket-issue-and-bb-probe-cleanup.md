@@ -28,11 +28,11 @@ Bitbucket Cloud keeps no issues, so `issueSource` now answers `nobody` for a Bit
 
 - `plot-host.sh pr-merged branch/that-never-existed-xyz` answered `merged` after 34 s on 2026-11-20 in this checkout, and `gh pr list --head branch/that-never-existed-xyz --state all` returned `[]`. `packages/domain/test/ports-real-state.test.ts` › *answers the merged question with three values* calls it and times out at 5 s. Not investigated.
 - `BB_LIST_PAGE_VERSIONS="1.9.0"` in `plot-host.sh` and `BITBUCKET_PAGE_LENGTHS` in `listing-paging.ts` name only 1.9.0. With `bb` 1.14.0 installed, a Bitbucket listing whose last page leaves the length to decide reads as possibly truncated. A 1.14.0 row needs a measurement of `pagelen` through `bb api`.
-- `test/reconcile/host.test.mjs` › *the .env parse handles every shape the gate names* fails on this machine with `main`'s `plot-host.sh` too (exit 3 on the `export-prefixed` shape).
+- `test/reconcile/host.test.ts` › *the .env parse handles every shape the gate names* fails on this machine with `main`'s `plot-host.sh` too (exit 3 on the `export-prefixed` shape).
 
 ## Next Steps
 
-- [ ] Merge #3639 once CI passes; CI is the first clean run of `scan.test.mjs` for it.
+- [ ] Merge #3639 once CI passes; CI is the first clean run of `scan.test.ts` for it.
 - [ ] Approve release PR #3598 (2.36.0) so the board on Bitbucket repositories shows the new sentence.
 - [ ] Declare `Tracker` in `qs-design-tests` if its tickets live in Jira.
 

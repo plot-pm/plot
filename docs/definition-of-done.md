@@ -13,6 +13,12 @@ Before a push, run the checks `skills/plot/scripts/board/plot-local-checks.mjs` 
       the CI gates are specified by fixtures, the plan-format contract
       (`plot-plan-meta.sh`) among them; a format change updates a fixture in
       the same commit.
+- [ ] Every hand-written source and test file is TypeScript (`.ts`), which
+      Node runs by type stripping. `scripts/check-js-allowlist.sh` refuses an
+      added `.js`, `.mjs` or `.cjs` file outside the generated bundles under
+      `skills/plot/scripts/board/` and `.changeset/changelog-functions.js`, and
+      `pnpm typecheck` runs `scripts/tsconfig.node-ts.json` over the tests,
+      tools and shipped `.ts` scripts.
 - [ ] A changeset is present when skills changed (`pnpm changeset`), and the
       plugin version is bumped per `CLAUDE.md` › Versioning.
 
@@ -73,7 +79,7 @@ The no-bundle-diff gate above is what keeps this honest: a generated path left
 in the diff, from either side, fails the PR rather than only a stale one.
 
 **The marked set is derived, never remembered.** `.gitattributes` named
-`board-server.mjs` alone until 2026-09-06 while `build.mjs` grew to 36
+`board-server.mjs` alone until 2026-09-06 while `build.ts` grew to 36
 outputs, and not one of the others arrived here on its own. Measured on one
 rebase, 2026-09-05: the marked file took zero conflict markers, `plot-ask.mjs`
 took five and `plot-registryd.mjs` (since renamed `plot-fleetd.mjs`) took three, spliced into generated output
@@ -93,7 +99,7 @@ changes how git *resolves* the file, not whether it *reports* a conflict, so
 prediction is now over-cautious rather than wrong: what it names is a conflict
 that costs a rebuild, not an afternoon of reading.
 
-Verified by `test/reconcile/artifact.test.mjs`, which asserts among other things
+Verified by `test/reconcile/artifact.test.ts`, which asserts among other things
 that a merge and a rebase commit byte-identical artifacts, that the strategy
 works in a clone that configured nothing, and that `merge-tree` still predicts
 the conflict.

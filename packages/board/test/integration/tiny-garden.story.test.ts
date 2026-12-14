@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 // Data layer: spawn the built artifact and hit GET /story/<slug> directly, so
 // the resolver both viewer routes share is exercised on exactly what plot ships
 // (real server, real allowlist).
-import { startServer, fetchRaw, fetchBoard } from '../helpers.mjs';
+import { startServer, fetchRaw, fetchBoard } from '../helpers.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.resolve(here, '../fixtures/tiny-garden');

@@ -1,0 +1,1 @@
+../2026-12-14-a-gone-desk-does-not-stop-the-restart.md

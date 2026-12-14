@@ -45,7 +45,7 @@ duplicated deliverable is paid in the writing: the plan's prose, its rounds, its
 brief. Two of the five were caught at approval only because somebody happened to
 grep.
 
-Contract tests: `test/reconcile/deliverable-search.test.mjs`.
+Contract tests: `test/reconcile/deliverable-search.test.ts`.
 
 ## Shape and kept behaviour
 
@@ -53,7 +53,7 @@ Step 4 asks two questions beside the ceremony questions: the plan's shape (the l
 
 The `Idea command` writes the factory's plans under `PLOT_UNATTENDED=1`, so the unattended agent answers both questions itself. Where no letter fits it writes no `Shape:` line; where it cannot locate the code it writes `Not derived: <reason>`, and it never writes `None:` for a list it did not derive. Of 296 factory PRs, 25 needed fix commits after the first review, and 11 of those 25 broke behaviour that existed before; no plan named that behaviour. Nothing reads the letter or the list mechanically: the panel's juror reads them.
 
-Plan: [`a-plan-names-its-shape-and-what-it-keeps`](../../docs/plans/2026-12-08-a-plan-names-its-shape-and-what-it-keeps.md). Contract tests: `test/reconcile/plot-idea-shape.test.mjs`.
+Plan: [`a-plan-names-its-shape-and-what-it-keeps`](../../docs/plans/2026-12-08-a-plan-names-its-shape-and-what-it-keeps.md). Contract tests: `test/reconcile/plot-idea-shape.test.ts`.
 
 ## Known Gaps
 

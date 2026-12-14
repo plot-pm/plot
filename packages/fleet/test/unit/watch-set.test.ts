@@ -12,7 +12,7 @@ import { readRefSnapshot } from '@plot-pm/domain/workflows/plan-walk-cache';
 
 import { startFleetdHeartbeat } from '../../src/shared/fleetd-heartbeat.ts';
 import { startWatchSet, type RunningWatchSet } from '../../src/shared/watch-set.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 const git = (cwd: string, ...args: string[]): string =>
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });

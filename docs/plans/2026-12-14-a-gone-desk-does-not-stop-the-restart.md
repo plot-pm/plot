@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** plot-runs-what-is-installed
 - **Issue:** #4227
@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-14, jwloka, plan-PR #4228 merged
 - **Started:** 2026-12-14, Jan Wloka, `bug/a-gone-desk-does-not-stop-the-restart`
+- **Delivered:** 2026-12-14
 
 ## Changelog
 

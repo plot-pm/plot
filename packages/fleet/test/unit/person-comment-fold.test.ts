@@ -8,7 +8,7 @@ import type { Host } from '@plot-pm/domain/ports/host';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 
 import { freshPrState, refreshPrs, type PrWorld } from '../../src/shared/pr-refresh.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 import { withSaidListing } from './listing-over-said.ts';
 
 const SHA = 'a1'.repeat(20);

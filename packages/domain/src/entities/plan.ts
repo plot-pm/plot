@@ -264,3 +264,33 @@ export const approverOf = (approvedRaw: string): string => {
   const fields = approvedRaw.split(',');
   return fields.length < 2 ? '' : fields[1].trim();
 };
+
+/**
+ * Reads the base a plan declares in its `## Status` section.
+ *
+ * The line is `- **Base:** <branch>`: one branch name without `origin/`, the
+ * branch a plan's slices are cut from and their PRs target. Only the
+ * `## Status` section is read, so a line quoted elsewhere in the plan does not
+ * declare a base. An HTML comment and surrounding backticks are removed from
+ * the value.
+ *
+ * @param body - the plan file's full text.
+ * @returns the declared branch, trimmed; `''` where the section has no
+ *   `Base:` line or the line holds no value.
+ */
+export const declaredBaseOf = (body: string): string => {
+  const lines = body.split('\n');
+  const start = lines.findIndex((line) => /^##\s+Status\s*$/.test(line.trim()));
+  if (start === -1) return '';
+  for (const line of lines.slice(start + 1)) {
+    if (/^##\s/.test(line)) return '';
+    const match = line.match(/^\s*[-*]\s+\*\*Base:\*\*(.*)$/);
+    if (match === null) continue;
+    return match[1]!
+      .replace(/<!--.*?-->/g, '')
+      .trim()
+      .replace(/^`(.*)`$/, '$1')
+      .trim();
+  }
+  return '';
+};

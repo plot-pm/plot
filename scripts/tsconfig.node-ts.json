@@ -9,9 +9,6 @@
   // `scripts/convert-js.ts --list` prints the files `include` matches, and
   // `scripts/check-js-allowlist.sh` refuses suppression comments in exactly
   // those files.
-  //
-  // `exclude` is the pending list: a converted file that does not typecheck
-  // yet. It is empty on `main`.
   "compilerOptions": {
     "target": "ES2023",
     "module": "NodeNext",
@@ -32,7 +29,59 @@
     "./**/*.ts",
     "../test/**/*.ts",
     "../skills/plot/scripts/*.ts",
-    "../mods/plot-follow/bin/*.ts"
-  ],
-  "exclude": []
+    "../mods/plot-follow/bin/*.ts",
+    "../packages/board/build.ts",
+    "../packages/board/test/agent-panel.test.ts",
+    "../packages/board/test/approve-in-session.test.ts",
+    "../packages/board/test/approve.test.ts",
+    "../packages/board/test/attention.test.ts",
+    "../packages/board/test/board.test.ts",
+    "../packages/board/test/bridge.test.ts",
+    "../packages/board/test/claim.test.ts",
+    "../packages/board/test/claimed.test.ts",
+    "../packages/board/test/declared-phases.test.ts",
+    "../packages/board/test/discovery.test.ts",
+    "../packages/board/test/dispatch-log.test.ts",
+    "../packages/board/test/dispatch.test.ts",
+    "../packages/board/test/fixtures/sdk-standin.ts",
+    "../packages/board/test/fleet-settings.test.ts",
+    "../packages/board/test/git-retry.test.ts",
+    "../packages/board/test/helpers.ts",
+    "../packages/board/test/identity.test.ts",
+    "../packages/board/test/kill-tree.test.ts",
+    "../packages/board/test/lifetime.test.ts",
+    "../packages/board/test/merged-slices-column.test.ts",
+    "../packages/board/test/object-reader-start.test.ts",
+    "../packages/board/test/plan-read-shape.test.ts",
+    "../packages/board/test/plan-source.test.ts",
+    "../packages/board/test/port.test.ts",
+    "../packages/board/test/pr-author.test.ts",
+    "../packages/board/test/read-ref.test.ts",
+    "../packages/board/test/registry.test.ts",
+    "../packages/board/test/release.test.ts",
+    "../packages/board/test/rm-tree.ts",
+    "../packages/board/test/transition.test.ts",
+    "../packages/board/test/vendored-helpers.test.ts",
+    "../packages/board/test/worker-log.test.ts",
+    "../packages/board/test/write-gate.test.ts",
+    "../packages/board/vendored-helpers.ts",
+    "../packages/domain/corpus/jenkins-listing.ts",
+    "../packages/domain/corpus/record-bb-ledger.ts",
+    "../packages/domain/corpus/record-bitbucket-pr-listing.ts",
+    "../packages/domain/corpus/record-github-issues-runs.ts",
+    "../packages/domain/corpus/record-github-pr-listing.ts",
+    "../packages/domain/corpus/record-jenkins-reads.ts",
+    "../packages/domain/corpus/record-jira-issue-reads.ts",
+    "../packages/domain/scripts/coverage-of-changed.ts",
+    "../packages/domain/test/fixtures/bounded-run-group-standin.ts",
+    "../packages/domain/test/fixtures/bounded-run-prompt.ts",
+    "../packages/fleet/build.ts",
+    "../packages/fleet/test/census/board-host.ts",
+    "../packages/fleet/test/census/census-gate.ts",
+    "../packages/fleet/test/entry-module-graph.test.ts",
+    "../packages/fleet/test/fixtures/sdk-standin.ts",
+    "../packages/fleet/test/rm-tree.ts",
+    "../packages/fleet/test/worker-loop-bundle.test.ts",
+    "../packages/fleet/test/worker-loop-restart.test.ts"
+  ]
 }

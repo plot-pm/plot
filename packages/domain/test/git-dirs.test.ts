@@ -164,7 +164,7 @@ describe('the adapters read through the held answers', () => {
     const file = join(scriptDir, 'plot-host.sh');
     writeFileSync(file, `#!/usr/bin/env bash\n[ "$1" = backend ] && { echo x >> '${log}'; echo ${word}; exit 0; }\nexit 1\n`);
     chmodSync(file, 0o755);
-    writeFileSync(join(scriptDir, 'plot-review-writer.mjs'), "console.log('plot-review[bot]');\n");
+    writeFileSync(join(scriptDir, 'plot-review-writer.ts'), "console.log('plot-review[bot]');\n");
     return {
       repoRoot: root,
       scriptDir,

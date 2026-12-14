@@ -219,7 +219,7 @@ describe('plot-follow', () => {
 
     expect(channel.seen.spawned).toHaveLength(1);
     expect(channel.seen.spawned[0][0]).toBe('node');
-    expect(channel.seen.spawned[0][1]).toMatch(/bin\/follow\.mjs$/);
+    expect(channel.seen.spawned[0][1]).toMatch(/bin\/follow\.ts$/);
     expect(channel.seen.spawned[0][2]).toBe('/repo');
     expect(channel.seen.processRuns).toBe(0);
   });

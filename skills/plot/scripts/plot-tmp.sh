@@ -5,6 +5,8 @@
 #   plot_tmpdir  work  fleet-ref     # $work  = $TMPDIR/plot-fleet-ref.XXXXXX (a directory)
 #   plot_tmpfile err   host-err      # $err   = $TMPDIR/plot-host-err.XXXXXX  (a file)
 #   plot_on_exit budget_memo_clear   # a command the exit handler runs
+#   plot_ts "$here/plot-x.ts" args…  # checks the Node floor, then runs node
+#   plot_node_floor plot-dispatch    # the Node floor check alone; 0 meets 22.18
 #
 # THE TEMPLATE IS THE REASON THIS FILE EXISTS. On macOS, `mktemp` with no
 # template and `mktemp -t` both write to `_CS_DARWIN_USER_TEMP_DIR` and ignore
@@ -186,3 +188,36 @@ if [ -n "$__plot_tmp_pending" ]; then
   # shellcheck disable=SC2086 # "<name> <number>", split on purpose
   _plot_tmp_on_signal $__plot_tmp_pending
 fi
+
+# THE NODE FLOOR OF THE SHIPPED SCRIPTS, checked here because every launcher
+# that runs a `.ts` file sources this file. Node 22.18 is the lowest Node that
+# runs a `.ts` file without a flag; Node 20 answers one with
+# `ERR_UNKNOWN_FILE_EXTENSION`, which names nothing. Dispatch and the fleet keep
+# their own exact pin on `.nvmrc`'s major (`rules/node-pin.ts`,
+# `plot-fleetctl.sh`), and this check does not move it.
+#
+# The check is shell because it guards Node itself: a bundle that judged the
+# version would run on the Node it judges. The reading is `plot-board-probe.sh`'s
+# `node --version` read, moved here so the probe and the launchers share it; the
+# comparison is `sort -V`, because a floor of 22.18 is a minor and `nodeMajor`,
+# `node_floor` and `pinned_major` each answer a major only.
+#
+# A `node --version` that fails or prints no `vX.Y.Z` refuses as unreadable,
+# never as older. `PLOT_NODE_VERSION` replaces the reading, so a test proves the
+# refusal without an old Node. `plot_node_floor` returns 0 or 1, sets
+# `plot_node_ver` and prints its refusal on stderr; `plot_ts` returns 1 on that
+# refusal and the script's own code otherwise.
+plot_node_floor() { # <caller>
+  plot_node_ver=${PLOT_NODE_VERSION:-$(node --version 2>/dev/null)}
+  case "$plot_node_ver" in
+    v[0-9]*.[0-9]*.[0-9]*) printf '%s\n' 22.18.0 "${plot_node_ver#v}" | sort -V -C && return 0
+      echo "$1: node $plot_node_ver is older than 22.18, the lowest node that runs Plot's shipped .ts scripts. Install node 22.18 or newer." >&2 ;;
+    *) echo "$1: cannot read a version from 'node --version' (it gave '$plot_node_ver'). Plot's shipped scripts need node 22.18 or newer." >&2 ;;
+  esac
+  return 1
+}
+
+plot_ts() { # <script.ts> [args…]
+  plot_node_floor "${1##*/}" || return 1
+  node "$@"
+}

@@ -15,7 +15,7 @@
 # what `main` will produce on its own, and the fix is to drop it, never to
 # read it.
 #
-# THE SET IS DERIVED, NEVER LISTED HERE. `build.mjs` declares each output as
+# THE SET IS DERIVED, NEVER LISTED HERE. `build.ts` declares each output as
 # `const shippedX = path.join(here, '../../<path>')`; that declaration is what
 # an author writes when adding a bundle, and a second list in this script would
 # be a second place to forget — the defect `check-bundle-attributes.sh` was
@@ -62,7 +62,7 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib-declared-bundles
 
 # The tree to check. Defaults to this script's repo, which is what CI runs. An
 # explicit root exists so the gate can be pointed at a fixture and its own
-# refusal proven. See test/reconcile/no-bundle-diff-gate.test.mjs.
+# refusal proven. See test/reconcile/no-bundle-diff-gate.test.ts.
 cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 
 # The merge base. Defaults to `HEAD` against `origin/main`, the shape every PR
@@ -71,7 +71,7 @@ cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 HEAD_REF="${2:-HEAD}"
 BASE_REF="${3:-origin/main}"
 
-BUILD='packages/board/build.mjs'
+BUILD='packages/board/build.ts'
 GENERATED_SET_TS='packages/board/src/contract/bundles.generated.ts'
 ATTRIBUTES='.gitattributes'
 

@@ -10,12 +10,12 @@ import type { FleetReading } from '@plot-pm/domain';
 import { run } from '../../src/server/entry/restart-stopped-command.ts';
 import type { RestartBranchInput } from '../../src/shared/restart-command.ts';
 import type { DeskContinuation } from '../../src/shared/continuation.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 // `plot-fleetctl.sh --stop` records the branches it stopped, with `--record`;
 // `--start` restarts exactly that list through the same restart controller
 // wave 1 shipped, then clears the record. These tests exercise `run()`
-// directly — the shell wiring is covered by `test/reconcile/fleetctl.test.mjs`.
+// directly — the shell wiring is covered by `test/reconcile/fleetctl.test.ts`.
 
 const pulseOf = (branch: string, worktree: string): FleetReading =>
   FleetReadingSchema.parse({
@@ -202,6 +202,7 @@ describe('the restart-stopped entry — on a repository', () => {
       pulse: null,
       caller: 'person',
       restartBranch: async (input) => { calls.push(input); return started; },
+      deskExists: () => true,
     });
     expect(code).toBe(0);
     expect(calls.map((c) => [c.branch, c.pulse, c.worktree])).toEqual([
@@ -257,6 +258,7 @@ describe('the restart-stopped entry — on a repository', () => {
       pulse: null,
       caller,
       restartBranch: async (input) => answer(input.branch),
+      deskExists: () => true,
     });
 
   it('keeps every branch and its desk path through an unattended pass', async () => {
@@ -270,11 +272,11 @@ describe('the restart-stopped entry — on a repository', () => {
     });
   });
 
-  it('keeps a branch whose restart failed, with its desk path', async () => {
+  it('keeps a branch whose restart failed, with its desk path, and exits 1', async () => {
     const repo = repoFixture();
     await recordOf(repo, ['feature/a', 'feature/b'], { 'feature/a': '/desks/a', 'feature/b': '/desks/b' });
     const failed: DeskContinuation = { kind: 'failed', error: 'cannot open the log' };
-    expect(await pass(repo, (branch) => (branch === 'feature/a' ? failed : started))).toBe(0);
+    expect(await pass(repo, (branch) => (branch === 'feature/a' ? failed : started))).toBe(1);
     const read = await fleetStoppedFile(repo).read();
     expect(read.ok && read.value).toEqual({
       v: FLEET_STOPPED_VERSION,
@@ -303,5 +305,92 @@ describe('the restart-stopped entry — on a repository', () => {
     expect(await pass(repo, () => started)).toBe(0);
     const read = await fleetStoppedFile(repo).read();
     expect(read).toMatchObject({ ok: true, value: null });
+  });
+
+  const enoent = (desk: string) =>
+    Object.assign(new Error(`ENOENT: no such file or directory, open '${desk}/.plot-worker.continue.lock.1.tmp'`), { code: 'ENOENT' });
+
+  it('skips a recorded desk that is gone, restarts the rest, and clears the record', async () => {
+    const repo = repoFixture();
+    const gone = path.join(repo, '..', 'gone-desk');
+    const deskB = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-restart-desk-'));
+    const deskC = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-restart-desk-'));
+    dirs.push(deskB, deskC);
+    await recordOf(repo, ['feature/a', 'feature/b', 'feature/c'], { 'feature/a': gone, 'feature/b': deskB, 'feature/c': deskC });
+    const seen: string[] = [];
+    const written: string[] = [];
+    const warned: string[] = [];
+    const code = await run([], repo, '/nonexistent', '', (s) => written.push(s), (s) => warned.push(s), {
+      pulse: null,
+      caller: 'person',
+      restartBranch: async (input) => {
+        if (input.worktree && !fs.existsSync(input.worktree)) throw enoent(input.worktree);
+        seen.push(input.branch);
+        return started;
+      },
+      merged: async () => null,
+    });
+    expect(code).toBe(0);
+    expect(seen).toEqual(['feature/b', 'feature/c']);
+    expect(written.join('')).toContain('feature/a: skipped — worktree gone\n');
+    expect(warned.join('')).toBe('');
+    expect(await fleetStoppedFile(repo).read()).toMatchObject({ ok: true, value: null });
+  });
+
+  it('names a merged branch in the skipped line of a gone desk', async () => {
+    const repo = repoFixture();
+    await recordOf(repo, ['feature/a'], { 'feature/a': '/desks/gone' });
+    const written: string[] = [];
+    const code = await run([], repo, '/nonexistent', '', (s) => written.push(s), () => {}, {
+      pulse: null,
+      caller: 'person',
+      restartBranch: async () => { throw new Error('the controller must not be called'); },
+      deskExists: () => false,
+      merged: async () => 42,
+    });
+    expect(code).toBe(0);
+    expect(written.join('')).toBe('feature/a: skipped — worktree gone, branch merged\n');
+    expect(await fleetStoppedFile(repo).read()).toMatchObject({ ok: true, value: null });
+  });
+
+  it('keeps a branch whose restart throws for an existing desk, restarts the rest, and exits 1', async () => {
+    const repo = repoFixture();
+    await recordOf(repo, ['feature/a', 'feature/b'], { 'feature/a': '/desks/a', 'feature/b': '/desks/b' });
+    const warned: string[] = [];
+    const seen: string[] = [];
+    const code = await run([], repo, '/nonexistent', '', () => {}, (s) => warned.push(s), {
+      pulse: null,
+      caller: 'person',
+      restartBranch: async (input) => {
+        if (input.branch === 'feature/a') throw enoent('/desks/a');
+        seen.push(input.branch);
+        return started;
+      },
+      deskExists: () => true,
+    });
+    expect(code).toBe(1);
+    expect(seen).toEqual(['feature/b']);
+    expect(warned.join('')).toContain('feature/a: ENOENT');
+    const read = await fleetStoppedFile(repo).read();
+    expect(read.ok && read.value).toMatchObject({ branches: ['feature/a'], worktrees: { 'feature/a': '/desks/a' } });
+  });
+
+  it('exits 1 where the write-back fails', async () => {
+    const repo = repoFixture();
+    await recordOf(repo, ['feature/a', 'feature/b']);
+    const stateDir = path.join(repo, '.plot', 'state');
+    const warned: string[] = [];
+    const code = await run([], repo, '/nonexistent', '', () => {}, (s) => warned.push(s), {
+      pulse: null,
+      caller: 'person',
+      restartBranch: async (input) => {
+        // Make the state directory unwritable before the pass writes back.
+        fs.chmodSync(stateDir, 0o500);
+        return input.branch === 'feature/a' ? refusedFor('loop-alive') : started;
+      },
+    });
+    fs.chmodSync(stateDir, 0o700);
+    expect(code).toBe(1);
+    expect(warned.join('')).toContain('could not write back the branches still stopped');
   });
 });

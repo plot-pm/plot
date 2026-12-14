@@ -12,7 +12,7 @@ import { Readable } from 'node:stream';
 import { homeAt } from '@plot-pm/domain/adapters/state-home/state-home-git';
 import { approveStatus, handleApprove } from '../../src/server/approve.ts';
 import { boardRunsSettled } from '../../src/server/board-run.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 import { lastModel, settled, useFakeClaude } from './fake-claude.ts';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');

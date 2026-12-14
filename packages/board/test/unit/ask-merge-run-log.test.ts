@@ -11,7 +11,7 @@ import type { RunLogLine } from '@plot-pm/domain/ports/run-log';
 import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
 
 import type { MergeResult } from '../../src/server/entry/merge.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 const SHA = 'b'.repeat(40);
 let answer: MergeResult = { merged: false, reason: 'host-refused', detail: 'stubbed' };

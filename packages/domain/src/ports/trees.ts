@@ -110,7 +110,7 @@ export interface Trees {
    * person would see running `git status` themselves — `?? half-done.txt`,
    * not `half-done.txt` — so this keeps what that reading drops. The
    * exclusions differ too: Plot's own `.plot/state` pulse fixture and two
-   * named cleanup files, read from the worktree's own `build.mjs` for
+   * named cleanup files, read from the worktree's own `build.ts` for
    * generated bundles, rather than {@link dirtyPaths}'s worker-record and
    * editor-leftover patterns.
    *
@@ -530,7 +530,7 @@ export interface Trees {
    * **STEPS, IN THE SHELL'S OWN ORDER:** the previous slice's declaration and
    * correction file are removed (Plot's own bookkeeping, not the work the
    * guard protects); every generated bundle path the desk's own
-   * `packages/board/build.mjs` declares — the set `bundle_paths`
+   * `packages/board/build.ts` declares — the set `bundle_paths`
    * (`plot-desk-dirt.sh`) reads — is restored from `HEAD` where `HEAD` holds
    * it, or removed where it does not; the base is checked out DETACHED; the
    * branch is created or re-attached.
@@ -564,9 +564,25 @@ export interface Trees {
    *
    * @param path - the checkout to commit in, absolute.
    * @param message - the commit message.
+   * @param trailers - trailers to add, each `<token>: <value>`, passed as
+   *   `--trailer`; absent or empty for none.
    * @returns nothing; a failure means git refused the commit.
    */
-  commit(path: string, message: string): Promise<PortResult<void>>;
+  commit(path: string, message: string, trailers?: readonly string[]): Promise<PortResult<void>>;
+
+  /**
+   * The `Plot-Base` trailer of a local branch's oldest claim commit.
+   *
+   * Reads the commits of `origin/<default>..<branch>`, oldest first, and takes
+   * the first empty claim marker (`isEmptyClaim`) whose subject names `<branch>`.
+   *
+   * @param path - a checkout of the repository, absolute.
+   * @param branch - the local branch to read.
+   * @returns the trailer's value; `''` where no claim commit exists or the
+   *   oldest one carries no trailer; `failed` where the commits could not be
+   *   read.
+   */
+  claimBaseTrailer(path: string, branch: string): Promise<PortResult<string>>;
 
   /**
    * Pushes a branch to `origin` from a checkout, setting the upstream.

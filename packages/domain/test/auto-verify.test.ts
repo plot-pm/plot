@@ -294,6 +294,7 @@ describe('scaleUp counts a launched-but-unregistered agent (#2409)', () => {
     unnamed: false,
     landed: 'not-landed',
     priorUnknown: false,
+    baseUnreadable: false,
     assignedTo: '',
     refused: false,
     waitsOn: [],

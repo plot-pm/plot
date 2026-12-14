@@ -42,7 +42,7 @@ import { execFileSync } from 'node:child_process';
 import { PR_INDEX_VERSION } from '@plot-pm/domain';
 
 import { run, metricsWeeksArg } from '../../src/server/entry/main.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REAL_SCRIPTS = path.resolve(HERE, '../../../../skills/plot/scripts');

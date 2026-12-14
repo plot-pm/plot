@@ -31,6 +31,12 @@ export interface PlanRecord {
   title: string;
   /** The sprint slug the plan is a member of, or `''`. */
   sprint: string;
+  /**
+   * The branch its `## Status` `Base:` line declares, without `origin/`, or
+   * `''` where the plan declares none (`declaredBaseOf`). Absent on a record
+   * that no plan store read, such as a fixture.
+   */
+  base?: string;
   /** The story slug the plan belongs to, or `''`. */
   story: string;
   /** The person accountable for the plan, or `''`. */

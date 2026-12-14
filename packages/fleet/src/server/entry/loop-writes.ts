@@ -36,6 +36,7 @@ export type LoopWrite = Extract<
       | 'slice-spend'
       | 'refused-slice'
       | 'assignment-clear'
+      | 'cut-record'
       | 'loop-end'
       | 'worker-finding'
       | 'pr-ready';
@@ -162,7 +163,7 @@ const landOne = async (
       return ports.trees.resetOnto(write.worktree, write.branch, write.base);
 
     case 'commit':
-      return ports.trees.commit(worktree, write.message);
+      return ports.trees.commit(worktree, write.message, write.trailers);
 
     case 'push':
       return ports.trees.push(worktree, write.branch);
@@ -207,6 +208,12 @@ const landOne = async (
 
     case 'assignment-clear':
       return ports.agents.clearAssignment(write.session);
+
+    case 'cut-record':
+      // NOT A TAKE-UP STEP: the manifest's `cutFrom` is for a person and the
+      // board, and the claim commit's trailer is what `wrongCut` reads, so a
+      // failed record does not stop the push.
+      return ports.agents.recordCut(write.session, write.cutFrom);
 
     case 'loop-end':
       return ports.desk.writeEnding(write.worktree, {

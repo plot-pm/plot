@@ -11,7 +11,7 @@ import { defaultBranchFile, repairRecordFile } from '@plot-pm/domain/adapters';
 import { REPAIR_RECORD_VERSION, type RepairRecord } from '@plot-pm/domain/entities/repair-record';
 
 import type { MergePorts, NameRepairPrPorts } from '../../src/server/entry/merge.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { gitStateHome } from '../state-home-root.ts';
 
 /**

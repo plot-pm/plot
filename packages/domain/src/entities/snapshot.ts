@@ -141,6 +141,8 @@ export const PlanEntrySchema = z.object({
   releasedRaw: z.string(),
   startedRaw: z.array(z.string()).readonly(),
   rejectedRaw: z.string(),
+  /** The branch the plan's `Base:` line declares; absent where the record carries none. */
+  base: z.string().optional(),
   unreadBranchItems: z.array(z.object({ wave: z.string(), branch: z.string(), line: z.string() })).readonly(),
   issues: z.array(z.string()).readonly(),
   designRaw: z.string(),

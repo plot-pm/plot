@@ -95,5 +95,5 @@ At this reading there are 0 loop, monitor or prompt processes whose desk no long
 - **Kind 3:** the dispatch wrapper writes its `gone`/`clear` line into the desk, and `plot-reap.sh` removed every desk of the window. The one remaining desk started after the window closed.
 - **Kinds 4 and 5:** no daily `ps` reading was taken in the window, and a process reading cannot be rebuilt afterwards.
 - **Memory per agent and per machine in the window:** these come from the same missing readings. The only figure is the reading above, which is outside the window.
-- **Master side:** `scripts/count-master-diagnosis.mjs` does not exist on 2026-10-06, so the master sessions' diagnosis calls were not counted. The transcripts go back to 2026-09-09 and still cover the window, so the script can count them later.
+- **Master side:** `scripts/count-master-diagnosis.ts` does not exist on 2026-10-06, so the master sessions' diagnosis calls were not counted. The transcripts go back to 2026-09-09 and still cover the window, so the script can count them later.
 - **Tokens:** this record does not collect them. A sealed slice's record is in `slice-spend.jsonl` (`.git/.plot/state/slice-spend.jsonl` on this machine), and slice 5 reads it for both sides.

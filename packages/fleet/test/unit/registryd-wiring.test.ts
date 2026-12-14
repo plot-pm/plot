@@ -28,7 +28,7 @@ import { startFleetClock } from '../../src/shared/fleet-clock.ts';
 
 import type { RunningChannel } from '../../src/shared/channel-socket.js';
 import { hostShell } from '@plot-pm/domain/adapters';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { SOCKET_TEMP_ROOT } from '../socket-root.ts';
 
 const emptySlot = (): ChannelSlot => ({ channel: null, indexMonitor: null, deskRelay: null });

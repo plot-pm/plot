@@ -1324,7 +1324,7 @@ function defaultCleanliness(): CleanlinessResolver {
  * decides it.
  *
  * Per worktree: one `git status --porcelain` filtered by `deskDirtFilter`
- * with the bundle paths from that worktree's own `packages/board/build.mjs`
+ * with the bundle paths from that worktree's own `packages/board/build.ts`
  * (`Trees.dirtyPaths`), and one `git rev-list --count @{upstream}..HEAD`
  * (`Trees.aheadOfUpstream`), read only for a worktree with no counted path.
  * A path that is not a directory reads not clean. No upstream reads as

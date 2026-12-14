@@ -117,3 +117,29 @@ describe('planOf — unread_branch_items maps to unreadBranchItems', () => {
     expect(planOf({}).unreadBranchItems).toEqual([]);
   });
 });
+
+describe('planStoreShell — Base: maps to base', () => {
+  const plan = (status: string[]) =>
+    ['# Plan', '', '## Status', '', '- **State:** Approved', ...status, '', '## Slices', '', '### Work', '', '- `feature/a` — work', ''].join('\n');
+
+  it('reads the Base line, and reads a plan without it as before', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'plot-base-'));
+    try {
+      const withBase = join(dir, '2026-12-14-with.md');
+      const without = join(dir, '2026-12-14-without.md');
+      writeFileSync(withBase, plan(['- **Sprint:** s', '- **Base:** integration/x']));
+      writeFileSync(without, plan(['- **Sprint:** s']));
+      const store = planStoreShell(shellContext(REPO_ROOT));
+      const a = await store.readPlan(withBase);
+      const b = await store.readPlan(without);
+      if (!isAnswered(a) || !isAnswered(b)) throw new Error('the adapter could not read the plans');
+      expect(a.value.base).toBe('integration/x');
+      expect(b.value.base).toBe('');
+      const { base: _a, file: _fa, ...restA } = a.value;
+      const { base: _b, file: _fb, ...restB } = b.value;
+      expect(restA).toEqual(restB);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

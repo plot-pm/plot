@@ -23,7 +23,7 @@ const SELECTION = {
   corpus: 'true',
   corpus_tests: 'corpus/refs.corpus.test.ts',
   contracts: 'true',
-  contracts_tests: 'test/reconcile/host.test.mjs',
+  contracts_tests: 'test/reconcile/host.test.ts',
   board: 'true',
   domain: 'true',
   fleet: 'true',

@@ -1596,3 +1596,54 @@ describe('a slice briefed on the State branch only reaches the matcher (#4143)',
     }
   });
 });
+
+describe('the queue reads each plan declared base and its brief on the home', () => {
+  const world = (over: Partial<QueueWorld> = {}): QueueWorld => ({
+    plans: async () => [plan([['feature/one']])],
+    claimedBranches: async () => new Set<string>(),
+    mergedBranches: async () => wholeListing([]),
+    prIndexRows: async () => [],
+    viewLanded: async () => 'unknown',
+    briefPresent: async () => true,
+    sliceHasMerged: async () => false,
+    subjectProven: async () => null,
+    queuedHasLanded: async () => 'not-landed',
+    workerAlive: async () => true,
+    blocked: async () => false,
+    refused: async () => false,
+    remoteHead: async () => 'absent',
+    commitSubjects: async () => ({ ok: true, value: [] }),
+    now: () => 0,
+    defaultBranch: async () => 'main',
+    ...over,
+  });
+
+  it('gives a slice of a plan on the default branch the base its plan declares', async () => {
+    const readings = await readQueue([], world({ sliceBase: async () => ({ kind: 'based', home: '', base: 'integration/x' }) }));
+    const slice = readings.slices.find((s) => s.branch === 'feature/one');
+    expect(slice).toMatchObject({ base: 'integration/x', home: '', baseUnreadable: false });
+  });
+
+  it('asks for the brief on the home, where the base does not hold it', async () => {
+    const asked: Array<[string, string]> = [];
+    const readings = await readQueue([], world({
+      sliceBase: async () => ({ kind: 'based', home: '', base: 'integration/x' }),
+      briefPresent: async (branch, home) => {
+        asked.push([branch, home]);
+        return home === '';
+      },
+    }));
+    expect(asked).toEqual([['feature/one', '']]);
+    const slice = readings.slices.find((s) => s.branch === 'feature/one')!;
+    expect(whyNotReady(slice)).not.toBe('no-brief');
+  });
+
+  it('holds every claimable slice base-unreadable where the declared base cannot be read', async () => {
+    const readings = await readQueue([], world({
+      sliceBase: async () => ({ kind: 'held', home: '', reason: 'base-unreadable', declared: null }),
+    }));
+    const slice = readings.slices.find((s) => s.branch === 'feature/one')!;
+    expect(slice.baseUnreadable).toBe(true);
+    expect(whyNotReady(slice)).toBe('base-unreadable');
+  });
+});

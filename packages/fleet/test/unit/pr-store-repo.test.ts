@@ -7,7 +7,7 @@ import { hostShell, prIndexFile, scriptsShell } from '@plot-pm/domain/adapters';
 import { foldPrIndex } from '@plot-pm/domain';
 
 import { freshPrState, refreshPrs, type PrState } from '../../src/shared/pr-refresh.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 // THE SUBJECT: `fleet.ts` used to hold ONE module-level PR store, built with no
 // `cwd`, so every repository a process read shared the store of wherever the
