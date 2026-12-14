@@ -9,9 +9,6 @@
   // `scripts/convert-js.ts --list` prints the files `include` matches, and
   // `scripts/check-js-allowlist.sh` refuses suppression comments in exactly
   // those files.
-  //
-  // `exclude` is the pending list: a converted file that does not typecheck
-  // yet. It is empty on `main`.
   "compilerOptions": {
     "target": "ES2023",
     "module": "NodeNext",
@@ -85,9 +82,5 @@
     "../packages/fleet/test/rm-tree.ts",
     "../packages/fleet/test/worker-loop-bundle.test.ts",
     "../packages/fleet/test/worker-loop-restart.test.ts"
-  ],
-  "exclude": [
-    "../mods/plot-follow/bin/follow.ts",
-    "../test/reconcile/app-key-path.test.ts"
   ]
 }

@@ -288,9 +288,18 @@ test('every Node major the guide names equals .nvmrc', () => {
   const pinnedMatch = read('.nvmrc').trim().match(/^v?(\d+)/);
   assert.ok(pinnedMatch, '.nvmrc names no Node major');
   const pinned = pinnedMatch[1];
-  const named = [...guide.matchAll(/\bNode (\d+)\b|nvm (?:install|use) (\d+)|`v(\d+)`/g)].map((m) => m[1] ?? m[2] ?? m[3]);
+  // A floor (`Node 22.18 or newer`) is not a pin; the next test reads it.
+  const named = [...guide.matchAll(/\bNode (\d+)\b(?!\.\d+ or newer)|nvm (?:install|use) (\d+)|`v(\d+)`/g)].map((m) => m[1] ?? m[2] ?? m[3]);
   assert.ok(named.length > 0, `${GUIDE} names no Node major`);
   for (const major of named) assert.equal(major, pinned, `${GUIDE} names Node ${major}; .nvmrc pins ${pinned}`);
+});
+
+test('the Node floor the guide names equals the one plot-tmp.sh checks', () => {
+  const floor = read('skills/plot/scripts/plot-tmp.sh').match(/is older than (\d+\.\d+), the lowest node/)?.[1];
+  assert.ok(floor, 'plot-tmp.sh states no Node floor');
+  const named = [...guide.matchAll(/\bNode (\d+\.\d+) or newer/g)].map((m) => m[1]);
+  assert.ok(named.length > 0, `${GUIDE} names no Node floor`);
+  for (const v of named) assert.equal(v, floor, `${GUIDE} names Node ${v}; plot-tmp.sh refuses below ${floor}`);
 });
 
 test('the git floor equals the one plot-board-probe.sh states', () => {

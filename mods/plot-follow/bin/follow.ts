@@ -29,7 +29,7 @@
 // The reading's fields are those of readingOf and slotOf in
 // hooks/follow-channel.ts.
 import { createHash } from 'node:crypto';
-import { closeSync, lstatSync, mkdirSync, openSync, readdirSync, realpathSync, statSync, unlinkSync, type PathLike } from 'node:fs';
+import { closeSync, lstatSync, mkdirSync, openSync, readdirSync, realpathSync, statSync, unlinkSync } from 'node:fs';
 import { connect } from 'node:net';
 import { join, resolve } from 'node:path';
 
@@ -70,8 +70,9 @@ const claim = (finding: { finding: any; monitor?: any; branch?: any; since?: any
     closeSync(openSync(join(leases, key), 'wx'));
     return true;
   } catch (error) {
-    if (error.code === 'EEXIST') return false;
-    console.error(`follow.ts: cannot write a lease, so this session claims the reading: ${error.message}`);
+    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') return false;
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error(`follow.ts: cannot write a lease, so this session claims the reading: ${reason}`);
     return true;
   }
 };
@@ -84,7 +85,7 @@ const relay = (message: { type: string; finding: any; current: any; }) => {
 };
 
 /** The channel's socket path for `given`, or an Error naming a refused per-user directory. */
-const channelAddress = (given: PathLike) => {
+const channelAddress = (given: string) => {
   let real;
   try {
     real = realpathSync(given);
@@ -93,6 +94,7 @@ const channelAddress = (given: PathLike) => {
   }
   const inCheckout = `${real.replace(/\/+$/, '')}/.plot/fleet.sock`;
   if (Buffer.byteLength(inCheckout) <= 103) return inCheckout;
+  if (!process.getuid) return new Error('refusing the channel directory: this platform has no uid');
   const uid = process.getuid();
   const dir = `/tmp/plot-${uid}`;
   const address = `${dir}/${createHash('sha256').update(real).digest('hex').slice(0, 16)}.sock`;
