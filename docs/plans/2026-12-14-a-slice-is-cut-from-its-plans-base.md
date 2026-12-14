@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Rounds:** 1
 - **Approved:** 2026-12-14, jwloka, plan-PR #4229 merged
+- **Started:** 2026-12-14, Jan Wloka, `bug/slice-base-home-and-base`
 
 ## Changelog
 
