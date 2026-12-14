@@ -217,7 +217,7 @@ describe('plot-plan-for-branch as a process', () => {
   it('no branch argument: exits 2 and prints usage, nothing on stdout', () => {
     const result = spawnSync(process.execPath, [planForBranchBundle]);
     expect(result.status).toBe(2);
-    expect(result.stderr.toString('utf8')).toBe('usage: plot-plan-for-branch.mjs <branch>\n');
+    expect(result.stderr.toString('utf8')).toBe('usage: plot-plan-for-branch.mjs <branch> [--base <branch>]\n');
     expect(result.stdout.toString('utf8')).toBe('');
   });
 
