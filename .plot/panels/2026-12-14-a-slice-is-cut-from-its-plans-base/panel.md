@@ -14,7 +14,7 @@ All four jurors read code on origin/main through `git show` and `git grep` and c
 ## Findings held by all four jurors
 
 - **The plan's home and the slice base are two answers, and the plan gives one.** Today a main-held plan answers `''` for both. With `Base:` declared they differ. `record-pr.ts:92` (`planBaseFor`) books `→ #N`, `originPlanHome` (`origin-desk.ts:210-220`, callers `implement.ts:238`, `dispatch-command.ts:117`, board `dispatch.ts:395`) books the brief, and `brief-ref.ts:39` reads the brief at `origin/<sliceBase>`. Rewired, the bookings land on a branch that may not hold the plan; not rewired, every slice holds as `no-brief`. The plan has to name both answers and assign each consumer to one.
-- **`[question-merged-base]` has no input, and its rule would refuse the case the plan exists for.** `sliceBaseOf`'s listed readings check only that the ref resolves. A containment reading cannot tell a merged base from a freshly cut integration branch with no commits, because `origin/main` contains both tips.
+- **`[question-merged-base]` has no input.** `sliceBaseOf`'s listed readings check only that the ref resolves. domain-layering and failure-modes add that a containment reading would refuse the case the plan exists for: it cannot tell a merged base from a freshly cut integration branch with no commits, because `origin/main` contains both tips (see Named disagreements).
 
 ## Findings held by three jurors
 
