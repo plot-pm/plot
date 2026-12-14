@@ -16,6 +16,7 @@
 - **Started:** 2026-12-14, Jan Wloka, `bug/slice-base-home-and-base`
 - **Started:** 2026-12-14, Jan Wloka, `bug/slice-base-every-cut`
 - **Started:** 2026-12-14, Jan Wloka, `bug/slice-base-pr-and-records`
+- **Started:** 2026-12-14, Jan Wloka, `bug/slice-base-hold-and-template`
 
 ## Changelog
 
