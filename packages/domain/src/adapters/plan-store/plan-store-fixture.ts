@@ -30,6 +30,7 @@ export const planRecord = (over: Partial<PlanRecord> = {}): PlanRecord => ({
   type: '',
   title: '',
   sprint: '',
+  base: '',
   story: '',
   assignee: '',
   branches: [],

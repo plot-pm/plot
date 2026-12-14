@@ -1,6 +1,21 @@
 import { describe, it, expect } from 'vitest';
 import type { PlanRecord } from '../src/ports/plan-store.ts';
-import { chooseSprintPlans, planBaseOf, sliceBaseRef, sprintPlanReads } from '../src/rules/slice-base.ts';
+import type { Refs } from '../src/ports/refs.ts';
+import { failed } from '../src/port-result.ts';
+import { refsFixture } from '../src/adapters/refs/refs-fixture.ts';
+import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.ts';
+import {
+  baseHoldReading,
+  chooseSprintPlans,
+  planBaseOf,
+  recordedBaseOf,
+  sliceBaseOf,
+  sliceBaseRef,
+  sprintPlanReads,
+  wrongCut,
+  type RecordedBase,
+} from '../src/rules/slice-base.ts';
+import { readSliceBase } from '../src/workflows/slice-base-reader.ts';
 
 const record = (file: string, sprint: string, error?: string): PlanRecord =>
   ({ file, sprint, ...(error === undefined ? {} : { error }) }) as unknown as PlanRecord;
@@ -95,5 +110,240 @@ describe('planBaseOf', () => {
 
   it('answers the default branch where no sprint branch carries the plan', () => {
     expect(planBaseOf({ onDefault: false, sprint: 's', carriers: [] })).toBe('');
+  });
+});
+
+const PLAN = 'docs/plans/2026-12-14-p.md';
+const planText = (status: readonly string[]): string =>
+  ['# P', '', '## Status', '', '- **State:** Approved', ...status, '', '## Slices', '', '### Work', '', '- `bug/a` — work', ''].join('\n');
+
+describe('sliceBaseOf', () => {
+  const main = { onDefault: true, sprint: '', carriers: [] as string[] };
+
+  it('answers home and base equal to planBaseOf where the plan declares no Base', () => {
+    expect(sliceBaseOf({ ...main, declared: { kind: 'none' }, baseHead: null })).toEqual({ kind: 'based', home: '', base: '' });
+    const sprint = { onDefault: false, sprint: 's', carriers: ['sprint/s'] };
+    expect(sliceBaseOf({ ...sprint, declared: { kind: 'none' }, baseHead: null })).toEqual({
+      kind: 'based',
+      home: planBaseOf(sprint),
+      base: planBaseOf(sprint),
+    });
+  });
+
+  it('answers the declared base and the default home where the base head is present', () => {
+    expect(sliceBaseOf({ ...main, declared: { kind: 'declared', base: 'integration/x' }, baseHead: 'present' })).toEqual({
+      kind: 'based',
+      home: '',
+      base: 'integration/x',
+    });
+  });
+
+  it('holds base-unreadable on an absent, unknown or failed head, and never answers base ""', () => {
+    for (const baseHead of ['absent', 'unknown', 'failed'] as const) {
+      const answer = sliceBaseOf({ ...main, declared: { kind: 'declared', base: 'integration/x' }, baseHead });
+      expect(answer).toEqual({ kind: 'held', home: '', reason: 'base-unreadable', declared: 'integration/x' });
+      expect('base' in answer).toBe(false);
+    }
+  });
+
+  it('keeps a sprint-held plan home on its sprint branch and takes the declared base', () => {
+    expect(
+      sliceBaseOf({
+        onDefault: false,
+        sprint: 's',
+        carriers: ['sprint/s'],
+        declared: { kind: 'declared', base: 'integration/x' },
+        baseHead: 'present',
+      }),
+    ).toEqual({ kind: 'based', home: 'sprint/s', base: 'integration/x' });
+  });
+
+  it('holds where the plan on its home could not be read', () => {
+    expect(sliceBaseOf({ ...main, declared: { kind: 'unread' }, baseHead: null })).toEqual({
+      kind: 'held',
+      home: '',
+      reason: 'base-unreadable',
+      declared: null,
+    });
+  });
+});
+
+describe('readSliceBase', () => {
+  const input = (over: { onDefault?: boolean; carriers?: string[]; sprint?: string } = {}) => ({
+    record: planRecord({ file: PLAN, sprint: over.sprint ?? '' }),
+    onDefault: over.onDefault ?? true,
+    carriers: over.carriers ?? [],
+    defaultBranch: 'main',
+  });
+
+  it('answers the declared base for a main-held plan whose base head is present', async () => {
+    const refs = refsFixture({
+      remoteBranches: ['main', 'integration/x'],
+      files: { [`origin/main:${PLAN}`]: planText(['- **Base:** integration/x']) },
+    });
+    expect(await readSliceBase(refs, input())).toEqual({ kind: 'based', home: '', base: 'integration/x' });
+  });
+
+  it('answers a present base that origin/main contains, with no containment check', async () => {
+    // A freshly cut integration branch with no commits is contained in main.
+    const refs = refsFixture({
+      remoteBranches: ['main', 'integration/x'],
+      merged: ['integration/x'],
+      files: { [`origin/main:${PLAN}`]: planText(['- **Base:** integration/x']) },
+    });
+    const guarded: Refs = {
+      ...refs,
+      contains: async () => {
+        throw new Error('the reader asked about containment');
+      },
+      isMergedByAncestry: async () => {
+        throw new Error('the reader asked about ancestry');
+      },
+    };
+    expect(await readSliceBase(guarded, input())).toEqual({ kind: 'based', home: '', base: 'integration/x' });
+  });
+
+  it('holds base-unreadable where the base head is absent, unknown or the call fails', async () => {
+    const files = { [`origin/main:${PLAN}`]: planText(['- **Base:** integration/x']) };
+    const absent = refsFixture({ remoteBranches: ['main'], files });
+    const unknown = refsFixture({ remoteBranches: ['main', 'integration/x'], unknownRemoteHead: ['integration/x'], files });
+    const failing: Refs = { ...absent, remoteHead: async () => failed() };
+    const throwing: Refs = {
+      ...absent,
+      remoteHead: async () => {
+        throw new Error('git could not run');
+      },
+    };
+    for (const refs of [absent, unknown, failing, throwing]) {
+      expect(await readSliceBase(refs, input())).toEqual({
+        kind: 'held',
+        home: '',
+        reason: 'base-unreadable',
+        declared: 'integration/x',
+      });
+    }
+  });
+
+  it('answers home and base equal to planBaseOf where the plan declares no Base', async () => {
+    const refs = refsFixture({
+      remoteBranches: ['main', 'sprint/s'],
+      files: { [`origin/sprint/s:${PLAN}`]: planText(['- **Sprint:** s']) },
+    });
+    expect(await readSliceBase(refs, input({ onDefault: false, carriers: ['sprint/s'], sprint: 's' }))).toEqual({
+      kind: 'based',
+      home: 'sprint/s',
+      base: 'sprint/s',
+    });
+  });
+
+  it('keeps a sprint-held plan home and takes the declared base', async () => {
+    const refs = refsFixture({
+      remoteBranches: ['main', 'sprint/s', 'integration/x'],
+      files: { [`origin/sprint/s:${PLAN}`]: planText(['- **Sprint:** s', '- **Base:** integration/x']) },
+    });
+    expect(await readSliceBase(refs, input({ onDefault: false, carriers: ['sprint/s'], sprint: 's' }))).toEqual({
+      kind: 'based',
+      home: 'sprint/s',
+      base: 'integration/x',
+    });
+  });
+
+  it('reads Base from the plan on origin/<home>, not from a desk copy lacking the field', async () => {
+    const refs = refsFixture({
+      remoteBranches: ['main', 'integration/x'],
+      files: {
+        [`origin/main:${PLAN}`]: planText(['- **Base:** integration/x']),
+        [`HEAD:${PLAN}`]: planText([]),
+        [`origin/integration/x:${PLAN}`]: planText([]),
+      },
+    });
+    // The record came from a desk and carries no base.
+    const answer = await readSliceBase(refs, { ...input(), record: planRecord({ file: PLAN, base: '' }) });
+    expect(answer).toEqual({ kind: 'based', home: '', base: 'integration/x' });
+  });
+
+  it('holds where the plan file does not read on its home', async () => {
+    const refs = refsFixture({ remoteBranches: ['main'], files: {} });
+    expect(await readSliceBase(refs, input())).toEqual({ kind: 'held', home: '', reason: 'base-unreadable', declared: null });
+  });
+});
+
+describe('wrongCut', () => {
+  const recorded = (answer: RecordedBase) => () => answer;
+
+  it('answers ok where the recorded base equals the declared base', () => {
+    expect(wrongCut({ declaredBase: 'integration/x', branchExists: true, recorded: recorded({ kind: 'recorded', base: 'integration/x' }) })).toBe('ok');
+  });
+
+  it('answers ok where the base gained other slices’ commits after the cut, because it compares names', () => {
+    // The trailer's sha is the base tip at the cut, older than the base now.
+    const answer = recordedBaseOf('integration/x@0123abc');
+    expect(wrongCut({ declaredBase: 'integration/x', branchExists: true, recorded: () => answer })).toBe('ok');
+  });
+
+  it('answers base-mismatch for a recorded main under Base: sprint/x', () => {
+    expect(wrongCut({ declaredBase: 'sprint/x', branchExists: true, recorded: recorded({ kind: 'recorded', base: 'main' }) })).toBe('base-mismatch');
+  });
+
+  it('answers ok for a branch claimed before cuts recorded a base', () => {
+    expect(wrongCut({ declaredBase: 'integration/x', branchExists: true, recorded: recorded({ kind: 'none' }) })).toBe('ok');
+  });
+
+  it('answers base-unreadable where the recorded base could not be read', () => {
+    expect(wrongCut({ declaredBase: 'integration/x', branchExists: true, recorded: recorded({ kind: 'unread' }) })).toBe('base-unreadable');
+  });
+
+  it('answers ok where no local branch exists, without asking the recorded base', () => {
+    const asked = { n: 0 };
+    const read = () => {
+      asked.n += 1;
+      return { kind: 'unread' } as const;
+    };
+    expect(wrongCut({ declaredBase: 'integration/x', branchExists: false, recorded: read })).toBe('ok');
+    expect(asked.n).toBe(0);
+  });
+
+  it('answers ok for a plan without Base and asks no reading', () => {
+    const asked = { n: 0 };
+    const read = () => {
+      asked.n += 1;
+      return { kind: 'recorded', base: 'main' } as const;
+    };
+    expect(wrongCut({ declaredBase: null, branchExists: true, recorded: read })).toBe('ok');
+    expect(asked.n).toBe(0);
+  });
+});
+
+describe('recordedBaseOf', () => {
+  it('takes the branch before @<sha>', () => {
+    expect(recordedBaseOf('integration/x@0123abc')).toEqual({ kind: 'recorded', base: 'integration/x' });
+  });
+
+  it('takes the whole value where it holds no @<sha>', () => {
+    expect(recordedBaseOf('integration/x')).toEqual({ kind: 'recorded', base: 'integration/x' });
+  });
+
+  it('answers none for an empty value', () => {
+    expect(recordedBaseOf('')).toEqual({ kind: 'none' });
+    expect(recordedBaseOf('  ')).toEqual({ kind: 'none' });
+  });
+});
+
+describe('baseHoldReading', () => {
+  it('answers held, the note and dispatch false where every row carries the hold', () => {
+    expect(baseHoldReading([{ baseHold: 'base-unreadable' }, { baseHold: 'base-unreadable' }])).toEqual({
+      kind: 'held',
+      note: 'base-unreadable — edit or remove Base:',
+      dispatch: false,
+    });
+  });
+
+  it('answers null where no row carries the hold', () => {
+    expect(baseHoldReading([{}, {}])).toBeNull();
+  });
+
+  it('answers null where only some rows carry the hold, and for no rows', () => {
+    expect(baseHoldReading([{ baseHold: 'base-unreadable' }, {}])).toBeNull();
+    expect(baseHoldReading([])).toBeNull();
   });
 });

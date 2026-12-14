@@ -126,6 +126,8 @@ export const PlanEntrySchema = z.object({
   type: z.string(),
   title: z.string(),
   sprint: z.string(),
+  /** The `Base:` branch; `''` where the plan declares none or a snapshot predates the field. */
+  base: z.string().default(''),
   story: z.string(),
   assignee: z.string(),
   branches: z.array(z.string()).readonly(),

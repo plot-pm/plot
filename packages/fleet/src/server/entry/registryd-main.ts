@@ -4620,6 +4620,8 @@ const HOLD_SCOPE: Record<QueueHold, 'estate' | 'queue'> = {
   // estate's backlog.
   'assigned': 'queue',
   waits: 'queue',
+  // Asked only of a claimable slice, like `slice-unnamed`.
+  'base-unreadable': 'queue',
   // QUEUE-SCOPED BECAUSE THE HOLD IS ONLY EVER ASKED OF A CLAIMABLE SLICE. It
   // is proportional to the plans an operator is actually waiting on a branch
   // for, never to the backlog, and the branch is the whole of the repair: the

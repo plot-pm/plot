@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   planIdOf, planStateOf, planStateIsReadable, branchesWanted, slicesDeferred,
-  planSlugOf, sliceId, approverOf,
+  planSlugOf, sliceId, approverOf, declaredBaseOf,
   type Plan, type Slice, type SliceIntent, type PlanState,
 } from '../src/index.ts';
 
@@ -216,5 +216,27 @@ describe('approverOf — the second field of an approved_raw record', () => {
   it('answers empty for a record with no second field', () => {
     expect(approverOf('')).toBe('');
     expect(approverOf('2026-10-15')).toBe('');
+  });
+});
+
+describe('declaredBaseOf — the Status section’s Base: line', () => {
+  const body = (status: readonly string[], rest: readonly string[] = []) =>
+    ['# P', '', '## Status', '', '- **State:** Approved', ...status, '', '## Notes', '', ...rest, ''].join('\n');
+
+  it('reads the branch the line declares', () => {
+    expect(declaredBaseOf(body(['- **Base:** integration/x']))).toBe('integration/x');
+  });
+
+  it('reads a plan without the line as no base', () => {
+    expect(declaredBaseOf(body([]))).toBe('');
+  });
+
+  it('ignores a Base: line outside the Status section', () => {
+    expect(declaredBaseOf(body([], ['- **Base:** integration/x']))).toBe('');
+  });
+
+  it('reads a comment-only value as no base and strips backticks', () => {
+    expect(declaredBaseOf(body(['- **Base:** <!-- the integration branch -->']))).toBe('');
+    expect(declaredBaseOf(body(['- **Base:** `integration/x`']))).toBe('integration/x');
   });
 });

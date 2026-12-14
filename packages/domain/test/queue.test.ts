@@ -20,6 +20,9 @@ import {
   type HeldSlice,
   type HandOverReading,
 } from '../src/index.ts';
+import { refsFixture } from '../src/adapters/refs/refs-fixture.ts';
+import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.ts';
+import { readSliceBase } from '../src/workflows/slice-base-reader.ts';
 
 /**
  * The registry's queue and its assignment lock.
@@ -47,6 +50,7 @@ const slice = (over: Partial<QueuedSlice> = {}): QueuedSlice => ({
   unnamed: false,
   landed: 'not-landed',
   priorUnknown: false,
+  baseUnreadable: false,
   // UNASSIGNED IS THE DEFAULT, for the same reason `refused: false` is: every
   // case but the new hold's is about a slice no live manifest names, and a
   // fixture defaulting the other way would silently move them all into
@@ -746,6 +750,7 @@ describe('a refusal is counted so a zero can be read', () => {
       whyNotReady(slice(), true),
       whyNotReady(slice({ assignedTo: 'agent-a' })),
       whyNotReady(slice({ waitsOn: ['feature/prereq'], waitHeld: 'unmerged' })),
+      whyNotReady(slice({ baseUnreadable: true })),
       whyNotReady(slice({ briefPresent: false })),
       whyNotReady(slice({ unnamed: true })),
       whyNotReady(slice({ refused: true })),
@@ -1169,6 +1174,59 @@ describe('default-branch-red — the pass-level hold', () => {
 
   it('holdCounts reports the key at zero', () => {
     expect(holdCounts([])['default-branch-red']).toBe(0);
+  });
+});
+
+describe('the base-unreadable hold', () => {
+  const plan = 'docs/plans/2026-12-14-p.md';
+  const body = ['# P', '', '## Status', '', '- **State:** Approved', '- **Base:** integration/x', ''].join('\n');
+  const reading = (remoteBranches: readonly string[]) =>
+    readSliceBase(refsFixture({ remoteBranches, files: { [`origin/main:${plan}`]: body } }), {
+      record: planRecord({ file: plan }),
+      onDefault: true,
+      carriers: [],
+      defaultBranch: 'main',
+    });
+
+  it('holds a slice whose declared base is absent, and lifts on the pass that reads it present', async () => {
+    const absent = await reading(['main']);
+    const first = slice({ baseUnreadable: absent.kind === 'held' });
+    expect(whyNotReady(first)).toBe('base-unreadable');
+    const held = matchQueue({ slices: [first], agents: [agent('a')] });
+    expect(held.assignments).toEqual([]);
+    expect(held.held.map((h) => h.hold)).toEqual(['base-unreadable']);
+
+    // NO RECORD: the next pass derives the slice again, and nothing kept the hold.
+    const present = await reading(['main', 'integration/x']);
+    const next = slice({ baseUnreadable: present.kind === 'held' });
+    expect(whyNotReady(next)).toBeNull();
+    expect(matchQueue({ slices: [next], agents: [agent('a')] }).assignments).toHaveLength(1);
+  });
+
+  it('is asked only of a claimable slice', () => {
+    expect(whyNotReady(slice({ baseUnreadable: true, claimable: false }))).toBe('not-claimable');
+  });
+
+  it('is tested after waits and before slice-unnamed', () => {
+    expect(whyNotReady(slice({ baseUnreadable: true, waitsOn: ['feature/p'], waitHeld: 'unmerged' }))).toBe('waits');
+    expect(whyNotReady(slice({ baseUnreadable: true, unnamed: true }))).toBe('base-unreadable');
+    expect(whyNotReady(slice({ baseUnreadable: true, briefPresent: false }))).toBe('base-unreadable');
+  });
+
+  it('sits after waits and before slice-unnamed in QUEUE_HOLDS', () => {
+    const at = (hold: QueueHold) => QUEUE_HOLDS.indexOf(hold);
+    expect(at('waits') + 1).toBe(at('base-unreadable'));
+    expect(at('base-unreadable') + 1).toBe(at('slice-unnamed'));
+  });
+
+  it('planQueue builds every slice unheld, so no existing caller changes', () => {
+    const record = {
+      file: 'docs/plans/2026-10-01-a-plan.md',
+      phase: 'approved',
+      slices: [{ branches: [{ branch: 'feature/one', deferred: false, waitsOn: [] }] }],
+    } as unknown as PlanRecord;
+    const queued = planQueue(record, new Set<string>(), new Set<string>(), true);
+    expect(queued.map((q) => q.baseUnreadable)).toEqual([false]);
   });
 });
 

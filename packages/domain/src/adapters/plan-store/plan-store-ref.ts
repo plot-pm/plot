@@ -9,6 +9,7 @@ import { makeStageDir, removeStageDir } from '../stage-dirs.ts';
 import { scriptPath, type ShellContext } from '../scripts.ts';
 import { planOf, planStoreShell, prefixArgs, statusField, type RawPlan } from './plan-store-shell.ts';
 import { withClaimLines } from '../../rules/cross-repo-reference.ts';
+import { declaredBaseOf } from '../../entities/plan.ts';
 
 /**
  * Escapes the control characters that JSON whitespace does not use in the parser's
@@ -159,7 +160,10 @@ export const planStoreRef = (
       const records = parsed.value.map((raw) => {
         const rejectedRaw = raw.file === undefined ? '' : rejectedByStagedPath.get(raw.file) ?? '';
         const content = raw.file === undefined ? undefined : contentByStagedPath.get(raw.file);
-        const record = content === undefined ? planOf(raw, rejectedRaw) : withClaimLines(planOf(raw, rejectedRaw), content);
+        const record =
+          content === undefined
+            ? planOf(raw, rejectedRaw)
+            : { ...withClaimLines(planOf(raw, rejectedRaw), content), base: declaredBaseOf(content) };
         const canonical = raw.file === undefined ? undefined : canonicalPath.get(raw.file);
         return canonical === undefined ? record : { ...record, file: canonical };
       });

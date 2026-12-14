@@ -25,6 +25,7 @@ const record = (over: Partial<PlanEntry> = {}): PlanEntry => ({
   type: 'feature',
   title: 'X',
   sprint: '',
+  base: '',
   story: '',
   assignee: '',
   branches: ['feature/x'],
