@@ -56,9 +56,18 @@ function makeSplitRepo({ onRef = {}, inTree = {}, sprintOnRef = null, sprintInTr
     fs.mkdirSync(path.join(root, path.dirname(rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), body, 'utf8');
   };
+  // A sprint as `plot-sprint-state.sh` writes it: the dated file, and a
+  // mode-120000 link `active/<slug>.md -> ../<dated>.md`. A regular file under
+  // `active/` would hide a ref reader that drops the link.
+  const writeSprint = (root, { name, content }) => {
+    write(root, `docs/sprints/${name}`, content);
+    const link = path.join(root, 'docs/sprints/active', `${name.replace(/^\d{4}-W\d{2}-/, '')}`);
+    fs.mkdirSync(path.dirname(link), { recursive: true });
+    if (!fs.existsSync(link)) fs.symlinkSync(`../${name}`, link);
+  };
   fs.mkdirSync(path.join(author, 'docs/plans'), { recursive: true });
   for (const [name, body] of Object.entries(onRef)) write(author, `docs/plans/${name}`, body);
-  if (sprintOnRef) write(author, `docs/sprints/active/${sprintOnRef.name}`, sprintOnRef.content);
+  if (sprintOnRef) writeSprint(author, sprintOnRef);
   ga('add', '-A');
   ga('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'the ref');
   ga('push', '-q', 'origin', 'HEAD:main');
@@ -67,7 +76,7 @@ function makeSplitRepo({ onRef = {}, inTree = {}, sprintOnRef = null, sprintInTr
   execFileSync('git', ['clone', '-q', bare, board], { stdio: ['ignore', 'pipe', 'ignore'] });
   RUN(board)('fetch', '-q', 'origin');
   for (const [name, body] of Object.entries(inTree)) write(board, `docs/plans/${name}`, body);
-  if (sprintInTree) write(board, `docs/sprints/active/${sprintInTree.name}`, sprintInTree.content);
+  if (sprintInTree) writeSprint(board, sprintInTree);
   return { tmp, bare, author, board };
 }
 
