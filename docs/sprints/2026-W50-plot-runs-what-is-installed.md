@@ -8,7 +8,7 @@
 - **Start:** 2026-12-12
 - **End:** 2026-12-19
 - **Owner:** jwloka
-- **Release:** 2.48.0
+- **Release:** 3.0.0
 
 ## Sprint Goal
 
