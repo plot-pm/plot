@@ -1,4 +1,5 @@
 import { sliceHold } from '@plot-pm/domain';
+import { baseHoldReading } from '@plot-pm/domain/rules/slice-base';
 import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
 import type { AgentRow, SliceVerdict, WaitingOn } from '../../../contract/schema.ts';
 
@@ -16,6 +17,8 @@ export interface SliceRowReading {
   dispatch: boolean;
   /** Why the slice does not start here, where every branch row carries the domain's foreign reason; absent otherwise. */
   foreignReason?: string;
+  /** The base hold's note, where every branch row carries `baseHold`; absent otherwise. */
+  baseHold?: string;
 }
 
 /**
@@ -23,7 +26,9 @@ export interface SliceRowReading {
  * branch rows.
  *
  * A slice whose every branch row carries a `foreignReason` reads `foreign`,
- * with that reason as its note, and offers no dispatch. A held slice reads
+ * with that reason as its note, and offers no dispatch. A slice whose every
+ * branch row carries `baseHold` reads `held` with `baseHoldReading`'s note,
+ * in the `you` tone, and offers no dispatch. A held slice reads
  * `waiting` with the held branches' notes joined by `; `. Any other slice
  * speaks its verdict.
  *
@@ -33,13 +38,15 @@ export interface SliceRowReading {
  */
 export const sliceRowReading = (
   verdict: SliceVerdict | null,
-  rows: readonly (Pick<AgentRow, 'branch' | 'state' | 'startability' | 'note'> & Partial<Pick<AgentRow, 'foreignReason'>>)[],
+  rows: readonly (Pick<AgentRow, 'branch' | 'state' | 'startability' | 'note'> & Partial<Pick<AgentRow, 'foreignReason' | 'baseHold'>>)[],
 ): SliceRowReading => {
   const foreign = rows.map((r) => r.foreignReason ?? '');
   if (foreign.length > 0 && foreign.every((r) => r !== '')) {
     const reason = [...new Set(foreign)].join('; ');
     return { held: false, word: 'foreign', note: reason, tone: null, dispatch: false, foreignReason: reason };
   }
+  const based = baseHoldReading(rows);
+  if (based !== null) return { held: true, word: 'held', note: based.note, tone: 'you', dispatch: based.dispatch, baseHold: based.note };
   const hold = sliceHold(
     verdict ?? '',
     rows.map((r) => ({ branch: r.branch, state: r.state, startability: r.startability })),

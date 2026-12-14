@@ -102,6 +102,7 @@ import {
   unworkedPlacement,
 } from '@plot-pm/domain';
 import { readReleaseVersions } from '@plot-pm/domain/workflows/board-reads';
+import { planBaseFor } from './entry/plan-lookup.ts';
 // THE ONE ADAPTER THIS FILE CONSTRUCTS FOR ITSELF, and the reason it is here
 // rather than behind `BuildBoardOptions`: the cap is shared state on the
 // COMPUTER, not a fixture a caller substitutes — a board handed an in-memory
@@ -556,6 +557,8 @@ export interface CacheEntry {
   ideaPlans: Map<string, string>;
   /** The version each release branch would ship — see `releaseVersions`. */
   versions: Map<string, string>;
+  /** The `base-unreadable` hold of each plan, by plan file — see `planBaseHolds`. */
+  baseHolds: Map<string, 'base-unreadable'>;
   /**
    * Every remote branch with commits the default branch lacks — see
    * {@link unmergedBranches}.
@@ -1465,6 +1468,34 @@ export const releaseVersions = async (opts: BuildBoardOptions): Promise<Map<stri
   // scan records, so the board and the snapshot cannot answer differently.
   const read = await readReleaseVersions(refsFor(opts));
   return new Map(read.ok ? Object.entries(read.value) : []);
+};
+
+/**
+ * The plans of a pulse whose slices fleetd holds as `base-unreadable`.
+ *
+ * Reads each plan once through `planBaseFor`, which asks the shared reader
+ * `readSliceBase`. A released plan is not read.
+ *
+ * @param opts - the board's options.
+ * @param pulse - the pulse whose plans to read.
+ * @returns the hold by plan file, as the pulse spells it. A plan whose base
+ *   reads, that declares no `Base:`, or whose read failed (`unread`, or a plan
+ *   file that does not read on its home) has no entry.
+ */
+export const planBaseHolds = async (
+  opts: BuildBoardOptions,
+  pulse: Pick<FleetReading, 'plans'>,
+): Promise<Map<string, 'base-unreadable'>> => {
+  const holds = new Map<string, 'base-unreadable'>();
+  const refs = refsFor(opts);
+  const store = planStoreShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir });
+  const planDir = (await readConfigAsync(opts, 'Plan directory', 'docs/plans/')).trim() || 'docs/plans/';
+  for (const plan of pulse.plans) {
+    if (plan.phase === 'released') continue;
+    const answer = await planBaseFor(refs, store, path.join(planDir, plan.file)).catch(() => null);
+    if (answer?.kind === 'held') holds.set(plan.file, 'base-unreadable');
+  }
+  return holds;
 };
 
 
@@ -3900,6 +3931,9 @@ export async function refresh(opts: BuildBoardOptions, entry: CacheEntry): Promi
     // the REFS for the reason stated one line up: the PR map is on its own
     // timer and is still null at the first git refresh.
     if (!skipDisplay) entry.versions = await releaseVersions(opts);
+    // EACH PLAN'S BASE HOLD, from the refs on the same clock: one shared-reader
+    // call per plan, never one per row.
+    if (!skipDisplay) entry.baseHolds = await planBaseHolds(opts, complete);
     // WHICH BRANCHES STILL CARRY WORK, from the refs for the reason stated
     // above: this is a question about git, and the PR map is on its own timer.
     // `complete.main` rather than a literal — the default branch is the pulse's
@@ -3987,6 +4021,7 @@ export function freshCacheEntry(): CacheEntry {
     approvedAt: new Map(),
     ideaPlans: new Map(),
     versions: new Map(),
+    baseHolds: new Map(),
     // Empty until the first scan, which is *nothing measured* rather than
     // *nothing unmerged* — see {@link unmergedBranches}. No row is added from an
     // empty set, so a board that has not scanned yet looks exactly as it did
@@ -7343,6 +7378,12 @@ export function rowsFromPulse(
    * planless branch reads `wip` as it did before.
    */
   claimOnly?: ReadonlySet<string> | null,
+  /**
+   * The `base-unreadable` hold of each plan, by plan file — see
+   * {@link planBaseHolds}. Every branch row of a held plan carries
+   * `baseHold`. A caller passing nothing gives no row a hold.
+   */
+  baseHolds?: Map<string, 'base-unreadable'> | null,
 ): AgentRow[] {
   const rows: AgentRow[] = [];
   // WHETHER THE HOST WAS ASKED AT ALL, read once for the whole pulse because
@@ -7698,6 +7739,7 @@ export function rowsFromPulse(
         const briefReadingState = repoRoot ? briefState(repoRoot, b.branch) : 'unknown';
         const rowStartability = startabilityVerdict(b.state, plan.phase, wave.verdict, briefReadingState);
         const foreignReason = branchForeignReason(b);
+        const baseHold = baseHolds?.get(plan.file);
         rows.push({
           repo,
           // WHAT THIS ROW IS — decided here, where the branch name, the PR and
@@ -7931,6 +7973,8 @@ export function rowsFromPulse(
           startability: group === 'working' && unworkedStartability ? unworkedStartability : rowStartability,
           // A FOREIGN BRANCH says where it lives, in the domain's words; a native one carries no field.
           ...(foreignReason === null ? {} : { foreignReason }),
+          // A PLAN WHOSE `Base:` DOES NOT READ holds every branch row; no other row carries the field.
+          ...(baseHold === undefined ? {} : { baseHold }),
           // WHETHER IT CAN MOVE — a fact ADDED beside the group, never folded
           // into it. `classify` above answered what this branch IS; nothing it
           // can say means *this cannot advance without someone doing
@@ -9089,7 +9133,9 @@ export async function buildFleet(
       approvedSpikes,
       // EACH PLAN'S ASSIGNEE, AUTHOR AND APPROVER, from the same parse — so
       // `ownedFromRow` can answer whose a no-PR row is. See `PlanOwnerFields`.
-      fieldsBySlug, entry.claimOnly), entry.agents)
+      fieldsBySlug, entry.claimOnly,
+      // EACH PLAN'S BASE HOLD, read on the scan's clock — see `planBaseHolds`.
+      entry.baseHolds), entry.agents)
     : [];
   const rows = withDesks(await withTicketPlanRetry(await withRouteDecide(withNobody(await withFixerInFlight(pulseRows, opts.repoRoot), await runLogLinesFor(opts.repoRoot)), opts.repoRoot), ticketPlanRetryReadersFor(opts)), await treesFor(opts).list());
 

@@ -1211,6 +1211,7 @@ export function SliceRow({
     unsliced: group.rows[0]?.stuck?.state === 'unsliced-wave',
     reslice,
     ...(reading.foreignReason === undefined ? {} : { foreignReason: reading.foreignReason }),
+    ...(reading.baseHold === undefined ? {} : { baseHold: reading.baseHold }),
   };
   // A HELD SLICE SPEAKS FIRST, ahead of the sole row and the grouped count: its
   // branches all wait on an open `waits:`, so neither a count nor a verdict
