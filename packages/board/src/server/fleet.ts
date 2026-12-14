@@ -1,5 +1,5 @@
 import { endedDeskView } from './ended-desks.ts';
-import { PlanMetaSchema, RELEASE_BRANCH, issueKey, sectionKey, type FleetPlanEntry, type FleetWaiting, type PlanMeta } from '../contract/schema.ts';
+import { PlanMetaSchema, RELEASE_BRANCH, issueKey, sectionKey, type FleetPlanEntry, type FleetWaiting, type PlanMeta, type SprintCard } from '../contract/schema.ts';
 import { scanListingFile } from '@plot-pm/domain/adapters/scan-listing-index/scan-listing-file';
 import type { ScanListingIndexStore } from '@plot-pm/domain/ports/scan-listing-index';
 import { execFile, spawn } from 'node:child_process';
@@ -43,7 +43,7 @@ import {
 } from '../contract/schema.ts';
 import { stuckState, summarizeStuck } from './stuck.ts';
 import { listRecordBlobs } from '@plot-pm/domain/workflows/record-listing';
-import { blobIdOfBytes, parsePlanMetaFiles, planMetaOf, planSlug, heldRefsFor, workingTreeSprints, planStatusBySlug, planEstate, approvedSpikeKey, readConfigAsync, declaredPhaseMap, scriptsFor, refsFor, defaultBranchOf, fleetStateFor, treesFor, hostFor, buildPortFor, readerLockFor, detachedFor, processProbeFor, type BuildBoardOptions, type PlanOwnerFields } from './board.ts';
+import { blobIdOfBytes, parsePlanMetaFiles, planMetaOf, planSlug, heldRefsFor, workingTreeSprints, refSprintCards, planStatusBySlug, planEstate, approvedSpikeKey, readConfigAsync, declaredPhaseMap, scriptsFor, refsFor, defaultBranchOf, fleetStateFor, treesFor, hostFor, buildPortFor, readerLockFor, detachedFor, processProbeFor, type BuildBoardOptions, type PlanOwnerFields } from './board.ts';
 import { releaseTagsFor, releaseUnbookedFor } from './release-unbooked-reading.ts';
 import type { RefState, Refs } from '@plot-pm/domain/ports/refs';
 import type { BuildPort, ReaderState } from '@plot-pm/domain';
@@ -8639,31 +8639,42 @@ const EMPTY_SUMMARY = {
 };
 
 /**
- * Which active sprint lists each plan, keyed by plan SLUG → sprint slug — the
- * join the fleet row's `sprint` field is set from. Read from the sprint FILES,
- * not from any plan's `Sprint:` field: {@link collectSprints} parses the
- * `- [ ] [slug]` member lines, and that list is complete by construction where
- * the back-reference is unreliable.
+ * The sprints under `<sprintDir>/active/` at `origin/<default branch>`.
  *
- * `active/` is a curated symlink index, so `collectSprints` already returns the
- * active sprints — but the phase is checked here anyway, so the map's meaning is
- * legible from the code that builds it rather than from an index invariant this
- * file does not own. A Closed sprint left linked by drift must not claim a row.
+ * Reads the ref through {@link refSprintCards}, so a sprint change that only
+ * `origin/<default branch>` holds shows while the checkout lags. Where the ref
+ * does not resolve, it reads the checkout through {@link workingTreeSprints},
+ * the fallback `collectPlanSources` reports as `resolved: false`. A ref that
+ * resolves and lists no sprint answers none.
  *
- * FIRST active sprint wins where two list one plan, matching the first-wins dedup
- * the member list itself uses. Two Active sprints are permitted (two teams, one
- * train); the field records one, and the control that renders both is a later
- * slice's concern.
+ * @param opts - the board options, for the config, the refs and the checkout.
+ * @param sprintDir - the configured sprint directory.
+ * @returns the sprints, in listing order.
+ */
+const fleetSprintCards = async (opts: BuildBoardOptions, sprintDir: string): Promise<SprintCard[]> => {
+  const refs = refsFor(opts);
+  const ref = `origin/${await defaultBranchOf(opts, refs)}`;
+  const resolved = await refs.resolve(`${ref}^{commit}`);
+  return resolved.ok ? refSprintCards(refs, ref, sprintDir) : workingTreeSprints(opts.repoRoot, sprintDir);
+};
+
+/**
+ * Which active sprint lists each plan, keyed by plan slug to sprint slug: the
+ * join the fleet row's `sprint` field is set from. Read from the sprint files
+ * at `origin/<default branch>` through {@link fleetSprintCards}, not from any
+ * plan's `Sprint:` field: the `- [ ] [slug]` member lines are complete where
+ * the back-reference is not.
+ *
+ * Only a sprint whose phase is `Active` claims a row, so a Closed sprint left
+ * linked under `active/` claims none.
+ *
+ * The first Active sprint wins where two list one plan, matching the
+ * first-wins dedup of the member list.
  */
 export async function sprintMembership(opts: BuildBoardOptions): Promise<Map<string, string>> {
-  // The CONFIG read is awaited; the directory walk below is not, and the split
-  // is the whole of it. `workingTreeSprints` is a `readdirSync`, which is not a
-  // spawn — `board.ts` says so where it is defined, and slice 1 kept it
-  // synchronous deliberately. What blocked the loop here was the `bash
-  // plot-config.sh` fork this line used to make.
   const sprintDir = await readConfigAsync(opts, 'Sprint directory', 'docs/sprints/');
   const map = new Map<string, string>();
-  for (const sprint of workingTreeSprints(opts.repoRoot, sprintDir)) {
+  for (const sprint of await fleetSprintCards(opts, sprintDir)) {
     if (sprint.phase !== 'Active') continue;
     for (const member of sprint.members) {
       // A BARE MEMBER NAMES NO PLAN, so it has no slug to map. Without this the
@@ -8708,9 +8719,10 @@ export async function sprintMembership(opts: BuildBoardOptions): Promise<Map<str
  * sprint file, which `parseSprintMembers` tags `tier: 'deferred'`; those are
  * not commitments, so a count that swallowed them would overstate the sprint.
  *
- * Same source and clock as {@link sprintMembership} — one `docs/sprints/` read
- * plus one plan-meta parse per render, no host call — so a sprint file or a
- * plan edited between two scans shows on the next poll.
+ * Same source as {@link sprintMembership}: the sprint files at
+ * `origin/<default branch>`, read through {@link fleetSprintCards}, plus one
+ * plan-meta parse per render, with no host call. A sprint change pushed to
+ * the ref shows on the next poll, whether or not the checkout pulled it.
  */
 export async function activeSprints(
   opts: BuildBoardOptions,
@@ -8720,7 +8732,7 @@ export async function activeSprints(
   estate?: Map<string, PlanStatus>,
 ): Promise<FleetSprint[]> {
   const sprintDir = await readConfigAsync(opts, 'Sprint directory', 'docs/sprints/');
-  const active = workingTreeSprints(opts.repoRoot, sprintDir).filter((s) => s.phase === 'Active');
+  const active = (await fleetSprintCards(opts, sprintDir)).filter((s) => s.phase === 'Active');
   if (active.length === 0) return [];
   const statusBySlug = estate ?? await planStatusBySlug(opts, pulse, complete);
   const today = new Date().toISOString().slice(0, 10);
