@@ -91,6 +91,7 @@ import type { Watch } from '@plot-pm/domain/ports/watch';
 import { processAnswers } from '@plot-pm/domain/adapters/git-dirs/git-dirs';
 import { readRefSnapshot } from '@plot-pm/domain/workflows/plan-walk-cache';
 import { readBrief } from '@plot-pm/domain/workflows/brief-ref';
+import { readSliceBase } from '@plot-pm/domain/workflows/slice-base-reader';
 import { briefPath } from '@plot-pm/domain/rules/brief-path';
 import { startWatchSet, type RunningWatchSet } from '../../shared/watch-set.ts';
 import { startSafetyNet } from '../../shared/safety-net.ts';
@@ -1041,7 +1042,7 @@ export const sprintPlansOf = async (
     if (!records.ok) continue;
     for (const record of records.value) candidates.push({ record, base: read.branch });
   }
-  return chooseSprintPlans(candidates);
+  return chooseSprintPlans(candidates).map((plan) => ({ ...plan, home: plan.base }));
 };
 
 /**
@@ -1237,6 +1238,23 @@ export const queueWorldForRepo = (
         ? sprintPlansOf(source.refs, source.context, files.value, source.planDir)
         : sprintPlansOf(refs, context, files.value);
     },
+    // THE PLAN'S `Base:` IS READ FROM ITS FILE ON `origin/<home>` through the
+    // shared reader. A plan read through a planning clone keeps the base it was
+    // read from: its `Base:` names a branch of another repository.
+    sliceBase: async (plan) => {
+      const home = plan.home ?? plan.base;
+      const kept = { kind: 'based', home, base: plan.base } as const;
+      const source = await planningCloneFor(context).read();
+      if (source.kind !== 'own') return kept;
+      const base = await refs.defaultBranch();
+      if (!base.ok) return { kind: 'held', home, reason: 'base-unreadable', declared: null };
+      return readSliceBase(refs, {
+        record: plan.record,
+        onDefault: home === '',
+        carriers: home === '' ? [] : [home],
+        defaultBranch: base.value,
+      });
+    },
     claimedBranches: async () => {
       const answer = await refs.listBranches(true);
       // AN UNREADABLE REF LIST QUEUES NOTHING, and that direction is the safe
@@ -1247,25 +1265,25 @@ export const queueWorldForRepo = (
       return new Set(answer.value.map((name) => name.replace(/^origin\//, '')));
     },
     // THE REF `plot-dispatch.sh`'s `brief_present` READS, through `briefRefOf`:
-    // `origin/<base>` for a sprint slice (`plot-brief-book.mjs --branch` books
+    // `origin/<home>` for a plan a sprint branch holds (`plot-brief-book.mjs --branch` books
     // it there), else the `State branch` ref where it holds the brief, else
     // `origin/<default>`. This asks whether the blob
     // exists, not whether it is non-empty; the shell's gate at the hand-over
     // refuses a zero-byte brief.
-    briefPresent: async (branch, sliceBase) => {
+    briefPresent: async (branch, home) => {
       const base = await refs.defaultBranch();
       if (!base.ok) {
-        briefReads.delete(`${branch}\u0000${sliceBase}`);
+        briefReads.delete(`${branch}\u0000${home}`);
         return false;
       }
-      const reading = await readBrief(refs, { stateBranch: await stateBranch(), defaultBranch: base.value }, branch, sliceBase);
-      briefReads.set(`${branch}\u0000${sliceBase}`, `${reading.ref}:${reading.path}`);
+      const reading = await readBrief(refs, { stateBranch: await stateBranch(), defaultBranch: base.value }, branch, home);
+      briefReads.set(`${branch}\u0000${home}`, `${reading.ref}:${reading.path}`);
       return reading.present;
     },
     // A BRIEF THIS WORLD DID NOT READ, or read with no default branch, names
     // no ref: the hold says the default branch went unread.
-    briefAt: async (branch, sliceBase) =>
-      briefReads.get(`${branch}\u0000${sliceBase}`) ?? `(default branch unread):${briefPath(branch)}`,
+    briefAt: async (branch, home) =>
+      briefReads.get(`${branch}\u0000${home}`) ?? `(default branch unread):${briefPath(branch)}`,
     mergedBranches: async () => {
       // ONE CALL, JOINED BY HEAD BRANCH. `prList` bundles what `prMerged`
       // answers per branch, and the queue needs the whole set rather than one

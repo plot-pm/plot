@@ -49,7 +49,7 @@ import { HARNESS_LIMIT_LINES } from '@plot-pm/domain/adapters/harness/limit-line
 import { promptExit } from '@plot-pm/domain/rules/prompt-exit';
 import { fragmentStrictMcp } from '@plot-pm/domain/rules/fragment-strict-mcp';
 import { promptEnvOf } from '@plot-pm/domain/rules/prompt-env';
-import { sliceBaseRef } from '@plot-pm/domain/rules/slice-base';
+import { recordedBaseOf, sliceBaseRef, wrongCut, type RecordedBase } from '@plot-pm/domain/rules/slice-base';
 import { restartAnswer, type LoopRestartReadings } from '@plot-pm/domain/rules/loop-restart';
 import { DEFAULT_SLICE_MAX_RUNS } from '@plot-pm/domain/rules/run-limit';
 import { DEFAULT_AGENT_CONTEXT_WINDOW, DEFAULT_AGENT_MAX_TURNS, agentRunSettings } from '@plot-pm/domain/rules/agent-models';
@@ -65,6 +65,7 @@ import { loopRegistration, type LoopRegistration } from '@plot-pm/domain/rules/d
 import {
   agentLoop,
   type AgentLoopReadings,
+  type CutReading,
   type LocalChecksReading,
   type TakeUpRefusal,
 } from '@plot-pm/domain/workflows/agent-loop';
@@ -80,6 +81,7 @@ import {
 } from '@plot-pm/domain/workflows/slice-spend';
 import { recordRunLimits } from '@plot-pm/domain/workflows/run-limits';
 import type { ResetRefusal } from '@plot-pm/domain/rules/reapable';
+import { answered } from '@plot-pm/domain';
 import type { Agents, BoundedRun, Desk, PortResult, Processes, Refs, RunLogLine, Trees, Write } from '@plot-pm/domain';
 import type { AgentHandBack, AgentRun, AgentRunRequest, AgentRunResult } from '@plot-pm/domain/ports/agent-run';
 import type { BuildPort } from '@plot-pm/domain/ports/build';
@@ -1031,6 +1033,45 @@ const midWaitMergeability = async (
 };
 
 /**
+ * The take-up's cut reading: the `Plot-Base` value the claim commit carries,
+ * and whether an existing local branch records another base than the plan
+ * declares.
+ *
+ * The base's tip is read before the reset. A plan without `Base:` and a
+ * missing local branch read no claim commit.
+ *
+ * @param ports - where the base's tip, the local branch and its claim
+ *   commit are read.
+ * @param worktree - the desk the slice is taken up in.
+ * @param branch - the slice's branch.
+ * @param baseRef - the ref the desk is cut from, `origin/<base>`.
+ * @param declaredBase - the manifest's declared base; `''` for a plan
+ *   without `Base:`.
+ * @returns the reading {@link agentLoop} decides the cut from.
+ */
+export const readCut = async (
+  ports: Pick<WorkerLoopPorts, 'refs' | 'trees'>,
+  worktree: string,
+  branch: string,
+  baseRef: string,
+  declaredBase: string,
+): Promise<CutReading> => {
+  const baseName = baseRef.replace(/^origin\//, '');
+  const declared = declaredBase.trim();
+  const [tip, exists] = await Promise.all([
+    ports.refs.resolve(baseRef),
+    declared === '' ? Promise.resolve(answered(false)) : ports.trees.hasRef(worktree, `refs/heads/${branch}`),
+  ]);
+  const plotBase = tip.ok && tip.value.trim() !== '' ? `${baseName}@${tip.value.trim()}` : baseName;
+  const trailer = exists.ok && exists.value ? await ports.trees.claimBaseTrailer(worktree, branch) : null;
+  const recorded: RecordedBase = trailer === null ? { kind: 'none' } : trailer.ok ? recordedBaseOf(trailer.value) : { kind: 'unread' };
+  const verdict = exists.ok
+    ? wrongCut({ declaredBase: declared === '' ? null : declared, branchExists: exists.value, recorded: () => recorded })
+    : 'base-unreadable';
+  return { verdict, plotBase, declared, recorded: recorded.kind === 'recorded' ? recorded.base : '' };
+};
+
+/**
  * Builds this pass's {@link AgentLoopReadings}, in the table's own order —
  * `agentLoop`'s own doc comment names the order and the reason: a reading for
  * a place the pass is not in is never asked of the world, because asking costs
@@ -1078,6 +1119,8 @@ export const readPass = async (
     // A SPRINT SLICE IS CUT FROM ITS SPRINT BRANCH: the supervisor records the
     // slice's base in the manifest at hand-over.
     base: sliceBaseRef(manifest.base, config.base),
+    // READ ONLY AT TAKE-UP, row 4 below; no other row writes a claim commit.
+    cut: { verdict: 'ok', plotBase: sliceBaseRef(manifest.base, config.base).replace(/^origin\//, ''), declared: manifest.base.trim(), recorded: '' },
     continuation: null,
     running: prompt.running,
     exit: prompt.exit,
@@ -1151,10 +1194,11 @@ export const readPass = async (
     // desk's own branch is read before the reset touches it, so an
     // unlanded-work ending can name what the desk actually held (`#1281`), and
     // `agentLoop` uses a continuation only on that branch.
-    const [refusals, deskBranchAnswer, continuationRead] = await Promise.all([
+    const [refusals, deskBranchAnswer, continuationRead, cut] = await Promise.all([
       readResetRefusals(ports, worktree),
       ports.trees.currentBranch(worktree),
       readContinuation(worktree, manifest.resumeId),
+      readCut(ports, worktree, branch, base.base, manifest.base),
     ]);
     if (continuationRead.kind === 'unreadable') {
       log(`plot-worker-loop: ${join(worktree, CONTINUATION_NAME)} is present but unreadable, so no answer reaches this run — ${continuationRead.error}`);
@@ -1171,6 +1215,7 @@ export const readPass = async (
       markerText,
       deskBranch: deskBranchAnswer.ok ? deskBranchAnswer.value : '',
       continuation,
+      cut,
     };
   }
 

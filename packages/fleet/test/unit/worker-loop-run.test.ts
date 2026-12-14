@@ -1312,7 +1312,14 @@ describe('runWorkerLoop — after the prompt', () => {
         ...r.ports,
         refs: {
           ...r.ports.refs,
-          resolve: async () => (resolved++ === 0 ? { ok: true, value: 'sha-1' } : { ok: false, why: 'failed' }),
+          // THE TAKE-UP RESOLVES THE BASE'S TIP for the claim's `Plot-Base`
+          // trailer; only the HEAD reads count here.
+          resolve: async (ref: string) =>
+            ref.startsWith('origin/')
+              ? { ok: true, value: 'base-sha' }
+              : resolved++ === 0
+                ? { ok: true, value: 'sha-1' }
+                : { ok: false, why: 'failed' },
         },
         build: {
           ...r.ports.build,

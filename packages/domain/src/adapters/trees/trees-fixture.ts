@@ -137,6 +137,11 @@ export interface TreesFixture {
    * table reads `failed`, the direction the git adapter fails in.
    */
   unpushedPatches?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * What `claimBaseTrailer` answers, keyed by branch. `null` reads `failed`;
+   * a branch absent from the table reads `''`.
+   */
+  claimBaseTrailers?: Readonly<Record<string, string | null>>;
   /** Paths where `commit` fails. */
   commitFailsAt?: readonly string[];
   /** Paths where `push` fails. */
@@ -168,7 +173,7 @@ export interface TreesFixture {
   /** Every call received, for a test to assert against. */
   calls?: {
     resets: { path: string; branch: string; base: string }[];
-    commits: { path: string; message: string }[];
+    commits: { path: string; message: string; trailers?: readonly string[] }[];
     pushes: { path: string; branch: string }[];
     commitsAs: { path: string; who: string; message: string }[];
     fetches?: { path: string; branch: string | readonly string[] }[];
@@ -330,9 +335,15 @@ export const treesFixture = (fixture: TreesFixture = {}): Trees => {
       return answered(undefined);
     },
 
-    commit: async (path, message): Promise<PortResult<void>> => {
+    claimBaseTrailer: async (_path, branch): Promise<PortResult<string>> => {
+      const trailer = fixture.claimBaseTrailers?.[branch];
+      if (trailer === null) return failed<string>();
+      return answered(trailer ?? '');
+    },
+
+    commit: async (path, message, trailers): Promise<PortResult<void>> => {
       if ((fixture.commitFailsAt ?? []).includes(path)) return failed<void>();
-      fixture.calls?.commits.push({ path, message });
+      fixture.calls?.commits.push({ path, message, ...(trailers !== undefined && trailers.length > 0 ? { trailers } : {}) });
       return answered(undefined);
     },
 

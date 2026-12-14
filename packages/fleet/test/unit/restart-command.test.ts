@@ -184,6 +184,11 @@ describe('the restart on a desk', () => {
     for (const d of [repo, desk, manifests]) fs.mkdirSync(d, { recursive: true });
     const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-C', cwd, ...args], { stdio: 'ignore' });
     git(repo, 'init', '-q', '-b', 'main');
+    // AN ORIGIN/MAIN WITH NO PLAN: a local restart reads the plan naming the
+    // branch, and finds none.
+    git(repo, '-c', 'user.email=t@example.com', '-c', 'user.name=T', 'commit', '-q', '--allow-empty', '-m', 'trunk');
+    git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
     git(desk, 'init', '-q', '-b', 'main');
     git(desk, 'config', 'user.email', 't@example.com');
     git(desk, 'config', 'user.name', 'T');
@@ -225,6 +230,60 @@ describe('the restart on a desk', () => {
     const pid = /pid (\d+)/.exec(out.join(''))?.[1];
     expect(pid).toBeDefined();
     expect(fs.readFileSync(path.join(desk, '.plot-worker.pid'), 'utf8').trim()).toBe(pid);
+  });
+
+  it('records the base the plan declares in the manifest, over an older manifest that names none', async () => {
+    const { repo, desk } = fixture('true');
+    const manifests = path.join(path.dirname(repo), 'manifests');
+    fs.writeFileSync(
+      path.join(manifests, 'old123.json'),
+      `${JSON.stringify({ session: 'old123', branch, worktree: desk, command: 'true', pid: '', attempts: 0, startedAt: '2026-12-14T10:00:00Z' }, null, 2)}\n`,
+    );
+    const r = await restartBranch({
+      opts: { repoRoot: repo, scriptsDir: scriptDir },
+      pulse: pulseOf(branch, desk),
+      branch,
+      caller: 'person',
+      readers: deadWorker,
+      monitors,
+      planOf: async () => ({ kind: 'named', file: 'docs/plans/p.md', phase: 'approved', deferred: false, base: 'integration/x' }),
+    });
+    expect(r.kind).toBe('started');
+    const written = fs
+      .readdirSync(manifests)
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => JSON.parse(fs.readFileSync(path.join(manifests, f), 'utf8')) as Record<string, unknown>)
+      .filter((m) => m.worktree === desk);
+    expect(written.length).toBeGreaterThan(0);
+    for (const m of written) expect(m.base).toBe('integration/x');
+  });
+
+  it('refuses origin-unreadable where the plan naming the branch declares a base that cannot be read', async () => {
+    const { repo, desk } = fixture('true');
+    const r = await restartBranch({
+      opts: { repoRoot: repo, scriptsDir: scriptDir },
+      pulse: pulseOf(branch, desk),
+      branch,
+      caller: 'person',
+      readers: deadWorker,
+      monitors,
+      planOf: async () => ({ kind: 'held', home: '' }),
+    });
+    expect(r).toMatchObject({ kind: 'refused', reason: 'origin-unreadable' });
+  });
+
+  it('keeps the manifest base and starts where the plan listing cannot be read', async () => {
+    const { repo, desk } = fixture('true');
+    const r = await restartBranch({
+      opts: { repoRoot: repo, scriptsDir: scriptDir },
+      pulse: pulseOf(branch, desk),
+      branch,
+      caller: 'person',
+      readers: deadWorker,
+      monitors,
+      planOf: async () => ({ kind: 'unreadable' }),
+    });
+    expect(r.kind).toBe('started');
   });
 
   it('a landed restart appends exactly one person line, restart: <branch>, that the reader decodes', async () => {

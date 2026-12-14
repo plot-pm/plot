@@ -27,7 +27,7 @@ import { claimTip, orphanedClaims, ORPHANED_CLAIM_AGE_MS, type ClaimReading } fr
 import { nextDeadline } from '@plot-pm/domain/rules/next-deadline';
 import { deadClaims, type DeadClaimReading } from '@plot-pm/domain/rules/dead-claim';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
-import { sliceBaseRef, type BasedPlan } from '@plot-pm/domain/rules/slice-base';
+import { sliceBaseRef, type BasedPlan, type SliceBase } from '@plot-pm/domain/rules/slice-base';
 import type { PlanRecord, PlanRecordSlice, PortResult } from '@plot-pm/domain';
 import type { SliceRefusal } from '@plot-pm/domain/ports/refused-slices';
 import type { CommitSubject, RemoteHeadAnswer } from '@plot-pm/domain/ports/refs';
@@ -79,23 +79,32 @@ export interface QueueWorld {
    * as `sprintPlanReads` and `chooseSprintPlans` select them. Absent for none.
    */
   sprintPlans?(): Promise<readonly BasedPlan[]>;
+  /**
+   * A plan's home and slice base, as `readSliceBase` reads them from the plan
+   * file on its home. Asked once per pass for each plan that is not finished.
+   * Absent answers `based` with the plan's `home` (else its `base`) as the
+   * home and its `base` as the base.
+   *
+   * @param plan - the plan, with the branch it was read from.
+   */
+  sliceBase?(plan: BasedPlan): Promise<SliceBase>;
   /** The remote branches that exist — a ref IS a claim. */
   claimedBranches(): Promise<ReadonlySet<string>>;
   /**
    * Whether a usable brief sits on the ref the agent will read.
    *
    * @param branch - the slice's branch.
-   * @param base - the slice's base branch without `origin/`; `''` for the
-   *   default branch. The ref read is `briefRefOf`'s: `origin/<base>` for a
-   *   sprint slice, else the state ref where it holds the brief, else
+   * @param home - the plan's home without `origin/`; `''` for the default
+   *   branch. The ref read is `briefRefOf`'s: `origin/<home>` for a plan a
+   *   sprint branch holds, else the state ref where it holds the brief, else
    *   `origin/<default>`.
    */
-  briefPresent(branch: string, base: string): Promise<boolean>;
+  briefPresent(branch: string, home: string): Promise<boolean>;
   /**
    * The `<ref>:<path>` the last {@link briefPresent} call for this branch and
-   * base read; absent where the world does not name it.
+   * home read; absent where the world does not name it.
    */
-  briefAt?(branch: string, base: string): Promise<string>;
+  briefAt?(branch: string, home: string): Promise<string>;
   /** Whether the branch this agent holds has landed. */
   sliceHasMerged(branch: string): Promise<boolean>;
   /**
@@ -383,7 +392,17 @@ export const readQueue = async (
   ]);
   // A SPRINT-ONLY PLAN IS QUEUED FROM ITS OWN BRANCH. Its slices carry that
   // branch as their base, so the brief gate and the desk read it there.
-  const based: readonly BasedPlan[] = [...mainPlans.map((record) => ({ record, base: '' })), ...sprintPlans];
+  const read: readonly BasedPlan[] = [...mainPlans.map((record) => ({ record, base: '' })), ...sprintPlans];
+  // EACH UNFINISHED PLAN'S DECLARED BASE IS READ ONCE PER PASS, from the plan
+  // file on its home. A finished plan queues nothing and keeps the base it was
+  // read from.
+  const resolved: (SliceBase | null)[] = [];
+  for (const plan of read) resolved.push(await sliceBaseFor(plan, world));
+  const based: readonly BasedPlan[] = read.map((plan, at) => {
+    const answer = resolved[at];
+    if (answer === null || answer === undefined) return plan;
+    return { record: plan.record, home: answer.home, base: answer.kind === 'based' ? answer.base : answer.home };
+  });
   const plans = based.map((each) => each.record);
 
   // WHICH REFLESS BRANCHES ALREADY MERGED, ASKED IN ONE CALL FOR THE WHOLE PASS.
@@ -450,7 +469,8 @@ export const readQueue = async (
   });
 
   const slices: QueuedSlice[] = [];
-  for (const { record: plan, base } of based) {
+  for (const [at, { record: plan, base, home = base }] of based.entries()) {
+    const baseUnreadable = resolved[at]?.kind === 'held';
     // A FINISHED PLAN QUEUES NOTHING. Phase is one fact about the whole plan, so
     // the plan is skipped before any of its branches is read: no brief, no
     // landing, no entry for `whyNotReady` to hold on `waits` or `not-claimable`.
@@ -472,11 +492,11 @@ export const readQueue = async (
       thisRepo,
       homeRepo,
     )) {
-      const briefPresent = entry.claimable ? await world.briefPresent(entry.branch, entry.base) : false;
+      const briefPresent = entry.claimable ? await world.briefPresent(entry.branch, home) : false;
       // THE HOLD NAMES WHERE IT LOOKED. Asked only of a claimable slice with no
       // brief, the one case the `no-brief` hold prints.
       const briefAt = entry.claimable && !briefPresent && world.briefAt !== undefined
-        ? await world.briefAt(entry.branch, entry.base)
+        ? await world.briefAt(entry.branch, home)
         : undefined;
       const landed: LandedAnswer =
         // A BRANCH THE NUMBER LOOKUP ALREADY ANSWERED IS NOT ASKED AGAIN. Every
@@ -494,6 +514,8 @@ export const readQueue = async (
       const { slice, ...queued } = entry;
       ofPlan.push({
         ...queued,
+        home,
+        baseUnreadable,
         briefPresent,
         ...(briefAt !== undefined ? { briefAt } : {}),
         landed,
@@ -553,6 +575,21 @@ export const readQueue = async (
       world.now(),
     ),
   };
+};
+
+/**
+ * One plan's home and slice base for this pass.
+ *
+ * @param plan - the plan, with the branch it was read from.
+ * @param world - what to read the estate through.
+ * @returns `null` for a finished plan, which queues nothing; the world's
+ *   `sliceBase` answer where it has one; else `based` with the plan's `home`
+ *   (or its `base`) and its `base`.
+ */
+const sliceBaseFor = async (plan: BasedPlan, world: QueueWorld): Promise<SliceBase | null> => {
+  if (FINISHED_PHASES.includes(plan.record.phase)) return null;
+  if (world.sliceBase !== undefined) return world.sliceBase(plan);
+  return { kind: 'based', home: plan.home ?? plan.base, base: plan.base };
 };
 
 /**

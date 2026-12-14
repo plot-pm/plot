@@ -335,6 +335,34 @@ export const agentsFs = (context: ShellContext, options: AgentsFsOptions = {}): 
     return answered(undefined);
   };
 
+  // Rewrites one session's manifest through a temp file and a rename. An
+  // absent manifest is not a failure, matching `clear_manifest_branch`: a
+  // hand-started loop has no manifest, so there is nothing to edit.
+  const editManifest = async (
+    session: string,
+    change: (manifest: Record<string, unknown>) => void,
+  ): Promise<PortResult<void>> => {
+    const dir = await manifestDir(context, options.manifestDir);
+    const file = join(dir, `${session}.json`);
+    const text = fileOrNull(file);
+    if (text === null) return answered(undefined);
+    let manifest: Record<string, unknown>;
+    try {
+      manifest = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      return failed<void>();
+    }
+    change(manifest);
+    const tmp = `${file}.plot-free-tmp`;
+    try {
+      writeFileSync(tmp, `${JSON.stringify(manifest, null, 2)}\n`);
+      renameSync(tmp, file);
+    } catch {
+      return failed<void>();
+    }
+    return answered(undefined);
+  };
+
   return {
     declared: async (): Promise<PortResult<readonly AgentManifest[]>> => {
       const dir = await manifestDir(context, options.manifestDir);
@@ -440,31 +468,18 @@ export const agentsFs = (context: ShellContext, options: AgentsFsOptions = {}): 
       return answered(undefined);
     },
 
-    clearAssignment: async (session): Promise<PortResult<void>> => {
-      const dir = await manifestDir(context, options.manifestDir);
-      const file = join(dir, `${session}.json`);
-      const text = fileOrNull(file);
-      // ABSENT IS NOT A FAILURE, matching `clear_manifest_branch`: a
-      // hand-started loop has no manifest, so there is nothing to clear.
-      if (text === null) return answered(undefined);
-      let manifest: Record<string, unknown>;
-      try {
-        manifest = JSON.parse(text) as Record<string, unknown>;
-      } catch {
-        return failed<void>();
-      }
-      manifest.branch = '';
-      // THE BASE LEAVES WITH THE BRANCH: a later slice must not be cut from
-      // the sprint branch the cleared one came from.
-      delete manifest.base;
-      const tmp = `${file}.plot-free-tmp`;
-      try {
-        writeFileSync(tmp, `${JSON.stringify(manifest, null, 2)}\n`);
-        renameSync(tmp, file);
-      } catch {
-        return failed<void>();
-      }
-      return answered(undefined);
-    },
+    clearAssignment: (session): Promise<PortResult<void>> =>
+      editManifest(session, (manifest) => {
+        manifest.branch = '';
+        // THE BASE LEAVES WITH THE BRANCH: a later slice must not be cut from
+        // the sprint branch the cleared one came from.
+        delete manifest.base;
+        delete manifest.cutFrom;
+      }),
+
+    recordCut: (session, cutFrom): Promise<PortResult<void>> =>
+      editManifest(session, (manifest) => {
+        manifest.cutFrom = cutFrom;
+      }),
   };
 };

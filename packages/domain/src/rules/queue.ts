@@ -28,11 +28,17 @@ export interface QueuedSlice {
   /** The plan slug the slice belongs to, for the agent's own scope. */
   slug: string;
   /**
-   * The branch the slice is cut from and its brief is read on, without
-   * `origin/`; `''` for the default branch. A plan that only a sprint branch
-   * holds has that branch as its base (`rules/slice-base.ts`).
+   * The branch the desk is cut from and the slice PR targets, without
+   * `origin/`; `''` for the default branch. It is the plan's declared `Base:`
+   * where the plan has one, else the plan's home (`rules/slice-base.ts`).
    */
   base: string;
+  /**
+   * The branch the plan file and the slice's brief are read on, without
+   * `origin/`; `''` for the default branch. Absent where the reader read only
+   * the base, which then is also the home.
+   */
+  home?: string;
   /**
    * Whether a usable brief exists on the ref the agent will read.
    *

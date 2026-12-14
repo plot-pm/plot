@@ -70,6 +70,7 @@ const BEYOND_THE_FILESYSTEM: ReadonlySet<Write['kind']> = new Set([
   'push',
   'desk-reset',
   'assignment-clear',
+  'cut-record',
   'prompt-run',
   'correction-count',
   'declaration',

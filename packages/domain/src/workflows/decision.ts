@@ -76,6 +76,7 @@ export type Write =
   | PushWrite
   | DeskResetWrite
   | AssignmentClearWrite
+  | CutRecordWrite
   | PromptRunWrite
   | CorrectionCountWrite
   | DeclarationWrite
@@ -466,6 +467,8 @@ export interface CommitWrite {
   readonly message: string;
   /** The paths to stage, relative to the repository root. */
   readonly paths: readonly string[];
+  /** Trailers the commit carries, each as `<token>: <value>`; absent for none. */
+  readonly trailers?: readonly string[];
 }
 
 /** Pushes a branch to a remote. */
@@ -509,6 +512,18 @@ export interface AssignmentClearWrite {
   readonly kind: 'assignment-clear';
   /** The agent's session id — the manifest the write lands in. */
   readonly session: string;
+}
+
+/**
+ * Records in the desk manifest where the take-up cut its branch from, as
+ * `cutFrom`. The claim commit's `Plot-Base` trailer carries the same value.
+ */
+export interface CutRecordWrite {
+  readonly kind: 'cut-record';
+  /** The agent's session id — the manifest the write lands in. */
+  readonly session: string;
+  /** `<base>@<sha>`, or `<base>` where the base's tip was unread; the base without `origin/`. */
+  readonly cutFrom: string;
 }
 
 /**
