@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { passSettled, passWindows, scanBusy, scanEndedSince } from './census-settle.ts';
+import { passSettled, passWindows, scanBusy, scanEndedSince, settleOnReturn } from './census-settle.ts';
 
 const QUIET = 300;
 const BOUND = 120_000;
@@ -105,5 +105,45 @@ describe('passSettled', () => {
 
   it('does not settle while the scan is busy', () => {
     expect(passSettled({ ...idle, scanBusy: true })).toBe(false);
+  });
+});
+
+describe('settleOnReturn', () => {
+  // Measured on CI 2026-12-14 (#4226): fleetd's merge, verify and design passes
+  // read three config keys through synchronous starts 290 ms after the pass's
+  // last asynchronous child. The quiet window read that run as quiet, and the
+  // three `plot-config.sh` starts were counted in the next idle pass.
+  it('restarts the quiet window when a synchronous start returns', () => {
+    let now = 0;
+    let lastSettled = 0;
+    const start = settleOnReturn(
+      (ms: number): number => {
+        now += ms;
+        return ms;
+      },
+      () => {
+        lastSettled = now;
+      },
+    );
+
+    expect(start(290)).toBe(290);
+    now += 20;
+
+    expect(passSettled({ inFlight: 0, sinceSettledMs: now - lastSettled, scanBusy: false, quietMs: QUIET })).toBe(false);
+  });
+
+  it('restarts the quiet window when a synchronous start throws', () => {
+    let settles = 0;
+    const start = settleOnReturn(
+      (): never => {
+        throw new Error('spawnSync failed');
+      },
+      () => {
+        settles += 1;
+      },
+    );
+
+    expect(() => start()).toThrow('spawnSync failed');
+    expect(settles).toBe(1);
   });
 });
