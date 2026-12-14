@@ -796,6 +796,52 @@ test('--start runs the restart pass before dispatch, so dispatch counts the rest
     `the restart pass did not run before dispatch:\n${r.out}`);
 });
 
+test('--start skips a recorded branch whose desk a person removed, and exits 0 with no stack trace', () => {
+  // Issue #4227: a desk removed after --stop made the restart pass throw ENOENT
+  // on the lock write and leave the record unchanged, so every --start threw again.
+  const { root } = sandbox('gone-desk');
+  const gone = path.join(root, '.worktrees', 'feature-gone');
+  const recordPath = path.join(root, '.plot', 'state', 'fleet-stopped.json');
+  fs.mkdirSync(path.dirname(recordPath), { recursive: true });
+  fs.writeFileSync(recordPath, JSON.stringify({
+    v: 1,
+    branches: ['feature/gone'],
+    worktrees: { 'feature/gone': gone },
+    at: '2026-12-14T00:00:00.000Z',
+  }));
+  const bundle = path.join(root, 'skills', 'plot', 'scripts', 'board', 'plot-restart-stopped-command.mjs');
+  const restarted = spawnSync('node', [bundle], { cwd: root, encoding: 'utf8' });
+  const out = (restarted.stdout ?? '') + (restarted.stderr ?? '');
+  assert.equal(restarted.status, 0, out);
+  assert.match(restarted.stdout ?? '', /feature\/gone: skipped — worktree gone\n/);
+  assert.doesNotMatch(out, /ENOENT|\n\s+at /, `the pass printed a stack trace:\n${out}`);
+  assert.equal(fs.existsSync(recordPath), false, 'the skipped entry stayed in the record');
+});
+
+test('--start reports a restart pass that exits non-zero, and still starts the agents', () => {
+  const { root, box, ctl, guardBin } = sandbox('restart-exit');
+  const scriptsDir = path.join(root, 'skills', 'plot', 'scripts');
+  const dispatched = path.join(box, 'dispatched');
+  fs.writeFileSync(path.join(scriptsDir, 'plot-dispatch.sh'), `#!/usr/bin/env bash\necho dispatch >> '${dispatched}'\nexit 0\n`);
+  fs.chmodSync(path.join(scriptsDir, 'plot-dispatch.sh'), 0o755);
+  fs.writeFileSync(path.join(scriptsDir, 'board', 'plot-restart-stopped-command.mjs'), 'process.exit(1);\n');
+  const bin = stubPlatform(box, {});
+  fs.writeFileSync(path.join(bin, 'launchctl'),
+    '#!/bin/sh\n[ "$1" = list ] && exit 0\n[ "$1" = bootstrap ] && exit 0\nexit 113\n');
+  fs.chmodSync(path.join(bin, 'launchctl'), 0o755);
+  // `run` returns stdout alone on a zero exit, and the line goes to stderr.
+  const r = spawnSync('bash', [ctl, '--start'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 60000,
+    env: { ...process.env, PLOT_FLEET_LABEL: undefined, HOME: fakeHome(box), PATH: withHarness(box, bin, process.env.PATH) },
+  });
+  const out = (r.stdout ?? '') + (r.stderr ?? '');
+  assert.equal(r.status, 0, out);
+  assert.match(r.stderr ?? '', /plot-fleetctl: restart of stopped branches exited 1 — see above/);
+  assert.equal(fs.readFileSync(dispatched, 'utf8'), 'dispatch\n', `dispatch did not run after the failed pass:\n${out}`);
+});
+
 // ── The unload is VERIFIED to a bound, and a reported failure exits non-zero ──
 //
 // EXIT CODES ARE ASSERTED EXACTLY, never merely zero/non-zero, for the reason
