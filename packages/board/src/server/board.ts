@@ -46,6 +46,7 @@ import { isArchivedStoryPath, isLiveStoryPath } from '@plot-pm/domain/rules/stor
 import { refutedBadge, refutedClaims, verificationOf, verificationText } from '@plot-pm/domain/rules/verification-record';
 import type { BoardInputs } from '@plot-pm/domain/workflows/board-inputs';
 import { readPlanningClonePlans } from '@plot-pm/domain/workflows/planning-clone-plans';
+import { activeSprintFiles } from '@plot-pm/domain/workflows/active-sprints';
 import { planningCloneGit, type PlanningCloneAnswer, type PlanningCloneReader } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
 import type { PlanEntry as SnapshotPlanEntry } from '@plot-pm/domain/entities/snapshot';
 import type { StoryRecord } from '@plot-pm/domain/entities/board-readings';
@@ -1982,14 +1983,32 @@ export async function collectSprints(
   // {@link workingTreeSprints} does directly and synchronously — this function
   // is the ref half plus that walk, and the split is what keeps a caller with
   // no ref off the await.
-  const fromRef = ref && refs
-    ? await readPlansFromRef(refs, ref, path.join(sprintDir, 'active'))
-    : new Map<string, string>();
-  return mergeSprints(
-    [...fromRef].map(([relPath, content]) => parseSprintContent(content, path.basename(relPath))),
-    repoRoot, sprintDir, knownSlugs, today,
-  );
+  const fromRef = ref && refs ? await refSprintCards(refs, ref, sprintDir) : [];
+  return mergeSprints(fromRef, repoRoot, sprintDir, knownSlugs, today);
 }
+
+/**
+ * The active sprints at `ref`, parsed by {@link parseSprintContent}.
+ *
+ * `activeSprintFiles` resolves each `active/` symlink at the ref, so a sprint
+ * indexed by link is read as surely as one written as a regular file. Each
+ * sprint is parsed under the basename of the file that holds its text, the
+ * name {@link workingTreeSprints} parses after `realpathSync`.
+ *
+ * @param refs - the ref reader.
+ * @param ref - the revision to read, such as `origin/main`.
+ * @param sprintDir - the configured sprint directory.
+ * @returns the sprints that parse, in listing order; none where the ref's
+ *   listing or blobs cannot be read.
+ */
+export const refSprintCards = async (refs: Refs, ref: string, sprintDir: string): Promise<SprintCard[]> => {
+  const read = await activeSprintFiles(refs, ref, sprintDir);
+  if (!read.ok) return [];
+  return read.value.flatMap(({ path: file, text }) => {
+    const sprint = parseSprintContent(text, path.basename(file));
+    return sprint === null ? [] : [sprint];
+  });
+};
 
 /**
  * The sprints the ref carries, plus the working-tree sprints it lacks, with
@@ -2071,17 +2090,13 @@ const addSprint = (
 /**
  * The sprint files in `<sprintDir>/active/`, from the working tree alone.
  *
- * SYNCHRONOUS, AND THAT IS THE POINT rather than an omission. A filesystem
- * walk is not a spawn — the defect this file was rewritten for is
- * `SyncProcessRunner::Spawn` under a request handler, and `readdirSync` is not
- * one. Keeping it callable without an await is what lets `fleet.ts`'s
- * `sprintMembership` stay synchronous, and `/api/fleet` with it: that route is
- * a later slice's, and reaching into it here to thread one await would be the
- * slice-2 migration done badly, in the wrong plan.
+ * Synchronous: a `readdirSync` and a `realpathSync` per entry, no spawn.
  *
- * It reads the CHECKOUT, so its answer can be older than the ref's. That is
- * why {@link collectSprints} exists and why the board calls that one: this is
- * the lesser source, offered to the callers that have no ref to read.
+ * It reads the checkout, so its answer can be older than the ref's.
+ * {@link collectSprints} and {@link readOwnEstate} read the ref through
+ * {@link refSprintCards} and take from this walk only a sprint the ref lacks.
+ * `fleet.ts`'s `sprintMembership` and `activeSprints` read the ref the same
+ * way and call this walk only where the ref does not resolve.
  *
  * @param repoRoot - the repository holding the sprints.
  * @param sprintDir - the configured sprint directory.
@@ -2815,11 +2830,7 @@ const readOwnEstate = async (
     ...branchAuthorsUnread,
   ]);
   const ref = `origin/${defaultBranch}`;
-  const sprintFiles = await readPlansFromRef(refs, ref, path.join(sprintDir, 'active'));
-  const refSprints = [...sprintFiles].flatMap(([relPath, content]) => {
-    const sprint = parseSprintContent(content, path.basename(relPath));
-    return sprint === null ? [] : [sprint];
-  });
+  const refSprints = await refSprintCards(refs, ref, sprintDir);
   const storyFiles = await readRefFiles(refs, ref, storyDir);
   return {
     defaultBranch,

@@ -177,7 +177,7 @@ describe('readSprints', () => {
   it('parses the sprint files under active/ and skips one that is not a sprint', async () => {
     const refs = refsOf({
       trees: {
-        'origin/main docs/sprints/active': answered([
+        'origin/main docs/sprints': answered([
           md('docs/sprints/active/2026-W45-s.md', '1'.repeat(40)),
           md('docs/sprints/active/README.md', '2'.repeat(40)),
           md('docs/sprints/active/gone.md', '3'.repeat(40)),
@@ -190,9 +190,9 @@ describe('readSprints', () => {
   });
 
   it('answers none for an empty directory, and fails where the listing or the blobs cannot be read', async () => {
-    expect(await readSprints(refsOf({ trees: { 'origin/main docs/sprints/active': answered([]) } }), 'origin/main', 'docs/sprints')).toEqual(answered([]));
+    expect(await readSprints(refsOf({ trees: { 'origin/main docs/sprints': answered([]) } }), 'origin/main', 'docs/sprints')).toEqual(answered([]));
     expect((await readSprints(refsOf({}), 'origin/main', 'docs/sprints')).ok).toBe(false);
-    const listed = { 'origin/main docs/sprints/active': answered([md('docs/sprints/active/s.md', '1'.repeat(40))]) };
+    const listed = { 'origin/main docs/sprints': answered([md('docs/sprints/active/s.md', '1'.repeat(40))]) };
     expect((await readSprints(refsOf({ trees: listed, blobsFail: true }), 'origin/main', 'docs/sprints')).ok).toBe(false);
   });
 });
@@ -219,5 +219,14 @@ describe('readStories', () => {
 
   it('fails where the listing cannot be read', async () => {
     expect((await readStories(refsOf({}), 'origin/main', 'docs/stories/', 'jira')).ok).toBe(false);
+  });
+
+  it('answers none for an empty directory, skips a story whose blob is absent, and fails where the blobs cannot be read', async () => {
+    const empty = await readStories(refsOf({ trees: { 'origin/main docs/stories/': answered([]) } }), 'origin/main', 'docs/stories/', 'jira');
+    expect(empty.ok && [empty.value.live, empty.value.archived]).toEqual([[], []]);
+    const listed = { 'origin/main docs/stories/': answered([md('docs/stories/s/STORY-s.md', '1'.repeat(40))]) };
+    const absent = await readStories(refsOf({ trees: listed }), 'origin/main', 'docs/stories/', 'jira');
+    expect(absent.ok && absent.value.live).toEqual([]);
+    expect((await readStories(refsOf({ trees: listed, blobsFail: true }), 'origin/main', 'docs/stories/', 'jira')).ok).toBe(false);
   });
 });
