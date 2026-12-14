@@ -239,4 +239,12 @@ describe('declaredBaseOf — the Status section’s Base: line', () => {
     expect(declaredBaseOf(body(['- **Base:** <!-- the integration branch -->']))).toBe('');
     expect(declaredBaseOf(body(['- **Base:** `integration/x`']))).toBe('integration/x');
   });
+
+  it('reads a plan with no Status section as no base', () => {
+    expect(declaredBaseOf('# P\n\n- **Base:** integration/x\n')).toBe('');
+  });
+
+  it('reads a Status section that ends the file without the line as no base', () => {
+    expect(declaredBaseOf(['# P', '', '## Status', '', '- **State:** Approved', ''].join('\n'))).toBe('');
+  });
 });

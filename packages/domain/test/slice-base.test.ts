@@ -224,6 +224,21 @@ describe('readSliceBase', () => {
     }
   });
 
+  it('holds base-unreadable with no declared name where reading the plan file throws', async () => {
+    const refs: Refs = {
+      ...refsFixture({ remoteBranches: ['main', 'integration/x'] }),
+      showFile: async () => {
+        throw new Error('git could not run');
+      },
+    };
+    expect(await readSliceBase(refs, input())).toEqual({
+      kind: 'held',
+      home: '',
+      reason: 'base-unreadable',
+      declared: null,
+    });
+  });
+
   it('answers home and base equal to planBaseOf where the plan declares no Base', async () => {
     const refs = refsFixture({
       remoteBranches: ['main', 'sprint/s'],
