@@ -1286,13 +1286,14 @@ if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
       ;;
   esac
   pid=$(supervisor_pid)
-  echo "supervisor loaded${pid:+ (pid $pid)} — $LABEL"
-  echo "  log: $repo_root/.plot/logs/fleetd.log"
+  printf 'supervisor loaded%s — %s\n  log: %s\n' "${pid:+ (pid $pid)}" "$LABEL" "$repo_root/.plot/logs/fleetd.log"
 
   # EXACTLY WHAT THE LAST "--stop" STOPPED, through the restart controller —
   # never a branch stopped by other means. It runs BEFORE dispatch, so the
-  # live-loop count below includes every agent restarted here.
-  PLOT_REPO_ROOT="$repo_root" node "$script_dir/board/plot-restart-stopped-command.mjs"
+  # live-loop count below includes every agent restarted here. A non-zero exit
+  # is reported and does not stop the start: the supervisor is loaded already.
+  PLOT_REPO_ROOT="$repo_root" node "$script_dir/board/plot-restart-stopped-command.mjs" ||
+    echo "plot-fleetctl: restart of stopped branches exited $? — see above" >&2
 
   # THE AGENTS, because a supervisor with no agents does nothing. The count and
   # its default live in `plot-dispatch.sh --start`, which owns the machine bound

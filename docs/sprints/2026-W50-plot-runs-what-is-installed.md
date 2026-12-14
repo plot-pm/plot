@@ -19,9 +19,12 @@ Release 2.47.0 made the board, the dispatch check and the hook installer read th
 
 ### Should Have
 - [x] [the-board-installs-as-an-app] The board installs as an app <!-- pr: #3939, branch: docs/the-board-skill-names-the-install -->
-- [ ] [plot-runs-as-typescript-on-node-26] Plot runs as TypeScript on Node 26 <!-- pr: #3935, branch: infra/bundles-target-node-22 -->
+- [x] [plot-runs-as-typescript-on-node-26] Plot runs as TypeScript on Node 26 <!-- pr: #3935, branch: infra/bundles-target-node-22 -->
 - [x] [the-helper-tests-start-no-real-process] The helper tests start no real process (#1853) <!-- pr: #4197, branch: bug/the-helper-tests-start-no-real-process -->
 - [x] [a-new-mjs-file-fails-its-own-pr] A new mjs file fails its own PR (#4211) <!-- pr: #4212, branch: bug/a-new-mjs-file-fails-its-own-pr -->
+- [x] [a-gone-desk-does-not-stop-the-restart] A gone desk does not stop the restart (#4227) <!-- pr: #4228, branch: bug/a-gone-desk-does-not-stop-the-restart -->
+- [ ] [sprints-read-the-plan-source] Sprints read the plan source (#4230) <!-- pr: #4232, branch: bug/sprints-read-the-plan-source -->
+- [ ] [a-slice-is-cut-from-its-plans-base] A slice is cut from its plan's base (#4216) <!-- pr: #4229, branch: bug/slice-base-every-cut -->
 
 ### Could Have
 - [x] [the-review-nits-of-october-close-round-two] The review nits of October close, round two (#2862) <!-- pr: #4199, branch: bug/the-review-nits-of-october-close-round-two -->
@@ -40,4 +43,7 @@ Release 2.47.0 made the board, the dispatch check and the hook installer read th
 - 2026-12-12: Added [the-review-nits-of-october-close-round-two] to Could — triaged 2026-12-12; approved by jwloka
 - 2026-12-12: Added [verify-reaches-git-and-node-through-ports] to Could — triaged 2026-12-12; approved by jwloka
 - 2026-12-12: Added [a-new-mjs-file-fails-its-own-pr] to Should — main went red twice on new .mjs tests (#4211); approved by jwloka 2026-12-12
+- 2026-12-14: Added [a-gone-desk-does-not-stop-the-restart] to Should — #4227: restart of stopped desks crashes on a gone desk after the 2.47.0 upgrade; approved by jwloka 2026-12-14
+- 2026-12-14: Added [sprints-read-the-plan-source] to Should — #4230: Delivery misses sprint members that only origin/main holds; approved by jwloka 2026-12-14
+- 2026-12-14: Added [a-slice-is-cut-from-its-plans-base] to Should — #4216: dispatch cut four of seven slices of a sprint-based plan from main; panel round 1 and two reviews amended; approved by jwloka 2026-12-14
 
