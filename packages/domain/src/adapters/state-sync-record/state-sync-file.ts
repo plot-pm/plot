@@ -9,7 +9,7 @@ import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
 /** The environment variable naming the common git directory, for tests. */
 export const STATE_SYNC_HOME_ENV = 'PLOT_STATE_SYNC_HOME';
 
-/** The lock directory `plot-push-lock.mjs` creates under the common git directory. */
+/** The lock directory `plot-push-lock.ts` creates under the common git directory. */
 const LOCK = 'plot-push-main.lock';
 
 /** The refusal's filename, under the common git directory's `.plot/state/`. */

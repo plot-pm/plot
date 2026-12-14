@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { expandAgentFolds } from '../helpers.mjs';
+import { expandAgentFolds } from '../helpers.ts';
 import {
   openCatalogue, scenario, agent, row as buildRow, slice,
   fleet as buildFleet, board as buildBoard, type Catalogue,

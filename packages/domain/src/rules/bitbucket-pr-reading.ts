@@ -103,7 +103,7 @@ export const bitbucketPrState = (
 };
 
 /**
- * The suffix `plot-bitbucket-commit-status.mjs` appends to a status's
+ * The suffix `plot-bitbucket-commit-status.ts` appends to a status's
  * description where it wrote as the operator's credential, not a dedicated
  * review account.
  */
@@ -126,7 +126,7 @@ const REVIEW_STATE: Readonly<Record<string, string>> = {
  * The `pr-review` reading of a Bitbucket pull request.
  *
  * Bitbucket keeps one build status per `key` on a commit, and a later write
- * with the same key replaces it. `plot-bitbucket-commit-status.mjs` writes
+ * with the same key replaces it. `plot-bitbucket-commit-status.ts` writes
  * `plot/review` with the caller's description, so `description` carries the
  * `run <run id>` text a review run wrote, and `time` carries the status's
  * `updated_on` (its `created_on` where `updated_on` is missing).

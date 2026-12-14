@@ -10,7 +10,7 @@ import type { ShapeRoundRecord } from '@plot-pm/domain/entities/shape-round-reco
 import type { TicketRecord } from '@plot-pm/domain/entities/ticket-record';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import type { AdmissionCandidate } from '@plot-pm/domain/rules/admission-candidates';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { admitTimeoutMs, runAutoAdmitPass, type AdmitRun, type AdmitWorld } from '../../src/shared/auto-admit.ts';
 
 const HEAD = 'a'.repeat(40);

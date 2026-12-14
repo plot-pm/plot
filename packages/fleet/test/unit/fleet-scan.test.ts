@@ -26,7 +26,7 @@ import {
 } from '../../src/shared/fleet-scan.ts';
 import { emptyWalk, withWalkRefs } from './walk-fake.ts';
 import { saidListingWorld } from './listing-over-said.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 const READING: FleetReading = {
   main: 'main',

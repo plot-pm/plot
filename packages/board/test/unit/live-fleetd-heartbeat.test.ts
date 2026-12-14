@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { liveFleetdHeartbeat, rmTree } from '../helpers.mjs';
+import { liveFleetdHeartbeat, rmTree } from '../helpers.ts';
 
 // The heartbeat timer outlives the test that started it. A beat after the
 // test removed its repository must write nothing, or owned-run.sh finds a

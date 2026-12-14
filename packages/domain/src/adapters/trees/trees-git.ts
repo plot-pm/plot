@@ -42,7 +42,7 @@ const isDirectory = (path: string): boolean => {
 };
 
 /**
- * The generated bundle paths a desk's own `packages/board/build.mjs` declares,
+ * The generated bundle paths a desk's own `packages/board/build.ts` declares,
  * as `plot-desk-dirt.sh`'s `bundle_paths` reads them.
  *
  * @param desk - the desk's absolute path.
@@ -50,7 +50,7 @@ const isDirectory = (path: string): boolean => {
  */
 const deskBundlePaths = (desk: string): string[] => {
   try {
-    return bundlePathsOf(readFileSync(join(desk, 'packages', 'board', 'build.mjs'), 'utf8'));
+    return bundlePathsOf(readFileSync(join(desk, 'packages', 'board', 'build.ts'), 'utf8'));
   } catch {
     return [];
   }
@@ -158,7 +158,7 @@ const commitsIn = async (git: GitIn, range: readonly string[]): Promise<readonly
 };
 
 /**
- * The generated board bundle paths a worktree's own `packages/board/build.mjs`
+ * The generated board bundle paths a worktree's own `packages/board/build.ts`
  * declares, relative to the repository root.
  *
  * Reads them through {@link bundlePathsOf}, the rule `bundle_paths`
@@ -169,7 +169,7 @@ const commitsIn = async (git: GitIn, range: readonly string[]): Promise<readonly
 const bundlePaths = (worktree: string): readonly string[] => {
   let text: string;
   try {
-    text = readFileSync(join(worktree, 'packages/board/build.mjs'), 'utf8');
+    text = readFileSync(join(worktree, 'packages/board/build.ts'), 'utf8');
   } catch {
     return [];
   }
@@ -384,7 +384,7 @@ export const treesGit = (
         inRepo,
       ),
     // `plot_worker_dirty` in TypeScript: one `git status` and `deskDirtFilter`,
-    // with the bundle paths from the desk's own `packages/board/build.mjs`.
+    // with the bundle paths from the desk's own `packages/board/build.ts`.
     // A path that is not a directory, or a status git cannot read, lists nothing.
     dirtyPaths: async (path) => {
       if (!isDirectory(path)) return answered<readonly string[]>([]);

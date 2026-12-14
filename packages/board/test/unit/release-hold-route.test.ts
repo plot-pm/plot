@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 import { Readable } from 'node:stream';
 import { answered } from '@plot-pm/domain';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';

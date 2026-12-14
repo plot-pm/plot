@@ -44,12 +44,12 @@
 # The population is what git TRACKS (`git ls-files`), as `check-desk-markers.sh`
 # reads it, so an untracked scratch script never fails the gate. Bundles are the
 # exception: a PR carries no built bundle (`check-no-bundle-diff.sh`), so the
-# `board/<name>.mjs` names `packages/board/build.mjs` declares join the tracked
+# `board/<name>.mjs` names `packages/board/build.ts` declares join the tracked
 # ones, counted once. Measured 2026-10-21: #2235 and #2243 each added a bundle
 # with no row, passed here, and failed `validate` on main after the build.
-# `build.mjs` is read by `read_shipped_bundles` in `lib-declared-bundles.sh`:
+# `build.ts` is read by `read_shipped_bundles` in `lib-declared-bundles.sh`:
 # every `shipped*` declaration, including a bundle that `@plot-pm/fleet`
-# compiles and build.mjs only copies, and one that wraps over several lines. Measured 2026-11-14 at
+# compiles and build.ts only copies, and one that wraps over several lines. Measured 2026-11-14 at
 # 20c7e04cc: the esbuild-call parser `check-decision-count.sh` uses read 67 of
 # the 80 bundles the build writes, so a PR adding one of the other 13 kinds
 # passed here and main's build commit added it with no row.
@@ -133,15 +133,15 @@ trap 'rm -f "$rows_tmp" "$files_tmp"' EXIT
 sed -n 's/^|[[:space:]]*`\([^`]*\)`.*/\1/p' "$readme" | sort -u > "$rows_tmp"
 
 # THE SHIPPED POPULATION: top-level `.sh` helpers, the tracked `board/*.mjs`
-# bundles, and the bundles `build.mjs` declares. All are what a skill or a loop
+# bundles, and the bundles `build.ts` declares. All are what a skill or a loop
 # invokes by name. Nothing else in the directory ships — and every tracked
 # `board/*.mjs` bundle is marked `-merge` in `.gitattributes`, so the sets need
-# no by-name exceptions. A tracked bundle `build.mjs` no longer declares still
-# counts. An unreadable `build.mjs` fails: the declarations are the input.
+# no by-name exceptions. A tracked bundle `build.ts` no longer declares still
+# counts. An unreadable `build.ts` fails: the declarations are the input.
 #
 # TWO DIFFERENT TREES, on purpose and not yet closed. `git ls-files` below
 # reads the INDEX — a staged-but-uncommitted new `.sh` or `board/*.mjs` file
-# is counted. `read_shipped_bundles` reads `build.mjs` at HEAD, so a staged
+# is counted. `read_shipped_bundles` reads `build.ts` at HEAD, so a staged
 # edit that adds or removes a declared bundle is not. The asymmetry only
 # matters between staging a change and committing it; by the time a PR is
 # reviewed, index and HEAD agree.

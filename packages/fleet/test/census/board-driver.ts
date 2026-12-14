@@ -71,14 +71,14 @@ const waitQuiet = async (root: number, quietMs: number, timeoutMs: number): Prom
   return false;
 };
 
-const HOST = fileURLToPath(new URL('./board-host.mjs', import.meta.url));
+const HOST = fileURLToPath(new URL('./board-host.ts', import.meta.url));
 
 /** The built board the census runs: the product's shipped `board-server.mjs`. */
 export const boardArtifact = (product: string = productRoot()): string =>
   join(product, 'skills/plot/scripts/board/board-server.mjs');
 
 /**
- * Starts the product's board server in `box` under `board-host.mjs`,
+ * Starts the product's board server in `box` under `board-host.ts`,
  * optionally under `strace -f`, and waits until it listens.
  */
 export const startBoard = async (box: Sandbox, options: { trace: boolean }): Promise<BoardRun> => {

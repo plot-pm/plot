@@ -16,7 +16,7 @@ import path from 'node:path';
  * the escape hatch, and any future script-side writer — and this writes the
  * same file for a Node one. The pair is two spellings of one four-line format,
  * so the format is stated once in each and pinned by
- * `test/reconcile/controller-gate.test.mjs`, which writes with each and reads
+ * `test/reconcile/controller-gate.test.ts`, which writes with each and reads
  * with the gate. A test that wrote the file by hand would
  * pin the gate against a fixture rather than against the writer, which is the
  * drift `plot-pr-merged.sh` was extracted to prevent.
@@ -50,7 +50,7 @@ export type ControllerAction = 'dispatch' | 'approve' | 'deliver' | 'release' | 
  *
  * The filename is the action, and `plot-controller-gate.sh` maps the script it
  * saw back to that word. One string is shared across the two languages and it
- * is this directory, which `test/reconcile/controller-gate.test.mjs` pins.
+ * is this directory, which `test/reconcile/controller-gate.test.ts` pins.
  *
  * @param repoRoot - the repository this board serves.
  * @param action - which of the three is being authorised.

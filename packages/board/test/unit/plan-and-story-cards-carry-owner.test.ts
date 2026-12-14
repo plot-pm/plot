@@ -6,7 +6,7 @@ import { collectStories } from '../../src/server/board.ts';
 import { CardSchema, StoryCardSchema } from '../../src/contract/schema.ts';
 import { controlsFor } from '../fixtures/card-controls.ts';
 import { planFactsOf } from '../../src/server/plan-facts.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 import type { StoryFactsContext } from '../../src/server/story-facts.ts';
 
 const trackedTempPaths: string[] = [];

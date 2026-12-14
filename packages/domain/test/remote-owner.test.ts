@@ -106,7 +106,7 @@ describe('ownerOfRemote', () => {
 
   describe('a shape that names no owner', () => {
     it('answers nothing for an absolute local path', () => {
-      // `fleet.test.mjs:845-900` runs against a bare local origin, and `null`
+      // `fleet.test.ts:845-900` runs against a bare local origin, and `null`
       // keeps that fixture's answer: any owner counts.
       expect(ownerOfRemote('/srv/git/plot.git')).toBeNull();
     });

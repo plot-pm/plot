@@ -55,7 +55,7 @@ writes a status for them and nothing needs to.
    date: a rotated key replaces the file and needs no config change. An
    unreadable key exits 4 and names the path of the step that applied.
 
-   `plot-host.sh commit-status` and `plot-commit-status.mjs` read this key to
+   `plot-host.sh commit-status` and `plot-commit-status.ts` read this key to
    mint a short-lived installation token per write; neither credential reaches
    a child process's argv or a log line.
 
@@ -119,7 +119,7 @@ prints that the section was not evaluated.
 
 Direct pushes to the default branch are not PRs and are not examined.
 
-**The writer is checked.** `pr-review` also returns every `plot/review` status on the head with its `writer`, the login that created it. Merge, release approval, the review run and the PR index treat a `success` as a pass only when the newest status was written by `<slug>[bot]`, the Review app's bot. `plot-review-writer.mjs` resolves the slug through `GET /app` and reads `Review app` from `origin/<default>:CLAUDE.md` (then `AGENTS.md`), never from the working tree, so a PR head cannot choose the login its own status is judged against. A foreign status newer than the trusted one refuses `review-foreign-writer`. A writer that cannot be resolved refuses `review-writer-unread`, and an index row not yet judged holds `review-writer-unchecked`. With no `Review app` key the reading is unchecked and the status state passes through. Bitbucket statuses carry no writer, so the writer there is what the status claims: a description ending in ` (operator account)` was written as the operator and reads `writer: 'operator account'` with the marker stripped, and any other reads `writer: 'review account'` (`bitbucketReview`). With no `Review identity` key, or `Review identity: operator`, `plot-review-writer.mjs bitbucket` answers nothing and Bitbucket stays unchecked, so a status the operator wrote counts. With `Review identity: separate` it answers `review account`, read from `origin/<default>` like `Review app`, and a status that says it was written as the operator refuses `review-foreign-writer`. A status's description can be forged by anyone with write access, so this keeps the operator's statuses apart from the review account's; it does not prove who wrote one.
+**The writer is checked.** `pr-review` also returns every `plot/review` status on the head with its `writer`, the login that created it. Merge, release approval, the review run and the PR index treat a `success` as a pass only when the newest status was written by `<slug>[bot]`, the Review app's bot. `plot-review-writer.ts` resolves the slug through `GET /app` and reads `Review app` from `origin/<default>:CLAUDE.md` (then `AGENTS.md`), never from the working tree, so a PR head cannot choose the login its own status is judged against. A foreign status newer than the trusted one refuses `review-foreign-writer`. A writer that cannot be resolved refuses `review-writer-unread`, and an index row not yet judged holds `review-writer-unchecked`. With no `Review app` key the reading is unchecked and the status state passes through. Bitbucket statuses carry no writer, so the writer there is what the status claims: a description ending in ` (operator account)` was written as the operator and reads `writer: 'operator account'` with the marker stripped, and any other reads `writer: 'review account'` (`bitbucketReview`). With no `Review identity` key, or `Review identity: operator`, `plot-review-writer.ts bitbucket` answers nothing and Bitbucket stays unchecked, so a status the operator wrote counts. With `Review identity: separate` it answers `review account`, read from `origin/<default>` like `Review app`, and a status that says it was written as the operator refuses `review-foreign-writer`. A status's description can be forged by anyone with write access, so this keeps the operator's statuses apart from the review account's; it does not prove who wrote one.
 `pr-review` reads the `plot/review` commit status on both hosts. On Bitbucket the status words SUCCESSFUL, FAILED, INPROGRESS and STOPPED map to `success`, `failure`, `pending` and `error`.
 
 ## For this repository
@@ -136,7 +136,7 @@ Two more GitHub Apps close #1730 — a PR merged four seconds after it opened
 with no `validate` run and no `plot/review` status, because the merge ran as
 the maintainer's account, which holds `bypass_mode: always` on the ruleset. A
 pinned merge by a bypass-capable identity still bypasses every required
-check; only changing WHO merges closes it. `skills/plot/scripts/plot-github-app.mjs`
+check; only changing WHO merges closes it. `skills/plot/scripts/plot-github-app.ts`
 holds the JWT-to-installation-token exchange both Apps share with the
 `Review app` above — three identities, one exchange, extracted once.
 
@@ -146,7 +146,7 @@ holds the JWT-to-installation-token exchange both Apps share with the
 |---|---|---|---|
 | Key absent | Plain `git push origin <branch>:<default>` as the ambient git identity, plus one stderr line: `plot-push-main: Writer app not configured — pushing as the ambient git identity` | Plain `gh pr merge … --match-head-commit <sha>` as the signed-in `gh` identity, plus one stderr line: `plot-host: pr-merge — Merger app not configured — merging as the signed-in gh identity` | Holds every row: `merger-app-missing`, recorded once per (PR, head) as a `merge-hold` line |
 | Key declared and readable | Push as the Writer App installation | Merge as the Merger App installation | Attempts the merge, recorded as a `merge` line with outcome `merged as app` |
-| Key malformed or key file unreadable | Refused by name with exit 4 from `plot-push-writer-app.mjs`, no push attempted | Refused by name with exit 4, no merge attempted | Holds every row: `merger-app-invalid`, recorded once per (PR, head) as a `merge-hold` line |
+| Key malformed or key file unreadable | Refused by name with exit 4 from `plot-push-writer-app.ts`, no push attempted | Refused by name with exit 4, no merge attempted | Holds every row: `merger-app-invalid`, recorded once per (PR, head) as a `merge-hold` line |
 | `Writer app` and `Merger app` name the same App id | — | Refused by name with exit 4, no merge attempted | Holds every row: `merger-app-invalid`, recorded once per (PR, head) as a `merge-hold` line |
 
 Without the keys, the ruleset does not apply to an identity that holds `bypass_mode: always` — the #1730 behaviour. Declare `Merger app` to close it. A repository that is not on GitHub never reads either key.
@@ -203,7 +203,7 @@ point.
 
    The key is found as for the Review App (`PLOT_MERGER_APP_KEY`, an optional path on the line, then `plot-merger.<app id>.private-key.pem` in the config folder).
 
-   `plot-merger-token.mjs` refuses with exit 4, naming both keys, if `Merger
+   `plot-merger-token.ts` refuses with exit 4, naming both keys, if `Merger
    app` and `Writer app` ever name the same App id: one credential holding
    both jobs would carry the writer's bypass-list membership into a merge.
 
@@ -283,4 +283,4 @@ Delete `plot/main` from the required status checks of ruleset `main`. The status
 
 ### Bitbucket
 
-The same pass writes on Bitbucket: `plot-host.sh commit-status` sends a non-GitHub write to `plot-bitbucket-commit-status.mjs`, which writes a build status keyed `plot/main` as the account that `BITBUCKET_REVIEW_USER` and `BITBUCKET_REVIEW_APP_PASSWORD` name, not as the `Review app`. Where neither is set and the Plot Config does not declare `Review identity: separate`, it writes as the operator, with the credential Plot's Bitbucket host calls use (`BB_ACCESS_TOKEN`, else `BB_EMAIL` and `BB_TOKEN`), names that on stderr and ends the description with ` (operator account)`. To hold merges there, a Bitbucket merge check such as "minimum successful builds" would need to require that build status; this setting is untested, and nobody has proved it on a Bitbucket repository.
+The same pass writes on Bitbucket: `plot-host.sh commit-status` sends a non-GitHub write to `plot-bitbucket-commit-status.ts`, which writes a build status keyed `plot/main` as the account that `BITBUCKET_REVIEW_USER` and `BITBUCKET_REVIEW_APP_PASSWORD` name, not as the `Review app`. Where neither is set and the Plot Config does not declare `Review identity: separate`, it writes as the operator, with the credential Plot's Bitbucket host calls use (`BB_ACCESS_TOKEN`, else `BB_EMAIL` and `BB_TOKEN`), names that on stderr and ends the description with ` (operator account)`. To hold merges there, a Bitbucket merge check such as "minimum successful builds" would need to require that build status; this setting is untested, and nobody has proved it on a Bitbucket repository.

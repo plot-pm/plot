@@ -70,12 +70,12 @@ const isGitFetch = (e: ExecRecord): boolean => basename(e.path) === 'git' && e.a
 const isBackendAsk = (e: ExecRecord): boolean =>
   basename(e.path) === 'bash' && e.argv.some((a) => a.endsWith('/plot-host.sh')) && e.argv.includes('backend');
 
-/** A beat reader P9 counts: `plot-host.sh spend-rate`, `plot-state-sync.mjs` or `plot-merger-token.mjs`. */
+/** A beat reader P9 counts: `plot-host.sh spend-rate`, `plot-state-sync.mjs` or `plot-merger-token.ts`. */
 const isBeatReader = (e: ExecRecord): boolean => {
   const words = [e.path, ...e.argv];
   return (
     (words.some((a) => a.endsWith('/plot-host.sh')) && e.argv.includes('spend-rate')) ||
-    words.some((a) => a.endsWith('/plot-state-sync.mjs') || a.endsWith('/plot-merger-token.mjs'))
+    words.some((a) => a.endsWith('/plot-state-sync.mjs') || a.endsWith('/plot-merger-token.ts'))
   );
 };
 

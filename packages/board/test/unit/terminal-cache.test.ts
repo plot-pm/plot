@@ -14,7 +14,7 @@ import { runStreaming } from '../../src/server/fleet.ts';
 // which is what a teardown racing a still-running child throws.
 //
 // Never a glob and never a prefix sweep over the shared temp directory.
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 const trackTemp = <T extends string>(dir: T): T => {
   trackedTempPaths.push(dir);
   return dir;
@@ -42,7 +42,7 @@ afterAll(() => {
 // crosses the process boundary intact, that stderr notes never reach the stdout
 // parser, and that nothing is written to disk. Whether an entry is still VALID
 // is the scan's question, because git is where the answer is; those assertions
-// live in `test/reconcile/fleet.test.mjs`.
+// live in `test/reconcile/fleet.test.ts`.
 
 /**
  * A fake scan that echoes the cache it was handed and emits the notes it is

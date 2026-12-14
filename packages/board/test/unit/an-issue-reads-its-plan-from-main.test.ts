@@ -11,7 +11,7 @@ import type { TreeBlob } from '@plot-pm/domain/ports/refs';
 
 import type { BuildBoardOptions } from '../../src/server/board.ts';
 import { planMetasAtDefault } from '../../src/server/fleet.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 /**
  * `planMetasAtDefault` READS EVERY PLAN FROM `origin/<default>`, NOT THE

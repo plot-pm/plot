@@ -10,12 +10,12 @@ import type { FleetReading } from '@plot-pm/domain';
 import { run } from '../../src/server/entry/restart-stopped-command.ts';
 import type { RestartBranchInput } from '../../src/shared/restart-command.ts';
 import type { DeskContinuation } from '../../src/shared/continuation.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 // `plot-fleetctl.sh --stop` records the branches it stopped, with `--record`;
 // `--start` restarts exactly that list through the same restart controller
 // wave 1 shipped, then clears the record. These tests exercise `run()`
-// directly — the shell wiring is covered by `test/reconcile/fleetctl.test.mjs`.
+// directly — the shell wiring is covered by `test/reconcile/fleetctl.test.ts`.
 
 const pulseOf = (branch: string, worktree: string): FleetReading =>
   FleetReadingSchema.parse({

@@ -29,6 +29,6 @@ Reusable / Publishable — project-agnostic. CC0, like the rest of Plot.
 
 ## Testing
 
-Contract test: `node --test test/reconcile/feature-shapes-skill.test.mjs`. It asserts the frontmatter, the Model Guidance table, one heading per anti-pattern, both halves of the worked example, the rows in the root `README.md` and the `CLAUDE.md` Architecture table, the `skills add . --list` listing, and `scripts/check-prose-says-slice.sh`.
+Contract test: `node --test test/reconcile/feature-shapes-skill.test.ts`. It asserts the frontmatter, the Model Guidance table, one heading per anti-pattern, both halves of the worked example, the rows in the root `README.md` and the `CLAUDE.md` Architecture table, the `skills add . --list` listing, and `scripts/check-prose-says-slice.sh`.
 
 Behavioural check, manual: give an agent the skill and the five proposed slices of `registration-example.md` without its answer sections, and confirm that it finds the Overlap, the uncovered cancel scenario, the Incomplete Slice and the missing failure scenarios.

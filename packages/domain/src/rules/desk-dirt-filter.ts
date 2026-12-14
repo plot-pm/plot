@@ -13,7 +13,7 @@ export const TOOL_SCRATCH = /(^|\/)\.(playwright-mcp|plot\/agents|plot\/state|om
 /** The one whole porcelain line the filter drops: the loop's untracked correction file at the desk root. */
 const CORRECTION_LINE = '?? PLOT-CORRECTION.md';
 
-/** One `shipped… = path.join(…)` declaration in `packages/board/build.mjs`, read with its newlines as spaces. */
+/** One `shipped… = path.join(…)` declaration in `packages/board/build.ts`, read with its newlines as spaces. */
 const SHIPPED_DECLARATION = /shipped[A-Za-z]* = path\.join\([^)]*'[^']*'[\s,]*\)/g;
 
 /** The repository-relative path inside a declaration; the last `'../../…'` argument wins. */
@@ -29,7 +29,7 @@ const SHIPPED_PATH = /^.*'\.\.\/\.\.\/([^']*)'.*$/;
  * declaration that names no `'../../'` argument yields its whole text, which
  * matches no porcelain path.
  *
- * @param buildText - the text of a desk's own `packages/board/build.mjs`.
+ * @param buildText - the text of a desk's own `packages/board/build.ts`.
  * @returns the declared paths, each once, in declaration order.
  */
 export const bundlePathsOf = (buildText: string): string[] => {

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { expandAgentFolds } from '../helpers.mjs';
+import { expandAgentFolds } from '../helpers.ts';
 import { openCatalogue, scenario, fleet, row, type Catalogue } from '../catalogue/index.ts';
 
 /**

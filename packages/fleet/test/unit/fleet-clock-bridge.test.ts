@@ -14,7 +14,7 @@ import { fleetScan } from '../../src/shared/fleet-clock.ts';
 import { freshScanState, type ScanWorld } from '../../src/shared/fleet-scan.ts';
 import { emptyWalk, withWalkRefs } from './walk-fake.ts';
 import { saidListingWorld } from './listing-over-said.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 // A characterisation of the bridge: fleetd writes `last-pulse.json` whole only
 // through `writeScan`, after `scanOnce` returns, and `recordAttempt` rewrites

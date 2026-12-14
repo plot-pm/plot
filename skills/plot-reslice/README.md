@@ -58,7 +58,7 @@ touches neither the parser nor the board contract.
 ## Testing
 
 Validated as part of the Plot end-to-end lifecycle tests, and by the
-all-skills contract sweep (`test/reconcile/unattended.test.mjs`), which
+all-skills contract sweep (`test/reconcile/unattended.test.ts`), which
 verifies that the interaction line points at the shared unattended reference
 and that every declared unattended shape carries a machine-readable
 `PLOT-UNASKED:` line.

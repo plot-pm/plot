@@ -17,7 +17,7 @@ import { measureMachine, ceilingFor, HEADROOM_THRESHOLDS, type Machine as Machin
 import { FleetReadingSchema, type FleetReading } from '@plot-pm/domain/entities/fleet';
 import type { AgentEntry } from '../../src/shared/registry.ts';
 import type { FleetSettings } from '../../src/shared/fleet-settings-store.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 // Wave 3 of approval-hands-the-work-to-agents. The planner is the DECISION half
 // of auto-dispatch: given the controls, the pulse, and how many workers are

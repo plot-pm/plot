@@ -31,7 +31,7 @@
 # Why the rule lives there: `scripts/` has no tests, `packages/domain/` runs
 # under a 100% coverage gate, so the cases a real repository will not produce on
 # demand are reachable from a plain function call. Reaching it through `node` is
-# settled precedent — seven scripts already do, and Node 24 runs the package's
+# settled precedent — seven scripts already do, and Node 26 runs the package's
 # TypeScript directly, so this needs no build step.
 #
 # THE VALID NAMES ARE DERIVED, never hardcoded. They come from the workspace's

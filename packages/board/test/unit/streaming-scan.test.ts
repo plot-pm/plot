@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { liveFleetdHeartbeat, rmTree } from '../helpers.mjs';
+import { liveFleetdHeartbeat, rmTree } from '../helpers.ts';
 import {
   buildFleet, mergePlan, partialSummary, pulseShrink, runStreaming, stopFleetRefresh,
 } from '../../src/server/fleet.ts';

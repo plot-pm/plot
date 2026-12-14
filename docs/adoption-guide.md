@@ -14,7 +14,7 @@ This tier is [Plot without a fleet](automation-spectrum.md#plot-without-a-fleet)
 
 1. **Check the machine.**
 
-   Do: confirm that `git --version` reports git 2.42 or later, that `command -v claude` answers, and that `gh auth status` answers for the repository's host. The board needs Node from step 5 on: use Node 26, the major in Plot's `.nvmrc`, because `/plot-fleet --start` in step 7 refuses any other major. From step 7 on, the machine must run launchd (macOS) or systemd (Linux). `python3` is optional.
+   Do: confirm that `git --version` reports git 2.42 or later, that `command -v claude` answers, and that `gh auth status` answers for the repository's host. Plot's shipped scripts and bundles run on Node 22.18 or newer. The board needs Node from step 5 on: use Node 26, the major in Plot's `.nvmrc`, because dispatch and `/plot-fleet --start` in step 7 refuse any other major. From step 7 on, the machine must run launchd (macOS) or systemd (Linux). `python3` is optional.
 
    ```
    nvm install 26 && nvm use 26
@@ -252,7 +252,7 @@ One person ran this section on Bitbucket on 2026-12-03, from install to one merg
 Do: set two credentials, in the environment fleetd starts with or in the main checkout's `.env`.
 
 - **The read credential.** fleetd's Bitbucket client (`packages/domain/src/adapters/host/bitbucket-api.ts`) reads `BB_EMAIL` and `BB_TOKEN`, an Atlassian account's email and its API token. With neither set, fleetd reads through the shell and its log says so: `host reads: shell (no credentials: …)`. A user's API token allows 800 requests an hour, and `bb` refuses a request above that ceiling until the hour turns. Plan `the-bitbucket-client-sends-an-access-token` is not delivered, so an access token is not a credential this client sends.
-- **The status credential.** `skills/plot/scripts/plot-bitbucket-commit-status.mjs` reads `BITBUCKET_REVIEW_USER` and `BITBUCKET_REVIEW_APP_PASSWORD`, a dedicated account's name and its App password, or its email and an Atlassian API token. Where neither is set, it writes the status as the operator with the read credential above, says so on stderr and ends the status's description with `(operator account)`, so a team with no second account still gets fleet review. `Review identity: separate` in the Plot Config turns that off: the script then exits 4 and names both variables where one of them is missing, and the writer check refuses a status written as the operator.
+- **The status credential.** `skills/plot/scripts/plot-bitbucket-commit-status.ts` reads `BITBUCKET_REVIEW_USER` and `BITBUCKET_REVIEW_APP_PASSWORD`, a dedicated account's name and its App password, or its email and an Atlassian API token. Where neither is set, it writes the status as the operator with the read credential above, says so on stderr and ends the status's description with `(operator account)`, so a team with no second account still gets fleet review. `Review identity: separate` in the Plot Config turns that off: the script then exits 4 and names both variables where one of them is missing, and the writer check refuses a status written as the operator.
 
 Check: the fleetd log's `host reads:` line names no missing credential. The run records which credential it used and the spend per hour.
 

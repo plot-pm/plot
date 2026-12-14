@@ -111,11 +111,11 @@ Steps 1 to 3 change no behaviour. Step 4 is the first feature built under them.
 
 ## Testing
 
-Every gate has a contract test in `test/reconcile/`, after `script-name-gate.test.mjs`: the repository's tree passes; a fixture tree carrying the violation fails and the output names it; a ratchet allowance above the measured count fails.
+Every gate has a contract test in `test/reconcile/`, after `script-name-gate.test.ts`: the repository's tree passes; a fixture tree carrying the violation fails and the output names it; a ratchet allowance above the measured count fails.
 
 ## Work in flight
 
-- #1125 adds `scripts/check-state-inventory.mjs`. It is repository tooling under `scripts/`, which gate A does not count.
+- #1125 adds `scripts/check-state-inventory.ts`. It is repository tooling under `scripts/`, which gate A does not count.
 - The release-scope rule in `plot-fleet-scan.sh` (#1117, #1120) moves into `rules/` as gate A's first offset. The scan runs once per pass, so it keeps a duplicate held to the rule by a corpus test, per `docs/shell-and-domain.md`.
 
 ## Out of scope

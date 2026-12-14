@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Browser, type Page } from 'playwright';
-import { startServer } from '../helpers.mjs';
+import { startServer } from '../helpers.ts';
 import { launchBrowser, startMockBoard, type MockBoard } from '../catalogue/index.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));

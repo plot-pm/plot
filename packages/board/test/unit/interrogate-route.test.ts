@@ -29,10 +29,10 @@ import {
 import { agentLogPath } from '../../src/server/agent-log.ts';
 import { boardRunsSettled, endHeldRuns } from '../../src/server/board-run.ts';
 import { lastModel, settled, useFakeClaude } from './fake-claude.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 import { hostFixture } from '@plot-pm/domain/adapters';
 import type { Pr } from '@plot-pm/domain';
-import { signalRecorded } from '../../../../test/reconcile/own-process.mjs';
+import { signalRecorded } from '../../../../test/reconcile/own-process.ts';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
 const SLUG = 'the-card-asks-the-jury';

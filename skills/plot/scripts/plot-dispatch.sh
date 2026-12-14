@@ -1969,7 +1969,7 @@ if [ "$mode" = "start" ]; then
   #
   # A SOURCE IMPORT CANNOT REACH A PLUGIN INSTALL, and this block used to be
   # one. It imported `rules/fleet-size.ts` and `entities/machine.ts` as `file://`
-  # sources. Node 24 strips types, so the TypeScript was never the obstacle — the
+  # sources. Node 22.18 and newer strip types, so the TypeScript was never the obstacle — the
   # SECOND import is: `machine.ts` opens with `import { z } from 'zod'`, and an
   # install carrying no `node_modules` cannot resolve it. Measured 2026-09-17
   # against a copy with no `node_modules` on the path:
@@ -2016,14 +2016,10 @@ if [ "$mode" = "start" ]; then
       echo "  Every bundle is tracked in git, so this is a broken or partial installation." >&2
       echo "  In a development checkout, run 'pnpm build:board'." >&2
     else
-      start_node_v="$(node --version 2>/dev/null)" || start_node_v=""
       echo "  The rule's bundle is $start_bundle" >&2
-      if [ -z "$start_node_v" ]; then
-        echo "  No usable 'node' was found on PATH. The bundle needs node 20 or newer." >&2
-      else
-        echo "  The bundle is present but answered nothing under node $start_node_v." >&2
-        echo "  Run it directly to see why: printf '%s\\t%s\\t%s' '$start_count' '$start_running' '$start_cost' | node '$start_bundle'" >&2
-      fi
+      plot_node_floor "  plot-dispatch" || exit 1
+      echo "  The bundle is present but answered nothing under node $plot_node_ver." >&2
+      echo "  Run it directly to see why: printf '%s\\t%s\\t%s' '$start_count' '$start_running' '$start_cost' | node '$start_bundle'" >&2
     fi
     exit 1
   fi
@@ -3544,7 +3540,7 @@ fi
 #
 # A `while read` LOOP, BECAUSE macOS SHIPS BASH 3.2. The bash 4 builtin that
 # reads a stream into an array does not exist there, and
-# `test/reconcile/mergequeue.test.mjs` gates on it — by grepping these scripts,
+# `test/reconcile/mergequeue.test.ts` gates on it — by grepping these scripts,
 # so naming the builtin in a comment fails the gate too.
 #
 # The single scan this block exists for is unaffected: the subshell still runs

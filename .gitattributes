@@ -41,13 +41,13 @@
 # the diff, from either side, fails the PR rather than only a stale one.
 #
 # THE LIST IS THE BUILD'S OUTPUT, not one file. It named `board-server.mjs`
-# alone until 2026-09-06, while `build.mjs` grew to 36 outputs and not one of
+# alone until 2026-09-06, while `build.ts` grew to 36 outputs and not one of
 # the others arrived here on its own. Measured on one rebase, 2026-09-05:
 # the marked file took zero conflict markers, `plot-ask.mjs` took five and
 # `plot-fleetd.mjs` took three — spliced into generated output that is
 # committable, pushable, and not JavaScript.
 # `scripts/check-bundle-attributes.sh` now derives this set from
-# `build.mjs` and fails when one is missing, because a list nothing checks is a
+# `build.ts` and fails when one is missing, because a list nothing checks is a
 # list the next author does not know exists.
 #
 skills/plot/scripts/board/board-server.mjs -merge

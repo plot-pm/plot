@@ -8,7 +8,7 @@ import { scriptsShell } from '@plot-pm/domain/adapters';
 import type { Scripts } from '@plot-pm/domain';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 /** Counts the `ticketLaneData` calls a request makes, and otherwise runs the real one. */
 const lanes = vi.hoisted(() => ({ calls: 0 }));

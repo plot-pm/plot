@@ -43,7 +43,7 @@ import { compareField, describingAs, type Disagreement } from './compare.ts';
  *
  * - `pr_open` has no TypeScript counterpart. `plot-pr-merged.sh` states that no
  *   `plot-host.sh` op answers *any open PR* with three values, so there is
- *   nothing to compare it against; `test/reconcile/host.test.mjs` holds
+ *   nothing to compare it against; `test/reconcile/host.test.ts` holds
  *   `pr_open ""`.
  * - `github` ONLY. `_plot_merged_lookup` asks `gh` on every backend while
  *   `plot-host.sh pr-merged` also serves Bitbucket. A Bitbucket divergence is a
@@ -200,7 +200,7 @@ interface Reading {
  * Whether `pr_merged` permits treating this branch as merged.
  *
  * SOURCED, NOT RUN, as `plot-pr-merged.sh`'s header requires, and as
- * `test/reconcile/host.test.mjs` sources it. THE EXIT CODE IS THE VERDICT —
+ * `test/reconcile/host.test.ts` sources it. THE EXIT CODE IS THE VERDICT —
  * never stdout's emptiness, which `pr_merged` does not write at all.
  */
 const shellVerdict = (dir: string, one: Case): boolean => {

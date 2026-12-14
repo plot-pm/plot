@@ -42,7 +42,7 @@ export type StatusRowFields = StatusChecks & ReviewFields & {
   ciChecks: StatusChecks['checks'];
 };
 
-/** The context `plot-bitbucket-commit-status.mjs` writes the review to; it is not a build. */
+/** The context `plot-bitbucket-commit-status.ts` writes the review to; it is not a build. */
 export const REVIEW_KEY = 'plot/review';
 
 const stamp = (s: BuildStatus): string => s.updated_on ?? s.created_on ?? '';

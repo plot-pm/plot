@@ -8,7 +8,7 @@ import {
   dispatchLogPath,
   type DispatchLog,
 } from '../../src/server/dispatch.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 /**
  * THE DISPATCHER LOG, keyed by SLUG and read by a knowable path.

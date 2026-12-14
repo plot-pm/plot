@@ -14,7 +14,7 @@ import {
   type IssueWorld,
 } from '../../src/shared/issue-refresh.ts';
 import { fleetDivisors } from '../../src/shared/fleet-clock.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 const dirs: string[] = [];
 afterEach(() => {

@@ -23,7 +23,7 @@ import { afterEach, describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 import { deliveryReadings, planSlug, planAutoDeliver, pruneDelivering } from '@plot-pm/domain';
 import { maybeAutoDeliver, runAutoDeliverPass, DELIVER_COMMAND_KEY, RESTRICTION_MEMO_MS, type RestrictionMemo } from '../../src/shared/auto-deliver.ts';
 import { FleetReadingSchema, type FleetReading } from '@plot-pm/domain/entities/fleet';

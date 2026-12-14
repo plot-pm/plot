@@ -160,8 +160,8 @@ export const scriptsShell = (context: ShellContext, answers: FixedAnswers = proc
       // branches it claimed; `plot-approve.sh` explains its refusal across
       // several stderr lines. Folding either into a `PortResult` would discard
       // the claim or the reason, so both streams travel with the code.
-      // A `.mjs` helper runs under this process's own Node; `bash` cannot run it.
-      const interpreter = script.endsWith('.mjs') ? process.execPath : 'bash';
+      // A `.mjs` bundle or `.ts` helper runs under this process's own Node; `bash` cannot run it.
+      const interpreter = /\.(?:mjs|ts)$/.test(script) ? process.execPath : 'bash';
       const run = await runProcess(
         interpreter,
         [scriptPath(context, script), ...args],
@@ -179,7 +179,7 @@ export const scriptsShell = (context: ShellContext, answers: FixedAnswers = proc
       const env = elsewhere
         ? { ...withoutFixedEnv(process.env), ...options.env, PLOT_REPO_ROOT: options.cwd as string }
         : startEnv(script, options.env, answers.heldScriptEnv(context.repoRoot));
-      const child = spawn(script.endsWith('.mjs') ? process.execPath : 'bash', [scriptPath(context, script), ...args], {
+      const child = spawn(/\.(?:mjs|ts)$/.test(script) ? process.execPath : 'bash', [scriptPath(context, script), ...args], {
         cwd: elsewhere ? options.cwd : context.repoRoot,
         detached: true,
         stdio,
@@ -202,7 +202,7 @@ export const scriptsShell = (context: ShellContext, answers: FixedAnswers = proc
       return new Promise<void>((resolve, reject) => {
         // DETACHED, so the script leads its own process group and a timeout
         // can end the subshells and children it started, not only `bash`.
-        const child = spawn(script.endsWith('.mjs') ? process.execPath : 'bash', [scriptPath(context, script), ...args], {
+        const child = spawn(/\.(?:mjs|ts)$/.test(script) ? process.execPath : 'bash', [scriptPath(context, script), ...args], {
           cwd: context.repoRoot,
           detached: true,
           ...(env ? { env: { ...process.env, ...env } } : {}),

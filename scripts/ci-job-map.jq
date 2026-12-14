@@ -23,7 +23,7 @@ if .planOnly == true then
     contracts: ($readers | length > 0),
     contracts_tests: ($readers | join(" ")),
     board: false, delivery: false, domain: false, fleet: false, e2e: false,
-    macos: false, census: false, checks: false, widened_by: ""
+    macos: false, census: false, node22: false, checks: false, widened_by: ""
   }
 else
 ($changed | split("\n") | map(select(. != ""))) as $paths
@@ -48,6 +48,7 @@ else
     e2e: ($all or $contract or $board or $domain or $fleet),
     macos: ($all or any($paths[]; endswith(".sh")) or any($contracts[]; test("^test/reconcile/[^/]*gate[^/]*[.]test[.](mjs|ts)$"))),
     census: ($all or $board or $fleet or any($paths[]; under("skills/plot/scripts"))),
+    node22: ($all or any($paths[]; under("skills/plot/scripts") or . == "packages/board/build.ts" or . == "packages/fleet/build.ts" or . == ".github/workflows/ci.yml" or . == "test/reconcile/node-floor.test.ts" or . == "test/reconcile/node-floor-smoke.ts")),
     checks: true,
     widened_by: ($wide | join(" "))
   }

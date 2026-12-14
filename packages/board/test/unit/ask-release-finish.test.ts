@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { releaseFinishRecordFile } from '@plot-pm/domain/adapters';
 
 import type { FinishContext, FinishOutcome } from '../../src/server/entry/release-finish.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 /**
  * `plot-ask.mjs release-finish <version>`. The version entry is replaced, so

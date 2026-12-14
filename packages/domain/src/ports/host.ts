@@ -512,7 +512,7 @@ export interface Host {
 
   /**
    * Records one commit status, through the ONE writer that mints this host's
-   * App credentials — see `plot-commit-status.mjs`.
+   * App credentials — see `plot-commit-status.ts`.
    *
    * GITHUB-ONLY TODAY. A host that cannot drive this write answers
    * `unaskable`, the same word a structurally absent capability always

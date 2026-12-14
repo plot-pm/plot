@@ -226,7 +226,7 @@ the detection of this one is specific, and its absence degrades to
 ## Testing
 
 Starting the board is tested with `/plot-board` now — see
-`test/reconcile/boardctl.test.mjs` and that skill's README.
+`test/reconcile/boardctl.test.ts` and that skill's README.
 
 The refusal path (`artifact_source: none`) still cannot be exercised from this
 checkout, because the checkout itself holds an artifact at

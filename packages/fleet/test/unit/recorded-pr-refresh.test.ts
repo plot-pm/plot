@@ -21,7 +21,7 @@ import {
   refreshRecordedPrs,
   type RecordedPrPass,
 } from '../../src/shared/recorded-pr-refresh.ts';
-import { removeTree as rmTree } from '../rm-tree.mjs';
+import { removeTree as rmTree } from '../rm-tree.ts';
 
 const HELD: PrIndexRow = {
   number: 7, head: 'feature/held', state: 'OPEN', draft: false, checks: 'green', review: '',

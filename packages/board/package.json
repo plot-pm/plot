@@ -43,11 +43,11 @@
   "scripts": {
     "dev": "vite",
     "build:client": "vite build",
-    "build:server": "node build.mjs",
+    "build:server": "node build.ts",
     "build": "pnpm run build:client && pnpm run build:server",
     "prepack": "pnpm run build",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --test-concurrency=4 test/*.test.mjs 'test/*.test.ts'",
+    "test": "node --test --test-concurrency=4 'test/*.test.ts'",
     "test:integration": "pnpm build && vitest run"
   },
   "devDependencies": {

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 import { EXIT, NAME_ONLY_GATES, roleDenyGateOf, runGates } from '../../src/server/entry/gate.ts';
-import { removeTree } from '../rm-tree.mjs';
+import { removeTree } from '../rm-tree.ts';
 
 /**
  * The `role-deny` gate a non-reviewer role's settings file wires: refuses the

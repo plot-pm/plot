@@ -61,7 +61,7 @@ A wave is a `### ` subheading under `## Slices`. Ordering is document order.
 
 A plan with **no** subheadings is one unnamed wave, so every pre-wave plan
 behaves exactly as before. This is the backwards-compatibility guarantee, and
-`test/reconcile/fleet.test.mjs` holds it.
+`test/reconcile/fleet.test.ts` holds it.
 
 `strict` (prior wave *merged*) is the default. The plan documents a `loose`
 override (prior wave *green and ready*) that trades rebase risk for throughput
@@ -137,7 +137,7 @@ interrogation.
 
 ## Tests
 
-- `test/reconcile/fleet.test.mjs` — builds a throwaway repo with a local bare
+- `test/reconcile/fleet.test.ts` — builds a throwaway repo with a local bare
   origin, plants a merged branch, an empty claimed branch, a deferred branch,
   and a pre-wave plan, then asserts each verdict plus the footer counts.
 - `packages/board/test/unit/schema.test.ts` — the `waves` contract at the

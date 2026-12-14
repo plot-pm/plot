@@ -18,7 +18,7 @@ import {
   storyPlanStatus,
   type StoryPlanDeps,
 } from '../../src/server/story-plan.ts';
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
 

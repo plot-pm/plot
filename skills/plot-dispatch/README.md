@@ -35,7 +35,7 @@ which is the safe half-state.
 `clear_manifest_branch` lives in `plot/scripts/plot-agent-manifest.sh`, sourced
 by both `plot-worker-loop.sh` and this script. One writer of the field, not
 two. The refusals mirror `--restart`'s order: the PR is asked first.
-`test/reconcile/release.test.mjs` reproduces the sequence (assign, kill,
+`test/reconcile/release.test.ts` reproduces the sequence (assign, kill,
 release, re-assign) and carries a negative control that deletes only the ref.
 
 ## The brief is written by the SKILL, never by the script
@@ -63,7 +63,7 @@ string in the dispatcher would be a second one, drifting from the first the way
 every duplicated rule here has — the eligible-note string became a shared
 constant for exactly this reason.
 
-`test/reconcile/dispatch.test.mjs` pins it: the script must contain no skill
+`test/reconcile/dispatch.test.ts` pins it: the script must contain no skill
 invocation. The assertion looks for a skill name in **command position** rather
 than anywhere in the file, because the script legitimately *tells a human* to
 run one (`"Review it, then: /plot-approve <slug>"`) — a mention is not a call,
@@ -148,7 +148,7 @@ a version and an absolute path a machine.
 
 - **Not in `plot-dispatch.sh`.** A bash script cannot put a question to a human
   inside an agent session, and this repo's direction is that scripts collect and
-  report while skills interpret. `test/reconcile/dispatch.test.mjs` pins that the
+  report while skills interpret. `test/reconcile/dispatch.test.ts` pins that the
   script neither invokes a skill nor prompts.
 - **At the first dispatch, for a repository adopted before the key was written.**
   A yes writes the loop; a no writes `none`, which means asked-and-declined.
@@ -454,7 +454,7 @@ conflict-checked merge queue.
 
 ## Tests
 
-`test/reconcile/dispatch.test.mjs` — a throwaway repo with a local bare origin
+`test/reconcile/dispatch.test.ts` — a throwaway repo with a local bare origin
 and a three-branch plan (one deferred). Asserts: dry-run creates nothing,
 fan-out produces one worktree per eligible branch with each ref pushed,
 re-running does not duplicate, and running outside a repo is refused.
