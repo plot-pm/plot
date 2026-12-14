@@ -1,25 +1,33 @@
 // Which plan names a branch, and under which slice heading — for
 // `plot-open-pr.sh`. `record-pr.ts` runs the same `findPlanForBranch`.
 //
-//   node plot-plan-for-branch.mjs <branch>
+//   node plot-plan-for-branch.mjs <branch> [--base <branch>]
 //
 // Exit codes:
 //   0  prints `<absolute plan file>\t<slice name>\t<base>\t<plan title>`.
 //   1  no plan in `Plan directory` names the branch; prints nothing, on stdout
 //      or stderr.
-//   2  the lookup did not read: no git repository, an unreadable planning
-//      clone, a plan directory that does not list, or a plan parse that
-//      fails. Prints one line on stderr naming what did not read. A missing
-//      branch argument also exits 2, with the usage line.
+//   2  the lookup did not read, or the base refuses. Prints one line on
+//      stderr. It names what did not read: no git repository, an unreadable
+//      planning clone, a plan directory that does not list, a plan parse that
+//      fails, a default branch that does not resolve, or a plan file that does
+//      not read on its home. It names `base-unreadable` where the plan's
+//      `Base:` names a branch whose `origin/` ref is absent or does not read,
+//      and `base-mismatch` where `--base` names another branch than `Base:`.
+//      A missing branch argument also exits 2, with the usage line.
 //
-// `<base>` is the branch the slice is cut from (`planBaseFor`), empty for the
-// default branch. `<plan title>` is the plan's first heading, with each tab and
+// `<base>` is the branch the slice is cut from and its PR targets
+// (`planBaseFor`): the plan's `Base:`, read from the plan on `origin/<home>`,
+// where it declares one, else its home; empty for the default branch. With
+// `--base` and no `Base:`, the printed base is the home, and the caller's
+// `--base` decides. `<plan title>` is the plan's first heading, with each tab and
 // line break read as a space, and empty where the plan has none. A plan file
 // whose text does not read counts as one that does not name the branch.
 //
 // With `Plan source` declared, the plan is searched in the planning clone at
 // its `origin/<default>`, read offline, and `<base>` is empty: the slice's PR
-// targets this repository's default branch.
+// targets this repository's default branch. `Base:` is not read there, because
+// it names a branch of the planning clone, and `--base` is not compared.
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
@@ -70,9 +78,12 @@ const cloneLine = async (clone: PlanningClone, branch: string): Promise<CloneAns
  * @param cwd - a directory inside the repository.
  * @param scriptDir - the directory holding `plot-*.sh`.
  * @param write - where the answer goes.
- * @param warn - where the one line of an unread exit goes.
+ * @param warn - where the one line of an exit 2 goes.
+ * @param explicitBase - the caller's `--base`, or `''` where none was given.
  * @returns the process exit code: 0 found, 1 no plan names the branch, 2 the
- *   repository, its planning clone, its plan directory or a plan parse did not read.
+ *   repository, its planning clone, its plan directory, a plan parse, the
+ *   default branch or the plan file on its home did not read, or the base
+ *   refused as `base-unreadable` or `base-mismatch`.
  */
 export const run = async (
   branch: string,
@@ -80,6 +91,7 @@ export const run = async (
   scriptDir: string,
   write: (s: string) => void = (s) => process.stdout.write(s),
   warn: (s: string) => void = (s) => process.stderr.write(s),
+  explicitBase = '',
 ): Promise<number> => {
   const unread = (what: string): number => {
     warn(`plot-plan-for-branch: ${what.replace(/[\r\n]+/g, ' ').trim()}\n`);
@@ -104,20 +116,28 @@ export const run = async (
   if (found.kind === 'unread') return unread(found.reason);
   if (found.kind === 'none') return 1;
   const relative = path.relative(probe.value, path.resolve(probe.value, found.plan.file));
-  const base = await planBaseFor(refs, store, relative);
+  const based = await planBaseFor(refs, store, relative);
+  if (based.kind === 'unread') return unread(based.reason);
+  if (based.kind === 'held') return unread(`base-unreadable: ${relative} declares Base: ${based.declared}, and origin/${based.declared} does not read`);
+  const declared = based.base !== based.home;
+  if (declared && explicitBase !== '' && explicitBase !== based.base) {
+    return unread(`base-mismatch: --base ${explicitBase}, and ${relative} declares Base: ${based.base} — edit Base: to change it`);
+  }
   const plan = await store.readPlans([relative]);
-  write(lineOf(path.resolve(probe.value, found.plan.file), found.plan.sliceName, base, plan.ok ? (plan.value[0]?.title ?? '') : ''));
+  write(lineOf(path.resolve(probe.value, found.plan.file), found.plan.sliceName, based.base, plan.ok ? (plan.value[0]?.title ?? '') : ''));
   return 0;
 };
 
 // Runs only when launched as a program; a test imports `run` without starting it.
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  const [branch] = process.argv.slice(2);
-  if (!branch) {
-    process.stderr.write('usage: plot-plan-for-branch.mjs <branch>\n');
+  const [branch, flag, explicitBase] = process.argv.slice(2);
+  const usable = branch !== undefined && branch !== '' && !branch.startsWith('-')
+    && (flag === undefined || (flag === '--base' && explicitBase !== undefined && explicitBase !== '' && !explicitBase.startsWith('-')));
+  if (!usable) {
+    process.stderr.write('usage: plot-plan-for-branch.mjs <branch> [--base <branch>]\n');
     void endEntry(2);
   } else {
     const scriptDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-    void endEntry(await run(branch, process.cwd(), scriptDir));
+    void endEntry(await run(branch, process.cwd(), scriptDir, undefined, undefined, explicitBase ?? ''));
   }
 }
