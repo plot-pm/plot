@@ -27,6 +27,16 @@ export type MergedNameVerdict =
     };
 
 /**
+ * The detail of a `branch-merged-before` refusal.
+ *
+ * @param branch - the refused branch name.
+ * @param pr - the merged pull request's number, or null where none is known.
+ * @returns one sentence naming the branch and, where known, the PR.
+ */
+export const mergedNameDetail = (branch: string, pr: number | null): string =>
+  `${branch} already has a merged pull request${pr === null ? '' : ` (#${pr})`}; a new slice needs a new branch name`;
+
+/**
  * Decides whether a slice claim may take a branch name.
  *
  * A PR number from the PR index refuses `branch-merged-before` and the host
@@ -51,7 +61,7 @@ export const mergedNameVerdict = (
       kind: 'refused',
       reason: 'branch-merged-before',
       pr: indexPr,
-      detail: `${branch} already has a merged pull request (#${indexPr}); a new slice needs a new branch name`,
+      detail: mergedNameDetail(branch, indexPr),
     };
   }
   if (host === 'merged') {
@@ -59,7 +69,7 @@ export const mergedNameVerdict = (
       kind: 'refused',
       reason: 'branch-merged-before',
       pr: null,
-      detail: `${branch} already has a merged pull request; a new slice needs a new branch name`,
+      detail: mergedNameDetail(branch, null),
     };
   }
   if (host === 'not-merged') return { kind: 'free' };
