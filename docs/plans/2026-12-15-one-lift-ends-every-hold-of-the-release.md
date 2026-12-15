@@ -12,6 +12,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-15, jwloka, plan-PR #4259 merged
+- **Started:** 2026-12-15, Jan Wloka, `bug/one-lift-ends-every-hold-of-the-release`
 
 ## Changelog
 
