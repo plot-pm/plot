@@ -6,7 +6,7 @@
 
 - **State:** Approved
 - **Type:** bug
-- **Sprint:**
+- **Sprint:** public-plot-narrows-to-planning
 - **Issue:** #1832
 - **Assignee:** jwloka
 - **Review:** pr
