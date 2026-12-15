@@ -13,6 +13,7 @@ import { answered } from '../src/port-result.ts';
 import {
   advanceReleaseHold,
   autoReleaseHold,
+  liftedOn,
   releaseHoldModeOf,
   releaseWaiting,
   RELEASE_HOLD_PASS_MS,
@@ -262,6 +263,16 @@ describe('one lift ends every hold of the release (#4255)', () => {
   it('an unparseable lift time ends nothing by time and falls back to the head', () => {
     const bad = person({ act: 'lift', head: HEAD_A, at: 'not a time' });
     expect(releaseWaiting({ rows: [rowB], record: bad, auto: autoB() }, 'main', L + 1_000, BOUND)).toMatchObject({ holds: true, by: 'auto' });
+  });
+
+  it('liftedOn reads liftedAt where since is null, and an unread start ends nothing by time', () => {
+    expect(liftedOn(liftA, 3719, HEAD_B, null, iso(L))).toBe(true);
+    expect(liftedOn(liftA, 3719, HEAD_B, null, iso(L + 1))).toBe(false);
+    expect(liftedOn(liftA, 3719, HEAD_B, null)).toBe(false);
+    expect(liftedOn(liftA, 3719, HEAD_B, 'not a time')).toBe(false);
+    expect(liftedOn(liftA, 3719, HEAD_A, null)).toBe(true);
+    expect(liftedOn(person({ head: HEAD_A, at: iso(L) }), 3719, HEAD_B, iso(S))).toBe(false);
+    expect(liftedOn(null, 3719, HEAD_B, iso(S))).toBe(false);
   });
 
   it('decodeReleaseHold reads a record with and without liftedAt', () => {
