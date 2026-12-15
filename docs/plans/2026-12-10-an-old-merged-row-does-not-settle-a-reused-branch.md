@@ -14,6 +14,7 @@
 - **Rounds:** 3
 - **Approved:** 2026-12-15, jwloka, plan-PR #4110 merged
 - **Started:** 2026-12-15, Jan Wloka, `bug/a-merged-branch-name-is-not-claimed-again`
+- **Started:** 2026-12-16, Jan Wloka, `bug/a-reused-branch-name-holds-its-slice`
 
 ## Changelog
 
