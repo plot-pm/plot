@@ -6,7 +6,7 @@
 
 - **State:** Approved
 - **Type:** infra
-- **Sprint:**
+- **Sprint:** public-plot-narrows-to-planning
 - **Issue:** #4257
 - **Assignee:** jwloka
 - **Review:** pr
