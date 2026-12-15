@@ -29,7 +29,7 @@ const freeLoop: AgentLoopReadings = {
   claim: null,
   takeUpRefused: null,
   takeUpCause: '',
-  cut: { verdict: 'ok', plotBase: 'main', declared: '', recorded: '' },
+  cut: { verdict: 'ok', plotBase: 'main', declared: '', recorded: '' }, mergedName: { kind: 'free' },
   base: 'origin/main',
   continuation: null,
   running: null,
