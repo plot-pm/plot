@@ -16,6 +16,8 @@ import {
   mergedSetWindowFor,
   MERGED_SET_WHOLE_MAX_MS,
   mergedSliceWord,
+  reusedBranchNames,
+  reusedSliceBranches,
   viewLanded,
 } from '../src/rules/known-pr.ts';
 import type { PlanRecord } from '../src/ports/plan-store.ts';
@@ -425,5 +427,38 @@ describe('indexPrNumbers', () => {
     expect(indexPrNumbers([row(1, 'feature/a', 'CLOSED')], 'feature/a')).toEqual({ open: null, merged: null });
     expect(indexPrNumbers([], 'feature/a')).toEqual({ open: null, merged: null });
     expect(indexPrNumbers([row(1, '', 'OPEN')], '')).toEqual({ open: null, merged: null });
+  });
+});
+
+describe('reusedSliceBranches — a branch name two plans\' slices share', () => {
+  const plan = (file: string, phase: string, ...branches: string[]) => ({
+    file,
+    phase,
+    slices: [{ branches: branches.map((branch) => ({ branch })) }],
+  });
+
+  it('answers the live plan\'s slice and not the finished plan\'s', () => {
+    const plans = [plan('a.md', 'released', 'bug/x'), plan('b.md', 'approved', 'bug/x', 'bug/y')];
+    expect(reusedSliceBranches(plans)).toEqual([{ plan: 'b.md', branch: 'bug/x', others: ['a.md'] }]);
+    expect([...reusedBranchNames(plans)]).toEqual(['bug/x']);
+  });
+
+  it('answers nothing where one plan names the branch, twice included', () => {
+    expect(reusedSliceBranches([plan('b.md', 'approved', 'bug/x'), plan('c.md', 'draft', 'bug/y')])).toEqual([]);
+    expect(reusedSliceBranches([{ file: 'b.md', phase: 'design', slices: [{ branches: [{ branch: 'bug/x' }] }, { branches: [{ branch: 'bug/x' }] }] }])).toEqual([]);
+  });
+
+  it('holds each Draft, Design or Approved side and no Delivered, Superseded or Rejected one, and skips an empty name', () => {
+    const plans = [
+      plan('a.md', 'Draft', 'bug/x', ''),
+      plan('b.md', 'design', 'bug/x', ''),
+      plan('c.md', 'delivered', 'bug/x'),
+      plan('d.md', 'superseded', 'bug/x'),
+      plan('e.md', 'rejected', 'bug/x'),
+    ];
+    expect(reusedSliceBranches(plans)).toEqual([
+      { plan: 'a.md', branch: 'bug/x', others: ['b.md', 'c.md', 'd.md', 'e.md'] },
+      { plan: 'b.md', branch: 'bug/x', others: ['a.md', 'c.md', 'd.md', 'e.md'] },
+    ]);
   });
 });

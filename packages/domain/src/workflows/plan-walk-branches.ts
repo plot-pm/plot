@@ -21,7 +21,7 @@ import type { Estate } from './plan-walk-estate.ts';
 import { planIsFinished } from '../rules/plan-names-branch.ts';
 import type { CrossRepoReference } from '../rules/cross-repo-reference.ts';
 import { foreignPrMemo, type ForeignPrMemo } from './plan-walk-cache.ts';
-import { indexSettlesBranch } from '../rules/known-pr.ts';
+import { BRANCH_NAME_REUSED, indexSettlesBranch, reusedSliceBranches } from '../rules/known-pr.ts';
 import { foreignPrKey } from '../rules/foreign-pr-store.ts';
 import { staleReadingAt, type StoreReadTimes } from '../rules/stale-reading.ts';
 import { repoOfRemote, sliceForeignReference, sliceForeignRepo } from '../rules/slice-foreign-repo.ts';
@@ -208,6 +208,13 @@ export interface BranchReading {
    * store's read time is missing or does not parse.
    */
   readingAge?: string;
+  /**
+   * `branch-name-reused` where another plan's slice names the same branch and
+   * a merged PR exists on it (`reusedSliceBranches`): the branch's readings
+   * carry `nameReused`, so it reads `unknown` rather than `merged`. Absent
+   * where nothing holds the branch.
+   */
+  hold?: typeof BRANCH_NAME_REUSED;
 }
 
 /** What the branch stage reads: one entry per branch line of every live plan. */
@@ -527,6 +534,11 @@ export const readBranchReadings = async (
   };
 
   const live = estate.plans.filter((p) => !planIsFinished(p.record.phase));
+  // A NAME ANOTHER PLAN'S SLICE ALSO NAMES holds where a merge answers it: the
+  // merge may be the other plan's, so it settles nothing here.
+  const reused = new Set(
+    reusedSliceBranches(estate.plans.map((p) => p.record)).map((r) => `${r.plan}\t${r.branch}`),
+  );
   const sliceNames = namedSlices(
     estate.plans.map((p) => ({
       phase: p.record.phase,
@@ -647,10 +659,12 @@ export const readBranchReadings = async (
             break;
           }
         }
+        const nameReused = reused.has(`${record.file}\t${line.branch}`) && foreignRepo === null && pr === 'MERGED';
         branches.push({
           plan: record.file,
           branch: line.branch,
           readings: {
+            ...(nameReused ? { nameReused: true } : {}),
             deferredByPlan: line.deferred,
             foreignRepo,
             ...(foreignRepo !== null && (foreignAskable(line.branch) || foreignStored(line.branch)) ? { foreignPr: await foreignPrFor(line.branch) } : {}),
@@ -670,6 +684,7 @@ export const readBranchReadings = async (
           subjectPredatesPlan: predates,
           ...(input.loose === true ? { prDetail: detailOf(line.branch) } : {}),
           ...(readingAge === undefined ? {} : { readingAge }),
+          ...(nameReused ? { hold: BRANCH_NAME_REUSED } : {}),
         });
       }
     }
