@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-runs-what-is-installed
 - **Issue:**
@@ -17,6 +17,7 @@
 - **Started:** 2026-12-12, Jan Wloka, `bug/launchers-name-the-installed-plugin`
 - **Started:** 2026-12-12, Jan Wloka, `bug/a-gate-refuses-marketplace-paths`
 - **Delivered:** 2026-12-12
+- **Released:** 2026-12-15, v3.0.0
 
 ## Changelog
 

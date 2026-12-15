@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** feature
 - **Assignee:** eins78
 - **Approved:** 2026-12-12, jwloka, plan-PR #3939 merged
@@ -15,6 +15,7 @@
 - **Started:** 2026-12-12, Jan Wloka, `feature/the-board-opens-offline`
 - **Started:** 2026-12-12, Jan Wloka, `docs/the-board-skill-names-the-install`
 - **Delivered:** 2026-12-12
+- **Released:** 2026-12-15, v3.0.0
 
 ## Changelog
 

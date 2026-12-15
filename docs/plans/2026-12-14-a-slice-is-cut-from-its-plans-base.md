@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-runs-what-is-installed
 - **Issue:** #4216
@@ -18,6 +18,7 @@
 - **Started:** 2026-12-14, Jan Wloka, `bug/slice-base-pr-and-records`
 - **Started:** 2026-12-14, Jan Wloka, `bug/slice-base-hold-and-template`
 - **Delivered:** 2026-12-14
+- **Released:** 2026-12-15, v3.0.0
 
 ## Changelog
 

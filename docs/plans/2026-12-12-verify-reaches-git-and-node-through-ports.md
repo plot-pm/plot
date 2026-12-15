@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-runs-what-is-installed
 - **Issue:** #1834
@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-12, jwloka, plan-PR #4198 merged
 - **Started:** 2026-12-12, Jan Wloka, `bug/verify-reaches-git-and-node-through-ports`
 - **Delivered:** 2026-12-12
+- **Released:** 2026-12-15, v3.0.0
 
 ## Changelog
 

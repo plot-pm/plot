@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-runs-what-is-installed
 - **Issue:** #4239
@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-14, jwloka, plan-PR #4240 merged
 - **Started:** 2026-12-14, Jan Wloka, `bug/local-checks-hold-the-domain-coverage`
 - **Delivered:** 2026-12-14
+- **Released:** 2026-12-15, v3.0.0
 
 ## Changelog
 
