@@ -1,0 +1,50 @@
+# Juror: public user
+
+Position: amend
+
+Lens: a person who installs only public Plot after the cut, with no fleetd and no index, on GitHub or Bitbucket, and goes idea → approve → implement → deliver → release → finish a sprint with the Discovery and Planning tabs and the release view.
+
+## What I ran and what I only read
+
+Ran, against `origin/main` at `19f15a77e` (the plan measured `f55c290a6`):
+
+- `git fetch origin main`; `git show origin/main:<path>` on `packages/domain/src/workflows/merge.ts`, `workflows/release-approve.ts`, `rules/checked-review.ts`, `packages/board/src/server/entry/merge-ports.ts`, `entry/main.ts`, `entry/approve.ts`, `entry/release-unbooked.ts`, `entry/release-finish.ts`, `controllers/deliverability.ts`, `adapters/host/pr-conversation.ts`, `adapters/host/host-shell.ts`.
+- `git grep` for `default-branch-stale`, `review-missing`, `requireReading`, `workflows/merge`, `merge-ports`, `@plot-pm/fleet`.
+- `git archive origin/main packages/domain/src packages/board/src`, then a script that expands the plan's `packages/domain/src/rules/` globs (line 50) and its `workflows/` list (line 51) and lists every file outside the set that imports a file inside it. The glob expansion matched 218 of 453 rule files on `19f15a77e`; the plan states 241 on `f55c290a6`. The script found 205 kept files in `packages/domain/src` and `packages/board/src` that import a removed rule or workflow: 35 rules, 14 workflows, 48 adapters, 9 ports, 94 board files. Some of the adapter hits are adapters of removed ports, which the script does not exclude.
+- `grep -rl @plot-pm/fleet` over `packages/board/src`: 41 files. I did not check the other 25 files one by one.
+
+Read only: the plan, the repo-root CLAUDE.md. I did not read the design spec, and I ran no test or build.
+
+## Findings — must fix
+
+1. **The kept hand merge and the kept release approval run on files the move set removes.** `### Kept behaviour` (plan:111-112) keeps `plot-ask.mjs merge` and the passkey release approval. Both reach `mergeAt` in `packages/domain/src/workflows/merge.ts`, and `merge` is on the removed workflow list (plan:51). `workflows/release-approve.ts:11` imports `./merge.ts`, and `:9` imports `rules/checked-review.ts`, which the rules row removes (plan:50, `checked-review`). `merge.ts` also imports removed rules: `default-branch` (`:21`), `pr-hold-person` (`:13`), `release-hold` (`:17`), `human-comment-open` (`:32`), `merge-checks` (`:33`), `stack-verdict` (`:36`), and the removed workflow `unsettled-line` (`:37`). The composition is `packages/board/src/server/entry/merge-ports.ts`, which the entry row removes (plan:59, `merge-ports`). That file imports `@plot-pm/fleet/shared/auto-merge` (`merge-ports.ts:15`), and `passkey.ts:14`, `release-finish-route.ts:5` and `entry/main.ts:32` (`plot-ask.mjs`) all import it. `entry/approve.ts:2` imports `canPinMerge` from `workflows/merge`, so plan approval through a PR depends on it too. The seam table (plan:78-105) has no row for `merge.ts`, `release-approve.ts`, `merge-ports.ts` or `approve.ts`. Amend: keep a public `merge.ts` (or split it into a public merge and a removed fleet arm) and name each cut in the seam table.
+
+2. **Kept board files import `packages/fleet`, and no slice cuts them before the package leaves.** The slice `infra/remove-the-agent-runtime` (plan:152) removes `packages/fleet` and expects `pnpm test`, `test:contracts` and `test:board` to pass. These kept files import it on `origin/main`: `contract/schema.ts:26` (`agent-wire`), `server/board.ts:748`, `server/index.ts:60`, `server/idea.ts:172-173`, `server/implement.ts:17,32-36`, `server/deliver.ts:21,106-107`, `entry/sprint-member.ts:23`, `entry/main.ts:25,40,42`, `entry/release-unbooked.ts:7`, `entry/release-finish.ts:18`, `release-unbooked-reading.ts:11`, `entry/design.ts:20-21`, `entry/write-probe.ts:4-5`, `entry/person-line.ts:1`, `action-receipt.ts:1`, `board-run.ts:1`. These files serve idea, implement, deliver, sprint membership, the release view's unbooked release and Book as Released. The domain seam slice (plan:144) cuts only `packages/domain/src` imports. Amend: add a board seam slice that cuts every kept board import of `@plot-pm/fleet` before the runtime slice, and have its test measure zero.
+
+3. **The public lifecycle workflows and the deliver check import the set, and the seam slice does not count them.** The "46" (plan:34, plan:144) counts rule files only. Outside `rules/`, these kept files import the set: `workflows/plan-walk-branches.ts:18` (`merge-subject`, the merge-subject evidence CLAUDE.md "One Answer To Did This Land" keeps; the `merge-*` glob at plan:50 catches it), `:24` (`known-pr`), plus `bb-ledger`, `empty-claim`, `foreign-pr-store` and `scan-listing`; `workflows/release.ts:4` (`pulse-omits-plan`, caught by `pulse*`); `workflows/approve.ts` (`hold-clear`); `workflows/plan-walk-estate.ts` (`record-listing`); `controllers/deliverability.ts:3,6,7` (`claim-only-slice`, `merged-row`, `ports/pr-index`), which is the deliver merge check that plan:110 keeps; `entry/release-finish.ts:10` (`desk-root`). Amend: measure the seam over all of `packages/domain/src` and the kept `packages/board/src`, not rules only. Take `merge-subject` out of the `merge-*` glob, because the wave gate and delivery read it.
+
+4. **`[question-hand-merge-holds]` states the wrong premise, and a fresh install hits a different refusal first.** A missing default-branch reading holds nothing for a person: `merge.ts:449-453` refuses `default-branch-unread` only under `requireReading`, and only fleetd sets that (`packages/fleet/src/shared/auto-merge.ts:547`). So a fresh public install does not refuse as stale. The stale refusal (`merge.ts:456-460`) hits an operator who upgrades from 3.x with `.plot/state/default-branch.json` still on disk, and it then refuses every hand merge for good, because nothing rewrites the file. The refusal that hits every public user is `review-not-passed`: `merge.ts:433` requires `plot/review` success on the head. With no `Review app` declared, `checkedReview` reads the host's newest status from any writer (`checked-review.ts:61-63`), and a public install has nothing that writes it, so `absent` refuses. Amend: make the open question cover the review requirement of the hand merge, and say that a leftover reading file is not read.
+
+5. **`[question-release-review-check]` lifts only half of the review check.** `releaseApprove` refuses `review-missing` (`release-approve.ts:143`), and then `releaseApproveAt` merges through `mergeAt(ports, pr, sha, true)` (`release-approve.ts` near line 215), which refuses `review-not-passed` on the same absent status (`merge.ts:433`). If only the first check is lifted when no `Review app` is declared, every public release approval still refuses. Amend: apply the same condition in both places, and give the release view's test (plan:136) a fixture with no `plot/review` status.
+
+## Findings — should fix
+
+6. **The conversation check leaves with its rule.** `human-comment-open` is in the removed set (plan:50), and `mergeAt` refuses `human-comment-open` and `human-comment-unread` (`merge.ts:436-443`). The plan does not say whether the public merge keeps this check. On the shell transport it always refuses: `host-shell.ts:674-675` answers `unaskable`, so a user with no in-process credential gets `human-comment-unread`. GitHub and Bitbucket both have in-process readers (`pr-conversation.ts:39`, `:100`). Decide and state it.
+
+7. **The merge-pin gate leaves public Plot.** `[decision-gate-split]` (plan:70) moves the `--match-head-commit` / `--match-head` refusal to the removed entry. After the last slice, a public agent's unpinned `gh pr merge` passes the hook. The kept hand merge pins on its own, but the gate protects every merge a public agent might try. Keep it in `plot-gate.mjs`, or state the regression as accepted, as plan:71 does for the budget.
+
+8. **The plan names no Bitbucket evidence.** No slice test names a Bitbucket fixture. The release view test (plan:136) and the host-direct test (plan:148) should run once per backend. Bitbucket's merge re-reads the head itself (CLAUDE.md, "The Master Agent Uses The Controllers"), so `head-moved` takes a different path there.
+
+9. **The move set counts do not reproduce.** The listed rule globs match 218 files on `19f15a77e`, not 241 (plan:50). Either the list omits names, or main moved. `scripts/planning-core-removals.txt` should be generated from the list and checked against the count, so the gate and the table cannot drift.
+
+## Slices: testable alone, merge alone
+
+- `feature/board-loads-a-tab-extension`, `infra/planning-core-removal-gate` and `infra/the-hook-splits-its-gates` each have a fails-first test and merge alone.
+- `feature/the-board-shows-a-release-view` merges alone, but its integration test ("fleetd absent approves a release … and books it", plan:136) cannot pass without findings 4 and 5 resolved, because `mergeAt` refuses `review-not-passed`. So the open questions block this slice, not only `infra/public-reads-ask-the-host`.
+- `infra/remove-the-agent-runtime` cannot merge alone as written (finding 2).
+- `infra/remove-the-autonomous-rules` cannot merge alone while `merge.ts`, `release-approve.ts`, `plan-walk-branches.ts`, `release.ts` and `deliverability.ts` import the set (findings 1 and 3).
+
+## Would answer differently
+
+- `[question-hand-merge-holds]`: I agree with asking the host at merge time and storing nothing. Two additions: the public merge ignores any `.plot/state/default-branch.json` left by 3.x, and the review requirement at `merge.ts:433` applies only where `Review app` is declared, as in the second question. Without the second addition, the hand merge refuses every PR on a public install whatever the first question decides.
+- `[question-release-review-check]`: I agree with the condition (`Review app` declared). It has to apply in `releaseApprove` and in the `mergeAt` call it hands over to. Otherwise the passkey proves the person, and the merge still refuses.
