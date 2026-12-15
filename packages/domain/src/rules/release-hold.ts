@@ -38,7 +38,7 @@ export interface ReleaseHoldPassReading {
   readonly autoReview: boolean;
   /** `reviewStartAllowed` for `row`'s head. */
   readonly reviewStart: 'ok' | 'budget-spent' | 'backoff';
-  /** The person hold file's record, or `null`; a lift naming the PR and head ends the automatic hold on that head. */
+  /** The person hold file's record, or `null`; a lift for the PR ends the automatic hold by {@link liftedOn}. */
   readonly person: ReleaseHoldPersonRecord | null;
   /** The longest time one pass may spend, in ms. */
   readonly passMs: number;
@@ -51,8 +51,35 @@ export interface ReleaseHoldAdvance {
   readonly holds: boolean;
 }
 
-const liftedOn = (person: ReleaseHoldPersonRecord | null, pr: number, head: string): boolean =>
-  person !== null && person.act === 'lift' && person.pr === pr && person.head === head;
+/**
+ * Whether a person lift ends fleetd's automatic hold of one release PR.
+ *
+ * Answers true where the person record is a `lift` for `pr` and either names
+ * `head`, or its `at` is no earlier than the hold's start. The start is `since`,
+ * else `liftedAt` on a record a lift already ended; the lift wins a tie. An
+ * unparseable `at`, `since` or `liftedAt` ends nothing by time, and only the
+ * head comparison remains.
+ *
+ * @param person - the person hold file's record, or `null`.
+ * @param pr - the release PR the automatic hold names.
+ * @param head - the head the automatic hold names.
+ * @param since - when the automatic hold on `head` started, ISO-8601, or `null`.
+ * @param liftedAt - the `liftedAt` the automatic record carries, if any.
+ * @returns whether the lift ends the automatic hold.
+ */
+export const liftedOn = (
+  person: ReleaseHoldPersonRecord | null,
+  pr: number,
+  head: string,
+  since: string | null,
+  liftedAt?: string,
+): boolean => {
+  if (person === null || person.act !== 'lift' || person.pr !== pr) return false;
+  if (person.head === head) return true;
+  const start = Date.parse(since ?? liftedAt ?? '');
+  const at = Date.parse(person.at);
+  return Number.isFinite(start) && Number.isFinite(at) && at >= start;
+};
 
 /**
  * The next automatic hold record for one merge pass.
@@ -61,11 +88,14 @@ const liftedOn = (person: ReleaseHoldPersonRecord | null, pr: number, head: stri
  * capped at `reading.passMs`, so a stopped fleetd spends no more than one pass.
  * The hold holds where the key reads `auto`, the row is OPEN and holdable,
  * `Auto-review` is on, a review can start on the head (`budget-spent` refuses
- * it; `backoff` does not), no person lift names the head, and `spentMs` stays
- * below `boundMs`. `since` keeps its value on the same head and moves to `now`
- * on a new head. A row of another PR number starts at `spentMs` 0. A missing row
- * or a row with no head leaves the record as it is; a hold that does not hold
- * and did not hold on the same head writes nothing.
+ * it; `backoff` does not), no person lift ends it by {@link liftedOn}, and
+ * `spentMs` stays below `boundMs`. `since` keeps its value on the same head and
+ * moves to `now` on a new head. The pass a lift ends writes `since: null` and
+ * `liftedAt`, the lift's `at`; a record on the row's head that carries
+ * `liftedAt` holds nothing and writes nothing, and a new head drops it. A row
+ * of another PR number starts at `spentMs` 0. A missing row or a row with no
+ * head leaves the record as it is; a hold that does not hold and did not hold
+ * on the same head writes nothing.
  *
  * @param record - the record the last pass wrote, or `null`.
  * @param reading - this pass's readings.
@@ -88,18 +118,23 @@ export const advanceReleaseHold = (
     ? Math.min(Math.max(now - lastAt, 0), reading.passMs)
     : 0;
   const spentMs = (prior?.spentMs ?? 0) + step;
+  const sameHead = prior !== null && prior.head === head;
+  if (sameHead && prior.liftedAt !== undefined) return { record, holds: false };
+  const start = sameHead && prior.since !== null ? prior.since : new Date(now).toISOString();
+  const lifted = liftedOn(reading.person, row.number, head, start);
   const holds =
     reading.mode === 'auto' &&
     row.state === 'OPEN' &&
     reading.holdable === 'holdable' &&
     reading.autoReview &&
     reading.reviewStart !== 'budget-spent' &&
-    !liftedOn(reading.person, row.number, head) &&
+    !lifted &&
     spentMs < boundMs;
-  if (!holds && (prior === null || (prior.since === null && prior.head === head))) return { record, holds: false };
-  const since = !holds ? null : prior !== null && prior.since !== null && prior.head === head ? prior.since : new Date(now).toISOString();
+  if (!holds && (prior === null || (prior.since === null && sameHead))) return { record, holds: false };
+  const since = holds ? start : null;
+  const liftedAt = !holds && lifted && reading.person !== null ? { liftedAt: reading.person.at } : {};
   return {
-    record: { v: RELEASE_HOLD_VERSION, pr: row.number, head, since, spentMs, at: new Date(now).toISOString() },
+    record: { v: RELEASE_HOLD_VERSION, pr: row.number, head, since, spentMs, ...liftedAt, at: new Date(now).toISOString() },
     holds,
   };
 };
@@ -110,7 +145,7 @@ export const advanceReleaseHold = (
  * Holds where the record names a hold (`since` set), the PR it names has an
  * OPEN release row into the default branch whose head is the record's head,
  * `spentMs` is below `boundMs`, `at` is no older than `passMs`, and no person
- * lift names that head. Anything unread holds nothing.
+ * lift ends it by {@link liftedOn}. Anything unread holds nothing.
  *
  * @param rows - the PR index rows.
  * @param record - the automatic hold file's record, or `null`.
@@ -136,7 +171,7 @@ export const autoReleaseHold = (
   if (row === undefined || row.state !== 'OPEN' || row.base !== defaultBranchName || row.headSha !== record.head) return null;
   const at = Date.parse(record.at);
   if (!Number.isFinite(at) || now - at > passMs || record.spentMs >= boundMs) return null;
-  if (liftedOn(person, record.pr, record.head)) return null;
+  if (liftedOn(person, record.pr, record.head, record.since, record.liftedAt)) return null;
   return { pr: record.pr, end: at + (boundMs - record.spentMs) };
 };
 
