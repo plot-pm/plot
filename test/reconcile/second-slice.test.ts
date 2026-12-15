@@ -43,6 +43,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { registryWatcher } from './registry-watcher.ts';
 import { execFailure } from './exec-failure.ts';
+import { noMergedPrGh } from './no-merged-pr-gh.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
@@ -166,6 +167,7 @@ function runLoop(dir: string, wt: string, manifest: string, env = {}, timeout = 
       timeout,
       env: {
         ...process.env,
+        ...noMergedPrGh(path.dirname(wt)),
         PLOT_BRANCH: 'feature/seam',
         PLOT_WORKTREE: wt,
         PLOT_SLUG: 'secondslice',
