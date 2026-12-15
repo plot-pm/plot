@@ -599,7 +599,8 @@ describe('a browser test that stubs its own state starts no board', () => {
 // does not answer: the offline line with its age, every write control disabled with the reason, and the plan modal. It starts a real board.
 // 113 → 114 on 2026-12-14: `a-base-hold-disables-dispatch.browser.test.ts`, for a slice whose plan's `Base:` reads `base-unreadable`:
 // its Start work is disabled with the note as the reason. It serves its state through the catalogue and starts no board.
-const EXPECTED_FILES = 114;
+// 114 → 116 on 2026-12-15: `board-tabs.browser.test.ts`, for the board's tabs following the registered board extensions and the redirect of `?tab=delivery` and `?tab=agents` to Planning when no extension answers; it serves its state through the catalogue and starts no board. And `extension-outside-repo.test.ts`, for an extension in a plugin root outside the repository whose tab mounts and unmounts; it starts a real board.
+const EXPECTED_FILES = 116;
 /**
  * 454 → 457 → 461 ON 2026-09-01, and both raises added tests to the CATALOGUE.
  *
@@ -1032,7 +1033,8 @@ const EXPECTED_FILES = 114;
 // 803 → 804 on 2026-12-12: the one `it(` added to `the-board-serves-under-a-path.browser.test.ts`: behind the stripping proxy, the page's manifest link resolves under the path, the manifest, the touch icon and every manifest icon load through it, and `start_url` and `scope` resolve to it. Added, not moved.
 // 804 → 810 on 2026-12-12: the six `it(` in the new `the-board-opens-offline.browser.test.ts` (112 → 113 files): online, no offline line and a write reaches the board; offline, the page opens from the copy with its age and every write control disabled with the reason; offline, a write goes to the network and fails; a plan read online shows from the copy, and a plan never read says offline; the copy opens under a path; and a second board on the same origin replaces the first board's copy. Added, not moved.
 // 810 → 811 on 2026-12-14: the one `it(` in the new `a-base-hold-disables-dispatch.browser.test.ts` (113 → 114 files): a slice whose plan's base reads `base-unreadable` shows Start work disabled with that note, and its sibling slice with no hold shows Start work enabled. Added, not moved.
-const EXPECTED_TESTS = 811;
+// 811 → 820 on 2026-12-15: the four `it(` in the new `board-tabs.browser.test.ts` and the five in the new `extension-outside-repo.test.ts` (114 → 116 files): three tabs with Delivery registered and two without; `?tab=delivery` and `?tab=agents` open Planning and rewrite the address when no extension answers; `?tab=agents` opens Delivery when it is registered; an extension outside the repository is listed, answers its route, serves its client module, and mounts its tab and runs its cleanup on leaving it. Added, not moved.
+const EXPECTED_TESTS = 820;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an
