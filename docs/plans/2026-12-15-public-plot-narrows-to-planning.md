@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** infra
 - **Sprint:**
 - **Issue:** #4257
@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Shape:** A — module boundaries and the bundle build; a technology expert
 - **Rounds:** 1
+- **Approved:** 2026-12-15, jwloka, plan-PR #4260 merged
 
 ## Changelog
 
