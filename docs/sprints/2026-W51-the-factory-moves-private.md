@@ -1,6 +1,6 @@
-# Sprint: The factory moves private
+# Sprint: Public Plot narrows to planning
 
-> Public Plot plans, approves, delivers and releases on its own, and the factory runs as a private plugin on top of it.
+> Public Plot plans, approves, delivers and releases on its own.
 
 ## Status
 
@@ -11,7 +11,7 @@
 
 ## Sprint Goal
 
-The factory — fleetd, the registry, the agents, pulse and dispatch, the review, merge, fixer and repair arms, the CI side, the index and budget machinery, the Delivery tab and the factory skills — moves out of the public repository `plot-pm/plot` into a private repository as the plugin `plot-factory` (#4257). Public Plot keeps the plan model, the planning skills including `plot-panel`, the board with Discovery and Planning, the release side and the host and tracker connectors, and carries no factory code from the cut forward. Plot's own fleet keeps working through the move.
+Public Plot narrows to planning (#4257): it keeps the plan model, the planning skills, the board's Discovery and Planning views, the release side and the host and tracker connectors, and works on its own. Parts that run work autonomously move out of this repository.
 
 ### Must Have
 
