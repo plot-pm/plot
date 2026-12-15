@@ -1562,7 +1562,9 @@ export function App() {
           ) : (
             <p className="text-sm text-slate-500">Loading…</p>
           )
-        ) : extensions === null && boardTabWaits(tab) ? (
+        ) : boardTabWaits(tab) && !(extensions ?? []).some((extension) => extension.id === tab) ? (
+          // Until the list answers, and for the one render before a redirect
+          // lands, a waiting tab shows no other tab's content.
           <p className="text-sm text-slate-500">Loading…</p>
         ) : tab === 'delivery' ? (
           fleet ? (
