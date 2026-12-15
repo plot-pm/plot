@@ -14,6 +14,7 @@
 - **Shape:** A — module boundaries and the bundle build; a technology expert
 - **Rounds:** 1
 - **Approved:** 2026-12-15, jwloka, plan-PR #4260 merged
+- **Started:** 2026-12-15, Jan Wloka, `feature/board-loads-a-tab-extension`
 
 ## Changelog
 
