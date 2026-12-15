@@ -240,8 +240,14 @@ describe('the state file after the board stops', () => {
 
     // The real exit listener of the adapter ends the child with the process;
     // here the process lives on, so the test ends it by the pid it recorded.
-    for (let i = 0; i < 100 && !fs.existsSync(pidFile); i++) await new Promise((r) => setTimeout(r, 20));
-    signalRecorded(pidFile, 'SIGKILL', { command: 'sleep' });
+    // The shell creates the pid file before it writes the pid and before
+    // `exec sleep` replaces it, so the test retries until the signal is sent.
+    let killed = false;
+    for (let i = 0; i < 200 && !killed; i++) {
+      killed = signalRecorded(pidFile, 'SIGKILL', { command: 'sleep' });
+      if (!killed) await new Promise((r) => setTimeout(r, 50));
+    }
+    assert.ok(killed, `the held run's sleep was never signalled (pid file: ${fs.existsSync(pidFile) ? 'present' : 'missing'})`);
     await boardRunsSettled();
   });
 
