@@ -204,6 +204,44 @@ describe('agentLoop — row 4: an assignment', () => {
     ]);
   });
 
+  it('refuses a branch name that already has a merged PR: records it, resets nothing, commits nothing', () => {
+    const detail = `${BRANCH} already has a merged pull request (#41); a new slice needs a new branch name`;
+    const result = agentLoop({
+      ...freeLoop,
+      assignedBranch: BRANCH,
+      claim: 'absent',
+      mergedName: { kind: 'refused', reason: 'branch-merged-before', pr: 41, detail },
+    });
+    expect(result.writes).toEqual([
+      { kind: 'refused-slice', branch: BRANCH, session: SESSION, reason: `branch-merged-before: ${detail}` },
+      { kind: 'assignment-clear', session: SESSION },
+    ]);
+    expect(result.detail.note).toContain('#41');
+  });
+
+  it('clears the assignment without a refused record where the host could not say whether the name merged', () => {
+    const result = agentLoop({
+      ...freeLoop,
+      assignedBranch: BRANCH,
+      claim: 'absent',
+      mergedName: { kind: 'refused', reason: 'unaskable', pr: null, detail: 'the host could not say' },
+    });
+    expect(result.writes).toEqual([{ kind: 'assignment-clear', session: SESSION }]);
+  });
+
+  it('keeps a desk holding its own unlanded work before it reads the merged name', () => {
+    const mergedName = { kind: 'refused', reason: 'branch-merged-before', pr: 41, detail: 'merged before' } as const;
+    const result = agentLoop({ ...freeLoop, assignedBranch: BRANCH, deskBranch: 'infra/prior', resetRefusals: ['unpushed-commits'], mergedName });
+    expect(kindsOf(result.writes)).toEqual(['loop-end']);
+    expect(endWrite(result.writes)?.reason).toBe('holding-work');
+  });
+
+  it('runs a desk holding its own unlanded work on the branch rather than refusing its name', () => {
+    const mergedName = { kind: 'refused', reason: 'branch-merged-before', pr: 41, detail: 'merged before' } as const;
+    const result = agentLoop({ ...freeLoop, assignedBranch: BRANCH, deskBranch: BRANCH, resetRefusals: ['unpushed-commits'], mergedName });
+    expect(kindsOf(result.writes)).toEqual(['prompt-run']);
+  });
+
   it('clears the assignment without a refused record where the recorded base is unread', () => {
     const cut = { verdict: 'base-unreadable', plotBase: 'integration/x', declared: 'integration/x', recorded: '' } as const;
     const result = agentLoop({ ...freeLoop, assignedBranch: BRANCH, claim: 'absent', base: 'origin/integration/x', cut });

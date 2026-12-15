@@ -272,6 +272,8 @@ describe('the dispatch entry with a named branch', () => {
       }] }],
       summary: { plans: 1, waves: 1, branches: 3, claimed: 1, eligible: 1, blocked: 0, deferred: 0 },
     });
+  /** A merged-name reading that asks no host and frees every name. */
+  const free = async () => ({ kind: 'free' }) as const;
   /** An `Implement command` that writes the brief branch it was handed. */
   const briefed = (): { command: string; read: () => string } => {
     const file = path.join(tmp, 'brief-branch');
@@ -281,7 +283,7 @@ describe('the dispatch entry with a named branch', () => {
   it('briefs the named branch and hands plot-dispatch.sh that branch alone', async () => {
     const { scripts, starts } = recordingScripts();
     const brief = briefed();
-    const code = await run([SLUG, '--branch', 'feature/jira-cutover'], repo, SCRIPT_DIR, { scripts, readCfg: configured(brief.command), pulse });
+    const code = await run([SLUG, '--branch', 'feature/jira-cutover'], repo, SCRIPT_DIR, { scripts, readCfg: configured(brief.command), pulse, mergedName: free });
     expect(code).toBe(0);
     expect(brief.read()).toBe('feature/jira-cutover');
     expect(starts.map((s) => s.args)).toEqual([['--max', '1', '--branch', 'feature/jira-cutover', SLUG]]);
@@ -290,7 +292,7 @@ describe('the dispatch entry with a named branch', () => {
   it('briefs the first startable branch and passes no --branch where none is named', async () => {
     const { scripts, starts } = recordingScripts();
     const brief = briefed();
-    const code = await run([SLUG], repo, SCRIPT_DIR, { scripts, readCfg: configured(brief.command), pulse });
+    const code = await run([SLUG], repo, SCRIPT_DIR, { scripts, readCfg: configured(brief.command), pulse, mergedName: free });
     expect(code).toBe(0);
     expect(brief.read()).toBe('feature/bitbucket-cutover');
     expect(starts.map((s) => s.args)).toEqual([['--max', '1', SLUG]]);
@@ -303,7 +305,7 @@ describe('the dispatch entry with a named branch', () => {
     ] as const) {
       const { scripts, starts } = recordingScripts();
       const warned: string[] = [];
-      const code = await run([SLUG, '--branch', branch], repo, SCRIPT_DIR, { scripts, readCfg: configured('true'), pulse }, () => {}, (s) => warned.push(s));
+      const code = await run([SLUG, '--branch', branch], repo, SCRIPT_DIR, { scripts, readCfg: configured('true'), pulse, mergedName: free }, () => {}, (s) => warned.push(s));
       expect(code).toBe(1);
       expect(warned.join('')).toContain(refusal);
       expect(starts).toHaveLength(0);
@@ -311,9 +313,46 @@ describe('the dispatch entry with a named branch', () => {
     }
   });
 
+  it('refuses a named branch whose name already has a merged PR, starting nothing and writing no receipt', async () => {
+    const asked: string[] = [];
+    const mergedName = async (_context: unknown, branch: string) => {
+      asked.push(branch);
+      return { kind: 'refused', reason: 'branch-merged-before', pr: 41, detail: `${branch} already has a merged pull request (#41); a new slice needs a new branch name` } as const;
+    };
+    for (const branch of ['feature/jira-cutover', 'feature/taken']) {
+      const { scripts, starts } = recordingScripts();
+      const warned: string[] = [];
+      const code = await run([SLUG, '--branch', branch], repo, SCRIPT_DIR, { scripts, readCfg: configured('true'), pulse, mergedName }, () => {}, (s) => warned.push(s));
+      expect(code).toBe(1);
+      expect(warned.join('')).toContain(`branch-merged-before: ${branch} already has a merged pull request (#41)`);
+      expect(starts).toHaveLength(0);
+      expect(fs.existsSync(actionReceiptPath(repo, 'dispatch'))).toBe(false);
+    }
+    expect(asked).toEqual(['feature/jira-cutover', 'feature/taken']);
+  });
+
+  it('refuses unaskable where the host cannot say whether the named branch merged', async () => {
+    const { scripts, starts } = recordingScripts();
+    const warned: string[] = [];
+    const mergedName = async () => ({ kind: 'refused', reason: 'unaskable', pr: null, detail: 'the host could not say' }) as const;
+    const code = await run([SLUG, '--branch', 'feature/jira-cutover'], repo, SCRIPT_DIR, { scripts, readCfg: configured('true'), pulse, mergedName }, () => {}, (s) => warned.push(s));
+    expect(code).toBe(1);
+    expect(warned.join('')).toContain('unaskable');
+    expect(starts).toHaveLength(0);
+  });
+
+  it('asks nothing about a merged name where no branch is named', async () => {
+    const { scripts } = recordingScripts();
+    const brief = briefed();
+    const asked: string[] = [];
+    const mergedName = async (_context: unknown, branch: string) => (asked.push(branch), { kind: 'free' }) as const;
+    expect(await run([SLUG], repo, SCRIPT_DIR, { scripts, readCfg: configured(brief.command), pulse, mergedName })).toBe(0);
+    expect(asked).toEqual([]);
+  });
+
   it('refuses a named branch where there is no pulse to confirm it', async () => {
     const warned: string[] = [];
-    const code = await run([SLUG, '--branch', 'feature/jira-cutover'], repo, SCRIPT_DIR, { readCfg: configured('true'), pulse: () => null }, () => {}, (s) => warned.push(s));
+    const code = await run([SLUG, '--branch', 'feature/jira-cutover'], repo, SCRIPT_DIR, { readCfg: configured('true'), pulse: () => null, mergedName: free }, () => {}, (s) => warned.push(s));
     expect(code).toBe(1);
     expect(warned.join('')).toContain('no-pulse-reading');
   });
