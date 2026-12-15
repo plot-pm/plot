@@ -215,10 +215,10 @@ const endStragglers = (id: string, serverPid: number|undefined) => {
  * `/api/fleet` with 200, from a run eighteen seconds apart that never finished.
  * Cleanup-by-convention is a rule; this is the gate behind it.
  */
-export function startServer(cwd: string, env: NodeJS.ProcessEnv = {}) {
+export function startServer(cwd: string, env: NodeJS.ProcessEnv = {}, artifact: string = ARTIFACT) {
   const serverId = `${process.pid}.${++serversStarted}`;
   return new Promise<RunningServer>((resolve, reject) => {
-    const proc = spawn('node', [ARTIFACT], {
+    const proc = spawn('node', [artifact], {
       cwd,
       env: {
         ...process.env,

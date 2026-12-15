@@ -1099,5 +1099,9 @@ const EXPECTED_TESTS = 811;
  * `/api/fleet-controls` that the real handler refuses as not an object — and by
  * the service worker, which the real server serves at `/sw.js` and the mock
  * does not.
+ *
+ * 7 → 8 on 2026-12-15: `extension-outside-repo`, by the board extension arm —
+ * the server imports an extension module from a plugin root outside the
+ * repository, answers its route and serves its client module.
  */
-const EXPECTED_EXCEPTIONS = 7;
+const EXPECTED_EXCEPTIONS = 8;

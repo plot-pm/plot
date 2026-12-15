@@ -1,0 +1,187 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import type http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { Readable } from 'node:stream';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import type { PluginRegistry } from '@plot-pm/domain/ports/plugin-registry';
+
+import { extensionListing, handleExtensionRequest, loadBoardExtensions, type LoadedExtension } from '../../src/server/extensions.ts';
+
+/**
+ * A plugin root's `board-extension.json` adds a tab: the loader reads it, the
+ * board mounts its routes under `/api/ext/<id>/` and serves its client module.
+ * A root without the file adds nothing, and a malformed file is named in the
+ * log and skipped.
+ */
+
+const made: string[] = [];
+
+afterEach(() => {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+const tempDir = (): string => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'plot-board-ext-'));
+  made.push(dir);
+  return dir;
+};
+
+const MODULE = `
+export const id = 'release';
+export const label = 'Release';
+export const client = 'client.mjs';
+export const routes = [
+  { method: 'GET', path: 'status', handle: ({ query }) => ({ status: 200, body: { ok: true, query } }) },
+  { method: 'POST', path: 'echo', handle: ({ body }) => ({ status: 201, body: { echoed: body } }) },
+];
+`;
+
+const CLIENT = 'export const mount = (element) => { element.textContent = "release tab"; };\n';
+
+/** A plugin root holding `files`, relative path → content. */
+const pluginRoot = (files: Record<string, string>): string => {
+  const root = tempDir();
+  for (const [name, content] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+    writeFileSync(path.join(root, name), content);
+  }
+  return root;
+};
+
+const registryOf = (roots: readonly string[]): PluginRegistry => ({
+  read: () => ({
+    ok: true,
+    value: {
+      version: 2,
+      plugins: Object.fromEntries(roots.map((root, i) => [`fixture-${i}@market`, [{ scope: 'user', installPath: root }]])),
+    },
+  }),
+});
+
+const UNREAD: PluginRegistry = { read: () => ({ ok: false, why: 'unaskable', reason: 'unread' }) };
+
+const load = async (registry: PluginRegistry, ownRoot: string | null = null) => {
+  const lines: string[] = [];
+  const extensions = await loadBoardExtensions({ registry, repoRoot: '/repo', ownRoot, log: (line) => lines.push(line) });
+  return { extensions, lines };
+};
+
+interface Answer {
+  status: number;
+  headers: Record<string, string>;
+  body: string;
+}
+
+/** Sends one request to `handleExtensionRequest` and collects its answer. */
+const ask = async (
+  extensions: readonly LoadedExtension[],
+  method: string,
+  pathname: string,
+  init: { body?: string; headers?: Record<string, string> } = {},
+): Promise<{ handled: boolean; answer: Answer }> => {
+  const req = Readable.from(init.body === undefined ? [] : [init.body]) as unknown as http.IncomingMessage;
+  Object.assign(req, { method, url: pathname, headers: init.headers ?? {} });
+  const answer: Answer = { status: 0, headers: {}, body: '' };
+  const res = {
+    writeHead: (status: number, headers: Record<string, string> = {}) => {
+      answer.status = status;
+      answer.headers = headers;
+      return res;
+    },
+    setHeader: (name: string, value: string) => {
+      answer.headers[name] = value;
+    },
+    end: (chunk?: string | Buffer) => {
+      if (chunk !== undefined) answer.body += chunk.toString();
+    },
+  } as unknown as http.ServerResponse;
+  const handled = await handleExtensionRequest(req, res, new URL(pathname, 'http://127.0.0.1:7777'), extensions, {
+    host: '127.0.0.1',
+    port: 7777,
+  });
+  return { handled, answer };
+};
+
+describe('board extension loader', () => {
+  it('loads the extension a registered plugin root declares', async () => {
+    const root = pluginRoot({ 'board-extension.json': '{"module":"ext/index.ts"}', 'ext/index.ts': MODULE, 'client.mjs': CLIENT });
+    const { extensions, lines } = await load(registryOf([root]));
+    expect(lines).toEqual([]);
+    expect(extensionListing(extensions)).toEqual([{ id: 'release', label: 'Release', client: true }]);
+  });
+
+  it('mounts the routes under /api/ext/<id>/ and serves the client module', async () => {
+    const root = pluginRoot({ 'board-extension.json': '{"module":"ext/index.ts"}', 'ext/index.ts': MODULE, 'client.mjs': CLIENT });
+    const { extensions } = await load(registryOf([root]));
+
+    const status = await ask(extensions, 'GET', '/api/ext/release/status?x=1');
+    expect(status.handled).toBe(true);
+    expect(status.answer.status).toBe(200);
+    expect(JSON.parse(status.answer.body)).toEqual({ ok: true, query: { x: '1' } });
+
+    const client = await ask(extensions, 'GET', '/api/ext/release/client.js');
+    expect(client.answer.status).toBe(200);
+    expect(client.answer.headers['Content-Type']).toMatch(/^text\/javascript/);
+    expect(client.answer.body).toBe(CLIENT);
+
+    const echo = await ask(extensions, 'POST', '/api/ext/release/echo', {
+      body: '{"a":1}',
+      headers: { origin: 'http://127.0.0.1:7777', 'sec-fetch-site': 'same-origin' },
+    });
+    expect(echo.answer.status).toBe(201);
+    expect(JSON.parse(echo.answer.body)).toEqual({ echoed: { a: 1 } });
+  });
+
+  it('refuses a cross-origin POST, a wrong method, an unknown route and an unknown id', async () => {
+    const root = pluginRoot({ 'board-extension.json': '{"module":"ext/index.ts"}', 'ext/index.ts': MODULE, 'client.mjs': CLIENT });
+    const { extensions } = await load(registryOf([root]));
+
+    const cross = await ask(extensions, 'POST', '/api/ext/release/echo', { body: '{}', headers: { origin: 'http://evil.example' } });
+    expect(cross.answer.status).toBe(403);
+    expect((await ask(extensions, 'POST', '/api/ext/release/status')).answer.status).toBe(405);
+    expect((await ask(extensions, 'GET', '/api/ext/release/missing')).answer.status).toBe(404);
+    expect((await ask(extensions, 'GET', '/api/ext/other/status')).answer.status).toBe(404);
+  });
+
+  it('leaves a path outside /api/ext/ to the board', async () => {
+    expect((await ask([], 'GET', '/api/board')).handled).toBe(false);
+  });
+
+  it('adds nothing for a plugin root without board-extension.json', async () => {
+    const root = pluginRoot({ 'README.md': 'a plugin with no board tab\n' });
+    const { extensions, lines } = await load(registryOf([root]));
+    expect(extensions).toEqual([]);
+    expect(lines).toEqual([]);
+  });
+
+  it('adds nothing where the registry is unread', async () => {
+    const { extensions, lines } = await load(UNREAD);
+    expect(extensions).toEqual([]);
+    expect(lines).toEqual([]);
+  });
+
+  it('names a malformed board-extension.json in the log and skips it', async () => {
+    const broken = pluginRoot({ 'board-extension.json': '{"module": ' });
+    const escaping = pluginRoot({ 'board-extension.json': '{"module":"../elsewhere.ts"}' });
+    const noId = pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': "export const label = 'No id';\n" });
+    const good = pluginRoot({ 'board-extension.json': '{"module":"ext/index.ts"}', 'ext/index.ts': MODULE, 'client.mjs': CLIENT });
+
+    const { extensions, lines } = await load(registryOf([broken, escaping, noId, good]));
+
+    expect(extensionListing(extensions).map((e) => e.id)).toEqual(['release']);
+    expect(lines).toHaveLength(3);
+    for (const [i, root] of [broken, escaping, noId].entries()) {
+      expect(lines[i]).toContain(`board extension skipped: ${path.join(root, 'board-extension.json')}`);
+    }
+  });
+
+  it('loads the running board own plugin root first and skips a second extension with the same id', async () => {
+    const own = pluginRoot({ 'board-extension.json': '{"module":"ext/index.ts"}', 'ext/index.ts': MODULE, 'client.mjs': CLIENT });
+    const other = pluginRoot({ 'board-extension.json': '{"module":"ext/index.ts"}', 'ext/index.ts': MODULE, 'client.mjs': CLIENT });
+    const { extensions, lines } = await load(registryOf([other]), own);
+    expect(extensions.map((e) => e.root)).toEqual([own]);
+    expect(lines).toEqual([expect.stringContaining("id 'release' is already loaded")]);
+  });
+});
