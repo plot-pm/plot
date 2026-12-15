@@ -1893,6 +1893,65 @@ test('scan: section 13 covers CLOSED sprints, not just active ones', () => {
   assert.match(footer, /\bstale_tally=2\b/, 'closed sprint must produce findings');
 });
 
+test('scan: section 13 compares whole slugs, so a slug inside a longer one is still reported', () => {
+  // [nest-a-b] is listed before [nest-a]. A substring de-duplication records
+  // nest-a-b first and then skips nest-a, because nest-a-b contains it (#4256):
+  // section 13 showed one line and the footer read stale_tally=1.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-scan-nest-'));
+  try {
+    const origin = path.join(tmp, 'origin.git');
+    const repo = path.join(tmp, 'repo');
+    git(tmp, 'init', '--bare', '-q', '-b', 'main', origin);
+    git(tmp, 'clone', '-q', origin, repo);
+    git(repo, 'config', 'user.email', 'test@example.invalid');
+    git(repo, 'config', 'user.name', 'Plot Test');
+    git(repo, 'config', 'commit.gpgsign', 'false');
+    const w = (rel: string, content: string) => {
+      const p = path.join(repo, rel);
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      fs.writeFileSync(p, content);
+    };
+    w('CLAUDE.md', `# Fixture project
+
+## Plot Config
+
+- **Branch prefixes:** idea/, feature/, bug/, docs/, infra/
+- **Plan directory:** plans/
+- **Active index:** plans/active/
+- **Delivered index:** plans/delivered/
+- **Sprint directory:** sprints/
+`);
+    fs.mkdirSync(path.join(repo, 'plans', 'delivered'), { recursive: true });
+    for (const slug of ['nest-a-b', 'nest-a']) {
+      w(`plans/2026-05-01-${slug}.md`, `# ${slug}\n\n## Status\n\n- **Phase:** Delivered\n- **Type:** feature\n`);
+      fs.symlinkSync(`../2026-05-01-${slug}.md`, path.join(repo, 'plans', 'delivered', `${slug}.md`));
+    }
+    w('sprints/2026-W20-nest-sprint.md', `# Sprint: Nest Sprint
+
+## Status
+
+- **Phase:** Closed
+
+### Must Have
+
+- [ ] [nest-a-b] Unchecked, plan is delivered — STALE
+- [ ] [nest-a] Unchecked, plan is delivered — STALE
+`);
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'fixture');
+    git(repo, 'push', '-q', 'origin', 'main');
+
+    const report = execFileSync('bash', [scan, '--offline'], { encoding: 'utf8', cwd: repo });
+    const lines = splitSections(report)['13'].split('\n').filter((l: string) => l.includes('unchecked but plan is'));
+    assert.ok(lines.some((l: string) => l.includes('[nest-a-b]')), `nest-a-b missing:\n${lines.join('\n')}`);
+    assert.ok(lines.some((l: string) => l.includes('[nest-a]')), `nest-a missing:\n${lines.join('\n')}`);
+    assert.equal(lines.length, 2);
+    assert.match(lastLine(report), /\bstale_tally=2\b/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Section 14: double-claimed branches (one branch listed by more than one plan).
 //

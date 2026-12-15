@@ -1753,8 +1753,8 @@ if [ -d "$SPRINT_DIR" ]; then
       fi
       # Dedupe: a plan with multiple waves appears multiple times in the file,
       # but we only report drift once per slug per sprint.
-      case "$seen_in_sprint" in
-        *"$member_slug"*) continue ;;
+      case $'\n'"$seen_in_sprint" in
+        *$'\n'"$member_slug"$'\n'*) continue ;;
       esac
       seen_in_sprint="$seen_in_sprint$member_slug"$'\n'
 
@@ -1861,8 +1861,8 @@ if [ -d "$SPRINT_DIR" ]; then
       [[ "$line" =~ ^-\ \[\ \]\ \[([^\]]+)\] ]] || continue
       local_slug="${BASH_REMATCH[1]}"
       # Dedupe: a plan with multiple waves appears multiple times.
-      case "$seen_stale_in_sprint" in
-        *"$local_slug"*) continue ;;
+      case $'\n'"$seen_stale_in_sprint" in
+        *$'\n'"$local_slug"$'\n'*) continue ;;
       esac
       seen_stale_in_sprint="$seen_stale_in_sprint$local_slug"$'\n'
 
@@ -1885,7 +1885,7 @@ print_or "$stale_tally_out" "  (none — every unchecked item's plan is still op
 echo
 
 # ---------------------------------------------------------------------------
-# 12. Double-claimed branches
+# 14. Double-claimed branches
 #
 # A branch listed by MORE THAN ONE plan. Reports every such branch, naming both
 # plans and the wave each lists it under, and repairs nothing — Manifesto
