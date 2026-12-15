@@ -10,7 +10,7 @@ license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: 1.3.1
+  version: 1.3.2
 compatibility: >-
   Designed for Claude Code and Cursor. Requires the `Task` tool for fan-out and
   node ≥ 20 for `../plot/scripts/board/plot-panel.mjs`.
