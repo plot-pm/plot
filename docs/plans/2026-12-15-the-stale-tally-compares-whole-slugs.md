@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** public-plot-narrows-to-planning
 - **Issue:** #4256
@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-15, jwloka, plan-PR #4258 merged
 - **Started:** 2026-12-15, Jan Wloka, `bug/the-stale-tally-compares-whole-slugs`
+- **Delivered:** 2026-12-15
 
 ## Changelog
 
