@@ -52,7 +52,7 @@ The sprint delivers two plans. One plan makes the documents describe the automat
 - [x] [the-checklist-badge-reads-the-newest-release] The checklist badge reads the newest release (#1839, plan PR #3699) <!-- pr: #3699, branch: bug/the-checklist-badge-orders-by-version -->
 
 ### Deferred
-- [ ] [the-bitbucket-client-sends-an-access-token] The Bitbucket client sends an access token (#3689, plan PR #3699) <!-- pr: #3699, branch: bug/the-bitbucket-client-sends-an-access-token -->
+- [x] [the-bitbucket-client-sends-an-access-token] The Bitbucket client sends an access token (#3689, plan PR #3699) <!-- pr: #3699, branch: bug/the-bitbucket-client-sends-an-access-token -->
 
 <!-- Items moved here during sprint when they won't make the timebox -->
 
