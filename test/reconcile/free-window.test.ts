@@ -34,6 +34,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFailure } from './exec-failure.ts';
+import { noMergedPrGh } from './no-merged-pr-gh.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
@@ -211,6 +212,7 @@ test('free window: the manifest names no branch between the finish and the hop',
         timeout: 120000,
         env: {
           ...process.env,
+          ...noMergedPrGh(path.dirname(wt)),
           PLOT_BRANCH: 'feature/seam',
           PLOT_WORKTREE: wt,
           PLOT_SLUG: 'freewin',

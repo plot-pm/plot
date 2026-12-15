@@ -20,6 +20,7 @@ import os from 'node:os';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { signalRecorded } from '../reconcile/own-process.ts';
+import { noMergedPrGh } from '../reconcile/no-merged-pr-gh.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(here, '..', '..');
@@ -113,7 +114,7 @@ function runWorkerLoop(env: { tmp?: string; manifestFile: any; worktreeDir: any;
     PLOT_WORKTREE: env.worktreeDir,
     PLOT_SLUG: 'test-slug',
     // Put our stub first in PATH so --next uses our stub
-    PATH: `${env.stubBin}:${process.env.PATH}`,
+    ...noMergedPrGh(path.dirname(env.worktreeDir), `${env.stubBin}:${process.env.PATH}`),
     ...extraEnv,
   };
 
@@ -228,7 +229,7 @@ test('manifest survives SIGKILL (no handler can run), and the reconcile sweep is
         PLOT_BRANCH: 'test/branch',
         PLOT_WORKTREE: env.worktreeDir,
         PLOT_SLUG: 'test-slug',
-        PATH: `${env.stubBin}:${process.env.PATH}`,
+        ...noMergedPrGh(path.dirname(env.worktreeDir), `${env.stubBin}:${process.env.PATH}`),
       },
       stdio: 'ignore',
     });

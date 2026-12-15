@@ -12,10 +12,12 @@ import { agentLogPath } from '../../shared/agent-log.ts';
 import { parseRunMarker, type BoardConfigReader } from '../../shared/board-run.ts';
 import { implementLogPath, implementStatePath } from '../../shared/implement-run.ts';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
+import type { MergedNameVerdict } from '@plot-pm/domain/rules/merged-name';
 import {
   BRANCH_RE,
   DISPATCH_CALLER_ENV,
   dispatchHome,
+  namedBranchMergedName,
   refusalDryRunLine,
   refusalReleaseReport,
   releaseRefusedSlice,
@@ -34,7 +36,9 @@ import {
  * With `--branch`, the implement briefs that branch and `plot-dispatch.sh`
  * hands over that branch alone, and the command refuses by name where the
  * bridged pulse does not show the branch as startable for the plan
- * (`no-pulse-reading`, `branch-not-in-plan`, `branch-foreign`, `branch-not-startable`). Without
+ * (`no-pulse-reading`, `branch-not-in-plan`, `branch-foreign`, `branch-not-startable`), and
+ * refuses `branch-merged-before` or `unaskable` where the branch name already
+ * has a merged PR or the host cannot say (`namedBranchMergedName`). Without
  * it, the first startable branch the pulse names is briefed.
  *
  * Holds what `POST /api/dispatch` decides: an `Implement command` must be
@@ -128,6 +132,8 @@ export interface DispatchCommandDeps {
   startWaitMs?: number;
   /** Names this launch's log apart from a concurrent launch's; this process's pid where absent. */
   launchId?: string;
+  /** Asks whether the named branch may be claimed; {@link namedBranchMergedName} where absent. */
+  mergedName?: (context: { repoRoot: string; scriptDir: string }, branch: string) => Promise<MergedNameVerdict>;
 }
 
 /** The process {@link runDetached} waits on. */
@@ -181,6 +187,7 @@ export const run = async (
   // prompt names it as `--branch`.
   const context = { repoRoot, scriptDir };
   const home = await dispatchHome(refsGit(context), context, slug, startReading(slug, args.branch));
+  const mergedName = args.branch === undefined ? undefined : await (deps.mergedName ?? namedBranchMergedName)(context, args.branch);
   const started = startDispatch({
     opts: { repoRoot, scriptsDir: scriptDir, scripts: deps.scripts },
     slug,
@@ -188,6 +195,7 @@ export const run = async (
     readCfg: deps.readCfg,
     startReading,
     home,
+    mergedName,
   });
   if (started.kind === 'refused') {
     warn(`plot-dispatch-command: ${started.reason}: ${started.detail}\n`);

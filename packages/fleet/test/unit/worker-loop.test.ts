@@ -280,6 +280,62 @@ describe('readPass — ROW 4, take-up', () => {
   });
 });
 
+describe('readPass — ROW 4, the merged-name reading', () => {
+  const countingHost = (answer: 'merged' | 'not-merged' | 'fail') => {
+    const calls: string[] = [];
+    const host = {
+      ...hostFixture(),
+      prMerged: async (branch: string) => {
+        calls.push(branch);
+        return answer === 'fail' ? failed('unaskable') : ({ ok: true, value: answer } as const);
+      },
+    };
+    return { host, calls };
+  };
+  const mergedRow = { number: 41, head: 'infra/x', state: 'MERGED', draft: false, checks: 'none', review: 'none', url: '' };
+
+  it('refuses from a settled index row with no host call', async () => {
+    const file = writeManifest({ session: 'sess-1', branch: 'infra/x', worktree: '/tmp/desk' });
+    const { host, calls } = countingHost('not-merged');
+    const readings = await readPass(ports({ host, indexRows: async () => [mergedRow] }), file, RUNNING_NONE, CONFIG, { since: null });
+    expect(readings.mergedName).toMatchObject({ kind: 'refused', reason: 'branch-merged-before', pr: 41 });
+    expect(calls).toEqual([]);
+  });
+
+  it('asks the host exactly once where the index holds no row', async () => {
+    const file = writeManifest({ session: 'sess-1', branch: 'infra/x', worktree: '/tmp/desk' });
+    const merged = countingHost('merged');
+    const refused = await readPass(ports({ host: merged.host, indexRows: async () => [] }), file, RUNNING_NONE, CONFIG, { since: null });
+    expect(refused.mergedName).toMatchObject({ kind: 'refused', reason: 'branch-merged-before' });
+    expect(merged.calls).toEqual(['infra/x']);
+    const fresh = countingHost('not-merged');
+    const free = await readPass(ports({ host: fresh.host }), file, RUNNING_NONE, CONFIG, { since: null });
+    expect(free.mergedName).toEqual({ kind: 'free' });
+    expect(fresh.calls).toEqual(['infra/x']);
+  });
+
+  it('reads unaskable where the host fails, and where the index read throws it still asks the host', async () => {
+    const file = writeManifest({ session: 'sess-1', branch: 'infra/x', worktree: '/tmp/desk' });
+    const { host, calls } = countingHost('fail');
+    const readings = await readPass(
+      ports({ host, indexRows: async () => Promise.reject(new Error('unreadable')) }),
+      file,
+      RUNNING_NONE,
+      CONFIG,
+      { since: null },
+    );
+    expect(readings.mergedName).toMatchObject({ kind: 'refused', reason: 'unaskable' });
+    expect(calls).toEqual(['infra/x']);
+  });
+
+  it('reads nothing of the name with no assignment', async () => {
+    const { host, calls } = countingHost('merged');
+    const readings = await readPass(ports({ host }), '/no/such/manifest.json', RUNNING_NONE, CONFIG, { since: null });
+    expect(readings.mergedName).toEqual({ kind: 'free' });
+    expect(calls).toEqual([]);
+  });
+});
+
 describe('readPass — ROW 4, a continuation answer waiting on the desk', () => {
   it('reads the continuation beside the take-up readings, carrying the manifest resumeId', async () => {
     const dir = tempDir('plot-worker-loop-desk-');

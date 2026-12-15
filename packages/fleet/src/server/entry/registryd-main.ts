@@ -713,7 +713,10 @@ export interface MergeMemo {
  * branch: a `merged` reading at any age, a `not-merged` or unanswered one for
  * {@link MERGE_REASK_MS}. A held unanswered reading is answered as a `failed`
  * result, so no consumer reads it as `not-merged`. A branch the index settles
- * as merged is answered `merged` with no call and leaves no held reading.
+ * as merged is answered `merged` with no call and leaves no held reading. The
+ * name is settled by its merged PR because a slice claim refuses a name that
+ * already has a merged PR (`branch-merged-before`), so a merged name is never
+ * claimed again.
  *
  * @param host - the host to ask.
  * @param settled - reads the heads the PR index settles as merged; read once

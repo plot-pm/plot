@@ -6,6 +6,7 @@ import { markReadyDecision } from '../rules/mark-ready.ts';
 import type { PromptExit } from '../rules/prompt-exit.ts';
 import type { ResetRefusal } from '../rules/reapable.ts';
 import type { WrongCut } from '../rules/slice-base.ts';
+import type { MergedNameVerdict } from '../rules/merged-name.ts';
 import type { CommitReading, MonitorVerdict, PermissionDenialReading } from '../rules/sample.ts';
 import { backgroundDropCorrection } from '../rules/background-drop.ts';
 import { mergeConflictCorrection } from '../rules/merge-conflict.ts';
@@ -80,6 +81,14 @@ export interface AgentLoopReadings {
   readonly base: string;
   /** Where the take-up cuts the branch from, and what the branch already records. Read at take-up only. */
   readonly cut: CutReading;
+  /**
+   * Whether a slice claim may take {@link assignedBranch}, from `askMergedName`.
+   * Read at take-up only; every other pass carries `free`, which nothing reads.
+   * A refusal ends the take-up before the desk reset, so it resets nothing and
+   * commits nothing. A desk that holds its own unlanded work on the branch is
+   * kept before this is read.
+   */
+  readonly mergedName: MergedNameVerdict;
   /**
    * The answer waiting in `.plot-worker.continue.md`, read at take-up only.
    * `null` where no continuation file sits on the desk.
@@ -792,6 +801,22 @@ export const agentLoop = (readings: AgentLoopReadings): Decision<AgentLoopDetail
         branch,
         exitCode: null,
         note: `the desk holds its own unlanded work on \`${branch}\`; no reset, no claim commit`,
+      });
+    }
+    // A MERGED BRANCH NAME IS NOT CLAIMED AGAIN, decided before the reset so
+    // a refusal resets nothing and commits nothing. `branch-merged-before`
+    // waits for a person to rename the slice and is recorded; `unaskable` is
+    // not, so the next pass asks again.
+    if (readings.mergedName.kind === 'refused') {
+      const { reason, detail } = readings.mergedName;
+      const writes: readonly Write[] =
+        reason === 'branch-merged-before'
+          ? [{ kind: 'refused-slice', branch, session: readings.session, reason: `branch-merged-before: ${detail}` }]
+          : [];
+      return decide('agent-loop', [...writes, { kind: 'assignment-clear', session: readings.session }], {
+        branch,
+        exitCode: null,
+        note: `${reason}: ${detail}; the assignment is cleared`,
       });
     }
     // A LOCAL BRANCH CUT FROM ANOTHER BASE IS NOT TAKEN UP, decided before

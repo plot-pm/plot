@@ -5,7 +5,8 @@ import { readConfig, scriptsFor } from './board.ts';
 import { readTail, type LogMissReason } from './worker-log.ts';
 import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.ts';
 import { localCapability } from './controllers/caller.ts';
-import { bodyBranch, dispatchHome, startReadingFromPulses, startDispatch } from '@plot-pm/fleet/shared/dispatch-command';
+import { bodyBranch, dispatchHome, namedBranchMergedName, startReadingFromPulses, startDispatch } from '@plot-pm/fleet/shared/dispatch-command';
+import type { MergedNameVerdict } from '@plot-pm/domain/rules/merged-name';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import type { DispatchReadingFor } from '@plot-pm/domain/rules/auto-dispatch';
 
@@ -262,6 +263,8 @@ export interface DispatchDeps {
   config?: (opts: BuildBoardOptions, key: string, fallback: string) => string;
   /** What to do about starting a plan; `startReadingFromPulses` over the board's pulses where absent. */
   startReading?: (opts: BuildBoardOptions, slug: string, branch?: string) => DispatchReadingFor;
+  /** Asks whether a named branch may be claimed; `namedBranchMergedName` where absent. */
+  mergedName?: (context: { repoRoot: string; scriptDir: string }, branch: string) => Promise<MergedNameVerdict>;
 }
 
 /**
@@ -393,6 +396,8 @@ export async function handleDispatch(
   // prompt names it as `--branch`, as `/api/implement`'s does.
   const context = { repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir };
   const home = await dispatchHome(opts.refs ?? refsGit(context), context, slug, startReading(slug, named.branch));
+  const mergedName =
+    named.branch === undefined ? undefined : await (deps.mergedName ?? namedBranchMergedName)(context, named.branch);
   const started = startDispatch({
     opts: { ...opts, scripts: scriptsFor(opts) },
     slug,
@@ -400,6 +405,7 @@ export async function handleDispatch(
     readCfg,
     startReading,
     home,
+    mergedName,
   });
   if (started.kind === 'refused') {
     const { status, kind: _kind, ...refusal } = started;

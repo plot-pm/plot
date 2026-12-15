@@ -25,6 +25,7 @@ import {
   hostShell,
   planStoreShell,
   prHoldPersonFile,
+  prIndexFile,
   processExec,
   processesShell,
   refsGit,
@@ -70,6 +71,9 @@ import {
   type TakeUpRefusal,
 } from '@plot-pm/domain/workflows/agent-loop';
 import { claimAnswer, type ClaimHolderAnswer } from '@plot-pm/domain/rules/claim';
+import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
+import { askMergedName } from '@plot-pm/domain/workflows/merged-name';
+import { prIndexRowsOf } from '../../shared/walk-index.ts';
 import type { Mergeability, Pr } from '@plot-pm/domain/entities/pr';
 import {
   readSliceSpend,
@@ -208,7 +212,12 @@ interface WaitClock {
 /** Every port this entry reads or writes through, composed once at start. */
 export interface WorkerLoopPorts extends LoopWritePorts {
   readonly build: BuildPort;
-  readonly host: Pick<Host, 'prState' | 'prReady'>;
+  readonly host: Pick<Host, 'prState' | 'prReady' | 'prMerged'>;
+  /**
+   * The PR index's rows, read at take-up for `askMergedName`. Absent, or a
+   * store that cannot be read, answers no rows, so the host is asked.
+   */
+  readonly indexRows?: () => Promise<readonly PrIndexRow[]>;
   readonly transcriptQuietSeconds: (worktree: string) => Promise<number | 'unavailable'>;
   /**
    * Names the plan that names a branch, for a run-log line written with no
@@ -346,6 +355,7 @@ export const workerLoopPorts = async (
     planOf: heldPlanNames(() => readPlanLines(planStoreShell(context))),
     build,
     host,
+    indexRows: prIndexRowsOf(host, prIndexFile({ cwd: context.repoRoot })),
     transcriptQuietSeconds: async (worktree: string) => quietReading(await transcript.quietSeconds(worktree)),
     recordSpend: async (worktree: string, branch: string, at: string) => {
       await recordSliceSpend(sliceSpendFile({ cwd: worktree }), { worktree, branch, at });
@@ -1121,6 +1131,8 @@ export const readPass = async (
     base: sliceBaseRef(manifest.base, config.base),
     // READ ONLY AT TAKE-UP, row 4 below; no other row writes a claim commit.
     cut: { verdict: 'ok', plotBase: sliceBaseRef(manifest.base, config.base).replace(/^origin\//, ''), declared: manifest.base.trim(), recorded: '' },
+    // READ ONLY AT TAKE-UP, row 4 below; no other row reads it.
+    mergedName: { kind: 'free' },
     continuation: null,
     running: prompt.running,
     exit: prompt.exit,
@@ -1194,11 +1206,12 @@ export const readPass = async (
     // desk's own branch is read before the reset touches it, so an
     // unlanded-work ending can name what the desk actually held (`#1281`), and
     // `agentLoop` uses a continuation only on that branch.
-    const [refusals, deskBranchAnswer, continuationRead, cut] = await Promise.all([
+    const [refusals, deskBranchAnswer, continuationRead, cut, mergedName] = await Promise.all([
       readResetRefusals(ports, worktree),
       ports.trees.currentBranch(worktree),
       readContinuation(worktree, manifest.resumeId),
       readCut(ports, worktree, branch, base.base, manifest.base),
+      (async () => askMergedName(branch, (await ports.indexRows?.().catch(() => [])) ?? [], (b) => ports.host.prMerged(b)))(),
     ]);
     if (continuationRead.kind === 'unreadable') {
       log(`plot-worker-loop: ${join(worktree, CONTINUATION_NAME)} is present but unreadable, so no answer reaches this run — ${continuationRead.error}`);
@@ -1216,6 +1229,7 @@ export const readPass = async (
       deskBranch: deskBranchAnswer.ok ? deskBranchAnswer.value : '',
       continuation,
       cut,
+      mergedName,
     };
   }
 

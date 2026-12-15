@@ -51,8 +51,10 @@ const isMergedRow = (row: PrIndexRow): boolean => row.state.toUpperCase() === 'M
  *
  * The merged listing answers one page of the host's newest merged PRs, so a
  * branch merged further back is missing from a listing that answered whole.
- * A merged row is a terminal answer and settles the branch. Any other row, and
- * a missing row, settles nothing.
+ * A merged row is a terminal answer and settles the branch. A branch name is
+ * settled by its merged PR because a slice claim refuses a name that already
+ * has a merged PR (`branch-merged-before`), so a merged name is never claimed
+ * again. Any other row, and a missing row, settles nothing.
  *
  * @param rows - the index's rows; empty where there is no index.
  * @returns the heads with a merged row.
@@ -177,8 +179,10 @@ const sameCommit = (a: string, b: string): boolean => {
  * A branch with no remote ref is settled by any settled merged row. A branch
  * whose remote ref exists is settled only where a merged row's `headSha` names
  * the ref's tip, so a recreated branch name inherits no earlier merge; a row
- * with no `headSha` settles no branch that has a ref. A head the index does
- * not settle answers false, which means *ask the host* and never *not merged*.
+ * with no `headSha` settles no branch that has a ref. A slice claim refuses a
+ * name that already has a merged PR (`branch-merged-before`), so a merged name
+ * is never claimed again. A head the index does not settle answers false,
+ * which means *ask the host* and never *not merged*.
  *
  * @param tips - the branch's entry from {@link indexSettledMergedTips}, or undefined.
  * @param refTip - the branch's remote ref tip, or null where it has no ref.

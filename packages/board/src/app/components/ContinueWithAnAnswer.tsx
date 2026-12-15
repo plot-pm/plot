@@ -97,6 +97,8 @@ export function refusalWord(reason: ContinueRefusal): string {
       return 'A live agent on this machine is assigned this branch — let it take the branch up, or stop it first.';
     case 'local-unpushed':
       return 'The local branch holds commits that origin lacks — push them or remove the branch, then restart.';
+    case 'branch-merged-before':
+      return 'This branch name already has a merged pull request — give the slice a new branch name.';
     case 'question-moved':
       // Pinned the way `merge` pins to a head — the desk moved on to a new
       // question while this answer was in flight.
