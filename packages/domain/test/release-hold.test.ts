@@ -7,12 +7,13 @@ import { releaseHoldAt } from '../src/adapters/release-hold/release-hold-file.ts
 import type { DefaultBranchReading } from '../src/entities/default-branch.ts';
 import type { Pr } from '../src/entities/pr.ts';
 import type { PrIndexRow } from '../src/entities/pr-index.ts';
-import type { ReleaseHoldRecord } from '../src/entities/release-hold.ts';
+import { decodeReleaseHold, encodeReleaseHold, type ReleaseHoldRecord } from '../src/entities/release-hold.ts';
 import type { ReleaseHoldPersonRecord } from '../src/entities/release-hold-person.ts';
 import { answered } from '../src/port-result.ts';
 import {
   advanceReleaseHold,
   autoReleaseHold,
+  liftedOn,
   releaseHoldModeOf,
   releaseWaiting,
   RELEASE_HOLD_PASS_MS,
@@ -180,7 +181,7 @@ describe('advanceReleaseHold', () => {
   it('a lift ends the hold for its head, and a new head starts it again within the budget', () => {
     const lift = person({ act: 'lift' });
     const lifted = advanceReleaseHold(held(), pass({ person: lift }), T0 + MIN, BOUND);
-    expect(lifted).toEqual({ record: held({ since: null, spentMs: MIN, at: iso(T0 + MIN) }), holds: false });
+    expect(lifted).toEqual({ record: held({ since: null, liftedAt: iso(T0), spentMs: MIN, at: iso(T0 + MIN) }), holds: false });
     expect(advanceReleaseHold(lifted.record, pass({ person: lift }), T0 + 2 * MIN, BOUND)).toEqual({ record: lifted.record, holds: false });
     const row = releaseRow({ headSha: HEAD_B, checksSha: HEAD_B });
     expect(advanceReleaseHold(lifted.record, pass({ row, person: lift }), T0 + 3 * MIN, BOUND)).toEqual({
@@ -192,6 +193,93 @@ describe('advanceReleaseHold', () => {
   it('leaves the record as it is where the row is absent or has no head', () => {
     expect(advanceReleaseHold(held(), pass({ row: null }), T0 + MIN, BOUND)).toEqual({ record: held(), holds: false });
     expect(advanceReleaseHold(held(), pass({ row: releaseRow({ headSha: undefined }) }), T0 + MIN, BOUND)).toEqual({ record: held(), holds: false });
+  });
+});
+
+describe('one lift ends every hold of the release (#4255)', () => {
+  const S = T0 - 10 * MIN;
+  const L = T0;
+  const rowB = releaseRow({ headSha: HEAD_B, checksSha: HEAD_B });
+  const rowC = releaseRow({ headSha: HEAD_C, checksSha: HEAD_C });
+  const autoB = (over: Partial<ReleaseHoldRecord> = {}): ReleaseHoldRecord => held({ head: HEAD_B, since: iso(S), spentMs: 10 * MIN, at: iso(L - 30_000), ...over });
+  const liftA = person({ act: 'lift', head: HEAD_A, at: iso(L) });
+  const waiting = (auto: ReleaseHoldRecord | null, row: PrIndexRow, now: number) =>
+    releaseWaiting({ rows: [row], record: liftA, auto }, 'main', now, BOUND);
+
+  it('a lift for head A ends the automatic hold at head B that started before it, before the next pass', () => {
+    expect(waiting(autoB(), rowB, L + 1_000)).toEqual({ holds: false });
+  });
+
+  it('stays ended over four consecutive passes on head B, and a new head C holds again', () => {
+    const passes: ReleaseHoldRecord[] = [];
+    let record: ReleaseHoldRecord | null = autoB();
+    for (let i = 1; i <= 4; i += 1) {
+      const now = L + i * 5_000;
+      const out = advanceReleaseHold(record, pass({ row: rowB, person: liftA }), now, BOUND);
+      expect(out.holds).toBe(false);
+      if (i === 1) {
+        expect(out.record).toEqual(autoB({ since: null, liftedAt: iso(L), spentMs: 10 * MIN + 35_000, at: iso(now) }));
+      } else {
+        expect(out.record).toBe(record);
+      }
+      record = out.record;
+      passes.push(record as ReleaseHoldRecord);
+      expect(waiting(record, rowB, now + 1)).toEqual({ holds: false });
+    }
+    const now = L + 30_000;
+    const next = advanceReleaseHold(record, pass({ row: rowC, person: liftA }), now, BOUND);
+    expect(next).toEqual({
+      record: { v: 1, pr: 3719, head: HEAD_C, since: iso(now), spentMs: 10 * MIN + 35_000, at: iso(now) },
+      holds: true,
+    });
+    expect(waiting(next.record, rowC, now + 1)).toMatchObject({ holds: true, by: 'auto' });
+  });
+
+  it('a hold on B that started after the lift still holds', () => {
+    const later = autoB({ since: iso(L + 1_000), spentMs: 0, at: iso(L + 1_000) });
+    expect(waiting(later, rowB, L + 2_000)).toMatchObject({ holds: true, by: 'auto' });
+    expect(advanceReleaseHold(later, pass({ row: rowB, person: liftA }), L + 6_000, BOUND)).toMatchObject({ holds: true, record: { since: iso(L + 1_000) } });
+  });
+
+  it('a lift for another PR ends no hold of this PR', () => {
+    const other = person({ act: 'lift', pr: 3700, head: HEAD_A, at: iso(L) });
+    expect(releaseWaiting({ rows: [rowB], record: other, auto: autoB() }, 'main', L + 1_000, BOUND)).toMatchObject({ holds: true, by: 'auto' });
+    expect(advanceReleaseHold(autoB(), pass({ row: rowB, person: other }), L + 5_000, BOUND)).toMatchObject({ holds: true });
+  });
+
+  it('a lift at the same instant as since ends the hold', () => {
+    const tie = autoB({ since: iso(L) });
+    expect(waiting(tie, rowB, L + 1_000)).toEqual({ holds: false });
+    expect(advanceReleaseHold(tie, pass({ row: rowB, person: liftA }), L + 5_000, BOUND)).toMatchObject({ holds: false, record: { since: null, liftedAt: iso(L) } });
+  });
+
+  it('a lift that names the hold\'s head ends it, and it stays ended on the next pass', () => {
+    const liftB = person({ act: 'lift', head: HEAD_B, at: iso(S - MIN) });
+    const first = advanceReleaseHold(autoB(), pass({ row: rowB, person: liftB }), L + 5_000, BOUND);
+    expect(first).toMatchObject({ holds: false, record: { since: null, liftedAt: iso(S - MIN) } });
+    expect(advanceReleaseHold(first.record, pass({ row: rowB, person: liftB }), L + 10_000, BOUND)).toEqual({ record: first.record, holds: false });
+  });
+
+  it('an unparseable lift time ends nothing by time and falls back to the head', () => {
+    const bad = person({ act: 'lift', head: HEAD_A, at: 'not a time' });
+    expect(releaseWaiting({ rows: [rowB], record: bad, auto: autoB() }, 'main', L + 1_000, BOUND)).toMatchObject({ holds: true, by: 'auto' });
+  });
+
+  it('liftedOn reads liftedAt where since is null, and an unread start ends nothing by time', () => {
+    expect(liftedOn(liftA, 3719, HEAD_B, null, iso(L))).toBe(true);
+    expect(liftedOn(liftA, 3719, HEAD_B, null, iso(L + 1))).toBe(false);
+    expect(liftedOn(liftA, 3719, HEAD_B, null)).toBe(false);
+    expect(liftedOn(liftA, 3719, HEAD_B, 'not a time')).toBe(false);
+    expect(liftedOn(liftA, 3719, HEAD_A, null)).toBe(true);
+    expect(liftedOn(person({ head: HEAD_A, at: iso(L) }), 3719, HEAD_B, iso(S))).toBe(false);
+    expect(liftedOn(null, 3719, HEAD_B, iso(S))).toBe(false);
+  });
+
+  it('decodeReleaseHold reads a record with and without liftedAt', () => {
+    const plain = autoB();
+    const ended = autoB({ since: null, liftedAt: iso(L) });
+    expect(decodeReleaseHold(encodeReleaseHold(plain))).toEqual(plain);
+    expect(decodeReleaseHold(encodeReleaseHold(ended))).toEqual(ended);
   });
 });
 

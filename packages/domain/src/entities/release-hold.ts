@@ -21,6 +21,11 @@ export const ReleaseHoldRecordSchema = z
     since: z.string().nullable(),
     /** The milliseconds held for `pr` while fleetd ran, over every head. */
     spentMs: z.number().int().nonnegative(),
+    /**
+     * The `at` of the person lift that ended the hold on `head`, ISO-8601; absent
+     * where no lift ended it. A pass on the same head reads it as an ended hold.
+     */
+    liftedAt: z.string().optional(),
     /** When the last pass wrote the record, ISO-8601, this machine's clock. */
     at: z.string(),
   })
