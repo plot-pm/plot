@@ -48,7 +48,7 @@ Issue #4256 was seen while reviewing #3667 and measured on 2026-12-15. Verified 
 
 ### The stale tally compares whole slugs
 
-- `bug/the-stale-tally-compares-whole-slugs` — section 13 de-duplicates on the exact slug and the double-claimed comment carries number 14 <!-- builds: the `case` pattern at plot-reconcile-scan.sh:1864-1868 and the comment at :1888 --> <!-- tests: test/reconcile/scan.test.ts, fails before the change: a fixture sprint with unchecked items [nest-a-b] then [nest-a], both plans delivered, reports both in section 13 and reads stale_tally= one higher than the existing fixture's count; before the change the nest-a line is absent --> → TBD
+- `bug/the-stale-tally-compares-whole-slugs` — section 13 de-duplicates on the exact slug and the double-claimed comment carries number 14 <!-- builds: the `case` pattern at plot-reconcile-scan.sh:1864-1868 and the comment at :1888 --> <!-- tests: test/reconcile/scan.test.ts, fails before the change: a fixture sprint with unchecked items [nest-a-b] then [nest-a], both plans delivered, reports both in section 13 and reads stale_tally= one higher than the existing fixture's count; before the change the nest-a line is absent --> → TBD → #4261
 
 ## Notes
 
