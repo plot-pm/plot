@@ -18,6 +18,7 @@ Public Plot narrows to planning (#4257): it keeps the plan model, the planning s
 <!-- add items here -->
 
 ### Should Have
+- [ ] [the-stale-tally-compares-whole-slugs] The stale tally compares whole slugs (#4256) <!-- pr: #4258, branch: bug/the-stale-tally-compares-whole-slugs -->
 
 <!-- add items here -->
 
