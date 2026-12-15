@@ -17,7 +17,7 @@ const ask = (argv: string[], uid = 501) => {
 describe('plot-fleetctl-start.mjs', () => {
   it('exits 2 for an unknown verb or a missing argument', () => {
     expect(ask(['nope']).code).toBe(2);
-    expect(ask(['reload', 'com.plot-pm.fleetd']).code).toBe(2);
+    expect(ask(['reload', 'pm.plot.fleetd']).code).toBe(2);
   });
 
   it('candidates classifies the stdin snapshot and writes it back byte for byte', () => {

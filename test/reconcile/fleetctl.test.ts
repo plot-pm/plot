@@ -1389,7 +1389,7 @@ test('--stop of an unloaded supervisor still exits 0 and says so', () => {
 const onLaunchd = os.platform() === 'darwin';
 
 const unitTemplate = () =>
-  path.join(units, onLaunchd ? 'com.plot-pm.fleetd.plist' : 'plot-fleetd.service');
+  path.join(units, onLaunchd ? 'pm.plot.fleetd.plist' : 'plot-fleetd.service');
 
 // THE UNIT NAME FOLLOWS THE LABEL ON BOTH PLATFORMS since #1053. This
 // hardcoded `plot-registryd.service` while a labelled `--start` writes
@@ -1437,7 +1437,7 @@ const startWith = (label: string, { searchDirs = [], harness, systemd = !onLaunc
 } = {}) => {
   const { root, box, ctl, fleetLabel, guardBin } = sandbox(label, writeProbe ? { writeProbe } : {});
   if (editTemplate) {
-    const tpl = path.join(root, 'skills', 'plot', 'units', onLaunchd && !systemd ? 'com.plot-pm.fleetd.plist' : 'plot-fleetd.service');
+    const tpl = path.join(root, 'skills', 'plot', 'units', onLaunchd && !systemd ? 'pm.plot.fleetd.plist' : 'plot-fleetd.service');
     fs.writeFileSync(tpl, editTemplate(fs.readFileSync(tpl, 'utf8')));
   }
   const home = path.join(box, 'home');
@@ -1735,7 +1735,7 @@ test('a systemd fill quotes ExecStart and PLOT_REPO_ROOT and doubles % in a path
 // keys a job by the `Label` inside it (#1051); a systemd unit has no label
 // field, so the service keeps five and its identity problem is #1053's.
 const PLACEHOLDERS = {
-  'com.plot-pm.fleetd.plist': ['__FLEETD__', '__HARNESS_DIR__', '__LABEL__', '__NODE_DIR__', '__NODE__', '__REPO_ROOT__'],
+  'pm.plot.fleetd.plist': ['__FLEETD__', '__HARNESS_DIR__', '__LABEL__', '__NODE_DIR__', '__NODE__', '__REPO_ROOT__'],
   'plot-fleetd.service': ['__FLEETD__', '__HARNESS_DIR__', '__NODE_DIR__', '__NODE__', '__REPO_ROOT__'],
 };
 
@@ -1762,7 +1762,7 @@ test('the fill leaves no placeholder in either unit', () => {
 });
 
 test('the filled plist is valid XML', () => {
-  const filled = fs.readFileSync(path.join(units, 'com.plot-pm.fleetd.plist'), 'utf8')
+  const filled = fs.readFileSync(path.join(units, 'pm.plot.fleetd.plist'), 'utf8')
     .replaceAll('__LABEL__', 'com.example.supplied')
     .replaceAll('__REPO_ROOT__', '/tmp/repo')
     .replaceAll('__NODE__', '/tmp/node')
@@ -1830,7 +1830,7 @@ test('the filled systemd unit is well-formed', () => {
 // defect reproducing on half the installations.
 
 test('both units start the daemon with --start-agents', () => {
-  const plist = fs.readFileSync(path.join(units, 'com.plot-pm.fleetd.plist'), 'utf8');
+  const plist = fs.readFileSync(path.join(units, 'pm.plot.fleetd.plist'), 'utf8');
   const service = fs.readFileSync(path.join(units, 'plot-fleetd.service'), 'utf8');
 
   // The plist names it as its own `ProgramArguments` entry — a flag appended to
@@ -1842,7 +1842,7 @@ test('both units start the daemon with --start-agents', () => {
 });
 
 test('the launchd unit does not declare ProcessType: Background', () => {
-  const plist = fs.readFileSync(path.join(units, 'com.plot-pm.fleetd.plist'), 'utf8');
+  const plist = fs.readFileSync(path.join(units, 'pm.plot.fleetd.plist'), 'utf8');
 
   // `Background` is the class macOS deprioritises AND evicts first. Measured
   // 2026-09-07: six evictions in one session, every one under load, caught at
@@ -1937,7 +1937,7 @@ printf '%s' "$(fleet_install_state)"`;
  * the default name is invisible to a run that overrides the label — the
  * reading would be `not-installed` for a test that just installed a unit.
  *
- * THE DEFAULT IS THE NEW BARE DEFAULT, `com.plot-pm.fleetd` — the label a run
+ * THE DEFAULT IS THE NEW BARE DEFAULT, `pm.plot.fleetd` — the label a run
  * with no `PLOT_FLEET_LABEL` override resolves to (`plot-fleetctl.sh:90`).
  * `installState()`'s callers pass no override, so a unit written under the
  * OLD default was invisible to them: `unit_target` composed a path this
@@ -1946,7 +1946,7 @@ printf '%s' "$(fleet_install_state)"`;
  *
  * @param label - the sandbox's `fleetLabel`; omitted only where no unit is written
  */
-function fakeHome(box: string, { unit = false, label = 'com.plot-pm.fleetd' } = {}) {
+function fakeHome(box: string, { unit = false, label = 'pm.plot.fleetd' } = {}) {
   const home = path.join(box, 'home');
   const agents = path.join(home, 'Library', 'LaunchAgents');
   fs.mkdirSync(agents, { recursive: true });
@@ -2158,7 +2158,7 @@ test('--status reports its install state ON the summary line, in every state', (
  *   label is asked. `{ label, workdir }` answers loaded, with that working
  *   directory line, ONLY for that one label; every other label gets launchd's
  *   real 113. A test needs that when two labels are in play: the resolved
- *   `$LABEL` and the default `com.plot-pm.fleetd`. `workdir` of `null` omits
+ *   `$LABEL` and the default `pm.plot.fleetd`. `workdir` of `null` omits
  *   the working-directory line (the "cannot determine" case
  *   `supervisor_checkout` reads as `unknown`).
  * @param opts.unloadOnBootout - with `loaded: { label }` only: a `bootout` or
@@ -2732,7 +2732,7 @@ test('--dry-run reports the state it would act on, and writes nothing', () => {
  * @param opts.plotConfig - written as this sandbox's `CLAUDE.md`, for a
  *   configured `Fleet label` key
  * @param opts.defaultLoaded - a `{ workdir }` passed through to `stubPlatform`
- *   as `loaded: { label: 'com.plot-pm.fleetd', workdir }`, so `launchctl
+ *   as `loaded: { label: 'pm.plot.fleetd', workdir }`, so `launchctl
  *   print` answers LOADED only for the bare default label and absent for the
  *   resolved `$LABEL` — the two-label case this slice adds. `workdir` may be
  *   a function receiving the sandbox's own `root`, for "serves this
@@ -2751,7 +2751,7 @@ test('--dry-run reports the state it would act on, and writes nothing', () => {
 /** What `startAndReadLabel` sets up besides the label override. */
 type StartLabelOpts = {
   plotConfig?: string;
-  defaultLoaded?: { workdir: string | null | ((root: string) => string) };
+  defaultLoaded?: { workdir: string | null | ((root: string) => string); label?: string };
   unloadOnBootout?: boolean;
   expectRefusal?: boolean;
   writtenLabel?: string;
@@ -2763,14 +2763,14 @@ const startAndReadLabel = (label: string, env: { PLOT_FLEET_LABEL?: string; }, o
   const home = fakeHome(box);
   const bin = stubPlatform(box, opts.defaultLoaded
     ? {
-      loaded: { label: 'com.plot-pm.fleetd', workdir: typeof opts.defaultLoaded.workdir === 'function' ? opts.defaultLoaded.workdir(root) : opts.defaultLoaded.workdir },
+      loaded: { label: opts.defaultLoaded.label ?? 'pm.plot.fleetd', workdir: typeof opts.defaultLoaded.workdir === 'function' ? opts.defaultLoaded.workdir(root) : opts.defaultLoaded.workdir },
       unloadOnBootout: opts.unloadOnBootout,
     }
     : {});
   const runEnv = { HOME: home, PATH: withHarness(box, bin, process.env.PATH), ...env };
   const r = run(ctl, ['--start'], root, guardBin, runEnv);
   if (opts.expectRefusal) return { r, root, box, ctl, guardBin, home, runEnv };
-  const unitName = `${opts.writtenLabel ?? env.PLOT_FLEET_LABEL ?? 'com.plot-pm.fleetd'}.plist`;
+  const unitName = `${opts.writtenLabel ?? env.PLOT_FLEET_LABEL ?? 'pm.plot.fleetd'}.plist`;
   const target = path.join(home, 'Library', 'LaunchAgents', unitName);
   assert.ok(fs.existsSync(target), `no unit was filled at ${target}:\n${r.out}`);
   const unit = fs.readFileSync(target, 'utf8');
@@ -2787,7 +2787,7 @@ test('label: an unset override writes the default Label, never an empty one', ()
   // A FILL THAT SUBSTITUTES AN EMPTY STRING passes the placeholder gate — no
   // `__LABEL__` survives it — and installs a job launchd cannot key.
   const { unit, label } = startAndReadLabel('label-default', {});
-  assert.equal(label, 'com.plot-pm.fleetd', `the default label did not reach the unit:\n${unit}`);
+  assert.equal(label, 'pm.plot.fleetd', `the default label did not reach the unit:\n${unit}`);
 });
 
 // ── The label is resolved from config too, and the variable outranks it ───────
@@ -2846,7 +2846,7 @@ test('label: --dry-run names the label that --start then writes', () => {
 //
 // `$LABEL` is the only label refusal 4 ever asked about, by name. A checkout
 // that declares its own `Fleet label` key but still has a supervisor loaded
-// under the OLD default `com.plot-pm.fleetd` — e.g. right after the key was
+// under the OLD default `pm.plot.fleetd` — e.g. right after the key was
 // added but before anything unloaded that unit — was invisible to that check:
 // `--start` would load a SECOND supervisor under the configured label, and
 // two supervisors now watch one estate's queue concurrently.
@@ -2863,20 +2863,20 @@ test('label: a default-label supervisor serving this checkout refuses --start un
   if (refused.runEnv === undefined) throw new Error('startAndReadLabel: expectRefusal returns the sandbox');
   const { r, root, box, ctl, guardBin, home, runEnv } = refused;
   assert.equal(r.status, 1, r.out);
-  assert.match(r.out, /'com\.plot-pm\.fleetd' is already loaded, serving THIS repository/, r.out);
+  assert.match(r.out, /'pm\.plot\.fleetd' is already loaded, serving THIS repository/, r.out);
   const printed = r.out.match(/PLOT_FLEET_LABEL=(\S+) plot-fleetctl\.sh --stop/)?.[1];
-  assert.equal(printed, 'com.plot-pm.fleetd', `the refusal names no stop under the default label:\n${r.out}`);
+  assert.equal(printed, 'pm.plot.fleetd', `the refusal names no stop under the default label:\n${r.out}`);
 
   // THE ADVICE, FOLLOWED. A string test cannot show that the printed stop
   // unloads the job; this run does.
   const stop = run(ctl, ['--stop', '--wait', '1'], root, guardBin, { ...runEnv, PLOT_FLEET_LABEL: printed });
   const calls = launchctlCalls(path.join(box, 'launchctl.calls'));
-  assert.ok(calls.includes(`bootout gui/${process.getuid!()}/com.plot-pm.fleetd`),
+  assert.ok(calls.includes(`bootout gui/${process.getuid!()}/pm.plot.fleetd`),
     `the printed stop booted out nothing:\n${calls.join('\n')}\n${stop.out}`);
 
   // The guarded `launchctl bootstrap` exits 1 after the fill; only the refusal's absence is asserted.
   const again = run(ctl, ['--start'], root, guardBin, runEnv);
-  assert.doesNotMatch(again.out, /'com\.plot-pm\.fleetd' is already loaded/, again.out);
+  assert.doesNotMatch(again.out, /'pm\.plot\.fleetd' is already loaded/, again.out);
   const target = path.join(home, 'Library', 'LaunchAgents', 'com.example.configured.plist');
   assert.ok(fs.existsSync(target), `no unit was filled at ${target}:\n${again.out}`);
 });
@@ -2901,15 +2901,15 @@ test('label: a default-label supervisor cannot be determined and does not block 
 });
 
 test('label: with no configured Fleet label, a default-label supervisor elsewhere still refuses under ordinary refusal 4', () => {
-  // With no `Fleet label` key, `$LABEL` is `com.plot-pm.fleetd`, so the
-  // default-label check never runs (its `[ "$LABEL" != com.plot-pm.fleetd ]`
+  // With no `Fleet label` key, `$LABEL` is `pm.plot.fleetd`, so the
+  // default-label check never runs (its `[ "$LABEL" != pm.plot.fleetd ]`
   // guard) — the refusal below comes from refusal 4 asking about `$LABEL`.
   const { r } = startAndReadLabel('label-default-no-key', {}, {
     defaultLoaded: { workdir: (root: string) => root },
     expectRefusal: true,
   });
   assert.equal(r.status, 1, r.out);
-  assert.match(r.out, /'com\.plot-pm\.fleetd' is already loaded, serving THIS repository/, r.out);
+  assert.match(r.out, /'pm\.plot\.fleetd' is already loaded, serving THIS repository/, r.out);
 });
 
 // ── A consumer repository: Plot installed somewhere else (#969) ───────────────
@@ -3155,15 +3155,15 @@ out=$(supervisor_workdir); rc=$?; printf '%s|%s|%s' "$rc" "$out" "$(supervisor_c
 
 // ── --start migrates an old-label unit serving this checkout (the rename) ─────
 //
-// THE LABEL CHANGED DEFAULT from `com.plot-pm.registryd` to `com.plot-pm.fleetd`
+// THE LABEL CHANGED DEFAULT from `com.plot-pm.registryd` to `pm.plot.fleetd`
 // (`plot-fleetctl.sh:90`), and `--start` under the bare NEW default migrates an
 // old-label unit that belongs to THIS checkout rather than leaving it orphaned
 // — `plot-fleetctl.sh:1013-1040`. Nothing here used `PLOT_FLEET_LABEL` to name
 // the sandbox's own per-test label, because the migration branch only runs
-// `if [ "$LABEL" = com.plot-pm.fleetd ]` — the bare default, unset. Every case
+// `if [ "$LABEL" = pm.plot.fleetd ]` — the bare default, unset. Every case
 // below runs with no override, so the suite's own mutual-exclusion concern
 // (why `sandbox()` mints a label this machine does not hold) does not apply to
-// `com.plot-pm.fleetd` itself: this machine's real fleet, if any, runs under
+// `pm.plot.fleetd` itself: this machine's real fleet, if any, runs under
 // its own developer-chosen label or the legacy default, never under a
 // `.test-<label>-<pid>` suffix, so the bare new default is itself as safe to
 // probe as a minted one — and the bare OLD default is exactly what this block
@@ -3176,6 +3176,11 @@ out=$(supervisor_workdir); rc=$?; printf '%s|%s|%s' "$rc" "$out" "$(supervisor_c
 // the migration branch and refusal 4 to both read false) from "the old default
 // is loaded, serving some workdir" (needed to drive the three cases below).
 
+/** The older of the two old default labels, before `com.plot-pm.fleetd`. */
+const OLD_DEFAULT = 'com.plot-pm.registryd';
+/** The default until the rename to `pm.plot.fleetd`. */
+const OLD_FLEETD = 'com.plot-pm.fleetd';
+
 /**
  * Arm the sandbox's guard bin as a Darwin machine that answers `launchctl
  * print` differently depending on which label is asked about: the bare OLD
@@ -3187,7 +3192,7 @@ out=$(supervisor_workdir); rc=$?; printf '%s|%s|%s' "$rc" "$out" "$(supervisor_c
  *   such line (the "cannot determine" case)
  * @returns the file every non-`print` launchctl call is appended to
  */
-function holdOldLabelOnly(box: string, guardBin: string, oldWorkdir: string|null, { unloads = false } = {}) {
+function holdOldLabelOnly(box: string, guardBin: string, oldWorkdir: string|null, { unloads = false, old = OLD_DEFAULT } = {}) {
   const calls = path.join(box, 'launchctl.calls');
   const gone = path.join(box, 'old-label.gone');
   const write = (name: string, body: string) => {
@@ -3197,7 +3202,7 @@ function holdOldLabelOnly(box: string, guardBin: string, oldWorkdir: string|null
   };
   write('uname', '[ "$1" = "-s" ] && echo Darwin || exec /usr/bin/uname "$@"');
   const printed = [
-    `gui/501/com.plot-pm.registryd = {`,
+    `gui/501/${old} = {`,
     `\tactive count = 1`,
     ...(oldWorkdir === null ? [] : [`\tworking directory = ${oldWorkdir}`]),
     `\tpid = 4242`,
@@ -3206,12 +3211,12 @@ function holdOldLabelOnly(box: string, guardBin: string, oldWorkdir: string|null
   write('launchctl', [
     'if [ "$1" = print ]; then',
     '  case "$2" in',
-    `    */com.plot-pm.registryd) [ -f '${gone}' ] && exit 113; ${printed}; exit 0 ;;`,
+    `    */${old}) [ -f '${gone}' ] && exit 113; ${printed}; exit 0 ;;`,
     '    *) exit 113 ;;',
     '  esac',
     'fi',
     `echo "$*" >> '${calls}'`,
-    ...(unloads ? [`case "$*" in "bootout "*/com.plot-pm.registryd) : > '${gone}'; exit 0 ;; esac`] : []),
+    ...(unloads ? [`case "$*" in "bootout "*/${old}) : > '${gone}'; exit 0 ;; esac`] : []),
     'exit 113',
   ].join('\n'));
   return calls;
@@ -3226,24 +3231,24 @@ function holdOldLabelOnly(box: string, guardBin: string, oldWorkdir: string|null
  * @param opts.rule - `missing` moves the old-label rule's bundle away; `silent`
  *   replaces it with one that exits 3 and prints nothing
  */
-function underNewDefault(label: string, oldWorkdir: WorkdirFor, args = ['--start'], { unloads = false, rule }: { unloads?: boolean; rule?: 'missing' | 'silent' } = {}) {
+function underNewDefault(label: string, oldWorkdir: WorkdirFor, args = ['--start'], { unloads = false, rule, old = OLD_DEFAULT }: { unloads?: boolean; rule?: 'missing' | 'silent'; old?: string } = {}) {
   const s = sandbox(label);
   const bundle = path.join(path.dirname(s.ctl), 'board', 'plot-old-label.mjs');
   if (rule === 'missing') fs.renameSync(bundle, path.join(s.box, 'moved-plot-old-label.mjs'));
   if (rule === 'silent') fs.writeFileSync(bundle, 'process.exit(3);\n');
-  const calls = holdOldLabelOnly(s.box, s.guardBin, typeof oldWorkdir === 'function' ? oldWorkdir(s) : oldWorkdir, { unloads });
-  const home = fakeHome(s.box, { unit: true, label: 'com.plot-pm.registryd' });
+  const calls = holdOldLabelOnly(s.box, s.guardBin, typeof oldWorkdir === 'function' ? oldWorkdir(s) : oldWorkdir, { unloads, old });
+  const home = fakeHome(s.box, { unit: true, label: old });
   const r = run(s.ctl, args, s.root, s.guardBin, { HOME: home });
-  const oldPlist = path.join(home, 'Library', 'LaunchAgents', 'com.plot-pm.registryd.plist');
+  const oldPlist = path.join(home, 'Library', 'LaunchAgents', `${old}.plist`);
   return { ...s, r, calls: launchctlCalls(calls), oldPlist, bundle };
 }
 // The stub unloads on the first `bootout`, so `--wait` is never spent when
 // `unloads` is set: a runner-load-proof bound costs nothing there. Only a stub
 // that never unloads needs the short bound, to keep the refusal case fast.
 const UNLOAD_WAIT = (opts: { unloads?: boolean } | undefined) => (opts?.unloads ? '60' : '1');
-const startUnderNewDefault = (label: string, oldWorkdir: WorkdirFor, opts?: { unloads?: boolean; rule?: 'missing' | 'silent' }) =>
+const startUnderNewDefault = (label: string, oldWorkdir: WorkdirFor, opts?: { unloads?: boolean; rule?: 'missing' | 'silent'; old?: string }) =>
   underNewDefault(label, oldWorkdir, ['--start', '--wait', UNLOAD_WAIT(opts)], opts);
-const OLD_BOOTOUT = `bootout gui/${process.getuid!()}/com.plot-pm.registryd`;
+const OLD_BOOTOUT = `bootout gui/${process.getuid!()}/${OLD_DEFAULT}`;
 
 test('migration: an old-label unit serving this checkout is booted out and removed', () => {
   const armed = (s: Sandbox) => { armedStopMarker(s.root); return s.root; };
@@ -3255,7 +3260,7 @@ test('migration: an old-label unit serving this checkout is booted out and remov
   assert.equal(fs.existsSync(oldPlist), false, "the old label's plist survived the migration");
   // THE RUN CONTINUES UNDER THE NEW LABEL and exits 1 later, at the
   // `launchctl bootstrap` the sandbox's guard refuses (exit 113).
-  assert.match(r.out, /filled .*com\.plot-pm\.fleetd\.plist/, r.out);
+  assert.match(r.out, /filled .*pm\.plot\.fleetd\.plist/, r.out);
 });
 
 test('migration: an old-label unit that does not unload refuses, keeps its plist and installs nothing', () => {
@@ -3267,7 +3272,7 @@ test('migration: an old-label unit that does not unload refuses, keeps its plist
   assert.match(r.out, /did NOT unload within 1s/, r.out);
   assert.doesNotMatch(r.out, /unloaded and removed/, r.out);
   assert.ok(fs.existsSync(oldPlist), 'the old plist was removed although its job is still loaded');
-  assert.doesNotMatch(r.out, /filled .*com\.plot-pm\.fleetd\.plist/, r.out);
+  assert.doesNotMatch(r.out, /filled .*pm\.plot\.fleetd\.plist/, r.out);
 });
 
 test('migration: --dry-run names the migration and boots out nothing', () => {
@@ -3300,7 +3305,7 @@ test('old label: --status leaves an old-label supervisor of another checkout out
   const other = fs.realpathSync(scratch('plot-fleetctl-other-'));
   const { r } = underNewDefault('old-status-other', other, ['--status']);
   assert.equal(r.status, 1, r.out);
-  assert.match(r.out, /not installed \(com\.plot-pm\.fleetd\)/, r.out);
+  assert.match(r.out, /not installed \(pm\.plot\.fleetd\)/, r.out);
 });
 
 test('old label: --stop unloads it, confirmed, and removes its plist', () => {
@@ -3328,6 +3333,124 @@ test('old label: --stop never touches an old-label supervisor of another checkou
   assert.equal(r.status, 0, r.out);
   assert.deepEqual(calls, []);
   assert.ok(fs.existsSync(oldPlist));
+});
+
+// ── The default before the rename to `pm.plot.*` is migrated like registryd ───
+//
+// `com.plot-pm.fleetd` was the default until it became `pm.plot.fleetd`. A unit
+// loaded under it that serves this checkout is the same fleet under its old
+// name, so `--start` under the new default retires it rather than installing a
+// second supervisor beside it. Each case below is the registryd case above,
+// asked of the other old label.
+
+const fleetdOld = { old: OLD_FLEETD };
+const FLEETD_BOOTOUT = `bootout gui/${process.getuid!()}/${OLD_FLEETD}`;
+
+test('migration: a com.plot-pm.fleetd unit serving this checkout is booted out and removed', () => {
+  const armed = (s: Sandbox) => { armedStopMarker(s.root); return s.root; };
+  const { r, calls, oldPlist, root } = underNewDefault('migrate-fleetd', armed, ['--start', '--wait', '60'], { unloads: true, ...fleetdOld });
+  assert.equal(fs.existsSync(stopMarkerOf(root)), false, 'a stop marker outlived the migrating --start');
+  assert.match(r.out, /unloading the old label 'com\.plot-pm\.fleetd' — it serves this repository/, r.out);
+  assert.match(r.out, /^  unloaded and removed$/m, r.out);
+  assert.ok(calls.includes(FLEETD_BOOTOUT), `no bootout of the old label was recorded:\n${calls.join('\n')}`);
+  assert.equal(fs.existsSync(oldPlist), false, "the old label's plist survived the migration");
+  assert.match(r.out, /filled .*pm\.plot\.fleetd\.plist/, r.out);
+});
+
+test('migration: a com.plot-pm.fleetd unit that does not unload refuses and installs nothing', () => {
+  const { r, calls, oldPlist } = underNewDefault('migrate-fleetd-stuck', (s: Sandbox) => s.root, ['--start', '--wait', '1'], fleetdOld);
+  assert.equal(r.status, 1, r.out);
+  assert.ok(calls.includes(FLEETD_BOOTOUT), calls.join('\n'));
+  assert.match(r.out, /did NOT unload within 1s/, r.out);
+  assert.ok(fs.existsSync(oldPlist), 'the old plist was removed although its job is still loaded');
+  assert.doesNotMatch(r.out, /filled .*pm\.plot\.fleetd\.plist/, r.out);
+});
+
+test('migration: --dry-run names the com.plot-pm.fleetd migration and boots out nothing', () => {
+  const dry = underNewDefault('migrate-fleetd-dry', (s: Sandbox) => s.root, ['--start', '--dry-run'], { unloads: true, ...fleetdOld });
+  assert.equal(dry.r.status, 0, dry.r.out);
+  assert.match(dry.r.out, /would migrate the old label 'com\.plot-pm\.fleetd'/, dry.r.out);
+  assert.deepEqual(dry.calls, []);
+  assert.ok(fs.existsSync(dry.oldPlist), 'a dry run removed the old plist');
+});
+
+test('migration: a com.plot-pm.fleetd unit serving another checkout is never touched', () => {
+  const other = fs.realpathSync(scratch('plot-fleetctl-other-'));
+  const { r, calls, oldPlist } = underNewDefault('migrate-fleetd-other', other, ['--start', '--wait', '1'], { unloads: true, ...fleetdOld });
+  assert.doesNotMatch(r.out, /unloading the old label/, r.out);
+  assert.ok(!calls.includes(FLEETD_BOOTOUT), calls.join('\n'));
+  assert.ok(fs.existsSync(oldPlist));
+});
+
+test('migration: a com.plot-pm.fleetd unit naming no working directory refuses rather than installing beside it', () => {
+  const { r, calls, oldPlist } = underNewDefault('migrate-fleetd-unknown', null, ['--start', '--wait', '1'], { unloads: true, ...fleetdOld });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /com\.plot-pm\.fleetd.*cannot be determined/, r.out);
+  assert.deepEqual(calls, []);
+  assert.ok(fs.existsSync(oldPlist));
+});
+
+test('old label: --status names a supervisor still running under com.plot-pm.fleetd', () => {
+  const { r, calls } = underNewDefault('old-fleetd-status', (s: Sandbox) => s.root, ['--status'], fleetdOld);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /supervisor: running \(pid 4242\) — com\.plot-pm\.fleetd/, r.out);
+  assert.match(r.out, /^  under the old label; \/plot-fleet --start migrates it$/m, r.out);
+  assert.deepEqual(calls, []);
+});
+
+test('old label: --stop unloads a com.plot-pm.fleetd unit, confirmed, and removes its plist', () => {
+  const { r, calls, oldPlist } = underNewDefault('old-fleetd-stop', (s: Sandbox) => s.root, ['--stop', '--wait', '60'], { unloads: true, ...fleetdOld });
+  assert.equal(r.status, 0, r.out);
+  assert.ok(calls.includes(FLEETD_BOOTOUT), calls.join('\n'));
+  assert.ok(!fs.existsSync(oldPlist), r.out);
+});
+
+test('label: a PLOT_FLEET_LABEL of com.plot-pm.fleetd is kept exactly', () => {
+  const { label, unit } = startAndReadLabel('label-keeps-old-prefix', { PLOT_FLEET_LABEL: OLD_FLEETD });
+  assert.equal(label, OLD_FLEETD, `the override was renamed:\n${unit}`);
+});
+
+test('label: a PLOT_FLEET_LABEL of com.plot-pm.fleetd still refuses beside a pm.plot.fleetd supervisor serving this checkout', () => {
+  const refused = startAndReadLabel('label-old-prefix-beside-default', { PLOT_FLEET_LABEL: OLD_FLEETD }, {
+    defaultLoaded: { workdir: (root: string) => root },
+    unloadOnBootout: true,
+    expectRefusal: true,
+  });
+  if (refused.runEnv === undefined) throw new Error('startAndReadLabel: expectRefusal returns the sandbox');
+  const { r, box } = refused;
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /'pm\.plot\.fleetd' is already loaded, serving THIS repository/, r.out);
+  const calls = launchctlCalls(path.join(box, 'launchctl.calls'));
+  assert.deepEqual(calls, [], 'the refusal booted out or bootstrapped something');
+});
+
+test('label: a configured label still refuses beside a com.plot-pm.fleetd supervisor serving this checkout', () => {
+  const refused = startAndReadLabel('label-configured-beside-old-default', {}, {
+    plotConfig: CONFIGURED_LABEL,
+    defaultLoaded: { workdir: (root: string) => root, label: OLD_FLEETD },
+    unloadOnBootout: true,
+    expectRefusal: true,
+  });
+  if (refused.runEnv === undefined) throw new Error('startAndReadLabel: expectRefusal returns the sandbox');
+  const { r, box } = refused;
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /'com\.plot-pm\.fleetd' is already loaded, serving THIS repository/, r.out);
+  assert.deepEqual(launchctlCalls(path.join(box, 'launchctl.calls')), [], 'the refusal booted out or bootstrapped something');
+});
+
+test('label: a configured Fleet label under com.plot-pm. is kept exactly', () => {
+  const { label, unit } = startAndReadLabel('label-config-old-prefix', {}, {
+    plotConfig: `# t\n\n## Plot Config\n\n- **Fleet label:** ${OLD_FLEETD}.configured\n`,
+    writtenLabel: `${OLD_FLEETD}.configured`,
+  });
+  assert.equal(label, `${OLD_FLEETD}.configured`, `the configured label was renamed:\n${unit}`);
+});
+
+test('unit name: the new default maps to plot-fleetd and a label under it to plot-fleetd-<name>', () => {
+  const { ctl } = sandbox('unitname-new-default');
+  assert.equal(unitNameFor(ctl, 'pm.plot.fleetd'), 'plot-fleetd');
+  assert.equal(unitNameFor(ctl, 'pm.plot.fleetd.ewz-kus-portal'), 'plot-fleetd-ewz-kus-portal');
+  assert.equal(unitNameFor(ctl, 'com.plot-pm.fleetd'), 'plot-fleetd');
 });
 
 // A RULE THAT CANNOT BE ASKED NAMES ITS BUNDLE, never the unreadable checkout:
@@ -3384,7 +3507,7 @@ test('migration: no old-label unit loaded is silently skipped', () => {
 });
 
 test('migration: a custom label never enters the migration branch', () => {
-  // THE GUARD IS `$LABEL = com.plot-pm.fleetd` EXACTLY. An operator's own
+  // THE GUARD IS `$LABEL = pm.plot.fleetd` EXACTLY. An operator's own
   // label — this sandbox's minted `fleetLabel`, itself under the old prefix —
   // must never probe or touch `com.plot-pm.registryd`, even when that old
   // default happens to be loaded and serving this very checkout: the migration
@@ -3545,6 +3668,19 @@ test('systemd: refusal 4 still refuses when the label\'s own unit is active', ()
   assert.equal(r.status, 1);
   assert.match(r.out, /is already loaded/);
   assert.match(r.out, new RegExp(`systemctl --user show ${name.replace(/[.]/g, '\\.')}`));
+});
+
+test('systemd: the old and the new default are one unit, so a live plot-fleetd is not migrated away', () => {
+  // BOTH DEFAULTS MAP TO `plot-fleetd.service`. Read as an old label serving this
+  // checkout, the live unit would be unloaded and removed by the very `--start`
+  // that is about to rewrite it.
+  const { root, box, ctl, guardBin } = sandbox('systemd-one-unit');
+  const home = fakeHome(box);
+  const sd = stubSystemd(box, { active: ['plot-fleetd'], workdir: root });
+  const r = run(ctl, ['--start', '--dry-run'], root, guardBin, {
+    HOME: home, PATH: withHarness(box, sd.bin, guardBin, process.env.PATH),
+  });
+  assert.doesNotMatch(r.out, /migrate the old label|unloading the old label/, r.out);
 });
 
 test('systemd: --status and --stop ask about the unit --start wrote', () => {
@@ -4065,7 +4201,7 @@ test('processes: the arm follows uname, not platform(), so a host with no init s
 // unreadable line or verb exits 2, which `old_label_action` refuses on.
 // `start`, `start-default`, `stop` and `serves` take four more arguments:
 // label, platform, read command, root.
-const LABEL_ARGS = ['com.plot-pm.fleetd', 'launchd', "launchctl print gui/501/com.plot-pm.fleetd", '/repos/a'];
+const LABEL_ARGS = ['pm.plot.fleetd', 'launchd', "launchctl print gui/501/pm.plot.fleetd", '/repos/a'];
 const askOldLabel = (line: string, verb?: string, extra: string[] = []) => {
   const bundle = path.join(scripts, 'board', 'plot-old-label.mjs');
   return spawnSync(process.execPath, [bundle, ...(verb ? [verb] : []), ...extra], { input: line, encoding: 'utf8' });
@@ -4100,10 +4236,10 @@ test('old-label bundle: start-default refuses only this checkout and names the s
   const this_ = askOldLabel('this /repos/a\n', 'start-default', LABEL_ARGS);
   assert.equal(this_.stdout, 'refuse\n');
   assert.match(this_.stderr, /is already loaded, serving THIS repository \(\/repos\/a\)/);
-  assert.match(this_.stderr, /PLOT_FLEET_LABEL=com\.plot-pm\.fleetd plot-fleetctl\.sh --stop/);
+  assert.match(this_.stderr, /PLOT_FLEET_LABEL=pm\.plot\.fleetd plot-fleetctl\.sh --stop/);
   assert.doesNotMatch(this_.stderr, /--restart/);
   assert.doesNotMatch(this_.stderr, /--stop, then/);
-  assert.match(this_.stderr, /~\/Library\/LaunchAgents\/com\.plot-pm\.fleetd\.plist/);
+  assert.match(this_.stderr, /~\/Library\/LaunchAgents\/pm\.plot\.fleetd\.plist/);
   assert.match(this_.stderr, /stops the dispatched agents of this checkout/);
 
   // The printed label is the one the bundle was asked about, never a constant.
@@ -4113,7 +4249,7 @@ test('old-label bundle: start-default refuses only this checkout and names the s
 
   for (const platform of ['systemd', 'none']) {
     const off = askOldLabel('this /repos/a\n', 'start-default', [LABEL_ARGS[0], platform, ...LABEL_ARGS.slice(2)]);
-    assert.match(off.stderr, /PLOT_FLEET_LABEL=com\.plot-pm\.fleetd plot-fleetctl\.sh --stop/, platform);
+    assert.match(off.stderr, /PLOT_FLEET_LABEL=pm\.plot\.fleetd plot-fleetctl\.sh --stop/, platform);
     assert.doesNotMatch(off.stderr, /LaunchAgents/, `${platform} named a launchd unit file`);
   }
 
@@ -4146,11 +4282,11 @@ test('old-label bundle: serves prints the --status line for every reading and ne
   );
   assert.equal(
     askOldLabel('unknown\n', 'serves', LABEL_ARGS).stdout,
-    '  serves:  cannot determine — launchd names no working directory for com.plot-pm.fleetd\n',
+    '  serves:  cannot determine — launchd names no working directory for pm.plot.fleetd\n',
   );
 });
 test('old-label bundle: a missing label argument exits 2 and prints no action', () => {
-  const r = askOldLabel('this /repos/a\n', 'stop', ['com.plot-pm.fleetd', 'launchd']);
+  const r = askOldLabel('this /repos/a\n', 'stop', ['pm.plot.fleetd', 'launchd']);
   assert.equal(r.status, 2);
   assert.equal(r.stdout, '');
 });
@@ -4913,7 +5049,7 @@ test('--start under a configured label refuses beside a default-label supervisor
     expectRefusal: true,
   });
   assert.equal(r.status, 1, r.out);
-  assert.match(r.out, /'com\.plot-pm\.fleetd' is already loaded, serving THIS repository/, r.out);
+  assert.match(r.out, /'pm\.plot\.fleetd' is already loaded, serving THIS repository/, r.out);
 });
 
 // THE TWO READINGS AGREE. For every directory a job can name and every checkout

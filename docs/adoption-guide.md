@@ -126,7 +126,7 @@ This tier is [the fleet](automation-spectrum.md#the-fleet), and the operator run
    /plot-fleet --status
    ```
 
-   Check: `--once` prints a `plot-fleetd tick agents=… held=…` line, and `--status` exits 0. On macOS, `launchctl print "gui/$(id -u)/com.plot-pm.fleetd"` shows the unit and `tail -f .plot/logs/fleetd.log` shows ticks. On Linux, `systemctl --user status plot-fleetd` shows the unit and `journalctl --user -u plot-fleetd -f` shows ticks.
+   Check: `--once` prints a `plot-fleetd tick agents=… held=…` line, and `--status` exits 0. On macOS, `launchctl print "gui/$(id -u)/pm.plot.fleetd"` shows the unit and `tail -f .plot/logs/fleetd.log` shows ticks. On Linux, `systemctl --user status plot-fleetd` shows the unit and `journalctl --user -u plot-fleetd -f` shows ticks.
 
    Person: read any refusal to the end, because each of the five refusals names its repair. On Linux, run the one `sudo` command.
 

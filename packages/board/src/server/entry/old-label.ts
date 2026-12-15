@@ -5,6 +5,7 @@ import {
   type OldLabelVerb,
   type LabelVerb,
 } from '@plot-pm/domain/rules/old-label-migration';
+import { unitNameFor } from '@plot-pm/domain/rules/unit-name';
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
@@ -16,7 +17,7 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * ```
  * printf 'this /work/plot\n' | node plot-old-label.mjs retire
  * unload-and-remove
- * printf 'another /work/other\n' | node plot-old-label.mjs stop com.plot-pm.fleetd launchd 'launchctl print gui/501/com.plot-pm.fleetd' /work/plot
+ * printf 'another /work/other\n' | node plot-old-label.mjs stop pm.plot.fleetd launchd 'launchctl print gui/501/pm.plot.fleetd' /work/plot
  * refuse
  * ```
  *
@@ -39,6 +40,9 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * the unit file to remove, then `/plot-fleet --start`: the caller's own
  * `--stop` acts on the configured label and leaves the default-label job
  * loaded. `serves` prints its line on stdout and never refuses.
+ *
+ * `unit-name <label>` reads no stdin and prints the systemd unit name the
+ * label maps to (`unitNameFor`), which `plot-fleetctl.sh` asks once at start.
  *
  * A bundle, because `plot-fleetctl.sh` ships in the plugin, where
  * `packages/` does not exist. A line the rule does not know, a verb it does
@@ -84,7 +88,7 @@ export const verbFrom = (arg: string | undefined): Verb => {
     return arg;
   }
   throw new Error(
-    `expected the verb 'retire', 'status', 'start', 'start-default', 'stop' or 'serves', got '${arg ?? ''}'`,
+    `expected the verb 'retire', 'status', 'start', 'start-default', 'stop', 'serves' or 'unit-name', got '${arg ?? ''}'`,
   );
 };
 
@@ -211,6 +215,11 @@ export const run = (
   writeErr: (s: string) => void = (s) => process.stderr.write(s),
 ): number => {
   try {
+    if (argv[0] === 'unit-name') {
+      if (argv[1] === undefined) throw new Error("expected 'unit-name <label>'");
+      write(`${unitNameFor(argv[1])}\n`);
+      return 0;
+    }
     const verb = verbFrom(argv[0]);
     const reading = readingFrom(text);
     if (verb === 'retire' || verb === 'status') {

@@ -116,7 +116,7 @@
 #   Fleet label         the launchd/systemd label this checkout's supervisor
 #                       loads under. Read by `plot-fleetctl.sh --start`, which
 #                       checks `PLOT_FLEET_LABEL` first when set and non-empty,
-#                       then this key, then the default `com.plot-pm.fleetd` —
+#                       then this key, then the default `pm.plot.fleetd` —
 #                       so a second checkout can declare the key instead of
 #                       exporting the env var. Absent or empty = the default,
 #                       unaffecting a single-checkout project.

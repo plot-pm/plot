@@ -11,11 +11,19 @@ import type { FleetState } from '@plot-pm/domain/ports/fleet-state';
 import type { FleetdHeartbeatStore } from '@plot-pm/domain/ports/fleetd-heartbeat';
 
 /**
+ * The launchd labels that were the default before `pm.plot.fleetd`. The plist
+ * hands the daemon no label, so a unit still loaded under one of them computes
+ * the new default for itself after it picks up new code.
+ */
+const OLD_DEFAULT_LABELS: readonly string[] = ['com.plot-pm.fleetd', 'com.plot-pm.registryd'];
+
+/**
  * Reads whether an init system started this process, from its environment.
  *
  * `XPC_SERVICE_NAME` is set by launchd to the job label. Terminal applications
  * also set it, to their own bundle name, so only a value equal to the fleet's
- * label reads as launchd. `INVOCATION_ID` is set by systemd for each unit
+ * label reads as launchd, or, where the fleet's label is the default
+ * `pm.plot.fleetd`, one of the older default labels. `INVOCATION_ID` is set by systemd for each unit
  * invocation. No process runs.
  *
  * @param env - the process environment.
@@ -24,7 +32,7 @@ import type { FleetdHeartbeatStore } from '@plot-pm/domain/ports/fleetd-heartbea
  */
 export const supervisedFrom = (env: Record<string, string | undefined>, label: string): FleetdSupervised => {
   const xpc = env.XPC_SERVICE_NAME;
-  if (xpc !== undefined && xpc !== '' && xpc === label) return 'launchd';
+  if (xpc !== undefined && xpc !== '' && (xpc === label || (label === 'pm.plot.fleetd' && OLD_DEFAULT_LABELS.includes(xpc)))) return 'launchd';
   const invocation = env.INVOCATION_ID;
   if (invocation !== undefined && invocation !== '') return 'systemd';
   return 'none';

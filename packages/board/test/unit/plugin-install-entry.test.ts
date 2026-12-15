@@ -130,10 +130,10 @@ describe('plot-plugin-install entry', () => {
     const ask = (loaded: string, agents: string): { code: number; out: string; err: string } => {
       let out = '';
       let err = '';
-      const code = run(['--reload', loaded, REPO, '', 'com.plot-pm.fleetd'], (s) => (out += s), port, (s) => (err += s), () => true, () => agents);
+      const code = run(['--reload', loaded, REPO, '', 'pm.plot.fleetd'], (s) => (out += s), port, (s) => (err += s), () => true, () => agents);
       return { code, out, err };
     };
-    expect(ask(OLD, '')).toEqual({ code: EXIT.ok, out: '1\n', err: `reloading 'com.plot-pm.fleetd': it runs ${OLD}\n` });
+    expect(ask(OLD, '')).toEqual({ code: EXIT.ok, out: '1\n', err: `reloading 'pm.plot.fleetd': it runs ${OLD}\n` });
     expect(ask('', '')).toEqual({ code: EXIT.ok, out: '0\n', err: '' });
     const refused = ask(OLD, '  desk-a (pid 11)\n');
     expect(refused.code).toBe(EXIT.refused);

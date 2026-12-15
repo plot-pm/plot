@@ -3977,8 +3977,8 @@ export const run = async (
   };
   const fleetLabel =
     process.env.PLOT_FLEET_LABEL ||
-    (args.once ? '' : await readConfigAsync({ repoRoot, scriptsDir }, 'Fleet label', 'com.plot-pm.fleetd')) ||
-    'com.plot-pm.fleetd';
+    (args.once ? '' : await readConfigAsync({ repoRoot, scriptsDir }, 'Fleet label', 'pm.plot.fleetd')) ||
+    'pm.plot.fleetd';
   // THE WATCH SET ARMS ONLY FOR THE LOOP, and only where git names a common
   // directory: a root that is no repository watches nothing and reports 0 of 0.
   // THE TICK WAITS ON A TRIGGER, NOT ON A CADENCE: a scan that drained a non-empty pending set,

@@ -20,7 +20,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const unitsDir = join(repoRoot, 'skills/plot/units');
 const read = (name: string) => readFileSync(join(unitsDir, name), 'utf8');
 
-const PLIST = 'com.plot-pm.fleetd.plist';
+const PLIST = 'pm.plot.fleetd.plist';
 const SERVICE = 'plot-fleetd.service';
 
 describe('a unit exists for each init system', () => {

@@ -23,7 +23,7 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * node plot-fleetctl-start.mjs reload <label> <platform> <unit>
  * ps axww -o pid=,ppid=,uid=,args= | node plot-fleetctl-start.mjs candidates <scan-script>
  * printf '%s' "$rows" | node plot-fleetctl-start.mjs processes
- * launchctl kickstart -k gui/501/com.plot-pm.fleetd
+ * launchctl kickstart -k gui/501/pm.plot.fleetd
  * node plot-fleetctl-start.mjs reload-failed <label> <exit-code> <reload-cmd> <read-cmd>
  * node plot-fleetctl-start.mjs restarted <label> <old-pid> <new-pid> <commit> <wait> <read-cmd>
  * ```

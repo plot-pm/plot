@@ -1,7 +1,7 @@
 /**
- * What `plot-fleetctl.sh` does with a supervisor loaded under the old default
- * label `com.plot-pm.registryd`, given which checkout it serves and which verb
- * asks.
+ * What `plot-fleetctl.sh` does with a supervisor loaded under an old default
+ * label (`com.plot-pm.fleetd` or `com.plot-pm.registryd`), given which
+ * checkout it serves and which verb asks.
  *
  * The caller reads the loaded job once (`plot-fleetctl.sh`'s
  * `supervisor_checkout`) and hands the answer in; this rule does no I/O.

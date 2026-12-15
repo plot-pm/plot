@@ -6,7 +6,7 @@
   Replace the four placeholders before installing:
     __LABEL__       the launchd label (`plot-fleetctl.sh` fills PLOT_FLEET_LABEL
                     when set, else the `Fleet label` config key, else the
-                    default com.plot-pm.fleetd)
+                    default pm.plot.fleetd)
     __REPO_ROOT__   absolute path to the repository this daemon supervises
     __NODE__        absolute path to node 26, the major `.nvmrc` pins (`which node` under `nvm use`)
     __FLEETD__      absolute path to plot-fleetd.mjs

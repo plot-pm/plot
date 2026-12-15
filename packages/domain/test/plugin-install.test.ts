@@ -277,7 +277,7 @@ describe('unitReload', () => {
   const installed: PluginInstall = { registry: 'installed', scope: 'user', installPath: USER, version: '2.45.0' };
   const BUNDLE = `${USER}/skills/plot/scripts/board/plot-fleetd.mjs`;
   const OLD = '/plugins/cache/plot-marketplace/plot/2.39.0/skills/plot/scripts/board/plot-fleetd.mjs';
-  const LABEL = 'com.plot-pm.fleetd';
+  const LABEL = 'pm.plot.fleetd';
 
   it('reloads a unit naming another bundle than the install where no agent runs', () => {
     expect(unitReload(OLD, installed, () => true, LABEL, '\n')).toEqual({

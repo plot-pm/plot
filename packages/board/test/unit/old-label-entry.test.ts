@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { readingFrom, run } from '../../src/server/entry/old-label.ts';
 
-const LABEL_ARGS = ['com.plot-pm.fleetd', 'launchd', 'launchctl print gui/501/com.plot-pm.fleetd', '/work/plot'];
+const LABEL_ARGS = ['pm.plot.fleetd', 'launchd', 'launchctl print gui/501/pm.plot.fleetd', '/work/plot'];
 
 /** Runs the entry and collects what it writes to stdout and to the refusal stream. */
 const ask = (text: string, argv: readonly (string | undefined)[]) => {
@@ -22,6 +22,17 @@ describe('old-label entry: readingFrom', () => {
   it('throws on a line that is none of the three', () => {
     expect(() => readingFrom('elsewhere /work/plot')).toThrow(/expected 'this <path>'/);
     expect(() => readingFrom('this')).toThrow(/expected 'this <path>'/);
+  });
+});
+
+describe('old-label entry: unit-name', () => {
+  it('prints the unit name for a label, with no stdin reading', () => {
+    expect(ask('', ['unit-name', 'pm.plot.fleetd'])).toEqual({ code: 0, out: 'plot-fleetd\n', err: '' });
+    expect(ask('', ['unit-name', 'com.plot-pm.registryd.mine'])).toEqual({ code: 0, out: 'plot-registryd-mine\n', err: '' });
+  });
+
+  it('exits 2 and prints nothing when the label is missing', () => {
+    expect(ask('', ['unit-name'])).toEqual({ code: 2, out: '', err: '' });
   });
 });
 
@@ -50,7 +61,7 @@ describe('old-label entry: run', () => {
     const r = ask(text, [verb, ...LABEL_ARGS]);
     expect(r.code).toBe(0);
     expect(r.out).toBe(`${word}\n`);
-    if (word === 'refuse') expect(r.err).toMatch(/^plot-fleetctl: 'com\.plot-pm\.fleetd'/);
+    if (word === 'refuse') expect(r.err).toMatch(/^plot-fleetctl: 'pm\.plot\.fleetd'/);
     else expect(r.err).toBe('');
   });
 

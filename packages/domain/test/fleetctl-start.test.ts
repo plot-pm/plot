@@ -56,7 +56,7 @@ describe('startProbeRefusal', () => {
 });
 
 const reading = (over: Partial<RestartReading> = {}): RestartReading => ({
-  label: 'com.plot-pm.fleetd',
+  label: 'pm.plot.fleetd',
   platform: 'launchd',
   loaded: true,
   pid: '4242',
@@ -77,7 +77,7 @@ describe('restartPlan', () => {
   it('previews the unit, the pid and the commit on a dry run', () => {
     expect(restartPlan(reading({ dryRun: true }))).toEqual({
       kind: 'preview',
-      message: 'would reload com.plot-pm.fleetd (launchd) — agents untouched\n  supervisor pid: 4242\n  bundle commit:  abc1234',
+      message: 'would reload pm.plot.fleetd (launchd) — agents untouched\n  supervisor pid: 4242\n  bundle commit:  abc1234',
     });
   });
 
@@ -94,16 +94,16 @@ describe('restartPlan', () => {
 
 describe('reloadCommand', () => {
   it('names launchctl kickstart -k in the gui domain, never bootout', () => {
-    expect(reloadCommand({ label: 'com.plot-pm.fleetd', platform: 'launchd', unit: 'plot-fleetd', uid: 501 })).toEqual([
+    expect(reloadCommand({ label: 'pm.plot.fleetd', platform: 'launchd', unit: 'plot-fleetd', uid: 501 })).toEqual([
       'launchctl',
       'kickstart',
       '-k',
-      'gui/501/com.plot-pm.fleetd',
+      'gui/501/pm.plot.fleetd',
     ]);
   });
 
   it('names systemctl --user restart for the unit', () => {
-    expect(reloadCommand({ label: 'com.plot-pm.fleetd', platform: 'systemd', unit: 'plot-fleetd', uid: 1000 })).toEqual([
+    expect(reloadCommand({ label: 'pm.plot.fleetd', platform: 'systemd', unit: 'plot-fleetd', uid: 1000 })).toEqual([
       'systemctl',
       '--user',
       'restart',
@@ -118,19 +118,19 @@ describe('reloadCommand', () => {
 
 describe('reloadFailedReport', () => {
   it('names the reload command and its exit code, not a missing pid', () => {
-    expect(reloadFailedReport({ label: 'com.plot-pm.fleetd', exitCode: '113', command: 'launchctl kickstart -k gui/501/com.plot-pm.fleetd', readCmd: 'launchctl print gui/501/com.plot-pm.fleetd' })).toBe(
-      "plot-fleetctl: the reload of 'com.plot-pm.fleetd' failed with exit 113: launchctl kickstart -k gui/501/com.plot-pm.fleetd\n  Read it: launchctl print gui/501/com.plot-pm.fleetd",
+    expect(reloadFailedReport({ label: 'pm.plot.fleetd', exitCode: '113', command: 'launchctl kickstart -k gui/501/pm.plot.fleetd', readCmd: 'launchctl print gui/501/pm.plot.fleetd' })).toBe(
+      "plot-fleetctl: the reload of 'pm.plot.fleetd' failed with exit 113: launchctl kickstart -k gui/501/pm.plot.fleetd\n  Read it: launchctl print gui/501/pm.plot.fleetd",
     );
   });
 });
 
 describe('restartReport', () => {
-  const result = { label: 'com.plot-pm.fleetd', commit: 'abc1234', waitSeconds: '30', readCmd: 'launchctl print gui/$(id -u)/com.plot-pm.fleetd' };
+  const result = { label: 'pm.plot.fleetd', commit: 'abc1234', waitSeconds: '30', readCmd: 'launchctl print gui/$(id -u)/pm.plot.fleetd' };
 
   it('reports both pids and the commit when the pid changed', () => {
     expect(restartReport({ ...result, oldPid: '4242', newPid: '5555' })).toEqual({
       ok: true,
-      message: 'supervisor restarted — com.plot-pm.fleetd\n  old pid: 4242\n  new pid: 5555\n  bundle commit: abc1234\n  agents untouched',
+      message: 'supervisor restarted — pm.plot.fleetd\n  old pid: 4242\n  new pid: 5555\n  bundle commit: abc1234\n  agents untouched',
     });
   });
 
@@ -138,7 +138,7 @@ describe('restartReport', () => {
     const report = restartReport({ ...result, oldPid: '4242', newPid: '4242' });
     expect(report.ok).toBe(false);
     expect(report.message).toBe(
-      "plot-fleetctl: 'com.plot-pm.fleetd' reported no new pid within 30s (was 4242, now 4242)\n  Read it: launchctl print gui/$(id -u)/com.plot-pm.fleetd",
+      "plot-fleetctl: 'pm.plot.fleetd' reported no new pid within 30s (was 4242, now 4242)\n  Read it: launchctl print gui/$(id -u)/pm.plot.fleetd",
     );
   });
 

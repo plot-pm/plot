@@ -82,6 +82,7 @@ export * from './rules/resume.ts';
 export * from './rules/fresh-agent.ts';
 export * from './rules/movable.ts';
 export * from './rules/old-label-migration.ts';
+export * from './rules/unit-name.ts';
 export * from './rules/fleetctl-start.ts';
 export * from './rules/process-candidates.ts';
 export * from './rules/phase.ts';

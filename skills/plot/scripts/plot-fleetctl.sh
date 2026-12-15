@@ -97,8 +97,8 @@ git rev-parse --git-dir >/dev/null 2>&1 || { echo "plot-fleetctl: not a git repo
 # never seen; a key that outranked it would read the operator's live fleetd
 # again. A failed or absent key read is not a value — it falls through to
 # the default, same as `plot-boardctl.sh`'s `Board port` read.
-LABEL="${PLOT_FLEET_LABEL:-$(PLOT_REPO_ROOT="$repo_root" "$script_dir/plot-config.sh" get "Fleet label" "com.plot-pm.fleetd" 2>/dev/null)}"
-LABEL="${LABEL:-com.plot-pm.fleetd}"
+LABEL="${PLOT_FLEET_LABEL:-$(PLOT_REPO_ROOT="$repo_root" "$script_dir/plot-config.sh" get "Fleet label" "pm.plot.fleetd" 2>/dev/null)}"
+LABEL="${LABEL:-pm.plot.fleetd}"
 UNIT_DIR="$script_dir/../units"
 
 # THE SYSTEMD UNIT'S NAME, DERIVED FROM THE LABEL. launchd keys a job by the
@@ -107,24 +107,14 @@ UNIT_DIR="$script_dir/../units"
 # target take this answer — a hardcoded name wrote two checkouts into one file
 # and made refusal 4 ask about a unit it did not name (#1053).
 #
-# THE DEFAULT LABEL MAPS TO `plot-fleetd`, the current name. THE OLD PREFIX
-# `com.plot-pm.registryd` KEEPS ITS OWN MAPPING FOREVER: a custom label an
-# operator installed under it is their name, not this repo's to rename, and
-# `--stop`/`--status` must still find it by the same filename `--start` gave
-# it. A custom label under either prefix loses that leading prefix, has each
-# byte systemd refuses in a unit name replaced by `-`, and gains the matching
-# `plot-registryd-`/`plot-fleetd-` filename prefix — the shape
-# `units/README.md` documents for a second repository.
-unit_name() {
-  case "$LABEL" in
-    com.plot-pm.fleetd|com.plot-pm.registryd) printf 'plot-%s' "${LABEL#com.plot-pm.}"; return ;;
-    com.plot-pm.fleetd.*) prefix=plot-fleetd rest=${LABEL#com.plot-pm.fleetd.} ;;
-    com.plot-pm.registryd.*) prefix=plot-registryd rest=${LABEL#com.plot-pm.registryd.} ;;
-    *) prefix=plot-fleetd rest=$LABEL ;;
-  esac
-  printf '%s-%s' "$prefix" "$(printf '%s' "$rest" | LC_ALL=C tr -c 'A-Za-z0-9:_.-' '-')"
-}
-UNIT_NAME=$(unit_name)
+# THE MAPPING IS THE DOMAIN'S (`rules/unit-name.ts`), asked through the
+# old-label bundle. The default labels keep their own unit names, a custom
+# label an operator installed under an old prefix keeps its mapping forever so
+# `--stop`/`--status` find the filename `--start` gave it, and
+# `units/README.md` documents the shape for a second repository.
+# A BUNDLE THAT CANNOT BE ASKED IS NOT AN EMPTY NAME: under systemd an empty
+# `$UNIT_NAME` would write `.service`, so the run stops here.
+UNIT_NAME=$(node "$script_dir/board/plot-old-label.mjs" unit-name "$LABEL" </dev/null) || [ "$(uname -s)" != Linux ] || exit 1
 
 # THE SUPERVISOR SHIPS BESIDE THIS SCRIPT, NOT IN THE REPOSITORY IT SUPERVISES.
 # `$repo_root` is the consumer's checkout, and a repository that consumes Plot
@@ -583,7 +573,7 @@ broken_install() {
 }
 
 # THE ONE SHARED CALLER FOR EVERY VERB the bundle at `board/plot-old-label.mjs`
-# answers: `retire`/`status` (the old-label migration, `com.plot-pm.registryd`)
+# answers: `retire`/`status` (the old-label migration, `$OLD_LABELS`)
 # and `start`/`start-default`/`stop`/`serves` (this label's own job). $1 is the
 # verb; $2 is the root to compare `supervisor_checkout` against, default
 # `$repo_root` — `--stop` passes `plot_repo_root` instead (see below). Prints
@@ -613,7 +603,17 @@ old_label_refuses() {
   [ "$action" = refuse ]
 }
 
-# Retires a supervisor loaded under the old default label, for `--start`'s
+# THE OLD DEFAULT LABELS, newest first, and only for the new default: a label an
+# operator set is theirs and has no old label to migrate. `com.plot-pm.fleetd`
+# was the default until the rename to `pm.plot.fleetd`, `com.plot-pm.registryd`
+# before that. A label's unit name is `plot-` and its last word. systemd keys a
+# unit by filename and both defaults are `plot-fleetd`, so there the old fleetd
+# label IS the current unit and is not listed: it would read as a second supervisor.
+OLD_LABELS=
+[ "$LABEL" != pm.plot.fleetd ] || OLD_LABELS="com.plot-pm.fleetd com.plot-pm.registryd"
+[ "$(platform)" != systemd ] || OLD_LABELS=${OLD_LABELS#com.plot-pm.fleetd }
+
+# Retires a supervisor loaded under an old default label, for `--start`'s
 # migration and for `--stop`. Only one serving THIS checkout is touched: it is
 # unloaded through `unload_supervisor`, and its unit file and the start marker
 # are removed only once the unload is confirmed. One serving another checkout is
@@ -622,8 +622,10 @@ old_label_refuses() {
 # the bound, when which checkout it serves cannot be read, or when the old-label
 # rule cannot be asked.
 retire_old_label() {
-  [ "$LABEL" = com.plot-pm.fleetd ] || return 0
-  local action LABEL=com.plot-pm.registryd UNIT_NAME=plot-registryd
+  for old in $OLD_LABELS; do (LABEL=$old UNIT_NAME=plot-${old##*.}; retire_one_old_label) || return 1; done
+}
+retire_one_old_label() {
+  local action
   action=$(old_label_action retire) || return 1
   [ "$action" != refuse ] || { printf "plot-fleetctl: '%s' (the old default label) is loaded, and which checkout it serves cannot be determined\n  %s names no working directory for it, so it is left loaded and nothing runs beside it.\n  Read it: %s\n" "$LABEL" "$(platform)" "$(read_cmd)" >&2; return 1; }
   [ "$action" = unload-and-remove ] || return 0
@@ -823,9 +825,11 @@ if [ "$mode" = "status" ]; then
     supervisor_loaded && sup_loaded=0
     # A JOB STILL UNDER THE OLD DEFAULT LABEL IS THIS FLEET'S SUPERVISOR when it
     # serves this checkout, so the reading below is taken from it and says so.
-    [ "$sup_loaded" = 0 ] || [ "$LABEL" != com.plot-pm.fleetd ] || case "$(LABEL=com.plot-pm.registryd UNIT_NAME=plot-registryd old_label_action status)" in
-      note) LABEL=com.plot-pm.registryd UNIT_NAME=plot-registryd sup_loaded=0 old_note="  under the old label; /plot-fleet --start migrates it" ;;
-    esac
+    for old in $OLD_LABELS; do
+      [ "$sup_loaded" = 0 ] || case "$(LABEL=$old UNIT_NAME=plot-${old##*.} old_label_action status)" in
+        note) LABEL=$old UNIT_NAME=plot-${old##*.} sup_loaded=0 old_note="  under the old label; /plot-fleet --start migrates it" ;;
+      esac
+    done
     [ "$sup_loaded" = 0 ] && sup_pid=$(supervisor_pid)
   fi
   if [ "$plat" = "none" ]; then
@@ -1090,9 +1094,9 @@ if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
   node "$script_dir/board/plot-fleetctl-start.mjs" probe "$harness_name" "$harness_bin" "${PLOT_HARNESS:-}" "$node_bin" "$plat" "$fleetd" || exit 1
   harness_dir=$(dirname "$harness_bin")
 
-  # THE OLD DEFAULT LABEL IS MIGRATED, NOT ORPHANED, and only on the new
+  # THE OLD DEFAULT LABELS ARE MIGRATED, NOT ORPHANED, and only on the new
   # default's own `--start` — a custom label never reaches this branch. A unit
-  # still loaded under `com.plot-pm.registryd` and serving THIS checkout is the
+  # still loaded under `com.plot-pm.fleetd` or `com.plot-pm.registryd` and serving THIS checkout is the
   # same fleet under its old name. One whose checkout cannot be read is refused,
   # as refusal 4 refuses it, because installing beside it may run two
   # supervisors over one estate.
@@ -1142,7 +1146,7 @@ if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
     reloading=$(running_agents | node "$script_dir/board/plot-plugin-install.mjs" --reload "$(supervisor_bundle_path)" "$(plot_repo_root)" "${PLOT_PLUGIN_ROOT:-}" "$LABEL") || [ "$?" -ne 4 ] || exit 1
   fi
   [ "${reloading:-0}" = 1 ] || ! old_label_refuses "${mode/restart/stop}" "$(plot_repo_root)" || exit 1
-  [ "$LABEL" = com.plot-pm.fleetd ] || { ! LABEL=com.plot-pm.fleetd UNIT_NAME=plot-fleetd old_label_refuses start-default || exit 1; }
+  [ "$LABEL" = pm.plot.fleetd ] || [ "$LABEL:$(platform)" = com.plot-pm.fleetd:systemd ] || for old in pm.plot.fleetd com.plot-pm.fleetd; do [ "$old" = "$LABEL" ] || ! LABEL=$old UNIT_NAME=plot-${old##*.} old_label_refuses start-default || exit 1; done
 
   # REFUSAL 5 — the worker command cannot write. One `-p` run of the project's
   # prompt file in a scratch desk, through `plot-write-probe.mjs`
@@ -1210,7 +1214,7 @@ if [ "$mode" = "start" ] || [ "$mode" = "restart" ]; then
 
   case "$plat" in
     launchd)
-      template="$UNIT_DIR/com.plot-pm.fleetd.plist"
+      template="$UNIT_DIR/pm.plot.fleetd.plist"
       target="$HOME/Library/LaunchAgents/$LABEL.plist"
       mkdir -p "$HOME/Library/LaunchAgents"
       ;;

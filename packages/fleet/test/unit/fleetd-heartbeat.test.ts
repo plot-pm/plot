@@ -57,6 +57,19 @@ describe('supervisedFrom', () => {
   ])('reads %s', (_name, env, expected) => {
     expect(supervisedFrom(env, 'com.plot.fleetd')).toBe(expected);
   });
+
+  it.each([
+    ['the default label', 'pm.plot.fleetd', 'launchd'],
+    ['the default before the rename', 'com.plot-pm.fleetd', 'launchd'],
+    ['the older default', 'com.plot-pm.registryd', 'launchd'],
+    ['a terminal application', 'application.com.googlecode.iterm2.123', 'none'],
+  ])('reads a unit loaded under %s as launchd for the default label only', (_name, xpc, expected) => {
+    expect(supervisedFrom({ XPC_SERVICE_NAME: xpc }, 'pm.plot.fleetd')).toBe(expected);
+  });
+
+  it('does not read an old default label as launchd for a label the operator set', () => {
+    expect(supervisedFrom({ XPC_SERVICE_NAME: 'com.plot-pm.fleetd' }, 'com.example.mine')).toBe('none');
+  });
 });
 
 describe('startFleetdHeartbeat', () => {

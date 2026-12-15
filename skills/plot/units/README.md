@@ -36,7 +36,7 @@ NODE="$(command -v node)"
 NODE_DIR="$(dirname "$NODE")"
 HARNESS_DIR="$(dirname "$(command -v "${PLOT_HARNESS:-claude}")")"   # check it printed a directory
 FLEETD="$REPO_ROOT/skills/plot/scripts/board/plot-fleetd.mjs"
-LABEL="com.plot-pm.fleetd"   # launchd keys the job by this string
+LABEL="pm.plot.fleetd"   # launchd keys the job by this string
 
 # 2. The log directory the unit writes to.
 mkdir -p "$REPO_ROOT/.plot/logs"
@@ -49,7 +49,7 @@ sed -e "s|__LABEL__|$LABEL|g" \
     -e "s|__NODE_DIR__|$NODE_DIR|g" \
     -e "s|__HARNESS_DIR__|$HARNESS_DIR|g" \
     -e "s|__FLEETD__|$FLEETD|g" \
-    "$REPO_ROOT/skills/plot/units/com.plot-pm.fleetd.plist" \
+    "$REPO_ROOT/skills/plot/units/pm.plot.fleetd.plist" \
     > ~/Library/LaunchAgents/$LABEL.plist
 
 # 4. Load it. It starts immediately and on every login.
@@ -59,7 +59,7 @@ launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/$LABEL.plist
 Check it:
 
 ```bash
-launchctl print "gui/$(id -u)/com.plot-pm.fleetd" | head -20
+launchctl print "gui/$(id -u)/pm.plot.fleetd" | head -20
 tail -f .plot/logs/fleetd.log        # the tick lines
 tail -f .plot/logs/fleetd.err        # the ticks that could not be taken
 ```
@@ -67,13 +67,13 @@ tail -f .plot/logs/fleetd.err        # the ticks that could not be taken
 Stop it, or reload it after editing the file:
 
 ```bash
-launchctl bootout "gui/$(id -u)/com.plot-pm.fleetd"
+launchctl bootout "gui/$(id -u)/pm.plot.fleetd"
 ```
 
 **Two repositories need two labels.** `launchd` keys a job by the `Label` inside the plist, not by the filename: two files with one `Label` are one job, and the second `bootstrap` fails with `5: Input/output error`. Give the second checkout its own label when you start it:
 
 ```bash
-PLOT_FLEET_LABEL=com.plot-pm.fleetd.other-repo skills/plot/scripts/plot-fleetctl.sh --start
+PLOT_FLEET_LABEL=pm.plot.fleetd.other-repo skills/plot/scripts/plot-fleetctl.sh --start
 ```
 
 `--start` fills the label into the plist and names the file after it. Set the same variable for `--status` and `--stop` in that checkout — or declare a `Fleet label` key in that checkout's `## Plot Config` instead, read whenever the variable is unset, so `--status` and `--stop` resolve the same label with no variable to remember to set each time. Two checkouts that share a label by mistake are still told apart at `--stop`: it reads which repository the loaded job serves and refuses to unload one that is not this repository's, rather than booting out whatever the label happened to resolve to. A job started in a linked worktree of this repository is this repository's.
@@ -81,8 +81,8 @@ PLOT_FLEET_LABEL=com.plot-pm.fleetd.other-repo skills/plot/scripts/plot-fleetctl
 **An installed unit does not update itself.** A unit installed before `__LABEL__` existed keeps the label it was loaded under, and `--stop` under a new override cannot find it. Boot it out by its old label, remove its file, and start again under the override:
 
 ```bash
-launchctl bootout "gui/$(id -u)/com.plot-pm.fleetd"
-rm ~/Library/LaunchAgents/com.plot-pm.fleetd.plist
+launchctl bootout "gui/$(id -u)/pm.plot.fleetd"
+rm ~/Library/LaunchAgents/pm.plot.fleetd.plist
 PLOT_FLEET_LABEL=<new> skills/plot/scripts/plot-fleetctl.sh --start
 ```
 
@@ -140,7 +140,7 @@ systemctl --user disable --now plot-fleetd
 sudo loginctl enable-linger "$USER"
 ```
 
-**Two repositories need two units, and `PLOT_FLEET_LABEL` names the second** — or that checkout's `Fleet label` config key, read when the variable is unset. systemd keys a unit by its filename, so `/plot-fleet` derives the filename from the label. The default label `com.plot-pm.fleetd` keeps `plot-fleetd.service`. Any other label under that prefix loses a leading `com.plot-pm.fleetd.`, has each character systemd refuses in a unit name replaced by `-`, and gains the prefix `plot-fleetd-`: `PLOT_FLEET_LABEL=com.plot-pm.fleetd.<name>` installs `plot-fleetd-<name>.service`. The old prefix keeps working the same way, so a unit installed before this rename stays addressable under its old label: `PLOT_FLEET_LABEL=com.plot-pm.registryd.<name>` still installs `plot-registryd-<name>.service`. `--start`, `--status` and `--stop` all use that name, so run each under the same label. By hand, copy the file to `plot-fleetd-<name>.service` and enable that name; nothing in the unit is shared. A unit installed that way is the one `/plot-fleet` finds under the matching label. A unit still loaded under the old default label `com.plot-pm.registryd` and serving this checkout is handled under the new default: `--status` reports it, `--start` unloads it and removes its unit file before it installs `com.plot-pm.fleetd`, and `--stop` unloads it. Each unload is confirmed within the `--wait` bound before the unit file goes; an unconfirmed unload, or a job whose checkout cannot be read, is refused.
+**Two repositories need two units, and `PLOT_FLEET_LABEL` names the second** — or that checkout's `Fleet label` config key, read when the variable is unset. systemd keys a unit by its filename, so `/plot-fleet` derives the filename from the label. The default label `pm.plot.fleetd` keeps `plot-fleetd.service`. Any other label under that prefix loses a leading `pm.plot.fleetd.`, has each character systemd refuses in a unit name replaced by `-`, and gains the prefix `plot-fleetd-`: `PLOT_FLEET_LABEL=pm.plot.fleetd.<name>` installs `plot-fleetd-<name>.service`. The two older prefixes keep working the same way, so a unit installed before the rename to `pm.plot.*` stays addressable under its old label: `PLOT_FLEET_LABEL=com.plot-pm.fleetd.<name>` still installs `plot-fleetd-<name>.service`, and `PLOT_FLEET_LABEL=com.plot-pm.registryd.<name>` still installs `plot-registryd-<name>.service`. `--start`, `--status` and `--stop` all use that name, so run each under the same label. By hand, copy the file to `plot-fleetd-<name>.service` and enable that name; nothing in the unit is shared. A unit installed that way is the one `/plot-fleet` finds under the matching label. A label you set yourself, through `PLOT_FLEET_LABEL` or the `Fleet label` key, is kept exactly, including one that starts with `com.plot-pm.`. A unit still loaded under an old default label, `com.plot-pm.fleetd` (the default until the rename to `pm.plot.fleetd`) or `com.plot-pm.registryd`, and serving this checkout is handled under the new default: `--status` reports it, `--start` unloads it and removes its unit file before it installs `pm.plot.fleetd`, and `--stop` unloads it. On launchd that is a different job and file name. On systemd the old and new default are the same file, `plot-fleetd.service`, so there is no second unit to retire. Each unload is confirmed within the `--wait` bound before the unit file goes; an unconfirmed unload, or a job whose checkout cannot be read, is refused.
 
 ## Reading the log
 
