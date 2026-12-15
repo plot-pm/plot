@@ -30,7 +30,13 @@ export const ExtensionTab = ({ listing }: { listing: BoardExtensionListing }) =>
           setFailure('its client module exports no mount function');
           return;
         }
-        const result: unknown = module.mount(element, context);
+        let result: unknown;
+        try {
+          result = module.mount(element, context);
+        } catch (err) {
+          setFailure(`its mount function failed: ${err instanceof Error ? err.message : String(err)}`);
+          return;
+        }
         if (typeof result === 'function') cleanup = result as () => void;
       },
       (err: unknown) => {

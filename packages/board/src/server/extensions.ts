@@ -40,7 +40,25 @@ export interface ExtensionSources {
   readonly ownRoot: string | null;
   /** Where a skipped extension is named. */
   readonly log: (line: string) => void;
+  /** How long one extension module may take to import, in ms; {@link EXTENSION_IMPORT_MS} where absent. */
+  readonly importMs?: number;
 }
+
+/** How long one extension module may take to import before the loader skips it, in ms. */
+export const EXTENSION_IMPORT_MS = 10_000;
+
+/** Imports `href`, or rejects once `ms` pass without an answer. */
+const importWithin = async (href: string, ms: number): Promise<Record<string, unknown>> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expiry = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`its module did not load within ${ms} ms`)), ms);
+  });
+  try {
+    return (await Promise.race([import(href), expiry])) as Record<string, unknown>;
+  } finally {
+    clearTimeout(timer);
+  }
+};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -82,7 +100,7 @@ const message = (err: unknown): string => {
  * @returns the extension, `null` where the root carries no `board-extension.json`,
  *   or a string naming why the file or its module was skipped.
  */
-const loadRoot = async (root: string): Promise<LoadedExtension | null | string> => {
+const loadRoot = async (root: string, importMs: number): Promise<LoadedExtension | null | string> => {
   const file = path.join(root, BOARD_EXTENSION_FILE);
   let text: string;
   try {
@@ -93,7 +111,7 @@ const loadRoot = async (root: string): Promise<LoadedExtension | null | string> 
   try {
     const declared = BoardExtensionFileSchema.parse(JSON.parse(text));
     const modulePath = path.join(root, declared.module);
-    const namespace = (await import(pathToFileURL(modulePath).href)) as Record<string, unknown>;
+    const namespace = await importWithin(pathToFileURL(modulePath).href, importMs);
     const parsed = BoardExtensionModuleSchema.parse({ ...namespace });
     return {
       id: parsed.id,
@@ -114,8 +132,9 @@ const loadRoot = async (root: string): Promise<LoadedExtension | null | string> 
  * install the plugin registry names for this repository. A registry that is
  * absent or does not parse adds no root. A root without `board-extension.json`
  * adds nothing; a malformed file, a module that does not load or does not
- * match the contract, and a second extension with an id already loaded are
- * each named in the log and skipped.
+ * match the contract, a module whose import takes longer than `importMs`, and a
+ * second extension with an id already loaded are each named in the log and
+ * skipped.
  *
  * @returns the loaded extensions, in root order.
  */
@@ -131,7 +150,7 @@ export const loadBoardExtensions = async (sources: ExtensionSources): Promise<Lo
   });
   const loaded: LoadedExtension[] = [];
   for (const root of roots) {
-    const answer = await loadRoot(root);
+    const answer = await loadRoot(root, sources.importMs ?? EXTENSION_IMPORT_MS);
     if (answer === null) continue;
     if (typeof answer === 'string') {
       sources.log(`[board] board extension skipped: ${answer}`);

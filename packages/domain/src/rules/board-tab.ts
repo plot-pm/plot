@@ -62,3 +62,17 @@ export const boardTabWaits = (param: string | null): boolean => {
   const tab = LEGACY[param]!;
   return tab !== 'planning' && tab !== 'discovery';
 };
+
+/**
+ * Whether the board shows a waiting line in place of tab `tab`.
+ *
+ * @param tab - the tab the board holds, as `?tab=` names it.
+ * @param extensionIds - the ids of the installed board extensions, or `null`
+ *   while `/api/extensions` has not answered. An unread list is unknown, not
+ *   empty.
+ * @returns `true` where the answer for `tab` depends on the extensions
+ *   ({@link boardTabWaits}) and the list is unread or does not hold `tab`;
+ *   `false` where the board can draw `tab`.
+ */
+export const boardTabPending = (tab: string, extensionIds: readonly string[] | null): boolean =>
+  boardTabWaits(tab) && (extensionIds === null || !extensionIds.includes(tab));

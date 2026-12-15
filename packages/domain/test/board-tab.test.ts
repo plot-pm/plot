@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { boardTabOf, boardTabWaits } from '../src/rules/board-tab.ts';
+import { boardTabOf, boardTabPending, boardTabWaits } from '../src/rules/board-tab.ts';
 
 const WITH_DELIVERY = ['delivery'] as const;
 
@@ -58,5 +58,26 @@ describe('boardTabWaits', () => {
     for (const param of ['delivery', 'agents', 'release', 'constructor']) {
       expect(boardTabWaits(param)).toBe(true);
     }
+  });
+});
+
+describe('boardTabPending', () => {
+  it('waits for a tab that needs the extension list while the list is unread', () => {
+    expect(boardTabPending('delivery', null)).toBe(true);
+    expect(boardTabPending('agents', null)).toBe(true);
+    expect(boardTabPending('release', null)).toBe(true);
+  });
+
+  it('waits for a tab the read list does not hold, for the render before its redirect lands', () => {
+    expect(boardTabPending('delivery', [])).toBe(true);
+    expect(boardTabPending('agents', ['delivery'])).toBe(true);
+  });
+
+  it('draws a tab the read list holds', () => {
+    expect(boardTabPending('delivery', ['delivery'])).toBe(false);
+  });
+
+  it('draws a built-in tab and a legacy name of one with the list unread', () => {
+    for (const tab of ['planning', 'discovery', 'plans', 'stories', 'board']) expect(boardTabPending(tab, null), tab).toBe(false);
   });
 });

@@ -62,9 +62,15 @@ const registryOf = (roots: readonly string[]): PluginRegistry => ({
 
 const UNREAD: PluginRegistry = { read: () => ({ ok: false, why: 'unaskable', reason: 'unread' }) };
 
-const load = async (registry: PluginRegistry, ownRoot: string | null = null) => {
+const load = async (registry: PluginRegistry, ownRoot: string | null = null, importMs?: number) => {
   const lines: string[] = [];
-  const extensions = await loadBoardExtensions({ registry, repoRoot: '/repo', ownRoot, log: (line) => lines.push(line) });
+  const extensions = await loadBoardExtensions({
+    registry,
+    repoRoot: '/repo',
+    ownRoot,
+    log: (line) => lines.push(line),
+    ...(importMs === undefined ? {} : { importMs }),
+  });
   return { extensions, lines };
 };
 
@@ -175,6 +181,31 @@ describe('board extension loader', () => {
     for (const [i, root] of [broken, escaping, noId].entries()) {
       expect(lines[i]).toContain(`board extension skipped: ${path.join(root, 'board-extension.json')}`);
     }
+  });
+
+  it('refuses a module whose id is a built-in tab or a legacy tab name', async () => {
+    for (const id of ['discovery', 'planning', 'stories', 'plans', 'board', 'agents']) {
+      const root = pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': `export const id = '${id}';\nexport const label = 'Taken';\n` });
+      const { extensions, lines } = await load(registryOf([root]));
+      expect(extensions, id).toEqual([]);
+      expect(lines, id).toEqual([expect.stringContaining('names a built-in tab')]);
+    }
+  });
+
+  it('accepts the id delivery, which no built-in tab or legacy name takes', async () => {
+    const root = pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': "export const id = 'delivery';\nexport const label = 'Delivery';\n" });
+    const { extensions, lines } = await load(registryOf([root]));
+    expect(lines).toEqual([]);
+    expect(extensions.map((e) => e.id)).toEqual(['delivery']);
+  });
+
+  it('names a module whose import does not settle in time and loads the next root', async () => {
+    const hanging = pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': 'await new Promise(() => {});\nexport const id = "hang";\n' });
+    const good = pluginRoot({ 'board-extension.json': '{"module":"ext/index.ts"}', 'ext/index.ts': MODULE, 'client.mjs': CLIENT });
+    const { extensions, lines } = await load(registryOf([hanging, good]), null, 50);
+    expect(extensions.map((e) => e.id)).toEqual(['release']);
+    expect(lines).toEqual([expect.stringContaining('its module did not load within 50 ms')]);
+    expect(lines[0]).toContain(path.join(hanging, 'board-extension.json'));
   });
 
   it('loads the running board own plugin root first and skips a second extension with the same id', async () => {

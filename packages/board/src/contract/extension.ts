@@ -43,8 +43,11 @@ const ExtensionRouteSchema = z.object({
   handle: z.custom<ExtensionRoute['handle']>(isFunction, 'must be a function'),
 });
 
-/** The tab ids the board renders itself; an extension may not take one. */
-const RESERVED_IDS = ['discovery', 'planning'];
+/**
+ * The tab ids an extension may not take: the board's own tabs, and the legacy
+ * names `?tab=` rewrites to another tab.
+ */
+const RESERVED_IDS = ['discovery', 'planning', 'stories', 'plans', 'board', 'agents'];
 
 /**
  * The extension module's exports: a tab id, its label, its server routes, and
