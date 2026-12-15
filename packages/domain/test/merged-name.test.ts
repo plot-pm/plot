@@ -79,5 +79,9 @@ describe('askMergedName', () => {
       throw new Error('spawn failed');
     });
     expect(await askMergedName(BRANCH, [], thrown)).toMatchObject({ kind: 'refused', reason: 'unaskable' });
+    const syncThrow = (_branch: string): Promise<PortResult<MergedAnswer>> => {
+      throw new TypeError('prMerged is not a function');
+    };
+    expect(await askMergedName(BRANCH, [], syncThrow)).toMatchObject({ kind: 'refused', reason: 'unaskable' });
   });
 });

@@ -1346,7 +1346,10 @@ describe('runWorkerLoop — after the prompt', () => {
       ...r.deps,
       ports: {
         ...r.ports,
-        host: { prState: async () => (prAsks++ === 0 ? { ok: true, value: open } : { ok: false, why: 'failed' }) } as WorkerLoopPorts['host'],
+        host: {
+          prState: async () => (prAsks++ === 0 ? { ok: true, value: open } : { ok: false, why: 'failed' }),
+          prMerged: async () => ({ ok: true, value: 'not-merged' }),
+        } as WorkerLoopPorts['host'],
         build: {
           ...r.ports.build,
           runForSha: async () => {

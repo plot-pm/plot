@@ -23,6 +23,8 @@ export const askMergedName = async (
 ): Promise<MergedNameVerdict> => {
   const indexPr = indexMergedPr(rows, branch);
   if (indexPr !== null) return mergedNameVerdict(branch, indexPr, null);
-  const asked = await prMerged(branch).catch(() => null);
+  const asked = await Promise.resolve()
+    .then(() => prMerged(branch))
+    .catch(() => null);
   return mergedNameVerdict(branch, null, asked !== null && asked.ok ? asked.value : 'unknown');
 };
