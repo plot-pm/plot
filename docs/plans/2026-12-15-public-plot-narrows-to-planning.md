@@ -12,6 +12,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Shape:** A — module boundaries and the bundle build; a technology expert
+- **Rounds:** 1
 
 ## Changelog
 
