@@ -11,6 +11,7 @@
  */
 
 import { CLAIM_SUBJECT_PREFIX, isEmptyClaim, realCommits, type CommitReading } from './empty-claim.ts';
+import { mergedNameVerdict } from './merged-name.ts';
 
 /** The plan that names the branch, as read from its base. */
 export type OriginPlanReading =
@@ -80,6 +81,8 @@ export interface OriginResumeReadings {
   readonly pr: OriginPrReading;
   /** Whether any PR for the branch ever merged, read over every PR rather than the newest. */
   readonly merged: 'merged' | 'not-merged' | 'unknown';
+  /** The number `indexMergedPr` answers for the branch, or null where the PR index does not settle it. */
+  readonly indexMerged: number | null;
   /** The sessions of live agents whose manifest names the branch. */
   readonly liveHolders: readonly string[];
 }
@@ -94,6 +97,7 @@ export type OriginResumeRefusal =
   | 'held-by-agent'
   | 'local-unpushed'
   | 'pr-unanswerable'
+  | 'branch-merged-before'
   | 'reached-review';
 
 /** What {@link originResume} decided. */
@@ -119,8 +123,11 @@ export type OriginResumeVerdict =
  * (`not-claimed`); origin carries the claim and nothing else (`no-work`); a
  * live agent's manifest names the branch (`held-by-agent`); the local branch
  * holds commits origin lacks, or its count cannot be read (`local-unpushed`);
- * the host was not asked or could not answer (`pr-unanswerable`); a PR other
- * than an open draft exists, or any PR merged (`reached-review`).
+ * the PR index settles the branch as merged (`branch-merged-before`, asked
+ * offline too); the host was not asked or could not answer
+ * (`pr-unanswerable`); any PR for the branch merged (`branch-merged-before`,
+ * from `mergedNameVerdict`); a PR other than an open draft exists
+ * (`reached-review`).
  *
  * @param readings - the plan, the refs, the host's answers and the registry.
  * @returns `resume` with the slice's base, or a refusal naming its reason.
@@ -169,16 +176,21 @@ export const originResume = (readings: OriginResumeReadings): OriginResumeVerdic
   if (readings.local.kind === 'unreadable') {
     return no('local-unpushed', `the local branch ${branch} could not be measured against origin/${branch}`);
   }
+  // A MERGED NAME IS NOT CLAIMED AGAIN: the shared rule names the refusal.
+  const mergedBefore = (pr: number | null): OriginResumeVerdict => {
+    const named = mergedNameVerdict(branch, pr, 'merged');
+    return no('branch-merged-before', named.kind === 'refused' ? named.detail : `${branch} already has a merged pull request`);
+  };
+  if (readings.indexMerged !== null) return mergedBefore(readings.indexMerged);
   if (readings.pr.kind === 'unasked') {
     return no('pr-unanswerable', `the caller promised no network, so the host was not asked whether ${branch} has a pull request`);
   }
   if (readings.pr.kind === 'unanswerable' || readings.merged === 'unknown') {
     return no('pr-unanswerable', `the host could not say whether ${branch} has a pull request`);
   }
-  if (readings.merged === 'merged') {
-    return no('reached-review', `a pull request for ${branch} merged`);
-  }
   const { pr } = readings;
+  const prMerged = pr.kind === 'found' && pr.state === 'MERGED';
+  if (readings.merged === 'merged' || prMerged) return mergedBefore(prMerged ? pr.number : null);
   if (pr.kind === 'found' && !(pr.draft && pr.state === 'OPEN')) {
     return no('reached-review', `${branch} has a pull request (#${pr.number}, ${pr.state})`);
   }

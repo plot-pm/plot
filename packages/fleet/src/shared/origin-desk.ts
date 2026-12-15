@@ -9,7 +9,10 @@ import { refsRemoteGit } from '@plot-pm/domain/adapters/refs/refs-remote-git';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import { planStoreRef } from '@plot-pm/domain/adapters/plan-store/plan-store-ref';
 import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
-import { hostShell } from '@plot-pm/domain/adapters';
+import { hostShell, prIndexFile } from '@plot-pm/domain/adapters';
+import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
+import { indexMergedPr } from '@plot-pm/domain/rules/known-pr';
+import { prIndexRowsOf } from './walk-index.ts';
 import { planForBranch, plansMentioning } from '@plot-pm/domain/rules/plan-for-branch';
 import { planNamesBranch } from '@plot-pm/domain/rules/plan-names-branch';
 import { planSlug } from '@plot-pm/domain/rules/auto-dispatch';
@@ -61,6 +64,8 @@ export interface OriginDeskInput {
   readCfg?: (opts: ContinuationOptions, key: string, fallback: string) => string;
   /** The host the PR questions go to; the shell adapter where absent. */
   host?: Pick<Host, 'prState' | 'prMerged'>;
+  /** The PR index's rows; the repository's index file where absent. A store that cannot be read answers no rows. */
+  indexRows?: () => Promise<readonly PrIndexRow[]>;
 }
 
 /** Plan files under `planDir` on `ref` whose slices name `branch`, and that `keep` accepts. */
@@ -338,7 +343,10 @@ export const readOriginResume = async (input: OriginDeskInput): Promise<OriginRe
   }
   let pr: OriginPrReading = { kind: 'unasked' };
   let merged: OriginResumeReadings['merged'] = 'unknown';
-  if (!input.offline) {
+  // THE PR INDEX IS READ OFFLINE TOO, and a branch it settles as merged costs
+  // no host call: `originResume` refuses it `branch-merged-before` first.
+  const indexMerged = indexMergedPr(await (input.indexRows ?? prIndexRowsOf(hostShell(context), prIndexFile({ cwd: opts.repoRoot })))().catch(() => []), branch);
+  if (!input.offline && indexMerged === null) {
     const host = input.host ?? hostShell(context);
     const state = await host.prState(branch);
     pr = !state.ok
@@ -357,6 +365,7 @@ export const readOriginResume = async (input: OriginDeskInput): Promise<OriginRe
     local,
     pr,
     merged,
+    indexMerged,
     liveHolders: liveHoldersOf(resolveManifestDir(opts.repoRoot, opts), branch),
   };
 };

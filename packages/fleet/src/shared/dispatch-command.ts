@@ -12,6 +12,12 @@ import type { RefusedRetryMarks } from '@plot-pm/domain/ports/refused-retries';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import type { Caller, PortResult } from '@plot-pm/domain';
 import { originPlanHome } from './origin-desk.ts';
+import { hostShell, prIndexFile } from '@plot-pm/domain/adapters';
+import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
+import type { Host } from '@plot-pm/domain/ports/host';
+import type { MergedNameRefusal, MergedNameVerdict } from '@plot-pm/domain/rules/merged-name';
+import { askMergedName } from '@plot-pm/domain/workflows/merged-name';
+import { prIndexRowsOf } from './walk-index.ts';
 import { DISPATCH_SCRIPT, dispatchLogPath, refusalReleaseLine, scriptsOf, type ActOptions } from './action-log.ts';
 export { DISPATCH_CALLER_ENV } from './action-log.ts';
 import { recordActionReceipt } from './action-receipt.ts';
@@ -63,7 +69,7 @@ export type DispatchStart =
   | {
       kind: 'refused';
       status: 409;
-      reason: 'no-implement-command' | 'implement-running' | 'nothing-startable' | NamedBranchRefusal;
+      reason: 'no-implement-command' | 'implement-running' | 'nothing-startable' | NamedBranchRefusal | MergedNameRefusal;
       detail: string;
       /** The running implement's log; present for `implement-running`. */
       log?: string;
@@ -97,7 +103,30 @@ export interface DispatchInput {
    * {@link dispatchHome} before the call.
    */
   home?: string;
+  /**
+   * Whether a slice claim may take {@link branch}, from {@link namedBranchMergedName}.
+   * Read only where `branch` is named and the pulse offers it or holds it as
+   * `branch-not-startable`; absent reads as `free`.
+   */
+  mergedName?: MergedNameVerdict;
 }
+
+/**
+ * Asks whether a dispatch may claim a named branch: the PR index first, and
+ * `prMerged` only where the index does not settle the branch.
+ *
+ * @param context - the repository and its scripts directory.
+ * @param branch - the branch the caller names.
+ * @param host - the host the merged question goes to; the shell adapter where absent.
+ * @param indexRows - the PR index's rows; the repository's index file where absent.
+ * @returns what `askMergedName` answers.
+ */
+export const namedBranchMergedName = async (
+  context: { repoRoot: string; scriptDir: string },
+  branch: string,
+  host: Pick<Host, 'prMerged'> = hostShell(context),
+  indexRows: () => Promise<readonly PrIndexRow[]> = prIndexRowsOf(hostShell(context), prIndexFile({ cwd: context.repoRoot })),
+): Promise<MergedNameVerdict> => askMergedName(branch, await indexRows().catch(() => []), (b) => host.prMerged(b));
 
 /**
  * The sprint branch a dispatched plan lives on: `originPlanHome` for the
@@ -204,6 +233,12 @@ export const startDispatch = (input: DispatchInput): DispatchStart => {
     };
   }
   const reading = input.startReading(slug, input.branch);
+  // A MERGED BRANCH NAME IS NOT CLAIMED AGAIN. It outranks
+  // `branch-not-startable`, because a pulse reads a reused name as merged.
+  const claimable = reading.kind === 'branch' || (reading.kind === 'branch-refused' && reading.reason === 'branch-not-startable');
+  if (input.branch !== undefined && claimable && input.mergedName?.kind === 'refused') {
+    return { kind: 'refused', status: 409, reason: input.mergedName.reason, detail: input.mergedName.detail };
+  }
   if (reading.kind === 'branch-refused') {
     return { kind: 'refused', status: 409, reason: reading.reason, detail: reading.detail };
   }

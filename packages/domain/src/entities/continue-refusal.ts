@@ -88,6 +88,8 @@ export type ContinueRefusal =
   | 'not-claimed'
   /** `restart`: origin carries the branch's claim and no work. */
   | 'no-work'
+  /** `restart`: the branch name already has a merged pull request, so a new slice needs a new name. */
+  | 'branch-merged-before'
   /** `restart`: a live agent's manifest names the branch. */
   | 'held-by-agent'
   /** `restart`: the local branch holds commits that origin lacks. */

@@ -14,6 +14,7 @@ const resumable: OriginResumeReadings = {
   local: { kind: 'absent' },
   pr: { kind: 'none' },
   merged: 'not-merged',
+  indexMerged: null,
   liveHolders: [],
 };
 
@@ -94,13 +95,29 @@ describe('originResume', () => {
     expect(reasonOf({ merged: 'unknown' })).toBe('pr-unanswerable');
   });
 
-  it('refuses reached-review for an open PR, a merged PR and a closed PR', () => {
+  it('refuses reached-review for an open PR and a closed PR', () => {
     expect(reasonOf({ pr: { kind: 'found', number: 7, state: 'OPEN', draft: false } })).toBe('reached-review');
-    expect(reasonOf({ pr: { kind: 'found', number: 7, state: 'MERGED', draft: false } })).toBe('reached-review');
     expect(reasonOf({ pr: { kind: 'found', number: 7, state: 'CLOSED', draft: false } })).toBe('reached-review');
   });
 
-  it('refuses reached-review where an older PR merged behind a newer one', () => {
-    expect(reasonOf({ pr: { kind: 'none' }, merged: 'merged' })).toBe('reached-review');
+  it('refuses branch-merged-before naming the PR where the host reports it merged', () => {
+    const verdict = originResume({ ...resumable, pr: { kind: 'found', number: 7, state: 'MERGED', draft: false }, merged: 'merged' });
+    expect(verdict).toMatchObject({ kind: 'refused', reason: 'branch-merged-before' });
+    expect(verdict.kind === 'refused' && verdict.detail).toContain('#7');
+  });
+
+  it('refuses branch-merged-before where an older PR merged behind a newer one', () => {
+    expect(reasonOf({ pr: { kind: 'none' }, merged: 'merged' })).toBe('branch-merged-before');
+    expect(reasonOf({ pr: { kind: 'found', number: 9, state: 'OPEN', draft: true }, merged: 'merged' })).toBe('branch-merged-before');
+  });
+
+  it('refuses branch-merged-before from a settled index row before it asks the host, offline too', () => {
+    const verdict = originResume({ ...resumable, indexMerged: 42, pr: { kind: 'unasked' }, merged: 'unknown' });
+    expect(verdict).toMatchObject({ kind: 'refused', reason: 'branch-merged-before' });
+    expect(verdict.kind === 'refused' && verdict.detail).toContain('#42');
+  });
+
+  it('checks local unpushed work before the merged name', () => {
+    expect(reasonOf({ indexMerged: 42, local: { kind: 'unpushed', count: 1 } })).toBe('local-unpushed');
   });
 });
