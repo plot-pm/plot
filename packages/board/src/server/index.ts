@@ -57,6 +57,9 @@ import { handleImplement, implementStatus } from './implement.ts';
 import { handleDrop } from './drop.ts';
 import { handleReleaseClaim } from './release-claim.ts';
 import { startEventHub } from './channel-events.ts';
+import { extensionListing, handleExtensionRequest, loadBoardExtensions } from './extensions.ts';
+import { pluginRegistryFile } from '@plot-pm/domain/adapters/plugin-registry/plugin-registry-file';
+import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 import { logDir, processLog, truncateInherited } from '@plot-pm/fleet/shared/process-log';
 // Inlined at build time by esbuild's text loader — the artifact is a single
 // self-contained file, served from memory (no filesystem static serving, so no
@@ -254,6 +257,25 @@ primeWorktreeRoot(opts.repoRoot, (key, fallback) =>
 void primeAgentSettings(scriptsFor(opts));
 
 /**
+ * The board extensions, loaded once at start from the plugin that ships this
+ * board and from every install the plugin registry names for this repository.
+ * The plugin root that ships the board is the one whose
+ * `skills/plot/scripts/board/` holds this artifact; Plot's own root carries the
+ * in-repo Delivery extension.
+ */
+const BOARD_DIR_SUFFIX = path.join('skills', 'plot', 'scripts', 'board');
+const mainRoot = ((): string => {
+  const home = stateHomeAtSync(opts.repoRoot);
+  return 'home' in home ? home.home : opts.repoRoot;
+})();
+const extensions = await loadBoardExtensions({
+  registry: pluginRegistryFile(),
+  repoRoot: mainRoot,
+  ownRoot: here.endsWith(BOARD_DIR_SUFFIX) ? path.resolve(here, '../../../..') : null,
+  log: (line) => console.warn(line),
+});
+
+/**
  * The markdown-viewer routes, which differ ONLY in which allowlist they consult.
  *
  * Everything else — the decode, the try/catch that turns a URIError into a 400
@@ -273,6 +295,10 @@ async function handleRequest(
   res: http.ServerResponse,
 ): Promise<void> {
   const url = new URL(req.url ?? '/', `http://${HOST}:${boundPort}`);
+
+  // Extension paths answer their own methods, so they come ahead of the write
+  // table and the blanket 405; a POST passes the same gate and origin check.
+  if (await handleExtensionRequest(req, res, url, extensions, { host: HOST, port: boundPort })) return;
 
   // Allow-listed AHEAD of the blanket 405 below, rather than by weakening it.
   // Per-route method checks would be the more conventional shape, and are
@@ -590,6 +616,12 @@ async function handleRequest(
       res.writeHead(500, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: err instanceof Error ? err.message : String(err) }));
     }
+    return;
+  }
+
+  if (url.pathname === '/api/extensions') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ extensions: extensionListing(extensions) }));
     return;
   }
 

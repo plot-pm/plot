@@ -1,0 +1,235 @@
+import type http from 'node:http';
+import { readFileSync, realpathSync } from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import type { PluginRegistry } from '@plot-pm/domain/ports/plugin-registry';
+import { applicablePlotInstall, type PluginInstallRecord } from '@plot-pm/domain/rules/plugin-install';
+
+import {
+  BOARD_EXTENSION_FILE,
+  BoardExtensionFileSchema,
+  BoardExtensionModuleSchema,
+  type BoardExtensionListing,
+  type ExtensionRoute,
+} from '../contract/extension.ts';
+import { isSameOrigin, readJsonBody } from './dispatch.ts';
+import { refuseIfGated } from './write-gate.ts';
+
+/** An extension the loader loaded. */
+export interface LoadedExtension {
+  readonly id: string;
+  readonly label: string;
+  readonly routes: readonly ExtensionRoute[];
+  /** The client module's absolute path, or `null` where the extension names none. */
+  readonly clientPath: string | null;
+  /** The plugin root the extension came from. */
+  readonly root: string;
+}
+
+/** What the loader reads. */
+export interface ExtensionSources {
+  /** The plugin registry. */
+  readonly registry: PluginRegistry;
+  /** The repository's main checkout root, which a `project` or `local` install names. */
+  readonly repoRoot: string;
+  /**
+   * The root of the plugin that ships the running board, or `null` where the
+   * board does not run from a plugin's `skills/plot/scripts/board/`.
+   */
+  readonly ownRoot: string | null;
+  /** Where a skipped extension is named. */
+  readonly log: (line: string) => void;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * The install root of every plugin in a parsed registry whose install applies
+ * to the repository, in registry order: `local`, then `project`, then `user`,
+ * per plugin key.
+ */
+export const applicableRoots = (registry: unknown, repoRoot: string): string[] => {
+  if (!isRecord(registry) || !isRecord(registry.plugins)) return [];
+  return Object.values(registry.plugins).flatMap((records) => {
+    const list = Array.isArray(records) ? (records.filter(isRecord) as PluginInstallRecord[]) : [];
+    const install = applicablePlotInstall(list, repoRoot);
+    return install === null ? [] : [install.installPath];
+  });
+};
+
+const realOrSelf = (p: string): string => {
+  try {
+    return realpathSync(p);
+  } catch {
+    return p;
+  }
+};
+
+const message = (err: unknown): string => {
+  if (isRecord(err) && Array.isArray(err.issues)) {
+    return (err.issues as { path?: unknown[]; message?: string }[])
+      .map((i) => `${(i.path ?? []).join('.') || '(root)'}: ${i.message ?? ''}`)
+      .join('; ');
+  }
+  return err instanceof Error ? err.message : String(err);
+};
+
+/**
+ * Loads one plugin root's extension.
+ *
+ * @returns the extension, `null` where the root carries no `board-extension.json`,
+ *   or a string naming why the file or its module was skipped.
+ */
+const loadRoot = async (root: string): Promise<LoadedExtension | null | string> => {
+  const file = path.join(root, BOARD_EXTENSION_FILE);
+  let text: string;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'ENOENT' ? null : `${file}: ${message(err)}`;
+  }
+  try {
+    const declared = BoardExtensionFileSchema.parse(JSON.parse(text));
+    const modulePath = path.join(root, declared.module);
+    const namespace = (await import(pathToFileURL(modulePath).href)) as Record<string, unknown>;
+    const parsed = BoardExtensionModuleSchema.parse({ ...namespace });
+    return {
+      id: parsed.id,
+      label: parsed.label,
+      routes: parsed.routes,
+      clientPath: parsed.client === undefined ? null : path.join(root, parsed.client),
+      root,
+    };
+  } catch (err) {
+    return `${file}: ${message(err)}`;
+  }
+};
+
+/**
+ * Loads the board extensions of every plugin root that applies.
+ *
+ * The roots are the running board's own plugin root, then the root of every
+ * install the plugin registry names for this repository. A registry that is
+ * absent or does not parse adds no root. A root without `board-extension.json`
+ * adds nothing; a malformed file, a module that does not load or does not
+ * match the contract, and a second extension with an id already loaded are
+ * each named in the log and skipped.
+ *
+ * @returns the loaded extensions, in root order.
+ */
+export const loadBoardExtensions = async (sources: ExtensionSources): Promise<LoadedExtension[]> => {
+  const reading = sources.registry.read();
+  const registryRoots = reading.ok ? applicableRoots(reading.value, sources.repoRoot) : [];
+  const seen = new Set<string>();
+  const roots = [...(sources.ownRoot === null ? [] : [sources.ownRoot]), ...registryRoots].filter((root) => {
+    const key = realOrSelf(root);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const loaded: LoadedExtension[] = [];
+  for (const root of roots) {
+    const answer = await loadRoot(root);
+    if (answer === null) continue;
+    if (typeof answer === 'string') {
+      sources.log(`[board] board extension skipped: ${answer}`);
+      continue;
+    }
+    if (loaded.some((e) => e.id === answer.id)) {
+      sources.log(`[board] board extension skipped: ${path.join(root, BOARD_EXTENSION_FILE)}: id '${answer.id}' is already loaded`);
+      continue;
+    }
+    loaded.push(answer);
+  }
+  return loaded;
+};
+
+/** The listing `GET /api/extensions` answers. */
+export const extensionListing = (extensions: readonly LoadedExtension[]): BoardExtensionListing[] =>
+  extensions.map((e) => ({ id: e.id, label: e.label, client: e.clientPath !== null }));
+
+/** The prefix every extension path lies under. */
+export const EXTENSION_PREFIX = '/api/ext/';
+
+const json = (res: http.ServerResponse, status: number, body: unknown): void => {
+  res.writeHead(status, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(body));
+};
+
+/** The server values an extension request needs. */
+export interface ExtensionServe {
+  readonly host: string;
+  readonly port: number;
+}
+
+/**
+ * Answers a request under `/api/ext/<id>/`.
+ *
+ * `GET /api/ext/<id>/client.js` serves the client module. Any other path goes
+ * to the extension route with the same method and path. A POST passes the
+ * board's write gate and same-origin check and reads a bounded JSON body
+ * first, as every board write route does.
+ *
+ * @returns `false` where the path lies outside `/api/ext/`, else `true` once answered.
+ */
+export const handleExtensionRequest = async (
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  url: URL,
+  extensions: readonly LoadedExtension[],
+  serve: ExtensionServe,
+): Promise<boolean> => {
+  if (!url.pathname.startsWith(EXTENSION_PREFIX)) return false;
+  const rest = url.pathname.slice(EXTENSION_PREFIX.length);
+  const slash = rest.indexOf('/');
+  const id = slash < 0 ? rest : rest.slice(0, slash);
+  const sub = slash < 0 ? '' : rest.slice(slash + 1);
+  const extension = extensions.find((e) => e.id === id);
+  if (extension === undefined) {
+    json(res, 404, { error: `no board extension '${id}'` });
+    return true;
+  }
+  if (sub === 'client.js' && req.method === 'GET') {
+    if (extension.clientPath === null) {
+      json(res, 404, { error: `board extension '${id}' has no client module` });
+      return true;
+    }
+    try {
+      const source = readFileSync(extension.clientPath);
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(source);
+    } catch (err) {
+      json(res, 500, { error: `board extension '${id}': client module unreadable: ${message(err)}` });
+    }
+    return true;
+  }
+  const route = extension.routes.find((r) => r.path === sub && r.method === req.method);
+  if (route === undefined) {
+    json(res, extension.routes.some((r) => r.path === sub) ? 405 : 404, { error: `no route ${req.method} ${url.pathname}` });
+    return true;
+  }
+  let body: unknown = undefined;
+  if (route.method === 'POST') {
+    if (refuseIfGated(res, serve.host)) return true;
+    if (!isSameOrigin(req, serve.port)) {
+      json(res, 403, { error: 'cross-origin request refused' });
+      return true;
+    }
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      json(res, 400, { error: message(err) });
+      return true;
+    }
+  }
+  try {
+    const answer = await route.handle({ query: Object.fromEntries(url.searchParams), body });
+    json(res, answer.status, answer.body);
+  } catch (err) {
+    console.error(`Error in board extension '${id}' ${route.method} ${sub}:`, err);
+    json(res, 500, { error: message(err) });
+  }
+  return true;
+};
