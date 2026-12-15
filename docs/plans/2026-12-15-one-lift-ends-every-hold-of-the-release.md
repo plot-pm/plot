@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** public-plot-narrows-to-planning
 - **Issue:** #4255
@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-15, jwloka, plan-PR #4259 merged
 - **Started:** 2026-12-15, Jan Wloka, `bug/one-lift-ends-every-hold-of-the-release`
+- **Delivered:** 2026-12-15
 
 ## Changelog
 

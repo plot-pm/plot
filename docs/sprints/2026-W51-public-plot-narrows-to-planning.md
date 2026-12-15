@@ -21,7 +21,7 @@ Public Plot narrows to planning (#4257): it keeps the plan model, the planning s
 
 ### Should Have
 - [x] [the-stale-tally-compares-whole-slugs] The stale tally compares whole slugs (#4256) <!-- pr: #4258, branch: bug/the-stale-tally-compares-whole-slugs -->
-- [ ] [one-lift-ends-every-hold-of-the-release] One lift ends every hold of the release (#4255) <!-- pr: #4259, branch: bug/one-lift-ends-every-hold-of-the-release -->
+- [x] [one-lift-ends-every-hold-of-the-release] One lift ends every hold of the release (#4255) <!-- pr: #4259, branch: bug/one-lift-ends-every-hold-of-the-release -->
 
 <!-- add items here -->
 
