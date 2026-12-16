@@ -443,6 +443,11 @@ describe('reusedSliceBranches — a branch name two plans\' slices share', () =>
     expect([...reusedBranchNames(plans)]).toEqual(['bug/x']);
   });
 
+  it('answers a live plan once where two of its slices name a reused branch', () => {
+    const live = { file: 'b.md', phase: 'approved', slices: [{ branches: [{ branch: 'bug/x' }] }, { branches: [{ branch: 'bug/x' }] }] };
+    expect(reusedSliceBranches([plan('a.md', 'released', 'bug/x'), live])).toEqual([{ plan: 'b.md', branch: 'bug/x', others: ['a.md'] }]);
+  });
+
   it('answers nothing where one plan names the branch, twice included', () => {
     expect(reusedSliceBranches([plan('b.md', 'approved', 'bug/x'), plan('c.md', 'draft', 'bug/y')])).toEqual([]);
     expect(reusedSliceBranches([{ file: 'b.md', phase: 'design', slices: [{ branches: [{ branch: 'bug/x' }] }, { branches: [{ branch: 'bug/x' }] }] }])).toEqual([]);
