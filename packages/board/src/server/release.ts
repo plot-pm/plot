@@ -6,7 +6,7 @@ import {
   isSameOrigin,
   readJsonBody,
   SLUG_RE,
-} from './dispatch.ts';
+} from './http.ts';
 import { recordActionReceipt } from './action-receipt.ts';
 import { NO_EXIT_RECORD, processStartedAt, readRunState, runMarker, STOPPED_RECORD, writeState } from './board-run.ts';
 import { optionalProof, type PasskeyDeps } from './passkey.ts';

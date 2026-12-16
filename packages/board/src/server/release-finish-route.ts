@@ -1,8 +1,8 @@
 import http from 'node:http';
 import type { BuildBoardOptions } from './board.ts';
-import { isSameOrigin, readJsonBody } from './dispatch.ts';
+import { isSameOrigin, readJsonBody } from './http.ts';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
-import { versionFinishContextFor } from './entry/merge-ports.ts';
+import { versionFinishContextFor } from './entry/release-finish-ports.ts';
 import {
   finishReleaseVersion,
   releaseVersionArg,

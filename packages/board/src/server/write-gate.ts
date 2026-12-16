@@ -1,5 +1,5 @@
 import type http from 'node:http';
-import { dispatchAvailability } from './dispatch.ts';
+import { loopbackAvailability } from './http.ts';
 
 /**
  * THE LOOPBACK BOUNDARY, MADE A GATE.
@@ -63,7 +63,7 @@ export function writeGate(
   host: string,
   env: NodeJS.ProcessEnv = process.env,
 ): WriteGateVerdict {
-  if (dispatchAvailability(host).available) return { allowed: true, reason: '' };
+  if (loopbackAvailability(host).available) return { allowed: true, reason: '' };
   const removed =
     env[REMOVED_OPT_IN] !== undefined
       ? ` ${REMOVED_OPT_IN} is set, and it no longer opens the write endpoints on any bind.`

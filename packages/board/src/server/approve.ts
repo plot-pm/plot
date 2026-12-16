@@ -4,13 +4,7 @@ import path from 'node:path';
 import { agentLogDir, agentLogPath } from './agent-log.ts';
 import { readConfig, type BuildBoardOptions } from './board.ts';
 import { markBoardRun, readRunState, startBoardRun } from './board-run.ts';
-import {
-  dispatchAvailability,
-  isSameOrigin,
-  readJsonBody,
-  SLUG_RE,
-  type DispatchAvailability,
-} from './dispatch.ts';
+import { isSameOrigin, loopbackAvailability, readJsonBody, SLUG_RE, type WriteAvailability } from './http.ts';
 import { scriptsFor } from './board.ts';
 import { recordActionReceipt } from './action-receipt.ts';
 import { approvalArm, type ArmShape } from '@plot-pm/domain/rules/approval-arm';
@@ -105,8 +99,8 @@ export interface ApproveOptions extends BuildBoardOptions {
  * The phone that reads the board does not approve from it, and `Start work`
  * behaves identically for the same reason.
  */
-export function approveAvailability(host: string): DispatchAvailability {
-  return dispatchAvailability(host);
+export function approveAvailability(host: string): WriteAvailability {
+  return loopbackAvailability(host);
 }
 
 /** Read the configured command, or "" — the one place that key is looked up. */
