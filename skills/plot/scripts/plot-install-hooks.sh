@@ -155,7 +155,8 @@ existing_bash_hooks=""
 if [ -f "$settings" ]; then
   if ! jq -e . "$settings" >/dev/null 2>&1; then
     echo "present — $settings is not valid JSON; Plot did not touch it. Add these to .hooks.PreToolUse, matcher \"Bash\", and keep the rest:" >&2
-    while IFS= read -r g; do [ -n "$g" ] && echo "  $(gate_command "$g")" >&2; done <<< "$gates"
+    # shellcheck disable=SC2016,SC2086 # one line per gate; basenames hold no space
+    printf '  "$CLAUDE_PROJECT_DIR"/skills/plot/scripts/%s\n' $gates >&2
     exit 3
   fi
   existing_bash_hooks=$(jq -r '
@@ -167,14 +168,20 @@ if [ -f "$settings" ]; then
 fi
 has_entry() { printf '%s\n' "$existing_bash_hooks" | grep -qF "$1"; }
 
-# THE ONE-HOOK FORM. When hooks.json names `plot-gates.sh`, that one entry runs
-# the gates `board/plot-gate.mjs --list` names, and ONLY those: every other gate
-# still needs its own entry. A missing bundle, or one that lists nothing, leaves
-# `listed` empty, and both modes below say so rather than guess.
-one_hook=0 listed=""
-printf '%s\n' "$gates" | grep -qx plot-gates.sh && one_hook=1 \
-  && listed=$(node "$script_dir/board/plot-gate.mjs" --list 2>/dev/null | sed '/^$/d; s/.*/plot-&-gate.sh/')
-is_listed() { printf '%s\n' "$listed" | grep -qxF "$1"; }
+# THE ONE-HOOK FORM. hooks.json names two entry launchers: `plot-gates.sh` runs
+# the gates `board/plot-gate.mjs --list` names, and `plot-work-gates.sh` the
+# gates `board/plot-work-gate.mjs --list` names — the launcher name with
+# `gates.sh` read as `gate.mjs`. Each entry runs ONLY the gates it lists: every
+# other gate still needs its own entry. `vias` holds `<gate> <launcher>` lines,
+# and a `- <launcher>` line for a launcher whose bundle is missing or lists
+# nothing. `unlisted` names those launchers, which both modes below report
+# rather than guess at.
+vias=""
+for e in $(printf '%s\n' "$gates" | grep -x 'plot-.*gates\.sh'); do
+  vias="$vias$(node "$script_dir/board/${e%s.sh}.mjs" --list 2>/dev/null | sed "/^\$/d; s/.*/plot-&-gate.sh $e/" | grep . || echo "- $e")"$'\n'
+done
+unlisted=$(printf '%s' "$vias" | sed -n 's/^- \(.*\)/\1 /p' | tr -d '\n')
+listed=$(printf '%s' "$vias" | sed '/^- /d; s/ .*//')
 
 # --- verification -------------------------------------------------------------
 # Constructs a guarded condition per gate, in a scratch repository, and requires
@@ -192,10 +199,10 @@ if [ "$verify_only" = 1 ]; then
     exit 3
   }
 
-  # The gates to probe: hooks.json's own, with `plot-gates.sh` expanded into the
-  # gates it lists. Each listed gate is probed THROUGH `plot-gates.sh` below,
+  # The gates to probe: hooks.json's own, with each entry launcher expanded into
+  # the gates it lists. Each listed gate is probed THROUGH its launcher below,
   # because that is the command the hook runs.
-  probe_gates=$({ printf '%s\n' "$gates" | grep -vx plot-gates.sh; printf '%s\n' "$listed"; } | sed '/^$/d' | sort -u)
+  probe_gates=$({ printf '%s\n' "$gates" | grep -vx 'plot-.*gates\.sh'; printf '%s\n' "$listed"; } | sed '/^$/d' | sort -u)
 
   # ONE READING PER WRITTEN COMMAND: the command out of `.claude/settings.json`,
   # with `$CLAUDE_PROJECT_DIR` resolved to this repository, is what the hook
@@ -284,13 +291,15 @@ if [ "$verify_only" = 1 ]; then
     drive_gate "$1" "$d" "git commit -m x"
   }
 
-  probe_controller_gate() { # $1=gate path → 0 refused, 1 permitted, 2 unprobeable, 3 ended by a signal
+  # $1 names a controller action the gate owns: `approve` for the public
+  # controller gate, `dispatch` for the work one.
+  probe_controller_gate() { # $1=action $2=gate path → 0 refused, 1 permitted, 2 unprobeable, 3 ended by a signal
     local d
     d="$(new_scratch_repo)" || return 2
     # Measured: without .plot/state/ this gate reports its own UNVERIFIED and
     # exits 0. The directory is part of the condition, not a nicety.
     mkdir -p "$d/.plot/state" || return 2
-    drive_gate "$1" "$d" "bash skills/plot/scripts/plot-dispatch.sh a-slug"
+    drive_gate "$2" "$d" "bash skills/plot/scripts/plot-$1.sh a-slug"
   }
 
   probe_brief_name_gate() { # $1=gate path → 0 refused, 1 permitted, 2 unprobeable, 3 ended by a signal
@@ -328,7 +337,8 @@ if [ "$verify_only" = 1 ]; then
   probe_for() { # $1=basename → prints a function name, or nothing
     case "$1" in
       plot-state-gate.sh) printf 'probe_state_gate\n' ;;
-      plot-controller-gate.sh) printf 'probe_controller_gate\n' ;;
+      plot-controller-gate.sh) printf 'probe_controller_gate approve\n' ;;
+      plot-work-controller-gate.sh) printf 'probe_controller_gate dispatch\n' ;;
       plot-brief-name-gate.sh) printf 'probe_brief_name_gate\n' ;;
       plot-bundle-commit-gate.sh) printf 'probe_bundle_commit_gate\n' ;;
     esac
@@ -352,16 +362,16 @@ if [ "$verify_only" = 1 ]; then
   unknown() { unprobeable_count=$((unprobeable_count + 1)); report="${report}  unprobed    $1"$'\n'; }
   # No list, no gate behind the one hook: the gates it should run vanish from
   # the probe set, so their absence is reported here as a failure.
-  [ "$one_hook" = 1 ] && [ -z "$listed" ] && fail "unverified  plot-gates.sh — board/plot-gate.mjs missing or lists no gate"
+  for e in $unlisted; do fail "unverified  $e — board/${e%s.sh}.mjs missing or lists no gate"; done
 
   while IFS= read -r g; do
     [ -n "$g" ] || continue
 
-    # A gate `plot-gates.sh` lists is reached through that entry, so the path
-    # read is plot-gates.sh's, not the listed gate's. An unregistered gate
+    # A gate an entry launcher lists is reached through that launcher, so the
+    # path read is the launcher's, not the listed gate's. An unregistered gate
     # reads no path: it is the measured failure itself, and its prober is
     # never run, because that would prove the script and not this repository.
-    via="$g"; is_listed "$g" && has_entry plot-gates.sh && via=plot-gates.sh
+    via=$(printf '%s\n' "$vias" | sed -n "s/^$g //p"); [ -n "$via" ] && has_entry "$via" || via="$g"
     gp="$(written_path "$via")" || gp=""
 
     case "$recorded:$gp" in
@@ -380,7 +390,8 @@ if [ "$verify_only" = 1 ]; then
     # one probe (#1478), so a signal-ended probe runs once more on a fresh repo.
     # A gate a signal ends again crashes on its own (SIGSEGV 139, SIGABRT 134),
     # and Claude Code reads any exit but 2 as non-blocking: that gate permits.
-    "$prober" "$gp"; rc=$?; [ "$rc" = 3 ] && { "$prober" "$gp"; rc=$?; }
+    # Unquoted: a prober line may carry its own first argument.
+    $prober "$gp"; rc=$?; [ "$rc" = 3 ] && { $prober "$gp"; rc=$?; }
     case "$rc" in
       0)
         verified_count=$((verified_count + 1))
@@ -440,12 +451,12 @@ fi
 
 # THE ONE HOOK NEVER LANDS BESIDE THE ENTRIES IT REPLACES. Two hooks on one
 # matcher both run (measured above), so a gate registered on its own AND listed
-# by `plot-gates.sh` runs twice, and the state gate's receipt is spent by the
+# by an entry launcher runs twice, and the state gate's receipt is spent by the
 # first run. Plot removes nothing it did not write, so it names the swap.
-if [ "$one_hook" = 1 ]; then
-  [ -n "$listed" ] || { echo "plot-install-hooks: hooks/hooks.json names plot-gates.sh and board/plot-gate.mjs is missing or lists no gate, so which entries it replaces is unknown — nothing written" >&2; exit 1; }
+if [ -n "$vias$unlisted" ]; then
+  [ -z "$unlisted" ] || { echo "plot-install-hooks: hooks/hooks.json names ${unlisted}and its board bundle is missing or lists no gate, so which entries it replaces is unknown — nothing written" >&2; exit 1; }
   moved=$(printf '%s\n' "$listed" | while IFS= read -r g; do has_entry "$g" && printf '%s ' "$g"; done)
-  [ -z "$moved" ] || { echo "present — $settings registers ${moved}one by one; $(gate_command plot-gates.sh) is the one entry that replaces them. Remove those entries and register it; Plot removes nothing it did not write" >&2; exit 3; }
+  [ -z "$moved" ] || { echo "present — $settings registers ${moved}one by one; $(printf '%s\n' "$vias" | sed '/^$/d; s/.* //' | sort -u | while IFS= read -r e; do printf '%s ' "$(gate_command "$e")"; done)is the one-entry form that replaces them. Remove those entries and register it; Plot removes nothing it did not write" >&2; exit 3; }
 fi
 
 # Which of our gates are already reachable, matched on basename so a
@@ -458,10 +469,11 @@ if [ -z "$missing" ]; then
 fi
 
 # A foreign PreToolUse hook is somebody else's file. Report and keep it.
-foreign=$(printf '%s\n' "$existing_bash_hooks" | sed '/^$/d' | grep -vE 'plot-(.*-gate|gates)\.sh' || true)
+foreign=$(printf '%s\n' "$existing_bash_hooks" | sed '/^$/d' | grep -vE 'plot-(.*-)?gates?\.sh' || true)
 if [ -n "$foreign" ]; then
   echo "present — $settings runs PreToolUse hooks that are not Plot's; add these beside them, and keep the rest:" >&2
-  while IFS= read -r g; do [ -n "$g" ] && echo "  $(gate_command "$g")" >&2; done <<< "$missing"
+  # shellcheck disable=SC2016,SC2086 # one line per gate; basenames hold no space
+  printf '  "$CLAUDE_PROJECT_DIR"/skills/plot/scripts/%s\n' $missing >&2
   exit 3
 fi
 

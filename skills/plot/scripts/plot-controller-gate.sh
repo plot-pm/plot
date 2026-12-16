@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Launcher. The decision — refuse a controller-owned action (`dispatch`,
-# `approve`, `deliver`, `release`) with no controller receipt, refuse a CI suite
-# for an unattended agent at a desk, and refuse a `gh pr merge` with no head pin
-# — now lives in `controllerInvocation` and the rules beside it
-# (packages/domain/src/rules/ci-suite.ts, controller-gate.ts), reached through
-# the one `board/plot-gate.mjs` start every gate shares. This resolves it,
-# passes the hook JSON on stdin and the exit code through, and decides nothing.
+# Launcher of the public controller gate: it refuses a public controller-owned
+# action (`approve`, `deliver`, `release`, …) with no controller receipt, and a
+# merge of a PR that a person's hold holds. The decision lives in
+# `controllerInvocation` and the rules beside it
+# (packages/domain/src/rules/controller-gate.ts), reached through
+# `board/plot-gate.mjs`. The work actions, the merge pin and the CI-suite arm
+# are the work entry's `work-controller` gate, which `plot-work-gates.sh`
+# reaches. This resolves the bundle, passes the hook JSON on stdin and the exit
+# code through, and decides nothing.
 # A missing bundle, or no `node` on PATH, ALLOWS the call and says so: exiting 2
 # here would block every Bash call, including the one that repairs the install.
 set -uo pipefail
