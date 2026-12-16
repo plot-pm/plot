@@ -2056,18 +2056,13 @@ echo
 # 14a. A REUSED BRANCH NAME. `plot-ask.mjs branch-reuse` names each slice of a
 # Draft, Design or Approved plan whose merged branch name a slice of another
 # plan also names. That slice holds as `branch-name-reused` until a person
-# renames it. This section prints the bundle's answer and holds no condition;
+# renames it. This section prints the bundle's report and holds no condition;
 # offline it asks nothing, because a name with no index row asks the host.
 echo "== 14a. Reused branch names (a live slice holds as branch-name-reused — a person renames it) =="
 if [ "$PR_SOURCE" = off ]; then
   echo "  (not evaluated — pr_source=off, and a name with no merged index row asks the host)"
 else
-  reuse_out=$(node "$script_dir/board/plot-ask.mjs" branch-reuse 2>/dev/null) || reuse_out="${reuse_out:-unaskable plot-ask.mjs failed}"
-  printf '%s\n' "$reuse_out" | awk -F'\t' '
-    NF == 5 { n++; print "  " $2 " — " $3 " holds as branch-name-reused; " $4 " also names it, merged PR " $5
-              print "    fix: rename the branch in the slice of " $3; next }
-    NF > 0  { print "  (not evaluated — " $0 ")"; bad = 1 }
-    END     { if (!n && !bad) print "  (none — no live slice reuses a merged branch name)" }'
+  node "$script_dir/board/plot-ask.mjs" branch-reuse --report 2>/dev/null || echo "  (not evaluated — plot-ask.mjs branch-reuse failed)"
 fi
 echo
 

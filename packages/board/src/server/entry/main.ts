@@ -42,6 +42,7 @@ import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import { prIndexRowsOf } from '@plot-pm/fleet/shared/walk-index';
 import { BRANCH_NAME_REUSED, indexMergedPr, mergedSliceWord, reusedSliceBranches } from '@plot-pm/domain/rules/known-pr';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
+import { firstRefRefusal } from '@plot-pm/domain/rules/reapable';
 import type { PortResult } from '@plot-pm/domain';
 
 /**
@@ -283,6 +284,63 @@ export const branchReuseAnswerOf = async (
     if (pr !== null) lines.push([BRANCH_NAME_REUSED, slice.branch, slice.plan, slice.others.join(','), pr].join('\t'));
   }
   return { lines, code: 0 };
+};
+
+/**
+ * The `ref-refusal` answer for one branch of `plot-release-refs.sh`.
+ *
+ * Asks {@link firstRefRefusal} with the readings the script took, and passes
+ * the three desk readings the script never takes as empty. Where the rule
+ * refuses nothing, a branch that `PLOT_REUSED` names refuses as
+ * `branch-name-reused`, and a `PLOT_REUSED` of `unread` refuses as
+ * `reuse-unread`.
+ *
+ * @param env - `PLOT_BRANCH`, `PLOT_DEFAULT`, `PLOT_MERGE` (`found`, `none` or
+ *   anything else for unreachable), `PLOT_GIVEN_UP`, `PLOT_OPEN_PR` (`found`,
+ *   `none` or `unaskable`), `PLOT_CHECKED_OUT`, and `PLOT_REUSED`: the output of
+ *   `branch-reuse`, or `unread`.
+ * @returns `delete\t`, or the refusal and its detail separated by a tab.
+ */
+export const refRefusalLineOf = (env: Readonly<Record<string, string | undefined>>): string => {
+  const branch = env.PLOT_BRANCH ?? '';
+  const refusal = firstRefRefusal({
+    branch,
+    defaultBranch: env.PLOT_DEFAULT ?? '',
+    isMain: false,
+    workerPid: null,
+    dirtyPath: '',
+    blockedMarker: false,
+    merge: env.PLOT_MERGE === 'found' ? 'merged' : env.PLOT_MERGE === 'none' ? 'not-merged' : 'unreachable',
+    givenUp: env.PLOT_GIVEN_UP === 'true',
+    openPr: env.PLOT_OPEN_PR === 'found',
+    openPrUnaskable: env.PLOT_OPEN_PR === 'unaskable',
+    checkedOut: env.PLOT_CHECKED_OUT === 'true',
+  });
+  if (refusal !== null) return `${refusal.refusal}\t${refusal.detail}`;
+  const reused = env.PLOT_REUSED ?? 'unread';
+  if (reused.trim() === 'unread') return 'reuse-unread\t';
+  const holder = reused.split('\n').map((line) => line.split('\t')).find((f) => f[0] === BRANCH_NAME_REUSED && f[1] === branch);
+  return holder === undefined ? 'delete\t' : `${BRANCH_NAME_REUSED}\t${holder[2] ?? ''}`;
+};
+
+/**
+ * The `/plot-reconcile` section lines for a `branch-reuse` answer.
+ *
+ * @param answer - the lines and the exit code {@link branchReuseAnswerOf} returned.
+ * @returns two lines per held slice (the finding and the rename), one `(none …)`
+ *   line where nothing holds, or one `(not evaluated …)` line where the plans
+ *   could not be read.
+ */
+export const branchReuseReportOf = (answer: { lines: readonly string[]; code: number }): string[] => {
+  if (answer.code !== 0) return [`  (not evaluated — ${answer.lines.join('; ')})`];
+  if (answer.lines.length === 0) return ['  (none — no live slice reuses a merged branch name)'];
+  return answer.lines.flatMap((line) => {
+    const [, branch, plan, others, pr] = line.split('\t');
+    return [
+      `  ${branch} — ${plan} holds as ${BRANCH_NAME_REUSED}; ${others} also names it, merged PR ${pr}`,
+      `    fix: rename the branch in the slice of ${plan}`,
+    ];
+  });
 };
 
 /** The most `Approved:` writes `shape-drift` walks back through to find the first one. */
@@ -797,9 +855,15 @@ export const run = async (
     return code;
   }
 
+  if (argv[0] === 'ref-refusal') {
+    write(`${refRefusalLineOf(process.env)}`);
+    return 0;
+  }
+
   if (argv[0] === 'branch-reuse') {
-    if (argv.length > 1) {
-      process.stderr.write('usage: plot-ask.mjs branch-reuse\n');
+    const report = argv[1] === '--report';
+    if (argv.length > (report ? 2 : 1)) {
+      process.stderr.write('usage: plot-ask.mjs branch-reuse [--report]\n');
       return 2;
     }
     const { opts } = contextFrom(here);
@@ -809,8 +873,8 @@ export const run = async (
       prIndexRowsOf(host, prIndexFile({ cwd: opts.repoRoot })),
       (branch) => host.prMerged(branch),
     );
-    for (const line of lines) write(`${line}\n`);
-    return code;
+    for (const line of report ? branchReuseReportOf({ lines, code }) : lines) write(`${line}\n`);
+    return report ? 0 : code;
   }
 
   if (argv[0] === 'shape-drift') {
@@ -978,7 +1042,7 @@ export const run = async (
   const question = questionFrom(argv);
   if (!question) {
     process.stderr.write(
-      'usage: plot-ask.mjs <board|fleet> | deliverable <slug> <plan-file> | release-claim <branch> | merge <pr> <sha> | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse | spawner [pid] [--lines] | spawner --from-board [--lines] | desk-states <desk>... | desk-quiet <desk>... | plangate --slug <slug> --default-branch <main> | metrics [--weeks N]\n',
+      'usage: plot-ask.mjs <board|fleet> | deliverable <slug> <plan-file> | release-claim <branch> | merge <pr> <sha> | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse [--report] | ref-refusal | spawner [pid] [--lines] | spawner --from-board [--lines] | desk-states <desk>... | desk-quiet <desk>... | plangate --slug <slug> --default-branch <main> | metrics [--weeks N]\n',
     );
     return 2;
   }
