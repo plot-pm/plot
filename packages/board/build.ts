@@ -258,7 +258,7 @@ const distArtifact = path.join(here, 'dist/board-server.mjs');
 const shippedArtifact = path.join(here, '../../skills/plot/scripts/board/board-server.mjs');
 
 await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/index.ts')],
+  entryPoints: [path.join(here, 'src/server/fleet-board-server.ts')],
   bundle: true,
   platform: 'node',
   format: 'esm',
