@@ -135,6 +135,7 @@ import {
   indexMergedHeads,
   indexSettledMergedHeads,
   mergedSetWindowFor,
+  reusedBranchNames,
   sinceWatermark,
   viewLanded,
 } from '@plot-pm/domain/rules/known-pr';
@@ -718,21 +719,35 @@ export interface MergeMemo {
  * already has a merged PR (`branch-merged-before`), so a merged name is never
  * claimed again.
  *
+ * A reused name holds: where a slice of a Draft, Design or Approved plan names
+ * a branch that another plan's slice also names (`reusedBranchNames`), a
+ * merged answer may be the other plan's PR. The memo answers such a branch as
+ * a `failed` result named `held: branch-name-reused` where the index settles
+ * it, with no host call, and turns a host's `merged` answer into the same
+ * result. Every consumer reads a failed result as no answer, so the reaper
+ * keeps the desk.
+ *
  * @param host - the host to ask.
  * @param settled - reads the heads the PR index settles as merged; read once
  *   per tick, on the first `ask` after a `clear`. A failed read answers the
  *   empty set, so every branch goes to the held reading or the host.
  * @param now - the wall clock, epoch milliseconds, that dates each held
  *   reading and that {@link mergeReadingReusable} reads.
+ * @param reused - reads the branch names two plans' slices share; read once
+ *   per tick, on the first `ask` after a `clear`. A failed read answers the
+ *   empty set.
  * @returns a memo that holds nothing until its first `ask`.
  */
 export const mergeMemoOver = (
   host: Pick<Host, 'prMerged'>,
   settled: () => Promise<ReadonlySet<string>> = async () => new Set(),
   now: () => number = Date.now,
+  reused: () => Promise<ReadonlySet<string>> = async () => new Set(),
 ): MergeMemo => {
   let asked = new Map<string, Promise<PortResult<MergedAnswer>>>();
   let heads: Promise<ReadonlySet<string>> | undefined;
+  let shared: Promise<ReadonlySet<string>> | undefined;
+  const heldReused = failed<MergedAnswer>('held: branch-name-reused');
   const held = new Map<string, MergeHeld>();
   const fromHeld = (reading: MergeHeld['reading']): PortResult<MergedAnswer> =>
     reading === 'unanswerable' ? failed<MergedAnswer>('held: the host gave no answer') : answered<MergedAnswer>(reading);
@@ -749,13 +764,20 @@ export const mergeMemoOver = (
       const known = asked.get(branch);
       if (known !== undefined) return known;
       heads ??= settled().catch(() => new Set<string>());
-      const answer = heads.then((set) => (set.has(branch) ? answered<MergedAnswer>('merged') : readingOf(branch)));
+      shared ??= reused().catch(() => new Set<string>());
+      const answer = Promise.all([heads, shared]).then(async ([set, names]) => {
+        if (!names.has(branch)) return set.has(branch) ? answered<MergedAnswer>('merged') : readingOf(branch);
+        if (set.has(branch)) return heldReused;
+        const read = await readingOf(branch);
+        return read.ok && read.value === 'merged' ? heldReused : read;
+      });
       asked.set(branch, answer);
       return answer;
     },
     clear: () => {
       asked = new Map();
       heads = undefined;
+      shared = undefined;
     },
   };
 };
@@ -773,6 +795,35 @@ export const settledMergedHeadsFrom = (host: Pick<Host, 'backend'>, index: PrInd
   if (!backend.ok) return new Set();
   const held = await index.read(backend.value);
   return held.ok && held.value !== null ? indexSettledMergedHeads(held.value.rows) : new Set();
+};
+
+/**
+ * Reads the branch names two plans' slices share, for {@link mergeMemoOver}.
+ *
+ * Parses the default branch's plans at most once per `ttlMs` and answers the
+ * last parsed set in between. A failed read answers the last parsed set, and
+ * the empty set before the first read answers.
+ *
+ * @param plans - the plan store that reads `origin/<default>`.
+ * @param now - the wall clock, epoch milliseconds.
+ * @param ttlMs - how long one parse answers; {@link MERGE_REASK_MS} by default.
+ * @returns the names {@link reusedBranchNames} answers.
+ */
+export const reusedBranchNamesFrom = (
+  plans: Pick<PlanStore, 'listPlans' | 'readPlans'>,
+  now: () => number = Date.now,
+  ttlMs: number = MERGE_REASK_MS,
+) => {
+  let last: { names: ReadonlySet<string>; at: number } | null = null;
+  return async (): Promise<ReadonlySet<string>> => {
+    const at = now();
+    if (last !== null && at - last.at < ttlMs) return last.names;
+    const files = await plans.listPlans();
+    const records = files.ok ? await plans.readPlans(files.value) : null;
+    if (records === null || !records.ok) return last?.names ?? new Set();
+    last = { names: reusedBranchNames(records.value), at };
+    return last.names;
+  };
 };
 
 /**
@@ -3649,7 +3700,13 @@ export const run = async (
   // `beginTick` clears the memo, so the queue read that follows shares the
   // tick's answers and the next tick asks again.
   const memoHost = hostShell({ repoRoot, scriptDir: scriptsDir });
-  const merges = mergeMemoOver(memoHost, settledMergedHeadsFrom(memoHost, prIndexFile({ cwd: repoRoot })));
+  const memoContext = { repoRoot, scriptDir: scriptsDir };
+  const merges = mergeMemoOver(
+    memoHost,
+    settledMergedHeadsFrom(memoHost, prIndexFile({ cwd: repoRoot })),
+    Date.now,
+    reusedBranchNamesFrom(fleetPlanStore(memoContext, refsGit(memoContext))),
+  );
   const world = worldForRepo(repoRoot, scriptsDir, tally, merges);
   // THE MERGED SET'S STORE BOUND IS THE PR PASS'S OWN CURRENT INTERVAL, which
   // `prRefreshMsFor` stretches by the backend's cost and under rate pressure.
@@ -4632,6 +4689,9 @@ export const run = async (
  */
 const HOLD_SCOPE: Record<QueueHold, 'estate' | 'queue'> = {
   'already-merged': 'queue',
+  // QUEUE-SCOPED: it fires only on a slice whose name two plans share, and the
+  // branch is what a person renames to lift it.
+  'branch-name-reused': 'queue',
   'merge-unknown': 'queue',
   // QUEUE-SCOPED BECAUSE IT IS PASS-LEVEL: it fires at most once per queued
   // slice and is counted every pass, never over the estate's backlog.
