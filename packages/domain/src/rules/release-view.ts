@@ -181,7 +181,7 @@ const mergeOf = (reading: ReleaseViewReading | null): ReleaseView['merge'] => {
  * items. The hand merge command names the PR's number and head; `plot-ask.mjs merge` refuses a release
  * PR as `release-pr`, so the action is `disabled` with that reason.
  *
- * @param reading - what the board read, or `null` where the payload carries no release reading.
+ * @param reading - what the board read, or `null` where it has not read the release yet.
  * @param passkey - the registration answer, `null` while unread or where the read failed.
  * @param origin - the page's origin, as `location.origin` reads it; absent skips the origin check.
  * @param progress - the action whose request is in flight.

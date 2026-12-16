@@ -6,6 +6,7 @@ import { BoardView } from './components/Board.tsx';
 import { Swimlanes } from './components/Swimlanes.tsx';
 import { SettingsView } from './components/SettingsView.tsx';
 import { readRegistration } from './lib/passkey-client.ts';
+import { ReleaseSection } from './components/ReleaseSection.tsx';
 import { PlanModal } from './components/PlanModal.tsx';
 import { SprintModal } from './components/SprintModal.tsx';
 import { BUILT_IN_BOARD_TABS, boardTabOf, boardTabPending, boardTabWaits, type BoardTab, type BuiltInBoardTab } from '@plot-pm/domain/rules/board-tab';
@@ -1728,6 +1729,8 @@ export function App() {
                 one below.
               </p>
             )}
+          {/* The release, read from git and the host through its own route, never from the fleet payload. */}
+          <ReleaseSection passkey={passkey} />
           {lanes ? (
             <Swimlanes
               board={withEffectiveDispatch(planningBoard ?? board)}
