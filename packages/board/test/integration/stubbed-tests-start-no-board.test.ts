@@ -603,7 +603,8 @@ describe('a browser test that stubs its own state starts no board', () => {
 // 116 → 117 on 2026-12-16: `release-section.browser.test.ts`, for the Planning tab's Release section approving with a stubbed passkey and booking as released with fleetd absent, on a GitHub and a Bitbucket reading, and fitting at 375 px; it serves its state through the catalogue and starts no board.
 // 117 → 118 on 2026-12-17: `delivery-takeover-outside-repo.test.ts`, for an extension outside the repository with the id `delivery` and a client that takes over the in-repo Delivery tab; it starts a real board.
 // 118 → 45 on 2026-12-16: `remove-the-delivery-tab` removes the Delivery extension, and 73 browser test files that drive only the Delivery tab leave with it. Removed, not moved.
-const EXPECTED_FILES = 45;
+// 45 → 44 on 2026-12-16: `master-agent-branch.browser.test.ts` leaves too. Every one of its tests opened the agents tab, which now opens Planning, and the master agent row it asserted renders only in `DeliveryRows`. Removed, not moved.
+const EXPECTED_FILES = 44;
 /**
  * 454 → 457 → 461 ON 2026-09-01, and both raises added tests to the CATALOGUE.
  *
@@ -1043,7 +1044,8 @@ const EXPECTED_FILES = 45;
 // 826 → 823 on 2026-12-16: the plan card no longer renders an enabled Start work, so the four `it(` in `button-claims.browser.test.ts` about its reassurance note become one asserting the card carries no Start work and no note, and the Start work spinner test in `spinner.browser.test.ts` goes, because its Approve sibling holds the same claim; the ref-latch test there moves from Start work to the armed Approve button. Removed with their subject, not moved.
 // 823 → 827 on 2026-12-17: the four `it(` in the new `delivery-takeover-outside-repo.test.ts` (117 → 118 files): the fixture lies outside the repository; the board lists one `delivery` extension, the outside one with its client; it serves that client under `/api/ext/delivery/`; and the page shows one Delivery tab that mounts it, which hears a message of `/api/events`, reads the board payload and opens a plan. Added, not moved.
 // 827 → 256 on 2026-12-16: `remove-the-delivery-tab` removes the Delivery extension. 571 `it(` leave with it: every `it(` of the 73 deleted files, and the `it(` on the Delivery or agents tab in `mine-filter`, `mock-board`, `plan-link-click`, `plan-moves-through-sections`, `sprint-item-destination`, `the-board-fits-a-phone` and `unreachable-overlay`. Removed, not moved.
-const EXPECTED_TESTS = 256;
+// 256 → 249 on 2026-12-16: the six `it(` of `master-agent-branch.browser.test.ts`, and the spike-badge `it(` in `a-proven-tracer-card-says-so.browser.test.ts`, which opened the agents tab. Removed, not moved.
+const EXPECTED_TESTS = 249;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an
