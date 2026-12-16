@@ -192,6 +192,9 @@ glob packages/board/src/server/entry/start-command
 glob packages/board/src/server/entry/task
 glob packages/board/src/server/entry/ticket-plan-retry
 glob packages/board/src/server/entry/verdicts
+add packages/board/src/server/entry/work-gate.ts
+add skills/plot/scripts/board/plot-work-gate.mjs
+add skills/plot/scripts/plot-work-gates.sh
 
 group domain present
 row 211 `packages/domain/src/rules/`

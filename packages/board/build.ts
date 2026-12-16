@@ -2313,6 +2313,28 @@ await esbuild.build({
 fs.copyFileSync(gateArtifact, shippedGate);
 fs.chmodSync(shippedGate, 0o755);
 
+// The second PreToolUse entry. `plot-work-gates.sh` launches it: the gates
+// that guard fleet work, and `role-deny` by name. It embeds `gate.ts` for the
+// shared runner, so `PLOT_EMBEDDED` keeps that module's launch guard off.
+const workGateArtifact = path.join(here, 'dist/plot-work-gate.mjs');
+const shippedWorkGate = path.join(here, '../../skills/plot/scripts/board/plot-work-gate.mjs');
+
+await esbuild.build({
+  entryPoints: [path.join(here, 'src/server/entry/work-gate.ts')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+  outfile: workGateArtifact,
+  minify: true,
+  legalComments: 'none',
+  banner: { js: '#!/usr/bin/env node' },
+  define: { PLOT_EMBEDDED: 'true' },
+});
+
+fs.copyFileSync(workGateArtifact, shippedWorkGate);
+fs.chmodSync(shippedWorkGate, 0o755);
+
 // Vendor Plot's plan-format helpers so the PUBLISHED npm package is standalone.
 // board-server.mjs shells out (bash) to plot-config.sh + plot-plan-meta.sh,
 // resolved at `resolve(dirname(artifact), '..')`. In the npm layout that is the
@@ -2462,6 +2484,7 @@ const claimAnswerKb = (fs.statSync(shippedClaimAnswer).size / 1024).toFixed(1);
 const pinnedDeleteKb = (fs.statSync(shippedPinnedDelete).size / 1024).toFixed(1);
 const reapKb = (fs.statSync(shippedReap).size / 1024).toFixed(1);
 const gateKb = (fs.statSync(shippedGate).size / 1024).toFixed(1);
+const workGateKb = (fs.statSync(shippedWorkGate).size / 1024).toFixed(1);
 const bitbucketMergeableKb = (fs.statSync(shippedBitbucketMergeable).size / 1024).toFixed(1);
 const planForBranchKb = (fs.statSync(shippedPlanForBranch).size / 1024).toFixed(1);
 const recordPrKb = (fs.statSync(shippedRecordPr).size / 1024).toFixed(1);
@@ -2520,6 +2543,7 @@ console.log(`Built plot-claim-answer.mjs (${claimAnswerKb} KB) → skills/plot/s
 console.log(`Built plot-pinned-delete.mjs (${pinnedDeleteKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-reap.mjs (${reapKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-gate.mjs (${gateKb} KB) → skills/plot/scripts/board/`);
+console.log(`Built plot-work-gate.mjs (${workGateKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-bitbucket-mergeable.mjs (${bitbucketMergeableKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-plan-for-branch.mjs (${planForBranchKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-record-pr.mjs (${recordPrKb} KB) → skills/plot/scripts/board/`);

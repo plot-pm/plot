@@ -1151,7 +1151,7 @@ const launchFixer = async (
         boundSeconds: FIXER_BOUND_SECONDS,
         contextWindow: 0,
         capabilities: [],
-        env: { PLOT_ROLE_GATE: path.join(main, 'skills', 'plot', 'scripts', 'board', 'plot-gate.mjs'), PLOT_ROLE_BRANCH: row.head },
+        env: { PLOT_ROLE_GATE: path.join(main, 'skills', 'plot', 'scripts', 'board', 'plot-work-gate.mjs'), PLOT_ROLE_BRANCH: row.head },
         logFile,
         onStarted: (pid) => {
           settled = true;

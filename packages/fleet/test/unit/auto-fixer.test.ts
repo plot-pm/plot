@@ -1080,7 +1080,7 @@ describe('fixerTick bounds the fixer', () => {
     expect(runRequests[0]!.boundSeconds).toBe(FIXER_BOUND_SECONDS);
     expect(FIXER_BOUND_SECONDS).toBeGreaterThan(0);
     expect(runRequests[0]!.env.PLOT_ROLE_BRANCH).toBe('feature/x');
-    expect(runRequests[0]!.env.PLOT_ROLE_GATE).toContain('plot-gate.mjs');
+    expect(runRequests[0]!.env.PLOT_ROLE_GATE).toContain('plot-work-gate.mjs');
   });
 
   it('clears the mark of a run that reached the bound and logs the bound as the cause', async () => {

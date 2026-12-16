@@ -13,6 +13,57 @@ import type { PrPersonHold } from './pr-hold-person.ts';
 export type ControllerAction = 'dispatch' | 'approve' | 'deliver' | 'release' | 'release-approve' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'route-decide' | 'ticket-plan-retry' | 'amend' | 'edit-hold' | 'edit-hold-lift';
 
 /**
+ * The hook entry that answers a controller action: `public` is `board/plot-gate.mjs`,
+ * `work` is `board/plot-work-gate.mjs`.
+ */
+export type ControllerEntry = 'public' | 'work';
+
+/** The actions the work entry answers: the fleet routes and the edit and release holds. */
+const WORK_ACTIONS: ReadonlySet<ControllerAction> = new Set<ControllerAction>([
+  'dispatch', 'restart', 'loose-delete', 'amend', 'route-decide', 'ticket-plan-retry',
+  'release-hold', 'release-hold-lift', 'edit-hold', 'edit-hold-lift',
+]);
+
+/**
+ * The entry that answers `action`. Each action has exactly one entry, so a
+ * command that names an action is refused or cleared by one hook only.
+ *
+ * @param action - the action a command runs.
+ * @returns `work` for the fleet routes and the edit and release holds, else `public`.
+ */
+export const actionEntry = (action: ControllerAction): ControllerEntry => (WORK_ACTIONS.has(action) ? 'work' : 'public');
+
+/** The actions refused with no receipt escape when a script or bundle names them. */
+export type NoReceiptAction = 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-finish' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'route-decide' | 'ticket-plan-retry' | 'amend' | 'edit-hold' | 'edit-hold-lift';
+
+const NO_RECEIPT_ACTIONS: ReadonlySet<ControllerAction> = new Set<NoReceiptAction>([
+  'loose-delete', 'needs-design', 'supersede', 'story-status', 'release-finish', 'release-hold', 'release-hold-lift',
+  'pr-hold', 'pr-hold-lift', 'route-decide', 'ticket-plan-retry', 'amend', 'edit-hold', 'edit-hold-lift',
+]);
+
+/**
+ * Whether `action` has no receipt escape when a script or bundle names it.
+ *
+ * @param action - the action a command runs.
+ * @returns `true` for a {@link NoReceiptAction}; such an action takes {@link finalControllerRefusal}.
+ */
+export const hasNoReceipt = (action: ControllerAction): action is NoReceiptAction => NO_RECEIPT_ACTIONS.has(action);
+
+const HTTP_FINAL_ACTIONS: ReadonlySet<ControllerAction> = new Set<ControllerAction>([
+  'release', 'restart', 'loose-delete', 'needs-design', 'supersede', 'story-status', 'release-finish', 'release-hold',
+  'release-hold-lift', 'pr-hold', 'pr-hold-lift', 'route-decide', 'ticket-plan-retry', 'amend', 'edit-hold', 'edit-hold-lift',
+]);
+
+/**
+ * Whether an HTTP POST to the board route of `action` is refused with no
+ * receipt escape.
+ *
+ * @param action - the action the route runs.
+ * @returns `true` for every gated route but `dispatch`, `approve`, `deliver` and `release-approve`.
+ */
+export const isFinalHttpAction = (action: ControllerAction): action is FinalAction => HTTP_FINAL_ACTIONS.has(action);
+
+/**
  * Blanks the body of every single-quoted heredoc (`<<'EOF'` or `<<-'EOF'`),
  * which is data. The line that opens the heredoc and the terminator line stay,
  * and every body character except a new line becomes a space, so line numbers
@@ -412,7 +463,7 @@ export const carriesSpikeFlag = (command: string): boolean =>
  *   refusal then names the request body that carries `"spike":true`.
  * @returns the text for stderr.
  */
-export const controllerRefusal = (action: Exclude<ControllerAction, 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-finish' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'route-decide' | 'ticket-plan-retry' | 'amend' | 'edit-hold' | 'edit-hold-lift'>, scriptDir: string, spike = false): string => {
+export const controllerRefusal = (action: Exclude<ControllerAction, NoReceiptAction>, scriptDir: string, spike = false): string => {
   const owner = action === 'release' ? 'deliver' : action === 'restart' ? 'dispatch' : action;
   const named = action === 'release-approve' ? 'plot-ask.mjs release-approve' : `plot-${owner}.sh`;
   const lines = [`plot-controller-gate: ${named} is a controller-owned action.`, '', action === 'release' ? "  The board's Release button sends:" : '  Call the controller instead:'];

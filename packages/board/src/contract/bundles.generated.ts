@@ -129,6 +129,7 @@ export const BOARD_ARTIFACT_PATHS: readonly string[] = [
   'skills/plot/scripts/board/plot-transition.mjs',
   'skills/plot/scripts/board/plot-verdicts.mjs',
   'skills/plot/scripts/board/plot-verify.mjs',
+  'skills/plot/scripts/board/plot-work-gate.mjs',
   'skills/plot/scripts/board/plot-worker-loop.mjs',
   'skills/plot/scripts/board/plot-worker-start.mjs',
   'skills/plot/scripts/board/plot-worker-wrapper.mjs',
@@ -225,5 +226,6 @@ export const BOARD_BUNDLE_ENTRIES: readonly BoardBundleEntry[] = [
   { entry: 'packages/board/src/server/entry/transition.ts', shipped: 'skills/plot/scripts/board/plot-transition.mjs' },
   { entry: 'packages/board/src/server/entry/verdicts.ts', shipped: 'skills/plot/scripts/board/plot-verdicts.mjs' },
   { entry: 'packages/board/src/server/entry/verify.ts', shipped: 'skills/plot/scripts/board/plot-verify.mjs' },
+  { entry: 'packages/board/src/server/entry/work-gate.ts', shipped: 'skills/plot/scripts/board/plot-work-gate.mjs' },
   { entry: 'packages/board/src/server/entry/write-probe.ts', shipped: 'skills/plot/scripts/board/plot-write-probe.mjs' },
 ];
