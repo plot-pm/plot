@@ -8,7 +8,7 @@ import type { Pr } from '../src/entities/pr.ts';
 import type { PrHoldReading } from '../src/entities/pr-hold-person.ts';
 import type { PrReviewReading } from '../src/ports/host.ts';
 import type { HostAnswer } from '../src/ports/scripts.ts';
-import { handMergeAt, type HandMergePorts } from '../src/workflows/hand-merge.ts';
+import { handMerge, handMergeAt, type HandMergePorts, type HandMergeReadings } from '../src/workflows/hand-merge.ts';
 
 const HEAD = 'a'.repeat(40);
 const MOVED = 'b'.repeat(40);
@@ -115,7 +115,10 @@ for (const { backend, head } of HOSTS) {
       ['a release PR', { prs: [{ ok: true, value: openPr({ head: 'changeset-release/main' }) }] }, 'release-pr'],
       ['a held PR', { hold: { ok: true, value: held } }, 'person-hold'],
       ['failing PR checks', { prs: [{ ok: true, value: openPr({ ciChecks: 'failing', checks: 'failing' }) }] }, 'checks-failing'],
+      ['pending PR checks', { prs: [{ ok: true, value: openPr({ ciChecks: 'pending', checks: 'pending' }) }] }, 'checks-pending'],
+      ['checks the host reported on another commit', { prs: [{ ok: true, value: openPr({ checksSha: MOVED }) }] }, 'unaskable'],
       ['a red default branch', { branchChecks: answered(JSON.stringify({ sha: MAIN, checks: 'failing' })) }, 'default-branch-red'],
+      ['a pending default branch', { branchChecks: answered(JSON.stringify({ sha: MAIN, checks: 'pending' })) }, 'default-branch-pending'],
       ['a PR the host did not answer', { prs: [{ ok: false, why: 'unaskable' }] }, 'unaskable'],
       ['a PR the host named none', { prs: [{ ok: true, value: null }] }, 'unaskable'],
       ['a hold record that did not read', { hold: { ok: false, why: 'unaskable' } }, 'unaskable'],
@@ -246,5 +249,74 @@ describe('handMergeAt on bitbucket — the short head', () => {
     const { ports, merges } = portsOf(fixture('bitbucket', { prs: [{ ok: true, value: openPr({ headSha: short, checksSha: short }) }] }));
     expect(await handMergeAt(ports, 7, HEAD)).toMatchObject({ merged: true });
     expect(merges()).toEqual([['pr-merge', '7', '--match-head', HEAD]]);
+  });
+});
+
+/** A PR answer with the named optional fields absent, as a host that omits them answers. */
+const without = (...keys: Array<'headSha' | 'checksSha' | 'ciChecks'>): Pr => {
+  const pr: Record<string, unknown> = { ...openPr() };
+  for (const key of keys) delete pr[key];
+  return pr as unknown as Pr;
+};
+
+describe('handMergeAt — the answers a host may leave out', () => {
+  it('refuses pr-not-open for a PR the host reads as merged', async () => {
+    const { ports, merges } = portsOf(fixture('github', { prs: [{ ok: true, value: openPr({ state: 'MERGED' }) }] }));
+    expect(await handMergeAt(ports, 7, HEAD)).toMatchObject({ merged: false, reason: 'pr-not-open' });
+    expect(merges()).toEqual([]);
+  });
+
+  it('refuses unaskable where the host named no head sha', async () => {
+    const { ports } = portsOf(fixture('github', { prs: [{ ok: true, value: without('headSha') }] }));
+    expect(await handMergeAt(ports, 7, HEAD)).toMatchObject({ merged: false, reason: 'unaskable' });
+  });
+
+  it('names an empty read sha as none in a head-moved refusal', async () => {
+    const { ports } = portsOf(fixture('github'));
+    const out = await handMergeAt(ports, 7, '');
+    expect(out).toMatchObject({ merged: false, reason: 'head-moved' });
+    expect(out.merged === false && out.detail).toContain('the caller read none');
+  });
+
+  it('reads the PR checks where the host carries no CI-only checks and no checks sha', async () => {
+    const { ports } = portsOf(fixture('github', { prs: [{ ok: true, value: without('ciChecks', 'checksSha') }] }));
+    expect(await handMergeAt(ports, 7, HEAD)).toMatchObject({ merged: true });
+  });
+
+  it('merges where the backend did not answer, at the default sha floor', async () => {
+    const { ports } = portsOf(fixture('github'));
+    const failing = { ...ports, host: { ...ports.host, backend: async () => ({ ok: false as const, why: 'unaskable' as const }) } } as unknown as HandMergePorts;
+    expect(await handMergeAt(failing, 7, HEAD)).toMatchObject({ merged: true });
+  });
+
+  it.each([
+    ['gives no answer', { ok: false, why: 'unaskable' }],
+    ['names no PR', { ok: true, value: null }],
+    ['names no head sha', { ok: true, value: without('headSha') }],
+  ] as const)('refuses unaskable where the re-read before the merge %s', async (_name, again) => {
+    const { ports, merges } = portsOf(fixture('github', { prs: [{ ok: true, value: openPr() }, again] }));
+    expect(await handMergeAt(ports, 7, HEAD)).toMatchObject({ merged: false, reason: 'unaskable' });
+    expect(merges()).toEqual([]);
+  });
+});
+
+describe('handMerge — the rule on its readings', () => {
+  const readings = (over: Partial<HandMergeReadings> = {}): HandMergeReadings => ({
+    caller: 'person',
+    pr: openPr(),
+    prHold: { kind: 'absent' },
+    defaultBranch: { sha: MAIN, checks: 'green' },
+    reviewWriter: '',
+    ...over,
+  });
+  const input = { pr: 7, sha: HEAD, minHexLen: 7 };
+
+  it('refuses an unattended caller', () => {
+    expect(handMerge(readings({ caller: 'unattended' }), input)).toMatchObject({ merge: false, reason: 'unattended' });
+  });
+
+  it('reads a configured Review app with no review reading as unaskable, never as passed', () => {
+    expect(handMerge(readings({ reviewWriter: WRITER }), input)).toMatchObject({ merge: false });
+    expect(handMerge(readings({ reviewWriter: WRITER, review: 'unaskable' }), input)).toMatchObject({ merge: false });
   });
 });
