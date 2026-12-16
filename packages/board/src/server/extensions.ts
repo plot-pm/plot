@@ -13,7 +13,7 @@ import {
   type BoardExtensionListing,
   type ExtensionRoute,
 } from '../contract/extension.ts';
-import { isSameOrigin, readJsonBody } from './dispatch.ts';
+import { isSameOrigin, readJsonBody } from './http.ts';
 import { refuseIfGated } from './write-gate.ts';
 
 /** An extension the loader loaded. */

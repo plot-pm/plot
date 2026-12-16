@@ -17,7 +17,7 @@ import {
 import { markBoardRun, readRunState, startBoardRun } from './board-run.ts';
 import { recordActionReceipt } from './action-receipt.ts';
 import { pulseFor, pulseCompleteFor, lastCompletePulseFor } from './fleet.ts';
-import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.ts';
+import { isSameOrigin, readJsonBody, SLUG_RE } from './http.ts';
 import { bodyBranch } from '@plot-pm/fleet/shared/dispatch-command';
 import { planSlug } from '@plot-pm/domain/rules/auto-dispatch';
 import { PlanMetaSchema } from '../contract/schema.ts';

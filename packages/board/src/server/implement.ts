@@ -36,7 +36,7 @@ import { originPlanHome } from '@plot-pm/fleet/shared/origin-desk';
 import { readAllBriefSpent, removeBriefSpent } from '@plot-pm/fleet/shared/brief-spent';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.ts';
-import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.ts';
+import { isSameOrigin, readJsonBody, SLUG_RE } from './http.ts';
 import { lastLines, usableCommand, type IdeaState } from './idea.ts';
 import { localCapability } from './controllers/caller.ts';
 

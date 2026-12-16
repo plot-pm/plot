@@ -1,6 +1,6 @@
 import http from 'node:http';
 import type { BuildBoardOptions } from './board.ts';
-import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.ts';
+import { isSameOrigin, readJsonBody, SLUG_RE } from './http.ts';
 import {
   supersedePlan,
   supersessionContext,

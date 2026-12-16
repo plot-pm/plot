@@ -4,7 +4,7 @@ import { editHoldsViewFor } from '../edit-hold-view.ts';
 import { discoveryLanes } from '../discovery-lanes.ts';
 import { serverInfo } from '../server-info.ts';
 import { boardQueryFor, type Estate } from '../estate.ts';
-import { dispatchAvailability } from '../dispatch.ts';
+import { loopbackAvailability } from '../http.ts';
 import { approveAvailability } from '../approve.ts';
 import { continueAvailability } from '../continue.ts';
 import { restartAvailability } from '../restart.ts';
@@ -64,7 +64,7 @@ export const boardAnswer = async (
   const ticketData = await ticketLaneData(opts);
   const tickets = ticketData === null ? [] : [...ticketData.open, ...ticketData.closed].map((t) => ({ number: t.number, title: t.title }));
   const built = await boardState({ ...boardQueryFor(opts, estate), tickets });
-  const dispatch = dispatchAvailability(host);
+  const dispatch = loopbackAvailability(host);
   const approve = approveAvailability(host);
   const interrogate = await interrogateAvailability(host, opts);
   const deliver = deliverAvailability(host);

@@ -13,6 +13,8 @@
 # with `checks` true.
 # `ci.yml`'s `select` job reads it twice:
 # for this run's selection, and for the reuse diff against an earlier run.
+# `fleet` reads the changed paths rather than a suite: `## Plot Config`'s
+# `Local checks` names no `packages/fleet` check.
 def under($p): . == $p or startswith($p + "/");
 if .planOnly == true then
   (.planOnlyReaders.contracts // []) as $readers
@@ -34,7 +36,7 @@ else
 | ($wide | length > 0) as $all
 | any($suites[]; under("packages/domain")) as $domain
 | ($all or $domain or any($suites[]; under("packages/board"))) as $board
-| ($all or $domain or any($suites[]; under("packages/fleet"))) as $fleet
+| ($all or $domain or any($paths[]; under("packages/fleet"))) as $fleet
 | ($all or ($contracts | length > 0)) as $contract
 | {
     corpus: ($all or .corpus or (.corpusTests | length > 0)),

@@ -463,6 +463,24 @@ test('a shipped script, a build file or the workflow selects the Node 22.18 job,
   }
 });
 
+test('a packages/fleet path selects the fleet job and the census with no fleet check selected', () => {
+  const out = map({ changed: 'packages/fleet/src/shared/action-log.ts\n', selection: answer({ checks: [always] }) });
+  assert.equal(out.fleet, 'true');
+  assert.equal(out.census, 'true');
+});
+
+test('validate fails a fleet job that failed or skipped while selected', () => {
+  assert.equal(aggregate({ ...green, FLEET: 'failure' }), 1, 'failed');
+  assert.equal(aggregate({ ...green, FLEET: 'skipped' }), 1, 'skipped while selected');
+  assert.equal(aggregate({ ...green, FLEET: 'skipped', FLEET_SELECTED: 'false' }), 0, 'not selected');
+});
+
+test('fleet needs select and gates and runs unless select named it false', () => {
+  const head = jobBlock('fleet').split('\n    steps:')[0];
+  assert.match(head, /^ {4}needs: \[select, gates\]$/m);
+  assert.match(head, /^ {4}if: \$\{\{ !cancelled\(\) && needs\.gates\.result == 'success' && needs\.select\.outputs\.fleet != 'false' \}\}$/m);
+});
+
 test('validate fails a node-floor job that failed or skipped while selected', () => {
   assert.equal(aggregate({ ...green, NODE_FLOOR: 'failure' }), 1, 'failed');
   assert.equal(aggregate({ ...green, NODE_FLOOR: 'skipped' }), 1, 'skipped while selected');
@@ -561,9 +579,9 @@ test('gates needs select and runs unless cancelled', () => {
 
 // ── validate: the one required check ────────────────────────────────────────
 
-test('validate needs select, gates, checks, both helper contract halves, board-integration and node-floor, and runs unless cancelled', () => {
+test('validate needs select, gates, checks, both helper contract halves, board-integration, node-floor and fleet, and runs unless cancelled', () => {
   const head = jobBlock('validate').split('\n    steps:')[0];
-  assert.match(head, /^ {4}needs: \[select, gates, checks, helper-contracts-1, helper-contracts-2, board-integration, node-floor\]$/m);
+  assert.match(head, /^ {4}needs: \[select, gates, checks, helper-contracts-1, helper-contracts-2, board-integration, node-floor, fleet\]$/m);
   assert.doesNotMatch(head, /helper-contracts[,\]]/, 'no needs: entry may name the unsplit helper-contracts job');
   assert.match(head, /^ {4}if: \$\{\{ !cancelled\(\) \}\}$/m);
 });
@@ -586,6 +604,8 @@ const green = {
   BOARD_INTEGRATION_SELECTED: 'true',
   NODE_FLOOR: 'success',
   NODE_FLOOR_SELECTED: 'true',
+  FLEET: 'success',
+  FLEET_SELECTED: 'true',
 };
 
 test('validate passes when every job ended success', () => {

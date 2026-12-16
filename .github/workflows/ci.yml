@@ -134,13 +134,14 @@ jobs:
   #                       the selected `test/reconcile` tests, one half each
   #   board-integration   a `packages/board` or a `packages/domain` check
   #   domain tests        a `packages/domain` check
-  #   fleet tests         a `packages/fleet` or a `packages/domain` check
+  #   fleet               a changed path under `packages/fleet`, or a
+  #                       `packages/domain` check
   #   e2e                 any of the four suites above
   #   macos-shell-contract  a changed `.sh` file or a selected gate test
-  #   census-*            a `packages/board`, `packages/domain` or
-  #                       `packages/fleet` check (the census rows live in
-  #                       `packages/fleet/test/census/`), or a changed path
-  #                       under `skills/plot/scripts/`
+  #   census-*            a `packages/board` or `packages/domain` check, a
+  #                       changed path under `packages/fleet` (the census rows
+  #                       live in `packages/fleet/test/census/`), or a changed
+  #                       path under `skills/plot/scripts/`
   #   node-floor          a changed path under `skills/plot/scripts/`,
   #                       `packages/board/build.ts`, `packages/fleet/build.ts`
   #                       or this workflow
@@ -961,6 +962,70 @@ jobs:
         run: |
           set -euo pipefail
           node test/reconcile/node-floor-smoke.ts | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # ── Fleet: `@plot-pm/fleet` holds the supervisor tick, the agent loop and
+  #    their shared modules, and runs in its own job so the board's jobs never
+  #    name the package. The board build writes the fleet's `dist/` and the
+  #    shipped fleet bundles, which `worker-loop-bundle.test.ts` reads.
+  fleet:
+    runs-on: ubuntu-latest
+    needs: [select, gates]
+    if: ${{ !cancelled() && needs.gates.result == 'success' && needs.select.outputs.fleet != 'false' }}
+    # 25 minutes: the two suites carry 10-minute step caps, plus the install
+    # and the board build.
+    timeout-minutes: 25
+    steps:
+      - name: Guard the dispatched run
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != "refs/heads/changeset-release/main" ]; then
+            echo "::error::a dispatched run is only valid on refs/heads/changeset-release/main, got $GITHUB_REF"
+            exit 1
+          fi
+          if [ -z "${EXPECTED_SHA:-}" ]; then
+            echo "::error::expected_sha is empty, so this run is unpinned"
+            exit 1
+          fi
+          if [ "$GITHUB_SHA" != "$EXPECTED_SHA" ]; then
+            echo "::error::head moved: expected $EXPECTED_SHA, testing $GITHUB_SHA"
+            exit 1
+          fi
+          echo "Dispatched run pinned to $GITHUB_SHA on $GITHUB_REF"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Fleet typecheck
+        run: pnpm --filter @plot-pm/fleet typecheck
+
+      - name: Build the board bundles
+        run: pnpm run build:board
+
+      # Runs after the board build: `worker-loop-bundle.test.ts` reads the
+      # shipped bundles and `packages/fleet/dist/`, which that build writes.
+      - name: Fleet bundle tests
+        timeout-minutes: 10
+        run: ./scripts/owned-run.sh pnpm --filter @plot-pm/fleet exec node --test 'test/*.test.ts'
+
+      # A GATE, like the domain's coverage gate in `checks` and for the same reason:
+      # `loop-writes.ts` and `worker-loop.ts` are reachable from a plain call
+      # with no process, no port and no browser of their own, so an uncovered
+      # line there is a line nobody specified. `packages/fleet/vitest.config.ts`
+      # scopes the threshold to those two files.
+      - name: Fleet unit tests + loop coverage gate
+        timeout-minutes: 10
+        run: ./scripts/owned-run.sh pnpm --filter @plot-pm/fleet exec vitest run --coverage
 
   # ── The process census: does this change start more processes? ───────────
   #
@@ -2762,9 +2827,6 @@ jobs:
       - name: Node TypeScript typecheck
         run: pnpm run typecheck:node-ts
 
-      - name: Fleet typecheck
-        run: pnpm --filter @plot-pm/fleet typecheck
-
       # NOT gated on pull_request: an unknown package name aborts `changeset
       # version` for the WHOLE repo, so it must fail on main too — the four-day
       # silent freeze of the v2.9.0 release PR is what this exists to prevent,
@@ -3201,25 +3263,6 @@ jobs:
         # HOME, and a leftover entry fails the step.
         run: ./scripts/owned-run.sh pnpm --filter @plot-pm/board test
 
-      # ── Fleet: `@plot-pm/fleet` holds the supervisor tick, the agent loop and
-      #    their shared modules. The board build above builds its bundles. ──
-      # Runs after the board build: `worker-loop-bundle.test.ts` reads the
-      # shipped bundles and `packages/fleet/dist/`, which that build writes.
-      - name: Fleet bundle tests
-        if: ${{ needs.select.outputs.fleet != 'false' }}
-        timeout-minutes: 10
-        run: ./scripts/owned-run.sh pnpm --filter @plot-pm/fleet exec node --test 'test/*.test.ts'
-
-      # A GATE, like the domain's coverage gate above and for the same reason:
-      # `loop-writes.ts` and `worker-loop.ts` are reachable from a plain call
-      # with no process, no port and no browser of their own, so an uncovered
-      # line there is a line nobody specified. `packages/fleet/vitest.config.ts`
-      # scopes the threshold to those two files.
-      - name: Fleet unit tests + loop coverage gate
-        if: ${{ needs.select.outputs.fleet != 'false' }}
-        timeout-minutes: 10
-        run: ./scripts/owned-run.sh pnpm --filter @plot-pm/fleet exec vitest run --coverage
-
       # Board integration tests (vitest + Playwright) split out into their own
       # `board-integration` job 2026-10-20 (#2121) — see the comment on that
       # job above for the measurement that drove the split.
@@ -3244,7 +3287,7 @@ jobs:
   # the run before any job's `if:` is evaluated.
   validate:
     runs-on: ubuntu-latest
-    needs: [select, gates, checks, helper-contracts-1, helper-contracts-2, board-integration, node-floor]
+    needs: [select, gates, checks, helper-contracts-1, helper-contracts-2, board-integration, node-floor, fleet]
     if: ${{ !cancelled() }}
     # 5 minutes. Measured 2026-11-09 on runs 42543760580 and 42542438425: 4 s
     # and 3 s. The job checks nothing out; the cap bounds a hung runner.
@@ -3291,6 +3334,8 @@ jobs:
           BOARD_INTEGRATION_REUSED: ${{ needs.select.outputs.reuse_board }}
           NODE_FLOOR: ${{ needs.node-floor.result }}
           NODE_FLOOR_SELECTED: ${{ needs.select.outputs.node22 }}
+          FLEET: ${{ needs.fleet.result }}
+          FLEET_SELECTED: ${{ needs.select.outputs.fleet }}
         run: |
           set -euo pipefail
           failed=0
@@ -3319,6 +3364,7 @@ jobs:
           require helper-contracts-2 "$HELPER_CONTRACTS_2" "$HELPER_CONTRACTS_SELECTED" "${HELPER_CONTRACTS_REUSED:-}"
           require board-integration "$BOARD_INTEGRATION" "$BOARD_INTEGRATION_SELECTED" "${BOARD_INTEGRATION_REUSED:-}"
           require node-floor "${NODE_FLOOR:-}" "${NODE_FLOOR_SELECTED:-}"
+          require fleet "${FLEET:-}" "${FLEET_SELECTED:-}"
           if [ "$failed" -ne 0 ]; then
             exit 1
           fi

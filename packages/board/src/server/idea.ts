@@ -12,7 +12,7 @@ import { refFilesFs, TRACKER_PROJECT_KEY_SCHEMES } from '@plot-pm/domain/adapter
 import type { Known, Ref } from '@plot-pm/domain/entities/card-facts';
 import { ticketStoriesOf } from './story-facts.ts';
 import { markBoardRun, readRunState, startBoardRun } from './board-run.ts';
-import { isSameOrigin, readJsonBody } from './dispatch.ts';
+import { isSameOrigin, readJsonBody } from './http.ts';
 import { localCapability } from './controllers/caller.ts';
 import { branchUrlBaseFor, planMetasAtDefault } from './fleet.ts';
 
