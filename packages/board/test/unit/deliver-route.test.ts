@@ -35,6 +35,8 @@ import {
   type DeliverDeps,
   type DeliverRefusal,
 } from '../../src/server/deliver.ts';
+// Registers the Delivery readings the kept board code asks for.
+import '../../src/server/fleet-readings.ts';
 import { deliverStatus } from '../../src/server/deliver.ts';
 import { rmTree } from '../helpers.ts';
 import { lastModel, settled, useFakeClaude } from './fake-claude.ts';

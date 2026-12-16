@@ -12,12 +12,9 @@ import type { FleetReading } from '@plot-pm/domain';
 import { actionReceiptPath } from '../../src/server/action-receipt.ts';
 import { challengeStore } from '../../src/server/passkey-challenges.ts';
 import { handMergePortsFor } from '../../src/server/entry/hand-merge-ports.ts';
-import { handlePasskeyChallenge, handlePasskeyEnrol, handlePasskeyRegister, handlePasskeyState, handleReleaseApprove, type PasskeyDeps } from '../../src/server/passkey.ts';
+import { handlePasskeyChallenge, handlePasskeyEnrol, handlePasskeyRegister, handlePasskeyState, handleReleaseApprove, type PasskeyDeps, type ReleaseApproveLift } from '../../src/server/passkey.ts';
 import { handleRestart } from '../../src/server/restart.ts';
 import { passkeyFile, passkeyPath } from '@plot-pm/domain/adapters/passkey/passkey-file';
-import { releaseHoldPersonAt } from '@plot-pm/domain/adapters/release-hold-person/release-hold-person-file';
-import { answered } from '@plot-pm/domain';
-import type { ReleaseHoldPorts } from '@plot-pm/domain/workflows/release-hold';
 
 // Wraps the real merge ports so a test can assert that no merge port was built.
 vi.mock('../../src/server/entry/hand-merge-ports.ts', async (importOriginal) => {
@@ -171,79 +168,65 @@ describe('the passkey routes', () => {
   });
 
   describe('POST /api/release-approve lifts the hold the click took', () => {
-    const holdFile = () => path.join(root, 'release-hold-person.json');
-    // The lift reads the person hold only while it holds, which needs PR 7's OPEN release row.
-    const holdPorts = (rowHead = SHA): ReleaseHoldPorts => ({
-      caller: 'person', who: 'jwloka', store: releaseHoldPersonAt(holdFile()),
-      rows: async () => answered([{
-        number: 7, head: 'changeset-release/main', base: 'main', state: 'OPEN', draft: false,
-        checks: 'green', review: '', url: 'u', headSha: rowHead, checksSha: rowHead, ciChecks: 'green',
-      }]),
-      defaultBranchName: async () => answered('main'), checksWaitMs: 3_600_000, now: () => now,
-    });
-    const held = (head = SHA) => writeFileSync(holdFile(), JSON.stringify({ v: 1, pr: 7, act: 'hold', head, at: '2026-12-01T10:00:00.000Z', by: 'jwloka', boundMs: 120_000 }));
-    const act = () => JSON.parse(readFileSync(holdFile(), 'utf8')).act as string;
-    beforeEach(() => { delete process.env.PLOT_UNATTENDED; });
+    // A recording lift: the route calls it with the approval's head after a refusal of a click that took the hold.
+    let lifted: string[] = [];
+    const liftHold: ReleaseApproveLift = async (_opts, sha) => { lifted.push(sha); };
+    beforeEach(() => { delete process.env.PLOT_UNATTENDED; lifted = []; });
 
-    it('leaves no hold after a passkey-refused approval', async () => {
-      held();
+    it('lifts the hold after a passkey-refused approval', async () => {
       const challenge = await challengeFor({ action: 'release-approve', pr: 7, sha: SHA });
       const other = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey;
       const { res, out } = response();
-      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true, assertion: assertionFor(other, challenge, 1) }), res, opts, { ...deps, holdPorts: holdPorts() });
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true, assertion: assertionFor(other, challenge, 1) }), res, opts, { ...deps, liftHold });
       expect(out.body.reason).toBe('passkey-refused');
-      expect(act()).toBe('lift');
+      expect(lifted).toEqual([SHA]);
     });
 
-    it('leaves no hold after a head-moved approval', async () => {
-      held();
+    it('lifts the hold after a head-moved approval', async () => {
       const challenge = await challengeFor({ action: 'release-approve', pr: 7, sha: SHA });
       const approve = async () => ({ approved: false as const, reason: 'head-moved' as const, detail: 'the head moved' });
       const { res, out } = response();
-      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true, assertion: signed(challenge) }), res, opts, { ...deps, approve, holdPorts: holdPorts() });
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true, assertion: signed(challenge) }), res, opts, { ...deps, approve, liftHold });
       expect(out).toMatchObject({ status: 409, body: { reason: 'head-moved' } });
-      expect(act()).toBe('lift');
+      expect(lifted).toEqual([SHA]);
     });
 
     it('lifts after person-unproven, challenge-expired and review-missing', async () => {
-      held();
       const unproven = response();
-      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true }), unproven.res, opts, { ...deps, holdPorts: holdPorts() });
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true }), unproven.res, opts, { ...deps, liftHold });
       expect(unproven.out.body.reason).toBe('person-unproven');
-      expect(act()).toBe('lift');
-      held();
       const expired = response();
-      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true, assertion: signed('never-issued') }), expired.res, opts, { ...deps, holdPorts: holdPorts() });
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true, assertion: signed('never-issued') }), expired.res, opts, { ...deps, liftHold });
       expect(expired.out.body.reason).toBe('challenge-expired');
-      expect(act()).toBe('lift');
-      held();
       const challenge = await challengeFor({ action: 'release-approve', pr: 7, sha: SHA });
       const approve = async () => ({ approved: false as const, reason: 'review-missing' as const, detail: 'no review' });
       const missing = response();
-      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true, assertion: signed(challenge) }), missing.res, opts, { ...deps, approve, holdPorts: holdPorts() });
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true, assertion: signed(challenge) }), missing.res, opts, { ...deps, approve, liftHold });
       expect(missing.out.body.reason).toBe('review-missing');
-      expect(act()).toBe('lift');
+      expect(lifted).toEqual([SHA, SHA, SHA]);
     });
 
-    it('keeps a hold the click did not take, and a hold on another head', async () => {
-      held();
+    it('lifts nothing where the click took no hold', async () => {
       const challenge = await challengeFor({ action: 'release-approve', pr: 7, sha: SHA });
       const approve = async () => ({ approved: false as const, reason: 'head-moved' as const, detail: 'the head moved' });
-      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: false, assertion: signed(challenge) }), response().res, opts, { ...deps, approve, holdPorts: holdPorts() });
-      expect(act()).toBe('hold');
-      held(OTHER_SHA);
-      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true }), response().res, opts, { ...deps, holdPorts: holdPorts('c'.repeat(40)) });
-      expect(act()).toBe('hold');
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: false, assertion: signed(challenge) }), response().res, opts, { ...deps, approve, liftHold });
+      expect(lifted).toEqual([]);
     });
 
     it('lifts nothing after an approval that merged', async () => {
-      held();
       const challenge = await challengeFor({ action: 'release-approve', pr: 7, sha: SHA });
       const approve = async () => ({ approved: true as const, pr: 7, sha: SHA }) as never;
       const { res, out } = response();
-      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true, assertion: signed(challenge) }), res, opts, { ...deps, approve, holdPorts: holdPorts() });
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true, assertion: signed(challenge) }), res, opts, { ...deps, approve, liftHold });
       expect(out.status).toBe(200);
-      expect(act()).toBe('hold');
+      expect(lifted).toEqual([]);
+    });
+
+    it('answers the refusal where the lift throws', async () => {
+      const throwing: ReleaseApproveLift = async () => { throw new Error('lift failed'); };
+      const { res, out } = response();
+      await handleReleaseApprove(request({ pr: 7, sha: SHA, hold: true }), res, opts, { ...deps, liftHold: throwing });
+      expect(out.body.reason).toBe('person-unproven');
     });
   });
 

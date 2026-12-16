@@ -21,6 +21,8 @@ import {
   ticketLaneData,
   type CacheEntry,
 } from '../../src/server/fleet.ts';
+// Registers the Delivery readings the kept board code asks for.
+import '../../src/server/fleet-readings.ts';
 import { discoveryLanes } from '../../src/server/discovery-lanes.ts';
 import { rmTree } from '../helpers.ts';
 import { writeFleetdHeartbeat } from './live-fleetd.ts';

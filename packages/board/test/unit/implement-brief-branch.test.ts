@@ -7,6 +7,7 @@ import { Readable } from 'node:stream';
 import type { FleetReading } from '@plot-pm/domain';
 import type { DispatchReadingFor } from '@plot-pm/domain/rules/auto-dispatch';
 import { rmTree } from '../helpers.ts';
+import { NO_DELIVERY_READINGS, registerDeliveryReadings } from '../../src/server/delivery-readings.ts';
 
 // The route's DEFAULT brief-branch resolver: the fleet's `startReadingFromPulses`
 // over the board's pulses. The module boundaries are replaced so the test sees
@@ -14,6 +15,14 @@ import { rmTree } from '../helpers.ts';
 
 const pulse = { main: 'main', plans: [] } as unknown as FleetReading;
 const last = { main: 'main', plans: [] } as unknown as FleetReading;
+
+// The fleet's Delivery readings, answered by the two fixture pulses above.
+registerDeliveryReadings({
+  ...NO_DELIVERY_READINGS,
+  pulse: () => pulse,
+  pulseComplete: () => true,
+  lastCompletePulse: () => last,
+});
 const startReadingFromPulses = vi.fn(
   (
     _live: FleetReading | null, _complete: boolean, _last: FleetReading | null, _slug: string, _branch?: string,
@@ -24,11 +33,6 @@ const startReadingFromPulses = vi.fn(
   }),
 );
 
-vi.mock('../../src/server/fleet.ts', () => ({
-  pulseFor: () => pulse,
-  pulseCompleteFor: () => true,
-  lastCompletePulseFor: () => last,
-}));
 vi.mock('@plot-pm/fleet/shared/dispatch-command', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@plot-pm/fleet/shared/dispatch-command')>()),
   startReadingFromPulses: (

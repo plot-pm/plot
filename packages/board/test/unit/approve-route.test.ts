@@ -155,7 +155,7 @@ describe('approve on the agent arm — the shape reading', () => {
   });
 });
 
-describe('approve on the agent arm — a fleetd-written plan with no juror letter', () => {
+describe('approve on the agent arm — a plan naming a ticket with no juror letter', () => {
   /** `repo()` with `Shape gates` set to `gates`, the plan reading `Shape: V` and `Issue: #12`, and no juror file. */
   const ticketRepo = (gates: string, record: boolean): string => {
     const dir = repo();
@@ -174,12 +174,12 @@ describe('approve on the agent arm — a fleetd-written plan with no juror lette
     return dir;
   };
 
-  it('answers 409 naming the missing juror letter under disagree, and not the Design phase', async () => {
+  it('starts the run under disagree where a ticket-plan start record names its ticket, because approve reads no start record', async () => {
     const dir = ticketRepo('disagree', true);
+    useFakeClaude(path.dirname(dir), { outcome: 'done', summary: 'approved' });
     const { status, body } = await postBody(dir, true);
-    assert.equal(status, 409);
-    assert.match(String(body.error), /was written by fleetd for #12 and has no juror letter in the checkout/);
-    assert.doesNotMatch(String(body.error), /Design phase/);
+    assert.equal(status, 202, JSON.stringify(body));
+    await settled(() => approveStatus({ repoRoot: dir, scriptsDir: SCRIPTS }, SLUG));
   });
 
   it('starts the run for the same plan where no start record names its ticket', async () => {

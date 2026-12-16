@@ -11,7 +11,7 @@ import {
   type BuiltinPart,
 } from '../../src/server/builtin-extensions.ts';
 import { extensionListing } from '../../src/server/extensions.ts';
-import { mockEstate } from '../../src/server/estate.ts';
+import { mockEstate } from '../../src/server/mock-fleet.ts';
 import { DELIVERY_WRITE_ROUTES } from '../../src/server/fleet-routes.ts';
 
 /**

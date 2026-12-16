@@ -5,6 +5,10 @@ import { fleetState } from './controllers/fleet-state.ts';
 // THE ONE ENTRY THAT REGISTERS THE SDK CONNECTOR: board roles on `Agent runner:
 // sdk` start from this process, so only `board-server.mjs` carries the SDK.
 import './sdk-runner.ts';
+// Registers the lift a refused release approval runs on the person release hold.
+import './release-hold-lift.ts';
+// Registers the fleet's readings that the kept board code asks for.
+import './fleet-readings.ts';
 import { buildAttention } from './attention.ts';
 import { dispatchLog, dispatchLogPath, handleDispatch } from './dispatch.ts';
 import { isUnderAgentLogDir } from './agent-log.ts';

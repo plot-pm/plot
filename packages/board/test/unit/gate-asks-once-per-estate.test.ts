@@ -33,7 +33,7 @@ import {
   askedWithoutTransport,
   newMemory,
 } from '../../src/server/entry/ask.ts';
-import { estateFingerprint, sameEstate } from '../../src/server/entry/estate-fingerprint.ts';
+import { estateFingerprint, sameEstate } from '../../src/server/entry/estate-digest.ts';
 import { boardState } from '../../src/server/controllers/fleet-state.ts';
 import type { Board, Column } from '../../src/contract/schema.ts';
 import type { EstateSource } from '../../src/server/controllers/fleet-state.ts';

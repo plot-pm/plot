@@ -306,7 +306,7 @@ const askArtifact = path.join(here, 'dist/plot-ask.mjs');
 const shippedAsk = path.join(here, '../../skills/plot/scripts/board/plot-ask.mjs');
 
 await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/main.ts')],
+  entryPoints: [path.join(here, 'src/server/fleet-ask.ts')],
   bundle: true,
   platform: 'node',
   format: 'esm',

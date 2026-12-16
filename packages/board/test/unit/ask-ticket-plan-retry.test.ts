@@ -9,6 +9,8 @@ import type { TicketPlanRecord } from '@plot-pm/domain/entities/ticket-plan-reco
 import type { TicketRecord } from '@plot-pm/domain/entities/ticket-record';
 import type { TicketPlanRetryPorts } from '@plot-pm/domain/workflows/ticket-plan-retry';
 import { AgentRowSchema } from '../../src/contract/schema.ts';
+// Registers the fleet subcommands the plot-ask bundle composes into `run`.
+import '../../src/server/fleet-ask-commands.ts';
 import { run } from '../../src/server/entry/main.ts';
 import { handleTicketPlanRetry, ticketPlanRetryStatus } from '../../src/server/ticket-plan-retry-route.ts';
 import { withTicketPlanRetry, type TicketPlanRetryReaders } from '../../src/server/ticket-plan-retry-facts.ts';

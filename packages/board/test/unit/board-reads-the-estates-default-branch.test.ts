@@ -10,7 +10,8 @@ import { defaultBranchFile } from '@plot-pm/domain/adapters';
 
 import { boardState } from '../../src/server/controllers/fleet-state.ts';
 import { askOnce } from '../../src/server/entry/ask.ts';
-import { boardQueryFor, mockEstate, realEstate } from '../../src/server/estate.ts';
+import { boardQueryFor, realEstate } from '../../src/server/estate.ts';
+import { mockEstate } from '../../src/server/mock-fleet.ts';
 import { stopFleetRefresh } from '../../src/server/fleet.ts';
 import { removeTree } from '../rm-tree.ts';
 import { gitStateHome } from '../state-home-root.ts';

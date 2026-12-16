@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { removeTree } from '../rm-tree.ts';
-import type { TicketLaneData } from '../../src/server/fleet.ts';
+import type { TicketLaneData } from '../../src/server/delivery-readings.ts';
 
 /** The ticket lane data `ticketLaneData` answers, and the `topicSet` call count. */
 const seam = vi.hoisted(() => ({ data: null as TicketLaneData | null, topicCalls: 0 }));
@@ -28,8 +28,10 @@ vi.mock('../../src/server/fleet.ts', async (importOriginal) => {
   return { ...real, ticketLaneData: async () => seam.data };
 });
 
+// Registers the Delivery readings, which the mocked fleet module answers.
+import '../../src/server/fleet-readings.ts';
 import { boardAnswer } from '../../src/server/controllers/board-answer.ts';
-import { mockEstate } from '../../src/server/estate.ts';
+import { mockEstate } from '../../src/server/mock-fleet.ts';
 import { stopFleetRefresh } from '../../src/server/fleet.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

@@ -78,7 +78,7 @@ const SERVER = path.resolve(here, '../../src/server');
  */
 const ENTRIES: readonly EntryPoint[] = [
   { file: path.join(SERVER, 'controllers/board-answer.ts'), fn: 'boardAnswer' },
-  { file: path.join(SERVER, 'controllers/fleet-state.ts'), fn: 'boardState' },
+  { file: path.join(SERVER, 'controllers/board-state.ts'), fn: 'boardState' },
   { file: path.join(SERVER, 'controllers/fleet-state.ts'), fn: 'fleetState' },
   { file: path.join(SERVER, 'server-info.ts'), fn: 'serverInfo' },
 ];
