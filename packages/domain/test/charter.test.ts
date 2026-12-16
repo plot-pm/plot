@@ -11,7 +11,7 @@ import {
   resolveLaunch,
   resolvePrompt,
   runFactsIn,
-} from '../src/index.ts';
+} from '../src/package-entry.ts';
 
 /**
  * The record that declares an agent, and the one property that keeps it from

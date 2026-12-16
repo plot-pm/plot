@@ -9,7 +9,7 @@ import {
   type HeldSlice,
   type RunStore,
   type SlotRefusalInput,
-} from '../src/index.ts';
+} from '../src/package-entry.ts';
 
 const EMPTY: RunStore = { failures: {}, failedAt: [], lastSuccessAt: 0 };
 

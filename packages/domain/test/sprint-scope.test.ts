@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sprintScope, planSlug, type FleetReading } from '../src/index.ts';
+import { sprintScope, planSlug, type FleetReading } from '../src/package-entry.ts';
 
 /**
  * `sprintScope` tested at the domain boundary — fed sprint texts and a fleet

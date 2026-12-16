@@ -416,16 +416,16 @@ describe('the package exposes the ports and hides the adapters', () => {
     // in CI is what runs it. The entity and the port share the name `Machine`
     // because DESIGN-ports.md names a port for what it is asked ABOUT — so the
     // barrel renames one and each file keeps the name its own spec gives it.
-    const index: typeof import('../src/index.ts') = await import('../src/index.ts');
+    const index: typeof import('../src/package-entry.ts') = await import('../src/package-entry.ts');
     type Ports = [
-      import('../src/index.ts').PlanStore,
-      import('../src/index.ts').Refs,
-      import('../src/index.ts').Host,
-      import('../src/index.ts').Tracker,
-      import('../src/index.ts').Processes,
-      import('../src/index.ts').Trees,
-      import('../src/index.ts').Clock,
-      import('../src/index.ts').MachinePort,
+      import('../src/package-entry.ts').PlanStore,
+      import('../src/package-entry.ts').Refs,
+      import('../src/package-entry.ts').Host,
+      import('../src/package-entry.ts').Tracker,
+      import('../src/package-entry.ts').Processes,
+      import('../src/package-entry.ts').Trees,
+      import('../src/package-entry.ts').Clock,
+      import('../src/package-entry.ts').MachinePort,
     ];
     const declared: Ports[number] extends never ? never : true = true;
     expect(declared).toBe(true);
@@ -437,7 +437,7 @@ describe('the package exposes the ports and hides the adapters', () => {
     // An `export *` from adapters/ would put node:child_process on the import
     // graph of every module that reads an entity, making the purity boundary
     // depend on tree-shaking rather than on the module graph.
-    const index = await import('../src/index.ts');
+    const index = await import('../src/package-entry.ts');
     expect(Object.keys(index)).not.toContain('runScript');
     expect(Object.keys(index)).not.toContain('hostShell');
   });

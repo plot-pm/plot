@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stoppedEntryDecision } from '../src/index.ts';
+import { stoppedEntryDecision } from '../src/package-entry.ts';
 
 describe('stoppedEntryDecision', () => {
   it('skips a recorded path that does not exist as worktree-gone', () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { reap, type ReapCandidate, type ReapReadings } from '../src/workflows/index.ts';
+import { reap, type ReapCandidate, type ReapReadings } from '../src/package-entry.ts';
 import type { Worktree } from '../src/entities/worktree.ts';
 
 const tree = (over: Partial<Worktree> = {}): Worktree => ({

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { branchFromPulse, lookupBranch, pulseBranchReading, pulsePlanReading, type FleetReading } from '../src/index.ts';
+import { branchFromPulse, lookupBranch, pulseBranchReading, pulsePlanReading, type FleetReading } from '../src/package-entry.ts';
 
 const pulse = (branches: string[]): FleetReading =>
   ({

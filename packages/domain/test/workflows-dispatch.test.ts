@@ -7,7 +7,7 @@ import {
   type DispatchCandidate,
   type DispatchReadings,
   type PlanGateReadings,
-} from '../src/workflows/index.ts';
+} from '../src/package-entry.ts';
 
 /**
  * THE PLAN'S BAR FOR THIS SLICE, and what these tests are:
