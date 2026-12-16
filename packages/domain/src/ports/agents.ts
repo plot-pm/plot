@@ -1,4 +1,5 @@
 import type { PortResult } from '../port-result.ts';
+import { type AgentDesk } from '../entities/desk-readings.ts';
 
 /**
  * What the dispatcher declared about one agent when it launched it.
@@ -31,42 +32,6 @@ export interface AgentManifest {
   relaunches: number;
   /** How often the supervisor retried it — the budget's counter, never a person's. */
   attempts: number;
-}
-
-/**
- * What one desk holds, read without a manifest.
- *
- * **THE DESK IS ASKED BY PATH AND NOT BY SESSION, and that is the aggregate
- * boundary this slice measured rather than chose.** Three of the five callers
- * — `worker-question.ts`, `registryd-main.ts` and `continue.ts` — arrive holding
- * a worktree path from the pulse or from git and have never read a manifest.
- * A repository that could only be entered by session id would force each of
- * them to find one, and two of the three are about desks no manifest names.
- */
-export interface AgentDesk {
-  /**
-   * The question a stopped agent left for a person; `''` where it left none.
-   *
-   * The FIRST LINE of the first `PLOT-BLOCKED*` file at the desk's root, which
-   * is the whole of what a row can show. `''` is *no marker was read* and never
-   * *not waiting*: the state is the deriver's to decide and this only annotates
-   * it.
-   */
-  question: string;
-  /** The `PLOT-BLOCKED*` filenames at the desk's root, without their directory. */
-  markers: readonly string[];
-  /** The pid the desk's own record names; `''` where it holds none usable. */
-  pid: string;
-  /**
-   * The exit the wrapper recorded — `null` where no record exists, `''` where
-   * one exists and says nothing.
-   *
-   * The two are kept apart because the shell keeps them apart: a worker killed
-   * outright left no file, one whose wrapper died mid-write left a file saying
-   * nothing. `rules/agent-state.ts` reads both as `ended` by different routes,
-   * and collapsing them here would decide that on the repository's behalf.
-   */
-  exit: string | null;
 }
 
 /**
@@ -234,3 +199,5 @@ export interface Agents {
    */
   deregister(session: string): Promise<PortResult<void>>;
 }
+
+export { type AgentDesk } from '../entities/desk-readings.ts';
