@@ -1,31 +1,11 @@
-import type { DeliveryMine, DeliveryScopeKind, DeliverySection, TicketsSection } from '@plot-pm/domain';
+import type { DeliveryMine, DeliveryScopeKind, DeliverySection } from '@plot-pm/domain';
 import type { MachineHeadroom } from '@plot-pm/domain/rules/machine-health';
 import type { Supervisor } from '../../../contract/schema.ts';
 import type { DeliveryView, SectionHiddenCounts } from './delivery-view.ts';
+import { hiddenOf, notRead, scoped, ticketsEmptyKind, type EmptyScope, type SectionEmpty, type TicketsEmptyInput } from '../section-empty-kind.ts';
 import type { MachineHealth } from './machine-health.ts';
 
-/**
- * What an empty section says: `clear` has nothing to do, `unread` lost a reading, `stopped` has a source that does not
- * run, `none` has no source by design: the repository keeps no tracker, and nothing failed.
- */
-export type EmptyKind = 'clear' | 'unread' | 'stopped' | 'none';
-
-/** The frame an open section shows in place of its content. */
-export interface SectionEmpty {
-  kind: EmptyKind;
-  /** The one sentence the frame shows, the scope named in it where the section reads the scope. */
-  sentence: string;
-  /** The failure or the source's own words under the sentence; `null` where none applies. */
-  note: string | null;
-  /** The items Mine hides from this section; `null` where Mine is off or hides nothing. */
-  hidden: number | null;
-}
-
-/** The Delivery scope as a sentence names it: its kind and the names of the sprints in scope. */
-export interface EmptyScope {
-  kind: DeliveryScopeKind;
-  sprints: readonly string[];
-}
+export { EMPTY_MARK, hiddenByMineWords, SCOPE_OFF_WORDS, type EmptyKind, type EmptyScope, type SectionEmpty } from '../section-empty-kind.ts';
 
 /** The input of one section, discriminated by `section`. */
 export type SectionEmptyInput =
@@ -62,29 +42,7 @@ export type SectionEmptyInput =
     hidden: number;
   }
   | { section: 'machine'; headroom: MachineHeadroom; health: MachineHealth }
-  | {
-    section: 'tickets';
-    state: TicketsSection<unknown>['state'];
-    count: number;
-    /** `issueNote` of the fleet, else its `issueError`; read for state `failed`. */
-    note: string | null;
-    /** The fleet's `issueAbsence`; read for states `unsupported` and `no-tracker`. */
-    absence: string | null;
-    scope: EmptyScope;
-    mine: DeliveryMine;
-    hidden: number;
-  };
-
-const scoped = (base: string, scope: EmptyScope): string => {
-  if (scope.kind !== 'my-sprint') return `${base}.`;
-  const names = scope.sprints.join(', ');
-  const which = scope.sprints.length > 1 ? 'my sprints' : 'my sprint';
-  return names === '' ? `${base} in ${which}.` : `${base} in ${which} · ${names}.`;
-};
-
-const hiddenOf = (mine: DeliveryMine, hidden: number): number | null => (mine !== 'off' && hidden > 0 ? hidden : null);
-
-const notRead = (n: number): string => `${n} not read.`;
+  | TicketsEmptyInput;
 
 /**
  * The empty kind of one Delivery section.
@@ -140,26 +98,10 @@ export const sectionEmptyKind = (input: SectionEmptyInput): SectionEmpty | null 
       return input.headroom === 'unmeasured' && input.health.rows.length === 0
         ? { kind: 'stopped', sentence: `The machine is ${input.health.word}.`, note: input.health.line === '' ? null : input.health.line, hidden: null }
         : null;
-    case 'tickets': {
-      const hidden = hiddenOf(input.mine, input.hidden);
-      if (input.state === 'failed') return { kind: 'unread', sentence: 'The tracker gave no answer.', note: input.note, hidden };
-      if (input.state === 'unsupported') return { kind: 'stopped', sentence: 'The tracker cannot be read here.', note: input.absence, hidden };
-      // A scope group's rows keep the folded summary from reading empty, so its chips show beside `no tracker`.
-      if (input.state === 'no-tracker') return input.count > 0 ? null : { kind: 'none', sentence: 'No tracker.', note: input.absence, hidden };
-      if (input.state === 'unasked') return { kind: 'unread', sentence: 'The tracker has not been read yet.', note: null, hidden };
-      return input.count > 0 ? null : { kind: 'clear', sentence: scoped('No ticket waits for a plan', input.scope), note: null, hidden };
-    }
+    case 'tickets':
+      return ticketsEmptyKind(input);
   }
 };
-
-/** The mark of each empty kind: the clear ✓, the unread !, the stopped ■, the none –. */
-export const EMPTY_MARK: Readonly<Record<EmptyKind, string>> = { clear: '✓', unread: '!', stopped: '■', none: '–' };
-
-/** The words of the frame's Mine button. */
-export const hiddenByMineWords = (hidden: number): string => `${hidden} hidden by Mine`;
-
-/** The words of the frame's scope button, which sets the scope to the release. */
-export const SCOPE_OFF_WORDS = 'show the release';
 
 /**
  * Whether the frame of a section offers the scope button.

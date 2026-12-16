@@ -4,8 +4,8 @@ import { planRoute } from '@plot-pm/domain/rules/plan-reference';
 import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
 import type { DispatchInfo, IssueAnswer, PlanTicketRow } from '../../contract/schema.ts';
 import { artifactTuple } from '../lib/tuple-row.ts';
-import { ScopeTicketActions } from '../lib/agent-rows/menus.tsx';
-import { LinkTupleView } from './TupleRow.tsx';
+import { ScopeTicketActions } from './TicketMenus.tsx';
+import { LinkTupleView } from './LinkTuple.tsx';
 import { TicketHrefContext } from './PlanTicketKeys.tsx';
 
 /** The four tracks of a scope row from 640 px — Kind, Ticket, State, and the `⋯` last; below that the cells stack. */

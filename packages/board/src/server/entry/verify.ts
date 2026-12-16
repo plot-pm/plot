@@ -65,7 +65,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { writeTicketRecords } from './sprint-ticket-write.ts';
+import { writeTicketRecords } from './ticket-records.ts';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 

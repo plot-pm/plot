@@ -30,7 +30,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { clearStaleBooking, commitAndPush, cutBooking, keptBookingRefusal, Refused, type LadderContext, type Printer } from './ladder.ts';
 import { findPlanForBranch, planBaseFor } from './plan-lookup.ts';
-import { readRecordHome, recordLadder, type RecordSource } from './record-repo.ts';
+import { readRecordHome, recordLadder, type RecordSource } from './record-home.ts';
 
 const USAGE = 'usage: plot-record-pr.sh [--branch <name>] <branch> <pr-number>';
 

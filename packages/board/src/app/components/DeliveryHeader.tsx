@@ -3,7 +3,7 @@ import { TICKETS_ANCHOR, type DeliveryHeader as DeliveryHeaderFacts, type Header
 import type { ActivityPace } from '../lib/agent-rows/activity.ts';
 import { sectionAnchor } from '../lib/agent-rows/delivery-view.ts';
 import { ActivitySpinner } from '../lib/agent-rows/marks.tsx';
-import { TONE_CLASS } from '../lib/agent-rows/state-classes.ts';
+import { TONE_CLASS } from '../lib/segment-classes.ts';
 import { LinkIcon } from './LinkIcon.tsx';
 
 type OnJump = (anchor: string) => void;

@@ -46,6 +46,8 @@ vi.mock('node:child_process', async (importOriginal) => {
   return { ...counted, default: counted };
 });
 
+// Registers the Delivery readings the kept board code asks for.
+import '../../src/server/fleet-readings.ts';
 import { boardAnswer } from '../../src/server/controllers/board-answer.ts';
 import { realEstate } from '../../src/server/estate.ts';
 import { ensureCache, pauseFleetRefresh, stopFleetRefresh } from '../../src/server/fleet.ts';

@@ -44,7 +44,8 @@ vi.mock('node:child_process', async (importOriginal) => {
 });
 
 import { boardAnswer } from '../../src/server/controllers/board-answer.ts';
-import { mockEstate, realEstate } from '../../src/server/estate.ts';
+import { realEstate } from '../../src/server/estate.ts';
+import { mockEstate } from '../../src/server/mock-fleet.ts';
 import { pauseFleetRefresh, pulseFor, stopFleetRefresh } from '../../src/server/fleet.ts';
 import { serverInfo } from '../../src/server/server-info.ts';
 import { removeTree } from '../rm-tree.ts';

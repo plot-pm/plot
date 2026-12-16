@@ -11,7 +11,7 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
-import { planMetasAtDefault } from '../fleet.ts';
+import { defaultPlanMetas } from '../default-plans.ts';
 
 /**
  * Gives a closed issue named by a Released plan the `plan:released` label it
@@ -165,7 +165,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   const [declared, backend] = await Promise.all([scriptsShell(context).config('Tracker', ''), hostShell(context).backend()]);
   const tracker = trackerForIssues(declared.ok ? declared.value.trim() : '', backend.ok ? backend.value : '', context);
   const plans = async (): Promise<LabelPlan[] | null> => {
-    const metas = await planMetasAtDefault({ repoRoot, scriptsDir: scriptDir });
+    const metas = await defaultPlanMetas({ repoRoot, scriptsDir: scriptDir });
     return metas === null ? null : metas.map((meta) => ({ phase: meta.phase, issues: meta.issues ?? [] }));
   };
   void endEntry(

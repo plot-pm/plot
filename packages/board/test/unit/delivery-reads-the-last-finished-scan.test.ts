@@ -15,6 +15,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { liveFleetdHeartbeat, rmTree } from '../helpers.ts';
+// Registers the Delivery readings the kept board code asks for.
+import '../../src/server/fleet-readings.ts';
 import { buildBoard } from '../../src/server/board.ts';
 import { deliverability } from '../../src/server/deliver.ts';
 import {

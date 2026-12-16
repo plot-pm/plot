@@ -1038,7 +1038,8 @@ const EXPECTED_FILES = 117;
 // 820 → 823 on 2026-12-16: the two `it(` added to `board-tabs.browser.test.ts` and the one added to `the-board-opens-offline.browser.test.ts`: `?tab=delivery` stays in the address while `/api/extensions` does not answer and opens Delivery once a later read answers; a client module whose mount throws is named in its tab; offline, `?tab=delivery` opens Delivery from the extension list the service worker kept and keeps the tab in the address. Added, not moved.
 // 823 → 824 on 2026-12-16: the one `it(` added to `board-tabs.browser.test.ts`: a read of `/api/extensions` that never settles is given up, and a later read opens Delivery with `?tab=delivery` kept in the address. Added, not moved.
 // 824 → 826 on 2026-12-16: the two `it(` in the new `release-section.browser.test.ts` (116 → 117 files): the Release section approves with the passkey and books as released with fleetd absent, once per backend from one declaration; and every control stays inside the section at 375 px. Added, not moved.
-const EXPECTED_TESTS = 826;
+// 826 → 823 on 2026-12-16: the plan card no longer renders an enabled Start work, so the four `it(` in `button-claims.browser.test.ts` about its reassurance note become one asserting the card carries no Start work and no note, and the Start work spinner test in `spinner.browser.test.ts` goes, because its Approve sibling holds the same claim; the ref-latch test there moves from Start work to the armed Approve button. Removed with their subject, not moved.
+const EXPECTED_TESTS = 823;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an

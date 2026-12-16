@@ -121,14 +121,12 @@ import { stateSyncFile } from '@plot-pm/domain/adapters/state-sync-record/state-
 import type { StateSyncRecord } from '@plot-pm/domain/ports/state-sync-record';
 import { detachedNode } from '@plot-pm/domain/adapters/detached/detached-node';
 import { processProbeSystem } from '@plot-pm/domain/adapters/process-probe/process-probe-system';
-import { dispatchLogExists } from './dispatch.ts';
 import { planFactsOf, type CardFields, type PlanFactsExtras } from './plan-facts.ts';
 import { storyFactsOf, ticketStoriesOf, type StoryFactsContext } from './story-facts.ts';
-import { branchUrlBaseFor, issueUrlBaseFor, prsByNumber, pulseFor, pulseCompleteFor, lastCompletePulseFor, recordRefutedIssues } from './fleet.ts';
+import { deliveryReadings } from './delivery-readings.ts';
 import { storyTopicInput, type TopicStory } from '@plot-pm/domain';
 import { recordCommitMemo, type RecordCommitMemo } from './record-commit-memo.ts';
 import { defaultBranchIn, mainRunBlockingIn, stateHomeFor } from './state-home.ts';
-import { releaseHoldViewFor } from './release-hold-view.ts';
 import { prHoldsViewFor } from './pr-hold-view.ts';
 import { makeStageDir, removeStageDir } from '@plot-pm/domain/adapters/stage-dirs';
 import { statusField } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
@@ -3224,28 +3222,29 @@ async function buildBoardOver(
   // cache — the board holds no rule for turning a number into an address. null
   // until the first fetch lands, which costs a card its link and never a wrong
   // one.
-  const prLinks = prsByNumber(opts);
+  const delivery = deliveryReadings();
+  const prLinks = delivery.prsByNumber(opts);
   // This repository as `owner/repo`, which a long `→ owner/repo#N` record names.
   const thisRepo = await thisRepoOf(refs, repoRoot);
   // The host's branch-page prefix, read from `origin` by the scan; `''` where unknown.
-  const urlBase = branchUrlBaseFor(opts);
+  const urlBase = delivery.branchUrlBase(opts);
   // The host's issue-page prefix, where the git host answers the issues; `''` otherwise.
-  const issueBase = issueUrlBaseFor(opts, tracker.ok ? tracker.value : null);
+  const issueBase = delivery.issueUrlBase(opts, tracker.ok ? tracker.value : null);
   // Claims live in git refs, so the card's occupancy counts are read from the
   // same cached pulse the Delivery tab classifies from — one source, so a card
   // and a row can no longer disagree about whether work is in flight. null on a
   // cold cache, and the counts are then omitted rather than zeroed.
-  const pulse = pulseFor(opts);
+  const pulse = delivery.pulse(opts);
   // Beside the pulse, never inside it: a partial pulse holds only the plans that
   // arrived before the scan was cut short, and nothing in its shape says so. A
   // card must not read a plan's absence from an unfinished read as its work
   // being unfinished.
-  const pulseComplete = pulseCompleteFor(opts);
+  const pulseComplete = delivery.pulseComplete(opts);
   // THE LAST FINISHED SCAN'S pulse, read once beside the live one. A delivery
   // verdict reads this where the live pulse is a fragment; every other reading
   // below still reads `pulse`, because a partial answer is the honest one for
   // a count and a wrong one only for a decision.
-  const lastComplete = lastCompletePulseFor(opts);
+  const lastComplete = delivery.lastCompletePulse(opts);
   const cards: CardFields[] = [];
   // What each card's facts read beyond its own fields, keyed by the plan's
   // repo-relative path (two plans may share a slug), and completed once the
@@ -3289,7 +3288,7 @@ async function buildBoardOver(
   // The person hold of a release: the hold file and the PR index, both local
   // files, plus the backend word and the default branch's name. No host call.
   const checksWaitMs = checksWaitMsOf(await readConfigAsync(opts, 'Checks wait', '3600'));
-  const releaseHold = await releaseHoldViewFor(opts, checksWaitMs);
+  const releaseHold = await delivery.releaseHoldView(opts, checksWaitMs);
 
   // The run main's head waits behind, derived from fleetd's file on each
   // build. Absent where the file is missing, does not decode, the read
@@ -3492,7 +3491,7 @@ async function buildBoardOver(
     // true, like the fields above: absent and false are the same statement (*no
     // dispatcher has run this plan*), and the client leaves the entry off either
     // way. The log's contents never ride the pulse — see `dispatchLogExists`.
-    if (dispatchLogExists(repoRoot, slug)) card.hasDispatchLog = true;
+    if (delivery.dispatchLogExists(repoRoot, slug)) card.hasDispatchLog = true;
     // The plan's MEASURED status — always attached, because every card that
     // reaches the board has one of the statuses (a plan the mapper drops never
     // becomes a card). A card with no status is one an older server built.
@@ -3549,7 +3548,7 @@ async function buildBoardOver(
     cards.push(card);
   }
   // The fleet payload keeps the issue rows these keys name in `planTicketRows`.
-  recordRefutedIssues(opts, cards.flatMap((c) => c.refutedIssues));
+  delivery.recordRefutedIssues(opts, cards.flatMap((c) => c.refutedIssues));
 
   // THE SPRINTS FIRST, then the stories: a story's card facts link the sprints
   // its plans name. The sprint estate and the release directory need nothing

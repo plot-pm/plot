@@ -46,9 +46,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
-import { runLogFile, stateHomeAtSync } from '@plot-pm/domain/adapters';
-import type { TicketPlanRecordStore } from '@plot-pm/domain/ports/ticket-plan-record';
-import { fleetdWroteFor, ticketPlanRecordsIn } from '../fleetd-wrote-read.ts';
+import { runLogFile } from '@plot-pm/domain/adapters';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import { appendPersonLine } from './person-line.ts';
 
@@ -176,12 +174,6 @@ export interface Context {
   trees: Trees;
   /** The run log a landed approval by a person appends its `person` line to; no line where absent. */
   runLog?: RunLog;
-  /**
-   * The ticket-plan start records under the state home of the common git
-   * directory. Null or absent where the home is unread: a plan whose `Issue:`
-   * names a ticket then reads `fleetdWrote: unread`.
-   */
-  ticketPlans?: TicketPlanRecordStore | null;
 }
 
 /** The directories the approval reads and writes, as `## Plot Config` names them. */
@@ -977,7 +969,6 @@ export const run = async (
     scripts,
     trees: treesGit(context),
     runLog: runLogFile({ cwd: repoRoot }),
-    ticketPlans: ticketPlanRecordsIn(stateHomeAtSync(repoRoot)),
   };
 
   try {
@@ -1243,11 +1234,7 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
     ref: shapeAt?.ref ?? 'HEAD',
     parsed: plan !== undefined,
   });
-  const gatedShape: ArmShape = approveShape.gates === 'unrecognised' ? { gates: 'off' } : approveShape;
-  // Only `disagree` and `all` pair a juror against the author, so only they read the start record.
-  const shape: ArmShape = gatedShape.gates === 'disagree' || gatedShape.gates === 'all'
-    ? { ...gatedShape, ...(await fleetdWroteFor(ctx.ticketPlans ?? null, plan?.issues ?? [])) }
-    : gatedShape;
+  const shape: ArmShape = approveShape.gates === 'unrecognised' ? { gates: 'off' } : approveShape;
   const person = args.spike || approvalArm({ phase, review }, shape) === 'person';
   const cause = personCause({ phase, review }, shape);
   // The booking home, apart from the channel. `sameBranch` books in this

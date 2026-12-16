@@ -150,13 +150,13 @@ export interface BoardBundleEntry {
  * name its bundle's basename.
  */
 export const BOARD_BUNDLE_ENTRIES: readonly BoardBundleEntry[] = [
-  { entry: 'packages/board/src/server/index.ts', shipped: 'skills/plot/scripts/board/board-server.mjs' },
+  { entry: 'packages/board/src/server/fleet-board-server.ts', shipped: 'skills/plot/scripts/board/board-server.mjs' },
   { entry: 'packages/board/src/server/entry/adopt.ts', shipped: 'skills/plot/scripts/board/plot-adopt.mjs' },
   { entry: 'packages/board/src/server/entry/agent-settings.ts', shipped: 'skills/plot/scripts/board/plot-agent-settings.mjs' },
   { entry: 'packages/board/src/server/entry/agent-state.ts', shipped: 'skills/plot/scripts/board/plot-agent-state.mjs' },
   { entry: 'packages/board/src/server/entry/approve-command.ts', shipped: 'skills/plot/scripts/board/plot-approve-command.mjs' },
   { entry: 'packages/board/src/server/entry/approve.ts', shipped: 'skills/plot/scripts/board/plot-approve.mjs' },
-  { entry: 'packages/board/src/server/entry/main.ts', shipped: 'skills/plot/scripts/board/plot-ask.mjs' },
+  { entry: 'packages/board/src/server/fleet-ask.ts', shipped: 'skills/plot/scripts/board/plot-ask.mjs' },
   { entry: 'packages/board/src/server/entry/bitbucket-mergeable.ts', shipped: 'skills/plot/scripts/board/plot-bitbucket-mergeable.mjs' },
   { entry: 'packages/board/src/server/entry/bitbucket-reading.ts', shipped: 'skills/plot/scripts/board/plot-bitbucket-reading.mjs' },
   { entry: 'packages/board/src/server/entry/bitbucket-slug.ts', shipped: 'skills/plot/scripts/board/plot-bitbucket-slug.mjs' },

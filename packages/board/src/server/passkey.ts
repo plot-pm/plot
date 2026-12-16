@@ -5,8 +5,7 @@ import { COSE_ES256, LOCAL_RP_ID, type PasskeyCredential } from '@plot-pm/domain
 import type { Passkey, PasskeyAssertion } from '@plot-pm/domain/ports/passkey';
 import { enrolmentFromLocal, passkeyOrigins, passkeySiteOf, type PasskeySite } from '@plot-pm/domain/rules/passkey-origin';
 import { passkeyOriginReason } from '@plot-pm/domain/rules/release-hold-person';
-import { callerOf } from '@plot-pm/domain/workflows/decision';
-import type { ReleaseHoldPorts } from '@plot-pm/domain/workflows/release-hold';
+import { callerOf, type Caller } from '@plot-pm/domain/workflows/decision';
 import { agentLogPath } from './agent-log.ts';
 import { recordActionReceipt } from './action-receipt.ts';
 import type { BuildBoardOptions } from './board.ts';
@@ -16,7 +15,6 @@ import { finishContextFor } from './entry/release-finish-ports.ts';
 import { finishRelease, recordedOutcome, type FinishContext } from './entry/release-finish.ts';
 import { prRecordKey } from '@plot-pm/domain/entities/release-finish-record';
 import { releaseApproveAt, type ReleaseApproveResult } from './entry/release-approve.ts';
-import { holdWho, releaseHoldLiftAt, releaseHoldPortsFor } from './entry/release-hold.ts';
 import { boardChallenges, boardEnrolments, CHALLENGE_TTL_MS, type ChallengeStore } from './passkey-challenges.ts';
 import { forgetReleaseView } from './release-view-reading.ts';
 
@@ -45,9 +43,31 @@ export interface PasskeyDeps {
   finish?: (opts: BuildBoardOptions, pr: number) => void;
   /** Approves and merges; `releaseApproveAt` over the person's merge ports where absent. */
   approve?: (pr: number, sha: string, proof: { credentialId: string } | 'none') => Promise<ReleaseApproveResult>;
-  /** The person hold's ports the refusal's lift uses; the real ones over `repoRoot` where absent. */
-  holdPorts?: ReleaseHoldPorts;
+  /** Lifts the hold the click took on a refusal; the registered lift where absent. */
+  liftHold?: ReleaseApproveLift;
 }
+
+/**
+ * Lifts the person release hold on `sha` that the "Approve release" click took.
+ *
+ * @param opts - the board options of the route.
+ * @param sha - the release PR head the click held.
+ * @param caller - who is asking.
+ */
+export type ReleaseApproveLift = (opts: BuildBoardOptions, sha: string, caller: Caller) => Promise<void>;
+
+let registeredLift: ReleaseApproveLift | null = null;
+
+/**
+ * Records the lift `POST /api/release-approve` runs on a refusal. The module
+ * that serves the person release hold registers it; with none registered a
+ * refusal lifts nothing.
+ *
+ * @param lift - the lift; null removes the registered one.
+ */
+export const registerReleaseApproveLift = (lift: ReleaseApproveLift | null): void => {
+  registeredLift = lift;
+};
 
 /** Why a passkey step refused. */
 export type PasskeyRefusal = 'passkey-unregistered' | 'passkey-refused' | 'challenge-expired';
@@ -399,8 +419,9 @@ export const startFinish = (
  * A body with `"hold": true` names the person hold the "Approve release" click
  * took on `sha`. On every refusal after the body parses — `person-unproven`,
  * `passkey-refused`, `challenge-expired`, `head-moved`, `review-missing` and the
- * rest — the handler lifts that hold through `releaseHoldLiftAt` before it
- * answers, so a refused approval leaves no hold. A hold on another head stays.
+ * rest — the handler runs the lift {@link registerReleaseApproveLift} recorded
+ * before it answers, so a refused approval leaves no hold. With no lift
+ * registered, a refusal lifts nothing.
  */
 export const handleReleaseApprove = async (
   req: http.IncomingMessage,
@@ -418,10 +439,10 @@ export const handleReleaseApprove = async (
   }
   const lift = async (): Promise<void> => {
     if (body.hold !== true) return;
-    const caller = callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' });
+    const run = deps.liftHold ?? registeredLift;
+    if (run === null) return;
     try {
-      const ports = deps.holdPorts === undefined ? await releaseHoldPortsFor(opts, caller, holdWho(undefined)) : { ...deps.holdPorts, caller };
-      await releaseHoldLiftAt(ports, sha);
+      await run(opts, sha, callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }));
     } catch {
       // The refusal is the answer; a lift that cannot run leaves the hold to its bound.
     }

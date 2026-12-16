@@ -24,8 +24,10 @@ vi.mock('../../src/server/fleet.ts', async (importOriginal) => {
   };
 });
 
+// Registers the Delivery readings, which the mocked fleet module answers.
+import '../../src/server/fleet-readings.ts';
 import { boardAnswer } from '../../src/server/controllers/board-answer.ts';
-import { mockEstate } from '../../src/server/estate.ts';
+import { mockEstate } from '../../src/server/mock-fleet.ts';
 import { planMetasAtDefault, stopFleetRefresh } from '../../src/server/fleet.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

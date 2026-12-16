@@ -12,6 +12,8 @@ import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
 import { PR_INDEX_VERSION } from '@plot-pm/domain/entities/pr-index';
 import type { ReleaseHoldPersonRecord } from '@plot-pm/domain/entities/release-hold-person';
 
+// Registers the fleet subcommands the plot-ask bundle composes into `run`.
+import '../../src/server/fleet-ask-commands.ts';
 import { run } from '../../src/server/entry/main.ts';
 import { removeTree } from '../rm-tree.ts';
 import { gitStateHome } from '../state-home-root.ts';

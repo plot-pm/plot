@@ -15,6 +15,8 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { hostFixture, planRecord, planStoreFixture } from '@plot-pm/domain/adapters';
 import type { Host, MergedAnswer } from '@plot-pm/domain';
+// Registers the Delivery readings the kept board code asks for.
+import '../../src/server/fleet-readings.ts';
 import type { DeliverabilityPorts } from '../../src/server/controllers/deliverability.ts';
 import { deliverability, handleDeliver } from '../../src/server/deliver.ts';
 import { rmTree } from '../helpers.ts';
