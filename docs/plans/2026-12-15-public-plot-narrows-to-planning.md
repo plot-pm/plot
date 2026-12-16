@@ -17,6 +17,7 @@
 - **Started:** 2026-12-15, Jan Wloka, `feature/board-loads-a-tab-extension`
 - **Started:** 2026-12-16, Jan Wloka, `infra/planning-core-removal-gate`
 - **Started:** 2026-12-16, Jan Wloka, `infra/the-hook-splits-its-gates`
+- **Started:** 2026-12-16, Jan Wloka, `infra/the-lifecycle-rules-stand-alone`
 
 ## Changelog
 
