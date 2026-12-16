@@ -507,7 +507,6 @@ describe('the arms have a population in the real suite', () => {
       expect(holders.sort()).toEqual([
         'approve.browser.test.ts',
         'double-click.browser.test.ts',
-        'stuck-rows.browser.test.ts',
       ]);
     });
 
