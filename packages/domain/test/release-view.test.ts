@@ -109,6 +109,11 @@ describe('releaseViewOf: the approve action', () => {
     expect(none.approve).toMatchObject({ state: 'disabled', reason: 'no release PR is open' });
   });
 
+  it('is disabled where the PR head did not read', () => {
+    const view = releaseViewOf(reading({ pr: openPr({ headSha: undefined }) }), REGISTERED, LOCAL);
+    expect(view.approve).toMatchObject({ state: 'disabled', reason: "the board has not read the release PR's head yet" });
+  });
+
   it('is disabled while an approval runs', () => {
     const view = releaseViewOf(reading(), REGISTERED, LOCAL, { running: 'approve' });
     expect(view.approve).toMatchObject({ state: 'disabled', reason: 'the approval runs' });
@@ -136,6 +141,11 @@ describe('releaseViewOf: the Book as Released action', () => {
       reason: 'sprint s-1 held open by unfinished Must: plan-m, [docs]; close it with /plot-sprint close',
     });
     expect(view.unbooked).toMatchObject({ names: 'sprint s-1 held open' });
+  });
+
+  it('is disabled with "nothing is owed" where the newest release owes no plan and no sprint', () => {
+    const view = releaseViewOf(reading({ unbooked: owed({ plans: [], sprintOpen: null }) }), REGISTERED, LOCAL);
+    expect(view.finish).toMatchObject({ state: 'disabled', reason: 'nothing is owed', version: 'v1.4.0' });
   });
 
   it('is disabled with "nothing is owed" where the release owes nothing', () => {

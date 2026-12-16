@@ -2,7 +2,6 @@ import type { Checks } from '../entities/pr.ts';
 import type { ReviewReading } from './checked-review.ts';
 import { passkeyOriginReason, type PasskeyRegistration } from './passkey-settings.ts';
 import { releaseApprovable } from './release-approvable.ts';
-import { releaseOwesBooking } from './release-placement.ts';
 import type { ReleaseUnbooked, ReleaseUnbookedAnswer } from './release-unbooked.ts';
 
 /** The wording of every disabled action while the board has not read the release. */
@@ -136,12 +135,14 @@ const approveOf = (
   const { pr } = reading;
   if (pr === 'none' || pr === 'unaskable') return no(PR_REASON[pr]);
   if (reading.reviewApp === 'unaskable') return no('the board could not read whether a Review app is configured');
+  const sha = pr.headSha;
+  if (sha === undefined) return no("the board has not read the release PR's head yet");
   const away = origin === undefined || passkey === null ? null : passkeyOriginReason(origin, passkey.port, passkey.origins);
   if (away !== null) return no(away);
   const approvable = releaseApprovable({ ...pr, open: true }, passkey, { review: reading.reviewApp, ci: reading.ciAsked });
   if (approvable.state === 'disabled') return no(approvable.reason);
   if (progress.running === 'approve') return no('the approval runs');
-  return { state: 'enabled', reason: '', label, pr: pr.number, ...(pr.headSha === undefined ? {} : { sha: pr.headSha }) };
+  return { state: 'enabled', reason: '', label, pr: pr.number, sha };
 };
 
 const finishOf = (reading: ReleaseViewReading | null, progress: ReleaseViewProgress): ReleaseView['finish'] => {
@@ -150,7 +151,6 @@ const finishOf = (reading: ReleaseViewReading | null, progress: ReleaseViewProgr
   if (reading === null) return no(UNBOOKED_REASON.unread);
   const { unbooked } = reading;
   if (unbooked === 'none' || unbooked === 'unaskable') return no(UNBOOKED_REASON[unbooked]);
-  if (!releaseOwesBooking({ id: unbooked.version, kind: 'release', unbooked })) return no(UNBOOKED_REASON.none);
   const reason = finishReason(unbooked, progress);
   return reason === null ? { state: 'enabled', reason: '', label, version: unbooked.version } : { ...no(reason), version: unbooked.version };
 };
