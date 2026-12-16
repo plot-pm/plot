@@ -19,7 +19,7 @@ describe('the settings view', () => {
     await cat?.close();
   });
 
-  const open = (tab: 'delivery' | 'planning'): Promise<Page> =>
+  const open = (tab: 'discovery' | 'planning'): Promise<Page> =>
     cat.open('an-empty-estate', {
       tab,
       route: {
@@ -42,12 +42,12 @@ describe('the settings view', () => {
   });
 
   it('keeps the tab in the URL when Settings closes', async () => {
-    const page = await open('delivery');
+    const page = await open('discovery');
     try {
       await page.getByRole('button', { name: 'Settings' }).click();
-      expect(page.url()).toContain('tab=delivery');
+      expect(page.url()).toContain('tab=discovery');
       await page.getByRole('button', { name: 'Close' }).click();
-      expect(page.url()).toContain('tab=delivery');
+      expect(page.url()).toContain('tab=discovery');
       expect(page.url()).not.toContain('settings=1');
     } finally {
       await page.close();

@@ -17,7 +17,7 @@ import { columnsWithAvailability } from '../../src/server/plan-facts.ts';
  *   GET /               → `dist/client/index.html`, the real built client
  *   GET /api/board      → the named scenario's board payload
  *   GET /api/fleet      → the named scenario's fleet payload
- *   GET /api/extensions → the in-repo Delivery extension, as the board lists it
+ *   GET /api/extensions → no extension, as the board lists it
  *
  * and 404s everything else. No refresh timer, no estate scan, no git, no
  * `board-server.mjs`.
@@ -160,8 +160,8 @@ export interface MockBoard {
   kill: () => void;
 }
 
-/** The board's `/api/extensions` answer with the in-repo Delivery extension registered. */
-const MOCK_EXTENSIONS: BoardExtensions = { extensions: [{ id: 'delivery', label: 'Delivery', client: false }] };
+/** The board's `/api/extensions` answer: this repository ships no extension. */
+const MOCK_EXTENSIONS: BoardExtensions = { extensions: [] };
 
 const json = (res: http.ServerResponse, body: unknown): void => {
   const payload = JSON.stringify(body);

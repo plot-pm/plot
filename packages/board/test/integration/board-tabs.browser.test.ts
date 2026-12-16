@@ -5,8 +5,8 @@ import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
 
 /**
  * The board draws Discovery and Planning, then one tab per extension
- * `/api/extensions` lists. With the in-repo Delivery extension registered it
- * shows three tabs; with none it shows two, and `?tab=delivery` and
+ * `/api/extensions` lists. With an extension `delivery` listed it shows three
+ * tabs; with none, as this repository ships, it shows two, and `?tab=delivery` and
  * `?tab=agents` open Planning and rewrite the URL to `?tab=planning`. A list
  * that does not answer is unknown, not empty: the tab stays in the URL until a
  * later read answers, and a read that never settles is given up and retried.
@@ -15,6 +15,10 @@ import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
  */
 
 const NO_EXTENSIONS = { '**/api/extensions': (route: Route) => route.fulfill({ json: { extensions: [] } }) };
+const A_DELIVERY_EXTENSION = {
+  '**/api/extensions': (route: Route) =>
+    route.fulfill({ json: { extensions: [{ id: 'delivery', label: 'Delivery', client: false }] } }),
+};
 
 const tabLabels = async (page: Page): Promise<string[]> => {
   const nav = page.getByRole('navigation', { name: 'Views' });
@@ -33,8 +37,8 @@ describe('the board tabs follow the listed extensions (real browser, served stat
     await cat?.close();
   });
 
-  it('shows Discovery, Planning and Delivery with the Delivery extension registered', async () => {
-    const page = await cat.open('an-empty-estate');
+  it('shows Discovery, Planning and Delivery with an extension delivery listed', async () => {
+    const page = await cat.open('an-empty-estate', { route: A_DELIVERY_EXTENSION });
     try {
       await page.getByRole('button', { name: 'Delivery' }).waitFor({ timeout: 10_000 });
       expect(await tabLabels(page)).toEqual(['Discovery', 'Planning', 'Delivery']);
@@ -43,7 +47,7 @@ describe('the board tabs follow the listed extensions (real browser, served stat
     }
   });
 
-  it('shows Discovery and Planning only with no extension registered', async () => {
+  it('shows Discovery and Planning only with no extension registered, and Planning holds the Release section', async () => {
     let answered = 0;
     const page = await cat.open('an-empty-estate', {
       route: {
@@ -58,6 +62,7 @@ describe('the board tabs follow the listed extensions (real browser, served stat
       // The list arrived; a render that would add a tab follows within a frame.
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       expect(await tabLabels(page)).toEqual(['Discovery', 'Planning']);
+      await page.locator('[data-testid="release-section"]').waitFor({ timeout: 10_000 });
     } finally {
       await page.close();
     }
@@ -139,8 +144,8 @@ describe('the board tabs follow the listed extensions (real browser, served stat
     }
   });
 
-  it('opens Delivery for ?tab=agents with the Delivery extension registered', async () => {
-    const page = await cat.open('an-empty-estate', { tab: 'agents' });
+  it('opens Delivery for ?tab=agents with an extension delivery listed', async () => {
+    const page = await cat.open('an-empty-estate', { tab: 'agents', route: A_DELIVERY_EXTENSION });
     try {
       await page.waitForURL((url) => url.searchParams.get('tab') === 'delivery', { timeout: 10_000 });
       const current = page.getByRole('navigation', { name: 'Views' }).locator('[aria-current="page"]');
