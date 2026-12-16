@@ -25,8 +25,8 @@ import type { SpawnContractVariableShape } from '../../packages/domain/src/rules
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 
-/** The gate entries, public and work; their `rules/` imports name the domain modules whose variables the gates read. */
-const GATE_ENTRIES = ['gate.ts', 'work-gate.ts'].map((name) => path.join(repoRoot, 'packages', 'board', 'src', 'server', 'entry', name));
+/** The gate entry; its `rules/` imports name the domain modules whose variables the gates read. */
+const GATE_ENTRIES = ['gate.ts'].map((name) => path.join(repoRoot, 'packages', 'board', 'src', 'server', 'entry', name));
 const rulesDir = path.join(repoRoot, 'packages', 'domain', 'src', 'rules');
 
 /**
@@ -63,8 +63,8 @@ const envNamesIn = (text: string) => {
 };
 
 /**
- * The gate-read variable names: every `PLOT_…` token in `gate.ts` and `work-gate.ts`, plus
- * every one in the domain rule modules they import from `rules/` that export an
+ * The gate-read variable names: every `PLOT_…` token in `gate.ts`, plus
+ * every one in the domain rule modules it imports from `rules/` that export an
  * `*_ENV` constant. `spawn-contract.ts` is excluded — it defines the contract
  * variable itself and `gate.ts` does not read it as part of a gate decision in
  * this slice (wave 2's reader is a different caller).

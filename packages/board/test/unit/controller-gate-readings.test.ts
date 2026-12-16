@@ -7,7 +7,6 @@ import { prHoldPersonFile } from '@plot-pm/domain/adapters';
 import type { PortResult } from '@plot-pm/domain';
 import type { PrHoldReading } from '@plot-pm/domain/entities/pr-hold-person';
 import { EXIT, controllerGateOf, prHoldReadingAt, runGates, type ControllerReadings, type Where } from '../../src/server/entry/gate.ts';
-import { workControllerGateOf } from '../../src/server/entry/work-gate.ts';
 import { run as approve } from '../../src/server/entry/approve.ts';
 import { run as deliver } from '../../src/server/entry/deliver.ts';
 
@@ -41,17 +40,10 @@ const readings = (
   return { r, reads };
 };
 
-/**
- * Runs the call through `entry`: by default both, as the two hooks run on
- * every call — the public entry's controller gate and the work entry's
- * work-controller gate.
- */
-const ask = async (r: ControllerReadings, command: string, entry: 'both' | 'public' | 'work' = 'both') => {
+/** Runs the call through the public entry's controller gate, as the hook runs on every call. */
+const ask = async (r: ControllerReadings, command: string) => {
   const warned: string[] = [];
-  const gates = [
-    ...(entry === 'work' ? [] : [controllerGateOf(r)]),
-    ...(entry === 'public' ? [] : [workControllerGateOf(r)]),
-  ];
+  const gates = [controllerGateOf(r)];
   const code = await runGates(gates, 'all', command, (l) => warned.push(l));
   return { code, warned: warned.join('\n') };
 };
@@ -70,13 +62,6 @@ describe('the controller gate reads no git before its text tests (LOW 9)', () =>
     expect(reads.where).toBe(0);
   });
 
-  it('allows an unattended call at a desk when the git reading throws', async () => {
-    vi.stubEnv('PLOT_UNATTENDED', '1');
-    const { r, reads } = readings(new Error('git is broken'), { desk: true });
-    expect((await ask(r, 'ls -la')).code).toBe(EXIT.allow);
-    expect(reads.where).toBe(1);
-  });
-
   it('allows a call that names a merge word but runs no gated action when the git reading throws', async () => {
     const { r } = readings(new Error('git is broken'));
     expect((await ask(r, 'git merge origin/main')).code).toBe(EXIT.allow);
@@ -87,92 +72,6 @@ describe('the controller gate reads no git before its text tests (LOW 9)', () =>
     const answer = await ask(r, GATED);
     expect(answer.code).toBe(EXIT.refuse);
     expect(answer.warned).toContain('git is broken');
-  });
-
-  it('refuses an unpinned merge when the git reading throws', async () => {
-    const { r } = readings(new Error('git is broken'));
-    expect((await ask(r, 'gh pr merge 12')).code).toBe(EXIT.refuse);
-  });
-});
-
-describe('the review status has one writer', () => {
-  const FORMS = [
-    'plot-host.sh commit-status abc123 success plot/review',
-    'gh api repos/o/r/statuses/abc123 -f context=plot/review -f state=success',
-  ];
-  const ALLOWED = ['plot-review.mjs 42', 'plot-host.sh commit-status abc123 success ci/build', 'gh api repos/o/r/statuses/abc123'];
-  const wheres: [string, Where | Error][] = [
-    ['a desk (linked: true)', { root: { ok: true, value: '/nowhere/repo' }, linked: true }],
-    ['the main checkout (linked: false)', MAIN],
-    ['a git reading that throws', new Error('git is broken')],
-  ];
-
-  describe.each([['unattended', '1'], ['attended', '']])('%s', (_label, unattended) => {
-    it.each(FORMS.flatMap((form) => wheres.map(([label, where]) => [form, label, where] as const)))('refuses %s with %s', async (form, _l, where) => {
-      vi.stubEnv('PLOT_UNATTENDED', unattended);
-      const { r } = readings(where);
-      const answer = await ask(r, form);
-      expect(answer.code).toBe(EXIT.refuse);
-      expect(answer.warned).toContain('plot-review.mjs');
-    });
-
-    it.each(ALLOWED)('allows %s', async (command) => {
-      vi.stubEnv('PLOT_UNATTENDED', unattended);
-      const { r } = readings({ root: { ok: true, value: '/nowhere/repo' }, linked: true });
-      expect((await ask(r, command)).code).toBe(EXIT.allow);
-    });
-  });
-
-  it('reads no git before it refuses', async () => {
-    const { r, reads } = readings(MAIN);
-    await ask(r, FORMS[1]!);
-    expect(reads.where).toBe(0);
-  });
-
-  it('allows a commit message that quotes the write', async () => {
-    const { r } = readings({ root: { ok: true, value: '/nowhere/repo' }, linked: true });
-    expect((await ask(r, 'git commit -m "gh api repos/o/r/statuses/x -f context=plot/review"')).code).toBe(EXIT.allow);
-  });
-});
-
-describe('an unpinned plot-host.sh pr-merge on Bitbucket (M6)', () => {
-  it('refuses on bitbucket too, naming --match-head', async () => {
-    const { r } = readings(MAIN, { backend: 'bitbucket' });
-    const answer = await ask(r, 'bash skills/plot/scripts/plot-host.sh pr-merge 12');
-    expect(answer.code).toBe(EXIT.refuse);
-    expect(answer.warned).toContain('add --match-head <sha>');
-  });
-
-  it('allows a pinned merge on bitbucket', async () => {
-    const { r } = readings(MAIN, { backend: 'bitbucket' });
-    const answer = await ask(r, 'bash skills/plot/scripts/plot-host.sh pr-merge 12 --match-head abc');
-    expect(answer.code).toBe(EXIT.allow);
-  });
-
-  it('refuses on github, naming --match-head', async () => {
-    const { r } = readings(MAIN);
-    const answer = await ask(r, 'bash skills/plot/scripts/plot-host.sh pr-merge 12');
-    expect(answer.code).toBe(EXIT.refuse);
-    expect(answer.warned).toContain('add --match-head <sha>');
-  });
-
-  it('still refuses gh pr merge on bitbucket, naming --match-head-commit', async () => {
-    const { r } = readings(MAIN, { backend: 'bitbucket' });
-    const answer = await ask(r, 'gh pr merge 12');
-    expect(answer.code).toBe(EXIT.refuse);
-    expect(answer.warned).toContain('add --match-head-commit <sha>');
-  });
-
-  it('asks no backend for a pinned merge', async () => {
-    const { r, reads } = readings(MAIN);
-    expect((await ask(r, 'bash plot-host.sh pr-merge 12 --match-head abc')).code).toBe(EXIT.allow);
-    expect(reads.backend).toBe(0);
-  });
-
-  it('#2706: a grep naming pr-merge on plot-host.sh is a read, not an unpinned merge', async () => {
-    const { r } = readings(MAIN);
-    const answer = await ask(r, 'grep -n pr-merge skills/plot/scripts/plot-host.sh');
-    expect(answer.code).toBe(EXIT.allow);
   });
 });
 
@@ -193,21 +92,6 @@ describe('a desk and no git', () => {
     }
   });
 
-  it('reaches the worker-own-call arm at a marked desk whose CI-suite check does not refuse', async () => {
-    vi.stubEnv('PLOT_UNATTENDED', '1');
-    const root = mkdtempSync(join(tmpdir(), 'plot-desk-'));
-    const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
-    try {
-      writeFileSync(join(root, '.plot-worker.pid'), '1\n');
-      const { r, reads } = readings({ root: { ok: true, value: root }, linked: true }, { desk: true });
-      expect(await ask(r, GATED, 'work')).toEqual({ code: EXIT.allow, warned: '' });
-      expect(reads.where).toBe(1);
-      expect(write.mock.calls.join('')).not.toContain('UNVERIFIED');
-    } finally {
-      write.mockRestore();
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
 });
 
 describe('release-approve and the HTTP routes refuse with no receipt escape', () => {
@@ -224,32 +108,25 @@ describe('release-approve and the HTTP routes refuse with no receipt escape', ()
     ['release-approve', 'node board/plot-ask.mjs release-approve 1 abc1234'],
     ['release', 'curl -X POST http://localhost:4000/api/release'],
     ['release-approve route', 'curl -X POST http://localhost:4000/api/release-approve'],
-    ['restart', 'curl -X POST http://localhost:4000/api/restart'],
-    ['loose-delete', 'curl -X POST http://localhost:4000/api/loose-delete'],
     ['needs-design', 'curl -X POST http://localhost:4000/api/needs-design'],
     ['supersede', 'curl -X POST http://localhost:4000/api/supersede'],
     ['story-status', 'curl -X POST http://localhost:4000/api/story-status'],
     ['release-finish', 'curl -X POST http://localhost:4000/api/release-finish'],
-    ['release-hold', 'curl -X POST http://localhost:4000/api/release-hold -d \'{"sha":"e150fd7c1"}\''],
-    ['release-hold-lift', 'curl -X POST http://localhost:4000/api/release-hold-lift -d \'{"sha":"e150fd7c1"}\''],
     ['pr-hold', 'curl -X POST http://localhost:4000/api/pr-hold -d \'{"pr":3940,"reason":"x"}\''],
     ['pr-hold-lift', 'curl -X POST http://localhost:4000/api/pr-hold-lift -d \'{"pr":3940}\''],
-    ['amend', 'curl -X POST http://localhost:4000/api/amend -d \'{"branch":"bug/x","instruction":"fix"}\''],
-    ['edit-hold', 'curl -X POST http://localhost:4000/api/edit-hold -d \'{"branch":"bug/x","reason":"x"}\''],
-    ['edit-hold-lift', 'curl -X POST http://localhost:4000/api/edit-hold-lift -d \'{"branch":"bug/x"}\''],
     // The same POST written the other ways an agent writes it. Each of these
     // passed the gate while only the bare `-X POST` form was read.
     ['a quoted URL', 'curl -X POST "http://localhost:4000/api/release"'],
     ['a quoted URL and method', "curl -X 'POST' 'http://localhost:4000/api/release-approve'"],
     ['a grouped short option', 'curl -sXPOST http://localhost:4000/api/release'],
-    ['a short option group ending at X', 'curl -sX POST http://localhost:4000/api/restart'],
+    ['a short option group ending at X', 'curl -sX POST http://localhost:4000/api/release-approve'],
     ['--request=POST', 'curl --request=POST http://localhost:4000/api/release'],
     ['a body-implied POST', 'curl -d \'{"slug":"x","version":"1.2.3"}\' http://localhost:4000/api/release'],
     ['--data-raw', 'curl --data-raw slug=x http://localhost:4000/api/release-approve'],
     ['--json', 'curl --json \'{"slug":"x"}\' http://localhost:4000/api/release'],
-    ['a form upload', 'curl -F slug=x http://localhost:4000/api/restart'],
+    ['a form upload', 'curl -F slug=x http://localhost:4000/api/release-approve'],
     ['wget --post-data', 'wget --post-data=slug=x http://localhost:4000/api/release'],
-    ['wget --method=POST', 'wget --method=POST http://localhost:4000/api/restart'],
+    ['wget --method=POST', 'wget --method=POST http://localhost:4000/api/supersede'],
     ['wget --method POST', 'wget --method POST http://localhost:4000/api/release-approve'],
     ['httpie with a method', 'http POST :4000/api/release'],
     ['the https binary', 'https POST localhost:4000/api/release-approve'],
@@ -301,17 +178,6 @@ describe('release-approve and the HTTP routes refuse with no receipt escape', ()
     try {
       const { r } = readings({ root: { ok: true, value: dir }, linked: false });
       const answer = await ask(r, 'node board/plot-deliver.mjs --release my-plan 1.2.3');
-      expect(answer.code).toBe(EXIT.allow);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it('still allows the master agent route for restart under the existing receipt', async () => {
-    const dir = withReceipt('restart');
-    try {
-      const { r } = readings({ root: { ok: true, value: dir }, linked: false });
-      const answer = await ask(r, 'node board/plot-restart-command.mjs feature/some-branch');
       expect(answer.code).toBe(EXIT.allow);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -510,25 +376,11 @@ describe('prHoldReadingAt reads the record from the common git dir', () => {
 });
 
 describe('#2773: a quoted substitution and an unreadable glob word', () => {
-  const QUOTED = 'grep x "$(plot-dispatch.sh s)"';
   const UNREADABLE = ['grep x "a[$(plot-dispatch.sh s)"', "'a[$(plot-dispatch.sh'"] as const;
-
-  it('refuses the quoted substitution as dispatch, naming the bundle', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'plot-state-'));
-    try {
-      mkdirSync(join(dir, '.plot', 'state'), { recursive: true });
-      const { r } = readings({ root: { ok: true, value: dir }, linked: false });
-      const answer = await ask(r, QUOTED);
-      expect(answer.code).toBe(EXIT.refuse);
-      expect(answer.warned).toContain('plot-dispatch-command.mjs');
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
 
   it.each(UNREADABLE)('refuses %s as unreadable-word naming the word, not as could-not-answer', async (command) => {
     const { r, reads } = readings(MAIN);
-    const answer = await ask(r, command, 'public');
+    const answer = await ask(r, command);
     expect(answer.code).toBe(EXIT.refuse);
     expect(answer.warned).toContain('unreadable-word');
     expect(answer.warned).toContain('a[$(plot-dispatch.sh');
@@ -560,7 +412,7 @@ describe('#2773: a quoted substitution and an unreadable glob word', () => {
   });
 });
 
-describe('each controller refusal comes from exactly one entry', () => {
+describe('the public entry answers each controller refusal', () => {
   const SHA = 'deadbeefcafe';
   const HELD: PrHoldReading = { kind: 'record', record: { v: 1, pr: 3940, act: 'hold', at: '2026-12-06T10:00:00Z', by: 'jwloka', reason: 'client review' } };
   let dir = '';
@@ -576,38 +428,16 @@ describe('each controller refusal comes from exactly one entry', () => {
     }
   };
 
-  it('refuses a public action with no receipt from the public entry alone', async () => {
+  it('refuses a public action with no receipt', async () => {
     await withState(async () => {
-      expect((await ask(inMain(), 'bash skills/plot/scripts/plot-approve.sh a-slug', 'public')).code).toBe(EXIT.refuse);
-      expect(await ask(inMain(), 'bash skills/plot/scripts/plot-approve.sh a-slug', 'work')).toEqual({ code: EXIT.allow, warned: '' });
+      expect((await ask(inMain(), 'bash skills/plot/scripts/plot-approve.sh a-slug')).code).toBe(EXIT.refuse);
     });
   });
 
-  it('refuses a work action with no receipt from the work entry alone', async () => {
-    await withState(async () => {
-      expect((await ask(inMain(), 'bash skills/plot/scripts/plot-dispatch.sh a-slug', 'work')).code).toBe(EXIT.refuse);
-      expect(await ask(inMain(), 'bash skills/plot/scripts/plot-dispatch.sh a-slug', 'public')).toEqual({ code: EXIT.allow, warned: '' });
-    });
-  });
-
-  it('refuses a merge of a held PR from the public entry alone', async () => {
+  it('refuses a merge of a held PR', async () => {
     const prHold: ControllerReadings['prHold'] = async (_cwd, pr) => ({ ok: true, value: pr === 3940 ? HELD : { kind: 'absent' } });
     await withState(async () => {
-      const command = `gh pr merge 3940 --match-head-commit ${SHA}`;
-      expect((await ask(inMain(prHold), command, 'public')).warned).toContain('person-hold');
-      expect(await ask(inMain(prHold), command, 'work')).toEqual({ code: EXIT.allow, warned: '' });
+      expect((await ask(inMain(prHold), `gh pr merge 3940 --match-head-commit ${SHA}`)).warned).toContain('person-hold');
     });
-  });
-
-  it('refuses an unpinned merge from the work entry alone', async () => {
-    await withState(async () => {
-      expect((await ask(inMain(), 'gh pr merge 12', 'work')).warned).toContain('--match-head-commit');
-      expect(await ask(inMain(), 'gh pr merge 12', 'public')).toEqual({ code: EXIT.allow, warned: '' });
-    });
-  });
-
-  it('keeps the public entry free of the work entry, so it answers with the work bundle absent', () => {
-    const source = readFileSync(new URL('../../src/server/entry/gate.ts', import.meta.url), 'utf8');
-    expect(source).not.toMatch(/from '\.\/work-gate(\.ts)?'/);
   });
 });
