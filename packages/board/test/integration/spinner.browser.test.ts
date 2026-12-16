@@ -299,6 +299,36 @@ describe('the acting buttons carry a spinner while they act', () => {
     }
   });
 
+  it('THE REF LATCH STILL HOLDS — two clicks in one tick are still one request', async () => {
+    // A spinner that re-rendered the button in a way that reset the latch would
+    // pass every assertion above and quietly restore the double request.
+    const page = await openBoard();
+    const posts: string[] = [];
+    page.on('request', (req) => {
+      if (req.method() === 'POST') posts.push(new URL(req.url()).pathname);
+    });
+    try {
+      const card = cardFor(page, DRAFT_WITH_PR);
+      await card.getByRole('button', { name: 'Approve' }).click();
+      await card.getByRole('button', { name: /merges PR #146/ }).waitFor({ timeout: 10_000 });
+      await page.evaluate(() => {
+        const el = [...document.querySelectorAll<HTMLElement>('article button')]
+          .find((n) => /merges PR #146/.test(n.textContent ?? ''));
+        if (!el) throw new Error('no armed Approve button');
+        el.click();
+        el.click();
+      });
+      await expect.poll(() => posts.filter((p) => p === '/api/approve').length,
+        { timeout: 5_000 }).toBe(1);
+      await page.waitForTimeout(500);
+      expect(posts.filter((p) => p === '/api/approve')).toHaveLength(1);
+      // And the spinner is on the ONE button that is acting.
+      expect(await page.locator('[data-acting-spinner]').count()).toBe(1);
+    } finally {
+      await page.close();
+    }
+  });
+
 });
 
 /**
