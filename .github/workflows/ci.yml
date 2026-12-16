@@ -2161,6 +2161,23 @@ jobs:
             ./scripts/check-ts-specifiers.sh pr
           fi
 
+      # PUBLIC PLOT NARROWS TO PLANNING. `scripts/check-planning-core.sh`
+      # counts the references from kept files into the move set that
+      # `scripts/planning-core-removals.txt` names, per directory, and the
+      # set's tracked files, against the same base as the shell count above;
+      # neither may grow. It runs after "Build the board bundles" so rule 4
+      # reads `packages/board/dist/bundle-inputs.json`.
+      # `test/reconcile/check-planning-core.test.ts` holds it.
+      - name: The move set only shrinks
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            ./scripts/check-planning-core.sh push "${{ needs.select.outputs.push_base || github.event.before }}"
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            ./scripts/check-planning-core.sh pr "origin/$GITHUB_BASE_REF"
+          else
+            ./scripts/check-planning-core.sh pr
+          fi
+
       - name: The shell that decides does not grow
         run: |
           if [ "${{ github.event_name }}" = "push" ]; then
