@@ -94,6 +94,40 @@ const branchesOf = (
   return [...seen.values()];
 };
 
+/**
+ * The directory that holds a plan file, as the plan file names it.
+ *
+ * @param planFile - the plan's path, relative to the repository root or absolute.
+ * @returns the path before the last `/`, or `.` where the path has none.
+ */
+const planDirOf = (planFile: string): string => {
+  const at = planFile.lastIndexOf('/');
+  return at < 0 ? '.' : planFile.slice(0, at);
+};
+
+/**
+ * Every plan in the directory that holds `planFile`, this plan included.
+ *
+ * Each path is built in the form `planFile` takes, so `reusedSliceBranches`
+ * names this plan by the same string the caller passed.
+ *
+ * @param planStore - the store that lists the directory and reads the plans.
+ * @param planFile - the plan's path, resolved in the configured plan directory.
+ * @returns the parsed plans, or null where the directory cannot be listed or a plan cannot be read.
+ */
+const plansBeside = async (
+  planStore: PlanStore,
+  planFile: string,
+): Promise<Parameters<typeof reusedSliceBranches>[0] | null> => {
+  const dir = planDirOf(planFile);
+  const names = await planStore.listDir(dir);
+  if (!names.ok) return null;
+  const files = names.value.filter((name) => name.endsWith('.md')).map((name) => (dir === '.' ? name : `${dir}/${name}`));
+  if (!files.includes(planFile)) files.push(planFile);
+  const records = await planStore.readPlans(files);
+  return records.ok ? records.value : null;
+};
+
 /** How one branch's merge state resolved. */
 type BranchMergeState = 'merged' | 'not-merged' | 'unknown';
 
@@ -321,14 +355,21 @@ export const deliverabilityOf = async (
   // A DEFERRED BRANCH IS NOT ASKED. It is silent by rule, so its merge state
   // decides nothing, and asking it could only spend a host call or turn an
   // `unknown` into a `cannot-tell` refusal for a branch delivery ignores.
-  // A BRANCH NAME ANOTHER PLAN'S SLICE ALSO NAMES DOES NOT CONFIRM. A failed
-  // plan listing holds nothing, as before the hold existed.
-  const files = await ports.planStore.listPlans();
-  const records = files.ok ? await ports.planStore.readPlans(files.value) : null;
+  // A BRANCH NAME ANOTHER PLAN'S SLICE ALSO NAMES DOES NOT CONFIRM. The other
+  // plans are the ones beside this plan file, which the caller resolved in the
+  // configured `Plan directory`; `PlanStore.listPlans` reads `docs/plans` only.
+  // A plan directory that cannot be listed or read refuses as `cannot-tell`.
+  const others = await plansBeside(ports.planStore, planFile);
+  if (others === null) {
+    return {
+      ...empty,
+      deliverable: false,
+      reason: 'cannot-tell',
+      refusal: `cannot read the plans in '${planDirOf(planFile)}' to tell whether another plan names a branch of '${planFile}' — refusing rather than guessing.`,
+    };
+  }
   const reused = new Set(
-    records !== null && records.ok
-      ? reusedSliceBranches(records.value).filter((r) => r.plan === planFile).map((r) => r.branch)
-      : [],
+    reusedSliceBranches(others).filter((r) => r.plan === planFile).map((r) => r.branch),
   );
   const merged = await mergedBranches(
     { host: ports.host, prIndex: ports.prIndex, refs: ports.refs, defaultBranch: ports.defaultBranch },

@@ -122,7 +122,8 @@ const plan = (branches: readonly string[]) =>
   });
 
 const ports = (plans: ReturnType<typeof plan>[], host: Host, prIndex: PrIndexStore): DeliverabilityPorts => ({
-  planStore: planStoreFixture({ plans }),
+  // Each plan is a file as well, so the plan directory lists it.
+  planStore: planStoreFixture({ plans, files: Object.fromEntries(plans.map((p) => [p.file, ''])) }),
   host,
   refs: { commitFiles: async () => ({ ok: true, value: [] }) } as never,
   prIndex,
@@ -671,5 +672,43 @@ describe('deliverabilityOf holds a branch name another plan names', () => {
     const answer = await deliverabilityOf(p, SLUG, FILE);
 
     expect(answer.deliverable).toBe(true);
+  });
+
+  it('reads the other plans from the directory that holds the plan, not docs/plans', async () => {
+    const mine = { ...approved(['feature/one']), file: 'plans/x.md' };
+    const theirs = { ...other, file: 'plans/2026-01-01-old.md' };
+    const p = ports([mine, theirs], throwingHostExceptMergeCommit(), prIndexFixture(store([mergedRow(1, 'feature/one')])));
+    // The shell store's `listPlans` reads docs/plans only, which holds nothing here.
+    const shellLike = { ...p, planStore: { ...p.planStore, listPlans: async () => ({ ok: true, value: [] }) } as never };
+
+    const answer = await deliverabilityOf(shellLike, SLUG, 'plans/x.md');
+
+    expect(answer.deliverable).toBe(false);
+    expect(answer.refusal).toContain('feature/one hold as branch-name-reused');
+  });
+
+  it('refuses as cannot-tell where the plan directory cannot be listed', async () => {
+    const p = ports([approved(['feature/one'])], throwingHostExceptMergeCommit(), prIndexFixture(store([mergedRow(1, 'feature/one')])));
+    const answer = await deliverabilityOf(
+      { ...p, planStore: { ...p.planStore, listDir: async () => ({ ok: false, why: 'failed' }) } as never },
+      SLUG,
+      FILE,
+    );
+
+    expect(answer.deliverable).toBe(false);
+    expect(answer.reason).toBe('cannot-tell');
+    expect(answer.refusal).toContain("cannot read the plans in 'docs/plans'");
+  });
+
+  it('refuses as cannot-tell where the plans cannot be read', async () => {
+    const p = ports([approved(['feature/one']), other], throwingHostExceptMergeCommit(), prIndexFixture(store([mergedRow(1, 'feature/one')])));
+    const answer = await deliverabilityOf(
+      { ...p, planStore: { ...p.planStore, readPlans: async () => ({ ok: false, why: 'failed' }) } as never },
+      SLUG,
+      FILE,
+    );
+
+    expect(answer.deliverable).toBe(false);
+    expect(answer.reason).toBe('cannot-tell');
   });
 });

@@ -1501,4 +1501,47 @@ describe('readBranchReadings — a reused branch name holds its slice', () => {
     if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
     expect(answer.value.branches.find((b) => b.plan === PLAN)!.hold).toBeUndefined();
   });
+
+  it('holds a refless branch that a merge subject alone proves', async () => {
+    const { host } = asking();
+    const base = estateOf(line('feature/gone'));
+    const estate: Estate = {
+      ...base,
+      plans: [
+        {
+          blob: { source: 'main', path: OLD, sha: 'p0' } as Estate['plans'][number]['blob'],
+          record: planRecord({ file: OLD, phase: 'released', slices: [{ name: 'old', branches: [line('feature/gone')] }] }),
+        },
+        ...base.plans,
+      ],
+    };
+    const answer = await readBranchReadings(world(), host, estate, { ...INPUT, prs: { kind: 'unread', said: 'throttled' }, indexSettled: new Map(), askAbsent: false });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    const ours = answer.value.branches.find((b) => b.plan === PLAN)!;
+    expect(ours.readings.mergeSubjectFound).toBe(true);
+    expect(ours.readings.pr).not.toBe('MERGED');
+    expect(ours.hold).toBe(BRANCH_NAME_REUSED);
+    expect(branchState(ours.readings)).toBe('unknown');
+  });
+
+  it('holds nothing on a line that names commits, which its commits decide', async () => {
+    const { host } = asking();
+    const base = estateOf(line('bug/x', { commits: ['c1'] }));
+    const estate: Estate = {
+      ...base,
+      plans: [
+        {
+          blob: { source: 'main', path: OLD, sha: 'p0' } as Estate['plans'][number]['blob'],
+          record: planRecord({ file: OLD, phase: 'released', slices: [{ name: 'old', branches: [line('bug/x')] }] }),
+        },
+        ...base.plans,
+      ],
+    };
+    const index = indexSettledMergedTips([indexRow('bug/x', 'MERGED')]);
+    const answer = await readBranchReadings(world({ merges: [], ancestry: { 'c1 m1': 'yes' } }), host, estate, { ...INPUT, prs: { kind: 'unread', said: 'throttled' }, indexSettled: index, askAbsent: true });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    const ours = answer.value.branches.find((b) => b.plan === PLAN)!;
+    expect(ours.hold).toBeUndefined();
+    expect(ours.readings.nameReused).toBeUndefined();
+  });
 });

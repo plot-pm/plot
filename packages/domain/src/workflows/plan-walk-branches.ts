@@ -210,9 +210,10 @@ export interface BranchReading {
   readingAge?: string;
   /**
    * `branch-name-reused` where another plan's slice names the same branch and
-   * a merged PR exists on it (`reusedSliceBranches`): the branch's readings
-   * carry `nameReused`, so it reads `unknown` rather than `merged`. Absent
-   * where nothing holds the branch.
+   * a merged PR or a merge subject answers it (`reusedSliceBranches`): the
+   * branch's readings carry `nameReused`, so it reads `unknown` rather than
+   * `merged`. Absent where nothing holds the branch, and on a line that names
+   * commits, which its commits decide.
    */
   hold?: typeof BRANCH_NAME_REUSED;
 }
@@ -659,7 +660,14 @@ export const readBranchReadings = async (
             break;
           }
         }
-        const nameReused = reused.has(`${record.file}\t${line.branch}`) && foreignRepo === null && pr === 'MERGED';
+        // A REUSED NAME HOLDS ON THE QUEUE'S EVIDENCE: a merged PR answer, or a
+        // merge subject that proves the refless branch. A line that names
+        // commits is decided by those commits alone, as delivery decides it, so
+        // a merge under the name holds nothing there.
+        const nameReused = reused.has(`${record.file}\t${line.branch}`)
+          && foreignRepo === null
+          && (line.commits ?? []).length === 0
+          && (pr === 'MERGED' || proven);
         branches.push({
           plan: record.file,
           branch: line.branch,
