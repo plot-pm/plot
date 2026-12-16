@@ -1391,6 +1391,26 @@ await esbuild.build({
 fs.copyFileSync(jenkinsPrChecksArtifact, shippedJenkinsPrChecks);
 fs.chmodSync(shippedJenkinsPrChecks, 0o755);
 
+// The Bitbucket `pr-state`, `pr-review` and `pr-list --rich` folds, for
+// plot-host.sh. Reads stdin only and spawns nothing.
+const bitbucketReadingArtifact = path.join(here, 'dist/plot-bitbucket-reading.mjs');
+const shippedBitbucketReading = path.join(here, '../../skills/plot/scripts/board/plot-bitbucket-reading.mjs');
+
+await esbuild.build({
+  entryPoints: [path.join(here, 'src/server/entry/bitbucket-reading.ts')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+  outfile: bitbucketReadingArtifact,
+  minify: true,
+  legalComments: 'none',
+  banner: { js: '#!/usr/bin/env node' },
+});
+
+fs.copyFileSync(bitbucketReadingArtifact, shippedBitbucketReading);
+fs.chmodSync(shippedBitbucketReading, 0o755);
+
 // Whether a project's `Agent settings` file may reach a fleet agent, for
 // plot-agent-settings.sh.
 //

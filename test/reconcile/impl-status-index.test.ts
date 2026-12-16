@@ -148,11 +148,9 @@ function stubBb({ olderMerges = {} }: { olderMerges?: Record<string, number> } =
   // `bitbucket-cut-merged-list.test.ts` matches on `old-merge`, not
   // `feature/old-merge`.
   //
-  // `links.html.href` is required: `plot-jenkins-pr-checks.mjs`'s Bitbucket
-  // row fold reads `e.links.html.href` unconditionally (`p()`, state
-  // sub-command) and throws `TypeError` on an absent `links`, which
-  // `plot-host.sh` does not catch — the row this stub serves must carry a
-  // real Bitbucket PR's full shape, not only the fields a listing needs.
+  // The row this stub serves carries a real Bitbucket PR's full shape,
+  // `links.html.href` included, not only the fields a listing needs:
+  // `plot-bitbucket-reading.mjs state` folds the whole row.
   const prRow = (branch: string, number: number): BbPr => ({
     id: number,
     state: 'MERGED',
