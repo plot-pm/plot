@@ -96,17 +96,6 @@ describe('hostReadsFor', () => {
     expect(shell.observed).toHaveLength(1);
   });
 
-  it('keeps the shell for github with CI: jenkins, and asks no token', async () => {
-    const shell = shellHost();
-    const seen = { options: null as GithubApiOptions | null, requests: [] as GithubRequest[] };
-    const reads = await hostReadsFor(context, { backend: 'github', ci: 'jenkins' }, { env: {}, shell, client: fakeClient('GH_TOKEN', seen) });
-    expect(reads.choice.transport).toBe('shell');
-    expect(reads.choice.reason).toMatch(/^CI is jenkins/);
-    expect(reads.api).toBeNull();
-    expect(reads.host).toBe(shell);
-    expect(seen.options).toBeNull();
-  });
-
   describe('on Bitbucket', () => {
     const bbPr = (id: number): Record<string, unknown> => ({
       id,
@@ -194,7 +183,7 @@ describe('hostReadsFor', () => {
       expect(seen.options).toBeNull();
     });
 
-    it('with CI: jenkins reads the plain states in-process and the rich open read through the shell', async () => {
+    it('with CI: jenkins reads the plain states and the rich open read in-process', async () => {
       const shell = shellHost();
       const seen = { options: null as BitbucketApiOptions | null, paths: [] as string[] };
       const reads = await hostReadsFor(context, bitbucket('jenkins'), {
@@ -204,14 +193,12 @@ describe('hostReadsFor', () => {
         bitbucketClient: fakeBitbucket('environment', seen),
       });
       expect(reads.choice.transport).toBe('in-process');
-      expect(reads.choice.reason).toMatch(/CI is jenkins.*rich open read stays on the shell/);
+      expect(reads.choice.reason).not.toMatch(/jenkins/);
       await reads.host.prListing({ state: 'open', limit: 50, richOpen: true });
       await reads.host.prList('open', 50, undefined, true);
-      expect(shell.calls).toEqual(['prListing', 'prList']);
-      expect(seen.paths).toEqual([]);
       await reads.host.prListing({ state: 'all', limit: 50, since: '2026-10-01T00:00:00Z' });
       await reads.host.prList('merged', 50);
-      expect(shell.calls).toEqual(['prListing', 'prList']);
+      expect(shell.calls).toEqual([]);
       expect(seen.paths.length).toBeGreaterThan(0);
     });
 
@@ -401,13 +388,12 @@ describe('apiForReads', () => {
 });
 
 describe('hostReadsFor with CI: jenkins', () => {
-  it('keeps every read of a GitHub repository with CI: jenkins on the shell where no client is given', async () => {
+  it('reads a GitHub repository with CI: jenkins in-process', async () => {
     const shell = shellHost();
     const seen = { options: null as GithubApiOptions | null, requests: [] as GithubRequest[] };
     const reads = await hostReadsFor(context, { backend: 'github', ci: 'jenkins' }, { env: { GH_TOKEN: 'fixture' }, shell, client: fakeClient('GH_TOKEN', seen) });
-    expect(reads.choice.transport).toBe('shell');
-    expect(reads.host).toBe(shell);
-    expect(seen.requests).toEqual([]);
+    expect(reads.choice.transport).toBe('in-process');
+    expect(reads.host).not.toBe(shell);
   });
 
   it('keeps the shell where PLOT_HOST_TRANSPORT=shell', async () => {
@@ -422,7 +408,7 @@ describe('hostReadsFor with CI: jenkins', () => {
     expect(reads.host).toBe(shell);
   });
 
-  it('keeps the rich open read of Bitbucket on the shell where no client is given', async () => {
+  it('reads the rich open listing of Bitbucket in-process', async () => {
     const shell = shellHost();
     const reads = await hostReadsFor(
       context,
@@ -440,8 +426,8 @@ describe('hostReadsFor with CI: jenkins', () => {
         }),
       },
     );
-    expect(reads.choice.reason).toMatch(/rich open read stays on the shell/);
+    expect(reads.choice.reason).not.toMatch(/shell/);
     await reads.host.prListing({ state: 'open', limit: 50, richOpen: true });
-    expect(shell.calls).toEqual(['prListing']);
+    expect(shell.calls).toEqual([]);
   });
 });

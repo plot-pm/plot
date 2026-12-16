@@ -8,8 +8,8 @@ import { buildSandbox, type Sandbox } from './sandbox.ts';
 import { BITBUCKET_ROUTE } from './stub-host.ts';
 
 // A Bitbucket repository with `CI: jenkins` reads every listing in-process,
-// the rich open read included, because fleetd holds a Jenkins client and
-// overlays the CI colours itself. This file runs fleetd untraced against a
+// the rich open read included, because no read overlays Jenkins colours on a
+// PR's checks. This file runs fleetd untraced against a
 // `CI: jenkins` fixture and counts the requests the stub `bb` and the stub
 // server answer. A Bitbucket open listing is the same HTTP request whether it
 // is rich or plain, so the server's count cannot tell the two apart; the

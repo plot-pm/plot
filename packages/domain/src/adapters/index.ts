@@ -28,7 +28,7 @@ export {
 } from './plan-store/plan-store-fixture.ts';
 
 export { hostShell } from './host/host-shell.ts';
-export { hostReadsFor, hostWithListing, IN_PROCESS_BACKENDS, SHELL_CI, SHELL_RICH_CI, shellCiOf, type HostReads, type HostReadsBasis, type HostReadsOptions } from './host/host-reads.ts';
+export { hostReadsFor, hostWithListing, IN_PROCESS_BACKENDS, type HostReads, type HostReadsBasis, type HostReadsOptions } from './host/host-reads.ts';
 export type { GithubApi } from './host/github-api.ts';
 export { BITBUCKET_PAGE_LENGTHS, BITBUCKET_REQUEST_PAGELEN, listingPagingFor, walkToLimit } from './host/listing-paging.ts';
 export { hostFixture, type HostFixture } from './host/host-fixture.ts';

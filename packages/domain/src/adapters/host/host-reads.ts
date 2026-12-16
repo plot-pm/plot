@@ -21,23 +21,6 @@ import { recordHostReads } from './process-host-reads.ts';
 /** The backends whose reads the in-process client answers. */
 export const IN_PROCESS_BACKENDS: readonly string[] = ['github', 'bitbucket'];
 
-/** The `CI` systems whose GitHub repositories read every pull request listing through the shell (`plot-host.sh` pr-list). */
-export const SHELL_CI: readonly string[] = ['jenkins'];
-
-/**
- * The `CI` systems whose Bitbucket repositories read the rich open listing
- * through the shell. The plain reads of such a repository stay in-process.
- */
-export const SHELL_RICH_CI: readonly string[] = ['jenkins'];
-
-/**
- * The `CI` systems that keep every read of a backend on the shell.
- *
- * @param backend - the git host backend word, or null.
- * @returns {@link SHELL_CI} on GitHub and none elsewhere.
- */
-export const shellCiOf = (backend: string | null): readonly string[] => (backend === 'github' ? SHELL_CI : []);
-
 /** The composition of a process's GitHub reads. */
 export interface HostReads {
   /** The transport, its reason and its token source. */
@@ -80,8 +63,6 @@ const BITBUCKET_LISTED_STATES: Readonly<Record<string, PrListingState>> = { open
 export interface ListingSplit {
   /** The `pr-list` states the listing answers; any other state calls the shell. */
   readonly states?: Readonly<Record<string, PrListingState>>;
-  /** Sends every rich read to the shell. */
-  readonly richOnShell?: boolean;
 }
 
 /**
@@ -90,14 +71,12 @@ export interface ListingSplit {
  * `prList` answers in-process for the states of `split.states` (GitHub's
  * `open`, `all`, `merged` and `settled` by default), with `rich` read as the
  * shell's `--rich-open`; a partial listing answers its rows, as the shell's
- * exit 7 does. With `split.richOnShell`, a rich `prList` and a `prListing`
- * asking `rich` or `richOpen` call the shell. Any other state, and every other
- * operation, calls the shell. `lastRefusal` reports the listing's refusal after an
+ * exit 7 does. Any other state, and every other operation, calls the shell. `lastRefusal` reports the listing's refusal after an
  * in-process call and the shell's after any other call.
  *
  * @param shell - the shell `Host`.
  * @param listing - the in-process listing.
- * @param split - which reads stay on the shell.
+ * @param split - which states the listing answers.
  * @returns the composed `Host`.
  */
 export const hostWithListing = (
@@ -123,18 +102,13 @@ export const hostWithListing = (
   return {
     ...(composed as unknown as Host),
     prListing: (query) => {
-      if (split.richOnShell === true && (query.rich === true || query.richOpen === true)) {
-        listed = false;
-        protectedRead = false;
-        return shell.prListing(query);
-      }
       listed = true;
       protectedRead = false;
       return listing.prListing(query);
     },
     prList: async (state, limit, since, rich) => {
       const asked = states[state];
-      if (asked === undefined || (split.richOnShell === true && rich === true)) {
+      if (asked === undefined) {
         listed = false;
         protectedRead = false;
         return shell.prList(state, limit, since, rich);
@@ -172,11 +146,7 @@ export const hostWithListing = (
  * shell. On `bitbucket` the credential is `BB_ACCESS_TOKEN`, else `BB_EMAIL`
  * and `BB_TOKEN`, from the environment or `.env`, never the keychain; with
  * none, the shell reads and
- * the reason says so. A Bitbucket repository whose `CI` is in
- * {@link SHELL_RICH_CI} reads its rich open pull requests through the shell
- * and everything else in-process, and a GitHub repository whose `CI` is in
- * {@link SHELL_CI} reads everything through the shell. `api` is the GitHub
- * client and is null on Bitbucket.
+ * the reason says so. `api` is the GitHub client and is null on Bitbucket.
  * The client reports its rate-limit observations to the shell `Host`'s
  * `observe`. An in-process composition is recorded for the repository, so
  * `hostForReads` answers it to an adapter that builds its own `Host`. It never
@@ -194,7 +164,7 @@ export const hostReadsFor = async (
 ): Promise<HostReads> => {
   const env = options.env ?? process.env;
   const shell = options.shell ?? hostShell(context);
-  const reading = { ...basis, override: env[HOST_TRANSPORT_ENV], inProcessBackends: IN_PROCESS_BACKENDS, shellCi: shellCiOf(basis.backend) };
+  const reading = { ...basis, override: env[HOST_TRANSPORT_ENV], inProcessBackends: IN_PROCESS_BACKENDS, shellCi: [] };
   const early = shellReasonOf(reading);
   if (early !== null) return { choice: { transport: 'shell', reason: early, tokenSource: null }, api: null, host: shell };
   const originOf =
@@ -212,17 +182,15 @@ export const hostReadsFor = async (
     const source = await bitbucket.credentialSource();
     const picked = hostTransportOf({ ...reading, tokenSource: source, noCredential: BITBUCKET_NO_CREDENTIAL });
     if (picked.transport === 'shell') return { choice: picked, api: null, host: shell };
-    const richOnShell = SHELL_RICH_CI.includes(basis.ci.trim().toLowerCase());
     const host = hostWithPrsOfCommit(
       hostWithConversation(
-        hostWithListing(shell, bitbucketPrListing(bitbucket), { states: BITBUCKET_LISTED_STATES, richOnShell }, bitbucketProtection(bitbucket)),
+        hostWithListing(shell, bitbucketPrListing(bitbucket), { states: BITBUCKET_LISTED_STATES }, bitbucketProtection(bitbucket)),
         bitbucketPrConversation(bitbucket),
       ),
       bitbucketPrsOfCommit(bitbucket),
     );
     recordHostReads(context.repoRoot, host);
-    const reason = richOnShell ? `${picked.reason}; CI is jenkins, so the rich open read stays on the shell` : picked.reason;
-    return { choice: { ...picked, reason }, api: null, host };
+    return { choice: picked, api: null, host };
   }
   const api = (options.client ?? githubApi)({ origin: await originOf(), env, observe: (observed) => shell.observe(observed) });
   const choice = hostTransportOf({ ...reading, tokenSource: await api.tokenSource() });
