@@ -15,7 +15,6 @@ import {
   releaseGroup,
   releaseTargets,
   type LastRelease,
-  type ReleaseGroupView,
   type ReleaseCardSprint,
   type ReleaseCarried,
   type ReleaseCardView,
@@ -38,6 +37,9 @@ import type { ReleaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
 import type { MainRunBlockedReading } from '@plot-pm/domain/rules/main-run-blocked';
 import type { ReleaseCardTagReadings, ReleaseTagsReading } from '@plot-pm/domain/rules/release-card';
 import { personCommentHolds } from '@plot-pm/domain/rules/person-comment';
+import type { ReleaseGroupOf } from '../release-rows-view.ts';
+
+export type { ReleaseGroupOf } from '../release-rows-view.ts';
 import { liveReviewOf } from '@plot-pm/domain/rules/live-review';
 import { prHoldViewOf, type PrPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
 import { ticketMarkOf, ticketRecordOf } from '@plot-pm/domain/rules/sprint-ticket-record';
@@ -717,17 +719,6 @@ export const releaseCardsOf = (
   const cards = releaseCards(sprints, readings, directory ?? {}, countedSlicesByPlan(whole.readings.items, input), whole.readings, whole.input, carried, tagReadingsOf(input));
   return { cards, rows };
 };
-
-/** The Release group, the release rows it binds, and each bound row's PR reading. */
-export interface ReleaseGroupOf {
-  group: ReleaseGroupView;
-  /** By work item id. */
-  rows: Record<string, AgentRow>;
-  /** Each release row's PR reading, by work item id, for `releaseStatusLine`. */
-  prReading: Record<string, ReleasePrReading | null>;
-  /** The person hold of a release; `null` or absent where the payload carried none. */
-  hold?: ReleaseHoldView | null;
-}
 
 /**
  * The Delivery tab header's Release group over the sprints in scope, read from every row the payload carries.

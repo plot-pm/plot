@@ -3,11 +3,11 @@ import type { ReactNode } from 'react';
 import type { DispatchInfo, IssueAbsenceKind, IssueAnswer, IssueRow } from '../../contract/schema.ts';
 import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
 import { artifactTuple, tupleAgeText } from '../lib/tuple-row.ts';
-import { IssueRowActions } from '../lib/agent-rows/menus.tsx';
-import { headerControl, SectionEmptyFrame, SectionEmptyMark, SectionHead } from './SectionHead.tsx';
-import { LinkTupleView } from './TupleRow.tsx';
-import { ticketAnchor } from '../lib/agent-rows/delivery-view.ts';
-import { sectionEmptyKind, type EmptyScope } from '../lib/agent-rows/section-empty.ts';
+import { IssueRowActions } from './TicketMenus.tsx';
+import { headerControl, SectionEmptyFrame, SectionEmptyMark, SectionHead } from './SectionFrame.tsx';
+import { LinkTupleView } from './LinkTuple.tsx';
+import { ticketAnchor } from '../lib/section-anchors.ts';
+import { ticketsEmptyKind, type EmptyScope } from '../lib/section-empty-kind.ts';
 import type { DeliveryMine } from '@plot-pm/domain';
 
 /** The hooks a Tickets row's ticket segment carries, the same on an anchor and on text. */
@@ -86,7 +86,7 @@ export function TicketsSectionView(props: TicketsSectionViewProps) {
     foldOpen,
   });
   const filters = props.filters ?? NO_FILTERS;
-  const empty = sectionEmptyKind({
+  const empty = ticketsEmptyKind({
     section: 'tickets',
     state: section.state,
     count: section.rows.length,

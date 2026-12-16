@@ -3043,11 +3043,11 @@ describe('TUPLE_TRACKS — one grid, and where its width goes', () => {
     // And the stripping removed something, so the two assertions above are
     // about code rather than about an empty string.
     expect(src).toMatch(/PLAN_ROW_TRACKS/);
-    // THREE `grid-cols-` in the whole row estate, all in `TupleRow.tsx`:
-    // `TUPLE_TRACKS`, `TICKET_TRACKS` (#1960, a ticket's title gives way) and
+    // THREE `grid-cols-` in the whole row estate: `TUPLE_TRACKS` in `LinkTuple.tsx`,
+    // and in `TupleRow.tsx` `TICKET_TRACKS` (#1960, a ticket's title gives way) and
     // `WORK_GRID_TRACKS` (the Work items grid: item, plan, status, by, age, menu).
-    const tupleSrc = readFileSync(
-      new URL('../../src/app/components/TupleRow.tsx', import.meta.url), 'utf8');
+    const tupleSrc = ['TupleRow.tsx', 'LinkTuple.tsx'].map((f) => readFileSync(
+      new URL(`../../src/app/components/${f}`, import.meta.url), 'utf8')).join('\n');
     expect([...tupleSrc.matchAll(/grid-cols-\[/g)]).toHaveLength(3);
     expect(code).not.toMatch(/grid-cols-\[/);
   });
@@ -3095,6 +3095,7 @@ describe("a row's actions all live in its menu", () => {
   const FILES = [
     'components/AgentList.tsx',
     'components/TupleRow.tsx',
+    'components/LinkTuple.tsx',
     // THE THREE MODULES THE ROW ESTATE MOVED INTO, and the same lesson a second
     // time. `the-components-leave-the-shell` took every row, mark and menu out
     // of `AgentList.tsx` and left the shell behind — so a scan naming only the
@@ -3105,6 +3106,8 @@ describe("a row's actions all live in its menu", () => {
     'lib/agent-rows/rows.tsx',
     'lib/agent-rows/menus.tsx',
     'lib/agent-rows/marks.tsx',
+    // The ticket menus left `menus.tsx` for a module the Delivery tab does not own.
+    'components/TicketMenus.tsx',
   ] as const;
   const sources = FILES.map((f) =>
     readFileSync(new URL(`../../src/app/${f}`, import.meta.url), 'utf8'));
@@ -3125,16 +3128,17 @@ describe("a row's actions all live in its menu", () => {
    *
    * `export function` as well as `function`, because the tuple's two components
    * are exported and the three adapters are not — a distinction about module
-   * boundaries that says nothing about whether a row renders an anchor.
+   * boundaries that says nothing about whether a row renders an anchor. An
+   * `export const <name> = (` arrow ends at the first `};` in column zero.
    */
   function declaration(name: string): string {
     for (const src of sources) {
-      for (const prefix of ['function ', 'export function ']) {
-        const start = src.indexOf(`${prefix}${name}(`);
+      for (const [prefix, close] of [['function ', '\n}\n'], ['export function ', '\n}\n'], ['export const ', '\n};\n']] as const) {
+        const start = src.indexOf(prefix === 'export const ' ? `${prefix}${name} = (` : `${prefix}${name}(`);
         if (start === -1) continue;
-        const end = src.indexOf('\n}\n', start);
+        const end = src.indexOf(close, start);
         expect(end, `${name} does not close in column zero`).toBeGreaterThan(-1);
-        return src.slice(start, end + 3);
+        return src.slice(start, end + close.length);
       }
     }
     expect.fail(`no component named ${name} in ${FILES.join(' or ')}`);

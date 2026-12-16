@@ -4,7 +4,6 @@ import {
   type ConflictAction,
   headerCountParts,
   headerCounts,
-  type HeaderCountPart,
   headerText,
   releaseTicketWording,
   planOwner,
@@ -13,17 +12,13 @@ import {
   releaseBlocks,
   releaseDeliveryHeader,
   stripStateCounts,
-  type ReleaseDeliveryCount,
-  type ReleaseDeliveryHeader,
   releasePersonCards,
   sprintDeliveryGroups,
   sprintDeliveryTitle,
   sprintGroupHeader,
   type DeliveryScopeKind,
-  type PersonCard,
   notStartedHold,
   sliceStateIn,
-  type PlanRowFacts,
   type PlanLine,
   type PlanSliceFact,
   type ReleaseCarried,
@@ -46,7 +41,6 @@ import {
   type LinkIconKind,
   planReference,
   type PlanIndex,
-  type PlanLinkKey,
   TICKETS_ANCHOR,
   agentPills,
   type StatusPill,
@@ -60,18 +54,12 @@ import {
 } from '@plot-pm/domain';
 import type { ReleaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
 import type { MainRunBlockedReading } from '@plot-pm/domain/rules/main-run-blocked';
-import type { AgentRow, Card, DispatchInfo, DraftPlan, FleetSprint, IssueAnswer, IssueRow, Slice } from '../../../contract/schema.ts';
-import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
+import type { AgentRow, Card, DispatchInfo, DraftPlan, FleetSprint, IssueRow, Slice } from '../../../contract/schema.ts';
 import { countedSlicesByPlan, type PlanCountedSlice } from '@plot-pm/domain/rules/counted-slices';
-import { createFromIssueVerdict } from '@plot-pm/domain/rules/create-from-issue';
-import { NO_TICKET_ROW_REASON, type ScopeRowMenu } from '@plot-pm/domain/rules/scope-tickets';
 import { releaseRowTier, tierGrouping, type ReleaseTierSprint, type TierPlanReading, type TierSprint } from '@plot-pm/domain/rules/sprint-tier';
 import { TIER_GROUP_ORDER, tierGroupHeading, tierGroupOf, tierLabelOf, type TierLabel } from '@plot-pm/domain/rules/sprint-tier-groups';
-import { createPlanRefusal } from '../card-presentation.ts';
 import { armedLabel as approveConfirm } from '../../components/ApproveButton.tsx';
 import { armedLabel as deliverConfirm } from '../../components/DeliverButton.tsx';
-import { armedLabel as createPlanConfirm } from '../../components/CreatePlanButton.tsx';
-import { armedLabel as createStoryConfirm } from '../../components/CreateStoryButton.tsx';
 import { armedLabel as needsDesignConfirm } from '../../components/NeedsDesignButton.tsx';
 import { armedLabel as resliceConfirm } from '../../components/ResliceButton.tsx';
 import { armedLabel as dropConfirm } from '../../components/DropAgentButton.tsx';
@@ -86,6 +74,13 @@ import { rowInSlice } from './delivery-readings.ts';
 import { headSliceNames, showsSliceFold, slicesElsewhere } from './sections.ts';
 import { hasExceptions } from './stuck.ts';
 import { GLYPH_PATH, type GlyphKind } from '../glyphs.ts';
+import type { TabSection } from '../section-anchors.ts';
+import type { PlanRowView, ReleaseBlockView, ReleaseHeaderView } from '../release-rows-view.ts';
+
+export { sectionAnchor, ticketAnchor, type TabSection } from '../section-anchors.ts';
+export type { ScopeTicketMenuFacts, TicketMenuFacts } from '../menu-items.ts';
+import { firstReason, itemsView, menuItem, scopeTicketItems, ticketItems, type ItemsMenuView, type MenuItem, type ScopeTicketMenuFacts, type TicketMenuFacts } from '../menu-items.ts';
+export type { PlanRowView, ReleaseBlockView, ReleaseHeaderCountView, ReleaseHeaderView } from '../release-rows-view.ts';
 
 /** Every key a collapse toggle can hold: a section or one of its groups. */
 export type DeliveryKey = string;
@@ -152,12 +147,7 @@ export type RowMenuView =
     /** `enabled` while a branch is listed, `none` for no branch. */
     trigger: 'enabled' | 'none';
   }
-  | {
-    kind: 'items';
-    items: RowMenuItem[];
-    /** `enabled` while the list holds an item, `none` for an empty list: the trigger never shows disabled. */
-    trigger: 'enabled' | 'none';
-  };
+  | ItemsMenuView<RowMenuAction>;
 
 /** The actions a plan, slice, branch or Tickets row's `⋯` lists. */
 export type RowMenuAction =
@@ -167,16 +157,7 @@ export type RowMenuAction =
   | 'continue' | 'restart' | 'amend' | 'edit-hold' | 'drop-agent' | 'open-plan' | 'reveal-branch';
 
 /** One item of a row's `⋯` menu. */
-export interface RowMenuItem {
-  action: RowMenuAction;
-  label: string;
-  /** Whether the item acts on a click; a disabled item stays listed with its `reason`. */
-  enabled: boolean;
-  /** The missing criterion in words; `null` where the item is enabled. */
-  reason: string | null;
-  /** The sentence the item shows before it acts; `null` for an item that acts on one click. */
-  confirm: string | null;
-}
+export type RowMenuItem = MenuItem<RowMenuAction>;
 
 /** The plan row's facts, read by the renderer from the card and the board's bindings. */
 export interface PlanMenuFacts {
@@ -302,29 +283,6 @@ export interface FleetAgentMenuFacts {
   editHold?: { label: string; reason: string | null };
 }
 
-/** The Tickets row's facts. */
-export interface TicketMenuFacts {
-  kind: 'ticket';
-  issue: IssueRow;
-  idea: DispatchInfo;
-  story: DispatchInfo;
-  issueAnswer: IssueAnswer | null;
-  /** The ticket's card facts; `undefined` where the row carries none. */
-  facts?: CardFacts;
-}
-
-/** A scope group row's facts: the arms `scopeTickets` decided, and the Tickets facts its `tickets` arms read. */
-export interface ScopeTicketMenuFacts {
-  kind: 'scope-ticket';
-  /** The ticket's row; `null` for a key-only row, whose Create plan and Create story `menu` disables. */
-  issue: IssueRow | null;
-  menu: ScopeRowMenu;
-  idea: DispatchInfo;
-  story: DispatchInfo;
-  issueAnswer: IssueAnswer | null;
-  facts?: CardFacts;
-}
-
 /** What `rowMenuOf` reads: a placed item, or the facts of one plan, slice, Release slice line, branch, Tickets or scope group row. */
 export type RowMenuInput =
   | { kind: 'placed'; placement: ItemPlacement | null; rows: readonly AgentRow[]; actions: LooseActions }
@@ -337,11 +295,7 @@ export type RowMenuInput =
   | ScopeTicketMenuFacts;
 
 const item = (action: RowMenuAction, label: string, reason: string | null, confirm: string | null = null): RowMenuItem =>
-  ({ action, label, enabled: reason === null, reason, confirm });
-
-/** The first refusal of `reasons`, or `null` where none refuses. */
-const firstReason = (...reasons: (string | null | undefined | false)[]): string | null =>
-  reasons.find((r): r is string => typeof r === 'string' && r !== '') ?? null;
+  menuItem(action, label, reason, confirm);
 
 /** Why a binding will not act, or `null` where it will. */
 const bindingReason = (binding: DispatchInfo | undefined, act: string): string | null => {
@@ -478,39 +432,6 @@ const fleetAgentItems = (f: FleetAgentMenuFacts): RowMenuItem[] => {
     item('reveal-branch', 'Reveal branch', f.canReveal ? null : 'this view reveals no branch'),
   ];
 };
-
-const ticketItems = (f: TicketMenuFacts): RowMenuItem[] => {
-  const verdict = createFromIssueVerdict(f.idea, f.issueAnswer, 'plan');
-  const story = createFromIssueVerdict(f.story, f.issueAnswer, 'story');
-  const refused = (v: typeof verdict) => (v.kind === 'refused' ? v.reason : null);
-  const pending = f.issueAnswer === null ? 'the tracker has not been read yet' : null;
-  return [
-    item('create-plan', 'Create plan',
-      firstReason(refused(verdict), createPlanRefusal(f.facts), pending),
-      createPlanConfirm(f.issue)),
-    item('create-story', 'Create story', firstReason(refused(story), pending), createStoryConfirm(f.issue)),
-    item('open-issue', 'Open on host', f.issue.url === '' ? 'no address' : null),
-  ];
-};
-
-/**
- * The items of a scope group row: Create plan and Create story by `scopeTickets`' arm, where a `tickets` arm takes
- * the Tickets row's answer, and Open on host at the arm's address.
- */
-const scopeTicketItems = (f: ScopeTicketMenuFacts): RowMenuItem[] => {
-  const tickets = f.issue === null ? null : ticketItems({ kind: 'ticket', issue: f.issue, idea: f.idea, story: f.story, issueAnswer: f.issueAnswer, facts: f.facts });
-  const arm = (action: 'create-plan' | 'create-story', label: string, chosen: ScopeRowMenu['createPlan']): RowMenuItem =>
-    chosen.kind === 'disabled' || tickets === null
-      ? item(action, label, chosen.kind === 'disabled' ? chosen.reason : NO_TICKET_ROW_REASON)
-      : tickets.find((i) => i.action === action) as RowMenuItem;
-  return [
-    arm('create-plan', 'Create plan', f.menu.createPlan),
-    arm('create-story', 'Create story', f.menu.createStory),
-    item('open-issue', 'Open on host', f.menu.openOnHost.reason),
-  ];
-};
-
-const itemsView = (items: RowMenuItem[]): RowMenuView => ({ kind: 'items', items, trigger: items.length > 0 ? 'enabled' : 'none' });
 
 /**
  * The fixed item set of one loose branch: Open, Release claim and Delete branch, each disabled with the reason
@@ -792,56 +713,6 @@ export interface DeliveryView {
   delivered: UnplacedView[];
   /** The plans the section lists and the slices it counts per plan, for the release card no Active sprint names. */
   releaseCarried: ReleaseCarried;
-}
-
-/** One plan row of the Release delivery section, with the item anchors its In flight lines link to. */
-export interface PlanRowView extends PlanRowFacts {
-  /** Slice name → the anchor of its placed item, for the slices that have one. */
-  anchors: Record<string, string>;
-  /** Slice name → the item id, for the Start action. */
-  itemIds: Record<string, string>;
-  /** The plan's file, for the plan card Start acts on; `''` where no row names one. */
-  planFile: string;
-  /** The plan name's link target, `planRoute(planFile)`; `''` where no row names a plan file. */
-  href: string;
-  /** The plan name with its ticket keys, `planReference`'s label: the cell's `title`. */
-  label: string;
-  /** The plan's ticket keys, each linked to its ticket before the plan link, which prints `plan` alone. */
-  keys: readonly PlanLinkKey[];
-  /** `releaseRowTier`'s label over the block's sprints, marked `secondary`; `null` where no sprint of the block gives the plan a tier. */
-  tier: TierLabel | null;
-}
-
-/** One figure of the Release delivery header line, with the anchor of the plan row its link scrolls to. */
-export interface ReleaseHeaderCountView extends ReleaseDeliveryCount {
-  /** `releasePlanAnchor(target)`, or `null` for a count of 0. */
-  anchor: string | null;
-}
-
-/** The Release delivery section's header line: `releaseDeliveryHeader` with anchors. */
-export interface ReleaseHeaderView {
-  scope: string;
-  /** The one block's full header wording, ticket wording included, or `''` where the section holds several blocks or none. */
-  title: string;
-  counts: ReleaseHeaderCountView[];
-  /** `releaseDeliveryHeader`'s five-state bar and the plans with a blocked slice, for the folded summary. */
-  bar: ReleaseDeliveryHeader['bar'];
-  blockedPlans: number;
-}
-
-/** One target release's block. */
-export interface ReleaseBlockView {
-  release: string;
-  /** The sprint a group belongs to under the `my-sprint` scope, `''` for a release block. */
-  sprint: string;
-  /** The sprint's name where the scope holds several sprints, `''` otherwise. */
-  name: string;
-  header: string;
-  /** The header's figures, each with its words: the same figures `header` prints, apart from the ticket wording. */
-  counts: HeaderCountPart[];
-  plans: PlanRowView[];
-  /** One card per sprint owner of the release; empty where no sprint names the release. */
-  cards: PersonCard[];
 }
 
 export const itemAnchor = (id: string): string => `delivery-item-${id}`;
@@ -1313,16 +1184,7 @@ export const placeMapping = (
   planIndex?: PlanIndex,
 ): DeliveryView => deliveryView(mapping, placeDelivery(mapping.readings, mapping.input), slices, sprints, scope, now, planIndex);
 
-/** The Delivery tab's sections: the five of `DELIVERY_LAYOUT`, then Tickets and Not placed. */
-export type TabSection = DeliverySection | 'tickets' | 'not-placed';
-
 const TAB_SECTIONS: readonly TabSection[] = [...DELIVERY_LAYOUT.map((l) => l.section), 'tickets', 'not-placed'];
-
-/** The anchor of a section's header line. */
-export const sectionAnchor = (key: TabSection): string => `delivery-section-${key}`;
-
-/** The anchor of one Tickets row. */
-export const ticketAnchor = (number: string | number): string => `delivery-ticket-${number}`;
 
 /** The anchor of the Fleet switches in the Fleet header line. */
 export const FLEET_CONTROLS_ANCHOR = 'fleet-controls';
