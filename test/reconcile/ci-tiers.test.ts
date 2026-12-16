@@ -3,7 +3,7 @@
 //
 // `ci.yml` has `select` (tier 0), `gates` (tier 1: the static steps), the
 // tier-2 jobs (`checks`, `corpus`, `helper-contracts-1`, `helper-contracts-2`,
-// `board-integration`, `macos-shell-contract`, `node-floor`) and the process census (tier 3: `census-head` and
+// `board-integration`, `macos-shell-contract`, `node-floor`, `fleet`) and the process census (tier 3: `census-head` and
 // `census-base` in parallel, `census-compare` after both). A failed `gates`
 // skips every job still waiting only when each of them says
 // `needs: [..., gates]` and tests `needs.gates.result == 'success'`; a job
@@ -24,7 +24,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CI = fs.readFileSync(path.join(here, '..', '..', '.github', 'workflows', 'ci.yml'), 'utf8');
 
-const TIER_2 = ['checks', 'corpus', 'helper-contracts-1', 'helper-contracts-2', 'board-integration', 'macos-shell-contract', 'node-floor'];
+const TIER_2 = ['checks', 'corpus', 'helper-contracts-1', 'helper-contracts-2', 'board-integration', 'macos-shell-contract', 'node-floor', 'fleet'];
 const TIER_3 = ['census-head', 'census-base', 'census-compare'];
 const GATES_CAP_MINUTES = 4;
 
@@ -410,6 +410,8 @@ test('validate passes a skipped checks job only where the selection named it fal
     BOARD_INTEGRATION_SELECTED: 'false',
     NODE_FLOOR: 'skipped',
     NODE_FLOOR_SELECTED: 'false',
+    FLEET: 'skipped',
+    FLEET_SELECTED: 'false',
   };
   assert.equal(requireRun(plan), 0, 'a plan-only selection');
   assert.equal(requireRun({ ...plan, CHECKS_SELECTED: 'true' }), 1, 'checks skipped while selected');
@@ -432,6 +434,8 @@ test('validate passes a plan-only selection whose contract readers ran, and fail
     BOARD_INTEGRATION_SELECTED: 'false',
     NODE_FLOOR: 'skipped',
     NODE_FLOOR_SELECTED: 'false',
+    FLEET: 'skipped',
+    FLEET_SELECTED: 'false',
   };
   assert.equal(requireRun(readers), 0, 'the readers ran and checks was skipped');
   assert.equal(requireRun({ ...readers, HELPER_CONTRACTS_1: 'failure' }), 1, 'a reader half failed');
@@ -472,13 +476,22 @@ test('a copy without the gates job is refused', () => {
 
 test('gates holds the static steps and no test suite', () => {
   const block = jobLines(CI, 'gates')!.join('\n');
-  for (const step of ['Validate skills parse', 'Plan headings say Slices', 'Domain typecheck', 'Board typecheck', 'Fleet typecheck', 'Changesets name real workspace packages']) {
+  for (const step of ['Validate skills parse', 'Plan headings say Slices', 'Domain typecheck', 'Board typecheck', 'Changesets name real workspace packages']) {
     assert.ok(block.includes(`- name: ${step}`), `gates must hold ${step}`);
   }
   const checks = jobLines(CI, 'checks')!.join('\n');
-  for (const step of ['Gate tests', 'E2E choreography tests', 'Domain tests + coverage gate', 'Board tests', 'Fleet bundle tests']) {
+  for (const step of ['Gate tests', 'E2E choreography tests', 'Domain tests + coverage gate', 'Board tests']) {
     assert.ok(checks.includes(`- name: ${step}`), `checks must keep ${step}`);
     assert.ok(!block.includes(`- name: ${step}`), `gates must not hold ${step}`);
+  }
+});
+
+test('the fleet job holds the fleet typecheck and suites, and gates and checks hold none', () => {
+  const fleet = jobLines(CI, 'fleet')!.join('\n');
+  const rest = [jobLines(CI, 'gates')!, jobLines(CI, 'checks')!].flat().join('\n');
+  for (const step of ['Fleet typecheck', 'Fleet bundle tests', 'Fleet unit tests + loop coverage gate']) {
+    assert.ok(fleet.includes(`- name: ${step}`), `fleet must hold ${step}`);
+    assert.ok(!rest.includes(`- name: ${step}`), `gates and checks must not hold ${step}`);
   }
 });
 
