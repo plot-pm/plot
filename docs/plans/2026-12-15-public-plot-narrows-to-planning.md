@@ -21,6 +21,7 @@
 - **Started:** 2026-12-16, Jan Wloka, `infra/the-board-stands-without-the-fleet-package`
 - **Started:** 2026-12-16, Jan Wloka, `infra/public-reads-ask-the-host`
 - **Started:** 2026-12-16, Jan Wloka, `feature/the-board-shows-a-release-view`
+- **Started:** 2026-12-16, Jan Wloka, `infra/remove-the-delivery-tab`
 
 ## Changelog
 
