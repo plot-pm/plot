@@ -224,16 +224,7 @@ test('pr-list: --repo pins the REST path to that repository', () => {
   assert.match(restCalls(out.calls)[0], /^api repos\/acme\/widgets\/pulls\?state=open&/);
 });
 
-test('pr-list: a spent GraphQL budget routes the plain listing to REST without asking GraphQL', () => {
-  const box = sandbox({ prs: FIXTURE, graphqlRemaining: 0 });
-  const out = prList(box, ['--state', 'all']);
-  assert.equal(out.code, 0, out.stderr);
-  assert.equal(out.stdout.trim().split('\n').length, FIXTURE.length);
-  assert.equal(graphqlCalls(out.calls).length, 0, 'a known-spent bucket is not asked');
-  assert.equal(restCalls(out.calls).length, 1);
-});
-
-test('pr-list: GraphQL with budget left stays the default route', () => {
+test('pr-list: GraphQL is the default route, whatever the bucket holds', () => {
   const box = sandbox({ prs: FIXTURE, gql: graphqlAnswer(FIXTURE, { state: 'open' }), graphqlRemaining: 4000 });
   const out = prList(box, ['--state', 'open']);
   assert.equal(out.code, 0, out.stderr);

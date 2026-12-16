@@ -20,7 +20,7 @@ const productionFiles = (): string[] =>
 const relative = (file: string): string => path.relative(packages, file).split(path.sep).join('/');
 
 describe('the channel has one starter', () => {
-  it('names `startChannel` as a value only in the transport, its export, and fleetd\'s entry point', () => {
+  it('names `startChannel` as a value only in the transport and fleetd\'s entry point', () => {
     const named = productionFiles()
       .filter((file) => /\bstartChannel\b/.test(
         fs.readFileSync(file, 'utf8').split('\n').filter((l) => !/^\s*(\*|\/\/)/.test(l)).join('\n'),
@@ -28,7 +28,6 @@ describe('the channel has one starter', () => {
       .map(relative);
     expect(named.sort()).toEqual([
       'domain/src/adapters/channel/channel-socket.ts',
-      'domain/src/adapters/index.ts',
       'fleet/src/server/entry/registryd-main.ts',
     ]);
   });
