@@ -180,6 +180,10 @@ worktree_of() {
   printf '%s\n' "$checked_out" | awk -F'\t' -v b="$1" '$1 == b {print $2; exit}'
 }
 
+# THE BRANCH NAMES A LIVE SLICE HOLDS AS `branch-name-reused`, read once from
+# `plot-ask.mjs branch-reuse`: another plan's slice names the branch, so this
+# plan's merged PR does not free it. An answer that cannot be read keeps every ref.
+reuse=$(node "$script_dir/board/plot-ask.mjs" branch-reuse 2>/dev/null) || reuse=unread
 released=0; kept=0; deleted=0
 remote=$(git ls-remote --heads origin 2>/dev/null) || remote=unread
 printf '%-8s %-52s %s\n' "verdict" "branch" "why"
@@ -201,6 +205,12 @@ while IFS=$'\t' read -r br deferred; do
   # it only spends the limit. A listing that failed asks the host as before.
   if [ "$remote" != unread ] && ! awk -v r="refs/heads/$br" '$2 == r {f=1} END {exit !f}' <<<"$remote"; then
     printf '%-8s %-52s %s\n' "absent" "$br" "no remote ref — nothing to release"; continue
+  fi
+
+  held=$(awk -F'\t' -v b="$br" '$0 == "unread" {print "the plans could not be read for a reused name"; exit}
+    $2 == b {print "branch-name-reused — " $3 " names this branch too; rename its slice"; exit}' <<<"$reuse")
+  if [ -n "$held" ]; then
+    printf '%-8s %-52s %s\n' "keep" "$br" "$held"; kept=$((kept+1)); continue
   fi
 
   # Each lookup answers `found`, `none` or `unaskable`. `merge` reads `mergedAt`
