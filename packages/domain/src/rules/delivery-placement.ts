@@ -1,7 +1,7 @@
 import type { Ownership } from './ownership.ts';
-import type { MainRunBlockedReading } from './main-run-blocked.ts';
 import type { ReleaseUnbooked } from './release-unbooked.ts';
 import { dispatchCommandHint } from './refused-retry.ts';
+import { releaseCardHolds, releaseOwesBooking } from './release-placement.ts';
 
 /**
  * The sections of the Delivery tab, top to bottom, and the groups inside the
@@ -93,7 +93,7 @@ export interface WorkItemReading {
   /** A merged release that still owes bookings: set only on a `release` item, absent where nobody read it. */
   unbooked?: ReleaseUnbooked;
   /** The run of another commit the default branch's head waits behind, from `mainRunBlocked`: set only on the item that stands for it. */
-  mainRunBlocked?: MainRunBlockedReading;
+  mainRunBlocked?: { readonly blocking: boolean };
   /**
    * The `refused-slice` hold's reason, set only where the hold stays after fleetd's one retry
    * (`refusedRetryDue` answers `spent`). Absent where nobody read the record or the retry is still owed.
@@ -436,7 +436,7 @@ export const youCaseOfItem = (
   stopped: number,
 ): YouCase | null => {
   if (item.mainRunBlocked !== undefined) return item.mainRunBlocked.blocking ? YOU_CASES['main-run-blocked'] : null;
-  if (item.kind === 'release' && item.unbooked !== undefined) return YOU_CASES['unbooked'];
+  if (releaseOwesBooking(item)) return YOU_CASES['unbooked'];
   if (item.held === true) return YOU_CASES['pr-held'];
   if (item.phase === 'draft' || item.phase === 'design') return YOU_CASES['draft-plan'];
   if (item.approvalOwed === 'plan') return YOU_CASES['plan-approval'];
@@ -558,7 +558,7 @@ export const placeDelivery = (readings: DeliveryReadings, input: DeliveryInput):
   const tickets: TicketPlacement[] = [];
   const releases: string[] = [];
   for (const item of readings.items) {
-    if ((item.kind === 'release' || item.approvalOwed === 'release') && item.unbooked === undefined) {
+    if (releaseCardHolds(item)) {
       releases.push(item.id);
       continue;
     }
