@@ -7,7 +7,8 @@ import { pathToFileURL } from 'node:url';
 
 import { HEARTBEAT_STALE_MS } from '@plot-pm/domain/rules/reader-election';
 import { FLEETD_HEARTBEAT_VERSION, type FleetdHeartbeat } from '@plot-pm/domain/entities/fleetd-heartbeat';
-import { clockManual, fleetdHeartbeatIn, hostFixture, readerLockFile, readerLockFixture } from '@plot-pm/domain/adapters';
+import { clockManual, fleetdHeartbeatIn, hostFixture, readerLockFile } from '@plot-pm/domain/adapters';
+import { readerLockFixture } from '@plot-pm/domain/adapters/reader-lock/reader-lock-fixture';
 import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 
 import { run, scriptDirFor, stillFollowed } from '../../src/server/entry/pr-reader.ts';

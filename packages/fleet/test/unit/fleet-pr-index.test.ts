@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { prIndexFile, readerLockFixture } from '@plot-pm/domain/adapters';
+import { prIndexFile } from '@plot-pm/domain/adapters';
+import { readerLockFixture } from '@plot-pm/domain/adapters/reader-lock/reader-lock-fixture';
 import type { ReaderLock } from '@plot-pm/domain/ports/reader-lock';
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';

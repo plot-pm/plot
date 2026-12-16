@@ -9,17 +9,9 @@ import { freshScanState, scanOnce, type ScanResult, type ScanWorld } from '../..
 import { mapsOfRows as boardMapsOfRows } from '../../fleet/src/shared/pr-refresh.ts';
 import { createSnapshotHolder, readOf } from '../../fleet/src/shared/snapshot-fill.ts';
 import { workerQuestions } from '../../fleet/src/shared/worker-question.ts';
-import {
-  agentsFs,
-  hostShell,
-  planParserPath,
-  planStoreRef,
-  planStoreShell,
-  processesFiles,
-  refsGit,
-  scriptsShell,
-  treesGit,
-} from '../src/adapters/index.ts';
+import { hostShell, planParserPath, planStoreRef, planStoreShell, refsGit, scriptsShell, treesGit } from '../src/adapters/index.ts';
+import { agentsFs } from '../src/adapters/agents/agents-fs.ts';
+import { processesFiles } from '../src/adapters/processes/processes-files.ts';
 import type { PrIndexRow } from '../src/entities/pr-index.ts';
 import { READING_KEYS, RepoSnapshotSchema, type ReadingKey } from '../src/entities/snapshot.ts';
 import { claimOnly } from '../src/rules/empty-claim.ts';

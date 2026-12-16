@@ -1,4 +1,4 @@
-import { supervisionReportFile } from '@plot-pm/domain/adapters';
+import { supervisionReportFile } from '@plot-pm/domain/adapters/supervision-report/supervision-report-file';
 import type { SupervisionCause } from '@plot-pm/domain/rules/supervision';
 import type { SupervisionReportStore } from '@plot-pm/domain/ports/supervision-report';
 import type { BuildBoardOptions } from './board.ts';

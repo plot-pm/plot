@@ -4,7 +4,8 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { slotsFile, slotsFixture, SLOTS_HOME_ENV } from '../src/adapters/index.ts';
+import { slotsFile, SLOTS_HOME_ENV } from '../src/adapters/slots/slots-file.ts';
+import { slotsFixture } from '../src/adapters/slots/slots-fixture.ts';
 import { isAnswered, type PortResult } from '../src/port-result.ts';
 import { CLAIM_STALE_MS, heldSlots, slotVerdict } from '../src/rules/concurrency.ts';
 import { tempDirs } from './fixtures/temp-dirs.ts';

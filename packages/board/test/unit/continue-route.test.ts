@@ -34,15 +34,11 @@ import {
 import { isAnswered, type ContinueRefusal, type FleetReading } from '@plot-pm/domain';
 import { rmTree } from '../helpers.ts';
 import { record, signalOwn } from '../../../../test/reconcile/own-process.ts';
-import {
-  agentsFs,
-  freshAgentRecordFile,
-  runLogFixture,
-  transcriptDirFor,
-  TRANSCRIPT_HOME_ENV,
-  ANSWER_RECORD_HOME_ENV,
-  answerRecordFile,
-} from '@plot-pm/domain/adapters';
+import { transcriptDirFor, TRANSCRIPT_HOME_ENV } from '@plot-pm/domain/adapters';
+import { agentsFs } from '@plot-pm/domain/adapters/agents/agents-fs';
+import { freshAgentRecordFile } from '@plot-pm/domain/adapters/fresh-agent-record/fresh-agent-record-file';
+import { runLogFixture } from '@plot-pm/domain/adapters/run-log/run-log-fixture';
+import { ANSWER_RECORD_HOME_ENV, answerRecordFile } from '@plot-pm/domain/adapters/answer-record/answer-record-file';
 import type { DeskMonitors } from '@plot-pm/domain';
 import { startFreshSession } from '@plot-pm/fleet/server/entry/registryd-main';
 import {
@@ -53,15 +49,11 @@ import {
 } from '@plot-pm/fleet/server/entry/registryd';
 import { deskManifestFor } from '@plot-pm/fleet/shared/manifest-stamp';
 import { ENDING_FILENAME } from '@plot-pm/domain/entities/ending';
-import {
-  agentsFixture,
-  buildFixture,
-  deskFixture,
-  hostFixture,
-  refsFixture,
-  refusedSlicesFixture,
-  treesFixture,
-} from '@plot-pm/domain/adapters';
+import { hostFixture, refsFixture, treesFixture } from '@plot-pm/domain/adapters';
+import { agentsFixture } from '@plot-pm/domain/adapters/agents/agents-fixture';
+import { buildFixture } from '@plot-pm/domain/adapters/build/build-fixture';
+import { deskFixture } from '@plot-pm/domain/adapters/desk/desk-fixture';
+import { refusedSlicesFixture } from '@plot-pm/domain/adapters/refused-slices/refused-slices-fixture';
 import { readPass, type WorkerLoopPorts } from '@plot-pm/fleet/server/entry/worker-loop';
 
 const BRANCH = 'feature/continue-with-an-answer';

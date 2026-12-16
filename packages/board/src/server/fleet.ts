@@ -126,7 +126,11 @@ import { fixerAttemptsFile } from '@plot-pm/domain/adapters/fixer-attempts/fixer
 import { fixerInFlight } from '@plot-pm/domain/rules/fixer-attempts';
 import type { PortResult } from '@plot-pm/domain';
 import type { Worktree } from '@plot-pm/domain/entities/worktree';
-import { fleetdHeartbeatIn, agentsFs, refsGit, shellContext, treesGit, planStoreRef, planStoreShell, processesFiles, issueIndexFile, foreignPrIndexFile, readerLockIndexDir, HOST_ISSUE_LISTERS, TRACKER_LISTERS, TICKET_SOURCES, trackerForIssues } from '@plot-pm/domain/adapters';
+import { fleetdHeartbeatIn, refsGit, shellContext, treesGit, planStoreRef, planStoreShell, readerLockIndexDir, HOST_ISSUE_LISTERS, TRACKER_LISTERS, TICKET_SOURCES, trackerForIssues } from '@plot-pm/domain/adapters';
+import { agentsFs } from '@plot-pm/domain/adapters/agents/agents-fs';
+import { processesFiles } from '@plot-pm/domain/adapters/processes/processes-files';
+import { issueIndexFile } from '@plot-pm/domain/adapters/issue-index/issue-index-file';
+import { foreignPrIndexFile } from '@plot-pm/domain/adapters/foreign-pr-index/foreign-pr-index-file';
 import { stateHomeFor } from './state-home.ts';
 import type { IssueIndexStore } from '@plot-pm/domain/ports/issue-index';
 import type { CarriedListing } from '@plot-pm/domain/rules/scan-listing';

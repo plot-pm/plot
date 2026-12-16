@@ -4,11 +4,8 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import {
-  budgetFile,
-  BUDGET_HOME_ENV,
-  budgetFixture,
-} from '../src/adapters/index.ts';
+import { budgetFile, BUDGET_HOME_ENV } from '../src/adapters/index.ts';
+import { budgetFixture } from '../src/adapters/budget/budget-fixture.ts';
 import {
   decodeEntry,
   encodeEntry,

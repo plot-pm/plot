@@ -37,7 +37,8 @@ import { notifyEscalations, queueWorldForRepo } from '../../src/server/entry/reg
 import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import { answered, PR_INDEX_VERSION } from '@plot-pm/domain';
 import { parseQuestionEscalation } from '@plot-pm/domain/rules/question-escalation';
-import { deskFs, treesGit } from '@plot-pm/domain/adapters';
+import { treesGit } from '@plot-pm/domain/adapters';
+import { deskFs } from '@plot-pm/domain/adapters/desk/desk-fs';
 import type { Notifier } from '@plot-pm/domain/ports/notifier';
 
 const OPEN = '<!' + '--';

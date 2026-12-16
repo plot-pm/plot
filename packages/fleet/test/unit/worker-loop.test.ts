@@ -2,17 +2,13 @@
 // own order, reading only what the place the pass is in calls for?
 import { afterEach, describe, it, expect } from 'vitest';
 import { removeTree as rmTree } from '../rm-tree.ts';
-import {
-  agentsFixture,
-  buildFixture,
-  deskFixture,
-  hostFixture,
-  processesShell,
-  refsFixture,
-  treesFixture,
-  refusedSlicesFixture,
-  runLogFixture,
-} from '@plot-pm/domain/adapters';
+import { hostFixture, refsFixture, treesFixture } from '@plot-pm/domain/adapters';
+import { agentsFixture } from '@plot-pm/domain/adapters/agents/agents-fixture';
+import { buildFixture } from '@plot-pm/domain/adapters/build/build-fixture';
+import { deskFixture } from '@plot-pm/domain/adapters/desk/desk-fixture';
+import { processesShell } from '@plot-pm/domain/adapters/processes/processes-shell';
+import { refusedSlicesFixture } from '@plot-pm/domain/adapters/refused-slices/refused-slices-fixture';
+import { runLogFixture } from '@plot-pm/domain/adapters/run-log/run-log-fixture';
 import { failed, type BoundedRun } from '@plot-pm/domain';
 import { prHoldPersonAt } from '@plot-pm/domain/adapters';
 import {

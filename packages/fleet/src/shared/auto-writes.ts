@@ -1,6 +1,6 @@
 import { runAutoProgressPass } from './auto-progress.ts';
 import { dispatchPhase, type FleetReading, type HeldSlice } from '@plot-pm/domain';
-import { mergerAppHeld } from '@plot-pm/domain/adapters';
+import { mergerAppHeld } from '@plot-pm/domain/adapters/merger-app/merger-app-held';
 
 import { type ConversationHolds, type NotOpenHolds, runAutoMergePass } from './auto-merge.ts';
 import { runAutoFixerPass } from './auto-fixer.ts';

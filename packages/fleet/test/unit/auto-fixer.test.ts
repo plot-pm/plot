@@ -15,7 +15,9 @@ import type { FixerAttempt, FixerAttemptsRecord, FixerInFlight } from '@plot-pm/
 import type { PidCheck } from '@plot-pm/domain/rules/role-run-alive';
 import type { ShaRun } from '@plot-pm/domain/entities/build';
 import { RUN_47238382825_ATTEMPT_1, RUN_47238382825_ATTEMPT_2 } from '../../../domain/test/fixtures/runner-failure-runs.ts';
-import { notifierFixture, runLogFile, runLogFixture } from '@plot-pm/domain/adapters';
+import { runLogFile } from '@plot-pm/domain/adapters';
+import { notifierFixture } from '@plot-pm/domain/adapters/notifier/notifier-fixture';
+import { runLogFixture } from '@plot-pm/domain/adapters/run-log/run-log-fixture';
 import { execFileSync } from 'node:child_process';
 import { treesGit } from '@plot-pm/domain/adapters';
 import { removeTree as rmTree } from '../rm-tree.ts';

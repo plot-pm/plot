@@ -56,32 +56,9 @@ export {
 } from './tracker/tracker-resolve.ts';
 export { trackerFixture, type TrackerFixture } from './tracker/tracker-fixture.ts';
 
-// THE NOTIFIER'S ONE ADAPTER AND ITS `none`, following the tracker's shape:
-// `notifierNone` is not a fixture, it is the default configuration a
-// repository with no `Notify command` runs under.
-export { notifierCommand, NOTIFY_MESSAGE_ENV } from './notifier/notifier-command.ts';
-export { notifierNone } from './notifier/notifier-none.ts';
-export { notifierFixture, type NotifierFixture } from './notifier/notifier-fixture.ts';
-
-// THE BUILD PIPELINE'S CONNECTORS, and the same rule holds: each owns its own
-// account, token and window. `buildNone` beside them is not a fixture — it is a
-// repository that declared no CI, and an unaskable CI is a different fact from
-// an empty run list.
-export { buildActions } from './build/build-actions.ts';
-export { buildNone } from './build/build-none.ts';
 export { buildFor, buildShell } from './build/build-resolve.ts';
-export { buildFixture, type BuildFixture } from './build/build-fixture.ts';
-
-// THE AGENT-RUN CONNECTOR'S FIXTURE. The SDK and `command` adapters arrive
-// in slice 2; this slice ships the port and a fixture, with no SDK dependency.
-export {
-  agentRunFixture,
-  type AgentRunFixture,
-  type AgentRunAnswer,
-} from './agent-run/agent-run-fixture.ts';
 
 export { budgetFile, BUDGET_HOME_ENV, CALLER_ENV, type BudgetFileOptions } from './budget/budget-file.ts';
-export { budgetAccount, type BudgetAccountOptions } from './budget/budget-account.ts';
 
 export {
   sliceSpendFile,
@@ -90,25 +67,8 @@ export {
   TRANSCRIPT_HOME_ENV,
   type SliceSpendFileOptions,
 } from './slice-spend/slice-spend-file.ts';
-export { budgetFixture, type BudgetFixture } from './budget/budget-fixture.ts';
-
-export {
-  refusedSlicesFile,
-  REFUSED_SLICES_HOME_ENV,
-  type RefusedSlicesFileOptions,
-} from './refused-slices/refused-slices-file.ts';
-export { refusedSlicesFixture, type RefusedSlicesFixture } from './refused-slices/refused-slices-fixture.ts';
-export { refusedRetriesFile, type RefusedRetriesFileOptions } from './refused-retries/refused-retries-file.ts';
-export { refusedRetriesFixture, type RefusedRetriesFixture } from './refused-retries/refused-retries-fixture.ts';
 
 export { stateSyncFile, STATE_SYNC_HOME_ENV, type StateSyncFileOptions } from './state-sync-record/state-sync-file.ts';
-
-export {
-  freshAgentRecordFile,
-  decodeFreshAgentRow,
-  FRESH_AGENT_RECORD_HOME_ENV,
-  type FreshAgentRecordFileOptions,
-} from './fresh-agent-record/fresh-agent-record-file.ts';
 
 export {
   runLogFile,
@@ -116,23 +76,6 @@ export {
   RUN_LOG_HOME_ENV,
   type RunLogFileOptions,
 } from './run-log/run-log-file.ts';
-export { runLogFixture, type RunLogFixture } from './run-log/run-log-fixture.ts';
-
-export {
-  endingAskRecordFile,
-  decodeEndingAskRow,
-  ENDING_ASK_RECORD_HOME_ENV,
-  type EndingAskRecordFileOptions,
-} from './ending-ask-record/ending-ask-record-file.ts';
-
-export {
-  answerRecordFile,
-  decodeAnswerRow,
-  ANSWER_RECORD_HOME_ENV,
-  type AnswerRecordFileOptions,
-} from './answer-record/answer-record-file.ts';
-
-export { slotsFile, SLOTS_HOME_ENV, type SlotsFileOptions } from './slots/slots-file.ts';
 
 // THE PR STORE'S FILE ADAPTER. One file per connector under the COMMON git
 // dir's `.plot/state/index/`, so every dispatch worktree of one repository
@@ -144,13 +87,6 @@ export {
   type PrIndexFileOptions,
 } from './pr-index/pr-index-file.ts';
 
-// THE FOREIGN PR STORE'S FILE ADAPTER. One file beside the PR store, holding
-// the MERGED answers of PRs in other repositories that live plans name.
-export {
-  foreignPrIndexFile,
-  type ForeignPrIndexFileOptions,
-} from './foreign-pr-index/foreign-pr-index-file.ts';
-
 // THE READER LOCK'S FILE ADAPTER. One generation-numbered claim file per
 // connector, beside the PR store under the same COMMON git dir's
 // `.plot/state/index/`, so the lock and the file it protects share one
@@ -161,19 +97,7 @@ export {
   READER_LOCK_HOME_ENV,
   type ReaderLockFileOptions,
 } from './reader-lock/reader-lock-file.ts';
-export {
-  readerLockFixture,
-  type ReaderLockFixtureOptions,
-} from './reader-lock/reader-lock-fixture.ts';
 
-// THE ISSUE STORE'S FILE ADAPTER. One file under the COMMON git dir's
-// `.plot/state/index/`, so every dispatch worktree of one repository reads
-// the store the reaper cannot delete.
-export {
-  issueIndexFile,
-  ISSUE_INDEX_HOME_ENV,
-  type IssueIndexFileOptions,
-} from './issue-index/issue-index-file.ts';
 export { handOffIssueWrite } from './issue-write-spool/hand-off-issue-write.ts';
 export {
   issueWriteSpoolFile,
@@ -192,8 +116,6 @@ export {
   removeBaseRepair,
 } from './default-branch/default-branch-file.ts';
 export { mainRunBlockingFile, mainRunBlockingPath } from './default-branch/main-run-blocking-file.ts';
-export { fixerAttemptsFile, fixerAttemptsPath } from './fixer-attempts/fixer-attempts-file.ts';
-export { ticketRecordFile, ticketRecordPath } from './ticket-record/ticket-record-file.ts';
 export { ticketPlanRecordFile, ticketPlanRecordPath, ticketPlanRecordStem } from './ticket-plan-record/ticket-plan-record-file.ts';
 export { shapeRoundRecordFile, shapeRoundRecordPath } from './shape-round-record/shape-round-record-file.ts';
 
@@ -209,14 +131,6 @@ export { releaseFinishRecordFile, releaseFinishRecordPath } from './release-fini
 // board's registration route; the signature check is `node:crypto`.
 export { passkeyFile, passkeyPath } from './passkey/passkey-file.ts';
 
-// THE FLEET-STOPPED RECORD'S FILE ADAPTER. One file under `.plot/state/`,
-// written by `plot-fleetctl.sh --stop` and cleared by `--start`.
-export { fleetStoppedFile, fleetStoppedPath } from './fleet-stopped/fleet-stopped-file.ts';
-
-// THE WORKER WRAPPER'S RECORDS. The desk files `plot-worker-wrapper.mjs`
-// writes about the agent it starts, and the agent start itself.
-export { agentStartShell, workerRecordsFile } from './worker-records/worker-records-file.ts';
-
 // THE FLEET BRIDGE'S FILE ADAPTER. One file per repository under
 // `.plot/state/last-pulse.json`, written by `plot-fleetd` on the scan's
 // success path and read by the board — the same shape `pulse-bridge.ts`
@@ -229,16 +143,6 @@ export {
   BRIDGE_MAX_AGE_MS,
   type FleetStateFileOptions,
 } from './fleet-state/fleet-state-file.ts';
-
-// THE SUPERVISION REPORT'S FILE ADAPTER. One file under the COMMON git dir's
-// `.plot/state/`, written by the daemon each tick and read by the board on
-// refresh — the one channel between two processes that shared none.
-export {
-  supervisionReportFile,
-  SUPERVISION_REPORT_HOME_ENV,
-  type SupervisionReportFileOptions,
-} from './supervision-report/supervision-report-file.ts';
-export { slotsFixture, type SlotsFixture } from './slots/slots-fixture.ts';
 
 // FLEETD'S OWN START RECORD. One file under the COMMON git dir's
 // `.plot/state/`, written once at the top of the daemon's `run()` and read by
@@ -269,10 +173,6 @@ export {
   type PluginRegistryFileOptions,
 } from './plugin-registry/plugin-registry-file.ts';
 
-// THE TEMP SWEEP. `plot-reap.sh --sweep-temp --yes`, with the time of the last
-// run kept as a marker file's modification time under `.plot/state/`.
-export { tempSweepShell, TEMP_SWEEP_MARKER } from './temp-sweep/temp-sweep-shell.ts';
-
 export { refsGit } from './refs/refs-git.ts';
 export { refFilesFs, type RefFiles } from './refs/ref-files-fs.ts';
 // THE OBJECT READER. fleetd and the board server install one per repository at
@@ -288,26 +188,8 @@ export {
 export { refsRemoteGit, type RunCommand } from './refs/refs-remote-git.ts';
 export { refsFixture, type RefsFixture } from './refs/refs-fixture.ts';
 
-export {
-  agentsFs,
-  parseManifest,
-  firstMarkerLine,
-  QUESTION_MAX,
-  type AgentsFsOptions,
-} from './agents/agents-fs.ts';
-export {
-  agentsFixture,
-  agentManifest,
-  agentDesk,
-  type AgentsFixture,
-} from './agents/agents-fixture.ts';
-
-export { revertGit } from './revert/revert-git.ts';
 export { treesGit } from './trees/trees-git.ts';
 export { treesFixture, type TreesFixture } from './trees/trees-fixture.ts';
-
-export { transcriptFs, type TranscriptFsOptions } from './transcript/transcript-fs.ts';
-export { transcriptFixture, type TranscriptFixture } from './transcript/transcript-fixture.ts';
 
 export {
   bindableChannelAddress,
@@ -315,26 +197,7 @@ export {
   type ChannelAddressOptions,
 } from './channel/channel-address.ts';
 
-export {
-  startChannel,
-  type ChannelOptions,
-  type RunningChannel,
-} from './channel/channel-socket.ts';
-
-export {
-  subscribe,
-  subscribeSnapshot,
-  findingsIn,
-  type SnapshotStateListener,
-  type SubscribeSnapshotOptions,
-  type SubscribeOptions,
-  type Subscribed,
-} from './channel/channel-client.ts';
-
 export { clockSystem, clockFixed, clockManual } from './clock/clock-system.ts';
-
-export { watchFs } from './watch/watch-fs.ts';
-export { deskFingerprint, readWatchLayout, type WatchLayoutPaths } from './watch/watch-layout-fs.ts';
 
 export {
   machineSystem,
@@ -342,36 +205,9 @@ export {
   type MachineSystemOptions,
 } from './machine/machine-system.ts';
 
-export { processesShell, parseEtime, type ProcessProbes } from './processes/processes-shell.ts';
-export { processesFiles, readWorkerReadings, readingsLine, processReadingOf } from './processes/processes-files.ts';
-export { processesTable, parseTable } from './processes/processes-table.ts';
-
-// THE PRODUCTION PERFORMER, beside the sandbox one and never replacing it.
-// `perform-fs.ts` skips `worker-start`; this reaches the process table, and the
-// composition root chooses which world it is in. Exporting both from one barrel
-// is the whole substitution the ports exist for.
-export { performerShell } from './performer/performer-shell.ts';
-
-export { deskMonitorsShell } from './desk-monitors/desk-monitors-shell.ts';
-
-export { mergerAppShell } from './merger-app/merger-app-shell.ts';
-export { mergerAppHeld, mergerKeyStamp, type MergerAppReader } from './merger-app/merger-app-held.ts';
 export { appKeyShell } from './merger-app/app-key-shell.ts';
 
-export { claimReleaseShell } from './claim-release/claim-release-shell.ts';
-
 export { writeProbeShell, type WriteProbeShellOptions } from './write-probe/write-probe-shell.ts';
-
-export { boundedRunProcess } from './bounded-run/bounded-run-process.ts';
-export { boundedRunFixture, type BoundedRunFixture } from './bounded-run/bounded-run-fixture.ts';
-
-export { verifyRunProcess, type VerifyRunSettings } from './verify-run/verify-run-process.ts';
-export { verifyRunFixture, type VerifyRunCall, type VerifyRunFixture } from './verify-run/verify-run-fixture.ts';
-
-export { deskFs } from './desk/desk-fs.ts';
-export { deskFixture, deskFixtureCalls, type DeskFixture, type DeskFixtureCalls } from './desk/desk-fixture.ts';
-
-export { processExec, type ExecveHost } from './reexec/process-exec.ts';
 
 // THE PERSON HOLD'S FILE ADAPTER. One file under `.plot/state/`, local to the
 // machine, written by the release-hold and release-hold-lift controllers only.
@@ -390,6 +226,3 @@ export { reviewVerdictFilesAt, routeDecisionAt, routeDecisionDir, routeDecisionF
 // fleetd reads both and writes neither.
 export { editHoldAt, editHoldDir, editHoldFile } from './edit-hold/edit-hold-file.ts';
 
-// THE AUTOMATIC RELEASE HOLD'S FILE ADAPTER. One file under `.plot/state/`,
-// local to the machine, written by fleetd's merge pass only.
-export { releaseHoldAt, releaseHoldFile, releaseHoldPath } from './release-hold/release-hold-file.ts';

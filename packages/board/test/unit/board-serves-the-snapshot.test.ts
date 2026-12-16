@@ -50,9 +50,13 @@ const originals = Object.fromEntries(NAMES.map((name) => [name, cp[name]])) as R
 type Fleet = typeof import('../../src/server/fleet.ts');
 type Hub = typeof import('../../src/server/channel-events.ts');
 type Adapters = typeof import('@plot-pm/domain/adapters');
+type IssueIndex = typeof import('@plot-pm/domain/adapters/issue-index/issue-index-file');
+type Channel = typeof import('@plot-pm/domain/adapters/channel/channel-socket');
 let fleet: Fleet;
 let hubModule: Hub;
 let adapters: Adapters;
+let issueIndex: IssueIndex;
+let channelSocket: Channel;
 
 beforeAll(async () => {
   for (const name of NAMES) (cp as unknown as Record<string, unknown>)[name] = wrap(name, originals[name] as never);
@@ -60,6 +64,8 @@ beforeAll(async () => {
   fleet = await import('../../src/server/fleet.ts');
   hubModule = await import('../../src/server/channel-events.ts');
   adapters = await import('@plot-pm/domain/adapters');
+  issueIndex = await import('@plot-pm/domain/adapters/issue-index/issue-index-file');
+  channelSocket = await import('@plot-pm/domain/adapters/channel/channel-socket');
 });
 
 afterAll(() => {
@@ -347,7 +353,7 @@ describe('the PR beat on snapshot, with an issue index to serve', () => {
     const refState = await adapters.refsGit({ repoRoot: dir, scriptDir: dir }).refState('both');
     if (!refState.ok) throw new Error('the fixture refs could not be listed');
     const row = (n: number) => ({ number: String(n), title: `issue ${n}`, url: `u${n}`, createdAt: new Date().toISOString() });
-    await adapters.issueIndexFile({ cwd: dir }).write({
+    await issueIndex.issueIndexFile({ cwd: dir }).write({
       v: ISSUE_INDEX_VERSION,
       source: 'git-host',
       connector: 'github',
@@ -407,7 +413,7 @@ describe('the PR beat on held, with an issue index to serve', () => {
     const { dir, opts } = await fixture();
     vi.stubEnv('PLOT_ISSUE_INDEX_HOME', path.join(dir, 'issue-index'));
     const row = (n: number) => ({ number: String(n), title: `issue ${n}`, url: `u${n}`, createdAt: new Date().toISOString(), assignees: ['jwloka'] });
-    const index = await adapters.issueIndexFile({ cwd: dir }).write({
+    const index = await issueIndex.issueIndexFile({ cwd: dir }).write({
       v: ISSUE_INDEX_VERSION,
       source: 'git-host',
       connector: 'github',
@@ -705,7 +711,7 @@ describe('a delta on the channel', () => {
     const { dir, opts } = await fixture();
     const address = path.join(dir, 'c.sock');
     let held = snapshotTitled('Before', 1);
-    const channel = await adapters.startChannel({ address, snapshot: () => held });
+    const channel = await channelSocket.startChannel({ address, snapshot: () => held });
     const served: Parameters<Fleet['watchFleet']>[0] = { ...opts };
     const hub = hubModule.startEventHub({
       address,

@@ -1,6 +1,7 @@
 import { userInfo } from 'node:os';
 import { failed } from '@plot-pm/domain';
-import { prIndexFile, refsRemoteGit, releaseHoldFile } from '@plot-pm/domain/adapters';
+import { prIndexFile, refsRemoteGit } from '@plot-pm/domain/adapters';
+import { releaseHoldFile } from '@plot-pm/domain/adapters/release-hold/release-hold-file';
 import { checksWaitMsOf } from '@plot-pm/domain/rules/default-branch';
 import type { Caller } from '@plot-pm/domain/workflows/decision';
 import type { ReleaseHoldPorts } from '@plot-pm/domain/workflows/release-hold';

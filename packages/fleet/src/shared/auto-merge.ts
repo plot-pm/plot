@@ -13,19 +13,9 @@ import {
   type SlicePrNextReadings,
   type SlicePrStep,
 } from '@plot-pm/domain';
-import {
-  baseBranchFile,
-  baseRepairFile,
-  buildShell,
-  defaultBranchFile,
-  mergerAppHeld,
-  prIndexFile,
-  releaseHoldFile,
-  releaseHoldPersonFile,
-  prHoldPersonFile,
-  repairRecordFile,
-  type MergerAppReader,
-} from '@plot-pm/domain/adapters';
+import { baseBranchFile, baseRepairFile, buildShell, defaultBranchFile, prIndexFile, releaseHoldPersonFile, prHoldPersonFile, repairRecordFile } from '@plot-pm/domain/adapters';
+import { mergerAppHeld, type MergerAppReader } from '@plot-pm/domain/adapters/merger-app/merger-app-held';
+import { releaseHoldFile } from '@plot-pm/domain/adapters/release-hold/release-hold-file';
 import { apiForReads, hostForReads } from '@plot-pm/domain/adapters/host/process-host-reads';
 import { refsRemoteGit } from '@plot-pm/domain/adapters/refs/refs-remote-git';
 import { sprintScopeRef } from '@plot-pm/domain/adapters/sprint-scope-ref';

@@ -1,5 +1,5 @@
-import { processesShell } from '@plot-pm/domain/adapters';
-import { boundedRunProcess } from '@plot-pm/domain/adapters';
+import { processesShell } from '@plot-pm/domain/adapters/processes/processes-shell';
+import { boundedRunProcess } from '@plot-pm/domain/adapters/bounded-run/bounded-run-process';
 import { agentRunCommand } from '@plot-pm/domain/adapters/agent-run/agent-run-command';
 import { HARNESS_LIMIT_LINES } from '@plot-pm/domain/adapters/harness/limit-lines';
 import { boardAgentModel } from '@plot-pm/domain/rules/board-agent-models';

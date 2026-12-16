@@ -38,21 +38,13 @@ import type { Worktree } from '@plot-pm/domain/entities/worktree';
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { Processes } from '@plot-pm/domain/ports/processes';
 import type { AgentRun } from '@plot-pm/domain/ports/agent-run';
-import {
-  agentsFs,
-  boundedRunProcess,
-  buildShell,
-  defaultBranchFile,
-  fixerAttemptsFile,
-  freshAgentRecordFile,
-  hostShell,
-  planStoreShell,
-  prIndexFile,
-  processesFiles,
-  processesShell,
-  routeDecisionFile,
-  treesGit,
-} from '@plot-pm/domain/adapters';
+import { buildShell, defaultBranchFile, hostShell, planStoreShell, prIndexFile, routeDecisionFile, treesGit } from '@plot-pm/domain/adapters';
+import { agentsFs } from '@plot-pm/domain/adapters/agents/agents-fs';
+import { boundedRunProcess } from '@plot-pm/domain/adapters/bounded-run/bounded-run-process';
+import { fixerAttemptsFile } from '@plot-pm/domain/adapters/fixer-attempts/fixer-attempts-file';
+import { freshAgentRecordFile } from '@plot-pm/domain/adapters/fresh-agent-record/fresh-agent-record-file';
+import { processesFiles } from '@plot-pm/domain/adapters/processes/processes-files';
+import { processesShell } from '@plot-pm/domain/adapters/processes/processes-shell';
 import { agentRunCommand } from '@plot-pm/domain/adapters/agent-run/agent-run-command';
 import { HARNESS_LIMIT_LINES, HARNESS_START_REFUSALS } from '@plot-pm/domain/adapters/harness/limit-lines';
 import { failedStart } from '@plot-pm/domain/rules/failed-start';

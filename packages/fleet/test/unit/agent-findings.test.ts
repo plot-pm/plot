@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { agentsFs, refsGit, treesGit } from '@plot-pm/domain/adapters';
+import { refsGit, treesGit } from '@plot-pm/domain/adapters';
+import { agentsFs } from '@plot-pm/domain/adapters/agents/agents-fs';
 import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 import { fleetdHeartbeatIn } from '@plot-pm/domain/adapters/fleetd-heartbeat/fleetd-heartbeat-file';
 import { FLEETD_HEARTBEAT_VERSION } from '@plot-pm/domain/entities/fleetd-heartbeat';

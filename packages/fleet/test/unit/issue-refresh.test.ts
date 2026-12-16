@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { issueIndexFile } from '@plot-pm/domain/adapters';
+import { issueIndexFile } from '@plot-pm/domain/adapters/issue-index/issue-index-file';
 import { cadenceRateOf, ISSUE_FULL_READ_MS, ISSUE_FULL_READ_PASSES, ISSUE_INDEX_VERSION, type Issue, type IssueIndex } from '@plot-pm/domain';
 import type { IssueIndexStore } from '@plot-pm/domain/ports/issue-index';
 

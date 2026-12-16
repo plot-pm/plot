@@ -1,4 +1,5 @@
-import { fixerAttemptsFile, ticketRecordFile } from '@plot-pm/domain/adapters';
+import { fixerAttemptsFile } from '@plot-pm/domain/adapters/fixer-attempts/fixer-attempts-file';
+import { ticketRecordFile } from '@plot-pm/domain/adapters/ticket-record/ticket-record-file';
 import type { FixerAttemptsStore } from '@plot-pm/domain/ports/fixer-attempts';
 import type { TicketRecordStore } from '@plot-pm/domain/ports/ticket-record';
 import { routeDecideRowFacts } from '@plot-pm/domain/rules/route-decide-action';

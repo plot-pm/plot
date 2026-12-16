@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { deskFixture, deskFs, startChannel, subscribe, type RunningChannel } from '@plot-pm/domain/adapters';
+import { deskFixture } from '@plot-pm/domain/adapters/desk/desk-fixture';
+import { deskFs } from '@plot-pm/domain/adapters/desk/desk-fs';
+import { startChannel, type RunningChannel } from '@plot-pm/domain/adapters/channel/channel-socket';
+import { subscribe } from '@plot-pm/domain/adapters/channel/channel-client';
 import { answered, failed, type PortResult } from '@plot-pm/domain';
 import type { Finding, MonitorName } from '@plot-pm/domain/entities/finding';
 import type { Worktree } from '@plot-pm/domain/entities/worktree';

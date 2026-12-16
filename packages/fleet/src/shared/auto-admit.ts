@@ -25,7 +25,8 @@ import {
 } from '@plot-pm/domain/rules/shape-route';
 import type { SprintFile } from '@plot-pm/domain/rules/sprint-membership';
 import { issuesOf, slugOf } from '@plot-pm/domain/rules/state-transition';
-import { refsGit, shapeRoundRecordFile, ticketPlanRecordFile, ticketRecordFile } from '@plot-pm/domain/adapters';
+import { refsGit, shapeRoundRecordFile, ticketPlanRecordFile } from '@plot-pm/domain/adapters';
+import { ticketRecordFile } from '@plot-pm/domain/adapters/ticket-record/ticket-record-file';
 import { statusField } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 
 import { runLogOf, scriptsOf, type ActOptions } from './action-log.ts';

@@ -5,64 +5,26 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import {
-  hostShell,
-  performerShell,
-  processesShell,
-  processesFiles,
-  refsGit,
-  buildShell,
-  baseBranchFile,
-  baseBranchNames,
-  defaultBranchFile,
-  baseRepairFile,
-  removeBaseBranch,
-  removeBaseRepair,
-  scriptsShell,
-  scriptsConfigCached,
-  stateHomeAt,
-  treesGit,
-  machineSystem,
-  planStoreShell,
-  planStoreRef,
-  planParserPath,
-  prIndexFile,
-  foreignPrIndexFile,
-  readerLockFile,
-  issueIndexFile,
-  issueWriteSpoolOver,
-  supervisionReportFile,
-  tempSweepShell,
-  notifierCommand,
-  notifierNone,
-  freshAgentRecordFile,
-  endingAskRecordFile,
-  refusedSlicesFile,
-  refusedRetriesFile,
-  runLogFile,
-  deskFs,
-  agentsFs,
-  fleetStateIn,
-  clockSystem,
-  watchFs,
-  deskFingerprint,
-  readWatchLayout,
-  startChannel,
-  bindableChannelAddress,
-  fleetdStartFile,
-  fleetdHeartbeatIn,
-  writeProbeShell,
-  appKeyShell,
-  budgetAccount,
-  budgetFile,
-  CALLER_ENV,
-  installObjectsReader,
-  type RunningChannel,
-  hostReadsFor,
-  trackerReadsFor,
-  type HostReads,
-  type TrackerReads,
-} from '@plot-pm/domain/adapters';
+import { hostShell, refsGit, buildShell, baseBranchFile, baseBranchNames, defaultBranchFile, baseRepairFile, removeBaseBranch, removeBaseRepair, scriptsShell, scriptsConfigCached, stateHomeAt, treesGit, machineSystem, planStoreShell, planStoreRef, planParserPath, prIndexFile, readerLockFile, issueWriteSpoolOver, runLogFile, fleetStateIn, clockSystem, bindableChannelAddress, fleetdStartFile, fleetdHeartbeatIn, writeProbeShell, appKeyShell, budgetFile, CALLER_ENV, installObjectsReader, hostReadsFor, trackerReadsFor, type HostReads, type TrackerReads } from '@plot-pm/domain/adapters';
+import { performerShell } from '@plot-pm/domain/adapters/performer/performer-shell';
+import { processesShell } from '@plot-pm/domain/adapters/processes/processes-shell';
+import { processesFiles } from '@plot-pm/domain/adapters/processes/processes-files';
+import { foreignPrIndexFile } from '@plot-pm/domain/adapters/foreign-pr-index/foreign-pr-index-file';
+import { issueIndexFile } from '@plot-pm/domain/adapters/issue-index/issue-index-file';
+import { supervisionReportFile } from '@plot-pm/domain/adapters/supervision-report/supervision-report-file';
+import { tempSweepShell } from '@plot-pm/domain/adapters/temp-sweep/temp-sweep-shell';
+import { notifierCommand } from '@plot-pm/domain/adapters/notifier/notifier-command';
+import { notifierNone } from '@plot-pm/domain/adapters/notifier/notifier-none';
+import { freshAgentRecordFile } from '@plot-pm/domain/adapters/fresh-agent-record/fresh-agent-record-file';
+import { endingAskRecordFile } from '@plot-pm/domain/adapters/ending-ask-record/ending-ask-record-file';
+import { refusedSlicesFile } from '@plot-pm/domain/adapters/refused-slices/refused-slices-file';
+import { refusedRetriesFile } from '@plot-pm/domain/adapters/refused-retries/refused-retries-file';
+import { deskFs } from '@plot-pm/domain/adapters/desk/desk-fs';
+import { agentsFs } from '@plot-pm/domain/adapters/agents/agents-fs';
+import { watchFs } from '@plot-pm/domain/adapters/watch/watch-fs';
+import { deskFingerprint, readWatchLayout } from '@plot-pm/domain/adapters/watch/watch-layout-fs';
+import { startChannel, type RunningChannel } from '@plot-pm/domain/adapters/channel/channel-socket';
+import { budgetAccount } from '@plot-pm/domain/adapters/budget/budget-account';
 import { editHeldOnBranch, indexChange, type PrIndexRow, type ScanPlan } from '@plot-pm/domain';
 import { composeJenkins, jenkinsReads, type JenkinsComposition } from '@plot-pm/domain/adapters/build/jenkins-api';
 import { HOST_TRANSPORT_ENV, hostTransportLine } from '@plot-pm/domain/rules/host-transport';
