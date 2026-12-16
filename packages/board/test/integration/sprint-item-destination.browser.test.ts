@@ -21,10 +21,6 @@ import { openCatalogue, board, card, column, fleet, sprint, story, type Catalogu
  * Discovery shows the sprint list directly on the story card
  * (`StoriesTab.tsx`). Both end at the one `SprintModal` instance this file
  * asserts against.
- *
- * "Fresh and after a Delivery visit" is the plan's own regression shape for
- * this estate: a stale `/api/fleet` payload must not leak into a decision the
- * board itself can answer from its own cards.
  */
 const SPRINT_SLUG = 'a-sprint';
 const KNOWN_SLUG = 'known-plan';
@@ -116,18 +112,6 @@ describe('a sprint member with no card renders as text, not a button', () => {
     } finally { await page.close(); }
   });
 
-  it('on the Planning tab, after a Delivery visit: the same chain still refuses a destination', async () => {
-    const page = await open('planning');
-    try {
-      await page.getByRole('heading', { name: 'Plot' }).waitFor({ timeout: 10_000 });
-      await page.getByRole('button', { name: 'Delivery' }).click();
-      await page.getByRole('button', { name: 'Planning' }).click();
-      await storyLink(page).click();
-      await page.getByRole('button', { name: SPRINT_SLUG }).click();
-      await assertUnknownMemberIsText(page);
-    } finally { await page.close(); }
-  });
-
   it('on the Discovery tab, fresh: the story card itself lists the sprint', async () => {
     const page = await open('discovery');
     try {
@@ -137,14 +121,4 @@ describe('a sprint member with no card renders as text, not a button', () => {
     } finally { await page.close(); }
   });
 
-  it('on the Discovery tab, after a Delivery visit: the same card still refuses a destination', async () => {
-    const page = await open('discovery');
-    try {
-      await page.getByRole('heading', { name: 'Plot' }).waitFor({ timeout: 10_000 });
-      await page.getByRole('button', { name: 'Delivery' }).click();
-      await page.getByRole('button', { name: 'Discovery' }).click();
-      await storySprintLink(page).click();
-      await assertUnknownMemberIsText(page);
-    } finally { await page.close(); }
-  });
 });

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  openCatalogue, expandAgentFolds, board, card, column, row, slice, fleet, scenario, SCENARIOS,
+  openCatalogue, board, card, column, row, fleet, scenario, SCENARIOS,
   startMockBoard, type Catalogue, type MockBoard, type Scenario,
 } from '../catalogue/index.ts';
 import { AgentRowSchema, FleetSchema } from '../../src/contract/schema.ts';
@@ -71,73 +71,6 @@ describe('the mock board serves named states', () => {
       // rendered. A page served without a working origin renders nothing.
       await page.locator('#root').waitFor({ timeout: 15_000 });
       expect(await page.locator('#root').innerHTML()).not.toBe('');
-    } finally {
-      await page.close();
-    }
-  });
-
-  it('a test names a state and gets it', async () => {
-    const page = await cat.open('a-done-wave', { tab: 'agents' });
-    try {
-      // Release delivery is always open: one collapsed row per plan, and the
-      // a-done-wave state holds one delivered slice on `six-waves`.
-      const planRow = page.locator('[data-release-block] li[data-plan-row="six-waves"]');
-      await planRow.waitFor({ timeout: 15_000 });
-      const delivered = await planRow.locator('[data-strip-segment="delivered"]').textContent();
-      expect(delivered).toMatch(/\d+\s+delivered/);
-    } finally {
-      await page.close();
-    }
-  });
-
-  it('an override changes only the field it names', async () => {
-    // The SAME named state, with one row's branch renamed. Everything else about
-    // `a-done-wave` — the count, the verdict word, the section — must be
-    // unchanged, or the override is not an override but a second fixture.
-    const base = await cat.open('a-done-wave', { tab: 'agents' });
-    let baseStrip: string | null;
-    try {
-      const baseRow = base.locator('[data-release-block] li[data-plan-row="six-waves"]');
-      await baseRow.waitFor({ timeout: 15_000 });
-      baseStrip = await baseRow.locator('[data-plan-strip]').textContent();
-    } finally {
-      await base.close();
-    }
-
-    const renamed = 'feature/renamed-by-the-override';
-    const rows = [
-      row({
-        plan: 'six-waves', planFile: '2026-08-24-six-waves.md',
-        branch: renamed, wave: 'Complete', verdict: 'complete',
-        branchUrl: `https://github.com/tiny/garden/tree/${renamed}`,
-        state: 'merged', group: 'done', ageMinutes: 10,
-      }),
-      row({
-        plan: 'six-waves', planFile: '2026-08-24-six-waves.md',
-        branch: 'feature/done-two', wave: 'Complete', verdict: 'complete',
-        branchUrl: 'https://github.com/tiny/garden/tree/feature/done-two',
-        state: 'merged', group: 'done', ageMinutes: 10,
-      }),
-    ];
-    const page = await cat.open('a-done-wave', {
-      tab: 'agents',
-      over: {
-        fleet: fleet({
-          rows,
-          waves: [slice({
-            plan: 'six-waves', name: 'Complete', section: 'done',
-            branches: [renamed, 'feature/done-two'],
-            verdict: 'complete', complete: true,
-          })],
-        }),
-      },
-    });
-    try {
-      const planRow = page.locator('[data-release-block] li[data-plan-row="six-waves"]');
-      await planRow.waitFor({ timeout: 15_000 });
-      // UNCHANGED: everything the override did not name. The override moved one
-      // branch name and nothing else, so the plan row's strip reads as before.
-      expect(await planRow.locator('[data-plan-strip]').textContent()).toBe(baseStrip);
     } finally {
       await page.close();
     }

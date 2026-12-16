@@ -77,13 +77,10 @@ describe('a board extension outside the repository (real board, real browser)', 
     expect(relative.startsWith('..') || path.isAbsolute(relative)).toBe(true);
   });
 
-  it('lists the extension beside the in-repo Delivery extension', async () => {
+  it('lists the extension as the only one, since this repository ships none', async () => {
     const answer = await fetchRaw(server!.port, '/api/extensions');
     expect(JSON.parse(answer.body)).toEqual({
-      extensions: [
-        { id: 'delivery', label: 'Delivery', client: false },
-        { id: 'fixture', label: 'Fixture', client: true },
-      ],
+      extensions: [{ id: 'fixture', label: 'Fixture', client: true }],
     });
   });
 
