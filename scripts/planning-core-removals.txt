@@ -195,6 +195,14 @@ glob packages/board/src/server/entry/verdicts
 add packages/board/src/server/entry/work-gate.ts
 add skills/plot/scripts/board/plot-work-gate.mjs
 add skills/plot/scripts/plot-work-gates.sh
+add packages/board/src/app/lib/agent-rows/delivery-client.tsx
+add packages/board/src/app/lib/agent-rows/delivery-tab.tsx
+add packages/board/src/server/fleet-ask-commands.ts
+add packages/board/src/server/fleet-ask.ts
+add packages/board/src/server/fleet-board-server.ts
+add packages/board/src/server/fleet-readings.ts
+add packages/board/src/server/fleet-routes.ts
+add packages/board/src/server/release-hold-lift.ts
 
 group domain present
 row 211 `packages/domain/src/rules/`
