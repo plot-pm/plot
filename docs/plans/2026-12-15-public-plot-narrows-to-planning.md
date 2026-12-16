@@ -18,6 +18,7 @@
 - **Started:** 2026-12-16, Jan Wloka, `infra/planning-core-removal-gate`
 - **Started:** 2026-12-16, Jan Wloka, `infra/the-hook-splits-its-gates`
 - **Started:** 2026-12-16, Jan Wloka, `infra/the-lifecycle-rules-stand-alone`
+- **Started:** 2026-12-16, Jan Wloka, `infra/the-board-stands-without-the-fleet-package`
 
 ## Changelog
 
