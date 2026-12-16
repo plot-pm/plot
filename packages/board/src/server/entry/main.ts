@@ -43,7 +43,7 @@ import { prIndexRowsOf } from '@plot-pm/fleet/shared/walk-index';
 import { BRANCH_NAME_REUSED, indexMergedPr, mergedSliceWord, reusedSliceBranches } from '@plot-pm/domain/rules/known-pr';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import { firstRefRefusal } from '@plot-pm/domain/rules/reapable';
-import type { PortResult } from '@plot-pm/domain';
+import { answered, failed, type PortResult } from '@plot-pm/domain';
 
 /**
  * The `node` entry point a skill runs.
@@ -233,6 +233,27 @@ export const spikeAnswerOf = async (store: PlanStore, file: string): Promise<{ l
   return answer.licensed
     ? { line: `licensed ${answer.branch} ${date}`, code: 0 }
     : { line: `unlicensed ${answer.reason} ${date}`, code: 1 };
+};
+
+/**
+ * The plan files of the configured plan directory, in name order.
+ *
+ * @param repoRoot - the repository root.
+ * @param planDir - the configured plan directory, relative to the root.
+ * @returns each `.md` file as a path relative to the root, or a failure where
+ *   the directory cannot be read.
+ */
+export const planFilesIn = (repoRoot: string, planDir: string): PortResult<readonly string[]> => {
+  try {
+    return answered(
+      readdirSync(path.join(repoRoot, planDir), { withFileTypes: true })
+        .filter((e) => e.isFile() && e.name.endsWith('.md'))
+        .map((e) => path.posix.join(planDir, e.name))
+        .sort(),
+    );
+  } catch {
+    return failed<readonly string[]>();
+  }
 };
 
 /**
@@ -866,10 +887,11 @@ export const run = async (
       process.stderr.write('usage: plot-ask.mjs branch-reuse [--report]\n');
       return 2;
     }
-    const { opts } = contextFrom(here);
+    const { opts, planDir } = contextFrom(here);
     const host = hostFor(opts);
+    const store = estateFromEnv(opts).planStore;
     const { lines, code } = await branchReuseAnswerOf(
-      estateFromEnv(opts).planStore,
+      { listPlans: async () => planFilesIn(opts.repoRoot, planDir), readPlans: (files) => store.readPlans(files) },
       prIndexRowsOf(host, prIndexFile({ cwd: opts.repoRoot })),
       (branch) => host.prMerged(branch),
     );

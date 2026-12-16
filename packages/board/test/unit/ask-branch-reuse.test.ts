@@ -1,9 +1,12 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { planRecord, planStoreFixture } from '@plot-pm/domain/adapters';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import type { Host } from '@plot-pm/domain/ports/host';
 
-import { branchReuseAnswerOf } from '../../src/server/entry/main.ts';
+import { branchReuseAnswerOf, branchReuseReportOf, planFilesIn, refRefusalLineOf } from '../../src/server/entry/main.ts';
 
 /**
  * `plot-ask.mjs branch-reuse`: one line per slice that holds as
@@ -67,5 +70,59 @@ describe('branchReuseAnswerOf', () => {
     const plans = planStoreFixture({ plans: [named(NEW, 'approved', ['bug/x'])] });
 
     expect(await branchReuseAnswerOf(plans, async () => [merged(7, 'bug/x')], noHost)).toEqual({ lines: [], code: 0 });
+  });
+});
+
+describe('planFilesIn', () => {
+  it('lists the markdown files of the configured directory in name order', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'plot-planfiles-'));
+    try {
+      mkdirSync(path.join(root, 'plans', 'active'), { recursive: true });
+      for (const name of ['b.md', 'a.md', 'notes.txt']) writeFileSync(path.join(root, 'plans', name), '');
+      expect(planFilesIn(root, 'plans')).toEqual({ ok: true, value: ['plans/a.md', 'plans/b.md'] });
+      expect(planFilesIn(root, 'missing').ok).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('branchReuseReportOf', () => {
+  it('names the plan to rename for each held slice', () => {
+    const line = ['branch-name-reused', 'bug/x', NEW, OLD, '#7'].join('\t');
+    expect(branchReuseReportOf({ lines: [line], code: 0 })).toEqual([
+      `  bug/x — ${NEW} holds as branch-name-reused; ${OLD} also names it, merged PR #7`,
+      `    fix: rename the branch in the slice of ${NEW}`,
+    ]);
+  });
+
+  it('says none for an empty answer and not evaluated for a failed one', () => {
+    expect(branchReuseReportOf({ lines: [], code: 0 })[0]).toMatch(/^  \(none/);
+    expect(branchReuseReportOf({ lines: ['unaskable plans-unread'], code: 2 })[0]).toMatch(/^  \(not evaluated/);
+  });
+});
+
+describe('refRefusalLineOf', () => {
+  const env = (extra: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
+    PLOT_BRANCH: 'bug/x', PLOT_DEFAULT: 'main', PLOT_MERGE: 'found', PLOT_GIVEN_UP: '',
+    PLOT_OPEN_PR: 'none', PLOT_CHECKED_OUT: '', ...extra,
+  });
+
+  it('deletes a merged branch no live slice reuses', () => {
+    expect(refRefusalLineOf(env({ PLOT_REUSED: '' }))).toBe('delete\t');
+  });
+
+  it('keeps a branch the branch-reuse answer names, with the holding plan', () => {
+    const reused = ['branch-name-reused', 'bug/x', NEW, OLD, '#7'].join('\t');
+    expect(refRefusalLineOf(env({ PLOT_REUSED: reused }))).toBe(`branch-name-reused\t${NEW}`);
+  });
+
+  it('keeps every branch where the branch-reuse answer was not read', () => {
+    expect(refRefusalLineOf(env({ PLOT_REUSED: 'unread' }))).toBe('reuse-unread\t');
+    expect(refRefusalLineOf(env({}))).toBe('reuse-unread\t');
+  });
+
+  it('lets the reap rule refuse first', () => {
+    expect(refRefusalLineOf(env({ PLOT_OPEN_PR: 'found', PLOT_REUSED: '' })).split('\t')[0]).not.toBe('delete');
   });
 });
