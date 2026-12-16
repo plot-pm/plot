@@ -1,9 +1,35 @@
 import type { Mergeability } from '../entities/pr.ts';
 import type { PortResult } from '../port-result.ts';
 import type { Worktree } from '../entities/worktree.ts';
-import type { ContinueLockReading } from '../rules/continue-lock.ts';
-import type { TreePresence } from '../rules/reapable.ts';
 import type { CommitReading } from '../rules/sample.ts';
+
+/**
+ * What a desk's continue lock says now: held by a live call, with its pid and
+ * the milliseconds left before the lock expires, or holding nothing. A missing
+ * file, an unparseable or empty body, an expired lock and a dead holder all
+ * hold nothing.
+ */
+export type ContinueLockReading = { held: true; pid: number; expiresInMs: number } | { held: false };
+
+
+/**
+ * Which conditions a tree can answer at all.
+ *
+ * `present` means a worktree was found and read. `absent` means none exists, so
+ * the four tree-sourced conditions answer `unknown` — the distinction is the
+ * reading, and *nothing was there* is not *nothing was looked at*.
+ *
+ * `vanished` is git's own answer that a listed worktree's directory is gone —
+ * the `prunable` field of `git worktree list --porcelain`. It reads like
+ * `absent` to every condition, because there is equally nothing to measure, and
+ * it is a SEPARATE word because the two say different things to an operator:
+ * `absent` means no desk was ever made, `vanished` means git still lists one
+ * that is not there. Measured 2026-09-06: 3 of 20 worktrees on this estate were
+ * prunable, and the reaper's five refusals could see none of them, since every
+ * one measures something *in* a tree that is not there.
+ */
+export type TreePresence = 'present' | 'absent' | 'vanished';
+
 
 /**
  * Reads the worktrees on this machine — the DERIVED source of truth about desks.

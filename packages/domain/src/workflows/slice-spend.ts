@@ -7,7 +7,8 @@ import {
 } from '../entities/slice-spend.ts';
 import type { SliceSpendRecord } from '../ports/slice-spend.ts';
 import type { AgentRunResult } from '../ports/agent-run.ts';
-import { planSpend, type PlanSpend } from '../rules/plan-spend.ts';
+import type { PlanSpend } from '../rules/plan-spend.ts';
+import { planSpend } from '../rules/slice-spend-record.ts';
 import { tokensForBranch, type SliceTokens, type TokenCounts } from '../rules/slice-tokens.ts';
 import { readSpend, type SpendRead } from '../rules/slice-spend-record.ts';
 

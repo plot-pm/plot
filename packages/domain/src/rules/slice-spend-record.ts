@@ -6,24 +6,7 @@ import {
   type SliceSpendSeal,
   type TokenCountsRecord,
 } from '../entities/slice-spend.ts';
-
-/**
- * What one read of the record found for one branch.
- *
- * **`measured` IS A WORD, NOT A BOOLEAN, AND THAT IS THE WHOLE POINT.** A
- * reader on a machine holding no record must be told *not measured here* rather
- * than shown a zero: a recorded zero is indistinguishable from a free run, and
- * a sum over one is wrong in the direction nobody checks.
- *
- * - `measured` — a record was found; `latest` carries it.
- * - `absent` — the record was read and holds nothing for this branch. The run
- *   may have taken the bound path, may have run on another machine, or may
- *   never have started.
- * - `unreadable` — the record itself could not be read. Distinct from `absent`
- *   for the reason `plot-worker-state.sh` keeps them apart: a failed call and
- *   an empty result are different answers.
- */
-export type SpendReadState = 'measured' | 'absent' | 'unreadable';
+import { planSpendOf, type PlanSpend, type SpendReadState } from './plan-spend.ts';
 
 /** A zero of every counter — the identity a sum starts from, never an answer. */
 const noTokens = (): TokenCountsRecord => ({
@@ -288,3 +271,16 @@ export const spendSummary = (read: SpendRead): string => {
   const on = read.models.length === 0 ? 'model unrecorded' : read.models.join(', ');
   return `${counts} over ${read.turns} turns on ${on}`;
 };
+
+export type { SpendReadState } from './plan-spend.ts';
+
+/**
+ * Sums a plan's measured slices out of the record's raw lines.
+ *
+ * @param lines - the record's raw lines, in file order; null where the record
+ *   itself could not be read, which makes every branch `unreadable`.
+ * @param branches - the branches the plan names, in plan order.
+ * @returns what {@link planSpendOf} answers over {@link readSpend} of each branch.
+ */
+export const planSpend = (lines: readonly string[] | null, branches: readonly string[]): PlanSpend =>
+  planSpendOf((branch) => readSpend(lines, branch), branches);
