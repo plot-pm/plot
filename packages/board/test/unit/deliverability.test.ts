@@ -623,3 +623,53 @@ describe('deliverabilityOf asks a referenced branch of its own repository, never
     expect(answer.merged).toBe(1);
   });
 });
+
+describe('deliverabilityOf holds a branch name another plan names', () => {
+  const other = planRecord({
+    file: 'docs/plans/2026-01-01-old.md',
+    phase: 'released',
+    slices: [
+      {
+        name: 'old',
+        branches: [{ branch: 'feature/one', deferred: false, deferredReason: '', claimed: '', waitsOn: [] }],
+      },
+    ],
+  });
+  const approved = (branches: readonly string[]) => ({ ...plan(branches), phase: 'approved' });
+
+  it('does not confirm a store MERGED row for the reused branch and names the hold', async () => {
+    const p = ports(
+      [approved(['feature/one']), other],
+      throwingHostExceptMergeCommit(),
+      prIndexFixture(store([mergedRow(1, 'feature/one')])),
+    );
+
+    const answer = await deliverabilityOf(p, SLUG, FILE);
+
+    expect(answer.deliverable).toBe(false);
+    expect(answer.reason).toBe('cannot-tell');
+    expect(answer.refusal).toContain('branch-name-reused');
+  });
+
+  it('does not confirm the host merged answer for the reused branch', async () => {
+    const host: Host = { ...throwingHostExceptMergeCommit(), prMerged: async () => ({ ok: true, value: 'merged' }) };
+    const p = ports([approved(['feature/one']), other], host, prIndexFixture(null));
+
+    const answer = await deliverabilityOf(p, SLUG, FILE);
+
+    expect(answer.deliverable).toBe(false);
+    expect(answer.refusal).toContain('feature/one hold as branch-name-reused');
+  });
+
+  it('confirms the branch as before where one plan names it', async () => {
+    const p = ports(
+      [approved(['feature/one'])],
+      throwingHostExceptMergeCommit(),
+      prIndexFixture(store([mergedRow(1, 'feature/one')])),
+    );
+
+    const answer = await deliverabilityOf(p, SLUG, FILE);
+
+    expect(answer.deliverable).toBe(true);
+  });
+});
