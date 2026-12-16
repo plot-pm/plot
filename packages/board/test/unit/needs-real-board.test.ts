@@ -102,6 +102,23 @@ const server = await startServer(FIXTURE, { HOST: '127.0.0.1' });
 await page.route('**/api/board', (route) => route.fulfill({ json: board() }));
 `;
 
+/** A board that loads a board extension from a fixture plugin registry and serves its route. */
+const LOADS_AN_EXTENSION = `
+import { chromium } from 'playwright';
+import { startServer } from '../helpers.ts';
+// @needs-real-board: the server imports the extension module and answers its route
+const server = await startServer(FIXTURE, { PLOT_PLUGIN_ROOT: registry });
+const answer = await fetchRaw(server.port, '/api/ext/fixture/hello');
+`;
+
+/** A board handed an empty plugin registry, which reads no extension path. */
+const EMPTY_REGISTRY_ONLY = `
+import { chromium } from 'playwright';
+import { startServer } from '../helpers.ts';
+// @needs-real-board: it keeps the operator's plugins out
+const server = await startServer(FIXTURE, { PLOT_PLUGIN_ROOT: empty });
+`;
+
 /** `tiny-garden`'s shape: the page the SERVER assembles, opened in a new tab. */
 const ASSERTS_PAGE_ASSEMBLY = `
 import { chromium } from 'playwright';
@@ -301,6 +318,18 @@ describe('the marker declares and the structure verifies', () => {
       // file needs no board — and an entitlement that licenses an unnecessary
       // spawn is worse than none.
       expect(entitlementsHeld(SERVES_A_DOCUMENT)).toEqual([]);
+    });
+
+    it('entitles a board that loads a board extension and reads its path', () => {
+      const j = judge(LOADS_AN_EXTENSION);
+      expect(j.verdict).toBe('entitled');
+      expect(j.entitlements).toContain(
+        'a board extension the server loads — a plugin registry handed to the board and an /api/ext/ path read',
+      );
+    });
+
+    it('does not entitle a plugin registry with no extension path read', () => {
+      expect(judge(EMPTY_REGISTRY_ONLY).verdict).toBe('unsupported');
     });
 
     it('does not entitle a popup nobody reads the page shell of', () => {

@@ -9,13 +9,13 @@ export const OFFLINE_COPY_HEADER = 'X-Plot-Offline-Copy';
 export const SERVICE_WORKER_FILE = 'sw.js';
 
 /** A read the worker keeps a copy of. */
-export type KeptRead = 'page' | 'board' | 'fleet' | 'plan';
+export type KeptRead = 'page' | 'board' | 'fleet' | 'extensions' | 'plan';
 
 /**
  * Which kept read a request is, decided by method and path alone.
  *
- * Only a `GET` under `scope` is kept: the page, `api/board`, `api/fleet` and an
- * embedded plan page (`plan/<file>?embed=1`). Every other request, including
+ * Only a `GET` under `scope` is kept: the page, `api/board`, `api/fleet`,
+ * `api/extensions` and an embedded plan page (`plan/<file>?embed=1`). Every other request, including
  * every `POST`, `api/events`, a log read and every passkey route, answers
  * `null` and goes to the network untouched.
  *
@@ -36,6 +36,7 @@ export const keptReadOf = (method: string, url: string, scope: string): KeptRead
   if (rest === '' || rest === 'index.html') return 'page';
   if (rest === 'api/board') return 'board';
   if (rest === 'api/fleet') return 'fleet';
+  if (rest === 'api/extensions') return 'extensions';
   if (/^plan\/[^/]+$/.test(rest) && asked.searchParams.get('embed') === '1') return 'plan';
   return null;
 };

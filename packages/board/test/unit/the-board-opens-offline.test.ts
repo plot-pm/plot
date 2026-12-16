@@ -26,11 +26,12 @@ const ROOT = 'http://localhost:7777/';
 const UNDER = 'https://zio.example/boards/garden/';
 
 describe('keptReadOf', () => {
-  it('keeps the page, the board, the fleet and an embedded plan at the root', () => {
+  it('keeps the page, the board, the fleet, the extension list and an embedded plan at the root', () => {
     expect(keptReadOf('GET', ROOT, ROOT)).toBe('page');
     expect(keptReadOf('GET', `${ROOT}index.html`, ROOT)).toBe('page');
     expect(keptReadOf('GET', `${ROOT}api/board`, ROOT)).toBe('board');
     expect(keptReadOf('GET', `${ROOT}api/fleet`, ROOT)).toBe('fleet');
+    expect(keptReadOf('GET', `${ROOT}api/extensions`, ROOT)).toBe('extensions');
     expect(keptReadOf('GET', `${ROOT}plan/2026-12-01-x.md?embed=1`, ROOT)).toBe('plan');
   });
 
@@ -244,6 +245,18 @@ describe('workerMain', () => {
     const copy = await f.get(`${ROOT}api/board`);
     expect(Number.isNaN(Date.parse(copy?.headers.get(OFFLINE_COPY_HEADER) ?? ''))).toBe(false);
     expect(await copy?.json()).toEqual({ server: { repo: '/repo/a' } });
+  });
+
+  it('answers the extension list from the copy once the network rejects', async () => {
+    const f = fakeScope(ROOT);
+    workerMain(f.sw, config, helpers);
+    const listing = { extensions: [{ id: 'delivery', label: 'Delivery', client: false }] };
+    f.net.answer = () => new Response(JSON.stringify(listing), { status: 200 });
+    await f.get(`${ROOT}api/extensions`);
+    f.net.answer = null;
+    const copy = await f.get(`${ROOT}api/extensions`);
+    expect(copy?.headers.get(OFFLINE_COPY_HEADER)).not.toBeNull();
+    expect(await copy?.json()).toEqual(listing);
   });
 
   it('rejects where the network rejects and no copy exists', async () => {

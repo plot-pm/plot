@@ -8,7 +8,9 @@ import { SettingsView } from './components/SettingsView.tsx';
 import { readRegistration } from './lib/passkey-client.ts';
 import { PlanModal } from './components/PlanModal.tsx';
 import { SprintModal } from './components/SprintModal.tsx';
-import { boardTabOf, type BoardTab } from '@plot-pm/domain/rules/board-tab';
+import { BUILT_IN_BOARD_TABS, boardTabOf, boardTabPending, boardTabWaits, type BoardTab, type BuiltInBoardTab } from '@plot-pm/domain/rules/board-tab';
+import type { BoardExtensionListing } from '../contract/extension.ts';
+import { ExtensionTab } from './components/ExtensionTab.tsx';
 import { passkeySettings, type PasskeyRegistration } from '@plot-pm/domain/rules/passkey-settings';
 import { planLinkClick } from '@plot-pm/domain/rules/plan-link-click';
 import { revealsReleased } from '@plot-pm/domain/rules/workflow-phases';
@@ -193,19 +195,47 @@ const CLOSED_TIMEOUT_MS = 60_000;
  */
 type Tab = BoardTab;
 
+/** The labels of the built-in tabs. */
+const BUILT_IN_TAB_LABELS: Readonly<Record<BuiltInBoardTab, string>> = { discovery: 'Discovery', planning: 'Planning' };
+
+/** Replaces the URL's `?tab=` value without a history entry. */
+const writeTabRedirect = (redirect: Tab): void => {
+  const url = new URL(location.href);
+  url.searchParams.set('tab', redirect);
+  history.replaceState(null, '', url);
+};
+
 /**
  * Parse the tab from the URL. The decision is the domain's (`boardTabOf`); a
- * legacy value is replaced in the URL silently so existing bookmarks work.
+ * legacy value is replaced in the URL silently so existing bookmarks work. A
+ * value whose answer depends on the installed extensions (`boardTabWaits`)
+ * stays as it is until `/api/extensions` answers.
  */
-function parseTab(): Tab {
-  const { tab, redirect } = boardTabOf(new URLSearchParams(location.search).get('tab'));
-  if (redirect !== null) {
-    const url = new URL(location.href);
-    url.searchParams.set('tab', redirect);
-    history.replaceState(null, '', url);
-  }
+const parseTab = (): Tab => {
+  const param = new URLSearchParams(location.search).get('tab');
+  if (param !== null && boardTabWaits(param)) return param;
+  const { tab, redirect } = boardTabOf(param, []);
+  if (redirect !== null) writeTabRedirect(redirect);
   return tab;
-}
+};
+
+/**
+ * The installed board extensions as `/api/extensions` lists them, or `null`
+ * where the read fails or the answer holds no list: a failed read is unknown,
+ * not empty.
+ */
+const readExtensions = async (): Promise<BoardExtensionListing[] | null> => {
+  try {
+    // Bounded like the board and fleet polls: a read that never settles would
+    // hold the one-at-a-time guard and stop every later retry.
+    const res = await fetch(boardUrl('/api/extensions'), { signal: AbortSignal.timeout(POLL_TIMEOUT_MS) });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { extensions?: unknown };
+    return Array.isArray(body.extensions) ? (body.extensions as BoardExtensionListing[]) : null;
+  } catch {
+    return null;
+  }
+};
 
 /** The board's ticket card facts by ticket id, for the rows that offer *Create plan*. */
 const ticketFactsOf = (tickets: TicketLaneGroups | null | undefined): Map<string, CardFacts> => {
@@ -223,6 +253,18 @@ export function App() {
   const reader = useMemo(() => readerFrom(board?.server), [board?.server]);
   const [fleet, setFleet] = useState<Fleet | null>(null);
   const [tab, setTab] = useState<Tab>(parseTab);
+  // The installed board extensions; `null` until `/api/extensions` answers.
+  const [extensions, setExtensions] = useState<BoardExtensionListing[] | null>(null);
+  // A tab that waited for the extension list resolves once the list is known.
+  useEffect(() => {
+    if (extensions === null || !boardTabWaits(tab)) return;
+    const answer = boardTabOf(
+      tab,
+      extensions.map((extension) => extension.id),
+    );
+    if (answer.redirect !== null) writeTabRedirect(answer.redirect);
+    if (answer.tab !== tab) setTab(answer.tab);
+  }, [extensions, tab]);
   // Swimlanes are a LAYOUT of the same board, not a third tab: the question is
   // still "where does this work stand", only grouped by story as well as phase.
   // Off by default — with one story, rows cost width and add nothing.
@@ -337,7 +379,7 @@ export function App() {
   // surface's default and `'0'` is a choice, and `mineMode` tells them apart.
   const [mineStrict, setMineStrict] = useState<string | undefined>(() => readMineStrict());
   useEffect(() => setMineStrict(readMineStrict()), [tab]);
-  const mode: MineMode = mineMode(reader, { mineOnly: mineOnly ? '1' : '0', strict: mineStrict }, tab);
+  const mode: MineMode = mineMode(reader, { mineOnly: mineOnly ? '1' : '0', strict: mineStrict }, tab === 'discovery' ? 'discovery' : tab === 'delivery' ? 'delivery' : 'planning');
   // The control writes the opposite of the effective mode, not the negation of
   // the stored key: on Discovery with no stored key the mode is already `mine`.
   const onMineStrict = () => {
@@ -390,6 +432,18 @@ export function App() {
   // to move, and what moves the row is a re-read of git — so re-reads are the
   // thing worth counting.
   const [pulse, setPulse] = useState(0);
+  // The extension list is read at mount, and again after each board poll
+  // until a read answers, so a board opened offline finds its tabs once it is
+  // back online. One read at a time.
+  const readingExtensions = useRef(false);
+  useEffect(() => {
+    if (extensions !== null || readingExtensions.current) return;
+    readingExtensions.current = true;
+    void readExtensions().then((list) => {
+      readingExtensions.current = false;
+      if (list !== null) setExtensions(list);
+    });
+  }, [extensions, pulse]);
   // How many Start work clicks are outstanding. Only used to decide the poll
   // rate: a live control deserves a live view, and only while it is live.
   const [starting, setStarting] = useState(0);
@@ -1369,11 +1423,10 @@ export function App() {
         */}
         {/* Tab order: Discovery · Planning · Delivery — strategy → artifacts → execution */}
         <nav className="mr-auto flex min-w-0 flex-wrap gap-1" aria-label="Views">
-          {([
-            ['discovery', 'Discovery'],
-            ['planning', 'Planning'],
-            ['delivery', 'Delivery'],
-          ] as const).map(([key, label]) => (
+          {[
+            ...BUILT_IN_BOARD_TABS.map((key) => [key, BUILT_IN_TAB_LABELS[key]] as const),
+            ...(extensions ?? []).map((extension) => [extension.id, extension.label] as const),
+          ].map(([key, label]) => (
             <button
               key={key}
               type="button"
@@ -1518,6 +1571,13 @@ export function App() {
           ) : (
             <p className="text-sm text-slate-500">Loading…</p>
           )
+        ) : boardTabPending(
+            tab,
+            extensions === null ? null : extensions.map((extension) => extension.id),
+          ) ? (
+          // Until the list answers, and for the one render before a redirect
+          // lands, a waiting tab shows no other tab's content.
+          <p className="text-sm text-slate-500">Loading…</p>
         ) : tab === 'delivery' ? (
           fleet ? (
             // The poll rate is the client's own, and it is passed rather than
@@ -1621,6 +1681,8 @@ export function App() {
           ) : (
             <p className="text-sm text-slate-500">Loading…</p>
           )
+        ) : tab !== 'planning' && extensions?.some((extension) => extension.id === tab) ? (
+          <ExtensionTab key={tab} listing={extensions.find((extension) => extension.id === tab)!} />
         ) : error && !board ? (
           // DEGRADE, DO NOT HIDE — applied where it had not reached yet.
           //

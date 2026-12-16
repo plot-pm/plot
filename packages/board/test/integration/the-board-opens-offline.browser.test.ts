@@ -180,6 +180,33 @@ describe('the board opens offline', () => {
     }
   }, 120_000);
 
+  it('opens ?tab=delivery offline on the Delivery tab from the kept extension list, and keeps the tab in the URL', async () => {
+    const context = await browser.newContext();
+    try {
+      const page = await openAndKeep(context, root);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(async () => {
+              const scope = (await navigator.serviceWorker.ready).scope;
+              for (const name of await caches.keys()) {
+                if (await (await caches.open(name)).match(new URL('api/extensions', scope).href)) return true;
+              }
+              return false;
+            }),
+          { timeout: 30_000, message: 'the worker keeps the extension list' },
+        )
+        .toBe(true);
+      await context.setOffline(true);
+      await page.goto(`${root}?tab=delivery`);
+      const current = page.getByRole('navigation', { name: 'Views' }).locator('[aria-current="page"]');
+      await expect.poll(() => current.textContent(), { timeout: 30_000 }).toBe('Delivery');
+      expect(new URL(page.url()).searchParams.get('tab')).toBe('delivery');
+    } finally {
+      await context.close();
+    }
+  }, 120_000);
+
   it('sends a write to the network offline, where it fails', async () => {
     const context = await browser.newContext();
     try {

@@ -278,6 +278,20 @@ fs.mkdirSync(path.dirname(shippedArtifact), { recursive: true });
 fs.copyFileSync(distArtifact, shippedArtifact);
 fs.chmodSync(shippedArtifact, 0o755);
 
+// The in-repo Delivery extension as JavaScript, which the npm package's own
+// `board-extension.json` names: Node strips no types under `node_modules`, so
+// the installed package cannot load `src/extensions/delivery.ts`. The plugin
+// loads the `.ts` source through the repository root's `board-extension.json`.
+const deliveryExtensionArtifact = path.join(here, 'dist/extensions/delivery.mjs');
+await esbuild.build({
+  entryPoints: [path.join(here, 'src/extensions/delivery.ts')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+  outfile: deliveryExtensionArtifact,
+});
+
 // The master agent's entry point: the same controller, reached without HTTP.
 //
 // A SECOND artifact rather than a flag on the first. `src/server/index.ts`
