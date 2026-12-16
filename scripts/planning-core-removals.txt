@@ -499,6 +499,9 @@ add packages/domain/src/subpath/rules-board-watch.ts
 add packages/domain/src/subpath/workflows-release-approve.ts
 add packages/domain/src/subpath/workflows-state-sync.ts
 add packages/domain/src/subpath/workflows-reconcile.ts
+add packages/domain/src/subpath/rules-main-checkout-write.ts
+add packages/domain/src/subpath/rules-controller-gate.ts
+add packages/domain/src/rules/controller-work-refusal.ts
 add packages/domain/src/workflows/reconcile-estate.ts
 add packages/domain/src/workflows/merged-name.ts
 

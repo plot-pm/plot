@@ -13,6 +13,8 @@
     "./entities/*": "./src/entities/*.ts",
     "./ports/*": "./src/ports/*.ts",
     "./rules/board-watch": "./src/subpath/rules-board-watch.ts",
+    "./rules/controller-gate": "./src/subpath/rules-controller-gate.ts",
+    "./rules/main-checkout-write": "./src/subpath/rules-main-checkout-write.ts",
     "./workflows/release-approve": "./src/subpath/workflows-release-approve.ts",
     "./workflows/state-sync": "./src/subpath/workflows-state-sync.ts",
     "./workflows/reconcile": "./src/subpath/workflows-reconcile.ts",
