@@ -965,7 +965,7 @@ jobs:
 
   # ── Fleet: `@plot-pm/fleet` holds the supervisor tick, the agent loop and
   #    their shared modules, and runs in its own job so the board's jobs never
-  #    name the package. The board build writes `packages/fleet/dist/` and the
+  #    name the package. The board build writes the fleet's `dist/` and the
   #    shipped fleet bundles, which `worker-loop-bundle.test.ts` reads.
   fleet:
     runs-on: ubuntu-latest
