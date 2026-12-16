@@ -14,6 +14,7 @@ import {
 import { ceilingFor } from './fleet-size.ts';
 import { sliceHold, startabilityVerdict } from './verdict.ts';
 import { branchForeignReason } from './slice-foreign-repo.ts';
+import { planSlug } from './release-scope.ts';
 
 /**
  * The planners behind auto-dispatch: which plans to fan out on a pulse, and how
@@ -54,16 +55,6 @@ export interface AutoDispatchPlan {
    */
   max: number;
 }
-
-/**
- * The plan slug `plot-dispatch.sh` will use to find the plan file — the basename
- * with its `YYYY-MM-DD-` prefix and `.md` suffix stripped, the exact spelling
- * the `/api/dispatch` route already sends and `deriveSlices` writes into a row's
- * `plan`.
- */
-export const planSlug = (file: string): string => {
-  return file.replace(/^.*\//, '').replace(/^\d{4}-\d{2}-\d{2}-/, '').replace(/\.md$/, '');
-};
 
 /**
  * The states that OCCUPY A SLOT are exactly the LIVE ones — {@link LIVE_STATES},
@@ -1060,3 +1051,5 @@ export const pruneInFlight = (
   }
   return stillPending;
 };
+
+export { planSlug } from './release-scope.ts';

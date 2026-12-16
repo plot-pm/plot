@@ -1,7 +1,7 @@
-import type { ReleaseHoldView } from '../entities/release-hold-person.ts';
+import type { ReleaseHoldView } from '../entities/held-release.ts';
 import type { PasskeyRegistration } from './passkey-settings.ts';
 import { APPROVE_PENDING, APPROVE_REGISTER_FIRST, releaseApprovable, type ReleaseApprovable, type ReleasePrReading } from './release-approvable.ts';
-import { passkeyOriginReason } from './release-hold-person.ts';
+import { passkeyOriginReason } from './passkey-settings.ts';
 import type { ReleaseHoldable } from './release-prepare.ts';
 
 /** The wording of a disabled button while the board's payload carries no hold view. */

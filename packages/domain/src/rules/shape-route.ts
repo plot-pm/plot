@@ -5,7 +5,7 @@
  * @concept plan-shape
  */
 import type { ShapeRoundRecord } from '../entities/shape-round-record.ts';
-import type { RunLogLine } from '../ports/run-log.ts';
+import type { RunLogLine } from '../entities/run-log-line.ts';
 import { approvalArm, type ArmShape } from './approval-arm.ts';
 import { personCause } from './person-cause.ts';
 import { routeOutcome, type RouteSeverity } from './route-outcome.ts';

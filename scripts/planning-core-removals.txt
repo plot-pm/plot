@@ -494,6 +494,9 @@ glob packages/domain/src/adapters/merger-app/**
 glob packages/domain/src/adapters/review-start/**
 glob packages/domain/src/adapters/harness/**
 glob packages/domain/src/adapters/ci-workflow-path.ts
+add packages/domain/src/rules/controller-work-refusal.ts
+add packages/domain/src/workflows/reconcile-estate.ts
+add packages/domain/src/workflows/merged-name.ts
 
 group tests present
 row - `test/reconcile/`, `test/e2e/`, `packages/*/test/`, `packages/domain/corpus/`

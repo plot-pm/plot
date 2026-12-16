@@ -1,5 +1,5 @@
 import type { Worktree, ReapRefusal } from '../entities/worktree.ts';
-import { reapRefusals } from '../entities/worktree.ts';
+import { reapRefusals } from '../rules/reapable.ts';
 import { type Decision, type Write, decide } from './decision.ts';
 
 /**

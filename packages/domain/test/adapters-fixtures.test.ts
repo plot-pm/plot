@@ -19,7 +19,7 @@ import {
   type PrCreateRequest,
   type PrLookup,
   type ShaRun,
-} from '../src/index.ts';
+} from '../src/package-entry.ts';
 
 /**
  * The fixture adapters, asserted as adapters.

@@ -4,7 +4,7 @@ import {
   branchesWanted, slicesDeferred,
   type Pr, type Agent, type Worktree, type Sprint, type SprintItem, type Story, type Issue,
   type Plan, type Slice,
-} from '../src/index.ts';
+} from '../src/package-entry.ts';
 
 /**
  * THE CARDINALITY DIAGRAM, EXPRESSED IN THE TYPES.

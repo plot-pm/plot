@@ -19,7 +19,7 @@ import {
   type PlanRecord,
   type HeldSlice,
   type HandOverReading,
-} from '../src/index.ts';
+} from '../src/package-entry.ts';
 import { refsFixture } from '../src/adapters/refs/refs-fixture.ts';
 import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.ts';
 import { readSliceBase } from '../src/workflows/slice-base-reader.ts';

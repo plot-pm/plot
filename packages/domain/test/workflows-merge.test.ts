@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { merge, mergeAt, readStack, type MergeReadings, type MergePorts } from '../src/workflows/index.ts';
+import { merge, mergeAt, readStack, type MergeReadings, type MergePorts } from '../src/package-entry.ts';
 import { readUnsettled } from '../src/workflows/unsettled-line.ts';
 import { mergeArm, type SlicePrNextReadings } from '../src/rules/slice-pr-next.ts';
 import type { Pr } from '../src/entities/pr.ts';

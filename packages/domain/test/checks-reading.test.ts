@@ -9,7 +9,7 @@ import {
   ciDisplayName,
   type Checks,
   type ChecksReadings,
-} from '../src/index.ts';
+} from '../src/package-entry.ts';
 
 /**
  * The checks reading — asserted with NO BROWSER, NO BOARD SERVER, NO SHELL.

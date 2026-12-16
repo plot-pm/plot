@@ -1,5 +1,15 @@
 import { checkChangeset } from './changeset.ts';
-import type { MergeReading } from './reapable.ts';
+
+/**
+ * What the host was able to say about whether a branch's work landed.
+ *
+ * `unreachable` is distinct from `not-merged` because the readings differ even
+ * though the verdict does not: the first means the question could not be put,
+ * the second means it was answered no. Both refuse — silence is never
+ * permission — and keeping them apart is what lets an unaskable host be
+ * triggered against a fixture rather than only inferred.
+ */
+export type MergeReading = 'merged' | 'not-merged' | 'unreachable';
 
 /**
  * What a desk's merge reading can say: one of the host's three answers, or

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answered, failed, holdFromRestriction, restrictionReadNeeded, unaskable } from '../src/index.ts';
+import { answered, failed, holdFromRestriction, restrictionReadNeeded, unaskable } from '../src/package-entry.ts';
 import { proposeStateBranch, restrictsPushOrMerge } from '../src/rules/state-branch.ts';
 
 describe('holdFromRestriction', () => {

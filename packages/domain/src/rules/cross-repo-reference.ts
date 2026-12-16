@@ -1,4 +1,14 @@
 /**
+ * The key one foreign PR is held under, by the walk's memo and by the store:
+ * `owner/repo#N` with the repository in lower case.
+ *
+ * @param reference - the PR's repository and number.
+ * @returns the key.
+ */
+export const foreignPrKey = (reference: CrossRepoReference): string =>
+  `${reference.repo.toLowerCase()}#${reference.number}`;
+
+/**
  * Reads the PR references a plan's slice lines name.
  *
  * A claim line is a list item `- \`<branch>\` …` or a heading carrying

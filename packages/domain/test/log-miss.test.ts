@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { logMissNotFound, logMissWord, type LogMissReason } from '../src/index.ts';
+import { logMissNotFound, logMissWord, type LogMissReason } from '../src/package-entry.ts';
 
 const reasons: LogMissReason[] = ['no-worktree', 'no-log', 'unreadable', 'pulse-partial', 'no-pulse'];
 

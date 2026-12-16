@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isAgentFree, whyNotFree, isFree, freeLoop, whyNotFreeLoop, type AgentReading, type FreeLoopReading } from '../src/index.ts';
+import { isAgentFree, whyNotFree, isFree, freeLoop, whyNotFreeLoop, type AgentReading, type FreeLoopReading } from '../src/package-entry.ts';
 
 /**
  * `free` — the question the eight process states deliberately do not answer.

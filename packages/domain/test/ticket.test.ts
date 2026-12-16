@@ -26,7 +26,7 @@ describe('decodeTicketRecord', () => {
 describe('ticketReading', () => {
   it('tells none, pending, opened and unreadable apart', () => {
     expect(ticketReading('none', HEAD)).toEqual({ read: 'record', ticket: 'none' });
-    expect(ticketReading({ v: 1, pr: 7, ticket: 'pending', at: 'x' }, HEAD)).toEqual({ read: 'record', ticket: 'pending' });
+    expect(ticketReading({ pr: 7, ticket: 'pending' }, HEAD)).toEqual({ read: 'record', ticket: 'pending' });
     expect(ticketReading(opened, HEAD)).toEqual({ read: 'record', ticket: 'opened', id: '#12', coversHead: true });
     expect(ticketReading(opened, 'b'.repeat(40))).toMatchObject({ coversHead: false });
     expect(ticketReading('unreadable', HEAD)).toEqual({ read: 'unread' });

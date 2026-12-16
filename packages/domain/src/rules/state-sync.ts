@@ -16,8 +16,12 @@
  * @concept state-sync
  */
 import type { StateWriteTarget } from './write-target.ts';
-import { BRIEFS_DIR } from './brief-path.ts';
-import { HOLD_FILE } from './hold-clear.ts';
+
+/** The file the phase gate reads its per-branch review holds from, relative to the repository root. */
+export const HOLD_FILE = '.plot/hold';
+
+/** The directory every brief lives in, relative to the repository root. */
+export const BRIEFS_DIR = '.plot/briefs';
 
 /** The directories Plot writes, from the config keys that name them. */
 export interface SyncPathKeys {

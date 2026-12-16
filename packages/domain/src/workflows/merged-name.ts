@@ -1,4 +1,4 @@
-import type { PrIndexRow } from '../entities/pr-index.ts';
+import type { PrIndexRow } from '../entities/pr-row.ts';
 import type { PortResult } from '../port-result.ts';
 import type { MergedAnswer } from '../ports/host.ts';
 import { indexMergedPr } from '../rules/known-pr.ts';

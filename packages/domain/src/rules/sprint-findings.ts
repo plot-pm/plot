@@ -1,11 +1,9 @@
-import type { FixerAttemptsRecord } from '../entities/fixer-attempts.ts';
-import type { RouteDecisionRecord } from '../entities/route-decision.ts';
-import type { TicketRecord } from '../entities/ticket-record.ts';
+import type { FixerAttemptsFacts, RouteDecisionFacts, TicketRecordFacts } from '../entities/finding-facts.ts';
 import type { PortResult } from '../port-result.ts';
-import type { RunLogLine } from '../ports/run-log.ts';
+import type { RunLogLine } from '../entities/run-log-line.ts';
 import type { ClosedIssues } from '../ports/tracker.ts';
 import { personOutcome } from './person-outcome.ts';
-import { reviewRoutes, reviewVerdict, type FindingRoute } from './review-verdict.ts';
+import { reviewRoutes, reviewVerdict, type FindingRoute } from './verdict-text.ts';
 import { routeOutcome, type Route, type RouteSeverity } from './route-outcome.ts';
 import { shapeRouteWord } from './shape-route.ts';
 import { slugOf } from './state-transition.ts';
@@ -39,11 +37,11 @@ export interface SprintFindingsInput {
   /** The verdict files of the sprint's PRs. */
   verdicts: readonly SprintVerdictReading[];
   /** The fixer attempts records of the sprint's PRs. */
-  attempts: readonly FixerAttemptsRecord[];
+  attempts: readonly FixerAttemptsFacts[];
   /** The ticket records of the sprint's PRs. */
-  tickets: readonly TicketRecord[];
+  tickets: readonly TicketRecordFacts[];
   /** The route decision records of the sprint's PRs. */
-  decisions: readonly RouteDecisionRecord[];
+  decisions: readonly RouteDecisionFacts[];
   /** The tracker's `issueListClosed` answer from the sprint's Start. */
   closed: PortResult<ClosedIssues>;
   /**

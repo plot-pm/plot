@@ -10,7 +10,7 @@ import {
   type BranchPrReading,
   type ClaimReleaseReadings,
   type ClaimReleasePrReading,
-} from '../src/workflows/index.ts';
+} from '../src/package-entry.ts';
 import { answered, failed, unaskable } from '../src/port-result.ts';
 
 /**

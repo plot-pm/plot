@@ -5,8 +5,6 @@ import {
   hasNoReceipt,
   isFinalHttpAction,
   type ControllerAction,
-  controllerRefusal,
-  finalControllerRefusal,
   type ControllerGateReadings,
   mayRunController,
   mergeCalls,
@@ -18,6 +16,7 @@ import {
   withoutMessageSinks,
   withoutQuotedHeredocs,
 } from '../src/rules/controller-gate.ts';
+import { controllerRefusal, finalControllerRefusal } from '../src/rules/controller-work-refusal.ts';
 import { controllerHttpAction, controllerInvocation } from '../src/rules/ci-suite.ts';
 import { prPersonHold } from '../src/rules/pr-hold-person.ts';
 import type { PrHoldReading } from '../src/entities/pr-hold-person.ts';

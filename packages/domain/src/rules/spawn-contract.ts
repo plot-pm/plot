@@ -27,6 +27,7 @@
  */
 
 import type { BoardStatus } from './default-branch.ts';
+import { mainCheckoutRefusalText } from './main-checkout-write.ts';
 
 /** The number every unattended spawn's environment carries today. */
 export const SPAWN_CONTRACT = 9;
@@ -329,3 +330,80 @@ export const SPAWN_CONTRACT_SHAPE: readonly SpawnContractVariableShape[] = [
     ],
   },
 ] as const;
+
+/** A {@link SpawnContractReading} that proves a skew: see {@link provenSkew}. */
+type SkewedReading = { readonly number: number };
+
+/**
+ * Whether `reading` proves this process's spawner carried a different
+ * {@link SPAWN_CONTRACT} number than this gate: a number that differs.
+ * `absent`, `empty` and `unreadable` carry no number and prove nothing.
+ *
+ * Narrows to {@link SkewedReading} so {@link spawnerSkewLines} handles only a
+ * number.
+ *
+ * @param reading - the gate's reading of its own spawn contract.
+ * @returns true for a number other than {@link SPAWN_CONTRACT}, false otherwise.
+ */
+const provenSkew = (reading: SpawnContractReading): reading is SkewedReading =>
+  typeof reading === 'object' && reading.number !== SPAWN_CONTRACT;
+
+/**
+ * The paragraph naming a proven spawn-contract skew: the spawner's number
+ * against this gate's, the direction of the skew, and the instruction to a
+ * by-design writer to stop and report rather than route around the refusal.
+ *
+ * @param reading - a reading {@link provenSkew} has already proven skewed.
+ * @returns the paragraph's lines.
+ */
+const spawnerSkewLines = (reading: SkewedReading): readonly string[] => {
+  const direction = reading.number < SPAWN_CONTRACT ? 'older' : 'newer';
+  return [
+    '',
+    `  The process that spawned this agent carried spawn contract ${reading.number}, against this gate's ${SPAWN_CONTRACT} — it`,
+    `  loaded ${direction} gate-reading code than this gate. If this run writes the main checkout BY DESIGN`,
+    '  (deliver, reslice, story, auto-deliver or brief), stop and report this refusal rather than working',
+    '  around it: a stale spawner is the likely cause, not a mistake in this command.',
+  ];
+};
+
+/**
+ * The paragraph for an `absent` reading: the run carries no spawn contract,
+ * and the two callers that leave the variable unset. It names neither as the
+ * cause and gives no instruction.
+ */
+const absentContractLines: readonly string[] = [
+  '',
+  '  This run carries no spawn contract (PLOT_SPAWN_CONTRACT is unset), so its spawner is older than spawn',
+  '  contract 1 or it runs outside Plot\'s spawn code (for example ralph-sprint.sh, a CI job, or a shell that',
+  '  exports PLOT_UNATTENDED=1).',
+];
+
+/**
+ * The refusal text for a mutating git call an unattended agent
+ * (`PLOT_UNATTENDED=1`) ran against the main checkout.
+ *
+ * A proven spawn-contract skew ({@link provenSkew}) adds a paragraph naming
+ * both numbers and telling a by-design writer to stop and report, and drops
+ * the "disposable worktree" sentence. An `absent` reading adds a paragraph
+ * saying the run carries no spawn contract and keeps that sentence. `empty`,
+ * `unreadable` or an equal number add no paragraph and keep the sentence.
+ *
+ * @param scriptDir - the absolute directory holding the plot scripts, so the
+ *   refusal names the desk helper by path.
+ * @param reading - the gate's reading of its own spawn contract.
+ * @returns the text for stderr.
+ */
+export const mainCheckoutWriteRefusal = (scriptDir: string, reading: SpawnContractReading): string => {
+  const skewed = provenSkew(reading);
+  return mainCheckoutRefusalText(scriptDir, {
+    spawner: [...(skewed ? spawnerSkewLines(reading) : []), ...(reading === 'absent' ? absentContractLines : [])],
+    closing: skewed
+      ? []
+      : [
+          '',
+          '  If this really is bookkeeping that belongs on the main checkout (e.g. advancing a shared ref), route it',
+          '  through a disposable worktree the way plot-dispatch.sh books its Started record, rather than writing here.',
+        ],
+  });
+};

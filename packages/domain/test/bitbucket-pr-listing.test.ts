@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { bitbucketPrListing } from '../src/adapters/host/bitbucket-pr-listing.ts';
-import { emptySnapshot, PrIndexRowSchema } from '../src/index.ts';
+import { emptySnapshot, PrIndexRowSchema } from '../src/package-entry.ts';
 import type { PortResult } from '../src/port-result.ts';
 import type { PrListing } from '../src/ports/host.ts';
 import { recordReading } from '../src/rules/snapshot-record.ts';

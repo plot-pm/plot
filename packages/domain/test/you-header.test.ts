@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_PHASE_MAP, parsePhaseMap, TICKETS_ANCHOR, todoList, youHeader, deliveryGroupAnchor,
   type PhaseMap, type YouHeaderInput,
-} from '../src/index.ts';
+} from '../src/package-entry.ts';
 
 const repoMap = (): PhaseMap => {
   const parsed = parsePhaseMap('Discovery = story:*; Design = plan:draft, plan:design; Development = plan:approved; Testing = plan:delivered; Released = plan:released');

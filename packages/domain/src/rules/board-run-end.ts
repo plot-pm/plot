@@ -11,7 +11,7 @@
  *
  * @concept board-run-end
  */
-import type { AgentRunEnd } from '../ports/agent-run.ts';
+import type { AgentRunEnd } from '../entities/run-end.ts';
 import { writtenPathResolution } from './written-path.ts';
 
 /** Which hand-back a board role ends with. */

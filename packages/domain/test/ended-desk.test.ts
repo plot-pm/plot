@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { endedDeskPlacement, endingStopNote, freeWaitEnded, readEnding, restartOffered, type EndedDeskReadings, type EndingReading } from '../src/index.ts';
+import { endedDeskPlacement, endingStopNote, freeWaitEnded, readEnding, restartOffered, type EndedDeskReadings, type EndingReading } from '../src/package-entry.ts';
 import { agentLoop, type AgentLoopReadings } from '../src/workflows/agent-loop.ts';
 import { killedWorkerEnding } from '../src/rules/ending-action.ts';
 import { deskFs } from '../src/adapters/desk/desk-fs.ts';

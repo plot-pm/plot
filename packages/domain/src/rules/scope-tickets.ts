@@ -2,9 +2,24 @@ import type { Issue } from '../entities/issue.ts';
 import type { DeliveryMine } from './delivery-placement.ts';
 import { isMineStrict, mineOwnership, ownedTicket, ownership, type Reader, type TicketSource } from './ownership.ts';
 import type { TrackerReading } from './issue-source.ts';
-import { findOpenReviewIssue } from './review-issue.ts';
 import { ticketPhase, type TicketPlan } from './ticket-phase.ts';
 import type { PlanItReason } from './tickets-section.ts';
+
+export const TITLE_PREFIX = 'plot-review: ';
+
+/**
+ * The open follow-up issue of one PR, among issues that carry the review label.
+ *
+ * A title matches when it starts with `plot-review: ` and ends with
+ * ` on PR #<pr>`, so `PR #1` does not match `PR #12`. The caller passes open
+ * issues carrying {@link REVIEW_ISSUE_LABEL}; this function reads titles only.
+ *
+ * @param issues - the open issues carrying the review label.
+ * @param pr - the PR number.
+ * @returns the first match in the given order, or null.
+ */
+export const findOpenReviewIssue = (issues: readonly Issue[], pr: number): Issue | null =>
+  issues.find((issue) => issue.title.startsWith(TITLE_PREFIX) && issue.title.endsWith(` on PR #${pr}`)) ?? null;
 
 /** The sentence each scope group shows under its rows where the tracker read is incomplete. */
 export const SCOPE_INCOMPLETE = 'The tracker read is incomplete; this list may miss tickets.';

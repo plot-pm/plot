@@ -6,6 +6,22 @@ import {
   type UnclaimedTree,
 } from '../rules/unclaimed.ts';
 import { type Decision, type Write, decide } from './decision.ts';
+import type { ReaderLock } from '../ports/reader-lock.ts';
+import { heartbeatIsFresh } from '../rules/reader-election.ts';
+
+/**
+ * Whether a fleetd heartbeat is live for a repository.
+ *
+ * @param lock - the reader lock port.
+ * @param backend - the host backend word, which keys the lock.
+ * @param now - the clock reading in milliseconds.
+ * @returns true where a heartbeat named `fleetd` is fresh; `'unknown'` where the heartbeats could not be read.
+ */
+export const fleetLiveAt = async (lock: Pick<ReaderLock, 'heartbeats'>, backend: string, now: number): Promise<boolean | 'unknown'> => {
+  const read = await lock.heartbeats(backend);
+  if (!read.ok) return 'unknown';
+  return read.value.some((beat) => beat.name === 'fleetd' && heartbeatIsFresh(beat.at, now));
+};
 
 /**
  * What ONE tick read of the estate.

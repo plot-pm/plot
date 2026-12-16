@@ -1,5 +1,5 @@
 import { fencedLines } from '../rules/fences.ts';
-import { HOLD_FILE } from '../rules/hold-clear.ts';
+import { HOLD_FILE } from '../rules/state-sync.ts';
 import { memberLineIndex } from '../rules/sprint-membership.ts';
 import type { Decision, Write } from './decision.ts';
 
