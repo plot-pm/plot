@@ -12,7 +12,7 @@ import {
   type WaitsReading,
 } from '../rules/branch-state.ts';
 import { realCommits } from '../rules/empty-claim.ts';
-import { bbThrottleCause, type BbThrottleCause } from '../rules/bb-ledger.ts';
+import { bbThrottleCause, type BbThrottleCause } from '../rules/pr-status.ts';
 import { refusalKindOfWords } from '../rules/refusal.ts';
 import { encodeListingKey, type CarriedPrStates, type ReportedListingRow } from '../rules/scan-listing.ts';
 import { mergeDetectOf, mergedBySubject, type MergeDetect } from '../rules/merge-subject.ts';

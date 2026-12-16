@@ -2,6 +2,7 @@ import type { LimitBasis } from '../entities/limit.ts';
 import { FALLBACK_WINDOW_MS } from './budget-record.ts';
 import type { SpendRate } from './budget-record.ts';
 import { msUntilReset } from './reaction.ts';
+import { boardSharePerHour } from './refusal.ts';
 
 /** Milliseconds in the hour every rate here is stated over. */
 const HOUR_MS = 60 * 60 * 1000;
@@ -95,22 +96,6 @@ export const MAX_CADENCE_STRETCH = 8;
  * than the smoothing ever saves.
  */
 export const CADENCE_DAMPING = 0.25;
-
-/**
- * What one board is entitled to spend an hour, in host requests.
- *
- * DERIVED FROM THE CADENCE, NEVER WRITTEN DOWN TWICE. A board refreshing every
- * `intervalMs` at `costPerRefresh` requests spends exactly this — 60 an hour on
- * every host today, which is why `prRefreshMsFor` multiplies the interval by the
- * cost in the first place. Computing it here rather than importing a constant
- * keeps the two from drifting: move the interval and this moves with it.
- *
- * @param intervalMs - the interval between refreshes.
- * @param costPerRefresh - what one refresh costs in host requests.
- * @returns the requests an hour a board at that cadence spends.
- */
-export const boardSharePerHour = (intervalMs: number, costPerRefresh: number): number =>
-  (HOUR_MS / intervalMs) * costPerRefresh;
 
 /** One loop's own request count, taken over its own cadence. */
 export interface LoopSpend {
@@ -481,3 +466,5 @@ export const cadenceRateOf = <T extends Pick<SpendRate, 'perHour'>>(
   if (gate.nextAt < now - interval) return rate;
   return { ...rate, perHour: Math.max(0, rate.perHour - issueSpendPerHour(gate.requests)) };
 };
+
+export { boardSharePerHour } from './refusal.ts';

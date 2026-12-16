@@ -8,7 +8,7 @@ import type { PlanRecord } from '../ports/plan-store.ts';
 import type { BranchReading, BranchStageReadings, PrDetail } from './plan-walk-branches.ts';
 import type { DeskReading, DeskStageReadings } from './plan-walk-desks.ts';
 import type { Estate } from './plan-walk-estate.ts';
-import type { BbThrottleCause } from '../rules/bb-ledger.ts';
+import type { BbThrottleCause } from '../rules/pr-status.ts';
 import { pulseOmitsPlan } from '../rules/counted-slices.ts';
 import type { SpikeUnlicensed } from '../rules/spike.ts';
 import { spikeCardState } from '../rules/spike-confirm.ts';

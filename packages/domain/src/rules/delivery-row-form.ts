@@ -21,6 +21,9 @@ import { NO_SPRINT_WORD } from './sprint-selection.ts';
 import { pill, type StatusPill } from './status-pill.ts';
 import { conflictActionOf, type ConflictAction } from './conflict-action.ts';
 import { type LinkTarget } from './link-icon.ts';
+import { REASON_VERB, reasonVerb, youKindWord } from './todo-list.ts';
+
+export { REASON_VERB, reasonVerb, youKindWord };
 
 /** The seven columns of a Delivery row, in the order they render. */
 export const ROW_COLUMNS = ['kind', 'item', 'where', 'status', 'by', 'age', 'do'] as const;
@@ -315,34 +318,24 @@ export const noActorDo = (cause: string | undefined): NoActorDo => {
  * because `placeDelivery` sends release items to no section, so it has no consequence.
  */
 export const REASON_DO: Record<YouReason, ReasonDo> = {
-  'draft-plan': { verb: 'Interrogate', action: 'interrogate', tone: 'amber', consequence: slicesWait },
-  'plan-approval': { verb: 'Approve', action: 'approve', tone: 'red', consequence: slicesWait },
-  'spike-approval': { verb: 'Approve spike', action: 'approve-spike', tone: 'red', consequence: fixed('the spike waits') },
-  'release-approval': { verb: 'Approve release', action: 'release-approve', tone: 'red', consequence: () => null },
-  'test-delivered-plan': { verb: 'Test', action: 'deliver', tone: 'red', consequence: fixed('the release waits') },
-  'review-pr': { verb: 'Review', action: 'review', tone: 'red', consequence: fixed('the merge waits') },
-  'blocked-marker': { verb: 'Answer', action: 'continue', tone: 'red', consequence: fixed('the agent waits') },
-  'fleet-stuck': { verb: 'Unblock', action: 'unblock', tone: 'red', consequence: fixed('the fleet waits') },
-  'merge-conflict': { verb: 'Resolve', action: 'resolve-conflict', tone: 'red', consequence: fixed('the merge waits') },
-  'person-comment': { verb: 'Answer', action: 'answer-comment', tone: 'red', consequence: fixed('the merge waits') },
-  'pr-held': { verb: 'Lift', action: 'pr-hold-lift', tone: 'red', consequence: fixed('the merge waits') },
-  'agent-died': { verb: 'Restart', action: 'restart', tone: 'red', consequence: fixed('the slice stopped') },
-  'no-actor': { verb: noActorDo(undefined).verb, action: 'no-actor', tone: 'red', consequence: ({ nobody }) => noActorDo(nobody).consequence },
-  loose: { verb: 'Release or delete', action: 'release-or-delete', tone: 'grey', consequence: () => null },
-  'slice-refused': { verb: 'Dispatch', action: 'dispatch', tone: 'red', consequence: fixed('the slice stays held') },
-  unbooked: { verb: 'Book as Released', action: 'release-finish', tone: 'red', consequence: fixed('the plans stay Delivered') },
-  'main-run-blocked': { verb: 'Open run', action: 'open-run', tone: 'red', consequence: fixed('merges into main wait') },
+  'draft-plan': { verb: REASON_VERB['draft-plan'], action: 'interrogate', tone: 'amber', consequence: slicesWait },
+  'plan-approval': { verb: REASON_VERB['plan-approval'], action: 'approve', tone: 'red', consequence: slicesWait },
+  'spike-approval': { verb: REASON_VERB['spike-approval'], action: 'approve-spike', tone: 'red', consequence: fixed('the spike waits') },
+  'release-approval': { verb: REASON_VERB['release-approval'], action: 'release-approve', tone: 'red', consequence: () => null },
+  'test-delivered-plan': { verb: REASON_VERB['test-delivered-plan'], action: 'deliver', tone: 'red', consequence: fixed('the release waits') },
+  'review-pr': { verb: REASON_VERB['review-pr'], action: 'review', tone: 'red', consequence: fixed('the merge waits') },
+  'blocked-marker': { verb: REASON_VERB['blocked-marker'], action: 'continue', tone: 'red', consequence: fixed('the agent waits') },
+  'fleet-stuck': { verb: REASON_VERB['fleet-stuck'], action: 'unblock', tone: 'red', consequence: fixed('the fleet waits') },
+  'merge-conflict': { verb: REASON_VERB['merge-conflict'], action: 'resolve-conflict', tone: 'red', consequence: fixed('the merge waits') },
+  'person-comment': { verb: REASON_VERB['person-comment'], action: 'answer-comment', tone: 'red', consequence: fixed('the merge waits') },
+  'pr-held': { verb: REASON_VERB['pr-held'], action: 'pr-hold-lift', tone: 'red', consequence: fixed('the merge waits') },
+  'agent-died': { verb: REASON_VERB['agent-died'], action: 'restart', tone: 'red', consequence: fixed('the slice stopped') },
+  'no-actor': { verb: REASON_VERB['no-actor'], action: 'no-actor', tone: 'red', consequence: ({ nobody }) => noActorDo(nobody).consequence },
+  loose: { verb: REASON_VERB['loose'], action: 'release-or-delete', tone: 'grey', consequence: () => null },
+  'slice-refused': { verb: REASON_VERB['slice-refused'], action: 'dispatch', tone: 'red', consequence: fixed('the slice stays held') },
+  unbooked: { verb: REASON_VERB['unbooked'], action: 'release-finish', tone: 'red', consequence: fixed('the plans stay Delivered') },
+  'main-run-blocked': { verb: REASON_VERB['main-run-blocked'], action: 'open-run', tone: 'red', consequence: fixed('merges into main wait') },
 };
-
-/**
- * The word the Kind cell of a You row shows for an item kind: `PR` for a PR, the kind itself otherwise.
- *
- * @param kind - the placed item's kind.
- */
-export const youKindWord = (kind: ItemKind): string => (kind === 'pr' ? 'PR' : kind);
-
-/** The verb a You row leads with, which the DO column and the to-do list's lines also show. */
-export const reasonVerb = (reason: YouReason): string => REASON_DO[reason].verb;
 
 /** The gate readings of a PR as `CI ⟳ #3234` and `review ✗`; absent where a gate was not read. */
 const gateValue = (pr: PrReading | undefined, ciRun: string | undefined): string | null => {
