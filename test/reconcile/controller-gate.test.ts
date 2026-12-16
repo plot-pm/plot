@@ -714,7 +714,7 @@ test('controller gate: an unquoted heredoc feeding a command other than git comm
   assert.equal(run(dir, cmd).status, 2, 'a heredoc feeding cat is not a commit message');
 });
 
-// Each command below runs a gated script or an unpinned merge, and each was
+// Each command below runs a gated script, and each was
 // allowed by the first message-sink strip (#2544). The strip may blank only
 // text the shell never runs.
 const SINK_BYPASSES = [

@@ -5,7 +5,7 @@ import { promptEnvOf, workerCommandPromptEnv } from '../src/rules/prompt-env.ts'
 const GATE = {
   CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
   PLOT_BACKGROUND_DENY: 'Monitor,ScheduleWakeup,CronCreate,TaskStop,ListAgents',
-  PLOT_SPAWN_CONTRACT: '9',
+  PLOT_SPAWN_CONTRACT: '10',
 };
 
 describe('promptEnvOf', () => {
