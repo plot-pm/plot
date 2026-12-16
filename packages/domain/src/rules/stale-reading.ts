@@ -1,6 +1,5 @@
-import type { ForeignPrIndex } from '../entities/foreign-pr-index.ts';
 import type { HostReach } from './branch-state.ts';
-import { foreignPrKey } from './foreign-pr-store.ts';
+import { foreignPrKey } from './cross-repo-reference.ts';
 
 /**
  * When each store last read the answers it holds, ISO-8601, this machine's
@@ -16,6 +15,12 @@ export interface StoreReadTimes {
   foreign?: ReadonlyMap<string, string>;
 }
 
+/** The rows of a foreign PR store that {@link foreignStoreReadTimes} reads. */
+export interface ForeignStoreRows {
+  /** Each merged foreign PR: the host's backend word, the repository, the number, and when it was read. */
+  readonly rows: readonly { readonly backend: string; readonly repo: string; readonly number: number; readonly at: string }[];
+}
+
 /**
  * The read time of each foreign PR the foreign PR store holds for one backend.
  *
@@ -24,7 +29,7 @@ export interface StoreReadTimes {
  * @returns each key, as {@link foreignPrKey} spells it, to its row's `at`;
  *   empty for a missing store or an empty backend word.
  */
-export const foreignStoreReadTimes = (index: ForeignPrIndex | null, backend: string): ReadonlyMap<string, string> =>
+export const foreignStoreReadTimes = (index: ForeignStoreRows | null, backend: string): ReadonlyMap<string, string> =>
   new Map(
     (index?.rows ?? [])
       .filter((row) => backend !== '' && row.backend === backend)

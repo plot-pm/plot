@@ -1,4 +1,4 @@
-import type { IssueIndexRow } from '../entities/issue-index.ts';
+import type { IssueIndexRow } from '../entities/issue-rows.ts';
 import { releaseOf } from './release-of.ts';
 
 /** The one field of an issue row the release counts read. */

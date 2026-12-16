@@ -1,4 +1,4 @@
-import type { InboxAnswer, IssueIndexRow } from '../entities/issue-index.ts';
+import type { InboxAnswer, IssueIndexRow } from '../entities/issue-rows.ts';
 import { declaresSpelling, resolvePerson, type PersonDirectory } from '../entities/person.ts';
 import { accountNamesReader, ownership, type OwnedRow, type Reader, type TicketSource } from './ownership.ts';
 import { ownerOf, typeOf } from './ticket-lanes.ts';

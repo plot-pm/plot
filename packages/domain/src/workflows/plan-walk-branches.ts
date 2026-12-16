@@ -22,7 +22,7 @@ import { planIsFinished } from '../rules/plan-names-branch.ts';
 import type { CrossRepoReference } from '../rules/cross-repo-reference.ts';
 import { foreignPrMemo, type ForeignPrMemo } from './plan-walk-cache.ts';
 import { BRANCH_NAME_REUSED, indexSettlesBranch, reusedSliceBranches } from '../rules/known-pr.ts';
-import { foreignPrKey } from '../rules/foreign-pr-store.ts';
+import { foreignPrKey } from '../rules/cross-repo-reference.ts';
 import { staleReadingAt, type StoreReadTimes } from '../rules/stale-reading.ts';
 import { repoOfRemote, sliceForeignReference, sliceForeignRepo } from '../rules/slice-foreign-repo.ts';
 import { slicePrNumber } from '../rules/slice-pr-number.ts';

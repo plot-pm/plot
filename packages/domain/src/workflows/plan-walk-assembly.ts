@@ -9,7 +9,7 @@ import type { BranchReading, BranchStageReadings, PrDetail } from './plan-walk-b
 import type { DeskReading, DeskStageReadings } from './plan-walk-desks.ts';
 import type { Estate } from './plan-walk-estate.ts';
 import type { BbThrottleCause } from '../rules/bb-ledger.ts';
-import { pulseOmitsPlan } from '../rules/pulse-omits-plan.ts';
+import { pulseOmitsPlan } from '../rules/counted-slices.ts';
 import type { SpikeUnlicensed } from '../rules/spike.ts';
 import { spikeCardState } from '../rules/spike-confirm.ts';
 

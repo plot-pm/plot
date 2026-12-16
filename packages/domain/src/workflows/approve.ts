@@ -2,7 +2,7 @@ import { type Outcome, type Write, decide, refuse } from './decision.ts';
 import { approvalArm, shapeOwed, type ArmShape } from '../rules/approval-arm.ts';
 import { shapeRefusal, type ApproveShape } from '../rules/shape-refusal.ts';
 import { personCause, personCauseDetail, shapeLetters } from '../rules/person-cause.ts';
-import { HOLD_FILE } from '../rules/hold-clear.ts';
+import { HOLD_FILE } from '../rules/state-sync.ts';
 import { approveSpike as approveSpikeTransition } from '../transitions/plan.ts';
 import { confirmRefusal, type ConfirmReading } from '../rules/spike-confirm.ts';
 import type { PlanPrUnnamedCause } from '../rules/plan-pr.ts';
