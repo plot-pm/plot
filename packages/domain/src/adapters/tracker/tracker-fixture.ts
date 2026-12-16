@@ -1,5 +1,5 @@
 import type { Issue } from '../../entities/issue.ts';
-import { ISSUE_PAGE_ROWS } from '../../entities/issue-index.ts';
+import { JIRA_PAGE_ROWS } from '../../rules/jira-jql.ts';
 import { GH_PAGE_ROWS } from '../../rules/listing-page.ts';
 import type { LimitReading } from '../../entities/limit.ts';
 import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
@@ -111,11 +111,11 @@ export interface TrackerFixture {
  *
  * @param rows - the rows the read answered.
  * @param connector - the connector the fixture names; `github` pages at
- *   `GH_PAGE_ROWS` rows, every other connector at `ISSUE_PAGE_ROWS`.
+ *   `GH_PAGE_ROWS` rows, every other connector at `JIRA_PAGE_ROWS`.
  * @returns the requests spent.
  */
 const pagesOf = (rows: number, connector: string): number =>
-  Math.max(1, Math.ceil(rows / (connector === 'github' ? GH_PAGE_ROWS : ISSUE_PAGE_ROWS)));
+  Math.max(1, Math.ceil(rows / (connector === 'github' ? GH_PAGE_ROWS : JIRA_PAGE_ROWS)));
 
 /**
  * A `Tracker` that answers from values, reaching nothing.

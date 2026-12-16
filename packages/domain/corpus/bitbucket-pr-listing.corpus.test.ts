@@ -31,9 +31,8 @@ import { compareField, describingAs, type Disagreement } from './compare.ts';
  * duplicates of `plot-host.sh`. Neither side is authoritative: a disagreement
  * stops the branch.
  *
- * Both sides read mergeability from a checkout whose `origin` cannot be
- * fetched, so every open row reads `unknown` on both. Real `git merge-tree`
- * answers are covered in `test/bitbucket-pr-listing.test.ts`.
+ * Neither side computes a merge, so every open row's `mergeable` reads
+ * `unknown` on both.
  */
 
 const ROOT = new URL('../../..', import.meta.url).pathname.replace(/\/$/, '');
@@ -99,16 +98,12 @@ const shellListing = async (dir: string, checkout: string, fixture: BitbucketLis
   }
 };
 
-/** The in-process listing answering from the recorded pages, over a clone whose base cannot be resolved. */
+/** The in-process listing answering from the recorded pages. */
 const inProcessListing = async (fixture: BitbucketListingFixture): Promise<{ listing: PrListing; sent: string[] }> => {
   const replay = await startBitbucketReplay(fixture.exchanges);
   const { api, cleanup } = bitbucketReplayClient(replay.base);
-  const refs = {
-    resolve: async () => ({ ok: false as const, why: 'failed' as const }),
-    conflictPaths: async () => ({ ok: false as const, why: 'failed' as const }),
-  };
   try {
-    return { listing: await bitbucketPrListing(api, refs).prListing(fixture.query), sent: replay.sent };
+    return { listing: await bitbucketPrListing(api).prListing(fixture.query), sent: replay.sent };
   } finally {
     await replay.close();
     cleanup();

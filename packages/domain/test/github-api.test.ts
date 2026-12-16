@@ -1,12 +1,11 @@
 import http from 'node:http';
 import net from 'node:net';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { budgetFile } from '../src/adapters/budget/budget-file.ts';
 import {
   apiUrlsFor,
   githubApi,
@@ -14,8 +13,6 @@ import {
   REQUEST_BOUND_MS,
   type GithubApiOptions,
 } from '../src/adapters/host/github-api.ts';
-import { slotsFile } from '../src/adapters/slots/slots-file.ts';
-import { decodeEntry, type BudgetEntry } from '../src/entities/budget.ts';
 import type { LimitObservation } from '../src/ports/host.ts';
 import { refusalKind, refusalKindOf } from '../src/rules/refusal.ts';
 
@@ -92,25 +89,14 @@ const stubApi = async (handler: Handler) => {
   return { seen, url: `http://127.0.0.1:${port}` };
 };
 
-/** The client under test, against a private ledger and slot directory. */
-const client = (url: string, over: Partial<GithubApiOptions> = {}) => {
-  const home = join(root, 'budget');
-  const budget = budgetFile({ home });
-  const slots = slotsFile({ home, isAlive: () => true });
-  const api = githubApi({
+/** The client under test. */
+const client = (url: string, over: Partial<GithubApiOptions> = {}) => ({
+  api: githubApi({
     origin: 'git@github.com:owner/repo.git',
     env: { GITHUB_API_URL: url, GH_TOKEN: 'fixture-token' },
-    budget,
-    slots,
-    pollMs: 20,
     ...over,
-  });
-  const entries = async (): Promise<BudgetEntry[]> => {
-    const lines = await budget.lines();
-    return lines.ok ? lines.value.map(decodeEntry).filter((e): e is BudgetEntry => e !== null) : [];
-  };
-  return { api, budget, slots, entries, home };
-};
+  }),
+});
 
 const GRAPHQL = { method: 'POST' as const, path: '/graphql', body: { query: '{ viewer { login } }' }, label: 'graphql' };
 
@@ -136,65 +122,6 @@ describe('the origin and the API host', () => {
       base: 'http://127.0.0.1:9',
       graphql: 'http://127.0.0.1:9/graphql',
     });
-  });
-});
-
-describe('every request charges the shared ledger', () => {
-  it('appends one entry per request with the header bucket and window, basis actual, under the token login', async () => {
-    const stub = await stubApi(answering('someone'));
-    const { api, entries } = client(stub.url);
-
-    const first = await api.request(GRAPHQL);
-    const afterFirst = await entries();
-    const second = await api.request(GRAPHQL);
-    const afterSecond = await entries();
-
-    expect(first.ok && second.ok).toBe(true);
-    expect(stub.seen.filter((s) => s.path === '/user')).toHaveLength(1);
-    expect(stub.seen.filter((s) => s.path === '/graphql')).toHaveLength(2);
-    expect(afterSecond).toHaveLength(afterFirst.length + 1);
-    expect(afterSecond.at(-1)).toMatchObject({
-      key: { connector: 'github', account: 'someone', bucket: 'graphql' },
-      spent: 1,
-      limit: 5000,
-      remaining: 4999,
-      resetAt: 1_788_003_600_000,
-      basis: 'actual',
-    });
-    expect(stub.seen.every((s) => s.auth === 'Bearer fixture-token')).toBe(true);
-  });
-
-  it('charges unknown where GET /user fails, and asks again with the next token', async () => {
-    let userCalls = 0;
-    const stub = await stubApi((seen, res) => {
-      if (seen.path === '/user') {
-        userCalls += 1;
-        return userCalls === 1 ? json(res, 500, { message: 'boom' }) : json(res, 200, { login: 'second' }, RATE('core'));
-      }
-      if (seen.auth === 'Bearer old') return json(res, 401, { message: 'Bad credentials' });
-      return json(res, 200, { data: {} }, RATE('graphql'));
-    });
-    const tokens = ['old', 'new'];
-    const { api, entries } = client(stub.url, {
-      env: { GITHUB_API_URL: stub.url },
-      ghAuthToken: async () => tokens.shift() ?? null,
-    });
-
-    expect(await api.account()).toBe('unknown');
-    const answer = await api.request(GRAPHQL);
-
-    expect(answer.ok).toBe(true);
-    expect(userCalls).toBe(2);
-    expect((await entries()).at(-1)?.key.account).toBe('second');
-  });
-
-  it('records basis unknown with no window where the headers are stripped', async () => {
-    const stub = await stubApi((seen, res) => json(res, 200, seen.path === '/user' ? { login: 'someone' } : { data: {} }));
-    const { api, entries } = client(stub.url);
-
-    await api.request(GRAPHQL);
-
-    expect((await entries()).at(-1)).toMatchObject({ key: { bucket: 'graphql' }, limit: null, remaining: null, basis: 'unknown' });
   });
 });
 
@@ -405,28 +332,16 @@ describe('the rate-limit observations', () => {
   });
 });
 
-/** Seeds the ledger with an `actual` reading whose limit licenses `bound` slots. */
-const seedBound = (home: string, account: string, limit: number): void => {
-  writeFileSync(
-    join(home, 'budget.tsv'),
-    `b1\tgithub\t${account}\tgraphql\t${Date.now()}\t1\t${limit}\t${limit - 1}\t-\tactual\n`,
-  );
-};
-
 describe('the request bound', () => {
   it('is 30 s by default', () => {
     expect(REQUEST_BOUND_MS).toBe(30_000);
   });
 
-  it('ends a request the server never answers with kind failed, naming the request and the bound, and releases its slot', async () => {
+  it('ends a request the server never answers with kind failed, naming the request and the bound', async () => {
     const stub = await stubApi((seen, res) => {
       if (seen.path === '/user') answering()(seen, res);
     });
-    const { api, slots, home } = client(stub.url, { boundMs: 200 });
-    // A bound of 1 at 900 calls an hour.
-    const { mkdirSync } = await import('node:fs');
-    mkdirSync(home, { recursive: true });
-    seedBound(home, 'someone', 900);
+    const { api } = client(stub.url, { boundMs: 200 });
 
     const started = Date.now();
     const answer = await api.request({ ...GRAPHQL, label: 'graphql, page 2' });
@@ -437,8 +352,6 @@ describe('the request bound', () => {
       said: `no answer from 127.0.0.1:${new URL(stub.url).port} within 0.2 s (graphql, page 2)`,
     });
     expect(refusalKindOf('failed', answer.ok ? '' : answer.refusal.said)).toBe('outage');
-    const held = await slots.held('someone');
-    expect(held.ok && held.value).toEqual([]);
   });
 
   it('names the default bound as 30 s', async () => {
@@ -475,74 +388,6 @@ describe('the request bound', () => {
   });
 });
 
-describe('slots', () => {
-  it('holds no more requests in flight than the bound, and one slot per request', async () => {
-    let inFlight = 0;
-    let most = 0;
-    const heldDuring: number[] = [];
-    let slotsRef: ReturnType<typeof client>['slots'] | null = null;
-    const stub = await stubApi((seen, res) => {
-      // 1800 calls an hour licenses 2 slots at 4 s a call, read from every reply.
-      if (seen.path === '/user') return json(res, 200, { login: 'someone' }, RATE('core', 1799, 1800));
-      inFlight += 1;
-      most = Math.max(most, inFlight);
-      void slotsRef?.held('someone').then((held) => heldDuring.push(held.ok ? held.value.length : -1));
-      setTimeout(() => {
-        inFlight -= 1;
-        json(res, 200, { data: {} }, RATE('graphql', 1799, 1800));
-      }, 80);
-    });
-    const made = client(stub.url);
-    slotsRef = made.slots;
-    const { mkdirSync } = await import('node:fs');
-    mkdirSync(made.home, { recursive: true });
-    seedBound(made.home, 'someone', 1800);
-
-    const answers = await Promise.all(Array.from({ length: 5 }, () => made.api.request(GRAPHQL)));
-
-    expect(answers.every((a) => a.ok)).toBe(true);
-    expect(most).toBe(2);
-    expect(Math.max(...heldDuring)).toBeLessThanOrEqual(2);
-    const held = await made.slots.held('someone');
-    expect(held.ok && held.value).toEqual([]);
-  });
-
-  it('claims exactly one slot for a single request', async () => {
-    let during = -1;
-    let slotsRef: ReturnType<typeof client>['slots'] | null = null;
-    const stub = await stubApi((seen, res) => {
-      if (seen.path === '/user') return answering()(seen, res);
-      void slotsRef?.held('someone').then((held) => {
-        during = held.ok ? held.value.length : -1;
-        answering()(seen, res);
-      });
-    });
-    const made = client(stub.url);
-    slotsRef = made.slots;
-    const { mkdirSync } = await import('node:fs');
-    mkdirSync(made.home, { recursive: true });
-    seedBound(made.home, 'someone', 5000);
-
-    await made.api.request(GRAPHQL);
-
-    expect(during).toBe(1);
-  });
-
-  it('proceeds without a slot once the wait runs out', async () => {
-    const stub = await stubApi(answering());
-    const made = client(stub.url, { waitMaxMs: 50 });
-    const { mkdirSync } = await import('node:fs');
-    mkdirSync(made.home, { recursive: true });
-    seedBound(made.home, 'someone', 900);
-    const other = slotsFile({ home: made.home, pid: 1, isAlive: () => true });
-    await other.acquire('someone', 1);
-
-    const answer = await made.api.request(GRAPHQL);
-
-    expect(answer.ok).toBe(true);
-  });
-});
-
 /** A stub proxy: forwards plain HTTP, records CONNECT targets and refuses them. */
 const stubProxy = async () => {
   const forwarded: string[] = [];
@@ -572,7 +417,7 @@ describe('proxies', () => {
 
     expect((await api.request(GRAPHQL)).ok).toBe(true);
 
-    expect(proxy.forwarded).toEqual([`${stub.url}/user`, `${stub.url}/graphql`]);
+    expect(proxy.forwarded).toEqual([`${stub.url}/graphql`]);
   });
 
   it('tunnels every HTTPS request through HTTPS_PROXY', async () => {
@@ -584,7 +429,7 @@ describe('proxies', () => {
     const answer = await api.request(GRAPHQL);
 
     expect(answer.ok || answer.refusal.kind).toBe('failed');
-    expect(proxy.connects).toEqual(['127.0.0.1:9', '127.0.0.1:9']);
+    expect(proxy.connects).toEqual(['127.0.0.1:9']);
   });
 
   it('goes direct to a host NO_PROXY names', async () => {
@@ -605,7 +450,7 @@ describe('proxies', () => {
 
     expect(answer.ok).toBe(false);
     expect(proxy.connects).toEqual([]);
-    expect(direct).toBe(2);
+    expect(direct).toBe(1);
   });
 });
 
@@ -628,6 +473,6 @@ describe('a GitHub Enterprise origin', () => {
     expect(api.graphql).toBe('https://ghe.example.test/api/graphql');
     expect(api.origin).toEqual({ host: 'ghe.example.test', slug: 'owner/repo' });
     expect(asked[0]).toBe('ghe.example.test');
-    expect(proxy.connects).toEqual(['ghe.example.test:443', 'ghe.example.test:443']);
+    expect(proxy.connects).toEqual(['ghe.example.test:443']);
   });
 });

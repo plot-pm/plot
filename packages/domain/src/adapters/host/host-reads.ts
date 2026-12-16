@@ -1,10 +1,8 @@
 import { answered, failed, unaskable } from '../../port-result.ts';
 import type { Host, HostRefusal, PrListingState } from '../../ports/host.ts';
 import { HOST_TRANSPORT_ENV, hostTransportOf, shellReasonOf, type HostTransportChoice } from '../../rules/host-transport.ts';
-import { declaredHostLimit, declaredHostLimitOrNull, HOST_RATE_LIMIT_KEY } from '../../rules/declared-host-limit.ts';
 import { refsGit } from '../refs/refs-git.ts';
-import { scriptPath, type ShellContext } from '../scripts.ts';
-import { runProcess } from '../run-script.ts';
+import type { ShellContext } from '../scripts.ts';
 import {
   BITBUCKET_NO_CREDENTIAL,
   bitbucketApi,
@@ -12,8 +10,6 @@ import {
   type BitbucketApiOptions,
 } from './bitbucket-api.ts';
 import { bitbucketPrListing, type BitbucketPrListing } from './bitbucket-pr-listing.ts';
-import { jenkinsBuildReader, type CiBuildReader } from './ci-overlay.ts';
-import type { JenkinsReads } from '../build/jenkins-api.ts';
 import { githubApi, type GithubApi, type GithubApiOptions } from './github-api.ts';
 import { githubPrListing, type GithubPrListing } from './github-pr-listing.ts';
 import { hostShell, prOf } from './host-shell.ts';
@@ -25,13 +21,12 @@ import { recordHostReads } from './process-host-reads.ts';
 /** The backends whose reads the in-process client answers. */
 export const IN_PROCESS_BACKENDS: readonly string[] = ['github', 'bitbucket'];
 
-/** The `CI` systems whose colours only the shell's GitHub listing overlays on the checks (`plot-host.sh` pr-list). */
+/** The `CI` systems whose GitHub repositories read every pull request listing through the shell (`plot-host.sh` pr-list). */
 export const SHELL_CI: readonly string[] = ['jenkins'];
 
 /**
- * The `CI` systems whose colours only the shell overlays on the Bitbucket rich
- * open read (`_bb_jen_bind`). The plain reads of such a repository stay
- * in-process; only the rich read goes to the shell.
+ * The `CI` systems whose Bitbucket repositories read the rich open listing
+ * through the shell. The plain reads of such a repository stay in-process.
  */
 export const SHELL_RICH_CI: readonly string[] = ['jenkins'];
 
@@ -73,15 +68,6 @@ export interface HostReadsOptions {
   readonly client?: (options: GithubApiOptions) => GithubApi;
   /** Builds the Bitbucket client; defaults to {@link bitbucketApi}. */
   readonly bitbucketClient?: (options: BitbucketApiOptions) => BitbucketApi;
-  /**
-   * The in-process Jenkins reads. Given, the CI colours overlay on the rich
-   * reads in-process and {@link SHELL_CI} and {@link SHELL_RICH_CI} do not
-   * apply; absent, both lists apply. Only a caller that composed a Jenkins
-   * client passes it.
-   */
-  readonly jenkins?: JenkinsReads;
-  /** Reads one `## Plot Config` key for the Jenkins job and the `Host rate limit`; defaults to `plot-config.sh`. */
-  readonly config?: (key: string) => Promise<string>;
 }
 
 /** The `pr-list` states the in-process GitHub listing answers; `settled` reads as `all` on GitHub, as the shell's GitHub arm reads it. */
@@ -94,7 +80,7 @@ const BITBUCKET_LISTED_STATES: Readonly<Record<string, PrListingState>> = { open
 export interface ListingSplit {
   /** The `pr-list` states the listing answers; any other state calls the shell. */
   readonly states?: Readonly<Record<string, PrListingState>>;
-  /** Sends every rich read to the shell, which overlays the CI colours on the checks. */
+  /** Sends every rich read to the shell. */
   readonly richOnShell?: boolean;
 }
 
@@ -189,9 +175,8 @@ export const hostWithListing = (
  * the reason says so. A Bitbucket repository whose `CI` is in
  * {@link SHELL_RICH_CI} reads its rich open pull requests through the shell
  * and everything else in-process, and a GitHub repository whose `CI` is in
- * {@link SHELL_CI} reads everything through the shell. Given
- * `options.jenkins`, neither list applies: the rich reads overlay the Jenkins
- * colours in-process. `api` is the GitHub client and is null on Bitbucket.
+ * {@link SHELL_CI} reads everything through the shell. `api` is the GitHub
+ * client and is null on Bitbucket.
  * The client reports its rate-limit observations to the shell `Host`'s
  * `observe`. An in-process composition is recorded for the repository, so
  * `hostForReads` answers it to an adapter that builds its own `Host`. It never
@@ -209,25 +194,7 @@ export const hostReadsFor = async (
 ): Promise<HostReads> => {
   const env = options.env ?? process.env;
   const shell = options.shell ?? hostShell(context);
-  const config =
-    options.config ??
-    (async (key: string): Promise<string> => {
-      const said = await runProcess('bash', [scriptPath(context, 'plot-config.sh'), 'get', key, ''], { cwd: context.repoRoot });
-      return said.code === 0 ? said.stdout.trim() : '';
-    });
-  const inProcessCi = options.jenkins !== undefined && basis.ci.trim().toLowerCase() === 'jenkins';
-  const ci: CiBuildReader | undefined = inProcessCi
-    ? jenkinsBuildReader({
-        reads: options.jenkins as JenkinsReads,
-        env,
-        config,
-        defaultBranch: async () => {
-          const found = await refsGit(context).defaultBranch();
-          return found.ok ? found.value : '';
-        },
-      })
-    : undefined;
-  const reading = { ...basis, override: env[HOST_TRANSPORT_ENV], inProcessBackends: IN_PROCESS_BACKENDS, shellCi: options.jenkins === undefined ? shellCiOf(basis.backend) : [] };
+  const reading = { ...basis, override: env[HOST_TRANSPORT_ENV], inProcessBackends: IN_PROCESS_BACKENDS, shellCi: shellCiOf(basis.backend) };
   const early = shellReasonOf(reading);
   if (early !== null) return { choice: { transport: 'shell', reason: early, tokenSource: null }, api: null, host: shell };
   const originOf =
@@ -237,21 +204,18 @@ export const hostReadsFor = async (
       return said.ok ? said.value.trim() : null;
     });
   if (basis.backend === 'bitbucket') {
-    const rateLimit = await config(HOST_RATE_LIMIT_KEY);
     const bitbucket = (options.bitbucketClient ?? bitbucketApi)({
       origin: await originOf(),
       env,
       observe: (observed) => shell.observe(observed),
-      predictedLimit: declaredHostLimit(rateLimit),
-      declaredLimit: declaredHostLimitOrNull(rateLimit),
     });
     const source = await bitbucket.credentialSource();
     const picked = hostTransportOf({ ...reading, tokenSource: source, noCredential: BITBUCKET_NO_CREDENTIAL });
     if (picked.transport === 'shell') return { choice: picked, api: null, host: shell };
-    const richOnShell = options.jenkins === undefined && SHELL_RICH_CI.includes(basis.ci.trim().toLowerCase());
+    const richOnShell = SHELL_RICH_CI.includes(basis.ci.trim().toLowerCase());
     const host = hostWithPrsOfCommit(
       hostWithConversation(
-        hostWithListing(shell, bitbucketPrListing(bitbucket, refsGit(context), ci), { states: BITBUCKET_LISTED_STATES, richOnShell }, bitbucketProtection(bitbucket)),
+        hostWithListing(shell, bitbucketPrListing(bitbucket), { states: BITBUCKET_LISTED_STATES, richOnShell }, bitbucketProtection(bitbucket)),
         bitbucketPrConversation(bitbucket),
       ),
       bitbucketPrsOfCommit(bitbucket),
@@ -264,7 +228,7 @@ export const hostReadsFor = async (
   const choice = hostTransportOf({ ...reading, tokenSource: await api.tokenSource() });
   if (choice.transport === 'shell') return { choice, api: null, host: shell };
   const host = hostWithPrsOfCommit(
-    hostWithConversation(hostWithListing(shell, githubPrListing(api, ci), {}, githubProtection(api)), githubPrConversation(api)),
+    hostWithConversation(hostWithListing(shell, githubPrListing(api), {}, githubProtection(api)), githubPrConversation(api)),
     githubPrsOfCommit(api),
   );
   recordHostReads(context.repoRoot, host, api);

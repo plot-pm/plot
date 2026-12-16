@@ -1,11 +1,10 @@
 import type { Issue } from '../../entities/issue.ts';
-import { ISSUE_PAGE_ROWS } from '../../entities/issue-index.ts';
+import { JIRA_PAGE_ROWS } from '../../rules/jira-jql.ts';
 import { GH_PAGE_ROWS } from '../../rules/listing-page.ts';
 import type { TrackerSpender } from '../../ports/tracker.ts';
 import { LimitBasisSchema, type LimitBasis, type LimitReading } from '../../entities/limit.ts';
 import type { ClosedIssues, IssueOpenOutcome, IssueRead } from '../../ports/tracker.ts';
 import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
-import { budgetAccount } from '../budget/budget-account.ts';
 import { asJson, asJsonLines, resultOf, runProcess, type ScriptRun } from '../run-script.ts';
 import { scriptPath, type ShellContext } from '../scripts.ts';
 import { ISSUE_MAY_EXIST } from '../../rules/refuted-issues.ts';
@@ -237,7 +236,7 @@ export const trackerReads = (shell: TrackerShell, env: Readonly<Record<string, s
   const host = scriptPath(shell.context, 'plot-host.sh');
   const run = { cwd: shell.context.repoRoot, env };
   // The rows one request of this connector carries: `gh` pages at GH_PAGE_ROWS.
-  const pageRows = shell.connector === 'github' ? GH_PAGE_ROWS : ISSUE_PAGE_ROWS;
+  const pageRows = shell.connector === 'github' ? GH_PAGE_ROWS : JIRA_PAGE_ROWS;
 
   /**
    * Why the last call did not answer — the port's `lastRefusal`.
@@ -276,7 +275,7 @@ export const trackerReads = (shell: TrackerShell, env: Readonly<Record<string, s
    * `pages` is the larger of the script calls made and `ceil(rows / page)`,
    * where `page` is `GH_PAGE_ROWS` for the `github` connector, because one
    * `gh` call spends one request per page inside its process, and
-   * `ISSUE_PAGE_ROWS` for every other connector.
+   * `JIRA_PAGE_ROWS` for every other connector.
    *
    * Exit 4 answers `unaskable` carrying the script's stated reason. Any page
    * that fails fails the whole read, because rows from the pages before it
@@ -429,16 +428,12 @@ export const trackerReads = (shell: TrackerShell, env: Readonly<Record<string, s
     lastRefusal: (): string | null => refusal,
 
     /**
-     * Names this connector and the account its budget lines are keyed by.
+     * Names this connector. Reads no account and asks no service, and leaves
+     * the last refusal unchanged.
      *
-     * Reads the account in process through `budgetAccount`, as
-     * `plot-host.sh spend-rate --connector <connector>` names it, and asks no
-     * service. Leaves the last refusal unchanged, because it reads no tracker.
-     *
-     * @returns the connector and account, always answered.
+     * @returns the connector with a null account, always answered.
      */
-    spender: async (): Promise<PortResult<TrackerSpender>> =>
-      answered({ connector: shell.connector, account: await budgetAccount({ repoRoot: shell.context.repoRoot, env })(shell.connector) }),
+    spender: async (): Promise<PortResult<TrackerSpender>> => answered({ connector: shell.connector, account: null }),
 
     /** Lets a write record its own refusal on the same reading. */
     refuse: (said: string | null): void => {

@@ -1,27 +1,20 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import { budgetOpOf } from '../../entities/budget.ts';
-import type { BudgetRecord } from '../../ports/budget.ts';
 import type { HostRefusal, LimitObservation } from '../../ports/host.ts';
-import type { Slots } from '../../ports/slots.ts';
 import { envFileCandidates, pickEnvFile, type EnvFileCandidate } from '../../rules/env-file.ts';
 import { jiraBudgetAccount, UNKNOWN_BUDGET_ACCOUNT } from '../../rules/jira-budget-account.ts';
 import { givenGitDirs } from '../git-dirs/git-dirs.ts';
 import {
   connectorHttps,
-  headerNumber,
   throttledOf,
   type ConnectorCall,
   type ConnectorReply,
   type Sent,
 } from '../host/connector-https.ts';
 
-/** The connector word every ledger entry this client writes carries. */
+/** The connector word this client's limit readings carry. */
 export const JIRA_CONNECTOR = 'jira';
-
-/** The bucket every ledger entry this client writes carries, as `budget_record_jira` writes it. */
-export const JIRA_BUCKET = 'api';
 
 /** The environment variable that overrides the configured base URL. */
 export const JIRA_BASE_URL_ENV = 'PLOT_JIRA_BASE_URL';
@@ -75,20 +68,10 @@ export interface JiraApiOptions {
   env?: Record<string, string | undefined>;
   /** Reads one file's text, null where it cannot be read; defaults to `readFileSync`. */
   readText?: (path: string) => string | null;
-  /** The shared ledger; defaults to `budgetFile({ rotate: true })`. */
-  budget?: BudgetRecord;
-  /** The shared host slots; defaults to `slotsFile()`. */
-  slots?: Slots;
   /** Receives what each reply observed about the rate limit. */
   observe?: (observed: LimitObservation) => void;
-  /** The clock, epoch milliseconds; defaults to `Date.now`. */
-  now?: () => number;
   /** The per-request bound; defaults to the transport's 30 s. */
   boundMs?: number;
-  /** How often a caller at the slot bound asks again. */
-  pollMs?: number;
-  /** How long a caller waits for a slot before it proceeds. */
-  waitMaxMs?: number;
 }
 
 /** The one in-process Jira HTTPS client. */
@@ -97,7 +80,7 @@ export interface JiraApi {
   readonly base: string;
   /** Where the current credentials came from, resolving them on the first call; null where none resolve. */
   credentialSource(): JiraCredentialSource | null;
-  /** The ledger account of the current credentials, or `unknown`. */
+  /** The account of the current credentials: `jira:` and 12 hex digits of the email's SHA-256, or `unknown`. */
   account(): string;
   /** Sends one request. Never rejects: a refused or unanswered request is a refusal. */
   request(request: JiraRequest): Promise<JiraAnswer>;
@@ -140,14 +123,6 @@ const messageOf = (body: unknown): string => {
   return typeof body === 'string' ? body.trim() : '';
 };
 
-/** `X-RateLimit-Reset` as epoch milliseconds: whole seconds, or an ISO 8601 timestamp. */
-const resetOf = (value: string | undefined): number | null => {
-  const seconds = headerNumber(value);
-  if (seconds !== null) return seconds * 1000;
-  const parsed = value === undefined ? Number.NaN : Date.parse(value);
-  return Number.isNaN(parsed) ? null : parsed;
-};
-
 /**
  * Builds the one in-process Jira HTTPS client, over the shared transport.
  *
@@ -164,10 +139,6 @@ const resetOf = (value: string | undefined): number | null => {
  * and the fix in `said`. A `429` answers `throttled` with the `Retry-After`
  * wait. No answer within the bound and any other status answer `failed`.
  *
- * Every request sent appends one ledger entry with connector `jira`, bucket
- * `api` and the account `jira:` plus 12 hex digits of the email's SHA-256.
- * The basis is `unknown` unless the answer carries `X-RateLimit-Limit`, which
- * makes it `actual`.
  *
  * @param options - the checkout and the seams.
  * @returns the client.
@@ -178,12 +149,7 @@ export const jiraApi = (options: JiraApiOptions): JiraApi => {
   const base = jiraBaseUrl(options.baseUrl ?? '', env);
   const transport = connectorHttps({
     env,
-    ...(options.budget === undefined ? {} : { budget: options.budget }),
-    ...(options.slots === undefined ? {} : { slots: options.slots }),
-    ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.boundMs === undefined ? {} : { boundMs: options.boundMs }),
-    ...(options.pollMs === undefined ? {} : { pollMs: options.pollMs }),
-    ...(options.waitMaxMs === undefined ? {} : { waitMaxMs: options.waitMaxMs }),
   });
 
   interface Credential {
@@ -234,20 +200,6 @@ export const jiraApi = (options: JiraApiOptions): JiraApi => {
       'User-Agent': 'plot',
     },
     ...(request.body === undefined ? {} : { body: request.body }),
-    connector: JIRA_CONNECTOR,
-    op: budgetOpOf(request.label),
-    account: current.account,
-    spend: (reply) => {
-      const headers = reply?.headers ?? {};
-      const limit = headerNumber(headers['x-ratelimit-limit']);
-      return {
-        bucket: JIRA_BUCKET,
-        limit,
-        remaining: limit === null ? null : headerNumber(headers['x-ratelimit-remaining']),
-        resetAt: limit === null ? null : resetOf(headers['x-ratelimit-reset']),
-        basis: limit === null ? 'unknown' : 'actual',
-      };
-    },
   });
 
   const sourceText = (source: JiraCredentialSource): string =>
@@ -289,11 +241,11 @@ export const jiraApi = (options: JiraApiOptions): JiraApi => {
       if (base === '') return { ok: false, refusal: { kind: 'failed', said: JIRA_NO_BASE_URL }, reply: null };
       const first = credential();
       if (first === null) return { ok: false, refusal: { kind: 'failed', said: JIRA_NO_CREDENTIALS }, reply: null };
-      const sent = await transport.exchange(callOf(request, first));
+      const sent = await transport.send(callOf(request, first));
       if (!('reply' in sent) || sent.reply.status !== 401) return classify(request, sent, first.source);
       held = readCredential();
       if (held === null) return classify(request, sent, first.source);
-      return classify(request, await transport.exchange(callOf(request, held)), held.source);
+      return classify(request, await transport.send(callOf(request, held)), held.source);
     },
   };
 };

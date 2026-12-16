@@ -1,4 +1,4 @@
-import { planSlug } from '../rules/auto-dispatch.ts';
+import { planSlug } from '../rules/release-scope.ts';
 import { sprintScope, type SprintScope } from '../rules/sprint-scope.ts';
 import { isAnswered } from '../port-result.ts';
 import type { Refs } from '../ports/refs.ts';

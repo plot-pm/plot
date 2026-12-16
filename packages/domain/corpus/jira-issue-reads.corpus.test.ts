@@ -6,9 +6,7 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { budgetFile } from '../src/adapters/budget/budget-file.ts';
 import { shellContext } from '../src/adapters/scripts.ts';
-import { slotsFile } from '../src/adapters/slots/slots-file.ts';
 import { jiraApi } from '../src/adapters/tracker/jira-api.ts';
 import { trackerJira } from '../src/adapters/tracker/tracker-jira.ts';
 import type { PortResult } from '../src/port-result.ts';
@@ -180,13 +178,10 @@ const inProcessRead = async (fixture: Fixture, dir: string): Promise<Side> => {
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
     const env = Object.fromEntries(Object.entries(environmentOf(fixture, url)).filter(([, value]) => value !== undefined)) as Record<string, string>;
-    const home = join(dir, 'budget');
     const api = jiraApi({
       repoRoot: join(dir, 'nowhere'),
       baseUrl: env.PLOT_JIRA_BASE_URL === undefined ? '' : url,
       env,
-      budget: budgetFile({ home }),
-      slots: slotsFile({ home, isAlive: () => true }),
     });
     const before = Date.now();
     const tracker = trackerJira(shellContext(join(dir, 'nowhere')), '', { api, ticketPrefixes: '', env });

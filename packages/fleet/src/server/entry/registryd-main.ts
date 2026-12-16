@@ -26,7 +26,7 @@ import { deskFingerprint, readWatchLayout } from '@plot-pm/domain/adapters/watch
 import { startChannel, type RunningChannel } from '@plot-pm/domain/adapters/channel/channel-socket';
 import { budgetAccount } from '@plot-pm/domain/adapters/budget/budget-account';
 import { editHeldOnBranch, indexChange, type PrIndexRow, type ScanPlan } from '@plot-pm/domain';
-import { composeJenkins, jenkinsReads, type JenkinsComposition } from '@plot-pm/domain/adapters/build/jenkins-api';
+import { composeJenkins, type JenkinsComposition } from '@plot-pm/domain/adapters/build/jenkins-api';
 import { HOST_TRANSPORT_ENV, hostTransportLine } from '@plot-pm/domain/rules/host-transport';
 import { trackerTransportLine } from '@plot-pm/domain/rules/tracker-transport';
 import { probeAppKeysAtStart } from '@plot-pm/domain/workflows/app-key-start-probe';
@@ -3633,12 +3633,6 @@ export const run = async (
     (await hostReadsFor(
       { repoRoot, scriptDir: scriptsDir },
       { backend: probedHost, ci: declaredCi },
-      {
-        // The held config answers: a PR refresh starts no `plot-config.sh`
-        // while CLAUDE.md and AGENTS.md are unchanged.
-        config: (key) => readConfigAsync({ repoRoot, scriptsDir }, key, ''),
-        ...(jenkinsApi === undefined ? {} : { jenkins: jenkinsReads(jenkinsApi) }),
-      },
     ));
   // The status line and the start line carry the Jenkins transport beside the
   // host's, so `--status` names both.

@@ -1,9 +1,8 @@
-import { ISSUE_PAGE_ROWS } from '../../entities/issue-index.ts';
 import type { Issue } from '../../entities/issue.ts';
 import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
 import type { ClosedIssues, IssueRead } from '../../ports/tracker.ts';
 import { jiraIssueRow, type JiraIssue } from '../../rules/jira-issue-row.ts';
-import { jiraPageSize, jiraQuery, type JiraReadState } from '../../rules/jira-jql.ts';
+import { JIRA_PAGE_ROWS, jiraPageSize, jiraQuery, type JiraReadState } from '../../rules/jira-jql.ts';
 import { JIRA_NO_BASE_URL, JIRA_NO_CREDENTIALS, type JiraApi } from './jira-api.ts';
 import { issueOf, newestCloseFirst } from './tracker-shell.ts';
 
@@ -112,7 +111,7 @@ export const jiraInProcessReads = (input: JiraInProcessInput): JiraInProcessRead
     return answered({
       issues: kept,
       complete: token === null && issues.length < limit,
-      pages: Math.max(1, calls, Math.ceil(kept.length / ISSUE_PAGE_ROWS)),
+      pages: Math.max(1, calls, Math.ceil(kept.length / JIRA_PAGE_ROWS)),
     });
   };
 
