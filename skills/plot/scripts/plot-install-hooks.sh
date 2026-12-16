@@ -168,10 +168,9 @@ if [ -f "$settings" ]; then
 fi
 has_entry() { printf '%s\n' "$existing_bash_hooks" | grep -qF "$1"; }
 
-# THE ONE-HOOK FORM. hooks.json names two entry launchers: `plot-gates.sh` runs
-# the gates `board/plot-gate.mjs --list` names, and `plot-work-gates.sh` the
-# gates `board/plot-work-gate.mjs --list` names — the launcher name with
-# `gates.sh` read as `gate.mjs`. Each entry runs ONLY the gates it lists: every
+# THE ONE-HOOK FORM. hooks.json names the entry launcher `plot-gates.sh`, which
+# runs the gates `board/plot-gate.mjs --list` names — the launcher name with
+# `gates.sh` read as `gate.mjs`. The entry runs ONLY the gates it lists: every
 # other gate still needs its own entry. `vias` holds `<gate> <launcher>` lines,
 # and a `- <launcher>` line for a launcher whose bundle is missing or lists
 # nothing. `unlisted` names those launchers, which both modes below report
@@ -291,8 +290,7 @@ if [ "$verify_only" = 1 ]; then
     drive_gate "$1" "$d" "git commit -m x"
   }
 
-  # $1 names a controller action the gate owns: `approve` for the public
-  # controller gate, `dispatch` for the work one.
+  # $1 names a controller action the gate owns: `approve`.
   probe_controller_gate() { # $1=action $2=gate path → 0 refused, 1 permitted, 2 unprobeable, 3 ended by a signal
     local d
     d="$(new_scratch_repo)" || return 2
@@ -338,7 +336,6 @@ if [ "$verify_only" = 1 ]; then
     case "$1" in
       plot-state-gate.sh) printf 'probe_state_gate\n' ;;
       plot-controller-gate.sh) printf 'probe_controller_gate approve\n' ;;
-      plot-work-controller-gate.sh) printf 'probe_controller_gate dispatch\n' ;;
       plot-brief-name-gate.sh) printf 'probe_brief_name_gate\n' ;;
       plot-bundle-commit-gate.sh) printf 'probe_bundle_commit_gate\n' ;;
     esac
