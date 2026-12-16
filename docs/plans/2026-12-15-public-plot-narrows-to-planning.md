@@ -16,6 +16,7 @@
 - **Approved:** 2026-12-15, jwloka, plan-PR #4260 merged
 - **Started:** 2026-12-15, Jan Wloka, `feature/board-loads-a-tab-extension`
 - **Started:** 2026-12-16, Jan Wloka, `infra/planning-core-removal-gate`
+- **Started:** 2026-12-16, Jan Wloka, `infra/the-hook-splits-its-gates`
 
 ## Changelog
 
