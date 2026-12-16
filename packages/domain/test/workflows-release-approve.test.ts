@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { releaseApprove, releaseApproveAt, type ReleaseApproveReadings } from '../src/workflows/release-approve.ts';
-import type { MergePorts } from '../src/workflows/merge.ts';
+import { releaseApprove, type ReleaseApproveReadings } from '../src/workflows/release-approve.ts';
+import { releaseApproveAt, type MergePorts } from '../src/workflows/merge.ts';
 import type { Pr } from '../src/entities/pr.ts';
 import type { PrReviewReading } from '../src/ports/host.ts';
 import type { FileChange } from '../src/ports/refs.ts';

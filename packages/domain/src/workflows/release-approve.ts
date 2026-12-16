@@ -1,14 +1,10 @@
 import type { Pr } from '../entities/pr.ts';
 import type { PrReviewReading } from '../ports/host.ts';
-import { minHexLenFor } from '../adapters/host/min-hex-len.ts';
-import { reportsCiChecks } from '../adapters/host/reports-ci-checks.ts';
-import { readsReleaseHead } from '../adapters/host/release-head-backend.ts';
 import { RELEASE_BRANCH } from '../rules/release-branch.ts';
 import { ciCounted } from '../rules/release-checks-counted.ts';
 import { releaseHeadVerdict, type ReleaseHeadReading } from '../rules/release-head.ts';
 import { checkedReview, reviewPasses } from '../rules/checked-review.ts';
 import { sameCommit } from '../rules/same-commit.ts';
-import { type MergePorts, type MergeRefusal, mergeAt } from './merge.ts';
 import { type Caller, type Outcome, decide, refuse } from './decision.ts';
 
 /** The sha prefix to show in a refusal's detail text. */
@@ -162,57 +158,3 @@ export const releaseApprove = (
   return decide('release-approve', [], { pr: input.pr, sha: input.sha, alreadyMerged: false });
 };
 
-/** What `plot-ask.mjs release-approve` prints before the finish: the approval, or the refusal that stopped it. */
-export type ReleaseApproveResult =
-  | { approved: true; pr: number; sha: string; alreadyMerged: boolean }
-  | { approved: false; reason: ReleaseApproveRefusal | MergeRefusal | 'host-refused'; detail: string };
-
-/**
- * Approves a release PR at the head commit the person read, merges it, or refuses.
- *
- * An unattended caller, and a call with no verified passkey assertion, are
- * refused before any host read. Otherwise the PR and its
- * `plot/review` reading are asked of the host fresh, never from the PR index. On
- * a pass the merge goes through {@link mergeAt}, so its pin, check, review and
- * default-branch rules apply unchanged. A PR the host already holds merged skips
- * the merge.
- *
- * @param ports - the ports {@link mergeAt} takes.
- * @param pr - the PR number.
- * @param sha - the head commit the person read the review for.
- * @param personProof - the credential id of the verified assertion, or `'none'`.
- * @returns the approval, or the refusal naming its reason; `host-refused`
- *   carries the host's own words.
- */
-export const releaseApproveAt = async (
-  ports: MergePorts,
-  pr: number,
-  sha: string,
-  personProof: ReleaseApproveReadings['personProof'],
-): Promise<ReleaseApproveResult> => {
-  const refusedAs = (reason: ReleaseApproveRefusal | MergeRefusal | 'host-refused', detail: string): ReleaseApproveResult =>
-    ({ approved: false, reason, detail });
-  const asked = ports.caller === 'unattended' || personProof === 'none'
-    ? null
-    : await Promise.all([ports.host.prState(pr), ports.host.prReview(pr), ports.host.backend(), ports.host.reviewWriter()]);
-  // Only a host that answered with another backend skips the read; a failed backend answer still reads the head.
-  const otherHost = asked?.[2].ok === true && !readsReleaseHead(asked[2].value);
-  const changes = asked === null || otherHost ? null : await ports.refs.headChanges(sha);
-  const out = releaseApprove(
-    {
-      caller: ports.caller,
-      personProof,
-      pr: asked?.[0].ok ? asked[0].value : 'unaskable',
-      review: asked?.[1].ok ? asked[1].value : 'unaskable',
-      reviewWriter: asked?.[3].ok ? asked[3].value : 'unaskable',
-      ciAsked: asked?.[2].ok === true && reportsCiChecks(asked[2].value),
-      ...(changes === null ? {} : { head: changes.ok ? changes.value : 'unaskable' as const }),
-    },
-    { pr, sha, minHexLen: minHexLenFor(asked?.[2].ok ? asked[2].value : '') },
-  );
-  if (out.outcome === 'refused') return refusedAs(out.reason, out.detail);
-  if (out.detail.alreadyMerged) return { approved: true, pr, sha, alreadyMerged: true };
-  const merged = await mergeAt(ports, pr, sha, true);
-  if (!merged.merged) return refusedAs(merged.reason, merged.detail);
-  return { approved: true, pr, sha, alreadyMerged: false };
-};
