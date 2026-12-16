@@ -20,6 +20,7 @@ import { TICKETS_ANCHOR } from './tickets-section.ts';
 import { NO_SPRINT_WORD } from './sprint-selection.ts';
 import { pill, type StatusPill } from './status-pill.ts';
 import { conflictActionOf, type ConflictAction } from './conflict-action.ts';
+import { type LinkTarget } from './link-icon.ts';
 
 /** The seven columns of a Delivery row, in the order they render. */
 export const ROW_COLUMNS = ['kind', 'item', 'where', 'status', 'by', 'age', 'do'] as const;
@@ -31,27 +32,6 @@ export type YouColumn = (typeof YOU_COLUMNS)[number];
 
 /** The header of each You column. */
 export const YOU_COLUMN_LABELS: Record<YouColumn, string> = { verb: 'Do', object: 'Item', consequence: 'Waits', menu: 'Actions' };
-
-/** What a cell link points at. Each kind of target is one kind of place on the tab or the host. */
-export type LinkTarget =
-  | { to: 'plan'; plan: string; slice: string | null }
-  | { to: 'plan-pr'; pr: number }
-  | { to: 'branch'; branch: string }
-  | { to: 'pr'; pr: number }
-  | { to: 'compare'; branch: string }
-  | { to: 'ci-run'; run: string }
-  | { to: 'url'; url: string }
-  | { to: 'review'; pr: number }
-  | { to: 'checks'; pr: number }
-  | { to: 'slice'; id: string }
-  | { to: 'item'; id: string }
-  | { to: 'agent'; id: string }
-  | { to: 'person'; handle: string }
-  | { to: 'question'; id: string }
-  | { to: 'log'; id: string }
-  | { to: 'action'; action: string; id: string }
-  /** The `⋯` menu of the row of item `id`: the link opens it and runs nothing. */
-  | { to: 'menu'; id: string };
 
 /** One cell: a value, never a sentence, and the targets it links to. A cell nobody asked for is `null`. */
 export interface Cell {
@@ -1166,3 +1146,5 @@ export const youFooter = (input: {
   const n = input.unplanned;
   return { kind: 'triage', count: n, text: `${n} ticket${n === 1 ? '' : 's'} assigned to you ha${n === 1 ? 's' : 've'} no plan`, anchor: TICKETS_ANCHOR };
 };
+
+export { type LinkTarget } from './link-icon.ts';

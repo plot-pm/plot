@@ -16,6 +16,7 @@ import { sliceTokenCap } from '../rules/slice-token-cap.ts';
 import type { TokenCounts } from '../rules/slice-tokens.ts';
 import type { EndingActor, EndingReason, IdleInputs } from '../entities/ending.ts';
 import { type Decision, type Write, decide } from './decision.ts';
+import { type LocalChecksReading } from '../rules/local-checks-run.ts';
 
 /**
  * What ONE PASS of the loop asks: given what it measured, what does it write
@@ -329,17 +330,6 @@ export type LoopExit =
   | { readonly answer: 'bound' }
   | { readonly answer: 'turn-limit' }
   | { readonly answer: 'spend-limit' };
-
-/** What the local checks a `checks` hand-back asked for answered. */
-export type LocalChecksReading =
-  | { readonly passed: true }
-  | {
-      readonly passed: false;
-      /** The first command that failed, verbatim. */
-      readonly command: string;
-      /** The last lines of that command's output. */
-      readonly tail: string;
-    };
 
 /**
  * The clause a refusal's sentence carries for its git cause.
@@ -1231,3 +1221,5 @@ const ciWait = (readings: AgentLoopReadings, branch: string): Decision<AgentLoop
       return settled(readings, branch);
   }
 };
+
+export { type LocalChecksReading } from '../rules/local-checks-run.ts';

@@ -2,17 +2,7 @@ import { holdsUnlandedWork, type ReapRefusal, type Worktree } from '../entities/
 import type { TreePresence } from '../ports/trees.ts';
 import type { ContinueLockReading } from './continue-lock.ts';
 import type { AheadReading } from './movable.ts';
-
-/**
- * What the host was able to say about whether a branch's work landed.
- *
- * `unreachable` is distinct from `not-merged` because the readings differ even
- * though the verdict does not: the first means the question could not be put,
- * the second means it was answered no. Both refuse — silence is never
- * permission — and keeping them apart is what lets an unaskable host be
- * triggered against a fixture rather than only inferred.
- */
-export type MergeReading = 'merged' | 'not-merged' | 'unreachable';
+import { type MergeReading } from './gates.ts';
 
 /**
  * What was measured of ONE worktree, from the four sources that can answer.
@@ -638,3 +628,5 @@ export const isReapable = (
 ): boolean => reapRefusals(tree, evidence).length === 0;
 
 export type { TreePresence } from '../ports/trees.ts';
+
+export { type MergeReading } from './gates.ts';

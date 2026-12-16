@@ -6,6 +6,7 @@ import type { OriginPlanReading } from './origin-resume.ts';
 import { isEmptyClaim, type CommitReading } from './empty-claim.ts';
 import { SPRINT_BRANCH_PREFIX } from './slice-base.ts';
 import { planIsFinished } from './plan-names-branch.ts';
+import { RELEASE_BRANCH_PREFIX } from './release-pr-of-subject.ts';
 
 /** Why the delete controller refuses a branch. */
 export type LooseDeleteRefusal =
@@ -20,9 +21,6 @@ export type LooseDeleteRefusal =
   | 'unaskable'
   | 'no-remote-branch'
   | 'tip-moved';
-
-/** The branch prefix Changesets writes its release PR from. */
-export const RELEASE_BRANCH_PREFIX = 'changeset-release/';
 
 /** What the delete controller read about one branch before it decides. */
 export interface LooseDeleteReadings {
@@ -161,3 +159,5 @@ export const looseDelete = (readings: LooseDeleteReadings): LooseDeleteDecision 
   }
   return { kind: 'delete', tip };
 };
+
+export { RELEASE_BRANCH_PREFIX } from './release-pr-of-subject.ts';

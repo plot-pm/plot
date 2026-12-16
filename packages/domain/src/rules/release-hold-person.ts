@@ -6,6 +6,7 @@ import { RELEASE_BRANCH } from './release-branch.ts';
 import type { ReleaseHeadReading } from './release-head.ts';
 import { releaseHoldable, type ReleaseStage } from './release-prepare.ts';
 import { sameCommit } from './same-commit.ts';
+import { holdClock } from './pr-hold-person.ts';
 
 /** The release stages that end a person hold. */
 export const RELEASE_HOLD_ENDING_STAGES: readonly ReleaseStage[] = ['merged', 'publishing', 'released', 'failed', 'release-head-foreign'];
@@ -155,14 +156,6 @@ export const releaseLiftTarget = (reading: ReleaseLiftReading): ReleaseLiftTarge
 };
 
 /**
- * A time as the hold's texts show it.
- *
- * @param epochMs - epoch milliseconds.
- * @returns `HH:MM UTC`.
- */
-export const holdClock = (epochMs: number): string => `${new Date(epochMs).toISOString().slice(11, 16)} UTC`;
-
-/**
  * The *Waiting on you* line of a hold that holds.
  *
  * @param hold - the hold.
@@ -179,34 +172,6 @@ export const releaseHoldWaitingLine = (hold: ReleasePersonHold): string | null =
  */
 export const releaseHoldRowLine = (hold: ReleasePersonHold): string | null =>
   hold.holds ? `holds merges since ${holdClock(hold.since)} · ends ${holdClock(hold.end)}` : null;
-
-/**
- * Why a passkey action cannot complete on the board's origin.
- *
- * The passkey verifies on `http://localhost:<port>`, the board's own port on its own machine, and on
- * each declared `https://` origin that carries a passkey of its own (`passkeyOrigins`).
- *
- * @param origin - the origin the board page runs on, as `location.origin` reads it, or the request's
- * `Origin` header; absent reads as not local.
- * @param port - the board's port, as `GET /api/passkey` answers it; absent reads as not local.
- * @param origins - the declared origins that carry a passkey, as `GET /api/passkey` answers them;
- * absent reads as none.
- * @returns `null` where `origin` is `http://localhost:<port>` or one of `origins`, else the reason. A
- * read port names the local board and an SSH tunnel to it; an unread port says so.
- */
-export const passkeyOriginReason = (
-  origin: string | undefined,
-  port: number | undefined,
-  origins: readonly string[] = [],
-): string | null => {
-  if (origin !== undefined && origins.includes(origin)) return null;
-  if (port === undefined || !Number.isInteger(port) || port < 1) {
-    return 'the passkey works only on http://localhost:<port> of the board\'s machine, and the board has not answered its port yet';
-  }
-  const local = `http://localhost:${port}`;
-  if (origin === local) return null;
-  return `the passkey works only on ${local} of the board's machine: open ${local} there, or tunnel with ssh -L ${port}:localhost:${port} <machine> and open ${local}`;
-};
 
 /**
  * The person hold as the board reads it.
@@ -261,3 +226,7 @@ export const releaseHoldStatus = (view: ReleaseHoldView | null | undefined): Boa
   const text = view === null || view === undefined ? null : releaseHoldWaitingLine(view.hold);
   return text === null ? null : { key: 'release-hold', severity: 22, tone: 'amber', text: `${text}.` };
 };
+
+export { holdClock } from './pr-hold-person.ts';
+
+export { passkeyOriginReason } from './passkey-settings.ts';

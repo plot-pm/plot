@@ -1,10 +1,5 @@
 import type { TicketPlanRecord } from '../entities/ticket-plan-record.ts';
-
-/** How long a start record with no pid reads as a run in flight: 10 minutes. */
-export const TICKET_PLAN_START_GRACE_MS = 10 * 60 * 1000;
-
-/** What the process table says about a start record's pid. */
-export type TicketPlanLiveness = 'alive' | 'dead' | 'unknown';
+import { type TicketPlanLiveness, TICKET_PLAN_START_GRACE_MS } from './shape-round-next.ts';
 
 /**
  * What one ticket's start record means for the plan pass.
@@ -52,3 +47,5 @@ export const ticketPlanRun = (input: {
   if (Number.isNaN(at)) return { run: 'held' };
   return now - at < TICKET_PLAN_START_GRACE_MS ? { run: 'in-flight' } : { run: 'lost' };
 };
+
+export { type TicketPlanLiveness, TICKET_PLAN_START_GRACE_MS } from './shape-round-next.ts';

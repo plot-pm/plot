@@ -1,4 +1,30 @@
-import { passkeyOriginReason } from './release-hold-person.ts';
+/**
+ * Why a passkey action cannot complete on the board's origin.
+ *
+ * The passkey verifies on `http://localhost:<port>`, the board's own port on its own machine, and on
+ * each declared `https://` origin that carries a passkey of its own (`passkeyOrigins`).
+ *
+ * @param origin - the origin the board page runs on, as `location.origin` reads it, or the request's
+ * `Origin` header; absent reads as not local.
+ * @param port - the board's port, as `GET /api/passkey` answers it; absent reads as not local.
+ * @param origins - the declared origins that carry a passkey, as `GET /api/passkey` answers them;
+ * absent reads as none.
+ * @returns `null` where `origin` is `http://localhost:<port>` or one of `origins`, else the reason. A
+ * read port names the local board and an SSH tunnel to it; an unread port says so.
+ */
+export const passkeyOriginReason = (
+  origin: string | undefined,
+  port: number | undefined,
+  origins: readonly string[] = [],
+): string | null => {
+  if (origin !== undefined && origins.includes(origin)) return null;
+  if (port === undefined || !Number.isInteger(port) || port < 1) {
+    return 'the passkey works only on http://localhost:<port> of the board\'s machine, and the board has not answered its port yet';
+  }
+  const local = `http://localhost:${port}`;
+  if (origin === local) return null;
+  return `the passkey works only on ${local} of the board's machine: open ${local} there, or tunnel with ssh -L ${port}:localhost:${port} <machine> and open ${local}`;
+};
 
 /** The server's `GET /api/passkey` answer. */
 export interface PasskeyRegistration {

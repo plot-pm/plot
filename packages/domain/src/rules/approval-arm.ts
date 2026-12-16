@@ -1,5 +1,11 @@
-import type { FleetdWrote } from './fleetd-wrote.ts';
 import { shapeAgreement, type ShapeReading } from './shape-reading.ts';
+
+/**
+ * Whether fleetd wrote a plan, read from its ticket's start record: `yes` for
+ * a record, `no` for no record, `unread` for a record that does not decode or
+ * a read that failed.
+ */
+export type FleetdWrote = 'yes' | 'no' | 'unread';
 
 /** Who or what approves a plan. */
 export type ApprovalArm = 'person' | 'pr' | 'ballot';
