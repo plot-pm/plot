@@ -66,42 +66,29 @@ describe('the spender reading', () => {
     vi.unstubAllEnvs();
   });
 
-  it('names the git host connector and its account for trackerGitHost, and starts no plot-host.sh', async () => {
-    vi.stubEnv('PLOT_BUDGET_ACCOUNT', 'jwloka');
+  it('names the git host connector with no account for trackerGitHost, and starts no plot-host.sh', async () => {
     const { context, argv } = hostThat('');
     expect(await trackerGitHost('github', context).spender()).toEqual({
       ok: true,
-      value: { connector: 'github', account: 'jwloka' },
+      value: { connector: 'github', account: null },
     });
     expect(calls(argv)).toEqual([]);
   });
 
-  it('names jira and the hashed Jira account for trackerJira', async () => {
-    vi.stubEnv('JIRA_EMAIL', 'someone@example.com');
+  it('names jira with no account for trackerJira', async () => {
     const { context, argv } = hostThat('');
     expect(await trackerJira(context).spender()).toEqual({
       ok: true,
-      value: { connector: 'jira', account: 'jira:72497f475e4f' },
+      value: { connector: 'jira', account: null },
     });
     expect(calls(argv)).toEqual([]);
   });
 
   it('names github for trackerGithub', async () => {
-    vi.stubEnv('PLOT_BUDGET_ACCOUNT', 'jwloka');
     const { context } = hostThat('');
     expect(await trackerGithub(context).spender()).toEqual({
       ok: true,
-      value: { connector: 'github', account: 'jwloka' },
-    });
-  });
-
-  it('answers unknown where nothing names the account', async () => {
-    vi.stubEnv('PLOT_BUDGET_ACCOUNT', '');
-    const { context } = hostThat('');
-    vi.stubEnv('GH_CONFIG_DIR', context.repoRoot);
-    expect(await trackerGitHost('github', context).spender()).toEqual({
-      ok: true,
-      value: { connector: 'github', account: 'unknown' },
+      value: { connector: 'github', account: null },
     });
   });
 
@@ -445,13 +432,12 @@ describe('trackerOfSource and trackerForIssues', () => {
   });
 
   it('resolve a repository with no Tracker key to the git host reader', async () => {
-    vi.stubEnv('PLOT_BUDGET_ACCOUNT', 'jwloka');
     const { context } = hostThat('');
     const viaSource = trackerOfSource({ ask: 'git-host' }, '', 'github', context);
     const viaIssues = trackerForIssues('', 'github', context);
     expect((await viaSource.spender()).ok && (await viaIssues.spender())).toEqual({
       ok: true,
-      value: { connector: 'github', account: 'jwloka' },
+      value: { connector: 'github', account: null },
     });
   });
 

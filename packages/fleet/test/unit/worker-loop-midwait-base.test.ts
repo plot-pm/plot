@@ -6,18 +6,12 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {
-  agentsFixture,
-  buildFixture,
-  deskFixture,
-  hostFixture,
-  refsFixture,
-  refsRemoteGit,
-  refusedSlicesFixture,
-  runLogFixture,
-  treesFixture,
-  treesGit,
-} from '@plot-pm/domain/adapters';
+import { hostFixture, refsFixture, refsRemoteGit, treesFixture, treesGit } from '@plot-pm/domain/adapters';
+import { agentsFixture } from '@plot-pm/domain/adapters/agents/agents-fixture';
+import { buildFixture } from '@plot-pm/domain/adapters/build/build-fixture';
+import { deskFixture } from '@plot-pm/domain/adapters/desk/desk-fixture';
+import { refusedSlicesFixture } from '@plot-pm/domain/adapters/refused-slices/refused-slices-fixture';
+import { runLogFixture } from '@plot-pm/domain/adapters/run-log/run-log-fixture';
 import type { Pr, Refs, Trees } from '@plot-pm/domain';
 import { removeTree } from '../rm-tree.ts';
 import { PASS_INTERVAL_MS, readPass, type WorkerLoopPorts } from '../../src/server/entry/worker-loop.ts';

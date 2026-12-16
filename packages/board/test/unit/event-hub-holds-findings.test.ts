@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Finding } from '@plot-pm/domain';
-import { startChannel, type RunningChannel } from '@plot-pm/domain/adapters';
+import { startChannel, type RunningChannel } from '@plot-pm/domain/adapters/channel/channel-socket';
 import { startEventHub, type EventHub } from '../../src/server/channel-events.ts';
 
 /** The hub holds the channel's current findings, against a real channel socket. */

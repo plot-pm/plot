@@ -1,4 +1,4 @@
-import type { RunningChannel } from '@plot-pm/domain/adapters';
+import type { RunningChannel } from '@plot-pm/domain/adapters/channel/channel-socket';
 import { findingKey, type Finding, type MonitorName } from '@plot-pm/domain/entities/finding';
 import type { Desk } from '@plot-pm/domain/ports/desk';
 import type { Trees } from '@plot-pm/domain/ports/trees';

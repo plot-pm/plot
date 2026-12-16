@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { answered, type Detached, type DefaultBranchReading, type DefaultBranchStore } from '@plot-pm/domain';
-import { readerLockFixture } from '@plot-pm/domain/adapters';
+import { readerLockFixture } from '@plot-pm/domain/adapters/reader-lock/reader-lock-fixture';
 
 import { buildBoard } from '../../src/server/board.ts';
 import { prsByNumber, stopFleetRefresh, watchFleet } from '../../src/server/fleet.ts';

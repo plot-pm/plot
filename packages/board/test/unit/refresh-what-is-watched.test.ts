@@ -8,7 +8,7 @@ import {
   type PrRecord, type CacheEntry,
 } from '../../src/server/fleet.ts';
 import type { FleetReading } from '../../src/contract/schema.ts';
-import { buildActions } from '@plot-pm/domain/adapters';
+import { buildActions } from '@plot-pm/domain/adapters/build/build-actions';
 
 // The measurement this file exists for, taken on this repo 2026-08-27 after the
 // scan batching (#486) landed: the scan reads 24.2 % CPU — 6.61 s of work inside

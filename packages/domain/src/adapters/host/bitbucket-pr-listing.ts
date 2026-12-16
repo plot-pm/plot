@@ -1,18 +1,12 @@
 import type { HostRefusal, PrListing, PrListingCompleteness, PrListingQuery, PrListingRow } from '../../ports/host.ts';
-import type { Refs } from '../../ports/refs.ts';
-import { bitbucketPlainRow, bitbucketRichRow, type BitbucketPrRow, type BitbucketPullRequest } from '../../rules/bitbucket-pr-row.ts';
-import { bitbucketMergeable, type MergeableReading } from '../../rules/bitbucket-mergeable.ts';
-import { bindReviewRows, bindStatusRows, reviewRowsToRead, rowsToRead, type BuildStatus } from './bitbucket-build-statuses.ts';
+import { bitbucketPlainRow, bitbucketRichRow, type BitbucketPullRequest } from '../../rules/bitbucket-pr-row.ts';
+import { bindStatusRows, rowsToRead, type BuildStatus } from './bitbucket-build-statuses.ts';
 import { listingWords, pagePossiblyTruncated, sweepComplete, walkStep, type ListedPage } from '../../rules/listing-page.ts';
 import type { BitbucketApi } from './bitbucket-api.ts';
-import { overlayCiRows, type CiBuildReader } from './ci-overlay.ts';
 import { BITBUCKET_REQUEST_PAGELEN, envelopeNextFor } from './listing-paging.ts';
 
 /** The pages a branch query reads before it refuses (`BB_BRANCH_QUERY_PAGE_CAP`). */
 export const BITBUCKET_BRANCH_QUERY_PAGE_CAP = 20;
-
-/** The `git --version` text the mergeability reading is given: `Refs.conflictPaths` answers a git older than 2.38 as a failure, so the version check is the port's. */
-const PORT_GIT_VERSION = 'git version 2.38.0';
 
 /** The states `--state` names, in the rank order of a listing's rows. */
 const STATES: Readonly<Record<string, readonly string[]>> = {
@@ -152,32 +146,20 @@ const queryPath = (states: readonly string[], branch: string | null, since: stri
  * read so far, `possibly-truncated` for every state of the call, the refusal,
  * and `partial`; a refusal before any page answered is `failed` with no rows.
  *
- * An open row's `mergeable` is read through `refs` over `origin/<base>`, as
- * the scan's fetch left it, and cached in memory by head and base SHA. A base
- * ref the clone does not hold reads `unknown` with its reason.
+ * An open rich row's `mergeable` reads `unknown`: the listing computes no
+ * local merge.
  *
- * Given a `ci` reader, a rich read overlays the CI system's checks on its rows
- * as `plot-host.sh` does: the open rows' branch colours bound to their head
- * commits, and every row's `checks`, `checksSha`, `failing_checks` and
- * `checksLookup` set from them. A reader that cannot proceed answers `failed`
- * with its reason and no rows. A reader whose colour map did not answer `ok`
- * leaves the rows to the build statuses below, as the shell's Jenkins arm does.
- *
- * With no `ci` reader, or one whose colour map did not answer `ok`, a rich
- * read folds the OPEN rows' head commits' build statuses (`rowsToRead`,
+ * A rich read folds the OPEN rows' head commits' build statuses (`rowsToRead`,
  * `bindStatusRows`): at most `SHA_LOOKUPS_PER_PASS` heads, one paged walk of
  * `commit/<sha>/statuses` each, in the rule's rotation order. A walk that
  * fails, or reads more than {@link BITBUCKET_BRANCH_QUERY_PAGE_CAP} pages,
  * reads that row `checksLookup: 'broken'`.
  *
  * @param api - the in-process Bitbucket client.
- * @param refs - the clone the mergeability reading runs against.
- * @param ci - the CI reads; absent, a rich row's checks come from its head commit's build statuses.
  * @returns the listing.
  */
-export const bitbucketPrListing = (api: BitbucketApi, refs: Pick<Refs, 'resolve' | 'conflictPaths'>, ci?: CiBuildReader): BitbucketPrListing => {
+export const bitbucketPrListing = (api: BitbucketApi): BitbucketPrListing => {
   let refusal: HostRefusal | null = null;
-  const merges = new Map<string, MergeableReading>();
 
   const fetchPage = async (path: string, label: string) => api.request({ method: 'GET', path, label });
 
@@ -265,37 +247,8 @@ export const bitbucketPrListing = (api: BitbucketApi, refs: Pick<Refs, 'resolve'
     return byStateRank([...byId.values()].sort((a, b) => Number(a.id) - Number(b.id)));
   };
 
-  const mergeableOf = async (head: string, base: string): Promise<MergeableReading> => {
-    const baseRef = base === '' ? '' : `origin/${base}`;
-    if (head === '' || baseRef === '') return bitbucketMergeable({ headSha: head, baseRef, gitVersion: PORT_GIT_VERSION });
-    const baseSha = await refs.resolve(baseRef);
-    if (!baseSha.ok) return bitbucketMergeable({ headSha: head, baseRef, gitVersion: PORT_GIT_VERSION, baseFetched: false });
-    const key = `${head}|${baseSha.value}`;
-    const cached = merges.get(key);
-    if (cached !== undefined) return cached;
-    const headSeen = await refs.resolve(`${head}^{commit}`);
-    if (!headSeen.ok) return bitbucketMergeable({ headSha: head, baseRef, gitVersion: PORT_GIT_VERSION, baseFetched: true, headInClone: false });
-    const conflicts = await refs.conflictPaths(baseRef, head);
-    const reading = bitbucketMergeable({
-      headSha: head,
-      baseRef,
-      gitVersion: PORT_GIT_VERSION,
-      baseFetched: true,
-      headInClone: true,
-      mergeTree: conflicts.ok
-        ? { code: conflicts.value.length === 0 ? 0 : 1 }
-        : { code: null, stderr: 'git could not compute the merge (git older than 2.38 included)' },
-    });
-    if (conflicts.ok) merges.set(key, reading);
-    return reading;
-  };
-
-  const project = async (pr: BitbucketPullRequest, rich: boolean): Promise<PrListingRow> => {
-    if (!rich) return bitbucketPlainRow(pr) as PrListingRow;
-    const row: BitbucketPrRow = bitbucketRichRow(pr);
-    const folded = row.state === 'OPEN' ? { ...row, ...(await mergeableOf(String(row.headSha), String(row.base))) } : row;
-    return folded as PrListingRow;
-  };
+  const project = (pr: BitbucketPullRequest, rich: boolean): PrListingRow =>
+    (rich ? bitbucketRichRow(pr) : bitbucketPlainRow(pr)) as PrListingRow;
 
   /** The build statuses of one commit, every page, or null where a page failed or the walk passed its cap. */
   const statusesOf = async (sha: string): Promise<BuildStatus[] | null> => {
@@ -331,49 +284,9 @@ export const bitbucketPrListing = (api: BitbucketApi, refs: Pick<Refs, 'resolve'
     return rows.map((row) => (row.state === 'OPEN' ? { ...row, ...(checks[text(row.head)] ?? {}) } : row));
   };
 
-  /**
-   * The rows the CI system answered, with `ciChecks` and the `plot/review` fields.
-   *
-   * `ciChecks` is `checks`: the CI system's colour holds no review. The review
-   * costs a status read of its own, made only for an OPEN row whose `checks`
-   * is green on its head, at most `SHA_LOOKUPS_PER_PASS` (`reviewRowsToRead`);
-   * a row not read carries no `plotReview`.
-   */
-  const overlayReviews = async (rows: readonly PrListingRow[], bound: Readonly<Record<string, string>>): Promise<PrListingRow[]> => {
-    const text = (value: unknown): string => (typeof value === 'string' ? value : '');
-    const heads = rows
-      .filter((row) => row.state === 'OPEN')
-      .map((row) => ({
-        headRefName: text(row.head), headRefOid: text(row.headSha), updatedAt: text(row.updatedAt),
-        checks: text(row.checks), checksSha: text(row.checksSha),
-      }));
-    const answers: Record<string, readonly BuildStatus[]> = {};
-    for (const { branch, sha } of reviewRowsToRead(heads, bound)) {
-      const statuses = await statusesOf(sha);
-      if (statuses !== null) answers[branch] = statuses;
-    }
-    const reviews = bindReviewRows(heads, bound, answers);
-    return rows.map((row) => ({ ...row, ciChecks: row.checks, ...(row.state === 'OPEN' ? (reviews[text(row.head)] ?? {}) : {}) }));
-  };
-
   const listing = async (query: PrListingQuery): Promise<PrListing> => {
     const read = await listed(query);
     if ((query.rich !== true && query.richOpen !== true) || read.answer === 'failed' || read.answer === 'unaskable') return read;
-    if (ci !== undefined) {
-      const colours = await ci.colours();
-      if (!colours.ok) {
-        const complete: Record<string, PrListingCompleteness> = { [query.state]: 'possibly-truncated' };
-        return { answer: 'failed', rows: [], complete, refusal: { kind: 'failed', said: colours.said } };
-      }
-      if (colours.reading.status === 'ok') {
-        const overlaid = await overlayCiRows(read.rows, { colours: async () => colours, runs: (branch, sha) => ci.runs(branch, sha) }, 'broken-lookup', query.boundShas);
-        if (!overlaid.ok) {
-          const complete: Record<string, PrListingCompleteness> = { [query.state]: 'possibly-truncated' };
-          return { answer: 'failed', rows: [], complete, refusal: { kind: 'failed', said: overlaid.said } };
-        }
-        return { ...read, rows: await overlayReviews(overlaid.rows, query.boundShas ?? {}) };
-      }
-    }
     return { ...read, rows: await overlayStatuses(read.rows, query.boundShas ?? {}) };
   };
 
@@ -387,7 +300,7 @@ export const bitbucketPrListing = (api: BitbucketApi, refs: Pick<Refs, 'resolve'
         ? await windowState(states, query.since)
         : await plainState(states, query);
     const rows: PrListingRow[] = [];
-    for (const pr of read.prs) rows.push(await project(pr, rich));
+    for (const pr of read.prs) rows.push(project(pr, rich));
     if (read.refusal !== null) {
       const complete: Record<string, PrListingCompleteness> = {};
       for (const each of states) complete[each] = 'possibly-truncated';

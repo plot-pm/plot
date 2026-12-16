@@ -4,7 +4,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Finding } from '@plot-pm/domain';
-import { startChannel, subscribe, type RunningChannel, type Subscribed } from '@plot-pm/domain/adapters';
+import { startChannel, type RunningChannel } from '@plot-pm/domain/adapters/channel/channel-socket';
+import { subscribe, type Subscribed } from '@plot-pm/domain/adapters/channel/channel-client';
 import { startEventHub, type EventHub } from '../../src/server/channel-events.ts';
 
 /**

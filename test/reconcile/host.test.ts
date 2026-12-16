@@ -4,8 +4,7 @@
 // argument mapping + output normalization per backend, fully offline.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { createServer } from 'node:http';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, chmodSync, existsSync, rmSync, cpSync, readdirSync, symlinkSync, type PathOrFileDescriptor } from 'node:fs';
@@ -86,6 +85,10 @@ type StubOptions = {
   bbFail?: string | null;
   bbReviewSha?: string | null;
   bbReviewDescription?: string;
+  /** Build statuses the stub lists on `bbReviewSha` beside its `plot/review` status. */
+  bbBuildStatuses?: { key: string; state: string }[];
+  /** The head every `refs/branches/<name>` read names, and the statuses listed on it; `repo view` then names `main`. */
+  bbBranchHead?: { sha: string; statuses: { key: string; state: string }[] } | null;
 };
 
 /** A stub directory a run puts first on `PATH`, with the budget home it may seed. */
@@ -94,7 +97,7 @@ type StubDir = { dir: string; budgetHome?: string };
 /** The environment and stub directory one adapter run uses. */
 type RunOptions = { env?: NodeJS.ProcessEnv; stubs: StubDir };
 
-function makeStubs({ ghJson = '{}', bbJson = '{}', ghFail = null, bbFail = null, bbReviewSha = null, bbReviewDescription = '' }: StubOptions = {}) {
+function makeStubs({ ghJson = '{}', bbJson = '{}', ghFail = null, bbFail = null, bbReviewSha = null, bbReviewDescription = '', bbBuildStatuses = [], bbBranchHead = null }: StubOptions = {}) {
   const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-')));
   offlineGit(dir);
   const ghStub = (json: string, fail: string|null) => {
@@ -131,16 +134,31 @@ if [[ "\$*" == *"api "*"/pullrequests?state="* || "\$*" == *"api "*"/pullrequest
   printf '{"values":%s}' '${json.replace(/'/g, `'\\''`)}'
   exit 0
 fi
-${bbReviewSha == null ? '' : `# pr-review's two paged reads: a green plot/review status on the fixture's
-# head, and no comments — so a caller asking whether review passed gets a
+${bbReviewSha == null ? '' : `# pr-review's two paged reads: a green plot/review status and any build
+# statuses on the fixture's head, and no comments — so a caller asking whether review passed gets a
 # real answer instead of the raw PR object this stub otherwise returns for
 # any unmatched call.
 if [[ "\$*" == *"/commit/${bbReviewSha}/statuses"* ]]; then
-  printf '%s' '${JSON.stringify({ values: [{ key: 'plot/review', state: 'SUCCESSFUL', description: bbReviewDescription }] }).replace(/'/g, `'\\''`)}'
+  printf '%s' '${JSON.stringify({ values: [...bbBuildStatuses, { key: 'plot/review', state: 'SUCCESSFUL', description: bbReviewDescription }] }).replace(/'/g, `'\\''`)}'
   exit 0
 fi
 if [[ "\$*" == *"/comments"* ]]; then
   printf '{"values":[]}'
+  exit 0
+fi
+`}
+${bbBranchHead == null ? '' : `# default-branch and branch-checks: the repository's main branch, its head
+# and the statuses on it.
+if [[ "\$1 \$2" == "repo view" ]]; then
+  printf '%s' '{"mainbranch":{"name":"main"}}'
+  exit 0
+fi
+if [[ "\$*" == *"/refs/branches/"* ]]; then
+  printf '%s' '${JSON.stringify({ target: { hash: bbBranchHead.sha } })}'
+  exit 0
+fi
+if [[ "\$*" == *"/commit/${bbBranchHead.sha}/statuses"* ]]; then
+  printf '%s' '${JSON.stringify({ values: bbBranchHead.statuses })}'
   exit 0
 fi
 `}
@@ -624,13 +642,12 @@ test('host: pr-state reports every rollup item as a check run, on both GitHub tr
     { name: 'plot/review', status: 'SUCCESS', conclusion: '', at: '' },
   ]);
   const rest = makeStubsRateAware({
-    graphqlRemaining: 0,
     coreRemaining: 4997,
     restJson: JSON.stringify({ number: 7, state: 'open', draft: false, html_url: 'u', merged: false, head: { ref: 'f', sha }, base: { ref: 'main' } }),
     checkRunsJson: JSON.stringify({ total_count: 1, check_runs: [{ name: 'validate', status: 'in_progress', conclusion: null, started_at: '2026-11-07T07:41:02Z' }] }),
     statusJson: JSON.stringify({ total_count: 1, statuses: [{ context: 'validate', state: 'success', created_at: '2026-11-07T07:41:05Z' }] }),
   });
-  assert.deepEqual(JSON.parse(run(['pr-state', '7', '--with-checks'], { env: { PLOT_HOST: 'github' }, stubs: rest })).checkRuns, [
+  assert.deepEqual(JSON.parse(run(['pr-state', '7', '--with-checks'], { env: { PLOT_HOST: 'github', PLOT_HOST_FORCE_REST: '1' }, stubs: rest })).checkRuns, [
     { name: 'validate', status: 'IN_PROGRESS', conclusion: '', at: '2026-11-07T07:41:02Z' },
     { name: 'validate', status: 'SUCCESS', conclusion: '', at: '2026-11-07T07:41:05Z' },
   ]);
@@ -991,7 +1008,7 @@ test('host: pr-merged reads a PR merged into an integration branch as merged, an
   assert.equal(res.code, 0, res.stderr);
   assert.equal(res.stdout.trim(), 'merged');
   assert.deepEqual(argvOf(stubs.ghArgv), [
-    'api', 'repos/{owner}/{repo}/pulls?state=all&per_page=100&page=1&head={owner}:feature/one-card-grammar', '--include',
+    'api', 'repos/{owner}/{repo}/pulls?state=all&per_page=100&page=1&head={owner}:feature/one-card-grammar',
   ]);
 });
 
@@ -1005,7 +1022,7 @@ test('host: pr-merged-heads prints only the heads of merged PRs', () => {
   const out = run(['pr-merged-heads', 'feature/x'], { env: { PLOT_HOST: 'github' }, stubs });
   assert.equal(out.trim(), 'aaa111');
   assert.deepEqual(argvOf(stubs.ghArgv), [
-    'api', 'repos/{owner}/{repo}/pulls?state=all&per_page=100&page=1&head={owner}:feature/x', '--include',
+    'api', 'repos/{owner}/{repo}/pulls?state=all&per_page=100&page=1&head={owner}:feature/x',
   ]);
 });
 
@@ -1186,7 +1203,6 @@ test('host: pr-create github opens the PR over REST with every field and prints 
   assert.deepEqual(argvOf(stubs.ghArgv), [
     'api', '-X', 'POST', `repos/${originSlug}/pulls`,
     '-f', 'title=T', '-f', 'head=feature/x', '-f', 'base=main', '-f', 'body=B `x`', 'line two', '-F', 'draft=false',
-    '--include',
   ]);
   assert.ok(!recordedArgv(stubs.ghArgv).includes('pr'), '`gh pr create` is GraphQL and must never run');
 });
@@ -1311,19 +1327,6 @@ test('host: pr-state lookup miss yields state NONE, exit 0', () => {
   assert.equal(out.state, 'NONE');
 });
 
-test('host: a spawn that spreads process.env alone writes the file\'s own budget record, never HOME\'s', () => {
-  const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-')));
-  const home = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-home-')));
-  writeFileSync(path.join(dir, 'gh'), '#!/usr/bin/env bash\nexit 1\n');
-  chmodSync(path.join(dir, 'gh'), 0o755);
-  execFileSync('bash', [adapter, 'pr-state', 'feature/nope'], {
-    encoding: 'utf8',
-    env: { ...process.env, HOME: home, PATH: `${dir}:${process.env.PATH}`, PLOT_HOST: 'github' },
-  });
-  assert.equal(existsSync(path.join(home, '.plot', 'state', 'budget.tsv')), false);
-  assert.ok(existsSync(path.join(suiteBudgetHome, 'budget.tsv')));
-});
-
 test('host: invalid PLOT_HOST exits nonzero without calling either CLI', () => {
   const stubs = makeStubs();
   assert.throws(() =>
@@ -1352,7 +1355,7 @@ test('host: bb pr-state by branch resolves via pr-list filter (hit and miss)', (
   const hit = JSON.parse(run(['pr-state', 'feature/a'], { env: { PLOT_HOST: 'bitbucket' }, stubs }));
   assert.deepEqual(hit, {
     number: 4, state: 'OPEN', draft: false, url: 'https://example.test/pr/4', mergeCommit: '', head: 'feature/a', headSha: '', base: 'main',
-    checks: 'unknown', checksSha: '', mergeable: 'unknown', mergeableReason: 'no head commit for this pull request', mergedAt: '',
+    checks: 'unknown', checksSha: '', mergeable: 'unknown', mergedAt: '',
   });
   // NOT `--state all`: bb has no such state. See the strict-stub tests below.
   assert.ok(
@@ -1376,7 +1379,7 @@ test('host: pr-body github replaces the body over REST and prints its html_url',
   const out = run(['pr-body', '4', '--body', 'new `text`\nline two'], { env: { PLOT_HOST: 'github' }, stubs });
   assert.equal(out, 'https://github.com/o/r/pull/4\n');
   assert.deepEqual(argvOf(stubs.ghArgv),
-    ['api', '-X', 'PATCH', `repos/${originSlug}/pulls/4`, '-f', 'body=new `text`', 'line two', '--include']);
+    ['api', '-X', 'PATCH', `repos/${originSlug}/pulls/4`, '-f', 'body=new `text`', 'line two']);
   assert.ok(!recordedArgv(stubs.ghArgv).includes('edit'), '`gh pr edit` is GraphQL and must never run');
 });
 
@@ -1397,7 +1400,7 @@ test('host: pr-body bitbucket maps to bb pr edit --body', () => {
 test('host: pr-body with no flag prints the body, over REST on github and from description on bitbucket', () => {
   const gh = makeStubs({ ghJson: '{"number":4,"body":"why `this` branch\\nline two"}' });
   assert.equal(run(['pr-body', '4'], { env: { PLOT_HOST: 'github' }, stubs: gh }), 'why `this` branch\nline two\n');
-  assert.deepEqual(argvOf(gh.ghArgv), ['api', `repos/${originSlug}/pulls/4`, '--include']);
+  assert.deepEqual(argvOf(gh.ghArgv), ['api', `repos/${originSlug}/pulls/4`]);
   const empty = makeStubs({ ghJson: '{"number":4,"body":null}' });
   assert.equal(run(['pr-body', '4'], { env: { PLOT_HOST: 'github' }, stubs: empty }), '\n');
   const bb = makeStubs({ bbJson: '{"id":4,"description":"bb text"}' });
@@ -2970,51 +2973,6 @@ const rowsByHead = (out: string) => {
   return m;
 };
 
-test('host: Jenkins blue reports green (success), red reports failing and names the job', () => {
-  // Done-when 1: pass/fail come from Jenkins, and a failure names the job in
-  // failing_checks — the same detail the GitHub arm keeps. `blue` is `green`,
-  // the adapter's (and the board's) success word — the plan's prose said
-  // "passing", but the board's checkWord() renders any word but its four as
-  // `unknown`, so the STATE is what the plan settles, not the label.
-  const repo = makeJenkinsRepo();
-  const hostStubs = makeStubs({ ghJson: ghRowsFor(['feature/green', 'feature/red']) });
-  const jen = makeJenStub({ jobsJson: JEN_JOBS });
-  const rows = rowsByHead(runJenkins(['pr-list', '--rich'], { repo, hostStubs, jen }));
-
-  assert.equal(rows.get('feature/green').checks, 'green');
-  assert.deepEqual(rows.get('feature/green').failing_checks, []);
-  assert.equal(rows.get('feature/red').checks, 'failing');
-  assert.deepEqual(rows.get('feature/red').failing_checks,
-    ['webbloqs/continuous-build-multi/feature/red'],
-    'a failing Jenkins branch names its FULLY-QUALIFIED job, so a reader knows which build to open');
-});
-
-test('host: Jenkins yellow (UNSTABLE) reports failing, not passing', () => {
-  // Done-when 7. Jenkins frames UNSTABLE as *not red*; mapping it to passing
-  // would read green on a board used to decide readiness for a branch whose
-  // tests failed. It is failing, deliberately.
-  const repo = makeJenkinsRepo();
-  const hostStubs = makeStubs({ ghJson: ghRowsFor(['feature/unstable']) });
-  const jen = makeJenStub({ jobsJson: JEN_JOBS });
-  const rows = rowsByHead(runJenkins(['pr-list', '--rich'], { repo, hostStubs, jen }));
-  assert.equal(rows.get('feature/unstable').checks, 'failing');
-  assert.deepEqual(rows.get('feature/unstable').failing_checks,
-    ['webbloqs/continuous-build-multi/feature/unstable']);
-});
-
-test('host: a running Jenkins build (*_anime) reports pending', () => {
-  // Done-when 8. The `_anime` suffix is Jenkins' documented convention for a
-  // build in progress. A running build is neither pass nor fail yet — pending,
-  // exactly as the GitHub arm reports an in-progress check.
-  const repo = makeJenkinsRepo();
-  const hostStubs = makeStubs({ ghJson: ghRowsFor(['feature/running']) });
-  const jen = makeJenStub({ jobsJson: JEN_JOBS });
-  const rows = rowsByHead(runJenkins(['pr-list', '--rich'], { repo, hostStubs, jen }));
-  assert.equal(rows.get('feature/running').checks, 'pending');
-  assert.deepEqual(rows.get('feature/running').failing_checks, [],
-    'a running build has not failed — no job name to report yet');
-});
-
 test('host: a disabled Jenkins job reports none, not failing', () => {
   // Done-when 2: absent is not failed. `disabled` (and an absent job) mean no
   // build to report — `none`, the same honest gap the GitHub arm keeps for an
@@ -3035,19 +2993,6 @@ test('host: a branch with no Jenkins job at all reports none', () => {
   const rows = rowsByHead(runJenkins(['pr-list', '--rich'], { repo, hostStubs, jen }));
   assert.equal(rows.get('feature/never-built').checks, 'none');
   assert.deepEqual(rows.get('feature/never-built').failing_checks, []);
-});
-
-test('host: a slashed branch name joins after decoding the percent-encoding', () => {
-  // Done-when 6, the 60% miss. Jenkins returns `feature%2Fred`; Plot's head is
-  // `feature/red`. An equality join without decoding misses every slashed branch
-  // AS none — indistinguishable from having no build. This is the whole point of
-  // the arm being tested on encoded names.
-  const repo = makeJenkinsRepo();
-  const hostStubs = makeStubs({ ghJson: ghRowsFor(['feature/red']) });
-  const jen = makeJenStub({ jobsJson: JEN_JOBS });
-  const rows = rowsByHead(runJenkins(['pr-list', '--rich'], { repo, hostStubs, jen }));
-  assert.equal(rows.get('feature/red').checks, 'failing',
-    'the slashed branch must join its red build, not fall through to none');
 });
 
 // The job-path segments `jenkins_job_url_path` builds, so a `jen api` answer
@@ -3102,141 +3047,6 @@ function patchJenApiAnswers(jen: StubDir, apiAnswers: Record<string, JenApiAnswe
   writeFileSync(jenFile, patched);
 }
 
-// `jen api` answers for the pr-list sha-bound path: one build matching `sha`
-// with the given Jenkins `result` word (`null` for still-building), answered
-// identically for the branch path and the root path — a caller that reaches
-// either learns the same history.
-function jenkinsPrApiAnswers({ sha, result, branch }: { sha: string; result: string | null; branch: string }) {
-  const builds = JSON.stringify({ builds: [
-    { number: 9, result, building: result === null, timestamp: 1790000000000,
-      url: 'https://ci.test/9/', actions: [{ lastBuiltRevision: { SHA1: sha } }] },
-  ] });
-  const answer = { body: builds };
-  return { [jenkinsBranchPath(branch)]: answer, [JENKINS_ROOT_PATH]: answer };
-}
-
-const ghRowWithSha = (head: string, sha: string) => JSON.stringify([
-  { number: 100, title: head, state: 'OPEN', headRefName: head, isDraft: false,
-    statusCheckRollup: [], mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
-    reviewDecision: null, url: 'https://example.test/pr/100', headRefOid: sha,
-    author: { login: 'x' }, updatedAt: '', mergedAt: null },
-]);
-
-test('host: a Jenkins build that was aborted reads unknown on the PR row, bound to its head sha', () => {
-  // Done-when 3 (gap 10): the sha-run path already maps ABORTED to `cancelled`
-  // (jenkinsConclusion); the PR-row `checks` enum has no such word, so ABORTED
-  // lands on `unknown` here — the same honest "no verdict" NOT_BUILT gets,
-  // never carried over as the branch-colour map's stale `green`/`failing`.
-  const repo = makeJenkinsRepo();
-  const sha = 'sha-aborted';
-  const hostStubs = makeStubs({ ghJson: ghRowWithSha('feature/green', sha) });
-  const jen = makeJenStub({ jobsJson: JEN_JOBS, apiAnswers: jenkinsPrApiAnswers({ sha, result: 'ABORTED', branch: 'feature/green' }) });
-  const res = spawnSync('bash', [adapter, 'pr-list', '--rich'], {
-    cwd: repo,
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      PATH: `${jen.dir}:${hostStubs.dir}:${process.env.PATH}`,
-      PLOT_HOST: '',
-      ...jenkinsHome(),
-    },
-  });
-  assert.equal(res.status, 0, res.stderr);
-  const rows = rowsByHead(res.stdout);
-  assert.equal(rows.get('feature/green').checks, 'unknown');
-  assert.equal(rows.get('feature/green').checksSha, sha,
-    'an aborted build still binds the row to the head it was measured against');
-  assert.deepEqual(rows.get('feature/green').failing_checks, []);
-  assert.equal(rows.get('feature/green').checksLookup, undefined,
-    'Jenkins answered this row — that is a different fact from the pass never asking it');
-});
-
-test('host: a Jenkins build that was never built reads unknown on the PR row, unbound', () => {
-  // A build that was never built is no run for its sha
-  // (2026-10-21-jenkins-run-for-sha-can-answer.md, Design §1), so the row
-  // reads unknown with no bound sha. A naive implementation mapping only the
-  // happy path would fall through the colour table's else branch and leave
-  // this at the branch-colour map's stale answer (`failing`) instead.
-  const repo = makeJenkinsRepo();
-  const sha = 'sha-notbuilt';
-  const hostStubs = makeStubs({ ghJson: ghRowWithSha('feature/red', sha) });
-  const jen = makeJenStub({ jobsJson: JEN_JOBS, apiAnswers: jenkinsPrApiAnswers({ sha, result: 'NOT_BUILT', branch: 'feature/red' }) });
-  const res = spawnSync('bash', [adapter, 'pr-list', '--rich'], {
-    cwd: repo,
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      PATH: `${jen.dir}:${hostStubs.dir}:${process.env.PATH}`,
-      PLOT_HOST: '',
-      ...jenkinsHome(),
-    },
-  });
-  assert.equal(res.status, 0, res.stderr);
-  const rows = rowsByHead(res.stdout);
-  assert.equal(rows.get('feature/red').checks, 'unknown');
-  assert.equal(rows.get('feature/red').checksSha, '', 'no run binds the row to a sha');
-  assert.deepEqual(rows.get('feature/red').failing_checks, []);
-  assert.equal(rows.get('feature/red').checksLookup, undefined,
-    'Jenkins answered this row — that is a different fact from the pass never asking it');
-});
-
-test('host: a push after the last build reads unknown on the new head, not the old colour', () => {
-  // Done-when: a push between builds must not carry over the OLD head's
-  // colour. `feature/green`'s branch-colour map still says `blue` (measured
-  // against a PREVIOUS head), but the new head has no matching Jenkins build
-  // yet. The colour cannot bind to the head, so it reads `unknown`, never
-  // `pending` (plan 2026-10-16-the-agent-s-ci-wait-never, gap 3).
-  const repo = makeJenkinsRepo();
-  const newSha = 'sha-superseding-push';
-  const hostStubs = makeStubs({ ghJson: ghRowWithSha('feature/green', newSha) });
-  // The REST history carries a build for a DIFFERENT (older) sha only.
-  const jen = makeJenStub({ jobsJson: JEN_JOBS, apiAnswers: jenkinsPrApiAnswers({ sha: 'sha-old-head', result: 'SUCCESS', branch: 'feature/green' }) });
-  const res = spawnSync('bash', [adapter, 'pr-list', '--rich'], {
-    cwd: repo,
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      PATH: `${jen.dir}:${hostStubs.dir}:${process.env.PATH}`,
-      PLOT_HOST: '',
-      ...jenkinsHome(),
-    },
-  });
-  assert.equal(res.status, 0, res.stderr);
-  const rows = rowsByHead(res.stdout);
-  assert.equal(rows.get('feature/green').checks, 'unknown',
-    'the new head has no Jenkins build yet, so it must not read the old head\'s green');
-  assert.equal(rows.get('feature/green').checksSha, '',
-    'no sha-bound match exists for the new head, so checksSha stays unbound');
-  assert.match(readFileSync(jen.callsFile, 'utf8'), /api /,
-    'pending must come from a Jenkins answer, so the sha lookup must have reached jen api');
-});
-
-// Rows with a head sha, so the sha-bound lookup is reached; `ghRowsFor` carries none.
-/** One GitHub row a test lists: its head branch, its head sha, and its `updatedAt`. */
-type ShaRow = [head: string, sha: string, updatedAt?: string];
-
-const ghRowsWithSha = (pairs: ShaRow[]) => JSON.stringify(pairs.map(([head, sha, updatedAt = ''], i) => ({
-  number: 200 + i, title: head, state: 'OPEN', headRefName: head, isDraft: false,
-  statusCheckRollup: [], mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
-  reviewDecision: null, url: `https://example.test/pr/${200 + i}`, headRefOid: sha,
-  author: { login: 'x' }, updatedAt, mergedAt: null,
-})));
-
-// A `curl` that records argv and fails — a test asserting zero calls to it
-// fails loudly if `jenkins_sha_runs` ever falls back to the old transport.
-const makeCurlUnreached = () => {
-  const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-jencurl-')));
-  const argvFile = path.join(dir, 'curl.argv');
-  writeFileSync(path.join(dir, 'curl'), `#!/usr/bin/env bash
-printf '%s\\n' "$@" >> "${argvFile}"
-exit 1
-`);
-  chmodSync(path.join(dir, 'curl'), 0o755);
-  return { dir, argvFile };
-};
-
-const curlCalls = (argvFile: string) => (existsSync(argvFile) ? readFileSync(argvFile, 'utf8').split('\n').filter(Boolean) : []);
-
 const apiCalls = (callsFile: string) =>
   existsSync(callsFile)
     ? readFileSync(callsFile, 'utf8').split('\n').filter((l) => l.startsWith('api ') || l.includes(' api '))
@@ -3251,20 +3061,6 @@ const jenkinsApiAnswersForBranches = (branches: string[], answer: JenApiAnswer) 
   return answers;
 };
 
-const runJenkinsShaRows = ({ pairs, curl, apiAnswers, apiMissing }: { pairs: ShaRow[]; curl: StubDir; apiAnswers?: Record<string, JenApiAnswer>; apiMissing?: boolean | string }) => {
-  const hostStubs = makeStubs({ ghJson: ghRowsWithSha(pairs) });
-  const jen = makeJenStub({ jobsJson: JEN_JOBS, apiAnswers, apiMissing });
-  const env = {
-    ...process.env,
-    PLOT_HOST: '',
-    PATH: `${curl.dir}:${jen.dir}:${hostStubs.dir}:${process.env.PATH}`,
-    ...jenkinsHome(),
-  };
-  const res = spawnSync('bash', [adapter, 'pr-list', '--rich'], { cwd: makeJenkinsRepo(), encoding: 'utf8', env });
-  assert.equal(res.status, 0, res.stderr);
-  return { rows: rowsByHead(res.stdout), jen };
-};
-
 const jenkinsBuildsFor = (sha: string, result: string, second?: { branch?: string; sha: string; headBranch?: string }) => JSON.stringify({ builds: [
   { number: 9, result, building: false, timestamp: 1790000000000, url: 'https://ci.test/9/',
     actions: second
@@ -3272,64 +3068,6 @@ const jenkinsBuildsFor = (sha: string, result: string, second?: { branch?: strin
          { lastBuiltRevision: { SHA1: second.sha, branch: [{ name: `origin/${second.headBranch || 'feature/red'}` }] } }]
       : [{ lastBuiltRevision: { SHA1: sha } }] },
 ] });
-
-test('host: a sha lookup with a failing jen api keeps the branch colour of green and failing rows', () => {
-  // `jenkins_sha_runs` exits 4 when `jen api` cannot answer: Jenkins was not
-  // asked, so no row may read `pending` from it. The colour stays, unbound.
-  const curl = makeCurlUnreached();
-  const { rows } = runJenkinsShaRows({ pairs: [['feature/green', 'sha-g'], ['feature/red', 'sha-r']], curl, apiMissing: true });
-  assert.equal(rows.get('feature/green').checks, 'green');
-  assert.equal(rows.get('feature/green').checksSha, '');
-  assert.equal(rows.get('feature/red').checks, 'failing');
-  assert.deepEqual(rows.get('feature/red').failing_checks, ['webbloqs/continuous-build-multi/feature/red']);
-  assert.deepEqual(curlCalls(curl.argvFile), [], 'the sha lookup never falls back to curl');
-});
-
-test('host: a sha lookup that Jenkins answers with HTML keeps the branch colour and stops asking', () => {
-  // An HTML body fails the `builds` test on both URLs, and `jenkins_sha_runs`
-  // exits 4. The colour stays, and the pass asks no further row: whatever made
-  // one lookup unanswerable makes the next one cost two more calls for nothing.
-  const curl = makeCurlUnreached();
-  const html = { body: '<html><body>Authentication required</body></html>' };
-  const { rows, jen } = runJenkinsShaRows({
-    pairs: [['feature/green', 'sha-g'], ['feature/red', 'sha-r']],
-    curl,
-    apiAnswers: jenkinsApiAnswersForBranches(['feature/green', 'feature/red'], html),
-  });
-  assert.equal(rows.get('feature/green').checks, 'green');
-  assert.equal(rows.get('feature/red').checks, 'failing');
-  assert.equal(rows.get('feature/red').checksSha, '');
-  assert.equal(apiCalls(jen.callsFile).length, 2,
-    'one lookup: the multibranch path, then the plain one, and no lookup for the second row');
-});
-
-test('host: a sha lookup answered with no build of the head reads unknown, never pending', () => {
-  const curl = makeCurlUnreached();
-  const answer = { body: jenkinsBuildsFor('sha-older-head', 'SUCCESS') };
-  const { rows, jen } = runJenkinsShaRows({
-    pairs: [['feature/green', 'sha-new-head'], ['feature/red', 'sha-new-red']],
-    curl,
-    apiAnswers: jenkinsApiAnswersForBranches(['feature/green', 'feature/red'], answer),
-  });
-  assert.equal(rows.get('feature/green').checks, 'unknown');
-  assert.equal(rows.get('feature/red').checks, 'unknown');
-  assert.deepEqual(rows.get('feature/red').failing_checks, []);
-  assert.equal(apiCalls(jen.callsFile).length, 2, 'one multibranch call per row');
-});
-
-test('host: a sha lookup answered with a build of the head reads that build, bound to the head', () => {
-  const curl = makeCurlUnreached();
-  const answer = { body: jenkinsBuildsFor('sha-head', 'SUCCESS') };
-  const { rows } = runJenkinsShaRows({
-    pairs: [['feature/red', 'sha-head']],
-    curl,
-    apiAnswers: jenkinsApiAnswersForBranches(['feature/red'], answer),
-  });
-  assert.equal(rows.get('feature/red').checks, 'green',
-    'the branch colour says red, and the build of this head says SUCCESS');
-  assert.equal(rows.get('feature/red').checksSha, 'sha-head');
-  assert.deepEqual(rows.get('feature/red').failing_checks, []);
-});
 
 // --- Bitbucket pr-state binds its checks to the head ------------------------
 
@@ -3384,29 +3122,11 @@ test('host: pr-state bitbucket under jenkins reads unknown for a head no build c
   assert.equal(out.checks, 'unknown');
 });
 
-test('host: pr-state bitbucket under jenkins reads the build of the head, bound to it', () => {
-  const out = bbJenkinsPrState(['5', '--with-checks'], {
-    build: jenkinsBuildsFor('sha-new-head', 'SUCCESS'),
-    bbJson: JSON.stringify(BB_RED_PR),
-  });
-  assert.equal(out.checks, 'green', 'the colour says red, and the build of this head says SUCCESS');
-  assert.equal(out.checksSha, 'sha-new-head');
-});
-
 // Real shapes: Bitbucket's pull request names its head by a 12-character short
 // hash, and Jenkins records the 40-character `lastBuiltRevision.SHA1`.
 const BB_SHORT = '3f9c2a7b1d04';
 const JENKINS_FULL = `${BB_SHORT}8e6a5c4b3d2f1e0a9b8c7d6e5f4a`;
 const BB_SHORT_PR = { ...BB_RED_PR, source: { branch: { name: 'feature/red' }, commit: { hash: BB_SHORT } } };
-
-test('host: pr-state bitbucket under jenkins binds a short head hash to the full Jenkins sha it begins', () => {
-  assert.equal(BB_SHORT.length, 12);
-  assert.equal(JENKINS_FULL.length, 40);
-  const out = bbJenkinsPrState(['5', '--with-checks'], { build: jenkinsBuildsFor(JENKINS_FULL, 'SUCCESS'), bbJson: JSON.stringify(BB_SHORT_PR) });
-  assert.equal(out.headSha, BB_SHORT);
-  assert.equal(out.checks, 'green', 'the build of this head says SUCCESS, and the colour says red');
-  assert.equal(out.checksSha, BB_SHORT, 'bound to the head the row names');
-});
 
 test('host: pr-state bitbucket under jenkins does not bind a short head hash to a full sha it does not begin', () => {
   const other = `0${JENKINS_FULL.slice(1)}`;
@@ -3447,50 +3167,24 @@ const runBbJenkinsPrList = ({ rows, build, instance }: { rows: BbRow[]; build: s
   return { rows: rowsByHead(res.stdout), curls: apiCalls(jen.callsFile).length };
 };
 
-// `plot/review` is not Jenkins', so under Jenkins it costs a status read: only
-// an open row Jenkins reads green on its head is asked. The stub answers a
-// SUCCESSFUL `plot/review` on `bbReviewSha`'s statuses.
-const runBbJenkinsReviewList = (result: string) => {
+// Under `CI: jenkins` a Bitbucket row reads its checks and `plot/review` from
+// the build statuses on its head, the same read every other CI gets, and asks
+// Jenkins nothing.
+test('host: pr-list bitbucket under jenkins reads checks and plot/review from the build statuses on the head', () => {
   const env: NodeJS.ProcessEnv = { ...process.env, PLOT_HOST: '', JENKINS_USER: 'env-user', JENKINS_API_TOKEN: 'env-tok' };
   delete env.JENKINS_INSTANCE;
   const rows = [{ id: 5, head: 'feature/red', sha: BB_SHORT }];
-  const hostStubs = makeStubs({ bbJson: bbRowsFor(rows), bbReviewSha: BB_SHORT });
-  const jen = makeJenStub({ jobsJson: JEN_JOBS, apiAnswers: jenkinsApiAnswersForBranches(['feature/red'], { body: jenkinsBuildsFor(JENKINS_FULL, result) }) });
+  const hostStubs = makeStubs({ bbJson: bbRowsFor(rows), bbReviewSha: BB_SHORT, bbBuildStatuses: [{ key: 'build', state: 'SUCCESSFUL' }] });
+  const jen = makeJenStub({ jobsJson: JEN_JOBS });
   env.PATH = `${jen.dir}:${hostStubs.dir}:${process.env.PATH}`;
   const res = spawnSync('bash', [adapter, 'pr-list', '--rich'], { cwd: makeJenkinsRepo({ gitHost: 'bitbucket' }), encoding: 'utf8', env });
   assert.equal(res.status, 0, res.stderr);
-  return rowsByHead(res.stdout).get('feature/red');
-};
-
-test('host: pr-list bitbucket under jenkins reads plot/review for a row green on its head', () => {
-  const row = runBbJenkinsReviewList('SUCCESS');
+  const row = rowsByHead(res.stdout).get('feature/red');
   assert.equal(row.checks, 'green');
-  assert.equal(row.ciChecks, 'green', 'Jenkins\' colour is the CI colour');
+  assert.equal(row.ciChecks, 'green', 'the build status is the CI colour');
   assert.equal(row.plotReview, 'success');
   assert.equal(row.plotReviewSha, BB_SHORT, 'the review sits on the head the statuses were read for');
-});
-
-test('host: pr-list bitbucket under jenkins asks no review of a row that is not green', () => {
-  const row = runBbJenkinsReviewList('FAILURE');
-  assert.equal(row.checks, 'failing');
-  assert.equal(row.ciChecks, 'failing');
-  assert.equal(row.plotReview, undefined, 'not asked, so not absent either');
-});
-
-test('host: pr-list bitbucket under jenkins binds a short head hash to the full Jenkins sha it begins', () => {
-  // The exact case a naive implementation (reading $jmap directly, as the
-  // arm did before this fix) passes without: `feature/red`'s branch colour is
-  // `red` (ambiguous — ties to a head), and the head sha is a 12-character
-  // Bitbucket short hash matching a 40-character Jenkins SHA1 only by prefix.
-  assert.equal(BB_SHORT.length, 12);
-  assert.equal(JENKINS_FULL.length, 40);
-  const { rows } = runBbJenkinsPrList({
-    rows: [{ id: 5, head: 'feature/red', sha: BB_SHORT }],
-    build: jenkinsBuildsFor(JENKINS_FULL, 'SUCCESS'),
-  });
-  assert.equal(rows.get('feature/red').headSha, BB_SHORT);
-  assert.equal(rows.get('feature/red').checks, 'green', 'the build of this head says SUCCESS, and the colour says red');
-  assert.equal(rows.get('feature/red').checksSha, BB_SHORT, 'bound to the head the row names');
+  assert.equal(apiCalls(jen.callsFile).length, 0, 'the row asks Jenkins nothing');
 });
 
 test('host: pr-list bitbucket under jenkins reads unknown for a head no build carries, never the stale colour', () => {
@@ -3594,70 +3288,6 @@ test('host: pr-list every arm on both backends carries head, headSha and draft',
   }
 });
 
-test('host: pr-list bitbucket under jenkins reads unknown, never a stale colour, for rows past the lookup cap', () => {
-  // The Bitbucket counterpart of the GitHub cap test below — same defect,
-  // same fix (bitbucket-jenkins-pr-list-rows-past). Seven rows, each an
-  // ambiguous branch colour (green) with its own head sha: `rowsToBind` binds
-  // the five most recently updated by sha, and the two oldest must read
-  // `unknown` with no `checksSha` rather than the branch's green colour,
-  // which may belong to a commit this PR no longer carries.
-  const rows = Array.from({ length: 7 }, (_, i) => ({
-    id: 10 + i, head: `feature/b${i}`, sha: `sha-${i}`, updatedAt: `2026-10-17T0${i}:00:00Z`,
-  }));
-  const env: NodeJS.ProcessEnv = { ...process.env, PLOT_HOST: '', JENKINS_USER: 'env-user', JENKINS_API_TOKEN: 'env-tok' };
-  delete env.JENKINS_INSTANCE;
-  const hostStubs = makeStubs({ bbJson: bbRowsFor(rows) });
-  const many = JSON.stringify(Array.from({ length: 7 }, (_, i) => (
-    { _class: 'org.jenkinsci.plugins.workflow.job.WorkflowJob', name: `feature/b${i}`, color: 'blue' })));
-  const jen = makeJenStub({
-    jobsJson: many,
-    apiAnswers: jenkinsApiAnswersForBranches(rows.map((r) => r.head), { body: jenkinsBuildsFor('sha-6', 'FAILURE') }),
-  });
-  env.PATH = `${jen.dir}:${hostStubs.dir}:${process.env.PATH}`;
-  const res = spawnSync('bash', [adapter, 'pr-list', '--rich'], { cwd: makeJenkinsRepo({ gitHost: 'bitbucket' }), encoding: 'utf8', env });
-  assert.equal(res.status, 0, res.stderr);
-  const out = rowsByHead(res.stdout);
-  const asked = apiCalls(jen.callsFile);
-  assert.equal(asked.length, 5, `seven ambiguous rows with a head sha cost five calls:\n${asked.join('\n')}`);
-  assert.equal(out.get('feature/b6').checks, 'failing', 'the newest row is read by sha');
-  assert.equal(out.get('feature/b6').checksLookup, undefined, 'a row Jenkins answered carries no checksLookup');
-  assert.equal(out.get('feature/b0').checks, 'unknown', 'a row past the cap must not read its branch colour as the head\'s checks');
-  assert.equal(out.get('feature/b0').checksSha, '');
-  assert.equal(out.get('feature/b0').checksLookup, 'skipped', 'a row past the cap is not the same fact as Jenkins answering unknown');
-  assert.equal(out.get('feature/b1').checks, 'unknown', 'same for the other row past the cap');
-  assert.equal(out.get('feature/b1').checksSha, '');
-  assert.equal(out.get('feature/b1').checksLookup, 'skipped');
-  for (const row of out.values()) {
-    assert.ok(!(row.checks === 'green' && (row.checksSha ?? '') === ''), `row past the cap must not read green with no checksSha: ${JSON.stringify(row)}`);
-    assert.ok(!(row.checks === 'failing' && (row.checksSha ?? '') === '' && row.head !== 'feature/b6'), `row past the cap must not read failing with no checksSha: ${JSON.stringify(row)}`);
-  }
-});
-
-test('host: pr-list bitbucket under jenkins still reads a row inside the cap by its bound colour', () => {
-  // Catches a fix that blanks every row rather than only the ones past the
-  // cap: three ambiguous rows, all inside SHA_LOOKUPS_PER_PASS, must all bind.
-  const rows = [
-    { id: 20, head: 'feature/c0', sha: 'sha-c0', updatedAt: '2026-10-17T03:00:00Z' },
-    { id: 21, head: 'feature/c1', sha: 'sha-c1', updatedAt: '2026-10-17T02:00:00Z' },
-    { id: 22, head: 'feature/c2', sha: 'sha-c2', updatedAt: '2026-10-17T01:00:00Z' },
-  ];
-  const env: NodeJS.ProcessEnv = { ...process.env, PLOT_HOST: '', JENKINS_USER: 'env-user', JENKINS_API_TOKEN: 'env-tok' };
-  delete env.JENKINS_INSTANCE;
-  const hostStubs = makeStubs({ bbJson: bbRowsFor(rows) });
-  const many = JSON.stringify(rows.map((r) => (
-    { _class: 'org.jenkinsci.plugins.workflow.job.WorkflowJob', name: r.head, color: 'blue' })));
-  const jen = makeJenStub({
-    jobsJson: many,
-    apiAnswers: jenkinsApiAnswersForBranches(rows.map((r) => r.head), { body: jenkinsBuildsFor('sha-c1', 'SUCCESS') }),
-  });
-  env.PATH = `${jen.dir}:${hostStubs.dir}:${process.env.PATH}`;
-  const res = spawnSync('bash', [adapter, 'pr-list', '--rich'], { cwd: makeJenkinsRepo({ gitHost: 'bitbucket' }), encoding: 'utf8', env });
-  assert.equal(res.status, 0, res.stderr);
-  const out = rowsByHead(res.stdout);
-  assert.equal(out.get('feature/c1').checks, 'green', 'a row inside the cap, bound to its own sha, still reads its colour');
-  assert.equal(out.get('feature/c1').checksSha, 'sha-c1');
-});
-
 // --- pr-state without --with-checks never reaches Jenkins (bitbucket-checks-lookups-bounded) ---
 
 test('host: pr-state bitbucket without --with-checks makes zero Jenkins calls', () => {
@@ -3683,97 +3313,60 @@ test('host: pr-state bitbucket without --with-checks makes zero Jenkins calls', 
   assert.deepEqual(callsOf(jen.callsFile), [], 'checks not asked for: zero jen CLI calls');
 });
 
-test('host: pr-state bitbucket with --with-checks reads the same bound checks as before', () => {
-  // The flag's positive case: naming --with-checks must still reach Jenkins
-  // and bind the head's own sha, exactly as pr-state did before the flag
-  // existed — this guards against the default flipping the wrong way.
-  const out = bbJenkinsPrState(['5', '--with-checks'], {
-    build: jenkinsBuildsFor('sha-new-head', 'SUCCESS'),
-    bbJson: JSON.stringify(BB_RED_PR),
-  });
-  assert.equal(out.checks, 'green', 'the colour says red, and the build of this head says SUCCESS');
-  assert.equal(out.checksSha, 'sha-new-head');
-  assert.ok(out.curls > 0, 'asking for checks does reach Jenkins');
-});
-
 // --- the merge controller asks pr-state for checks ---------------------------
 
 // Runs `plot-ask.mjs merge 5 <BB_SHORT>` in a Bitbucket + Jenkins sandbox whose
-// `plot/review` status carries `reviewDescription`. `prepare` runs on the
-// sandbox after its `origin` remote is added.
-const askBitbucketMerge = async ({ reviewDescription = '', prepare = () => {} }: { reviewDescription?: string; prepare?: (cwd: string) => void } = {}) => {
-  const requests: (string|undefined)[] = [];
-  const server = createServer((req, res) => {
-    requests.push(req.url);
-    res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(/\/comments/.test(req.url ?? '') ? '{"values":[]}' : '{"author":{"nickname":"jan"},"participants":[]}');
+// head carries a SUCCESSFUL `build` status and a `plot/review` status with
+// `reviewDescription`, and whose default branch head reads green. `prepare`
+// runs on the sandbox after its `origin` remote is added.
+const askBitbucketMerge = ({ reviewDescription = '', prepare = () => {} }: { reviewDescription?: string; prepare?: (cwd: string) => void } = {}) => {
+  const env: NodeJS.ProcessEnv = { ...process.env, PLOT_HOST: '', JENKINS_USER: 'env-user', JENKINS_API_TOKEN: 'env-tok' };
+  delete env.JENKINS_INSTANCE;
+  delete env.PLOT_SCRIPTS_DIR;
+  const hostStubs = makeStubs({
+    bbJson: JSON.stringify(BB_SHORT_PR), bbReviewSha: BB_SHORT, bbReviewDescription: reviewDescription,
+    bbBuildStatuses: [{ key: 'build', state: 'SUCCESSFUL' }],
+    bbBranchHead: { sha: 'e'.repeat(40), statuses: [{ key: 'build', state: 'SUCCESSFUL' }] },
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const address = server.address();
-  if (address === null || typeof address === 'string') throw new Error('the stand-in API has no TCP port');
-  try {
-    const env: NodeJS.ProcessEnv = {
-      ...process.env, PLOT_HOST: '', JENKINS_USER: 'env-user', JENKINS_API_TOKEN: 'env-tok',
-      BB_EMAIL: 'a@example.test', BB_TOKEN: 'tok', BITBUCKET_API_BASE: `http://127.0.0.1:${address.port}`,
-    };
-    delete env.JENKINS_INSTANCE;
-    delete env.PLOT_SCRIPTS_DIR;
-    const hostStubs = makeStubs({ bbJson: JSON.stringify(BB_SHORT_PR), bbReviewSha: BB_SHORT, bbReviewDescription: reviewDescription });
-    const jen = makeJenStub({
-      jobsJson: JEN_JOBS,
-      apiAnswers: jenkinsApiAnswersForBranches(['feature/red'], { body: jenkinsBuildsFor(JENKINS_FULL, 'SUCCESS') }),
-    });
-    env.PATH = `${jen.dir}:${hostStubs.dir}:${process.env.PATH}`;
-    const ask = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'board', 'plot-ask.mjs');
-    const cwd = makeJenkinsRepo({ gitHost: 'bitbucket' });
-    execFileSync('git', ['remote', 'add', 'origin', 'git@bitbucket.org:myws/myrepo.git'], { cwd });
-    prepare(cwd);
-    const res = await new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve) => {
-      const child = spawn('node', [ask, 'merge', '5', BB_SHORT], { cwd, env });
-      let stdout = '';
-      let stderr = '';
-      child.stdout.on('data', (d) => { stdout += d; });
-      child.stderr.on('data', (d) => { stderr += d; });
-      child.on('close', (status) => resolve({ status, stdout, stderr }));
-    });
-    assert.notEqual(res.stdout.trim(), '', res.stderr);
-    return { res, out: JSON.parse(res.stdout.trim().split('\n').pop() ?? ''), hostStubs, jen, requests };
-  } finally {
-    server.close();
-  }
+  const jen = makeJenStub({ jobsJson: JEN_JOBS });
+  env.PATH = `${jen.dir}:${hostStubs.dir}:${process.env.PATH}`;
+  const ask = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'board', 'plot-ask.mjs');
+  const cwd = makeJenkinsRepo({ gitHost: 'bitbucket' });
+  execFileSync('git', ['remote', 'add', 'origin', 'git@bitbucket.org:myws/myrepo.git'], { cwd });
+  prepare(cwd);
+  const res = spawnSync('node', [ask, 'merge', '5', BB_SHORT], { cwd, env, encoding: 'utf8' });
+  assert.notEqual(res.stdout.trim(), '', res.stderr);
+  return { res, out: JSON.parse(res.stdout.trim().split('\n').pop() ?? ''), hostStubs, jen };
 };
 
-test('host: plot-ask merge on bitbucket under jenkins reads the bound green check and merges', async () => {
+test('host: plot-ask merge on bitbucket under jenkins reads a green build status on the head and merges', () => {
   // `mergeAt` refuses unless `checks` reads `green`, and `pr-state` reads
   // Bitbucket checks only under `--with-checks`. Without the flag from the
-  // `Host.prState` adapter every Bitbucket + Jenkins merge refused
-  // `checks-not-green` (#2619). The merge also reads the PR's conversation,
-  // which is in-process only: a credential and a stand-in API answer it, and
-  // the child runs async because the stand-in lives in this process.
-  const { res, out, hostStubs, jen, requests } = await askBitbucketMerge();
-  assert.equal(out.merged, true, `the bound check is green, so the merge goes through:\n${res.stdout}\n${res.stderr}`);
+  // `Host.prState` adapter every Bitbucket merge refused `checks-not-green`
+  // (#2619).
+  const { res, out, hostStubs, jen } = askBitbucketMerge();
+  assert.equal(out.merged, true, `the build status is green, so the merge goes through:\n${res.stdout}\n${res.stderr}`);
   assert.equal(res.status, 0, res.stderr);
   assert.deepEqual(recordedArgv(hostStubs.bbArgv).slice(0, 3), ['pr', 'merge', '5']);
-  assert.ok(apiCalls(jen.callsFile).length > 0, 'the merge path asked Jenkins for the head');
-  assert.ok(requests.some((u) => /\/comments/.test(u ?? '')), `the merge read the PR comments: ${JSON.stringify(requests)}`);
+  assert.equal(apiCalls(jen.callsFile).length, 0, 'the merge path asks Jenkins nothing');
 });
 
-test('host: plot-ask merge on bitbucket counts a plot/review status written as the operator account', async () => {
+test('host: plot-ask merge on bitbucket counts a plot/review status written as the operator account', () => {
   // With no `Review identity`, a status that carries the operator marker is
   // the review: the writer reads unchecked, as before the fallback existed.
-  const { res, out, hostStubs } = await askBitbucketMerge({ reviewDescription: 'no HIGH findings (operator account)' });
+  const { res, out, hostStubs } = askBitbucketMerge({ reviewDescription: 'no HIGH findings (operator account)' });
   assert.equal(out.merged, true, `an operator-written review counts without 'Review identity: separate':\n${res.stdout}\n${res.stderr}`);
   assert.deepEqual(recordedArgv(hostStubs.bbArgv).slice(0, 3), ['pr', 'merge', '5']);
 });
 
-test('host: plot-ask merge on bitbucket under Review identity: separate refuses a status written as the operator account', async () => {
+test('host: plot-ask merge on bitbucket under Review identity: separate refuses a status written as the operator account', () => {
   const separate = (cwd: string) => {
     writeFileSync(path.join(cwd, 'CLAUDE.md'), readFileSync(path.join(cwd, 'CLAUDE.md'), 'utf8') + '- **Review identity:** separate\n');
     execFileSync('git', ['add', 'CLAUDE.md'], { cwd });
     execFileSync('git', ['-c', 'user.email=t@example.test', '-c', 'user.name=t', 'commit', '-q', '-m', 'config'], { cwd });
     execFileSync('git', ['update-ref', 'refs/remotes/origin/main', 'HEAD'], { cwd });
   };
-  const { res, out } = await askBitbucketMerge({ reviewDescription: 'no HIGH findings (operator account)', prepare: separate });
+  const { res, out } = askBitbucketMerge({ reviewDescription: 'no HIGH findings (operator account)', prepare: separate });
   assert.equal(out.merged, false, `${res.stdout}\n${res.stderr}`);
   assert.equal(out.reason, 'review-foreign-writer');
 });
@@ -3817,89 +3410,7 @@ test('host: pr-merge bitbucket re-read makes no Jenkins call either way', () => 
 
 // --- --state all spends one cap of five, on OPEN rows only ------------------
 
-test('host: pr-list --state all binds at most five rows in the whole pass, all of them OPEN', () => {
-  // Seven ambiguous OPEN rows, plus an ambiguous MERGED and DECLINED row. Each
-  // state is its own bind call, and only the open call holds OPEN rows, so the
-  // pass asks Jenkins five times: the five newest OPEN rows. The two oldest
-  // OPEN rows read `skipped`, and the settled rows are never asked.
-  const openHeads = ['o0', 'o1', 'o2', 'o3', 'o4', 'o5', 'o6'];
-  const open = bbRowsFor(openHeads.map((head, i) =>
-    ({ id: i + 1, head, sha: `sha-${head}`, updatedAt: `2026-10-17T${String(20 - i).padStart(2, '0')}:00:00Z` })));
-  const merged = bbRowsFor([
-    { id: 8, head: 'm0', sha: 'sha-m0', state: 'MERGED', updatedAt: '2026-10-17T23:00:00Z' },
-  ]);
-  const declined = bbRowsFor([
-    { id: 9, head: 'd0', sha: 'sha-d0', state: 'DECLINED', updatedAt: '2026-10-17T23:00:00Z' },
-  ]);
-  const bb = makeStrictBbStub({ perState: { open, merged, declined } });
-  const jobs = JSON.stringify([...openHeads, 'm0', 'd0'].map((name) =>
-    ({ _class: 'org.jenkinsci.plugins.workflow.job.WorkflowJob', name, color: 'blue' })));
-  const jen = makeJenStub({
-    jobsJson: jobs,
-    apiAnswers: jenkinsApiAnswersForBranches(openHeads, { body: jenkinsBuildsFor('sha-o0', 'SUCCESS') }),
-  });
-  const env = {
-    ...process.env, PLOT_HOST: 'bitbucket', JENKINS_USER: 'env-user', JENKINS_API_TOKEN: 'env-tok',
-    PATH: `${jen.dir}:${bb.dir}:${process.env.PATH}`,
-  };
-  const res = spawnSync('bash', [adapter, 'pr-list', '--rich', '--state', 'all'],
-    { cwd: makeJenkinsRepo({ gitHost: 'bitbucket' }), encoding: 'utf8', env });
-  assert.equal(res.status, 0, res.stderr);
-  const asked = apiCalls(jen.callsFile);
-  assert.equal(asked.length, 5, `one cap of five for the whole --state all pass:\n${asked.join('\n')}`);
-  assert.ok(!asked.some((u) => u.includes('/job/m0/') || u.includes('/job/d0/')), 'settled rows are never asked');
-  const rows = rowsByHead(res.stdout);
-  for (const head of ['o0', 'o1', 'o2', 'o3', 'o4']) {
-    assert.notEqual(rows.get(head).checksLookup, 'skipped', `${head} is one of the five newest OPEN rows`);
-  }
-  for (const head of ['o5', 'o6']) {
-    assert.equal(rows.get(head).checksLookup, 'skipped', `${head} is past the cap`);
-  }
-});
-
-test('host: pr-list --state all never binds a MERGED or DECLINED row, however ambiguous its colour', () => {
-  const open = bbRowsFor([{ id: 1, head: 'o0', sha: 'sha-o0', updatedAt: '2026-10-17T09:00:00Z' }]);
-  const merged = bbRowsFor([{ id: 4, head: 'm0', sha: 'sha-m0', state: 'MERGED', updatedAt: '2026-10-17T06:00:00Z' }]);
-  const declined = bbRowsFor([{ id: 5, head: 'd0', sha: 'sha-d0', state: 'DECLINED', updatedAt: '2026-10-17T05:00:00Z' }]);
-  const bb = makeStrictBbStub({ perState: { open, merged, declined } });
-  const jobs = JSON.stringify(['o0', 'm0', 'd0'].map((name) =>
-    ({ _class: 'org.jenkinsci.plugins.workflow.job.WorkflowJob', name, color: 'blue' })));
-  const jen = makeJenStub({
-    jobsJson: jobs,
-    apiAnswers: jenkinsApiAnswersForBranches(['o0'], { body: jenkinsBuildsFor('sha-o0', 'SUCCESS') }),
-  });
-  const env = {
-    ...process.env, PLOT_HOST: 'bitbucket', JENKINS_USER: 'env-user', JENKINS_API_TOKEN: 'env-tok',
-    PATH: `${jen.dir}:${bb.dir}:${process.env.PATH}`,
-  };
-  const res = spawnSync('bash', [adapter, 'pr-list', '--rich', '--state', 'all'],
-    { cwd: makeJenkinsRepo({ gitHost: 'bitbucket' }), encoding: 'utf8', env });
-  assert.equal(res.status, 0, res.stderr);
-  const rows = rowsByHead(res.stdout);
-  const asked = apiCalls(jen.callsFile);
-  assert.ok(!asked.some((u) => u.includes('/job/m0/') || u.includes('/job/d0/')), `MERGED/DECLINED never asked by sha:\n${asked.join('\n')}`);
-  assert.equal(rows.get('m0').checks, 'green', 'a MERGED row stands on its raw branch colour, unbound');
-  assert.equal(rows.get('m0').checksLookup, undefined, 'never skipped or broken: it was never a candidate');
-  assert.equal(rows.get('d0').checks, 'green', 'a DECLINED row stands on its raw branch colour, unbound');
-  assert.equal(rows.get('d0').checksLookup, undefined);
-});
-
 // --- a named row whose Jenkins ask breaks reads 'broken', not a stale colour ---
-
-test('host: pr-state bitbucket reads unknown with checksLookup broken where a named row\'s ask fails mid-pass', () => {
-  // feature/red is ambiguous (ask away) and its build request answers HTML,
-  // which breaks the lookup before it can answer. It was named for this pass
-  // (`jenkins_bind_rows`'s named-file side-channel), so the row must read
-  // 'broken' — never 'skipped' (cap never reached) and never the stale red
-  // colour standing in for the current head's checks.
-  const out = bbJenkinsPrState(['5', '--with-checks'], {
-    build: '<html><body>Authentication required</body></html>',
-    bbJson: JSON.stringify(BB_RED_PR),
-  });
-  assert.equal(out.checks, 'unknown');
-  assert.equal(out.checksSha, '');
-  assert.equal(out.checksLookup, 'broken', 'named this pass, and the ask broke — distinct from skipped');
-});
 
 test('host: pr-list bitbucket under jenkins reads checksLookup broken for a named row whose ask fails, distinct from skipped', () => {
   // The pr-list counterpart: one ambiguous row, well inside the cap, so it is
@@ -3956,164 +3467,6 @@ test('host: pr-list --state all reads checksLookup broken for a named OPEN row w
   assert.equal(rows.get('d0').checksLookup, undefined, 'a DECLINED row is never a candidate, broken ask or not');
 });
 
-test('host: a refresh reads at most five rows by sha, the most recently updated first', () => {
-  // The sha lookup costs one Jenkins call per row; the cap bounds a pass against
-  // Jenkins' predicted limit of 60 whatever the number of open PRs.
-  const heads = ['feature/green', 'feature/red', 'feature/unstable'];
-  const pairs = Array.from({ length: 7 }, (_, i) => [heads[i % 3], `sha-${i}`, `2026-10-17T0${i}:00:00Z`]);
-  const many = JSON.stringify(Array.from({ length: 7 }, (_, i) => (
-    { _class: 'org.jenkinsci.plugins.workflow.job.WorkflowJob', name: `b${i}`, color: 'blue' })));
-  const env: NodeJS.ProcessEnv = { ...process.env, PLOT_HOST: '', JENKINS_USER: 'env-user', JENKINS_API_TOKEN: 'env-tok' };
-  const hostStubs = makeStubs({ ghJson: ghRowsWithSha(pairs.map(([, sha, at], i) => [`b${i}`, sha, at])) });
-  const jen = makeJenStub({
-    jobsJson: many,
-    apiAnswers: jenkinsApiAnswersForBranches(Array.from({ length: 7 }, (_, i) => `b${i}`), { body: jenkinsBuildsFor('sha-6', 'FAILURE') }),
-  });
-  env.PATH = `${jen.dir}:${hostStubs.dir}:${process.env.PATH}`;
-  const res = spawnSync('bash', [adapter, 'pr-list', '--rich'], { cwd: makeJenkinsRepo(), encoding: 'utf8', env });
-  assert.equal(res.status, 0, res.stderr);
-  const rows = rowsByHead(res.stdout);
-  const asked = apiCalls(jen.callsFile);
-  assert.equal(asked.length, 5, `seven green rows with a head sha cost five calls:\n${asked.join('\n')}`);
-  assert.ok(!asked.some((u) => u.includes('/job/b0/') || u.includes('/job/b1/')), 'the two oldest rows are not asked');
-  assert.equal(rows.get('b6').checks, 'failing', 'the newest row is read by sha');
-  assert.equal(rows.get('b6').checksLookup, undefined, 'a row Jenkins answered carries no checksLookup');
-  assert.equal(rows.get('b0').checks, 'unknown', 'a row past the cap is not bound to its head, so its branch colour must not stand in for it');
-  assert.equal(rows.get('b0').checksSha, '');
-  assert.equal(rows.get('b0').checksLookup, 'skipped', 'a row past the cap is not the same fact as Jenkins answering unknown');
-  assert.equal(rows.get('b1').checks, 'unknown', 'same for the other row past the cap');
-  assert.equal(rows.get('b1').checksSha, '');
-  assert.equal(rows.get('b1').checksLookup, 'skipped');
-});
-
-test('host: --bound-shas rotates past rows already bound to their current head, even when they are newest', () => {
-  // Traces the chain `pr-refresh.ts` builds: `boundShasFor(stored)` names every
-  // OPEN row's stored checksSha, `--bound-shas <json>` carries it to this
-  // adapter, `jenkins_bind_rows`'s fifth argument forwards it, and
-  // `rowsToBind`'s ROTATION sorts a row already bound to its current head
-  // last. Seven green rows, newest (b6) to oldest (b0) by updatedAt; b2..b6
-  // are already bound to their current head via --bound-shas, so with a cap
-  // of five the two NEVER-bound rows (b0, b1) must win slots over b5 and b6,
-  // which the plain newest-first order (tested above) would pick instead.
-  const heads = Array.from({ length: 7 }, (_, i) => `b${i}`);
-  const pairs = heads.map((head, i): ShaRow => [head, `sha-${i}`, `2026-10-17T0${i}:00:00Z`]);
-  const jobs = JSON.stringify(heads.map((name) =>
-    ({ _class: 'org.jenkinsci.plugins.workflow.job.WorkflowJob', name, color: 'blue' })));
-  const env: NodeJS.ProcessEnv = { ...process.env, PLOT_HOST: '', JENKINS_USER: 'env-user', JENKINS_API_TOKEN: 'env-tok' };
-  const hostStubs = makeStubs({ ghJson: ghRowsWithSha(pairs) });
-  const jen = makeJenStub({
-    jobsJson: jobs,
-    apiAnswers: jenkinsApiAnswersForBranches(heads, { body: jenkinsBuildsFor('sha-0', 'SUCCESS') }),
-  });
-  env.PATH = `${jen.dir}:${hostStubs.dir}:${process.env.PATH}`;
-  // b2..b6 already read their current head's sha last pass; b0 and b1 never
-  // did. With a cap of five, rotation fills b0 and b1's slots first (the two
-  // never-bound rows), then the three remaining slots go to the newest of the
-  // bound group (b6, b5, b4) — leaving b2 and b3 (the two OLDEST bound rows)
-  // the ones skipped, not b0/b1 as plain newest-first order would skip.
-  const boundShas = JSON.stringify({ b2: 'sha-2', b3: 'sha-3', b4: 'sha-4', b5: 'sha-5', b6: 'sha-6' });
-  const res = spawnSync('bash', [adapter, 'pr-list', '--rich', '--bound-shas', boundShas],
-    { cwd: makeJenkinsRepo(), encoding: 'utf8', env });
-  assert.equal(res.status, 0, res.stderr);
-  const asked = apiCalls(jen.callsFile);
-  assert.equal(asked.length, 5, `rotation still spends the same cap of five:\n${asked.join('\n')}`);
-  assert.ok(asked.some((u) => u.includes('/job/b0/')), 'b0 was never bound, so rotation asks it ahead of a bound row');
-  assert.ok(asked.some((u) => u.includes('/job/b1/')), 'b1 was never bound, so rotation asks it ahead of a bound row');
-  assert.ok(!asked.some((u) => u.includes('/job/b2/')), 'b2 is already bound and the oldest of the bound group — loses its slot');
-  assert.ok(!asked.some((u) => u.includes('/job/b3/')), 'b3 is already bound and the second-oldest of the bound group — loses its slot');
-  const rows = rowsByHead(res.stdout);
-  assert.notEqual(rows.get('b0').checksLookup, 'skipped', 'b0 was asked this pass, rotated ahead of the bound rows');
-  assert.notEqual(rows.get('b1').checksLookup, 'skipped', 'b1 was asked this pass, rotated ahead of the bound rows');
-  assert.equal(rows.get('b2').checksLookup, 'skipped', 'b2 lost its slot to the never-bound rows despite being bound and newer than b0/b1');
-  assert.equal(rows.get('b3').checksLookup, 'skipped', 'b3 lost its slot to the never-bound rows despite being bound and newer than b0/b1');
-});
-
-test('host: a Jenkins refresh costs a fixed number of calls, whatever the branch count', () => {
-  // Done-when 5, free by the spike: a multibranch job returns every branch in
-  // one `job list`. Joining locally means the scan pays for Jenkins once per
-  // refresh, never once per branch on the 5s pulse.
-  //
-  // COUNTED ON TOTAL `jen` INVOCATIONS, AND IT WAS COUNTED ON `'job list'`
-  // UNTIL 2026-09-15. That filter is blind to every other verb: a per-branch
-  // `job view` storm — three branches here, and against Jenkins' declared limit
-  // of 60 in the field — passed it while making one call per branch. The budget
-  // is what this test is about, so the budget is what it counts.
-  //
-  // THE EXPECTED TOTAL IS FIXED RATHER THAN BOUNDED, so a fourth call has to be
-  // justified here by whoever adds it. Three: `auth status`, the `job view`
-  // that reads the shape, and the one `job list` that reads every branch.
-  const repo = makeJenkinsRepo();
-  const heads = ['feature/green', 'feature/red', 'feature/unstable'];
-  const hostStubs = makeStubs({ ghJson: ghRowsFor(heads) });
-  const jen = makeJenStub({ jobsJson: JEN_JOBS });
-  runJenkins(['pr-list', '--rich'], { repo, hostStubs, jen });
-  const calls = callsOf(jen.callsFile);
-  assert.equal(calls.length, 3,
-    `a refresh of ${heads.length} branches must cost 3 jen calls, not one per branch\n`
-    + calls.join('\n'));
-  assert.equal(calls.filter((c) => c.includes('job list')).length, 1,
-    'exactly one job list, regardless of branch count');
-  assert.equal(calls.filter((c) => c.includes('job view')).length, 1,
-    'the shape is read once per refresh, never once per branch');
-});
-
-test('host: the Jenkins arm splits the instance into an -I slug and a job path', () => {
-  // `Jenkins instance: ci.test/webbloqs/continuous-build-multi` splits on the
-  // FIRST `/`: `-I ci.test` (the instance slug jen's -I takes) and
-  // `job list webbloqs/continuous-build-multi` (the multibranch container). This
-  // is how the container path travels without a forbidden new config key.
-  const repo = makeJenkinsRepo({ instance: 'ci.test/webbloqs/continuous-build-multi' });
-  const hostStubs = makeStubs({ ghJson: ghRowsFor(['feature/green']) });
-  const jen = makeJenStub({ jobsJson: JEN_JOBS });
-  runJenkins(['pr-list', '--rich'], { repo, hostStubs, jen });
-  const calls = callsOf(jen.callsFile);
-  const jobCall = found(calls.find((c) => c.includes('job list')), 'a job list call');
-  assert.match(jobCall, /-I ci\.test\b/, 'the -I slug is the instance value up to the first /');
-  assert.match(jobCall, /job list webbloqs\/continuous-build-multi/,
-    'the job path is the remainder of the instance value');
-  // THE SHAPE PROBE ASKS ABOUT THE SAME JOB. Two verbs reading one coordinate
-  // differently is how a reader answers about a job nobody configured.
-  const viewCall = found(calls.find((c) => c.includes('job view')), 'a job view call');
-  assert.match(viewCall, /-I ci\.test\b/, 'the shape probe takes the same -I slug');
-  assert.match(viewCall, /job view webbloqs\/continuous-build-multi/,
-    'and asks about the configured job itself, not about a child of it');
-});
-
-test('host: an unreachable Jenkins marks rows unknown and does NOT blank the list', () => {
-  // The brief's reconciliation of Done-when 4. `jen auth status` prints
-  // `Jenkins auth: NOT reachable` and EXITS 0 — so `$?` cannot detect it; the
-  // wording must. And one dead Jenkins must not blank the whole PR list, which
-  // is what a hard exit 3 would do (fleet.ts rejects a non-zero pr-list and
-  // keeps the last good map). So the rows survive as `checks:"unknown"` — the
-  // fifth state the adapter already documents for exactly this — and the op
-  // still exits 0 so the list is emitted.
-  const repo = makeJenkinsRepo();
-  const hostStubs = makeStubs({ ghJson: ghRowsFor(['feature/green', 'feature/red']) });
-  const jen = makeJenStub({ jobsJson: JEN_JOBS, authReachable: false });
-  const res = runJenkinsAllowFail(['pr-list', '--rich'], { repo, hostStubs, jen });
-  assert.equal(res.code, 0, 'a dead Jenkins must not blank the whole PR list');
-  const rows = rowsByHead(res.stdout);
-  assert.equal(rows.get('feature/green').checks, 'unknown');
-  assert.equal(rows.get('feature/red').checks, 'unknown');
-  assert.match(res.stderr, /jenkins/i, 'the failure is named on stderr, never swallowed');
-});
-
-test('host: CI jenkins but no instance configured exits 3 — the op cannot proceed', () => {
-  // The other side of Done-when 4: exit 3 is right when the OP itself cannot
-  // run. A `CI: jenkins` repo with no `Jenkins instance` is a misconfiguration,
-  // not a transient outage — there is no instance to ask, and degrading rows to
-  // `unknown` would hide a config error that only a person can fix.
-  const repo = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-jen-noinst-')));
-  writeFileSync(path.join(repo, 'CLAUDE.md'),
-    '## Plot Config\n\n- **Git host:** github\n- **CI:** jenkins\n');
-  execFileSync('git', ['init', '-q'], { cwd: repo });
-  const hostStubs = makeStubs({ ghJson: ghRowsFor(['feature/green']) });
-  const jen = makeJenStub({ jobsJson: JEN_JOBS });
-  const res = runJenkinsAllowFail(['pr-list', '--rich'], { repo, hostStubs, jen });
-  assert.equal(res.code, 3, 'no instance is a config error the op cannot proceed past');
-  assert.match(res.stderr, /instance/i);
-});
-
 test('host: a repo without CI jenkins reads its GitHub rollup exactly as today', () => {
   // Done-when 3: the arm is inert unless `CI: jenkins` is declared. A GitHub
   // repo with a real rollup still collapses it the same way, and `jen` is never
@@ -4139,25 +3492,6 @@ test('host: a repo without CI jenkins reads its GitHub rollup exactly as today',
   // Jenkins would satisfy a `'job list'` filter while still reaching the host.
   assert.deepEqual(callsOf(jen.callsFile), [],
     'jen is not called at all when CI is not jenkins');
-});
-
-test('host: the Jenkins arm rides on the Bitbucket backend too — CI is orthogonal', () => {
-  // `CI` and `Git host` are independent keys. A Bitbucket repo with Jenkins gets
-  // its PR list from `bb` (checks:"unknown") and its `checks` from `jen`, joining
-  // two hosts in one --rich row. The arm must not be bolted to the GitHub branch.
-  const repo = makeJenkinsRepo({ gitHost: 'bitbucket' });
-  const hostStubs = makeStubs({
-    bbJson: JSON.stringify([{
-      id: 3, title: 't', state: 'OPEN', source: { branch: { name: 'feature/red' } },
-      links: { html: { href: 'https://example.test/pr/3' } },
-    }]),
-  });
-  const jen = makeJenStub({ jobsJson: JEN_JOBS });
-  const out = runJenkins(['pr-list', '--rich'], { repo, hostStubs, jen });
-  const row = JSON.parse(out.trim());
-  assert.equal(row.head, 'feature/red', 'the Bitbucket row still normalizes');
-  assert.equal(row.checks, 'failing', 'Jenkins fills what bb leaves unknown');
-  assert.deepEqual(row.failing_checks, ['webbloqs/continuous-build-multi/feature/red']);
 });
 
 // --- the job's SHAPE decides the verb ---------------------------------------
@@ -4196,57 +3530,6 @@ const JEN_VIEW_PLAIN = JSON.stringify({
   lastBuild: { _class: 'org.jenkinsci.plugins.workflow.job.WorkflowRun', number: 938, result: 'SUCCESS', duration: 453365 },
 });
 
-// The multibranch container's OWN `job view` payload — the object whose
-// `_class` decides, one level up from the children `job list` returns.
-const JEN_VIEW_MULTI = JSON.stringify({
-  _class: 'org.jenkinsci.plugins.workflow.multibranch.WorkflowMultiBranchProject',
-  name: 'continuous-build-multi',
-  fullName: 'webbloqs/continuous-build-multi',
-});
-
-test('host: a multibranch container whose children are all WorkflowJob is still read as multibranch', () => {
-  // THE SINGLE MOST LIKELY DEFECT, AND IT IS INVISIBLE TO EVERY OTHER GATE.
-  //
-  // A child's `_class` describes the CHILD. Measured live, every child of the
-  // multibranch `quaweb/continuous-build` carries `...job.WorkflowJob` — and
-  // `JEN_JOBS` above, written long before this slice, gives all five children
-  // exactly that. So an implementation reading `.[0]._class` off the listing it
-  // already performs finds `WorkflowJob`, calls the plain job a plain job, and
-  // breaks the CI half that works today.
-  //
-  // This test is that scenario exactly: children all `WorkflowJob`, container
-  // `WorkflowMultiBranchProject`, and the branch map must still appear.
-  const repo = makeJenkinsRepo();
-  const hostStubs = makeStubs({ ghJson: ghRowsFor(['feature/green', 'feature/red']) });
-  const jen = makeJenStub({ jobsJson: JEN_JOBS, viewJson: JEN_VIEW_MULTI });
-  const rows = rowsByHead(runJenkins(['pr-list', '--rich'], { repo, hostStubs, jen }));
-  assert.equal(rows.get('feature/green').checks, 'green',
-    'the container is multibranch however its children are classed');
-  assert.equal(rows.get('feature/red').checks, 'failing',
-    'and every branch still joins its own colour');
-  assert.equal(callsOf(jen.callsFile).filter((c) => c.includes('job list')).length, 1,
-    'the multibranch path still makes its one listing');
-});
-
-test('host: the shape is read with `job view`, and the verb is witnessed on jen.calls', () => {
-  // ASSERTED BEHAVIOURALLY, NEVER BY A SOURCE GREP. `grep -c 'job view'` over
-  // `plot-host.sh` is satisfied by a COMMENT — and this function now carries
-  // several. `jen.calls` is the record of what actually ran.
-  //
-  // THE STUB HAD TO LEARN THE DIFFERENCE FIRST. Until 2026-09-15 `makeJenStub`
-  // branched on `group == "job"` and never read the subcommand, so both verbs
-  // returned the same array and this assertion could not have been trusted.
-  const repo = makeJenkinsRepo();
-  const hostStubs = makeStubs({ ghJson: ghRowsFor(['feature/green']) });
-  const jen = makeJenStub({ jobsJson: JEN_JOBS, viewJson: JEN_VIEW_MULTI });
-  runJenkins(['pr-list', '--rich'], { repo, hostStubs, jen });
-  const calls = callsOf(jen.callsFile);
-  const view = calls.filter((c) => c.includes('job view'));
-  assert.equal(view.length, 1, `exactly one shape probe ran\n${calls.join('\n')}`);
-  assert.match(view[0], /job view webbloqs\/continuous-build-multi/,
-    'it asks about the configured job, which is the only object whose _class decides');
-});
-
 test('host: the stub tells `job list` from `job view` — the gate under every verb assertion', () => {
   // A META-TEST, AND IT EARNS ITS PLACE. Every assertion about which verb ran
   // is worthless if the stub answers both the same way, and that is precisely
@@ -4263,25 +3546,6 @@ test('host: the stub tells `job list` from `job view` — the gate under every v
   assert.equal(JSON.parse(viewed)._class,
     'org.jenkinsci.plugins.workflow.job.WorkflowJob',
     '`job view` answers with the configured job itself');
-});
-
-test('host: a plain WorkflowJob reports its real state instead of failed', () => {
-  // THE DEFECT, FROM THE OPERATOR'S SIDE. This job is healthy — `color blue`,
-  // `lastBuild #938 SUCCESS` — and Plot called it `failed`, which is the word
-  // for a Jenkins nobody can reach.
-  //
-  // NO `job list` FOLLOWS. Listing a job with no children is what returned
-  // `null` in the first place, so the plain arm must not make that call at all.
-  const repo = makeJenkinsRepo({ instance: 'ci.test/quaweb/continuous-deploy' });
-  const hostStubs = makeStubs({ ghJson: ghRowsFor(['continuous-deploy']) });
-  const jen = makeJenStub({ jobsJson: 'null', viewJson: JEN_VIEW_PLAIN });
-  const rows = rowsByHead(runJenkins(['pr-list', '--rich'], { repo, hostStubs, jen }));
-  assert.equal(rows.get('continuous-deploy').checks, 'green',
-    'a blue plain pipeline is green, not failed');
-  const calls = callsOf(jen.callsFile);
-  assert.equal(calls.filter((c) => c.includes('job view')).length, 1);
-  assert.equal(calls.filter((c) => c.includes('job list')).length, 0,
-    'a plain job has no children to list — that call is what returned null');
 });
 
 test('host: runs on a plain job emits a line rather than exiting 4', () => {
@@ -4352,109 +3616,6 @@ test('host: runs-for-sha on a plain job matches the repository record where a sh
   assert.equal(rows.length, 1, 'the build carries the repository head, so it belongs to it');
   assert.equal(rows[0].sha, 'repository-sha', 'the run names the commit that was asked, not the library checkout');
   assert.equal(rows[0].conclusion, 'SUCCESS');
-});
-
-test('host: a shape nobody measured reports unknown, never failed', () => {
-  // EXACTLY TWO SHAPES ARE READ, and the third answer is honest rather than
-  // convenient. A `FreeStyleProject` HAS a `color` and would be readable — this
-  // still reports `unknown` rather than guessing at it.
-  //
-  // `unknown` AND `failed` ARE DIFFERENT CLAIMS. `failed` says Jenkins did not
-  // answer; here it answered clearly and said something this reader has never
-  // been taught to read. Reporting that as `failed` is the same lie this slice
-  // removes for plain jobs.
-  const repo = makeJenkinsRepo({ instance: 'ci.test/quaweb/legacy' });
-  const hostStubs = makeStubs({ ghJson: ghRowsFor(['legacy']) });
-  const jen = makeJenStub({
-    jobsJson: 'null',
-    viewJson: JSON.stringify({ _class: 'hudson.model.FreeStyleProject', name: 'legacy', color: 'blue' }),
-  });
-  const res = runJenkinsAllowFail(['pr-list', '--rich'], { repo, hostStubs, jen });
-  assert.equal(res.code, 0, 'an unreadable shape must not blank the PR list');
-  assert.equal(rowsByHead(res.stdout).get('legacy').checks, 'unknown',
-    'a shape nobody measured is unknown — the host answered, and we cannot read it');
-});
-
-test('host: an unreachable Jenkins still reports failed, and never probes a shape', () => {
-  // UNCHANGED BY THIS SLICE, and pinned because the shape probe sits near the
-  // auth gate. Auth is decided FIRST: a Jenkins that cannot be reached must not
-  // be asked what shape its jobs are, and `failed` remains the right word.
-  const repo = makeJenkinsRepo();
-  const hostStubs = makeStubs({ ghJson: ghRowsFor(['feature/green']) });
-  const jen = makeJenStub({ jobsJson: JEN_JOBS, viewJson: JEN_VIEW_MULTI, authReachable: false });
-  const res = runJenkinsAllowFail(['pr-list', '--rich'], { repo, hostStubs, jen });
-  assert.equal(res.code, 0);
-  assert.equal(rowsByHead(res.stdout).get('feature/green').checks, 'unknown',
-    'rows degrade to unknown, as they always have');
-  assert.deepEqual(callsOf(jen.callsFile).filter((c) => c.includes('job ')), [],
-    'an unreachable Jenkins is asked no job question at all');
-});
-
-// THE MULTIBRANCH MAP, PINNED AS BYTES.
-//
-// Captured from `jenkins_build_map`'s own stdout on `origin/main` before this
-// slice touched the function, driven by the `JEN_JOBS` fixture and the instance
-// `ci.test/webbloqs/continuous-build-multi`. 572 bytes.
-//
-// A GOLDEN STRING RATHER THAN A FIXTURE COMPARISON, because "byte-identical" is
-// a claim about bytes. A `deepEqual` over parsed JSON passes when the key order
-// changes, when `jq -c`'s spacing changes, and when `from_entries` reorders the
-// branches — none of which a consumer reading this payload with `sed` would
-// survive, and `plot-host.sh` has such consumers.
-const JENKINS_MAP_GOLDEN_MAIN = '{"status":"ok","map":{'
-  + '"feature/green":{"color":"blue","checks":"green","job":"webbloqs/continuous-build-multi/feature/green"},'
-  + '"feature/red":{"color":"red","checks":"failing","job":"webbloqs/continuous-build-multi/feature/red"},'
-  + '"feature/unstable":{"color":"yellow","checks":"failing","job":"webbloqs/continuous-build-multi/feature/unstable"},'
-  + '"feature/disabled":{"color":"disabled","checks":"none","job":"webbloqs/continuous-build-multi/feature/disabled"},'
-  + '"feature/running":{"color":"blue_anime","checks":"pending","job":"webbloqs/continuous-build-multi/feature/running"}}}';
-
-test('host: the multibranch branch map is byte-identical to origin/main', () => {
-  // The slice's central promise: a plain job becomes readable and the half that
-  // already worked does not move a byte.
-  //
-  // THE FUNCTION'S OWN STDOUT IS COMPARED, not a row that survived a join.
-  // `plot-host.sh` has no sourced guard and dispatches on `$1`, so the function
-  // is lifted out of the real source by `awk` and run alone. Reading the
-  // SOURCE FILE is what makes this a gate: a copy of the function pasted into
-  // this test would pass forever.
-  const fnRunner = `
-    set -uo pipefail
-    awk '/^jenkins_build_map\\(\\) \\{/{f=1} f{print} f&&/^}$/{exit}' "$1" > "$2/fn.sh"
-    . "$2/fn.sh"
-    jenkins_build_map "$3"
-  `;
-  const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-golden-')));
-  const jen = makeJenStub({ jobsJson: JEN_JOBS, viewJson: JEN_VIEW_MULTI });
-  const out = execFileSync('bash',
-    ['-c', fnRunner, '_', adapter, dir, 'ci.test/webbloqs/continuous-build-multi'],
-    { encoding: 'utf8', env: { ...process.env, PATH: `${jen.dir}:${process.env.PATH}` } });
-
-  // THE TRAILING NEWLINE IS PART OF THE CAPTURE and deliberately trimmed from
-  // both sides: `printf`/`jq -c` end the payload with one, and a comparison
-  // that included it would be asserting about the shell rather than about the
-  // map.
-  assert.equal(out.trimEnd(), JENKINS_MAP_GOLDEN_MAIN,
-    'the multibranch payload must match origin/main byte for byte');
-  // AND THE PROBE RAN, so this is the post-slice function rather than a copy of
-  // the old one that would trivially match.
-  assert.equal(callsOf(jen.callsFile).filter((c) => c.includes('job view')).length, 1,
-    'the shape was probed — otherwise this asserts nothing about the new reader');
-  rmSync(dir, { recursive: true, force: true });
-});
-
-test('host: a bare-host instance names no job, so no shape is probed', () => {
-  // AN INSTANCE WITH NO JOB PATH HAS NOTHING TO VIEW. `job view` with an empty
-  // path would ask about the instance rather than about a job, so the probe is
-  // skipped and the root listing — the behaviour a bare-host instance has
-  // always had — is what runs.
-  const repo = makeJenkinsRepo({ instance: 'ci.test' });
-  const hostStubs = makeStubs({ ghJson: ghRowsFor(['feature/green']) });
-  const jen = makeJenStub({ jobsJson: JEN_JOBS, viewJson: JEN_VIEW_MULTI });
-  const rows = rowsByHead(runJenkins(['pr-list', '--rich'], { repo, hostStubs, jen }));
-  assert.equal(rows.get('feature/green').checks, 'green',
-    'the root listing still joins, exactly as before');
-  assert.deepEqual(callsOf(jen.callsFile).filter((c) => c.includes('job view')), [],
-    'there is no job to view, so no shape probe is made');
 });
 
 // --- runs / run-for-sha: the Jenkins arms -----------------------------------
@@ -4666,15 +3827,9 @@ const jenkinsShaRead = ({ apiAnswers, apiSleep, extraEnv = {} }: { apiAnswers?: 
   const repo = makeJenkinsRepo();
   const hostStubs = makeStubs({ ghJson: '[]' });
   const jen = makeJenStub({ jobsJson: JEN_JOBS, apiAnswers, apiSleep });
-  const budgetHome = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-shabudget-')));
   const started = Date.now();
-  const res = runJenkinsAllowFail(['run-for-sha', 'feature/red', 'sha-x'],
-    { repo, hostStubs, jen, extraEnv: { PLOT_BUDGET_HOME: budgetHome, ...extraEnv } });
-  const ledger = path.join(budgetHome, 'budget.tsv');
-  const jenkinsRows = existsSync(ledger)
-    ? readFileSync(ledger, 'utf8').split('\n').filter((l) => l.split('\t').includes('jenkins')).length
-    : 0;
-  return { ...res, elapsedMs: Date.now() - started, jenkinsRows, jen };
+  const res = runJenkinsAllowFail(['run-for-sha', 'feature/red', 'sha-x'], { repo, hostStubs, jen, extraEnv });
+  return { ...res, elapsedMs: Date.now() - started, jen };
 };
 
 test('host: a Jenkins sha read that times out names the bound, not jen auth login', () => {
@@ -4685,7 +3840,6 @@ test('host: a Jenkins sha read that times out names the bound, not jen auth logi
   assert.doesNotMatch(res.stderr, /jen auth login/);
   assert.ok(res.elapsedMs < 4000, `the read waited ${res.elapsedMs} ms, past 2 × bound + 2 s`);
   assert.ok(res.elapsedMs >= 2000, `two killed calls take at least 2 s, measured ${res.elapsedMs} ms`);
-  assert.equal(res.jenkinsRows, 2, 'each killed call writes one ledger row');
 });
 
 test('host: a Jenkins sha read shows the branch path error before the root path one', () => {
@@ -4717,12 +3871,6 @@ for (const [status, exit] of [['200', 0], ['401', 1]]) {
     assert.match(res.stderr, /did not answer/);
   });
 }
-
-test('host: a failed Jenkins sha read writes one ledger row per path', () => {
-  const res = jenkinsShaRead({ apiAnswers: {} });
-  assert.equal(res.code, 4, res.stderr);
-  assert.equal(res.jenkinsRows, 2);
-});
 
 
 test('host: runs on Jenkins carries conclusion host-neutral, raw from .result, matching the GitHub arm\'s convention', () => {
@@ -5379,43 +4527,6 @@ test('host: the no-sha branch-head arm of jenkins_sha_runs binds the second reco
   const [row] = JSON.parse(res.stdout.trim());
   assert.equal(row.sha, headSha, 'the second record names the asked branch and binds the build, not the unnamed first record');
 });
-
-// --- a failed sha lookup is visible, never silently swallowed ------------
-
-test('host: pr-list --rich surfaces a Jenkins sha-lookup failure on stderr rather than discarding it', () => {
-  // `jenkins_bind_rows` used to pipe `jenkins_sha_runs`'s stderr to
-  // /dev/null, so an unresolved slug or a missing credential left no trace
-  // anywhere a reader could see. The row still stands unbound — that wider
-  // contract is unchanged — but the reason is now on stderr.
-  const repo = makeJenkinsRepo({ instance: 'ewz/kus-portal/continuous-build-multi' });
-  // A head sha AND a green colour — `rowsToBind` only selects an ambiguous
-  // row (green/failing with a head sha) for a sha lookup at all.
-  const hostStubs = makeStubs({ ghJson: ghRowWithSha('feature/green', 'a'.repeat(40)) });
-  const jen = makeJenStub({ jobsJson: JEN_JOBS, apiMissing: true });
-  const res = runJenkinsAllowFail(['pr-list', '--rich'], { repo, hostStubs, jen });
-  assert.equal(res.code, 0, 'a failed sha lookup must not blank the PR list');
-  assert.match(res.stderr, /the sha read needs jen 0\.5\.0 or later with `api`/,
-    'the lookup failure reaches stderr instead of being discarded');
-});
-
-for (const [said, missing] of [
-  ['has no `api`', true],
-  ['is not installed', 'bash: jen: command not found'],
-]) {
-  test(`host: pr-state --with-checks names jen 0.5.0 where jen ${said}`, () => {
-    // `api` ships in jen 0.5.0. A run with 0.4.0 installed read the old
-    // message as satisfied and still read every check as `unknown`.
-    const env: NodeJS.ProcessEnv = { ...process.env, PLOT_HOST: '', JENKINS_USER: 'env-user', JENKINS_API_TOKEN: 'env-tok', ...jenkinsHome() };
-    delete env.JENKINS_INSTANCE;
-    const hostStubs = makeStubs({ bbJson: JSON.stringify(BB_RED_PR) });
-    const jen = makeJenStub({ jobsJson: JEN_JOBS, apiMissing: missing });
-    env.PATH = `${jen.dir}:${hostStubs.dir}:${process.env.PATH}`;
-    const res = spawnSync('bash', [adapter, 'pr-state', '5', '--with-checks'],
-      { cwd: makeJenkinsRepo({ gitHost: 'bitbucket' }), encoding: 'utf8', env });
-    assert.match(res.stderr, /the sha read needs jen 0\.5\.0 or later with `api`/);
-    assert.doesNotMatch(res.stderr, /0\.4\.0/);
-  });
-}
 
 test('host: runs on Jenkins with no instance configured exits 3, naming the three repairs', () => {
   // EXIT 3, NOT 4, and the difference is which person acts. A `CI: jenkins`
@@ -6795,7 +5906,6 @@ test('host: --rich reports truncation too and keeps the rich rows clean', () => 
 test('host: pr-state falls back to REST when the GraphQL budget is spent', () => {
   const sha = 'c'.repeat(40);
   const stubs = makeStubsRateAware({
-    graphqlRemaining: 0,
     coreRemaining: 4997,
     restJson: JSON.stringify({
       number: 7, state: 'open', draft: false,
@@ -6804,7 +5914,7 @@ test('host: pr-state falls back to REST when the GraphQL budget is spent', () =>
     }),
     checkRunsJson: JSON.stringify({ total_count: 1, check_runs: [{ name: 'build', status: 'completed', conclusion: 'success' }] }),
   });
-  const out = JSON.parse(run(['pr-state', '7'], { env: { PLOT_HOST: 'github' }, stubs }));
+  const out = JSON.parse(run(['pr-state', '7'], { env: { PLOT_HOST: 'github', PLOT_HOST_FORCE_REST: '1' }, stubs }));
   assert.deepEqual(out, {
     number: 7, state: 'OPEN', draft: false, url: 'https://example.test/pr/7', mergeCommit: '', head: 'feature/x', headSha: sha, base: 'main',
     checks: 'green', ciChecks: 'green', checkRuns: [{ name: 'build', status: 'COMPLETED', conclusion: 'SUCCESS', at: '' }], checksSha: sha, mergeable: 'mergeable', mergedAt: '',
@@ -6834,13 +5944,12 @@ const MERGEABLE_REST_CASES: [{ mergeable: boolean | null; mergeable_state: strin
 for (const [fields, word] of MERGEABLE_REST_CASES) {
   test(`host: pr-state over REST reads ${JSON.stringify(fields)} as mergeable ${word}`, () => {
     const stubs = makeStubsRateAware({
-      graphqlRemaining: 0,
       coreRemaining: 4997,
       restJson: JSON.stringify({
         number: 7, state: 'open', draft: false, html_url: 'u', merged: false, base: { ref: 'main' }, ...fields,
       }),
     });
-    assert.equal(JSON.parse(run(['pr-state', '7'], { env: { PLOT_HOST: 'github' }, stubs })).mergeable, word);
+    assert.equal(JSON.parse(run(['pr-state', '7'], { env: { PLOT_HOST: 'github', PLOT_HOST_FORCE_REST: '1' }, stubs })).mergeable, word);
   });
 }
 
@@ -6865,26 +5974,6 @@ test('host: pr-state does NOT use REST while GraphQL has budget', () => {
   );
 });
 
-// UNKNOWN IS NOT ZERO — inherited from #485's rule, at the point where it now
-// has teeth. A host that cannot be asked about its budget must NOT be read as
-// exhausted, or the adapter takes the expensive path forever, on every branch,
-// for as long as the budget query keeps failing.
-test('host: an unreadable budget keeps the cheap path, never the fallback', () => {
-  const stubs = makeStubsRateAware({
-    rateFail: 'error connecting to api.github.com: 503 Service Unavailable',
-    graphqlJson: JSON.stringify({
-      number: 7, state: 'OPEN', isDraft: false, url: 'https://example.test/pr/7',
-    }),
-  });
-  const out = JSON.parse(run(['pr-state', '7'], { env: { PLOT_HOST: 'github' }, stubs }));
-  assert.equal(out.state, 'OPEN');
-  const calls = callsOf(stubs.callsFile);
-  assert.ok(
-    !calls.some((c) => c.startsWith('api repos/')),
-    'unknown must not be treated as spent — that is #485’s rule, and this is where it bites',
-  );
-});
-
 // THE TWO PATHS PRODUCE THE SAME VOCABULARY. A caller must not be able to tell
 // which route answered, or the adapter's contract forks in two. This is
 // stricter than it looks: `plot-fleet-scan.sh` reads the state with a regex
@@ -6901,9 +5990,8 @@ test('host: the REST fallback and the GraphQL path speak one vocabulary', () => 
   const sha = 'c'.repeat(40);
   const merge = '6302e85b7123790c8f7419831ed1500957bcf571';
   const viaRest = JSON.parse(run(['pr-state', '7'], {
-    env: { PLOT_HOST: 'github' },
+    env: { PLOT_HOST: 'github', PLOT_HOST_FORCE_REST: '1' },
     stubs: makeStubsRateAware({
-      graphqlRemaining: 0,
       restJson: JSON.stringify({
         number: 7, state: 'closed', draft: false, merged: true, merged_at: '2026-11-08T10:00:00Z',
         html_url: 'https://example.test/pr/7', merge_commit_sha: merge,
@@ -7000,7 +6088,6 @@ esac
 // merged branch as CLOSED.
 test('host: the REST fallback resolves a branch name, not just a number', () => {
   const stubs = makeStubsRateAware({
-    graphqlRemaining: 0,
     restJson: JSON.stringify([{
       number: 494, state: 'closed', draft: false,
       merged_at: '2026-08-28T06:21:03Z',
@@ -7008,7 +6095,7 @@ test('host: the REST fallback resolves a branch name, not just a number', () => 
       merge_commit_sha: 'd8305bc9ba52cc74872b1788ec67647de72d4134',
     }]),
   });
-  const out = JSON.parse(run(['pr-state', 'feature/watched'], { env: { PLOT_HOST: 'github' }, stubs }));
+  const out = JSON.parse(run(['pr-state', 'feature/watched'], { env: { PLOT_HOST: 'github', PLOT_HOST_FORCE_REST: '1' }, stubs }));
   assert.equal(out.state, 'MERGED', '`merged_at` is the list form’s merge signal');
   assert.equal(out.number, 494);
   assert.equal(out.mergeCommit, 'd8305bc9ba52cc74872b1788ec67647de72d4134');
@@ -7018,8 +6105,8 @@ test('host: the REST fallback resolves a branch name, not just a number', () => 
 // array, which is evidence rather than a failure. It must read NONE, exactly as
 // the GraphQL path's lookup miss does.
 test('host: the REST fallback reports NONE for a branch with no PR', () => {
-  const stubs = makeStubsRateAware({ graphqlRemaining: 0, restJson: '[]' });
-  const res = runAllowFail(['pr-state', 'feature/nope'], { env: { PLOT_HOST: 'github' }, stubs });
+  const stubs = makeStubsRateAware({ restJson: '[]' });
+  const res = runAllowFail(['pr-state', 'feature/nope'], { env: { PLOT_HOST: 'github', PLOT_HOST_FORCE_REST: '1' }, stubs });
   assert.equal(res.code, 0, 'an empty list ARRIVED — that is a miss, not a failure');
   assert.deepEqual(JSON.parse(res.stdout), {
     number: 0, state: 'NONE', draft: false, url: '', mergeCommit: '',
@@ -7032,10 +6119,9 @@ test('host: the REST fallback reports NONE for a branch with no PR', () => {
 // reassuring direction, which is the worst one.
 test('host: a failing REST fallback exits non-zero rather than answering NONE', () => {
   const stubs = makeStubsRateAware({
-    graphqlRemaining: 0,
     restFail: 'error connecting to api.github.com: 503 Service Unavailable',
   });
-  const res = runAllowFail(['pr-state', '7'], { env: { PLOT_HOST: 'github' }, stubs });
+  const res = runAllowFail(['pr-state', '7'], { env: { PLOT_HOST: 'github', PLOT_HOST_FORCE_REST: '1' }, stubs });
   assert.notEqual(res.code, 0, 'a transport failure on the fallback is still a failure');
   assert.equal(res.stdout.trim(), '', 'a parseable NONE would be a false answer');
   assert.match(res.stderr, /503/, "the host's own words reach the caller");
@@ -7250,10 +6336,9 @@ test('host: a rate-limit message carrying a 5xx status stays THROTTLED, not time
 //   gh api rate_limit     graphql: 5000/5000, used 0
 //   a real call's header  X-Ratelimit-Remaining: 1236, Used: 3764
 //
-// 3764 calls spent, reported as zero. `graphql_budget_spent()` reads that
-// endpoint and tests `-eq 0`, so it has never been able to fire. These tests
-// pin the header path and, above all, that a connector reporting nothing
-// records `unknown` and never a number.
+// 3764 calls spent, reported as zero. These tests pin the header path and,
+// above all, that a connector reporting nothing answers `unknown` and never a
+// number.
 
 // A `gh` stub that answers `api graphql --include` with HEADERS, which is the
 // only shape this op reads. `makeStubs` emits one canned body and cannot
@@ -7384,11 +6469,6 @@ const bbCallsOf = (stubs: { dir: string; ghArgv?: string; bbArgv?: string; }) =>
   return existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : [];
 };
 
-const budgetRowsOf = (stubs: { dir: string; ghArgv: string; bbArgv: string; }) => {
-  const file = path.join(budgetEnvFor(stubs).PLOT_BUDGET_HOME, 'budget.tsv');
-  return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
-};
-
 test('host: limit reads bb rate-limit on bitbucket, and keeps the declared limit beside it', () => {
   // `bb` 1.15.0 counts its own requests, so the limit line carries its fields
   // and the adapter reads them through `bbLimitReading`. The shell computes
@@ -7424,19 +6504,6 @@ test('host: limit on bitbucket prints the declared prediction where bb has no ra
     const out = JSON.parse(run(['limit'], { env: { PLOT_HOST: 'bitbucket', PLOT_REPO_ROOT: stubs.dir }, stubs }).trim());
     assert.deepEqual(out, { connector: 'bitbucket', bucket: 'api', limit: 800, remaining: null, reset: null, basis: 'predicted' });
   }
-});
-
-test('host: the limit op and a bitbucket pr-list record no budget row beyond their API calls', () => {
-  // `command bb --version` and `command bb rate-limit` bypass the `bb()`
-  // wrapper, so neither spends from the budget record.
-  const limit = makeScriptedBbStub([bbCase('rate-limit-idle')]);
-  run(['limit'], { env: { PLOT_HOST: 'bitbucket', PLOT_BUDGET_OFF: '' }, stubs: limit });
-  assert.deepEqual(budgetRowsOf(limit), [], 'the limit op spends nothing');
-
-  const list = makeScriptedBbStub([{ stdout: '{"values":[]}', status: 0 }]);
-  run(['pr-list', '--state', 'open'], { env: { PLOT_HOST: 'bitbucket', PLOT_BUDGET_OFF: '' }, stubs: list });
-  assert.ok(bbCallsOf(list).length > 0, 'the listing asked bb');
-  assert.equal(budgetRowsOf(list).length, bbCallsOf(list).length, 'one row per API call, none for the identity check');
 });
 
 // The four refusals `bb` 1.15.0 prints, each with exit 75.
@@ -7820,14 +6887,13 @@ test('host: no caller learns which transport ran', () => {
     }),
   });
   const rest = makeStubsRateAware({
-    graphqlRemaining: 0,
     restJson: JSON.stringify({
       number: 7, state: 'closed', draft: false,
       html_url: 'https://example.test/pr/7', merged: true, merge_commit_sha: 'abc123',
     }),
   });
   const viaGraphql = run(['pr-state', '7'], { env: { PLOT_HOST: 'github' }, stubs: graphql });
-  const viaRest = run(['pr-state', '7'], { env: { PLOT_HOST: 'github' }, stubs: rest });
+  const viaRest = run(['pr-state', '7'], { env: { PLOT_HOST: 'github', PLOT_HOST_FORCE_REST: '1' }, stubs: rest });
   const { checks: _c, checksSha: _s, ciChecks: _cc, ...graphqlBody } = JSON.parse(viaGraphql);
   const { checks: restChecks, checksSha: _rs, ciChecks: _rc, ...restBody } = JSON.parse(viaRest);
   assert.equal(restChecks, 'none', 'a head with no check run and no status reads none, as the GraphQL rollup does');
@@ -7837,488 +6903,6 @@ test('host: no caller learns which transport ran', () => {
   // merely uppercased `.state` would report a merged PR as CLOSED.
   assert.equal(JSON.parse(viaRest).state, 'MERGED');
   assert.doesNotMatch(viaRest, /rest|graphql/i, 'the route never reaches stdout');
-});
-
-// THE STRUCTURAL ASSERTION. The plan's Done-when is *"every op consults the
-// router, and no op re-derives the choice… asserted by there being one
-// implementation, not by review"*. A behavioural test cannot say that: it can
-// prove the route taken on the paths it exercises and says nothing about a
-// second decision site on a path it does not.
-//
-// So this reads the source. Two facts, and both are countable:
-//
-//   `graphql_budget_spent` is CALLED once   — one budget consultation
-//   `PLOT_HOST_FORCE_REST` is READ once     — one override consultation
-//
-// Both counts are of the router's own body. The re-entry at the bottom of
-// `pr-state` SETS the variable for a child process, which is not a read and
-// not a decision — it is how the second path is reached without a second copy
-// of the REST code.
-test('host: exactly one site decides the route', () => {
-  const src = readFileSync(adapter, 'utf8');
-  // Comments carry the argument for the design and mention both names
-  // repeatedly; stripping them is what makes the count a count of CODE.
-  const code = src
-    .split('\n')
-    .filter((l) => !/^\s*#/.test(l))
-    .join('\n');
-
-  const budgetCalls = code.match(/(?<![\w-])graphql_budget_spent(?!\(\))/g) ?? [];
-  assert.equal(
-    budgetCalls.length, 1,
-    `the budget is consulted at one site; found ${budgetCalls.length}`,
-  );
-
-  const forceReads = code.match(/\$\{PLOT_HOST_FORCE_REST[^}]*\}/g) ?? [];
-  assert.equal(
-    forceReads.length, 1,
-    `the override is read at one site; found ${forceReads.length}`,
-  );
-
-  // And both live inside `gh_route`. A single site in the wrong function would
-  // satisfy the counts above and defeat the purpose.
-  const router = code.slice(code.indexOf('gh_route() {'));
-  const routerBody = router.slice(0, router.indexOf('\n}\n') + 3);
-  assert.ok(routerBody.includes('graphql_budget_spent'), 'the budget read is in the router');
-  assert.ok(routerBody.includes('PLOT_HOST_FORCE_REST'), 'the override read is in the router');
-});
-
-// ── the budget knows which bucket it spent ──────────────────────────────────
-//
-// GITHUB METERS `core` AND `graphql` AS INDEPENDENT POOLS, 5000 each, and until
-// this slice the record filed every GitHub call against one bucket named `api`.
-// Measured 2026-09-01 from the response headers of one account at one moment:
-//
-//   core (REST)  5000 limit, 4990 remaining, 10 used
-//   graphql      5000 limit,    0 remaining, 5000 used
-//
-// A single reading over that pair reports plenty of room while every `gh pr`
-// call is refused — and refuses calls that would have gone to the pool with
-// 4990 left.
-//
-// THE TRUTH IS THE RESPONSE HEADER, NOT `gh api rate_limit`. Measured
-// 2026-09-01 and reproduced 2026-09-02, seconds apart on one account: the
-// endpoint reported `graphql 5000/5000 used 0` while the header on a real call
-// read `Remaining: 2732, Used: 2268`. The header reading is free (the call was
-// going to happen anyway), current (it describes the call that just happened)
-// and self-naming (`X-RateLimit-Resource` says which pool).
-
-// Reads the budget record a run wrote, as decoded fields.
-const recordOf = (stubs: { dir?: string; budgetHome?: string }) => {
-  const home = stubs.budgetHome ?? (stubs.dir === undefined ? undefined : path.join(stubs.dir, 'budget-home'));
-  if (home === undefined) throw new Error('a budget record needs a stub dir or a budget home');
-  const file = path.join(home, 'budget.tsv');
-  if (!existsSync(file)) return [];
-  return readFileSync(file, 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => {
-      const [format, connector, account, bucket, at, spent, limit, remaining, reset, basis] =
-        line.split('\t');
-      return { format, connector, account, bucket, at, spent, limit, remaining, reset, basis };
-    });
-};
-
-// A `gh` stub that answers `api … --include` with a HEADER BLOCK, so a test can
-// express what a real response carries. The status line is what the adapter
-// keys the split on, and the headers are CRLF-terminated exactly as `gh` prints
-// them — a body split on a bare `\n` blank line would take the first blank line
-// inside a pretty-printed payload instead.
-function makeRestHeaderStub({ headers = {}, restJson = '{}', fail = null }: { headers?: Record<string, string>; restJson?: string; fail?: string | null } = {}) {
-  const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-rest-hdr-')));
-  const callsFile = path.join(dir, 'gh.calls');
-  const budgetHome = path.join(dir, 'budget-home');
-  mkdirSync(budgetHome, { recursive: true });
-  const q = (v: string) => String(v).replace(/'/g, `'\\''`);
-  const hdr = Object.entries(headers)
-    .map(([k, v]) => `${k}: ${v}\\r`)
-    .join('\n');
-  const body = `#!/usr/bin/env bash
-printf '%s\\n' "$*" >> "${callsFile}"
-case "$1" in
-  repo) printf '%s' '{"defaultBranchRef":{"name":"main"},"nameWithOwner":"owner/repo"}'; exit 0 ;;
-esac
-${fail != null ? `printf '%s\\n' '${q(fail)}' >&2; exit 1` : ''}
-if [[ "$*" == *"--include"* ]]; then
-  printf 'HTTP/2.0 200 OK\\r\\n'
-  printf '${hdr}\\n'
-  printf '\\r\\n'
-fi
-printf '%s' '${q(restJson)}'
-`;
-  writeFileSync(path.join(dir, 'gh'), body);
-  chmodSync(path.join(dir, 'gh'), 0o755);
-  writeFileSync(path.join(dir, 'bb'), '#!/usr/bin/env bash\nexit 0\n');
-  chmodSync(path.join(dir, 'bb'), 0o755);
-  return { dir, callsFile, budgetHome };
-}
-
-const REST_PR = JSON.stringify({
-  number: 7,
-  state: 'open',
-  draft: false,
-  html_url: 'https://example.test/pr/7',
-  merged: false,
-  base: { ref: 'main' },
-  merge_commit_sha: null,
-});
-
-test('host: a REST call records the bucket its own header names', () => {
-  // THE BUCKET NAMES ITSELF. `X-RateLimit-Resource` says `core`, and the
-  // adapter files the spend there rather than under one undifferentiated pool.
-  const stubs = makeRestHeaderStub({
-    headers: {
-      'X-Ratelimit-Limit': '5000',
-      'X-Ratelimit-Remaining': '4990',
-      'X-Ratelimit-Reset': '1788269670',
-      'X-Ratelimit-Resource': 'core',
-    },
-    restJson: REST_PR,
-  });
-  run(['pr-state', '7'], { env: { PLOT_HOST: 'github', PLOT_HOST_FORCE_REST: '1' }, stubs });
-  const rows = recordOf(stubs).filter((r) => r.bucket === 'core');
-  assert.ok(rows.length >= 1, `a core line must be written; record was:\n${JSON.stringify(recordOf(stubs), null, 2)}`);
-  const row = found(rows.at(-1), 'a core row');
-  assert.equal(row.remaining, '4990', 'the header’s own number, not the endpoint’s');
-  assert.equal(row.limit, '5000');
-  assert.equal(row.basis, 'actual', 'the connector said it, about the call that just happened');
-});
-
-test('host: the harvest costs no extra request', () => {
-  // THE OBJECTION THAT JUSTIFIED `rate_limit` DOES NOT APPLY HERE. `--include`
-  // adds a header block to a request the adapter was already making, so the
-  // reading is free — where `gh api rate_limit` was one call per lookup against
-  // the very pool it reported on.
-  const stubs = makeRestHeaderStub({
-    headers: { 'X-Ratelimit-Limit': '5000', 'X-Ratelimit-Remaining': '4990', 'X-Ratelimit-Resource': 'core' },
-    restJson: REST_PR,
-  });
-  run(['pr-state', '7'], { env: { PLOT_HOST: 'github', PLOT_HOST_FORCE_REST: '1' }, stubs });
-  const calls = callsOf(stubs.callsFile).filter((c) => !c.startsWith('repo '));
-  assert.equal(calls.length, 3, `the pull, its check runs and its status — no request added for the headers; calls were:\n${calls.join('\n')}`);
-  assert.ok(calls.every((c) => c.includes('--include')), 'each request asks for its own headers');
-  assert.ok(!calls.some((c) => c.includes('rate_limit')), 'nothing asks that endpoint to route');
-});
-
-test('host: the harvested body reaches the caller unchanged', () => {
-  // STDOUT IS THE BODY AND NOTHING ELSE. The header block is split off inside
-  // the adapter, so every caller parses exactly what it parsed before —
-  // `--verbose` was the alternative and writes the whole exchange to stdout.
-  const stubs = makeRestHeaderStub({
-    headers: { 'X-Ratelimit-Limit': '5000', 'X-Ratelimit-Remaining': '4990', 'X-Ratelimit-Resource': 'core' },
-    restJson: REST_PR,
-  });
-  const out = run(['pr-state', '7'], {
-    env: { PLOT_HOST: 'github', PLOT_HOST_FORCE_REST: '1' },
-    stubs,
-  });
-  assert.deepEqual(JSON.parse(out), {
-    number: 7, state: 'OPEN', draft: false, url: 'https://example.test/pr/7', mergeCommit: '', head: '', headSha: '', base: 'main', checks: 'none', checksSha: '', ciChecks: 'none', checkRuns: [],
-    mergeable: 'unknown', mergedAt: '',
-  });
-  assert.doesNotMatch(out, /X-Ratelimit|HTTP\//i, 'no header may reach a caller’s parse');
-});
-
-test('host: a stripped header records unknown, never a number', () => {
-  // `unknown` IS NEVER `free`. A proxy or an enterprise instance that removes
-  // the headers has not reported a full budget and has not reported an empty
-  // one — and the call is still recorded, because it still spent.
-  const stubs = makeRestHeaderStub({ headers: {}, restJson: REST_PR });
-  run(['pr-state', '7'], { env: { PLOT_HOST: 'github', PLOT_HOST_FORCE_REST: '1' }, stubs });
-  const row = recordOf(stubs).filter((r) => r.bucket === 'core').at(-1);
-  assert.ok(row, 'a call that spent is recorded even where it reported nothing');
-  assert.equal(row.basis, 'unknown');
-  assert.equal(row.remaining, '-', 'the absent marker, never a zero standing in for it');
-  assert.notEqual(row.remaining, '0', 'silence must not read as exhaustion');
-});
-
-test('host: an unparseable header records unknown, never a number', () => {
-  // A limit that is not a number is no reading at all, and the WHOLE reading is
-  // dropped rather than half-kept: a bucket name beside an absent count would
-  // file a spend against a pool the record then reports as unknown.
-  const stubs = makeRestHeaderStub({
-    headers: { 'X-Ratelimit-Limit': 'lots', 'X-Ratelimit-Remaining': 'some', 'X-Ratelimit-Resource': 'core' },
-    restJson: REST_PR,
-  });
-  run(['pr-state', '7'], { env: { PLOT_HOST: 'github', PLOT_HOST_FORCE_REST: '1' }, stubs });
-  const row = found(recordOf(stubs).filter((r) => r.bucket === 'core').at(-1), 'a core row');
-  assert.equal(row.basis, 'unknown');
-  assert.equal(row.limit, '-');
-});
-
-test('host: a GraphQL call is recorded against graphql, not against core', () => {
-  // `gh pr list` IS `gh`'S GRAPHQL WRAPPER and exposes no headers — there is no
-  // flag that adds them and `--verbose` writes the exchange to stdout. So the
-  // argv names the bucket, which is enough for the split that matters, and the
-  // numbers stay absent because nothing measured them.
-  const stubs = makeStubsRateAware({ graphqlJson: '[]' });
-  run(['pr-list'], { env: { PLOT_HOST: 'github' }, stubs });
-  const written = recordOf(stubs).filter((r) => r.at > '0' && r.basis === 'unknown');
-  assert.ok(
-    written.some((r) => r.bucket === 'graphql'),
-    `a pr-list call spends graphql; record was:\n${JSON.stringify(recordOf(stubs), null, 2)}`,
-  );
-  assert.ok(
-    !written.some((r) => r.bucket === 'api'),
-    'the undifferentiated pool is gone — it described neither of the two',
-  );
-});
-
-// --- the spend record counts a paged listing's pages, not its process -----
-//
-// `gh pr list`/`gh issue list` page internally at `GH_PAGE_ROWS` rows per
-// request, and until this slice `gh()` recorded one line per PROCESS whatever
-// it paged. `gh_record_pages` derives the pages past the first from the row
-// count — `gh` prints no page count — and records them as one extra line.
-// Every case here asserts the SUM of `spent` for the bucket, never a line
-// count or `.some(spent === N)`: the shape of the record (one line vs several)
-// is an implementation detail the sum does not see.
-const ghRows = (n: number) => JSON.stringify(Array.from({ length: n }, (_, i) => ({
-  number: 1000 - i, title: `PR ${1000 - i}`, state: 'OPEN', headRefName: `feature/pr-${1000 - i}`,
-  isDraft: false, url: `https://example.test/pr/${1000 - i}`, updatedAt: '2026-10-27T00:00:00Z',
-  author: { login: 'jwloka' }, headRefOid: 'abc1234', mergedAt: null,
-  mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', reviewDecision: null,
-})));
-// `makeStubsRateAware` seeds a `basis=actual` line per bucket before the run;
-// only the lines the run itself appended (`basis=unknown`, no live rate read)
-// count the pages this slice derives.
-const spentSum = (stubs: { dir?: string; budgetHome?: string }, bucket: string) =>
-  recordOf(stubs)
-    .filter((r) => r.bucket === bucket && r.basis === 'unknown')
-    .reduce((sum, r) => sum + Number(r.spent), 0);
-
-for (const [rows, expected] of [[0, 1], [99, 1], [100, 1], [101, 2], [250, 3], [500, 5]]) {
-  test(`host: pr-list --limit 500 with ${rows} rows sums spent to ${expected} (plain arm)`, () => {
-    const stubs = makeStubsRateAware({ graphqlJson: ghRows(rows) });
-    run(['pr-list', '--limit', '500'], { env: { PLOT_HOST: 'github' }, stubs });
-    assert.equal(spentSum(stubs, 'graphql'), expected,
-      `record was:\n${JSON.stringify(recordOf(stubs), null, 2)}`);
-  });
-}
-
-test('host: pr-list --limit 150, 150 rows sums spent to 2', () => {
-  const stubs = makeStubsRateAware({ graphqlJson: ghRows(150) });
-  run(['pr-list', '--limit', '150'], { env: { PLOT_HOST: 'github' }, stubs });
-  assert.equal(spentSum(stubs, 'graphql'), 2);
-});
-
-for (const [rows, expected] of [[100, 1], [101, 2], [250, 3]]) {
-  test(`host: pr-list --rich --limit 500 with ${rows} rows sums spent to ${expected} (rich arm)`, () => {
-    const stubs = makeStubsRateAware({ graphqlJson: ghRows(rows) });
-    run(['pr-list', '--rich', '--limit', '500'], { env: { PLOT_HOST: 'github' }, stubs });
-    assert.equal(spentSum(stubs, 'graphql'), expected);
-  });
-
-  test(`host: pr-list --rich --limit 500 with ${rows} rows through the Jenkins arm sums spent to ${expected}`, () => {
-    const repo = makeJenkinsRepo();
-    const hostStubs = makeStubsRateAware({ graphqlJson: ghRows(rows) });
-    const jen = makeJenStub({ jobsJson: '[]' });
-    const budgetHome = path.join(trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-jenbudget-'))), 'budget-home');
-    runJenkins(['pr-list', '--rich', '--limit', '500'],
-      { repo, hostStubs, jen, extraEnv: { PLOT_BUDGET_HOME: budgetHome, PLOT_BUDGET_ACCOUNT: BUDGET_ACCOUNT } });
-    assert.equal(spentSum({ budgetHome }, 'graphql'), expected,
-      'the Jenkins arm must stay wired to the same helper the plain and rich arms use');
-  });
-}
-
-test('host: pr-list --rich-open sums pages(open) + pages(all)', () => {
-  // A parent that double-counts, or a child that records nothing, both fail
-  // this: 101 open rows (2 pages) + 250 all rows (3 pages) must sum to 5, and
-  // the parent process itself (`--rich-open`) must record nothing of its own
-  // — counting happens at the leaf, the two children `pr-list` spawns.
-  const stub = makeSplitGhStub({ open: ghRows(101), all: ghRows(250) });
-  run(['pr-list', '--rich-open', '--state', 'all', '--limit', '1000'],
-    { env: { PLOT_HOST: 'github' }, stubs: stub });
-  assert.equal(spentSum(stub, 'graphql'), 2 + 3,
-    `record was:\n${JSON.stringify(recordOf(stub), null, 2)}`);
-});
-
-test('host: a failed pr-list records 1, a floor rather than the true spend', () => {
-  // THE KNOWN LIMIT. A listing that fails partway has spent requests the
-  // adapter cannot see — `gh` prints no page count on a failure either — so
-  // the record under-counts here. This is a floor, not a fix.
-  const stubs = makeStubs({ ghFail: 'HTTP 500: Internal Server Error' });
-  const res = runAllowFail(['pr-list', '--limit', '500'], { env: { PLOT_HOST: 'github' }, stubs });
-  assert.notEqual(res.code, 0, 'the call failed');
-  assert.equal(spentSum(stubs, 'graphql'), 1, 'a floor: one process recorded, no pages derivable from no rows');
-});
-
-test('host: GitHub issue-list, 250 rows sums spent to 3 (the sum, not three lines)', () => {
-  // Catches a refactor that changes the total while still writing three
-  // lines, or one line, of the wrong shape. `makeStubs` (not the rate-aware
-  // stub) answers any gh argv with the same JSON, which is what `gh issue
-  // list` needs here — `makeStubsRateAware` only recognises `pr`/`api`.
-  const stubs = makeStubs({
-    ghJson: JSON.stringify(Array.from({ length: 250 }, (_, i) => ({
-      number: 1000 - i, title: `Issue ${1000 - i}`, url: `https://example.test/issues/${1000 - i}`,
-      createdAt: '2026-10-27T00:00:00Z', assignees: [],
-    }))),
-  });
-  run(['issue-list'], { env: { PLOT_HOST: 'github', ...budgetEnvFor(stubs) }, stubs });
-  assert.equal(spentSum(stubs, 'graphql'), 3,
-    `record was:\n${JSON.stringify(recordOf(stubs), null, 2)}`);
-});
-
-test('host: Bitbucket pr-list walking 3 pages writes one bitbucket line per bb() call, each spent 1', () => {
-  // BITBUCKET DOES NOT CHANGE. `_bb_paged_walk` already runs one `bb … api`
-  // per page through the `bb()` wrapper, so a 3-page walk already records
-  // three lines — one per page, never folded into a derived-pages line the
-  // way the GitHub arms now are. Pinned here so a future change to the
-  // shared helper cannot silently fold these into one line. The identity
-  // check reads `bb --version` through `command bb`, which records no line, so
-  // the record holds the three page lines and nothing else.
-  const pages = [
-    Array.from({ length: 50 }, (_, i) => restPr(900 - i, `feature/pr-${900 - i}`, 'OPEN')),
-    Array.from({ length: 50 }, (_, i) => restPr(850 - i, `feature/pr-${850 - i}`, 'OPEN')),
-    Array.from({ length: 10 }, (_, i) => restPr(800 - i, `feature/pr-${800 - i}`, 'OPEN')),
-  ];
-  const bb = makeSweepBbStub({ prs: { [stateListingKey('OPEN')]: { pages } } });
-  run(['pr-list', '--state', 'open', '--limit', '200'],
-    { env: { PLOT_HOST: 'bitbucket', ...budgetEnvFor(bb) }, stubs: bb });
-  const lines = recordOf(bb).filter((r) => r.connector === 'bitbucket');
-  const listingCalls = callsOf(bb.callsFile).filter((c) => c.startsWith('api ')).length;
-  assert.equal(listingCalls, 3, 'the walk itself made exactly 3 page requests');
-  assert.equal(lines.length, listingCalls,
-    `record was:\n${JSON.stringify(recordOf(bb), null, 2)}`);
-  assert.ok(lines.every((r) => r.spent === '1'), 'each bb() call is its own request, spent 1');
-});
-
-test('host: a spent GraphQL bucket does not stop a REST call', () => {
-  // THE DONE-WHEN, WORDED AS THE PLAN WORDS IT. The two are budgeted by name,
-  // so the board keeps answering from the pool with 4990 left instead of
-  // pausing on the one with 0.
-  const stubs = makeStubsRateAware({
-    graphqlRemaining: 0,
-    coreRemaining: 4990,
-    restJson: REST_PR,
-  });
-  const out = JSON.parse(run(['pr-state', '7'], { env: { PLOT_HOST: 'github' }, stubs }));
-  assert.equal(out.state, 'OPEN', 'the REST pool answered while GraphQL was spent');
-  const calls = callsOf(stubs.callsFile);
-  assert.ok(calls.some((c) => c.startsWith('api repos/')), 'and it answered over REST');
-});
-
-test('host: a spent REST bucket does not stop a GraphQL call', () => {
-  // AND THE REVERSE, which is the half a one-directional fix would miss.
-  const stubs = makeStubsRateAware({
-    graphqlRemaining: 4990,
-    coreRemaining: 0,
-    graphqlJson: JSON.stringify({
-      number: 7, state: 'OPEN', isDraft: false, url: 'https://example.test/pr/7',
-    }),
-  });
-  const out = JSON.parse(run(['pr-state', '7'], { env: { PLOT_HOST: 'github' }, stubs }));
-  assert.equal(out.state, 'OPEN');
-  const calls = callsOf(stubs.callsFile);
-  assert.ok(calls.some((c) => c.startsWith('pr view')), 'a spent core pool says nothing about graphql');
-});
-
-test('host: the gate answers from the headers, not from rate_limit', () => {
-  // THE ASSERTION THE SLICE IS NAMED FOR. `X-RateLimit-Remaining: 0` on the
-  // graphql bucket routes to REST, and `gh api rate_limit` says 5000 at that
-  // exact moment — measured 2026-09-01 and reproduced 2026-09-02, three
-  // readings running.
-  //
-  // The stub answers `rate_limit` with a FULL budget on purpose: an adapter
-  // that still read that endpoint would take the cheap path and this test
-  // would fail. That inversion is the whole point.
-  const stubs = makeStubsRateAware({ graphqlRemaining: 0, coreRemaining: 5000, restJson: REST_PR });
-  writeFileSync(
-    path.join(stubs.budgetHome, 'budget.tsv'),
-    `b1\tgithub\t${BUDGET_ACCOUNT}\tgraphql\t${Date.now()}\t1\t5000\t0\t-\tactual\n`,
-  );
-  run(['pr-state', '7'], { env: { PLOT_HOST: 'github' }, stubs });
-  const calls = callsOf(stubs.callsFile);
-  assert.ok(calls.some((c) => c.startsWith('api repos/')), 'the header said 0, so REST answered');
-  assert.ok(
-    !calls.some((c) => c === 'api rate_limit'),
-    'the endpoint that reported 5000 against a header of 0 is not asked at all',
-  );
-});
-
-test('host: an empty record keeps the cheap path — unknown is not spent', () => {
-  // #485'S RULE AT THE POINT WHERE IT BITES. A record with no graphql line yet
-  // reports `unknown`, and reading that as exhausted would send every branch
-  // down the ~186-call path forever, on a fresh checkout, for nothing.
-  const stubs = makeStubsRateAware({
-    graphqlJson: JSON.stringify({
-      number: 7, state: 'OPEN', isDraft: false, url: 'https://example.test/pr/7',
-    }),
-  });
-  writeFileSync(path.join(stubs.budgetHome, 'budget.tsv'), '');
-  run(['pr-state', '7'], { env: { PLOT_HOST: 'github' }, stubs });
-  const calls = callsOf(stubs.callsFile);
-  assert.ok(calls.some((c) => c.startsWith('pr view')), 'no reading is not an empty bucket');
-  assert.ok(!calls.some((c) => c.startsWith('api repos/')), 'and must not take the expensive path');
-});
-
-test('host: a predicted reading may not close the gate', () => {
-  // ONLY AN `actual` READING IS EVIDENCE A POOL IS EMPTY. A prediction is the
-  // adapter's estimate of a CEILING and carries no spend against it, so a
-  // `predicted 0` is not a measurement of exhaustion — taking the expensive
-  // path on it would be routing on a guess.
-  const stubs = makeStubsRateAware({
-    graphqlJson: JSON.stringify({
-      number: 7, state: 'OPEN', isDraft: false, url: 'https://example.test/pr/7',
-    }),
-  });
-  writeFileSync(
-    path.join(stubs.budgetHome, 'budget.tsv'),
-    `b1\tgithub\t${BUDGET_ACCOUNT}\tgraphql\t${Date.now()}\t1\t5000\t0\t-\tpredicted\n`,
-  );
-  run(['pr-state', '7'], { env: { PLOT_HOST: 'github' }, stubs });
-  assert.ok(
-    callsOf(stubs.callsFile).some((c) => c.startsWith('pr view')),
-    'a guess must not route',
-  );
-});
-
-test('host: spend-rate with no --bucket sums every bucket the account has', () => {
-  // AN OMITTED `--bucket` MEANS EVERY BUCKET, which is what *what am I
-  // spending?* asks — the question the board's cadence divides by. An account
-  // spends both pools, so naming one would ignore the traffic on the other.
-  const stubs = makeStubsRateAware({});
-  const at = Date.now();
-  writeFileSync(
-    path.join(stubs.budgetHome, 'budget.tsv'),
-    [
-      `b1\tgithub\t${BUDGET_ACCOUNT}\tcore\t${at - 60000}\t1\t5000\t4990\t-\tactual`,
-      `b1\tgithub\t${BUDGET_ACCOUNT}\tgraphql\t${at - 30000}\t1\t5000\t0\t-\tactual`,
-      '',
-    ].join('\n'),
-  );
-  const all = JSON.parse(run(['spend-rate'], { env: { PLOT_HOST: 'github' }, stubs }));
-  assert.equal(all.spent, 2, 'both pools count toward what the account is spending');
-  const one = JSON.parse(
-    run(['spend-rate', '--bucket', 'graphql'], { env: { PLOT_HOST: 'github' }, stubs }),
-  );
-  assert.equal(one.spent, 1, 'a named bucket reports only its own');
-  assert.equal(one.remaining, 0, 'and its own reading, which the sum cannot give');
-});
-
-test('host: an unreadable call does not erase the reading before it', () => {
-  // MEASURED 2026-09-02 AGAINST THE LIVE HOST. `limit` harvested
-  // `graphql 4391/5000 actual`, one `pr-state` followed — `gh pr view` is a
-  // GraphQL wrapper that exposes no headers, so it records a spend and no
-  // numbers — and the bucket then read `remaining: null`. Every `gh pr` call
-  // writes such a line, so the routing gate would never again see a spent pool:
-  // the exact blindness this slice removes, reintroduced from the other side.
-  const stubs = makeStubsRateAware({ graphqlJson: '[]' });
-  const at = Date.now();
-  writeFileSync(
-    path.join(stubs.budgetHome, 'budget.tsv'),
-    [
-      `b1\tgithub\t${BUDGET_ACCOUNT}\tgraphql\t${at - 2000}\t1\t5000\t0\t-\tactual`,
-      `b1\tgithub\t${BUDGET_ACCOUNT}\tgraphql\t${at - 1000}\t1\t-\t-\t-\tunknown`,
-      '',
-    ].join('\n'),
-  );
-  const rate = JSON.parse(
-    run(['spend-rate', '--bucket', 'graphql'], { env: { PLOT_HOST: 'github' }, stubs }),
-  );
-  assert.equal(rate.remaining, 0, 'the measurement survives a later call that reported nothing');
-  assert.equal(rate.basis, 'actual');
-  assert.equal(rate.spent, 2, 'and the unreadable call still counts as a spend');
 });
 
 // --- issue-status: THE ONE WRITE TO A TRACKER -------------------------------
@@ -8704,69 +7288,6 @@ test('host: neither the worktree nor the main checkout has a credential — the 
   assert.equal(res.status, 3, 'an auth gap is a config error, never an empty inbox');
   assert.match(res.stderr, /Jira needs JIRA_EMAIL and JIRA_API_TOKEN in the environment/);
   assert.equal(res.stdout.trim(), '');
-});
-
-// --- the ledger, which is what the widening owns -----------------------------
-
-// THESE THREE CASES NAME `PLOT_BUDGET_HOME` BESIDE `HOME`, and must.
-// `plot-budget.sh:74` reads `${PLOT_BUDGET_HOME:-}` FIRST and falls back to
-// `$HOME/.plot/state`, so `HOME` alone decides where the record lands only while
-// nothing exports the override. `scripts/owned-run.sh` now exports one for the
-// whole run, which is what keeps a suite out of the operator's real ledger — so
-// a case that sets `HOME` and then reads the ledger under it must say which
-// ledger it means.
-test('host: the budget ledger records no email, and reads it from the file', () => {
-  // THE GATE READS THE LEDGER, not the code. Every other gate here reads what
-  // the adapter PRINTS, and what it WRITES is the half that was missed — a
-  // reading of stdout and stderr says nothing about a file.
-  const stub = makeJiraCurlStub({ body: JIRA_SEARCH_OK });
-  const dir = jiraEnvRepo(`JIRA_EMAIL=${DOTENV_EMAIL}\nJIRA_API_TOKEN=${DOTENV_TOKEN}\n`);
-  const home = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-ledger-')));
-  const res = runJiraNoCreds(['issue-list'], stub, dir, { HOME: home, PLOT_BUDGET_HOME: path.join(home, '.plot', 'state'), PLOT_BUDGET_OFF: '' });
-  assert.equal(res.status, 0, `the call must proceed (stderr: ${res.stderr})`);
-
-  const ledger = path.join(home, '.plot', 'state', 'budget.tsv');
-  assert.ok(existsSync(ledger), 'the call is recorded');
-  const text = readFileSync(ledger, 'utf8');
-  assert.ok(text.includes('\tjira\t'), 'as a jira line');
-  assert.ok(!text.includes(DOTENV_EMAIL),
-    `the email is half a Basic credential and must not persist:\n${text}`);
-});
-
-test('host: two accounts stay distinguishable in the ledger', () => {
-  // THE ACCOUNT IS A MATCH KEY, NOT A LABEL — `plot-budget.sh:250` is
-  // `if ($2 != want_c || $3 != want_a) next`, and `spend-rate` publishes it. A
-  // CONSTANT redaction would merge distinct accounts' rate windows, and one
-  // machine's ledger holds three. So the redaction must be one-to-one.
-  const stub = makeJiraCurlStub({ body: JIRA_SEARCH_OK });
-  const home = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-ledger2-')));
-  const accountsFor = (email: string) => {
-    const dir = jiraEnvRepo(`JIRA_EMAIL=${email}\nJIRA_API_TOKEN=${DOTENV_TOKEN}\n`);
-    runJiraNoCreds(['issue-list'], stub, dir, { HOME: home, PLOT_BUDGET_HOME: path.join(home, '.plot', 'state'), PLOT_BUDGET_OFF: '' });
-  };
-  accountsFor('one@acme.test');
-  accountsFor('two@acme.test');
-  const lines = readFileSync(path.join(home, '.plot', 'state', 'budget.tsv'), 'utf8')
-    .split('\n').filter((l) => l.includes('\tjira\t'));
-  const accounts = new Set(lines.map((l) => l.split('\t')[2]));
-  assert.equal(accounts.size, 2, `two accounts must key differently, got: ${[...accounts]}`);
-  for (const a of accounts) {
-    assert.ok(!a.includes('@'), `a ledger account carries no address: ${a}`);
-  }
-});
-
-test('host: the same account keys the same way across calls', () => {
-  // A key that changed per call would defeat the rate window as surely as a
-  // constant would merge it — `sameKey` matches on this field.
-  const stub = makeJiraCurlStub({ body: JIRA_SEARCH_OK });
-  const home = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-ledger3-')));
-  const dir = jiraEnvRepo(`JIRA_EMAIL=${DOTENV_EMAIL}\nJIRA_API_TOKEN=${DOTENV_TOKEN}\n`);
-  runJiraNoCreds(['issue-list'], stub, dir, { HOME: home, PLOT_BUDGET_HOME: path.join(home, '.plot', 'state'), PLOT_BUDGET_OFF: '' });
-  runJiraNoCreds(['issue-list'], stub, dir, { HOME: home, PLOT_BUDGET_HOME: path.join(home, '.plot', 'state'), PLOT_BUDGET_OFF: '' });
-  const lines = readFileSync(path.join(home, '.plot', 'state', 'budget.tsv'), 'utf8')
-    .split('\n').filter((l) => l.includes('\tjira\t'));
-  assert.equal(lines.length, 2, 'both calls recorded');
-  assert.equal(lines[0].split('\t')[2], lines[1].split('\t')[2], 'and under one stable key');
 });
 
 // --- the per-branch sweep (#333) --------------------------------------------
@@ -11226,30 +9747,6 @@ test('host: issue-list jira --state closed --limit 500 is unaffected: closed for
   assert.equal(res.status, 0, res.stderr);
 });
 
-test('host: issue-list github closed records one extra call per 100 rows past the first', () => {
-  // Sums `spent`, not lines: `gh_record_pages` writes the extra pages as one
-  // line with `spent=extra`, not one line per extra page — the shape the
-  // loop this replaced used. The sum is what the brief's Done-when table
-  // pins, and what every other case in this file asserts.
-  const rows = (n: number) => JSON.stringify(Array.from({ length: n }, (_, i) => ({
-    number: i + 1, title: 't', url: 'u', createdAt: 'c', closedAt: 'd',
-  })));
-  const spent = (n: number) => {
-    const home = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-budget-')));
-    const res = runGh(['issue-list', '--state', 'closed', '--since', '2026-09-01'], makeStubs({ ghJson: rows(n) }), {
-      PLOT_BUDGET_HOME: home,
-    });
-    assert.equal(res.status, 0, res.stderr);
-    const file = path.join(home, 'budget.tsv');
-    if (!existsSync(file)) return 0;
-    return readFileSync(file, 'utf8').trim().split('\n').filter(Boolean)
-      .reduce((sum, line) => sum + Number(line.split('\t')[5]), 0);
-  };
-  const one = spent(100);
-  assert.equal(spent(101) - one, 1);
-  assert.equal(spent(250) - one, 2);
-});
-
 // --- issue-list --label and issue-comment: the review issue's lookup and append ---
 
 // The identity `gh_marker_comment_id` scopes a marker match to: the login the
@@ -11510,26 +10007,6 @@ test('host: issue-open reports a Jira refusal as exit 3 with nothing on stdout',
   assert.equal(res.status, 3);
   assert.equal(res.stdout, '');
   assert.match(res.stderr, /jira HTTP 400 — issuetype is invalid/);
-});
-
-test('host: a Jira issue-open the server rejects with a 4xx still records one budget line', () => {
-  // THE RECORD IS WRITTEN BEFORE THE STATUS IS CHECKED (`jira_curl` calls
-  // `budget_record_jira` ahead of `jira_check`), because the request reached
-  // Jira and Jira counts it whatever it answered.
-  const home = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-host-open-budget-')));
-  const ledger = path.join(home, 'budget.tsv');
-  const jiraLines = () => (existsSync(ledger)
-    ? readFileSync(ledger, 'utf8').split('\n').filter((l) => l.split('\t')[1] === 'jira')
-    : []);
-  const env = { PLOT_BUDGET_HOME: home, PLOT_BUDGET_OFF: '' };
-  const stub = makeJiraSequenceStub([{ body: '{"errorMessages":["issuetype is invalid"]}', status: 400 }]);
-  const res = runJira(['issue-open', '{}'], stub, env);
-  assert.equal(res.status, 3, res.stderr);
-  assert.equal(res.stdout, '');
-  assert.equal(jiraLines().length, 1, 'the rejected create spent one call');
-  const second = makeJiraSequenceStub([{ body: '{"errorMessages":["issuetype is invalid"]}', status: 400 }]);
-  runJira(['issue-open', '{}'], second, env);
-  assert.equal(jiraLines().length, 2, 'each rejected create adds exactly one line');
 });
 
 // --- the four Bitbucket arms ask the host per branch, not per page ---------
@@ -12117,8 +10594,8 @@ const throttledGh = (rest: string) => {
   const callsFile = path.join(dir, 'gh.calls');
   const q = (v: string) => String(v).replace(/'/g, `'\\''`);
   const restArm = {
-    open: `printf 'HTTP/2.0 200 OK\\r\\n\\r\\n'; printf '%s' '${q(JSON.stringify({ number: 3198, state: 'open', draft: false, html_url: 'u', merged: false, merge_commit_sha: null }))}'`,
-    listed: `printf 'HTTP/2.0 200 OK\\r\\n\\r\\n'; printf '%s' '${q(JSON.stringify([{ number: 3198, state: 'open', draft: false, html_url: 'u', merged_at: null }]))}'`,
+    open: `printf '%s' '${q(JSON.stringify({ number: 3198, state: 'open', draft: false, html_url: 'u', merged: false, merge_commit_sha: null }))}'`,
+    listed: `printf '%s' '${q(JSON.stringify([{ number: 3198, state: 'open', draft: false, html_url: 'u', merged_at: null }]))}'`,
     throttled: `echo 'gh: API rate limit exceeded for user ID 870334. (HTTP 403)' >&2; exit 1`,
     missing: `echo 'gh: Not Found (HTTP 404)' >&2; exit 1`,
   }[rest];

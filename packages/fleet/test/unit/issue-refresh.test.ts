@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { issueIndexFile } from '@plot-pm/domain/adapters';
+import { issueIndexFile } from '@plot-pm/domain/adapters/issue-index/issue-index-file';
 import { cadenceRateOf, ISSUE_FULL_READ_MS, ISSUE_FULL_READ_PASSES, ISSUE_INDEX_VERSION, type Issue, type IssueIndex } from '@plot-pm/domain';
 import type { IssueIndexStore } from '@plot-pm/domain/ports/issue-index';
 
@@ -24,13 +24,11 @@ import { removeTree as rmTree } from '../rm-tree.ts';
 
 const NOW = 1_800_000_000_000;
 const ACCOUNT = 'jwloka';
-// The digest of `someone@example.com`, as `budget_account` keys a Jira account.
-const JIRA_ACCOUNT = 'jira:72497f475e4f';
 const SINCE = new Date(NOW - 14 * 86_400_000).toISOString();
 const RATE_LIMIT = 'API rate limit exceeded for user ID 1. Please wait 300 seconds before retrying.';
 
 const dirs: string[] = [];
-// THE SPENDER'S ACCOUNT IS READ IN PROCESS, from the environment.
+// THE SPENDER NAMES NO ACCOUNT: the adapters read none, whatever the environment holds.
 beforeEach(() => {
   vi.stubEnv('PLOT_BUDGET_ACCOUNT', ACCOUNT);
   vi.stubEnv('JIRA_EMAIL', 'someone@example.com');
@@ -120,7 +118,7 @@ const storeHome = (): string => {
   return dir;
 };
 
-const noBackoff = (): PrBackoffReading => ({ connector: 'github', account: ACCOUNT, until: null });
+const noBackoff = (): PrBackoffReading => ({ connector: 'github', account: null, until: null });
 
 const worldOf = (
   scriptDir: string,
@@ -214,7 +212,7 @@ describe('issueIndexRowOf', () => {
 });
 
 describe('one issue pass (Acceptance 2)', () => {
-  it('writes connector github, the account, requests 2, nextAt 240 s on and backoffUntil null', async () => {
+  it('writes connector github, no account, requests 2, nextAt 240 s on and backoffUntil null', async () => {
     const { dir, argv } = fakeHost({ rows: 1 }, { rows: 1 });
     const store = issueIndexFile({ home: storeHome() });
     const state = freshIssueState();
@@ -225,7 +223,6 @@ describe('one issue pass (Acceptance 2)', () => {
       v: ISSUE_INDEX_VERSION,
       source: 'git-host',
       connector: 'github',
-      account: ACCOUNT,
       requests: 2,
       nextAt: NOW + 240_000,
       backoffUntil: null,
@@ -272,14 +269,14 @@ describe('one issue pass (Acceptance 2)', () => {
     expect(index?.complete).toBe(false);
   });
 
-  it('writes connector jira and the Jira account for a declared Jira tracker (H2)', async () => {
+  it('writes connector jira and no account for a declared Jira tracker (H2)', async () => {
     const { dir, argv } = fakeHost({ rows: 1 });
     const store = issueIndexFile({ home: storeHome() });
     await refreshIssueIndex(worldOf(dir, store, { declaredTracker: 'jira https://x.invalid' }), freshIssueState());
     const index = await onDisk(store);
     expect(index?.source).toBe('tracker');
     expect(index?.connector).toBe('jira');
-    expect(index?.account).toBe(JIRA_ACCOUNT);
+    expect(index).not.toHaveProperty('account');
     expect(argv().some((call) => call.startsWith('spend-rate'))).toBe(false);
   });
 });
@@ -291,7 +288,7 @@ describe('the issue pass and the PR pass backoff (Acceptance 5)', () => {
     const state = freshIssueState();
     const until = NOW + 300_000;
     await refreshIssueIndex(
-      worldOf(dir, store, { prBackoff: () => ({ connector: 'github', account: ACCOUNT, until }) }),
+      worldOf(dir, store, { prBackoff: () => ({ connector: 'github', account: null, until }) }),
       state,
     );
     expect(argv().filter((call) => call.startsWith('issue-list'))).toEqual([]);
@@ -769,7 +766,7 @@ describe('the requests a pass spent (D28)', () => {
     expect(gate).not.toBeNull();
     // 3 requests every 360 s is 30 an hour, the bound the subtraction assumes.
     expect((gate!.requests * 3_600_000) / (gate!.nextAt - NOW)).toBe(30);
-    expect(cadenceRateOf({ perHour: 100 }, gate, 'github', ACCOUNT, NOW + 1_000)).toEqual({ perHour: 70 });
+    expect(cadenceRateOf({ perHour: 100 }, gate, 'github', null, NOW + 1_000)).toEqual({ perHour: 70 });
   });
 
   it('counts each page of a paged open read, and reports a repeated token as incomplete (M1)', async () => {
@@ -835,7 +832,8 @@ describe('a refused issue read (Acceptance 6)', () => {
   it('asks nothing on the next pass while its own recorded backoff is live', async () => {
     const { dir, argv } = fakeHost({ rows: 1 });
     const store = issueIndexFile({ home: storeHome() });
-    await store.write(heldIndex({ answer: 'failed', backoffUntil: NOW + 60_000 }));
+    const { account: _account, ...noAccount } = heldIndex({ answer: 'failed', backoffUntil: NOW + 60_000 });
+    await store.write(noAccount);
     const state = freshIssueState();
     await refreshIssueIndex(worldOf(dir, store), state);
     expect(argv().filter((call) => call.startsWith('issue-list'))).toEqual([]);

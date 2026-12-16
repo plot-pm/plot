@@ -1,13 +1,11 @@
-// `POST /api/deliver` re-asks the PR index and the host before it refuses a plan
-// whose pulse reads a slice unmerged (#3472): PR #3467 merged at 18:51:16Z and
-// the route refused for about 4 minutes while `plot-ask.mjs deliverable`
-// answered `deliverable: true`.
+// `POST /api/deliver` asks the host before it refuses a plan whose pulse reads a
+// slice unmerged (#3472): PR #3467 merged at 18:51:16Z and the route refused for
+// about 4 minutes while `plot-ask.mjs deliverable` answered `deliverable: true`.
+// The controller reads no PR store; the host decides.
 //
 // The pulse is injected through a mock of `fleet.js`; the plan file is parsed by
-// the real `plot-plan-meta.sh`; the PR index and the host are fixtures, so no
-// test spawns `plot-host.sh`. Every host double COUNTS its calls, because the
-// two cheapest wrong implementations — always ask the host, never ask the
-// store — both still answer `deliverable` and differ only in the count.
+// the real `plot-plan-meta.sh`; the host is a fixture, so no test spawns
+// `plot-host.sh`. Every host double COUNTS its calls.
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -16,9 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { hostFixture, planRecord, planStoreFixture } from '@plot-pm/domain/adapters';
-import { PR_INDEX_VERSION, type Host, type MergedAnswer } from '@plot-pm/domain';
-import type { PrIndex } from '@plot-pm/domain/entities/pr-index';
-import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
+import type { Host, MergedAnswer } from '@plot-pm/domain';
 import type { DeliverabilityPorts } from '../../src/server/controllers/deliverability.ts';
 import { deliverability, handleDeliver } from '../../src/server/deliver.ts';
 import { rmTree } from '../helpers.ts';
@@ -74,17 +70,6 @@ const world = () => {
   return { repoRoot, scriptsDir: REAL_SCRIPTS, file };
 };
 
-const store = (state: 'OPEN' | 'MERGED'): PrIndex => ({
-  v: PR_INDEX_VERSION, connector: 'github', watermark: null, complete: true, at: '2026-11-16T18:46:04Z',
-  rows: [{ number: 3467, head: BRANCH, state, draft: false, checks: 'none', review: '', url: '' }],
-});
-
-const prIndexOf = (held: PrIndex | null): PrIndexStore => ({
-  location: async () => ({ ok: true, value: '/dev/null' }),
-  read: async () => ({ ok: true, value: held }),
-  write: async () => ({ ok: true, value: undefined }),
-});
-
 /** A host that answers `prMerged` as told, and records every `prMerged` it is asked. */
 const countingHost = (answer: MergedAnswer, asked: string[]): Host => ({
   ...hostFixture({ merged: answer === 'merged' ? [BRANCH] : [] }),
@@ -94,7 +79,7 @@ const countingHost = (answer: MergedAnswer, asked: string[]): Host => ({
   },
 }) as Host;
 
-const portsOf = (file: string, held: PrIndex | null, host: Host): DeliverabilityPorts => ({
+const portsOf = (file: string, host: Host): DeliverabilityPorts => ({
   planStore: planStoreFixture({
     plans: [planRecord({
       file,
@@ -103,7 +88,6 @@ const portsOf = (file: string, held: PrIndex | null, host: Host): Deliverability
   }),
   host,
   refs: { commitFiles: async () => ({ ok: true, value: [] }) } as never,
-  prIndex: prIndexOf(held),
 });
 
 const post = async (w: ReturnType<typeof world>, ports: DeliverabilityPorts) => {
@@ -125,20 +109,11 @@ const post = async (w: ReturnType<typeof world>, ports: DeliverabilityPorts) => 
 };
 
 describe('a delivery follows the merge', () => {
-  it("a stale pulse delivers from the PR index's MERGED row", async () => {
-    pulse.current = stalePulse();
-    const w = world();
-    const asked: string[] = [];
-    const answer = await deliverability(w, SLUG, undefined, portsOf(w.file, store('MERGED'), countingHost('not-merged', asked)));
-    expect(answer.verdict).toBe('deliverable');
-    expect(asked).toEqual([]);
-  });
-
   it('a stale pulse delivers once the host reads the branch merged', async () => {
     pulse.current = stalePulse();
     const w = world();
     const asked: string[] = [];
-    const got = await post(w, portsOf(w.file, store('OPEN'), countingHost('merged', asked)));
+    const got = await post(w, portsOf(w.file, countingHost('merged', asked)));
     expect(got.status).toBe(202);
     expect(asked).toEqual([BRANCH]);
   });
@@ -146,7 +121,7 @@ describe('a delivery follows the merge', () => {
   it('a branch the host reads open is named in the refusal', async () => {
     pulse.current = stalePulse();
     const w = world();
-    const got = await post(w, portsOf(w.file, store('OPEN'), countingHost('not-merged', [])));
+    const got = await post(w, portsOf(w.file, countingHost('not-merged', [])));
     expect(got.status).toBe(409);
     expect(got.body.reason).toBe('not-deliverable');
     expect(String(got.body.detail)).toContain(`the host reads open: \`${BRANCH}\``);
@@ -155,7 +130,7 @@ describe('a delivery follows the merge', () => {
   it('a host that cannot answer refuses merge-unconfirmed', async () => {
     pulse.current = stalePulse();
     const w = world();
-    const got = await post(w, portsOf(w.file, null, countingHost('unknown', [])));
+    const got = await post(w, portsOf(w.file, countingHost('unknown', [])));
     expect(got.status).toBe(409);
     expect(got.body.reason).toBe('merge-unconfirmed');
     expect(got.body.reason).not.toBe('not-deliverable');
@@ -165,7 +140,7 @@ describe('a delivery follows the merge', () => {
     pulse.current = landedPulse();
     const w = world();
     const asked: string[] = [];
-    const answer = await deliverability(w, SLUG, undefined, portsOf(w.file, store('OPEN'), countingHost('not-merged', asked)));
+    const answer = await deliverability(w, SLUG, undefined, portsOf(w.file, countingHost('not-merged', asked)));
     expect(answer.verdict).toBe('deliverable');
     expect(asked).toEqual([]);
   });

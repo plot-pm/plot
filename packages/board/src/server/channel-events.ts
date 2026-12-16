@@ -1,7 +1,7 @@
 import type http from 'node:http';
 import type { ChannelLink, ChannelMessage, Finding } from '@plot-pm/domain';
 import { absorb, ruleEventWindow, SERVER_EVENT_WINDOW_MS, type EventWindow } from '@plot-pm/domain';
-import { subscribe, subscribeSnapshot, type Subscribed } from '@plot-pm/domain/adapters';
+import { subscribe, subscribeSnapshot, type Subscribed } from '@plot-pm/domain/adapters/channel/channel-client';
 import type { SnapshotLink } from '@plot-pm/domain/rules/snapshot-link';
 import { FLEETD_RESTART_COMMAND } from '@plot-pm/domain/rules/board-watch';
 import type { HeldSnapshot } from '@plot-pm/domain/rules/snapshot-sync';

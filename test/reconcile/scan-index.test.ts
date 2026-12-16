@@ -1,23 +1,13 @@
-// Contract test for `plot-reconcile-scan.sh` reading `PrIndexStore` before it
-// asks the host for the merged-PR list.
+// Contract test for `plot-reconcile-scan.sh` asking the host for the merged-PR
+// list, whatever the PR index store holds.
 //
-// WHAT THIS PINS. Sections 2, 3, 19, 20 and 21 ask one question of one list:
-// *did a PR with this head merge?* The scan fetched that list with one
-// `pr-list --state merged` per run. It now asks the PR index first, through
-// `board/plot-pr-index-lookup.mjs`, and asks the host only when some branch
-// the sections ask about has no MERGED row.
+// Sections 2, 3, 19, 20 and 21 ask one question of one list: *did a PR with
+// this head merge?* The scan fetches that list with one `pr-list --state
+// merged` per run and reads no PR index. A store beside the checkout changes
+// no call and no line of the report.
 //
-// THE ASSERTION THAT MATTERS IS A CALL COUNT. A scan that read the store and
-// then asked the host anyway produces the same report, so every store-hit test
-// here counts `--state merged` invocations and requires ZERO.
-//
-// THE OTHER DIRECTION IS PINNED TOO. A store never manufactures an answer: a
-// missing row is a reason to ask, an OPEN row loses to the host, and an
-// unreadable store gives exactly the report a run with no store gives.
-//
-// TESTS NEVER TOUCH THE OPERATOR'S OWN STORE. Every case sets
-// `PLOT_PR_INDEX_HOME` to a temp dir, except the linked-worktree case, which
-// writes into its own sandbox repository's common git dir.
+// Tests never touch the operator's own store: every case sets
+// `PLOT_PR_INDEX_HOME` to a temp dir.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -180,136 +170,41 @@ const runScan = (stub: GhStub, { storeHome, cwd = repo, extraEnv = {} }: ScanOpt
 
 const lineMatching = (out: string, re: RegExp) => out.split('\n').filter((l) => re.test(l));
 
-// THE CASE THE SLICE EXISTS FOR. Both asked branches have a MERGED row, so the
-// scan must not ask the host for the merged list at all — and must still find
-// both merged PRs.
-test('a store answering every asked branch removes the merged-list call', () => {
+test('a store answering every asked branch still asks the host once', () => {
   const baseline = stubGh({ merged: ['40 idea/solo', '50 feature/landed'] });
-  const before = runScan(baseline);
+  const expected = runScan(baseline);
   assert.equal(mergedCalls(baseline).length, 1, 'with no store the host page is asked once');
 
   const stub = stubGh({ merged: ['40 idea/solo', '50 feature/landed'] });
   const out = runScan(stub, { storeHome: storeWith([row(40, 'idea/solo'), row(50, 'feature/landed')]) });
 
-  assert.deepEqual(mergedCalls(stub), [], 'every asked branch is answered — no merged-list call');
-  assert.equal(stub.calls().length, baseline.calls().length - 1,
-    `one host call fewer than without a store:\n${stub.calls().join('\n')}`);
-  assert.equal(out, before, 'the report is the one the host page produced');
+  assert.equal(mergedCalls(stub).length, 1, 'the merged list is asked with a store present');
+  assert.deepEqual(stub.calls(), baseline.calls(), 'the same host calls as with no store');
+  assert.equal(out, expected);
   assert.equal(lineMatching(out, /merged PR head: #40 \(idea\/solo\)/).length, 1);
   assert.equal(lineMatching(out, /origin\/feature\/landed — PR #50 merged/).length, 1);
 });
 
-// ABSENCE IS NOT PROOF. `complete: false` and no row for `feature/landed`: the
-// host is asked, and its answer for that branch is the one reported.
-test('an incomplete store lacking a branch\'s row gives the host\'s answer for it', () => {
-  const stub = stubGh({ merged: ['50 feature/landed'] });
-  const out = runScan(stub, { storeHome: storeWith([row(40, 'idea/solo')], { complete: false }) });
+test('a store MERGED row for a branch the host holds open reports no merge', () => {
+  const stub = stubGh({ merged: ['40 idea/solo'] });
+  const out = runScan(stub, { storeHome: storeWith([row(40, 'idea/solo'), row(50, 'feature/landed')]) });
 
-  assert.equal(mergedCalls(stub).length, 1, 'a branch the store lacks sends the scan to the host');
-  assert.equal(lineMatching(out, /origin\/feature\/landed — PR #50 merged/).length, 1);
-  // And the store's own MERGED row still counts: the host page here omits #40,
-  // as a page cut at MERGED_PR_LIMIT would.
-  assert.equal(lineMatching(out, /merged PR head: #40 \(idea\/solo\)/).length, 1,
-    'a MERGED row the host page did not reach still testifies');
+  assert.equal(mergedCalls(stub).length, 1);
+  assert.equal(lineMatching(out, /PR #50 merged/).length, 0, "the store's MERGED row must not testify");
+  assert.equal(lineMatching(out, /merged PR head: #40 \(idea\/solo\)/).length, 1);
 });
 
-// TRUSTING A NON-TERMINAL ROW IS THE DEFECT. The store says #50 is OPEN; the
-// host says it merged. The host decides.
-test('an OPEN row for a PR the host reports MERGED gives the host\'s answer', () => {
-  const stub = stubGh({ merged: ['40 idea/solo', '50 feature/landed'] });
-  const out = runScan(stub, {
-    storeHome: storeWith([row(40, 'idea/solo'), row(50, 'feature/landed', 'OPEN')]),
-  });
-
-  assert.equal(mergedCalls(stub).length, 1, 'an OPEN row answers nothing');
-  assert.equal(lineMatching(out, /origin\/feature\/landed — PR #50 merged/).length, 1);
-});
-
-// AN UNREACHABLE HOST WITH NO STORE is today's `failed` state: section 3 is
-// suppressed and the merged list is never asked. A store present beside the
-// outage changes nothing, because the index is asked only where the host
-// merged call would have been made.
-test('an unreachable host gives today\'s report, with or without a store', () => {
+test('an unreachable host with a store reports no merged PR', () => {
   const none = stubGh({ reachable: false });
   const out = runScan(none);
   assert.match(out, /^PR state: FAILED — .*HTTP 503/m);
-  const lines = out.trim().split('\n');
-  assert.match(lines[lines.length - 1], /\bpr_source=failed\b/);
-  assert.deepEqual(mergedCalls(none), [], 'a failed open list never reaches the merged list');
-  assert.equal(lineMatching(out, /merged PR head:/).length, 0,
-    'no merged PR may be reported from a host that did not answer');
+  assert.equal(lineMatching(out, /merged PR head:/).length, 0);
 
   const withStore = stubGh({ reachable: false });
   const out2 = runScan(withStore, { storeHome: storeWith([row(40, 'idea/solo')]) });
   assert.equal(out2, out, 'the store does not turn an outage into answers');
 });
 
-// A STORE THAT CANNOT BE READ AS ONE is no store: the report is byte-identical
-// to the run with none, and the host is asked exactly as before.
-const unreadableStores: [string, StoreOpts | null][] = [
-  ['a missing store', null],
-  ['an unparseable store', { raw: '{ not json' }],
-  ['an empty store file', { raw: '' }],
-  ['a wrong-version store', { v: 1 }],
-];
-for (const [name, opts] of unreadableStores) {
-  test(`${name} gives exactly the report a run with no store gives`, () => {
-    const baseline = stubGh({ merged: ['40 idea/solo', '50 feature/landed'] });
-    const expected = runScan(baseline);
-
-    const stub = stubGh({ merged: ['40 idea/solo', '50 feature/landed'] });
-    const storeHome = opts === null
-      ? tmp('scanidx-empty')
-      : storeWith([row(40, 'idea/solo'), row(50, 'feature/landed')], opts);
-    const out = runScan(stub, { storeHome });
-
-    assert.equal(mergedCalls(stub).length, 1, `${name} must fall through to the host`);
-    assert.deepEqual(stub.calls(), baseline.calls(), 'the same host calls as with no store');
-    assert.equal(out, expected);
-  });
-}
-
-// `--offline` asks nothing, the store included: its report is the one it gave
-// before the store existed.
-test('--offline reads no store and asks no host', () => {
-  const stub = stubGh();
-  scanTmpdir ??= tmp('scanidx-tmpdir');
-  const env = { ...process.env, TMPDIR: scanTmpdir, PLOT_BUDGET_HOME: scanTmpdir, PATH: `${stub.dir}:${process.env.PATH}` };
-  const plain = execFileSync('bash', [scan, '--offline'], {
-    encoding: 'utf8', cwd: repo, env: { ...env, PLOT_PR_INDEX_HOME: tmp('scanidx-empty') },
-  });
-  const stored = execFileSync('bash', [scan, '--offline'], {
-    encoding: 'utf8', cwd: repo,
-    env: { ...env, PLOT_PR_INDEX_HOME: storeWith([row(40, 'idea/solo'), row(50, 'feature/landed')]) },
-  });
-  assert.deepEqual(stub.calls(), []);
-  assert.equal(stored, plain);
-});
-
-// THE STORE IS FOUND FROM A LINKED WORKTREE. The bundle resolves
-// `--git-common-dir`, never `--show-toplevel`, which would answer the desk —
-// and `plot-reap.sh` removes desks. Run from a `git worktree add` desk with
-// `PLOT_PR_INDEX_HOME` unset, the store under the common dir must answer.
-test('a linked worktree reads the main checkout\'s store', () => {
-  const desk = path.join(path.dirname(repo), 'desk');
-  git(repo, 'worktree', 'add', '-q', '--detach', desk);
-  try {
-    const commonDir = git(desk, 'rev-parse', '--git-common-dir').trim();
-    const storeHome = path.join(path.resolve(desk, commonDir), '.plot', 'state', 'index');
-    fs.mkdirSync(storeHome, { recursive: true });
-    fs.writeFileSync(path.join(storeHome, 'github.json'), JSON.stringify({
-      v: 10, connector: 'github', watermark: null, complete: true,
-      at: new Date().toISOString(), rows: [row(40, 'idea/solo'), row(50, 'feature/landed')],
-    }));
-
-    const stub = stubGh({ merged: ['40 idea/solo', '50 feature/landed'] });
-    const out = runScan(stub, { cwd: desk, extraEnv: { PLOT_PR_INDEX_HOME: undefined } });
-
-    assert.deepEqual(mergedCalls(stub), [],
-      'the desk must resolve the same store as the main checkout — --show-toplevel would not');
-    assert.equal(lineMatching(out, /merged PR head: #40 \(idea\/solo\)/).length, 1);
-    fs.rmSync(path.join(storeHome, 'github.json'));
-  } finally {
-    git(repo, 'worktree', 'remove', '--force', desk);
-  }
+test('the scan reads no PR index bundle', () => {
+  assert.ok(!fs.readFileSync(scan, 'utf8').includes('plot-pr-index-lookup'));
 });

@@ -1,12 +1,9 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { budgetFile } from '../../src/adapters/budget/budget-file.ts';
 import { githubApi, type GithubApi } from '../../src/adapters/host/github-api.ts';
-import { slotsFile } from '../../src/adapters/slots/slots-file.ts';
 import { canonical } from './github-replay.ts';
 
 /** The repository the issue and run fixtures were recorded against. */
@@ -110,20 +107,16 @@ export const startExchangeReplay = async (exchanges: readonly Exchange[], overri
 };
 
 /**
- * A client against a stub, with its own ledger and slot directory under a new
- * temp directory, and the fixture token.
+ * A client against a stub with the fixture token.
  *
  * @param url - the stub's base URL.
  * @param origin - the `origin` remote the client reads; defaults to {@link EXCHANGE_ORIGIN}.
- * @returns the client and the call that removes its temp directory.
+ * @returns the client and a cleanup call, which has nothing left to remove.
  */
 export const exchangeClient = (url: string, origin: string | null = EXCHANGE_ORIGIN): { api: GithubApi; cleanup: () => void } => {
-  const home = mkdtempSync(join(tmpdir(), 'plot-github-exchange-'));
   const api = githubApi({
     origin,
     env: { GITHUB_API_URL: url, GH_TOKEN: 'fixture' },
-    budget: budgetFile({ home }),
-    slots: slotsFile({ home, isAlive: () => true }),
   });
-  return { api, cleanup: () => rmSync(home, { recursive: true, force: true }) };
+  return { api, cleanup: () => undefined };
 };

@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 
-import { processesShell } from '@plot-pm/domain/adapters';
+import { processesShell } from '@plot-pm/domain/adapters/processes/processes-shell';
 import {
   agentRunSdk,
   claudeOnPath,

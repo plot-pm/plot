@@ -1,9 +1,6 @@
 import { execFile } from 'node:child_process';
 
-import { budgetOpOf } from '../../entities/budget.ts';
-import type { BudgetRecord } from '../../ports/budget.ts';
 import type { HostRefusal, LimitObservation } from '../../ports/host.ts';
-import type { Slots } from '../../ports/slots.ts';
 import { refusalKindOfWords } from '../../rules/refusal.ts';
 import {
   connectorHttps,
@@ -19,10 +16,10 @@ export const GITHUB_API_URL_ENV = 'GITHUB_API_URL';
 
 export { REQUEST_BOUND_MS };
 
-/** The connector word every ledger entry this client writes carries. */
+/** The connector word this client's limit readings carry. */
 export const GITHUB_CONNECTOR = 'github';
 
-/** The account a ledger entry carries where `GET /user` named no login. */
+/** The account `account()` answers where `GET /user` named no login. */
 export const UNKNOWN_ACCOUNT = 'unknown';
 
 /** Where the client's token came from. */
@@ -64,20 +61,12 @@ export interface GithubApiOptions {
   env?: Record<string, string | undefined>;
   /** Runs `gh auth token --hostname <host>`; null where it answers no token. */
   ghAuthToken?: (host: string) => Promise<string | null>;
-  /** The shared ledger; defaults to `budgetFile({ rotate: true })`. */
-  budget?: BudgetRecord;
-  /** The shared host slots; defaults to `slotsFile()`. */
-  slots?: Slots;
   /** Receives what each reply observed about the rate limit. */
   observe?: (observed: LimitObservation) => void;
   /** The clock, epoch milliseconds; defaults to `Date.now`. */
   now?: () => number;
   /** The per-request bound; defaults to {@link REQUEST_BOUND_MS}. */
   boundMs?: number;
-  /** How often a caller at the slot bound asks again; defaults to `SLOT_POLL_MS`. */
-  pollMs?: number;
-  /** How long a caller waits for a slot before it proceeds; defaults to `SLOT_WAIT_MAX_MS`. */
-  waitMaxMs?: number;
 }
 
 /** The one in-process GitHub HTTPS client. */
@@ -184,17 +173,15 @@ const graphqlRateLimited = (body: unknown): string | null => {
  * Builds the one in-process GitHub HTTPS client.
  *
  * The token comes from `GH_TOKEN`, then `GITHUB_TOKEN`, then one
- * `gh auth token --hostname <host>` on the first request. `GET /user` names the
- * token's login once per token, and every ledger entry is charged to it. A
+ * `gh auth token --hostname <host>` on the first request. `account()` asks
+ * `GET /user` once per token; a request asks nothing else first. A
  * `401` on a token from `gh` runs `gh auth token` once more and retries once;
  * a second `401`, or a `401` on an environment token, answers kind `auth` with
  * the source and the fix in `said`.
  *
- * Each request takes one host slot under the token's login where the ledger
- * licenses a bound, sends through an agent built from `HTTPS_PROXY`,
- * `HTTP_PROXY` and `NO_PROXY`, ends after the bound with kind `failed`, and
- * appends one `BudgetEntry` whose bucket and window come from the
- * `X-RateLimit-*` headers. A `403` or `429` naming a secondary limit answers
+ * Each request sends through an agent built from `HTTPS_PROXY`, `HTTP_PROXY`
+ * and `NO_PROXY`, and ends after the bound with kind `failed`. A `403` or
+ * `429` naming a secondary limit answers
  * `secondary`, an exhausted window `throttled`, each with GitHub's message
  * verbatim in `said`.
  *
@@ -209,12 +196,7 @@ export const githubApi = (options: GithubApiOptions): GithubApi => {
   const now = options.now ?? Date.now;
   const transport = connectorHttps({
     env,
-    ...(options.budget === undefined ? {} : { budget: options.budget }),
-    ...(options.slots === undefined ? {} : { slots: options.slots }),
-    now,
     ...(options.boundMs === undefined ? {} : { boundMs: options.boundMs }),
-    ...(options.pollMs === undefined ? {} : { pollMs: options.pollMs }),
-    ...(options.waitMaxMs === undefined ? {} : { waitMaxMs: options.waitMaxMs }),
   });
   const boundMs = transport.boundMs;
 
@@ -233,7 +215,7 @@ export const githubApi = (options: GithubApiOptions): GithubApi => {
 
   const urlFor = (path: string): URL => new URL(path === '/graphql' ? graphql : `${base}${path}`);
 
-  const callOf = (request: GithubRequest, secret: string, account: string): ConnectorCall => ({
+  const callOf = (request: GithubRequest, secret: string): ConnectorCall => ({
     url: urlFor(request.path),
     method: request.method,
     headers: {
@@ -243,42 +225,24 @@ export const githubApi = (options: GithubApiOptions): GithubApi => {
       'X-GitHub-Api-Version': '2022-11-28',
     },
     ...(request.body === undefined ? {} : { body: request.body }),
-    connector: GITHUB_CONNECTOR,
-    op: budgetOpOf(request.label),
-    account,
-    spend: (reply) => {
-      const headers = reply?.headers ?? {};
-      const limit = headerNumber(headers['x-ratelimit-limit']);
-      const reset = headerNumber(headers['x-ratelimit-reset']);
-      return {
-        bucket: headers['x-ratelimit-resource'] ?? (request.path === '/graphql' ? 'graphql' : 'core'),
-        limit,
-        remaining: limit === null ? null : headerNumber(headers['x-ratelimit-remaining']),
-        resetAt: reset === null ? null : reset * 1000,
-        basis: limit === null ? 'unknown' : 'actual',
-      };
-    },
   });
 
   const accountFor = (secret: string): Promise<string> => {
     if (login !== null && login.token === secret) return login.account;
     const request: GithubRequest = { method: 'GET', path: '/user', label: 'user' };
     const account = (async (): Promise<string> => {
-      const sent = await transport.send(callOf(request, secret, UNKNOWN_ACCOUNT));
+      const sent = await transport.send(callOf(request, secret));
       const reply = 'reply' in sent ? sent.reply : null;
       const named = reply !== null && reply.status === 200 ? (reply.body as { login?: unknown } | null)?.login : undefined;
-      const name = typeof named === 'string' && named !== '' ? named : UNKNOWN_ACCOUNT;
-      await transport.charge(callOf(request, secret, name), reply);
-      return name;
+      return typeof named === 'string' && named !== '' ? named : UNKNOWN_ACCOUNT;
     })();
     login = { token: secret, account };
     return account;
   };
 
-  const attempt = async (request: GithubRequest, secret: string): Promise<{ sent: Sent }> => {
-    const account = await accountFor(secret);
-    return { sent: await transport.exchange(callOf(request, secret, account)) };
-  };
+  const attempt = async (request: GithubRequest, secret: string): Promise<{ sent: Sent }> => ({
+    sent: await transport.send(callOf(request, secret)),
+  });
 
   const authFix = (source: TokenSource): string =>
     source === 'gh auth token'

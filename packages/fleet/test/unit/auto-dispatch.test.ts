@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { planAutoDispatch, startableBranches, liveAgentCount, liveAgentBranches, freeAgentCount, pruneInFlight, freeAgentLabels, mergedBranches, planSlug, dispatchCandidates, machineDefers, machineIsClear, skippedPlans, sharedInFlightBlocks, type AutoDispatchPlan } from '@plot-pm/domain';
 import { briefPath, refusedBranchesOf, runAutoDispatch } from '../../src/shared/auto-dispatch.ts';
-import { refusedSlicesFixture, runLogFile } from '@plot-pm/domain/adapters';
+import { runLogFile } from '@plot-pm/domain/adapters';
+import { refusedSlicesFixture } from '@plot-pm/domain/adapters/refused-slices/refused-slices-fixture';
 import type { RunLogLine, Scripts } from '@plot-pm/domain';
 import { vi } from 'vitest';
 import {

@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { fleetStateVouched, fleetStoppedFile } from '@plot-pm/domain/adapters';
+import { fleetStateVouched } from '@plot-pm/domain/adapters';
+import { fleetStoppedFile } from '@plot-pm/domain/adapters/fleet-stopped/fleet-stopped-file';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { callerOf, mergeStopped, restartKept, stoppedEntryDecision, type Caller, type FleetReading } from '@plot-pm/domain';
 import { FLEET_STOPPED_VERSION } from '@plot-pm/domain';

@@ -1,6 +1,8 @@
 import { isAbsolute, join, resolve } from 'node:path';
 
-import { boundedRunProcess, hostShell, processesShell, refsGit, refsRemoteGit, repairRecordFile, defaultBranchFile, treesGit } from '@plot-pm/domain/adapters';
+import { hostShell, refsGit, refsRemoteGit, repairRecordFile, defaultBranchFile, treesGit } from '@plot-pm/domain/adapters';
+import { boundedRunProcess } from '@plot-pm/domain/adapters/bounded-run/bounded-run-process';
+import { processesShell } from '@plot-pm/domain/adapters/processes/processes-shell';
 import { agentRunCommand } from '@plot-pm/domain/adapters/agent-run/agent-run-command';
 import { HARNESS_LIMIT_LINES } from '@plot-pm/domain/adapters/harness/limit-lines';
 import type { StateHome } from '@plot-pm/domain';

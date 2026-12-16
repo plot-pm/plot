@@ -3,7 +3,6 @@ import { constants } from 'node:fs';
 import { open, readFile, rename, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { budgetOpOf } from '../../entities/budget.ts';
 import type { BudgetRecord } from '../../ports/budget.ts';
 import type { Slots } from '../../ports/slots.ts';
 import { bitbucketBudgetAccount } from '../../rules/bitbucket-budget-account.ts';
@@ -280,12 +279,7 @@ export const jenkinsApi = (options: JenkinsApiOptions): JenkinsApi => {
   const clientId = (env['JEN_CLIENT_ID'] ?? '') === '' ? DEFAULT_CLIENT_ID : (env['JEN_CLIENT_ID'] as string);
   const transport = connectorHttps({
     env,
-    ...(options.budget === undefined ? {} : { budget: options.budget }),
-    ...(options.slots === undefined ? {} : { slots: options.slots }),
-    ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.boundMs === undefined ? {} : { boundMs: options.boundMs }),
-    ...(options.pollMs === undefined ? {} : { pollMs: options.pollMs }),
-    ...(options.waitMaxMs === undefined ? {} : { waitMaxMs: options.waitMaxMs }),
   });
 
   const blobPath = dir === null ? null : jenSecretFile(dir, KEYCLOAK_TOKEN_KEY);
@@ -372,11 +366,8 @@ export const jenkinsApi = (options: JenkinsApiOptions): JenkinsApi => {
       method: 'POST',
       headers: { Accept: 'application/json', 'User-Agent': 'plot' },
       form: { grant_type: 'refresh_token', client_id: clientId, refresh_token: blob.refresh_token ?? '' },
-      connector: JENKINS_CONNECTOR,
-      account,
-      spend: () => ({ bucket: JENKINS_TOKEN_BUCKET, limit: null, remaining: null, resetAt: null, basis: 'unknown' }),
     };
-    const sent: Sent = await transport.exchange(call);
+    const sent: Sent = await transport.send(call);
     if (!('reply' in sent)) return refusal('failed', `no answer from the token endpoint at ${jenUrlHost(endpoint)}: ${sent.timedOut ? 'timeout' : 'unreachable'}`);
     const body = sent.reply.body;
     const fields = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
@@ -468,14 +459,10 @@ export const jenkinsApi = (options: JenkinsApiOptions): JenkinsApi => {
     return { ok: true, source: environment === '' ? 'store' : 'environment', dir: environment === '' ? dir : null, realm };
   };
 
-  const callOf = (path: string, headers: Record<string, string>, label: string): ConnectorCall => ({
+  const callOf = (path: string, headers: Record<string, string>): ConnectorCall => ({
     url: new URL(`${url}${path.startsWith('/') ? '' : '/'}${path}`),
     method: 'GET',
     headers: { ...headers, Accept: 'application/json', 'User-Agent': 'plot' },
-    connector: JENKINS_CONNECTOR,
-    op: budgetOpOf(label),
-    account,
-    spend: () => ({ bucket: JENKINS_BUCKET, limit: JENKINS_PREDICTED_LIMIT, remaining: null, resetAt: null, basis: 'predicted' }),
   });
 
   type Attempt =
@@ -488,7 +475,7 @@ export const jenkinsApi = (options: JenkinsApiOptions): JenkinsApi => {
     const headers: Record<string, string> = { Authorization: `Bearer ${got.bearer.token}` };
     const pair = await basic();
     if (pair !== null) headers['X-Jenkins-Authorization'] = `Basic ${pair}`;
-    const sent = await transport.exchange(callOf(request.path, headers, request.label));
+    const sent = await transport.send(callOf(request.path, headers));
     if (!('reply' in sent)) {
       const said = sent.timedOut
         ? `no answer from ${instanceKey} within ${transport.boundMs / 1000} s (${request.label})`

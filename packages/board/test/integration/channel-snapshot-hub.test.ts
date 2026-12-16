@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startChannel, type RunningChannel } from '@plot-pm/domain/adapters';
+import { startChannel, type RunningChannel } from '@plot-pm/domain/adapters/channel/channel-socket';
 import { SNAPSHOT_PROTOCOL } from '@plot-pm/domain/entities/subscription';
 import { emptySnapshot } from '@plot-pm/domain/entities/snapshot';
 import { startEventHub, type EventHub } from '../../src/server/channel-events.ts';

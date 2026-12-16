@@ -348,33 +348,6 @@ describe('status and redirects', () => {
   });
 });
 
-describe('the ledger', () => {
-  const env = (url: string, dir: string) => ({ JEN_URL: `${url}/jenkins`, JEN_REALM_URL: `${url}/realm`, JEN_CONFIG_DIR: dir });
-
-  it('appends one jenkins entry, bucket empty, predicted 60, for one instance request', async () => {
-    const api = await stub(okJenkins);
-    const dir = store('s', { access_token: 'T', expires_at: SECOND + 100 });
-    const { api: c, entries } = client(env(api.url, dir));
-    await c.request(GET);
-    const all = await entries();
-    expect(all).toHaveLength(1);
-    expect(all[0]).toMatchObject({ key: { connector: 'jenkins', bucket: '' }, limit: 60, basis: 'predicted', spent: 1 });
-  });
-
-  it('appends one token entry with basis unknown for a refresh, beside the instance entry', async () => {
-    const api = await stub(grantAnswer('A2'));
-    const dir = store('s', { access_token: 'A1', refresh_token: 'R1', expires_at: SECOND - 10 });
-    const { api: c, entries } = client(env(api.url, dir));
-    await c.request(GET);
-    const all = await entries();
-    const token = all.filter((e) => e.key.bucket === 'token');
-    expect(token).toHaveLength(1);
-    expect(token[0]).toMatchObject({ key: { connector: 'jenkins' }, basis: 'unknown' });
-    expect(all.filter((e) => e.key.bucket === '')).toHaveLength(1);
-    expect(all.filter((e) => e.limit === 60 && e.basis === 'predicted')).toHaveLength(1);
-  });
-});
-
 describe('no credential in any text', () => {
   it('keeps recognisable secrets out of every refusal, ledger line and log', async () => {
     const SECRETS = ['SECRET-REFRESH-9f3', 'SECRET-ACCESS-7c1', 'SECRET-JUSER-2b8', 'SECRET-JTOKEN-4d5'];

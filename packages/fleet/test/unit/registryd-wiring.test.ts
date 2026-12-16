@@ -4,7 +4,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { clockManual, defaultBranchFile, fleetStateIn, startChannel, stateHomeAtSync } from '@plot-pm/domain/adapters';
+import { clockManual, defaultBranchFile, fleetStateIn, stateHomeAtSync } from '@plot-pm/domain/adapters';
+import { startChannel } from '@plot-pm/domain/adapters/channel/channel-socket';
 import { DEFAULT_BRANCH_VERSION, type DefaultBranchReading } from '@plot-pm/domain/entities/default-branch';
 
 import {

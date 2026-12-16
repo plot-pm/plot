@@ -2,7 +2,7 @@ import { scriptsFor, type BuildBoardOptions } from '../board.ts';
 import { realEstate } from '../estate.ts';
 import { callerOf, type Caller } from '@plot-pm/domain/workflows/decision';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
-import type { MergePorts } from './merge.ts';
+import type { HandMergeBoardPorts } from './hand-merge-ports.ts';
 import type { FinishContext } from './release-finish.ts';
 
 /**
@@ -10,10 +10,10 @@ import type { FinishContext } from './release-finish.ts';
  * approval just used.
  *
  * @param opts - the board options the entry resolved.
- * @param ports - the ports {@link mergePortsFor} built.
+ * @param ports - the ports {@link handMergePortsFor} built.
  * @returns the finish's context; its caller is the approval's.
  */
-export const finishContextFor = (opts: BuildBoardOptions, ports: MergePorts): FinishContext => {
+export const finishContextFor = (opts: BuildBoardOptions, ports: Pick<HandMergeBoardPorts, 'scripts' | 'caller' | 'checksWaitMs'>): FinishContext => {
   const estate = realEstate(opts);
   return {
     repoRoot: opts.repoRoot,

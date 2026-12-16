@@ -3,16 +3,11 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync, existsSync, r
 import { tmpdir } from 'node:os';
 import { execFileSync, spawn } from 'node:child_process';
 import { realpathSync } from 'node:fs';
-import {
-  refusedSlicesFixture,
-  refusedRetriesFixture,
-  runLogFixture,
-  answerRecordFile,
-  ANSWER_RECORD_HOME_ENV,
-  channelAddressFor,
-  transcriptDirFor,
-  TRANSCRIPT_HOME_ENV,
-} from '@plot-pm/domain/adapters';
+import { channelAddressFor, transcriptDirFor, TRANSCRIPT_HOME_ENV } from '@plot-pm/domain/adapters';
+import { refusedSlicesFixture } from '@plot-pm/domain/adapters/refused-slices/refused-slices-fixture';
+import { refusedRetriesFixture } from '@plot-pm/domain/adapters/refused-retries/refused-retries-fixture';
+import { runLogFixture } from '@plot-pm/domain/adapters/run-log/run-log-fixture';
+import { answerRecordFile, ANSWER_RECORD_HOME_ENV } from '@plot-pm/domain/adapters/answer-record/answer-record-file';
 import type { AgentRun, AgentRunEnd, AgentRunRequest, AgentRunResult } from '@plot-pm/domain/ports/agent-run';
 import { UNBLOCKER_BOUND_SECONDS, unblockerDue } from '@plot-pm/domain/rules/unblocker-due';
 import { MERGE_REASK_MS } from '@plot-pm/domain/rules/merge-reading';

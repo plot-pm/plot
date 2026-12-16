@@ -12,18 +12,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { removeTree as rmTree } from '../rm-tree.ts';
-import {
-  agentsFixture,
-  buildFixture,
-  deskFixture,
-  hostFixture,
-  refsFixture,
-  runLogFixture,
-  transcriptFixture,
-  treesFixture,
-  treesGit,
-  refusedSlicesFixture,
-} from '@plot-pm/domain/adapters';
+import { hostFixture, refsFixture, treesFixture, treesGit } from '@plot-pm/domain/adapters';
+import { agentsFixture } from '@plot-pm/domain/adapters/agents/agents-fixture';
+import { buildFixture } from '@plot-pm/domain/adapters/build/build-fixture';
+import { deskFixture } from '@plot-pm/domain/adapters/desk/desk-fixture';
+import { runLogFixture } from '@plot-pm/domain/adapters/run-log/run-log-fixture';
+import { transcriptFixture } from '@plot-pm/domain/adapters/transcript/transcript-fixture';
+import { refusedSlicesFixture } from '@plot-pm/domain/adapters/refused-slices/refused-slices-fixture';
 import type { BoundedRun, BoundedRunResult, PortResult, Pr, Refs, Trees } from '@plot-pm/domain';
 import type { Reexec } from '@plot-pm/domain/ports/reexec';
 import { MEMORY_CEILING_BYTES } from '@plot-pm/domain/rules/loop-restart';

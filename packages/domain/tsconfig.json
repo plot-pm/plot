@@ -15,7 +15,6 @@
   },
   "include": ["src", "test", "corpus"],
   "exclude": [
-    "corpus/jenkins-listing.ts",
     "corpus/record-bb-ledger.ts",
     "corpus/record-bitbucket-pr-listing.ts",
     "corpus/record-github-issues-runs.ts",

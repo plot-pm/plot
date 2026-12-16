@@ -1,12 +1,12 @@
 // `plot-ask.mjs merge <pr> <sha>`: a 7- and a 40-character hex sha both clear
-// the argument check and reach `mergeAt` — the floor the head-moved fix needs.
+// the argument check and reach `handMergeAt` — the floor the head-moved fix needs.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 
-import type { MergePorts } from '../../src/server/entry/merge.ts';
+import type { HandMergePorts } from '../../src/server/entry/merge.ts';
 
 const captured: [number, string][] = [];
 vi.mock('../../src/server/entry/merge.ts', () => ({
-  mergeAt: vi.fn(async (_ports: MergePorts, pr: number, sha: string) => {
+  handMergeAt: vi.fn(async (_ports: HandMergePorts, pr: number, sha: string) => {
     captured.push([pr, sha]);
     return { merged: false, reason: 'host-refused', detail: 'stubbed' };
   }),
@@ -26,7 +26,7 @@ describe('plot-ask merge sha length', () => {
   ];
 
   for (const [name, sha] of cases) {
-    it(`passes validation and reaches mergeAt for ${name}`, async () => {
+    it(`passes validation and reaches handMergeAt for ${name}`, async () => {
       const out = vi.fn();
       await run(['merge', '7', sha], '/nonexistent', out);
       expect(captured).toEqual([[7, sha]]);

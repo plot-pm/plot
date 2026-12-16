@@ -1,37 +1,32 @@
-// Contract test for the SHELL half of the budget record — `plot-budget.sh` and
-// the counting `plot-host.sh` does around every host call.
+// Contract test for the SHELL half of the budget record, `plot-budget.sh`.
+// `plot-host.sh` no longer records into it.
 //
-// THREE THINGS THIS FILE EXISTS TO PIN, and none is expressible from the
+// TWO THINGS THIS FILE EXISTS TO PIN, and neither is expressible from the
 // TypeScript side:
 //
-// 1. **Every host call appends one line, and a refusal appends one too.** A
-//    refused call spent quota, and a record blind to refusals reads a throttled
-//    account as an idle one — under-counting exactly when the count matters.
-// 2. **The shell writes the format `budget.ts` decodes.** The format is written
+// 1. **The shell writes the format `budget.ts` decodes.** The format is written
 //    twice, in two languages, because a shell that had to start `node` to
 //    record one call would add a runtime dependency to plot's hot path. The
 //    drift risk that buys is real, and this file is the answer to it.
-// 3. **Concurrent appenders do not corrupt a line.** Asserted with real
+// 2. **Concurrent appenders do not corrupt a line.** Asserted with real
 //    concurrency and real `bash` processes, at a line length that approaches
 //    `MAX_LINE_BYTES` — a test that never nears the cap has not tested the
 //    guarantee the cap exists to give.
-import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, writeFileSync, readFileSync, chmodSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
-const adapter = path.join(scripts, 'plot-host.sh');
 const budget = path.join(scripts, 'plot-budget.sh');
 
 // EVERY TEMP PATH THIS FILE CREATES, REMOVED BY THE EXACT NAME `mkdtempSync`
 // RETURNED. Measured 2026-09-30: this file has five `mkdtempSync` SITES and left
-// **64** directories behind, because `makeHome` and `makeGh` are factories that
+// **64** directories behind, because `makeHome` and a `gh` stub factory were factories that
 // run once per case. Counting the sites would have fixed five of sixty-four, so
 // the cleanup registers the created PATH rather than guarding the call site.
 //
@@ -75,55 +70,11 @@ function makeHome() {
   return trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-budget-sh-')));
 }
 
-/** A `gh` stub that records its argv and can be made to fail with chosen stderr. */
-/** What the `gh` stub prints on success, whether it fails, and the stderr it fails with. */
-type GhStubSpec = { json?: string; fail?: boolean | null; stderr?: string };
-
-function makeGh({ json = '{}', fail = null, stderr = '' }: GhStubSpec = {}) {
-  const dir = trackTemp(mkdtempSync(path.join(tmpdir(), 'plot-budget-stub-')));
-  const calls = path.join(dir, 'gh.calls');
-  const body = fail
-    ? `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${calls}"\n` +
-      (stderr === '' ? '' : `printf '%s\\n' '${stderr.replace(/'/g, `'\\''`)}' >&2\n`) +
-      `exit 1\n`
-    : `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${calls}"\nprintf '%s' '${json.replace(/'/g, `'\\''`)}'\n`;
-  writeFileSync(path.join(dir, 'gh'), body);
-  chmodSync(path.join(dir, 'gh'), 0o755);
-  return { dir, calls };
-}
-
-/** Runs the adapter with a stubbed host and a private record. */
-type GhStub = ReturnType<typeof makeGh>;
-
-/** The record home, the `gh` stub, and variables added to the adapter's environment. */
-type HostRunOpts = { home: string; stub: GhStub; env?: NodeJS.ProcessEnv };
-
-function runHost(args: string[], { home, stub, env = {} }: HostRunOpts) {
-  const res = spawnSync('bash', [adapter, ...args], {
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      PATH: `${stub.dir}:${process.env.PATH}`,
-      PLOT_HOST: 'github',
-      PLOT_BUDGET_HOME: home,
-      PLOT_BUDGET_ACCOUNT: 'tester',
-      ...env,
-    },
-  });
-  return { code: res.status, stdout: res.stdout, stderr: res.stderr };
-}
-
 /** The record's lines, or [] where nothing has been written. */
 function recordLines(home: string) {
   const file = path.join(home, 'budget.tsv');
   if (!existsSync(file)) return [];
   return readFileSync(file, 'utf8').split('\n').filter((line) => line !== '');
-}
-
-/** How many host calls the stub actually saw. */
-function callCount(stub: GhStub) {
-  if (!existsSync(stub.calls)) return 0;
-  return readFileSync(stub.calls, 'utf8').split('\n').filter((line) => line !== '').length;
 }
 
 /**
@@ -139,70 +90,6 @@ function inBudget(home: string, snippet: string, env: NodeJS.ProcessEnv = {}) {
   });
   return { code: res.status, stdout: res.stdout, stderr: res.stderr };
 }
-
-// --- every call is counted, including the ones that fail --------------------
-
-test('budget: every host call appends exactly one line', () => {
-  // ONE LINE PER CALL, counted against what the stub actually saw rather than
-  // against what the op is believed to do. `pr-state` makes two `gh` calls on
-  // GitHub — the rate-limit read and the PR view — and asserting "one line per
-  // op" would have pinned the wrong number and passed.
-  const home = makeHome();
-  const stub = makeGh({ json: '{"number":1,"state":"OPEN","isDraft":false,"url":"u"}' });
-  runHost(['pr-state', '1'], { home, stub });
-  assert.equal(recordLines(home).length, callCount(stub));
-  assert.ok(callCount(stub) > 0, 'the stub saw no call at all — the test proves nothing');
-});
-
-test('budget: a host call names its caller and its operation', () => {
-  const home = makeHome();
-  const stub = makeGh({ json: '{"number":1,"state":"OPEN","isDraft":false,"url":"u"}' });
-  runHost(['pr-state', '1'], { home, stub, env: { PLOT_CALLER: 'board' } });
-  const lines = recordLines(home);
-  assert.ok(lines.length > 0, 'the call left no line');
-  for (const line of lines) assert.deepEqual(line.split('\t').slice(10), ['board', 'pr-state']);
-});
-
-test('budget: a refused call is recorded too', () => {
-  // A REFUSAL COSTS QUOTA. GitHub debits the request before it decides to
-  // refuse it, so a record that omits refusals under-counts exactly when the
-  // count matters most — a throttled account reads as an idle one.
-  const home = makeHome();
-  const stub = makeGh({ fail: true, stderr: 'API rate limit exceeded' });
-  runHost(['pr-state', '1'], { home, stub });
-  assert.equal(recordLines(home).length, callCount(stub));
-  assert.ok(recordLines(home).length > 0, 'a refused call left no line');
-});
-
-test('budget: recording changes neither the exit code nor the output', () => {
-  // NO BEHAVIOUR CHANGE BEYOND THE RECORD, asserted by running the same call
-  // with recording on and off and comparing all three of stdout, exit code and
-  // the number of host calls. `PLOT_BUDGET_OFF` exists for this assertion.
-  const home = makeHome();
-  const withStub = makeGh({ json: '{"number":7,"state":"OPEN","isDraft":false,"url":"u"}' });
-  const withoutStub = makeGh({ json: '{"number":7,"state":"OPEN","isDraft":false,"url":"u"}' });
-  const on = runHost(['pr-state', '7'], { home, stub: withStub });
-  const off = runHost(['pr-state', '7'], {
-    home: makeHome(),
-    stub: withoutStub,
-    env: { PLOT_BUDGET_OFF: '1' },
-  });
-  assert.equal(on.stdout, off.stdout);
-  assert.equal(on.code, off.code);
-  assert.equal(callCount(withStub), callCount(withoutStub));
-  // And the switch really is a switch: one wrote lines, the other wrote none.
-  assert.ok(recordLines(home).length > 0);
-});
-
-test('budget: an unwritable record does not fail the call', () => {
-  // BOOKKEEPING NEVER FAILS ITS CALLER. The record is written beside a host
-  // call that has already happened; a home directory that cannot be written
-  // must not turn a successful call into a failed one.
-  const stub = makeGh({ json: '{"number":1,"state":"OPEN","isDraft":false,"url":"u"}' });
-  const res = runHost(['pr-state', '1'], { home: '/dev/null/nowhere', stub });
-  assert.equal(res.code, 0);
-  assert.match(res.stdout, /"number":1/);
-});
 
 // --- the shell writes the format the domain decodes -------------------------
 
@@ -635,89 +522,6 @@ test('budget: a record nobody has written reports no reset', () => {
 
 // --- the op ----------------------------------------------------------------
 
-test('budget: spend-rate reads the record back and asks no host', () => {
-  // IT SPENDS NOTHING — the whole reason the record exists rather than a
-  // `rate_limit` call per decision. Asserted against the stub's call count,
-  // which must not move.
-  const home = makeHome();
-  const stub = makeGh({ json: '{"number":1,"state":"OPEN","isDraft":false,"url":"u"}' });
-  runHost(['pr-state', '1'], { home, stub });
-  const spentCalls = callCount(stub);
-
-  const res = runHost(['spend-rate'], { home, stub });
-  assert.equal(res.code, 0, res.stderr);
-  const out = JSON.parse(res.stdout);
-  assert.equal(out.connector, 'github');
-  assert.equal(out.account, 'tester');
-  assert.equal(out.spent, spentCalls);
-  assert.equal(callCount(stub), spentCalls, 'spend-rate asked the host');
-});
-
-test('budget: spend-rate accepts an explicit triple', () => {
-  // For a caller asking about a connector it is not itself using — the key is
-  // (connector, account, bucket) and all three are the caller's to name.
-  const home = makeHome();
-  const stub = makeGh();
-  inBudget(home, 'budget_append bitbucket team api 1 1000 - - predicted');
-  const out = JSON.parse(
-    runHost(['spend-rate', '--connector', 'bitbucket', '--account', 'team', '--bucket', 'api'], {
-      home,
-      stub,
-    }).stdout,
-  );
-  assert.equal(out.connector, 'bitbucket');
-  assert.equal(out.spent, 1);
-  assert.equal(out.basis, 'predicted');
-});
-
-test('budget: spend-rate --connector jira names the account the Jira lines are keyed by', () => {
-  // The issue gate reads its spender from here (D28). Jira lines are written
-  // under `jira_budget_account`, never under PLOT_BUDGET_ACCOUNT, so the read
-  // must name the same key or it counts nothing.
-  const home = makeHome();
-  const stub = makeGh();
-  const email = 'someone@example.invalid';
-  const account = `jira:${createHash('sha256').update(email).digest('hex').slice(0, 12)}`;
-  inBudget(home, `budget_append jira ${account} api 1 1000 - - unknown`);
-  const out = JSON.parse(
-    runHost(['spend-rate', '--connector', 'jira'], { home, stub, env: { JIRA_EMAIL: email } }).stdout,
-  );
-  assert.equal(out.connector, 'jira');
-  assert.equal(out.account, account);
-  assert.equal(out.spent, 1);
-});
-
-test('budget: spend-rate refuses an argument it does not know', () => {
-  const home = makeHome();
-  const stub = makeGh();
-  const res = runHost(['spend-rate', '--nonsense'], { home, stub });
-  assert.notEqual(res.code, 0);
-});
-
-test('budget: an account nobody could resolve is recorded, not dropped', () => {
-  // Two checkouts whose account cannot be read still share one real budget, so
-  // dropping their lines would under-count the machine — the failure this plan
-  // exists to remove. They group under one honest name instead.
-  const home = makeHome();
-  const stub = makeGh({ json: '{"number":1,"state":"OPEN","isDraft":false,"url":"u"}' });
-  const res = spawnSync('bash', [adapter, 'pr-state', '1'], {
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      PATH: `${stub.dir}:${process.env.PATH}`,
-      PLOT_HOST: 'github',
-      PLOT_BUDGET_HOME: home,
-      PLOT_BUDGET_ACCOUNT: '',
-      // No `gh` config to read an account out of.
-      GH_CONFIG_DIR: path.join(home, 'absent'),
-    },
-  });
-  assert.equal(res.status, 0);
-  const lines = recordLines(home);
-  assert.ok(lines.length > 0, 'the call went unrecorded');
-  for (const line of lines) assert.equal(line.split('\t')[2], 'unknown');
-});
-
 // ── The concurrency bound ────────────────────────────────────────────────────
 //
 // FOUR THINGS THIS SECTION PINS, and the first is the reason the whole slice
@@ -862,33 +666,6 @@ test('the shell writes the claim the domain adapter reads', () => {
   assert.match(fields[2], /^[0-9]+$/, 'the stamp is not a number');
   // The same directory `slots-file.ts` resolves: `$PLOT_BUDGET_HOME/slots/<account>/<index>`.
   assert.ok(existsSync(path.join(home, 'slots', 'acct', '0')));
-});
-
-test('the bound is a quotient of the record ceiling, with no seven compiled in', () => {
-  const home = makeHome();
-  const at = Date.now();
-  // Two accounts, two ceilings, from the record the connector already writes.
-  const record = [
-    `b1\tgithub\tbig\tcore\t${at}\t1\t5000\t4990\t-\tactual`,
-    `b1\tgithub\tsmall\tcore\t${at}\t1\t900\t880\t-\tactual`,
-    `b1\tgithub\tsilent\tcore\t${at}\t1\t-\t-\t-\tunknown`,
-  ].join('\n') + '\n';
-  writeFileSync(path.join(home, 'budget.tsv'), record);
-  const res = spawnSync('bash', ['-c', `
-    . "${budget}"
-    . <(sed -n '/^PLOT_SLOT_SECONDS=/,/^}/p' "${adapter}")
-    host_concurrency_bound github big || echo none
-    host_concurrency_bound github small || echo none
-    host_concurrency_bound github silent || echo none
-  `], { encoding: 'utf8', env: { ...process.env, PLOT_BUDGET_HOME: home } });
-  const [big, small, silent] = res.stdout.trim().split('\n');
-  // 5000 an hour at four seconds a call is 5; 900 is 1. A different ceiling
-  // gives a different bound, which a hard-coded seven could not do.
-  assert.equal(big, '5', res.stderr);
-  assert.equal(small, '1');
-  // `unknown` IS NOT A NUMBER. A connector reporting nothing proposes no bound,
-  // and one invented here would be the compiled-in seven under another name.
-  assert.equal(silent, 'none');
 });
 
 // ── The memo ─────────────────────────────────────────────────────────────────
@@ -1037,27 +814,6 @@ test('budget: a caller naming a moment is never served another moment', () => {
   assert.equal(res.reads, 3, `an explicit now joined the memo: ${res.reads} reads`);
 });
 
-test('budget: spend-rate still answers the operator honestly', () => {
-  // `plot-host.sh`'s `spend-rate` is the one caller reading `spent`/`perHour`
-  // rather than just `limit`/`basis`, and it is an operator-frequency command —
-  // one read per process, so the memo is a no-op for it. Asserted so that a
-  // future change making it loop does not silently start serving a stale spend.
-  const home = makeHome();
-  const at = Date.now();
-  writeFileSync(path.join(home, 'budget.tsv'), [
-    `b1\tgithub\tjwloka\tgraphql\t${at - 60000}\t3\t900\t12\t-\tactual`,
-  ].join('\n') + '\n');
-  const res = spawnSync('bash', [adapter, 'spend-rate', '--connector', 'github', '--account', 'jwloka', '--bucket', 'graphql'], {
-    encoding: 'utf8',
-    env: { ...process.env, PLOT_BUDGET_HOME: home },
-  });
-  assert.equal(res.status, 0, res.stderr);
-  const out = JSON.parse(res.stdout);
-  assert.equal(out.bucket, 'graphql');
-  assert.equal(out.spent, 3, res.stdout);
-  assert.equal(out.remaining, 12, res.stdout);
-});
-
 // ── The memo survives a subshell ─────────────────────────────────────────────
 //
 // THE TESTS ABOVE CALL `budget_rate` DIRECTLY AND EVERY CALL SITE DOES NOT.
@@ -1173,20 +929,3 @@ test('budget: the cache is scoped to the process, and one run cannot serve anoth
   assert.equal(reads, 2, `a second process was served the first one's memo (${reads} reads)`);
 });
 
-test('budget: plot-host.sh sweeps its memo directory on the way out', () => {
-  const home = makeHome();
-  writeBucketedRecord(home, Date.now());
-  // A directory keyed on a pid must be removed by the process that made it, or
-  // a long-lived machine accumulates one per `plot-host.sh` call. `spend-rate`
-  // is used because it reaches `budget_rate` without touching a host.
-  const res = spawnSync('bash', [adapter, 'spend-rate', '--connector', 'github', '--account', 'jwloka', '--bucket', 'graphql'], {
-    encoding: 'utf8',
-    env: { ...process.env, PLOT_BUDGET_HOME: home },
-  });
-  assert.equal(res.status, 0, res.stderr);
-  const memo = path.join(home, 'memo');
-  // The parent may remain — an empty directory costs an inode, while `rmdir`ing
-  // a shared parent races a concurrent run's `mkdir -p`. No PID ENTRY may.
-  const leftovers = existsSync(memo) ? readdirSync(memo) : [];
-  assert.deepEqual(leftovers, [], `the memo outlived the process: ${leftovers.join(', ')}`);
-});

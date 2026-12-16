@@ -1,14 +1,6 @@
-import {
-  agentsFs,
-  hostShell,
-  planParserPath,
-  planStoreRef,
-  planStoreShell,
-  processesFiles,
-  refsGit,
-  scriptsShell,
-  treesGit,
-} from '@plot-pm/domain/adapters';
+import { hostShell, planParserPath, planStoreRef, planStoreShell, refsGit, scriptsShell, treesGit } from '@plot-pm/domain/adapters';
+import { agentsFs } from '@plot-pm/domain/adapters/agents/agents-fs';
+import { processesFiles } from '@plot-pm/domain/adapters/processes/processes-files';
 import { emptySnapshot, type Readings, type RepoSnapshot } from '@plot-pm/domain/entities/snapshot';
 import { freshWalkCache, type WalkCache } from '@plot-pm/domain/workflows/plan-walk-cache';
 import type { RecordReading } from '@plot-pm/fleet/shared/snapshot-fill';

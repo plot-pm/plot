@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FleetReading } from '@plot-pm/domain';
 import { actionReceiptPath } from '../../src/server/action-receipt.ts';
 import { challengeStore } from '../../src/server/passkey-challenges.ts';
-import { mergePortsFor } from '../../src/server/entry/merge-ports.ts';
+import { handMergePortsFor } from '../../src/server/entry/hand-merge-ports.ts';
 import { handlePasskeyChallenge, handlePasskeyEnrol, handlePasskeyRegister, handlePasskeyState, handleReleaseApprove, type PasskeyDeps } from '../../src/server/passkey.ts';
 import { handleRestart } from '../../src/server/restart.ts';
 import { passkeyFile, passkeyPath } from '@plot-pm/domain/adapters/passkey/passkey-file';
@@ -20,9 +20,9 @@ import { answered } from '@plot-pm/domain';
 import type { ReleaseHoldPorts } from '@plot-pm/domain/workflows/release-hold';
 
 // Wraps the real merge ports so a test can assert that no merge port was built.
-vi.mock('../../src/server/entry/merge-ports.ts', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../src/server/entry/merge-ports.ts')>();
-  return { ...real, mergePortsFor: vi.fn(real.mergePortsFor) };
+vi.mock('../../src/server/entry/hand-merge-ports.ts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/server/entry/hand-merge-ports.ts')>();
+  return { ...real, handMergePortsFor: vi.fn(real.handMergePortsFor) };
 });
 
 const PORT = 4399;
@@ -251,7 +251,7 @@ describe('the passkey routes', () => {
     const savedOrigins = process.env.PLOT_BOARD_ORIGINS;
     beforeEach(() => {
       process.env.PLOT_BOARD_ORIGINS = PLAIN;
-      vi.mocked(mergePortsFor).mockClear();
+      vi.mocked(handMergePortsFor).mockClear();
     });
     afterEach(() => {
       if (savedOrigins === undefined) delete process.env.PLOT_BOARD_ORIGINS;
@@ -287,7 +287,7 @@ describe('the passkey routes', () => {
       await handleReleaseApprove(request({ pr: 7, sha: SHA, assertion }, PLAIN), res, opts, deps);
       expect(out).toMatchObject({ status: 403, body: { approved: false, reason: 'origin-not-local' } });
       expect(calls).toEqual({ issue: 0, consume: 0 });
-      expect(vi.mocked(mergePortsFor)).not.toHaveBeenCalled();
+      expect(vi.mocked(handMergePortsFor)).not.toHaveBeenCalled();
       expect(finished).toEqual([]);
       // The challenge is still unspent: the same assertion from the local origin passes the proof check.
       const local = response();

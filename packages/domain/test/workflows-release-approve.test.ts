@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { releaseApprove, type ReleaseApproveReadings } from '../src/workflows/release-approve.ts';
-import { releaseApproveAt, type MergePorts } from '../src/workflows/merge.ts';
+import { releaseApprove, releaseApproveAt, type ReleaseApprovePorts, type ReleaseApproveReadings } from '../src/workflows/release-approve.ts';
 import type { Pr } from '../src/entities/pr.ts';
 import type { PrReviewReading } from '../src/ports/host.ts';
 import type { FileChange } from '../src/ports/refs.ts';
@@ -209,10 +208,15 @@ describe('releaseApprove — the release head provenance', () => {
 });
 
 describe('releaseApproveAt — the workflow wired to its ports', () => {
-  const NOW = Date.parse('2026-10-11T12:00:00Z');
+  const WRITER = 'plot-review[bot]';
+  /** A `plot/review` reading the Review app wrote. */
+  const appReview = (over: Partial<PrReviewReading> = {}): PrReviewReading => {
+    const base = review(over);
+    return { ...base, statuses: [{ state: base.state, description: '', time: '', writer: WRITER }] };
+  };
 
-  /** Ports that answer as given and record every host read and script call. */
-  const ports = (lookup: Pr, reviewed: PrReviewReading = review(), changes: unknown = { ok: true, value: VERSION_STEP }, backend = 'github', conversation: unknown = { ok: true, value: { prAuthor: 'author', rows: [] } }) => {
+  /** Ports that answer as given and record every host read and every script call but the default-branch reads. */
+  const ports = (lookup: Pr, reviewed: PrReviewReading = appReview(), changes: unknown = { ok: true, value: VERSION_STEP }, backend = 'github', writer = WRITER) => {
     const reads: string[] = [];
     const diffed: string[] = [];
     const calls: string[][] = [];
@@ -221,17 +225,20 @@ describe('releaseApproveAt — the workflow wired to its ports', () => {
         backend: async () => ({ ok: true, value: backend }),
         prState: async () => { reads.push('prState'); return { ok: true, value: lookup }; },
         prReview: async () => { reads.push('prReview'); return { ok: true, value: reviewed }; },
-        reviewWriter: async () => ({ ok: true, value: '' }),
-        prConversation: async () => conversation,
+        reviewWriter: async () => ({ ok: true, value: writer }),
       },
-      scripts: { hostSaid: async (args: string[]) => { calls.push(args); return { answer: 'answered', said: '' }; } },
-      defaultBranch: { read: async () => ({ ok: true, value: null }) },
-      refs: { remoteSha: async () => ({ ok: true, value: 'unknown' }), defaultBranch: async () => ({ ok: true, value: 'main' }), headChanges: async (sha: string) => { diffed.push(sha); return changes; } },
-      checksWaitMs: 3_600_000,
-      now: () => NOW,
+      scripts: {
+        hostSaid: async (args: string[]) => {
+          if (args[0] === 'default-branch') return { answer: 'answered', stdout: 'main\n', stderr: '' };
+          if (args[0] === 'branch-checks') return { answer: 'answered', stdout: JSON.stringify({ sha: OTHER, checks: 'green' }), stderr: '' };
+          calls.push(args);
+          return { answer: 'answered', stdout: '', stderr: '' };
+        },
+      },
+      refs: { headChanges: async (sha: string) => { diffed.push(sha); return changes; } },
       caller: 'person',
       prHold: NO_PR_HOLD,
-    } as unknown as MergePorts;
+    } as unknown as { -readonly [K in keyof ReleaseApprovePorts]: ReleaseApprovePorts[K] };
     return { p, reads, calls, diffed };
   };
 
@@ -241,16 +248,21 @@ describe('releaseApproveAt — the workflow wired to its ports', () => {
     expect(calls).toEqual([['pr-merge', '42', '--match-head', HEAD]]);
   });
 
-  it('refuses a release PR with an unanswered human comment and writes nothing', async () => {
-    const ask = { kind: 'issue', id: 1, login: 'max', type: 'User', time: '2026-11-09T14:32:00Z', body: 'why?' };
-    const { p, calls } = ports(pr(), review(), { ok: true, value: VERSION_STEP }, 'github', { ok: true, value: { prAuthor: 'jan', rows: [ask] } });
-    expect(await releaseApproveAt(p, 42, HEAD, PROOF)).toMatchObject({ approved: false, reason: 'human-comment-open' });
+  it('merges through the hand merge with no review where no Review app is configured', async () => {
+    const { p, calls } = ports(pr(), review({ state: 'absent', sha: '' }), { ok: true, value: VERSION_STEP }, 'github', '');
+    expect(await releaseApproveAt(p, 42, HEAD, PROOF)).toEqual({ approved: true, pr: 42, sha: HEAD, alreadyMerged: false });
+    expect(calls).toEqual([['pr-merge', '42', '--match-head', HEAD]]);
+  });
+
+  it('refuses a release PR whose review is absent where a Review app is configured', async () => {
+    const { p, calls } = ports(pr(), appReview({ state: 'absent' }));
+    expect(await releaseApproveAt(p, 42, HEAD, PROOF)).toMatchObject({ approved: false, reason: 'review-missing' });
     expect(calls).toEqual([]);
   });
 
   it('refuses a release PR a person holds as person-hold and merges nothing', async () => {
     const { p, calls } = ports(pr());
-    const held = { ...p, prHold: { ...NO_PR_HOLD, read: async (n: number) => ({ ok: true, value: { kind: 'record', record: { v: 1, pr: n, act: 'hold', at: '2026-12-06T21:53:00Z', by: 'jwloka', reason: '' } } }) } } as unknown as MergePorts;
+    const held = { ...p, prHold: { ...NO_PR_HOLD, read: async (n: number) => ({ ok: true, value: { kind: 'record', record: { v: 1, pr: n, act: 'hold', at: '2026-12-06T21:53:00Z', by: 'jwloka', reason: '' } } }) } } as unknown as ReleaseApprovePorts;
     expect(await releaseApproveAt(held, 42, HEAD, PROOF)).toMatchObject({ approved: false, reason: 'person-hold' });
     expect(calls).toEqual([]);
   });
@@ -262,19 +274,19 @@ describe('releaseApproveAt — the workflow wired to its ports', () => {
   });
 
   it('refuses a foreign head with no host write', async () => {
-    const { p, calls } = ports(pr(), review(), { ok: true, value: [edit('.github/workflows/ci.yml', 'a', 'b')] });
+    const { p, calls } = ports(pr(), appReview(), { ok: true, value: [edit('.github/workflows/ci.yml', 'a', 'b')] });
     expect(await releaseApproveAt(p, 42, HEAD, PROOF)).toMatchObject({ approved: false, reason: 'release-head-foreign' });
     expect(calls).toEqual([]);
   });
 
   it('refuses where the diff read failed, with no host write', async () => {
-    const { p, calls } = ports(pr(), review(), { ok: false, why: 'unaskable' });
+    const { p, calls } = ports(pr(), appReview(), { ok: false, why: 'unaskable' });
     expect(await releaseApproveAt(p, 42, HEAD, PROOF)).toMatchObject({ approved: false, reason: 'unaskable' });
     expect(calls).toEqual([]);
   });
 
   it('keeps its behaviour on a host with no release workflows: no diff is read', async () => {
-    const { p, diffed } = ports(pr(), review(), { ok: false, why: 'unaskable' }, 'bitbucket');
+    const { p, diffed } = ports(pr(), appReview(), { ok: false, why: 'unaskable' }, 'bitbucket');
     expect((await releaseApproveAt(p, 42, HEAD, PROOF)).approved).toBe(true);
     expect(diffed).toEqual([]);
   });
@@ -295,13 +307,13 @@ describe('releaseApproveAt — the workflow wired to its ports', () => {
   });
 
   it('refuses a head that moved after the person read it, with no host write', async () => {
-    const { p, calls } = ports(pr({ headSha: OTHER }), review({ sha: OTHER }));
+    const { p, calls } = ports(pr({ headSha: OTHER }), appReview({ sha: OTHER }));
     expect(await releaseApproveAt(p, 42, HEAD, PROOF)).toMatchObject({ approved: false, reason: 'head-moved' });
     expect(calls).toEqual([]);
   });
 
   it('refuses a review recorded on an older sha, with no host write', async () => {
-    const { p, calls } = ports(pr({ headSha: OTHER }), review({ sha: HEAD }));
+    const { p, calls } = ports(pr({ headSha: OTHER }), appReview({ sha: HEAD }));
     expect(await releaseApproveAt(p, 42, OTHER, PROOF)).toMatchObject({ approved: false, reason: 'review-missing' });
     expect(calls).toEqual([]);
   });
@@ -318,9 +330,15 @@ describe('releaseApproveAt — the workflow wired to its ports', () => {
     expect(calls).toEqual([]);
   });
 
-  it('carries the merge refusal through when merge holds the PR', async () => {
-    const { p, calls } = ports(pr({ checks: 'failing', checksSha: HEAD }));
-    expect(await releaseApproveAt(p, 42, HEAD, PROOF)).toMatchObject({ approved: false, reason: 'checks-not-green' });
+  it('carries the hand merge refusal through when the hand merge holds the PR', async () => {
+    const { p, calls } = ports(pr());
+    const said = p.scripts.hostSaid;
+    p.scripts = {
+      hostSaid: async (args: readonly string[]) => (args[0] === 'branch-checks'
+        ? { answer: 'answered', stdout: JSON.stringify({ sha: OTHER, checks: 'failing' }), stderr: '' }
+        : said(args)),
+    };
+    expect(await releaseApproveAt(p, 42, HEAD, PROOF)).toMatchObject({ approved: false, reason: 'default-branch-red' });
     expect(calls).toEqual([]);
   });
 

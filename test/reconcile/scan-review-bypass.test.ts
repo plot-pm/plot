@@ -42,7 +42,7 @@ const stubGh = ({ prs = {} }: { prs?: Record<string, StubPr> } = {}) => {
     isDraft: false, url: '', updatedAt: '', author: { login: 'jwloka' },
     headRefOid: `sha${number}`, mergedAt: '2026-10-01T00:00:00Z',
   })));
-  const cases = Object.entries(prs).map(([num, p]) => `  "api repos/{owner}/{repo}/pulls/${num} --include")
+  const cases = Object.entries(prs).map(([num, p]) => `  "api repos/{owner}/{repo}/pulls/${num}")
     ${p.unreadable ? 'echo "HTTP 502" >&2; exit 1' : `printf '%s' ${JSON.stringify(JSON.stringify({ head: { sha: `sha${num}` } }))}`}
     ;;
   "api --paginate repos/{owner}/{repo}/issues/${num}/comments?per_page=100")

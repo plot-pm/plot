@@ -1,12 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import {
-  refsFixture,
-  planStoreFixture,
-  planRecord,
-  hostFixture,
-  buildFixture,
-  buildNone,
-} from '../src/adapters/index.ts';
+import { refsFixture, planStoreFixture, planRecord, hostFixture } from '../src/adapters/index.ts';
+import { buildFixture } from '../src/adapters/build/build-fixture.ts';
+import { buildNone } from '../src/adapters/build/build-none.ts';
 import {
   actualLimit,
   isAnswered,

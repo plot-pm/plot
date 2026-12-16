@@ -1,4 +1,4 @@
-import type { RunningChannel } from '@plot-pm/domain/adapters';
+import type { RunningChannel } from '@plot-pm/domain/adapters/channel/channel-socket';
 import type { DefaultBranchReading } from '@plot-pm/domain/entities/default-branch';
 import type { Finding } from '@plot-pm/domain/entities/finding';
 import type { PrIndex } from '@plot-pm/domain/entities/pr-index';

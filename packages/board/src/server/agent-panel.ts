@@ -1,4 +1,5 @@
-import { processesShell, shellContext } from '@plot-pm/domain/adapters';
+import { shellContext } from '@plot-pm/domain/adapters';
+import { processesShell } from '@plot-pm/domain/adapters/processes/processes-shell';
 import { isAnswered, pulseBranchReading } from '@plot-pm/domain';
 import { readConfigAsync, type BuildBoardOptions } from './board.ts';
 import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.ts';

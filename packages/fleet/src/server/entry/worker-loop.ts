@@ -15,29 +15,14 @@ import {
 } from '@plot-pm/domain/adapters/agent-run/agent-run-sdk';
 import { PASS_FILE, TOKEN_FD, TOKEN_FD_ENV, TOKEN_FILENAME, TOKEN_ON_PATH_ENV } from '@plot-pm/domain/rules/worker-liveness';
 
-import {
-  agentsFs,
-  boundedRunProcess,
-  buildShell,
-  budgetFile,
-  CALLER_ENV,
-  deskFs,
-  hostShell,
-  planStoreShell,
-  prHoldPersonFile,
-  prIndexFile,
-  processExec,
-  processesShell,
-  refsGit,
-  refsRemoteGit,
-  refusedSlicesFile,
-  runLogFile,
-  sliceSpendFile,
-  stateHomeAtSync,
-  transcriptFs,
-  treesGit,
-  type ShellContext,
-} from '@plot-pm/domain/adapters';
+import { buildShell, budgetFile, CALLER_ENV, hostShell, planStoreShell, prHoldPersonFile, prIndexFile, refsGit, refsRemoteGit, runLogFile, sliceSpendFile, stateHomeAtSync, treesGit, type ShellContext } from '@plot-pm/domain/adapters';
+import { agentsFs } from '@plot-pm/domain/adapters/agents/agents-fs';
+import { boundedRunProcess } from '@plot-pm/domain/adapters/bounded-run/bounded-run-process';
+import { deskFs } from '@plot-pm/domain/adapters/desk/desk-fs';
+import { processExec } from '@plot-pm/domain/adapters/reexec/process-exec';
+import { processesShell } from '@plot-pm/domain/adapters/processes/processes-shell';
+import { refusedSlicesFile } from '@plot-pm/domain/adapters/refused-slices/refused-slices-file';
+import { transcriptFs } from '@plot-pm/domain/adapters/transcript/transcript-fs';
 import {
   buildFindingFor,
   checksFromRuns,

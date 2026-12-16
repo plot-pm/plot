@@ -6,7 +6,8 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 import { heartbeatIsFresh } from '@plot-pm/domain/rules/reader-election';
 import { fleetdReadsPrs } from '@plot-pm/domain/rules/fleetd-live';
 import type { FleetdHeartbeat } from '@plot-pm/domain/entities/fleetd-heartbeat';
-import { buildShell, CALLER_ENV, clockSystem, hostReadsFor, IN_PROCESS_BACKENDS, shellCiOf, foreignPrIndexFile, planStoreRef, prIndexFile, readerLockFile, refsGit, readFleetdHeartbeatSync, scriptsConfigCached, scriptsShell, stateHomeAtSync, type HostReads, type ShellContext } from '@plot-pm/domain/adapters';
+import { buildShell, CALLER_ENV, clockSystem, hostReadsFor, IN_PROCESS_BACKENDS, planStoreRef, prIndexFile, readerLockFile, refsGit, readFleetdHeartbeatSync, scriptsConfigCached, scriptsShell, stateHomeAtSync, type HostReads, type ShellContext } from '@plot-pm/domain/adapters';
+import { foreignPrIndexFile } from '@plot-pm/domain/adapters/foreign-pr-index/foreign-pr-index-file';
 import { HOST_TRANSPORT_ENV, hostTransportLine, shellReasonOf } from '@plot-pm/domain/rules/host-transport';
 import { fleetPrs, type PrLock } from '../../shared/fleet-clock.ts';
 import { freshPrState, type PrState, type PrWorld } from '../../shared/pr-refresh.ts';
@@ -138,7 +139,7 @@ export const stillFollowed = async (
 const readsFor = async (context: ShellContext, backend: string): Promise<HostReads> => {
   // NO CONFIG READ WHERE THE SHELL IS ALREADY DECIDED: a Bitbucket reader and
   // the switch start no `plot-config.sh`.
-  if (shellReasonOf({ backend, ci: '', override: process.env[HOST_TRANSPORT_ENV], inProcessBackends: IN_PROCESS_BACKENDS, shellCi: shellCiOf(backend) }) !== null) {
+  if (shellReasonOf({ backend, ci: '', override: process.env[HOST_TRANSPORT_ENV], inProcessBackends: IN_PROCESS_BACKENDS, shellCi: [] }) !== null) {
     return hostReadsFor(context, { backend, ci: '' });
   }
   const ci = await scriptsShell(context).config('CI', '');

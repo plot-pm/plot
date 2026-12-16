@@ -2,7 +2,8 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { issueIndexFile, readerLockFixture } from '@plot-pm/domain/adapters';
+import { issueIndexFile } from '@plot-pm/domain/adapters/issue-index/issue-index-file';
+import { readerLockFixture } from '@plot-pm/domain/adapters/reader-lock/reader-lock-fixture';
 import { ISSUE_INDEX_VERSION, type Detached, type IssueIndex } from '@plot-pm/domain';
 import { rmTree } from '../helpers.ts';
 

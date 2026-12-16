@@ -20,7 +20,7 @@ import { FleetReadingSchema, type FleetReading } from '@plot-pm/domain/entities/
 import type { AgentEntry } from '../../src/shared/registry.ts';
 import type { FleetSettings } from '../../src/shared/fleet-settings-store.ts';
 import { removeTree as rmTree } from '../rm-tree.ts';
-import { runLogFixture } from '@plot-pm/domain/adapters';
+import { runLogFixture } from '@plot-pm/domain/adapters/run-log/run-log-fixture';
 import { planAutoDispatch } from '@plot-pm/domain';
 
 const made: string[] = [];

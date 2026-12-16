@@ -5,7 +5,9 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { clockManual, deskFingerprint, readWatchLayout, refsGit, watchFs } from '@plot-pm/domain/adapters';
+import { clockManual, refsGit } from '@plot-pm/domain/adapters';
+import { deskFingerprint, readWatchLayout } from '@plot-pm/domain/adapters/watch/watch-layout-fs';
+import { watchFs } from '@plot-pm/domain/adapters/watch/watch-fs';
 import { answered, decodeFleetdHeartbeat, encodeFleetdHeartbeat, type SnapshotChange } from '@plot-pm/domain';
 import type { FleetdHeartbeatStore } from '@plot-pm/domain/ports/fleetd-heartbeat';
 import { readRefSnapshot } from '@plot-pm/domain/workflows/plan-walk-cache';

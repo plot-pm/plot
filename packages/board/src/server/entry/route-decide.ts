@@ -1,6 +1,8 @@
 import path from 'node:path';
 
-import { fixerAttemptsFile, reviewVerdictFilesAt, ticketRecordFile } from '@plot-pm/domain/adapters';
+import { reviewVerdictFilesAt } from '@plot-pm/domain/adapters';
+import { fixerAttemptsFile } from '@plot-pm/domain/adapters/fixer-attempts/fixer-attempts-file';
+import { ticketRecordFile } from '@plot-pm/domain/adapters/ticket-record/ticket-record-file';
 import type { Caller } from '@plot-pm/domain/workflows/decision';
 import type { RouteDecidePorts } from '@plot-pm/domain/workflows/route-decide';
 import { commonGitDir } from '@plot-pm/fleet/shared/agent-log';

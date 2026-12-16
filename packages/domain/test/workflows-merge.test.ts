@@ -580,6 +580,16 @@ describe('mergeAt — the workflow wired to its ports', () => {
       expect(held.calls.filter((c) => c[0] === 'pr-merge')).toEqual([]);
     });
 
+    it('names no reason given for a hold whose reason is empty', async () => {
+      const held = ports(prFixture());
+      const bare = hold();
+      held.p.prHold = store({ ...bare, value: { ...bare.value, record: { ...bare.value.record, reason: '' } } });
+      const out = await mergeAt(held.p, 7, HEAD2);
+      expect(out).toMatchObject({ merged: false, reason: 'person-hold' });
+      if (out.merged) return;
+      expect(out.detail).toContain('no reason given');
+    });
+
     it('refuses a held PR into a sprint/* base as well', async () => {
       const held = ports(prFixture({ base: 'sprint/x' }));
       held.p.prHold = store(hold());

@@ -5,7 +5,9 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { deskFingerprint, readWatchLayout, refsGit, watchFs } from '@plot-pm/domain/adapters';
+import { refsGit } from '@plot-pm/domain/adapters';
+import { deskFingerprint, readWatchLayout } from '@plot-pm/domain/adapters/watch/watch-layout-fs';
+import { watchFs } from '@plot-pm/domain/adapters/watch/watch-fs';
 import { SAFETY_NET_MS, type StaleReading } from '@plot-pm/domain';
 import type { Watch } from '@plot-pm/domain/ports/watch';
 import { readRefSnapshot } from '@plot-pm/domain/workflows/plan-walk-cache';

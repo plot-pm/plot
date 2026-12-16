@@ -1,19 +1,8 @@
 import { isAbsolute, join, resolve } from 'node:path';
 
-import {
-  defaultBranchFile,
-  hostShell,
-  planStoreShell,
-  prIndexFile,
-  refsGit,
-  refsRemoteGit,
-  repairRecordFile,
-  revertGit,
-  scriptsShell,
-  ticketRecordFile,
-  trackerForIssues,
-  treesGit,
-} from '@plot-pm/domain/adapters';
+import { defaultBranchFile, hostShell, planStoreShell, prIndexFile, refsGit, refsRemoteGit, repairRecordFile, scriptsShell, trackerForIssues, treesGit } from '@plot-pm/domain/adapters';
+import { revertGit } from '@plot-pm/domain/adapters/revert/revert-git';
+import { ticketRecordFile } from '@plot-pm/domain/adapters/ticket-record/ticket-record-file';
 import { detachedNode } from '@plot-pm/domain/adapters/detached/detached-node';
 import { readReviewStarts, startReview } from '@plot-pm/domain/adapters/review-start/review-start-node';
 import type { StateHome } from '@plot-pm/domain';

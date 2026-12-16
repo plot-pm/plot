@@ -15,7 +15,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { hostFixture, refsFixture, startChannel, type RunningChannel } from '@plot-pm/domain/adapters';
+import { hostFixture, refsFixture } from '@plot-pm/domain/adapters';
+import { startChannel, type RunningChannel } from '@plot-pm/domain/adapters/channel/channel-socket';
 import type { Finding, PrCreateRequest } from '@plot-pm/domain';
 
 import { actOnFindings, type ActingAgent } from '../../src/server/entry/act.ts';
