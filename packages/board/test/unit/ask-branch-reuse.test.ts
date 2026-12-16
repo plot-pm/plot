@@ -92,8 +92,16 @@ describe('branchReuseReportOf', () => {
     const line = ['branch-name-reused', 'bug/x', NEW, OLD, '#7'].join('\t');
     expect(branchReuseReportOf({ lines: [line], code: 0 })).toEqual([
       `  bug/x — ${NEW} holds as branch-name-reused; ${OLD} also names it, merged PR #7`,
-      `    fix: rename the branch in the slice of ${NEW}`,
+      `    fix: rename the branch in the slice of ${NEW}; ${OLD} keeps the name`,
     ]);
+  });
+
+  it('never names one plan to rename where the dates do not order the two plans', () => {
+    const twin = 'docs/plans/2026-12-01-twin.md';
+    const line = ['branch-name-reused', 'bug/x', NEW, twin, '#7'].join('\t');
+    expect(branchReuseReportOf({ lines: [line], code: 0 })[1]).toBe(
+      `    fix: rename the branch in the slice of whichever of ${NEW} and ${twin} did not merge PR #7`,
+    );
   });
 
   it('says none for an empty answer and not evaluated for a failed one', () => {

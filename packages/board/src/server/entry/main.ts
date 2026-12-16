@@ -40,7 +40,7 @@ import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
 import { deskLiveness, resolveManifestDirAsync } from '@plot-pm/fleet/shared/registry';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import { prIndexRowsOf } from '@plot-pm/fleet/shared/walk-index';
-import { BRANCH_NAME_REUSED, indexMergedPr, mergedSliceWord, reusedSliceBranches } from '@plot-pm/domain/rules/known-pr';
+import { BRANCH_NAME_REUSED, indexMergedPr, mergedSliceWord, planDateOf, reusedSliceBranches } from '@plot-pm/domain/rules/known-pr';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import { firstRefRefusal } from '@plot-pm/domain/rules/reapable';
 import { answered, failed, type PortResult } from '@plot-pm/domain';
@@ -357,10 +357,15 @@ export const branchReuseReportOf = (answer: { lines: readonly string[]; code: nu
   if (answer.lines.length === 0) return ['  (none — no live slice reuses a merged branch name)'];
   return answer.lines.flatMap((line) => {
     const [, branch, plan, others, pr] = line.split('\t');
-    return [
-      `  ${branch} — ${plan} holds as ${BRANCH_NAME_REUSED}; ${others} also names it, merged PR ${pr}`,
-      `    fix: rename the branch in the slice of ${plan}`,
-    ];
+    const earliest = others.split(',')[0];
+    const own = planDateOf(plan);
+    const first = planDateOf(earliest);
+    // The earliest plan keeps the name and its merged PR. Where the dates do
+    // not order the two plans, the report cannot tell which one owns the merge.
+    const fix = own !== null && first !== null && first < own
+      ? `    fix: rename the branch in the slice of ${plan}; ${earliest} keeps the name`
+      : `    fix: rename the branch in the slice of whichever of ${plan} and ${earliest} did not merge PR ${pr}`;
+    return [`  ${branch} — ${plan} holds as ${BRANCH_NAME_REUSED}; ${others} also names it, merged PR ${pr}`, fix];
   });
 };
 
