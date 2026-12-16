@@ -3,7 +3,7 @@ import { linkIconKind, type HeaderCountPart, type PlanLine, type PlanSliceLine }
 import type { PlanRowView, ReleaseBlockView, ReleaseHeaderView } from '../lib/agent-rows/delivery-view.ts';
 import { artifactTuple, linkTuplesOf, type TupleLink } from '../lib/tuple-row.ts';
 import { TicketHrefContext } from './PlanTicketKeys.tsx';
-import { SEGMENT_CLASS } from '../lib/agent-rows/state-classes.ts';
+import { SEGMENT_CLASS } from '../lib/segment-classes.ts';
 import { LinkIcon } from './LinkIcon.tsx';
 import { LinkTupleView } from './TupleRow.tsx';
 

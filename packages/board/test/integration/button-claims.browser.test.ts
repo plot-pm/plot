@@ -37,11 +37,8 @@ afterAll(() => {
  * Two things this file pins, both from the plan
  * `2026-08-20-the-agent-panel-shows-the-agent.md`:
  *
- *   1. The Start work button's transient message. A successful dispatch used to
- *      end at *no change — see log* — a FAILURE the button cannot know happened,
- *      plus a log path rendered as transient-only text that the next re-render
- *      destroyed. It now says only *Agent work will show up shortly*, and the
- *      row moving is the confirmation.
+ *   1. The plan card carries no enabled Start work and no dispatch message:
+ *      dispatch left the card with the Delivery tab, where the row's menu owns it.
  *
  *   2. The `Status` entry. The dispatcher log — what *see log* pointed at — now
  *      has a durable home in the row's `...` menu, present whenever a dispatcher
@@ -100,132 +97,16 @@ describe('the button claims only what it knows', () => {
 
   const cardFor = (page: Page, title: string) => page.locator('article', { hasText: title });
 
-  it('a successful dispatch shows the reassurance, not a failure, and no log path', async () => {
-    // The garden is not a git repo, so no pulse lands and `Start work` refuses
-    // on a SLICED plan (it cannot know which wave is eligible). A plan with NO
-    // waves gets no summary and is left to `plot-dispatch.sh` — so that row's
-    // button acts, which is the one this test needs.
+  it('a plan card carries no enabled Start work and no dispatch reassurance', async () => {
+    // Dispatch left the card with the Delivery tab: an enabled `start-work`
+    // renders nothing on a plan card, so there is no button to click and no
+    // transient *Agent work will show up shortly* note to show.
     const page = await cat.open('a-board-that-can-act', { viewport: VIEWPORT });
-    // 202 like a real dispatch, carrying the `log` path the server still sends —
-    // the button must NOT surface it as transient text any more.
-    await page.route('**/api/dispatch', (route) =>
-      route.fulfill({
-        status: 202,
-        contentType: 'application/json',
-        body: JSON.stringify({ slug: 'fix-leaky-hose', log: '/tmp/plot-dispatch-fix-leaky-hose.log' }),
-      }));
     try {
       const card = cardFor(page, 'Fix the leaky soaker hose');
-      const button = card.getByRole('button', { name: 'Start work' });
-      await button.waitFor({ timeout: 10_000 });
-      await button.click();
-
-      // The 202 alone shows the reassurance in the card's message row, while
-      // the button stays `starting…` until the pulse resolves — never a
-      // failure, never the log path.
-      await card.getByText(/Agent work will show up shortly/).waitFor({ timeout: 10_000 });
-
-      const text = (await card.textContent()) ?? '';
-      // The old message and its two lies are both gone.
-      expect(text).not.toMatch(/no change/i);
-      expect(text).not.toContain('see log');
-      // And the log path the 202 carried never reached the page as text.
-      expect(text).not.toContain('/tmp/plot-dispatch-fix-leaky-hose.log');
-    } finally {
-      await page.close();
-    }
-  });
-
-  it('the reassurance shows in the card for about five seconds after a refresh removes Start work', async () => {
-    // The next refresh after a dispatch can take Start work off the card, which
-    // unmounts the button. The notice is the card's, so it still shows, in the
-    // card's message row, and clears itself.
-    let dispatched = false;
-    const page = await cat.open('a-board-that-can-act', {
-      viewport: VIEWPORT,
-      route: {
-        '**/api/dispatch': (route) => {
-          dispatched = true;
-          return route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ slug: 'fix-leaky-hose' }) });
-        },
-        // After the click, every refresh serves the card with no action at all.
-        '**/api/board*': async (route) => {
-          const response = await route.fetch();
-          const body = (await response.json()) as Board;
-          if (dispatched) {
-            for (const column of body.columns) {
-              for (const one of column.cards) {
-                if (one.slug === 'fix-leaky-hose') one.facts = { ...one.facts, next: { primary: null, secondary: [] } };
-              }
-            }
-          }
-          return route.fulfill({ response, json: body });
-        },
-      },
-    });
-    try {
-      const card = cardFor(page, 'Fix the leaky soaker hose');
-      const button = card.getByRole('button', { name: 'Start work' });
-      await button.waitFor({ timeout: 10_000 });
-      await button.click();
-      // The refresh removes the control, and the notice stays on the card.
-      const note = card.locator('[data-action-messages] [data-dispatched]');
-      await expect.poll(async () => (await button.count()) === 0 && (await note.count()) === 1, { timeout: 10_000, intervals: [100] })
-        .toBe(true);
-      expect(await note.textContent()).toBe('Agent work will show up shortly');
-      // It clears itself, and it never reached another plan's card.
-      expect(await page.locator('article:not(:has-text("Fix the leaky soaker hose")) [data-dispatched]').count()).toBe(0);
-      await expect.poll(() => note.count(), { timeout: 8_000 }).toBe(0);
-    } finally {
-      await page.close();
-    }
-  });
-
-  it('when no pulse confirms the dispatch, the reassurance shows again once the wait runs out', async () => {
-    // No pulse lands in this scenario, so `claimed` never moves. The 202 shows
-    // the notice for 5 s; it clears; the button waits out
-    // PULSES_BEFORE_GIVING_UP refreshes and then shows it again.
-    const page = await cat.open('a-board-that-can-act', {
-      viewport: VIEWPORT,
-      route: {
-        '**/api/dispatch': (route) =>
-          route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ slug: 'fix-leaky-hose' }) }),
-      },
-    });
-    try {
-      const card = cardFor(page, 'Fix the leaky soaker hose');
-      const note = card.locator('[data-action-messages] [data-dispatched]');
-      await card.getByRole('button', { name: 'Start work' }).click();
-      await note.waitFor({ timeout: 5_000 });
-      await expect.poll(() => note.count(), { timeout: 8_000 }).toBe(0);
-      expect(await card.getByRole('button', { name: /starting…/ }).count()).toBe(1);
-      // The wait runs out: the spinner stops and the notice is back.
-      await expect.poll(() => note.count(), { timeout: 25_000, intervals: [250] }).toBe(1);
-      expect(await card.getByRole('button', { name: 'Start work' }).count()).toBe(1);
-    } finally {
-      await page.close();
-    }
-  }, 45_000);
-
-  it('the reassurance is not a failure colour', async () => {
-    // Neutral (slate), not amber: an amber warning would re-assert the very
-    // failure the old *no change* message wrongly implied.
-    const page = await cat.open('a-board-that-can-act', { viewport: VIEWPORT });
-    await page.route('**/api/dispatch', (route) =>
-      route.fulfill({
-        status: 202,
-        contentType: 'application/json',
-        body: JSON.stringify({ slug: 'fix-leaky-hose', log: 'x' }),
-      }));
-    try {
-      const card = cardFor(page, 'Fix the leaky soaker hose');
-      const button = card.getByRole('button', { name: 'Start work' });
-      await button.waitFor({ timeout: 10_000 });
-      await button.click();
-      const note = card.locator('[data-dispatched]');
-      await note.waitFor({ timeout: 10_000 });
-      const className = (await note.getAttribute('class')) ?? '';
-      expect(className).not.toMatch(/amber|red|rose/);
+      await card.waitFor({ timeout: 10_000 });
+      expect(await card.getByRole('button', { name: 'Start work' }).count()).toBe(0);
+      expect(await page.locator('[data-dispatched]').count()).toBe(0);
     } finally {
       await page.close();
     }
