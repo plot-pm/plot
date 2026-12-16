@@ -155,7 +155,7 @@ describe('sprintFindings', () => {
   it('F1 HIGH routed fixer with a by fixer line same-sprint on the same head shows route same-sprint and one row', () => {
     const out = sprintFindings(input({
       runLog: [route('fixer HIGH F1: inside'), fixerStart, route('same-sprint HIGH F1 by fixer: leaves the slice', { at: LATER })],
-      attempts: [{ v: 1, pr: 7, attempts: [{ headSha: H1, finding: { kind: 'high', hash: 'h' }, rerouted: { route: 'ticket', reason: 'leaves the slice' } }] }],
+      attempts: [{ pr: 7, attempts: [{ headSha: H1, finding: { kind: 'high' }, rerouted: { route: 'ticket', reason: 'leaves the slice' } }] }],
     }));
     expect(out.keys).toHaveLength(1);
     expect(out.keys[0]).toMatchObject({ key: 'F1', route: 'same-sprint', reason: 'leaves the slice', result: 'open' });

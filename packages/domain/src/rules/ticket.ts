@@ -1,8 +1,6 @@
-import type { FixerAttemptsRecord } from '../entities/fixer-attempts.ts';
-import type { RouteDecisionFileReading } from '../entities/route-decision.ts';
-import type { TicketRecord, TicketRoute } from '../entities/ticket-record.ts';
-import { fixerAttemptsExhausted, fixerReroutedOn } from './fixer-attempts.ts';
-import type { ReviewCounts } from './review-verdict.ts';
+import type { FixerAttemptsFacts, RouteDecisionFileFacts, TicketRecordFacts, TicketRouteWord } from '../entities/finding-facts.ts';
+import { fixerAttemptsExhausted, fixerReroutedOn } from './attempt-budget.ts';
+import type { ReviewCounts } from './verdict-text.ts';
 
 /** The commit-status context the review writes its verdict under. */
 export const REVIEW_STATUS_CONTEXT = 'plot/review';
@@ -29,7 +27,7 @@ export type TicketReading =
  * @param head - the head SHA being asked about.
  * @returns `unread` for an unreadable record, otherwise the record's state.
  */
-export const ticketReading = (record: TicketRecord | 'none' | 'unreadable', head: string): TicketReading => {
+export const ticketReading = (record: TicketRecordFacts | 'none' | 'unreadable', head: string): TicketReading => {
   if (record === 'unreadable') return { read: 'unread' };
   if (record === 'none') return { read: 'record', ticket: 'none' };
   if (record.ticket === 'pending') return { read: 'record', ticket: 'pending' };
@@ -61,9 +59,9 @@ export interface AcceptedReading {
  * @returns the reading.
  */
 export const acceptedReading = (
-  attempts: FixerAttemptsRecord | 'none' | 'unreadable',
+  attempts: FixerAttemptsFacts | 'none' | 'unreadable',
   head: string,
-  decision: RouteDecisionFileReading | 'unaskable',
+  decision: RouteDecisionFileFacts | 'unaskable',
 ): AcceptedReading => ({
   budgetSpent: fixerAttemptsExhausted(attempts, 'high'),
   personAccepted:
@@ -109,7 +107,7 @@ export const reviewStatus = (
 
 /** One head's route on a ticket and the reason it was given. */
 export interface TicketHeadRoute {
-  readonly route: TicketRoute;
+  readonly route: TicketRouteWord;
   readonly reason: string;
 }
 
