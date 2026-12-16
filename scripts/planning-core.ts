@@ -7,7 +7,9 @@
 // `check` reads `scripts/planning-core-removals.txt` and the plan it names from
 // HEAD, compares HEAD with <base-rev>, prints one line per rule and exits 1 on
 // a refusal. `measure` prints, per manifest row, the files the row's globs
-// match at <rev> minus the kept list, beside the count the row declares.
+// match at <rev> minus the kept list, beside the count the row declares, and
+// then, per group and counted directory, the number of files outside every set
+// that import a file of the group.
 //
 // Exit 0: every rule passes or is not asked. Exit 1: a rule refuses, or the
 // manifest or the plan is missing or malformed. Exit 2: a git call fails.
@@ -376,26 +378,28 @@ export const literals = (src: string): { text: string; before: string }[] => {
 
 const IMPORT_BEFORE = /(\bfrom|\bimport|\bimport\s*\(|\brequire\s*\(|\bvi\.mock\s*\(|\bimportActual(?:<[^>]*>)?\s*\(|\bvi\.doMock\s*\()\s*$/;
 
-type Ref = { importer: string; target: string; key: string };
+/** `named` marks a reference by script or bundle name rather than by an import. */
+type Ref = { importer: string; target: string; key: string; named?: boolean };
+type Found = { target: string[]; via: string; named?: boolean };
 
-const sourceRefs = (file: string, src: string, tree: Tree): { target: string[]; via: string }[] => {
-  const out: { target: string[]; via: string }[] = [];
+const sourceRefs = (file: string, src: string, tree: Tree): Found[] => {
+  const out: Found[] = [];
   for (const { text, before } of literals(src)) {
     if (IMPORT_BEFORE.test(before)) {
       if (text.startsWith('.')) out.push({ target: resolveRelative(file, text, tree), via: text });
       else if (text.startsWith('@plot-pm/')) out.push({ target: resolvePackage(text, tree), via: text });
       continue;
     }
-    for (const m of text.matchAll(SCRIPT_TAIL)) out.push({ target: resolveScript(file, m[1], tree), via: m[1] });
+    for (const m of text.matchAll(SCRIPT_TAIL)) out.push({ target: resolveScript(file, m[1], tree), via: m[1], named: true });
   }
   return out;
 };
 
-const shellRefs = (file: string, src: string, tree: Tree): { target: string[]; via: string }[] => {
-  const out: { target: string[]; via: string }[] = [];
+const shellRefs = (file: string, src: string, tree: Tree): Found[] => {
+  const out: Found[] = [];
   for (const raw of src.split('\n')) {
     const line = raw.replace(/(^|\s)#.*$/, '');
-    for (const m of line.matchAll(SCRIPT_TAIL)) out.push({ target: resolveScript(file, m[1], tree), via: m[1] });
+    for (const m of line.matchAll(SCRIPT_TAIL)) out.push({ target: resolveScript(file, m[1], tree), via: m[1], named: true });
   }
   return out;
 };
@@ -413,7 +417,7 @@ const workflowRefs = (file: string, src: string, inSet: (f: string) => boolean):
       const p = norm(m[1]);
       if (p && !p.startsWith('packages/fleet') && inSet(p)) targets.add(p);
     }
-    for (const t of targets) out.push({ importer: file, target: t, key: `${file}\t${t}\t${line}` });
+    for (const t of targets) out.push({ importer: file, target: t, key: `${file}\t${t}\t${line}`, named: true });
   }
   return out;
 };
@@ -442,13 +446,19 @@ export const crossings = (rev: string, m: Manifest): Map<string, Ref[]> => {
     const src = blobs.get(file);
     if (src === undefined) continue;
     const dir = countedDir(file)!;
-    const push = (refs: { target: string[]; via: string }[]) => {
-      const seen = new Set<string>();
+    const push = (refs: Found[]) => {
+      const seen = new Map<string, Ref>();
       for (const r of refs) {
         const t = r.target.find(inSet);
-        if (!t || seen.has(t)) continue;
-        seen.add(t);
-        out.get(dir)!.push({ importer: file, target: t, key: `${file}\t${t}` });
+        if (!t) continue;
+        const had = seen.get(t);
+        if (had) {
+          if (!r.named) delete had.named;
+          continue;
+        }
+        const ref: Ref = { importer: file, target: t, key: `${file}\t${t}`, ...(r.named ? { named: true } : {}) };
+        seen.set(t, ref);
+        out.get(dir)!.push(ref);
       }
     };
     if (/\.ya?ml$/.test(file)) out.get(dir)!.push(...workflowRefs(file, src, inSet));
@@ -601,7 +611,31 @@ const measure = (rev: string, files_: boolean): number => {
     }
   }
   console.log(`total\t${total}`);
+  for (const line of keptImporters(rev, m, files_)) console.log(line);
   return 0;
+};
+
+/**
+ * Per group and counted directory, the files outside every set that import a
+ * file of the group (a source import or a CSS `@import`; a script or bundle
+ * named in a string is not an import): `importers <group> <directory> <n>`, followed by one
+ * `<importer> -> <target>` line per reference with `--files`. A group with no
+ * importer in a directory prints no line for it.
+ */
+export const keptImporters = (rev: string, m: Manifest, files_: boolean): string[] => {
+  const model = setModel(m);
+  const out: string[] = [];
+  const refs = crossings(rev, m);
+  for (const g of m.groups) {
+    for (const dir of COUNTED) {
+      const mine = (refs.get(dir) ?? []).filter((r) => !r.named && model.groupOf(r.target) === g.name);
+      const importers = new Set(mine.map((r) => r.importer));
+      if (importers.size === 0) continue;
+      out.push(`importers\t${g.name}\t${dir}\t${importers.size}`);
+      if (files_) for (const r of mine) out.push(`\t\t${r.importer} -> ${r.target}`);
+    }
+  }
+  return out;
 };
 
 const main = (argv: string[]): number => {
