@@ -8,7 +8,7 @@ import {
   type ReleaseUnbookedAnswer,
   type ReleaseUnbookedShown,
 } from '@plot-pm/domain/rules/release-unbooked';
-import { releaseUnbookedReadingsFor } from '@plot-pm/fleet/shared/release-world';
+import { releaseUnbookedReadingsFor } from './release-readings.ts';
 import type { ReleaseTag, ReleaseTagsReading } from '@plot-pm/domain/rules/release-card';
 import { normalizeVersion } from '@plot-pm/domain/entities/version';
 import { lastFinishOf, prRecordKey, validVersion, type LastFinish } from '@plot-pm/domain/entities/release-finish-record';

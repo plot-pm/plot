@@ -15,7 +15,7 @@ import { releaseFinishRecordIn, stateHomeFor } from '../state-home.ts';
 
 import { commitAndPush, cutBooking, localDate, recordStateReceipt, Refused, type Printer, type PushLock } from './ladder.ts';
 import { tellTrackerAbout } from './release-tracker.ts';
-import { readTagSlices, type TagSlicesPlan } from '@plot-pm/fleet/shared/release-tag-slices';
+import { readTagSlices, type TagSlicesPlan } from '../release-tag-slices.ts';
 
 /** The ports and settings the finish reads and writes through. */
 export interface FinishContext {

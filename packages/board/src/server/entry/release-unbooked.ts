@@ -4,7 +4,7 @@ import { planStoreRef } from '@plot-pm/domain/adapters/plan-store/plan-store-ref
 import { planSlug } from '@plot-pm/domain';
 import type { PlanRecord, PlanStore } from '@plot-pm/domain/ports/plan-store';
 import { releaseUnbooked, type ReleaseUnbookedAnswer } from '@plot-pm/domain/rules/release-unbooked';
-import { releaseUnbookedReadingsFor } from '@plot-pm/fleet/shared/release-world';
+import { releaseUnbookedReadingsFor } from '../release-readings.ts';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
