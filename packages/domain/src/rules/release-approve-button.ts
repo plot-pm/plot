@@ -1,4 +1,4 @@
-import type { ReleaseHoldView } from '../entities/release-hold-view.ts';
+import type { ReleaseHoldView } from '../entities/held-release.ts';
 import type { PasskeyRegistration } from './passkey-settings.ts';
 import { APPROVE_PENDING, APPROVE_REGISTER_FIRST, releaseApprovable, type ReleaseApprovable, type ReleasePrReading } from './release-approvable.ts';
 import { passkeyOriginReason } from './passkey-settings.ts';

@@ -1,5 +1,5 @@
 import { compareSemver, isSemver, normalizeVersion } from '../entities/version.ts';
-import type { ReleaseHoldView } from '../entities/release-hold-view.ts';
+import type { ReleaseHoldView } from '../entities/held-release.ts';
 import { passkeyOriginReason } from './passkey-settings.ts';
 import type { PersonDirectory } from '../entities/person.ts';
 import type { DeliveryInput, DeliveryReadings } from './delivery-placement.ts';

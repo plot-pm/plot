@@ -2,7 +2,7 @@ import type { FixerAttemptsRecord } from '../entities/fixer-attempts.ts';
 import type { RouteDecisionRecord } from '../entities/route-decision.ts';
 import type { TicketRecord } from '../entities/ticket-record.ts';
 import type { PortResult } from '../port-result.ts';
-import type { RunLogLine } from '../ports/run-log.ts';
+import type { RunLogLine } from '../entities/run-log-line.ts';
 import type { ClosedIssues } from '../ports/tracker.ts';
 import { personOutcome } from './person-outcome.ts';
 import { reviewRoutes, reviewVerdict, type FindingRoute } from './review-verdict.ts';

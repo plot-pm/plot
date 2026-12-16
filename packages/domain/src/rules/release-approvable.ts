@@ -1,5 +1,5 @@
 import type { Checks } from '../entities/pr.ts';
-import { trustedReview, type ReviewReading } from './pr-index.ts';
+import { trustedReview, type ReviewReading } from './checked-review.ts';
 import { ciCounted } from './release-checks-counted.ts';
 import type { PasskeyRegistration } from './passkey-settings.ts';
 

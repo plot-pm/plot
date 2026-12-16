@@ -1,5 +1,5 @@
 import type { DeliveredInput, SprintsValue, StoriesValue, StoryRecord } from '../entities/board-readings.ts';
-import type { BranchPlansValue } from '../entities/snapshot.ts';
+import type { BranchPlansValue } from '../entities/plan-readings.ts';
 import { answered, failed, type PortResult } from '../port-result.ts';
 import type { PlanRecord, PlanStore } from '../ports/plan-store.ts';
 import type { Refs } from '../ports/refs.ts';

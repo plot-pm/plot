@@ -1,12 +1,11 @@
-import type { PrIndexRow } from '../entities/pr-index.ts';
-import type { RunLogLine } from '../ports/run-log.ts';
-import { planSlug } from './auto-dispatch.ts';
+import type { PrIndexRow } from '../entities/pr-row.ts';
+import type { RunLogLine } from '../entities/run-log-line.ts';
 import { RELEASE_BRANCH } from './release-branch.ts';
 import { ciCounted } from './release-checks-counted.ts';
 import { releaseHeadVerdict, type ReleaseHeadReading } from './release-head.ts';
-import { trustedReview } from './pr-index.ts';
-import { reviewStartAllowed, type ReviewStart } from './review-run.ts';
-import type { ReviewRunReading } from './slice-pr-next.ts';
+import { trustedReview } from './checked-review.ts';
+import { reviewStartAllowed, type ReviewRunReading, type ReviewStart } from './head-start-budget.ts';
+import { planSlug } from './release-scope.ts';
 import type { SprintScope } from './sprint-scope.ts';
 
 /** Where a release is, in the order it passes through. */

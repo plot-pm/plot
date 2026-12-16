@@ -21,6 +21,7 @@ import type { SprintScope } from './sprint-scope.ts';
 import type { TicketReading } from './ticket.ts';
 import type { HeadRoute } from './head-route.ts';
 import type { RouteDecisionReading } from './route-decision.ts';
+import { type ReviewRunReading } from './head-start-budget.ts';
 
 /** A sibling plan's record, which that plan types when it builds its arm. */
 export type SiblingReading = { read: 'unread' } | { read: 'record' };
@@ -75,14 +76,6 @@ export type VerdictReading =
   | { read: 'verdict'; state: 'success' | 'failure'; description: string }
   | { read: 'absent' }
   | { read: 'unread' };
-
-/** The live review run on a PR, from `review-in-flight.json` through `reviewRunLive`. */
-export interface ReviewRunReading {
-  readonly head: string;
-  readonly pid: number;
-  readonly startedAt: number;
-  readonly live: boolean;
-}
 
 /** The constants and config the rule reads. */
 export interface SlicePrConfig {
@@ -882,3 +875,5 @@ export const reviewPrNext = (readings: ReviewPrNextReadings): SlicePrStep => {
   }
   return review;
 };
+
+export { type ReviewRunReading } from './head-start-budget.ts';

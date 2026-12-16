@@ -55,4 +55,4 @@ export const decodeReleaseHoldPerson = (text: string): ReleaseHoldPersonRecord |
  */
 export const encodeReleaseHoldPerson = (record: ReleaseHoldPersonRecord): string => `${JSON.stringify(record, null, 2)}\n`;
 
-export { type ReleaseHoldView, ReleaseHoldViewSchema, ReleaseHoldableWordSchema, ReleaseHoldNoneSchema } from './release-hold-view.ts';
+export { type ReleaseHoldView, ReleaseHoldViewSchema, ReleaseHoldableWordSchema, ReleaseHoldNoneSchema } from './held-release.ts';

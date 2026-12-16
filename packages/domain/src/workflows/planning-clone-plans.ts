@@ -1,5 +1,5 @@
 import type { DeliveredInput } from '../entities/board-readings.ts';
-import type { PlanEntry } from '../entities/snapshot.ts';
+import type { PlanEntry } from '../entities/plan-readings.ts';
 import { answered, failed, type PortResult } from '../port-result.ts';
 import type { PlanStore } from '../ports/plan-store.ts';
 import type { Refs } from '../ports/refs.ts';
