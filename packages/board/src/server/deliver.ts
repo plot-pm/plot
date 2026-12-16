@@ -422,8 +422,8 @@ export async function deliverability(
   // subject and still opens the next slice.
   const pulseLanding = deliveryLanding(meta, judging, judging !== null);
   // THE PULSE STAYS THE FIRST READING: a landed pulse costs no host call. Only
-  // where it refuses on a merge does the route ask `deliverabilityOf` — the PR
-  // index's MERGED rows first, then the host — so a delivery follows the merge
+  // where it refuses on a merge does the route ask `deliverabilityOf`, which
+  // asks the host, so a delivery follows the merge
   // rather than the next PR read and pulse (#3472). A host that cannot answer
   // is `merge-unconfirmed`; any other refusal without branch names keeps the
   // pulse's own answer.
@@ -433,7 +433,7 @@ export async function deliverability(
     estate === null
       ? null
       : await deliverabilityOf(
-          { planStore: estate.planStore, host: estate.host, refs: estate.refs, prIndex: estate.prIndex },
+          { planStore: estate.planStore, host: estate.host, refs: estate.refs },
           slug,
           file,
         );
