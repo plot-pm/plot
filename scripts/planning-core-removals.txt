@@ -497,6 +497,7 @@ glob packages/domain/src/adapters/ci-workflow-path.ts
 add packages/domain/src/package-entry.ts
 add packages/domain/src/subpath/rules-board-watch.ts
 add packages/domain/src/subpath/workflows-release-approve.ts
+add packages/domain/src/subpath/workflows-state-sync.ts
 
 group tests present
 row - `test/reconcile/`, `test/e2e/`, `packages/*/test/`, `packages/domain/corpus/`
