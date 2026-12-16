@@ -1,0 +1,352 @@
+// Contract test for scripts/check-planning-core.sh: public Plot keeps the
+// removed parts out, and the move set may only shrink. Each case runs the
+// script in a real throwaway git repository with a bare remote, so the merge
+// base, the manifest read from HEAD and the path resolution are the things
+// under test.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const script = path.join(here, '..', '..', 'scripts', 'check-planning-core.sh');
+
+const git = (cwd: string, ...args: string[]) => {
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
+  return r.stdout.trim();
+};
+
+const PLAN = 'docs/plans/p.md';
+const MANIFEST = 'scripts/planning-core-removals.txt';
+
+const table = (counts: { scripts: number; skills: number; server: number; rules: number }) => `# P
+
+### Move set
+
+| Group | Directory | Removed | Of | Globs |
+|---|---|---|---|---|
+| runtime | \`skills/plot/scripts/*.sh\` | ${counts.scripts} | 2 | \`plot-dispatch\` |
+| runtime | \`skills/\` | ${counts.skills} | — | \`plot-dispatch\` |
+| board | \`packages/board/src/server/\` | ${counts.server} | 2 | \`dispatch\` |
+| domain | \`packages/domain/src/rules/\` | ${counts.rules} | 5 | \`queue\`, \`merge-*\` |
+| tests | \`test/reconcile/\` | per group | — | the tests |
+
+**Kept although a glob above matches it**: \`rules/merge-subject.ts\`.
+
+### Seam files
+
+Nothing here.
+`;
+
+const manifest = (o: { runtime?: string; scriptsCount?: number; adds?: string[] } = {}) => `# fixture
+plan ${PLAN}
+
+group runtime ${o.runtime ?? 'present'}
+row ${o.scriptsCount ?? 1} \`skills/plot/scripts/*.sh\`
+glob skills/plot/scripts/plot-dispatch.sh
+row 2 \`skills/\`
+glob skills/plot-dispatch/**
+glob packages/fleet/**
+${(o.adds ?? []).map((a) => `add ${a}`).join('\n')}
+
+group board present
+row 1 \`packages/board/src/server/\`
+glob packages/board/src/server/dispatch
+
+group domain present
+row 2 \`packages/domain/src/rules/\`
+glob packages/domain/src/rules/queue
+glob packages/domain/src/rules/merge-*
+
+group tests present
+row - \`test/reconcile/\`
+
+keep packages/domain/src/rules/merge-subject.ts
+`;
+
+const BASE: Record<string, string> = {
+  [PLAN]: table({ scripts: 1, skills: 2, server: 1, rules: 2 }),
+  [MANIFEST]: manifest(),
+  'skills/plot/scripts/plot-dispatch.sh': '#!/usr/bin/env bash\necho dispatch\n',
+  'skills/plot/scripts/plot-config.sh': '#!/usr/bin/env bash\necho config\n',
+  'skills/plot/scripts/plot-ask.sh': '#!/usr/bin/env bash\nhere=$(dirname "$0")\nsource "$here/plot-config.sh"\n',
+  'skills/plot-dispatch/SKILL.md': '# plot-dispatch\n',
+  'skills/plot-dispatch/README.md': '# dev docs\n',
+  'skills/plot/SKILL.md': '# plot\n\nThe hub.\n',
+  'packages/board/src/server/dispatch.ts': 'export const dispatch = 1;\n',
+  'packages/board/src/server/board.ts': "import { plan } from '../../../domain/src/rules/plan.ts';\nexport const board = plan;\n",
+  'packages/domain/src/rules/queue.ts': 'export const queue = 1;\n',
+  'packages/domain/src/rules/merge-queue.ts': "import { queue } from './queue.ts';\nexport const mq = queue;\n",
+  'packages/domain/src/rules/merge-subject.ts': 'export const subject = 1;\n',
+  'packages/domain/src/rules/queue-order.ts': 'export const order = 1;\n',
+  'packages/domain/src/rules/plan.ts': "// the queue is not imported here\nexport const plan = 'queue';\n",
+};
+
+const write = (work: string, files: Record<string, string>) => {
+  for (const [file, body] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(work, file)), { recursive: true });
+    writeFileSync(path.join(work, file), body);
+  }
+};
+
+const commit = (work: string, msg: string) => {
+  git(work, 'add', '-A');
+  git(work, 'commit', '-q', '--allow-empty', '-m', msg);
+  return git(work, 'rev-parse', 'HEAD');
+};
+
+/** A clone of a bare remote whose `main` holds BASE, checked out on a branch. */
+const fixture = () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'plot-planning-core-'));
+  const remote = path.join(root, 'remote.git');
+  const work = path.join(root, 'work');
+  git(root, 'init', '-q', '--bare', '-b', 'main', remote);
+  git(root, 'clone', '-q', remote, work);
+  git(work, 'config', 'user.name', 'Fixture');
+  git(work, 'config', 'user.email', 'fixture@example.com');
+  write(work, BASE);
+  commit(work, 'initial');
+  git(work, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
+  git(work, 'fetch', '-q', '--no-tags', 'origin', 'main:refs/remotes/origin/main');
+  git(work, 'checkout', '-q', '-b', 'feature');
+  return { root, work };
+};
+
+const run = (work: string, args: string[] = ['pr', 'origin/main']) => {
+  const r = spawnSync('bash', [script, ...args], { cwd: work, encoding: 'utf8' });
+  return { status: r.status, out: r.stdout + r.stderr };
+};
+
+const withFixture = (fn: (fx: { root: string; work: string }) => void) => () => {
+  const f = fixture();
+  try {
+    fn(f);
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+};
+
+/** The `rule 1` count line of one directory, as [now, before]. */
+const counts = (out: string, dir: string): [number, number] => {
+  const m = new RegExp(`rule 1: ${dir.replace(/[./]/g, '\\$&')}: (\\d+) reference\\(s\\) into the set now, (\\d+) at`).exec(out);
+  assert.ok(m, `no count line for ${dir} in:\n${out}`);
+  return [Number(m[1]), Number(m[2])];
+};
+
+test('an unchanged tree passes and prints every count', withFixture(({ work }) => {
+  commit(work, 'nothing');
+  const r = run(work);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /manifest: every row matches/);
+  for (const dir of ['packages/domain/src', 'packages/domain/src/adapters', 'packages/board/src', 'skills/plot/scripts', '.github/workflows']) {
+    assert.deepEqual(counts(r.out, dir), [0, 0], dir);
+  }
+  assert.match(r.out, /rule 2: 6 tracked file\(s\) in the set now, 6 at/);
+}));
+
+test('a kept file that gains an import of a set path is refused naming both, per directory', withFixture(({ work }) => {
+  write(work, {
+    'packages/domain/src/rules/plan.ts': "import { queue } from './queue.js';\nexport const plan = queue;\n",
+  });
+  commit(work, 'import the queue');
+  const r = run(work);
+  assert.notEqual(r.status, 0, r.out);
+  assert.match(r.out, /packages\/domain\/src\/rules\/plan\.ts -> packages\/domain\/src\/rules\/queue\.ts/);
+  assert.deepEqual(counts(r.out, 'packages/domain/src'), [1, 0]);
+  assert.deepEqual(counts(r.out, 'packages/board/src'), [0, 0]);
+  assert.deepEqual(counts(r.out, 'skills/plot/scripts'), [0, 0]);
+}));
+
+test('a board import of @plot-pm/fleet and a shell source of a set script are each counted in their own directory', withFixture(({ work }) => {
+  write(work, {
+    'packages/board/src/server/board.ts': "import { x } from '@plot-pm/fleet/shared/x';\nexport const board = x;\n",
+    'skills/plot/scripts/plot-ask.sh': '#!/usr/bin/env bash\nhere=$(dirname "$0")\nsource "$here/plot-dispatch.sh"\n',
+  });
+  commit(work, 'reach the runtime');
+  const r = run(work);
+  assert.notEqual(r.status, 0, r.out);
+  assert.deepEqual(counts(r.out, 'packages/board/src'), [1, 0]);
+  assert.deepEqual(counts(r.out, 'skills/plot/scripts'), [1, 0]);
+  assert.deepEqual(counts(r.out, 'packages/domain/src'), [0, 0]);
+  assert.match(r.out, /skills\/plot\/scripts\/plot-ask\.sh -> skills\/plot\/scripts\/plot-dispatch\.sh/);
+  assert.match(r.out, /packages\/board\/src\/server\/board\.ts -> packages\/fleet\//);
+}));
+
+test('a kept file whose import merely contains a set stem is not refused', withFixture(({ work }) => {
+  write(work, {
+    'packages/domain/src/rules/plan.ts': "import { order } from './queue-order.js';\nexport const plan = order;\n",
+  });
+  commit(work, 'import the queue order');
+  const r = run(work);
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(counts(r.out, 'packages/domain/src'), [0, 0]);
+}));
+
+test('an import of a kept-list file is not counted, though a glob matches it', withFixture(({ work }) => {
+  write(work, {
+    'packages/domain/src/rules/plan.ts': "import { subject } from './merge-subject.js';\nexport const plan = subject;\n",
+  });
+  commit(work, 'import the merge subject');
+  const r = run(work);
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(counts(r.out, 'packages/domain/src'), [0, 0]);
+}));
+
+test('a kept-list file is an importer: its import of a set path is counted', withFixture(({ work }) => {
+  write(work, {
+    'packages/domain/src/rules/merge-subject.ts': "import { queue } from './queue.ts';\nexport const subject = queue;\n",
+  });
+  commit(work, 'the kept file imports the queue');
+  const r = run(work);
+  assert.notEqual(r.status, 0, r.out);
+  assert.deepEqual(counts(r.out, 'packages/domain/src'), [1, 0]);
+}));
+
+test('a new file inside a set glob is refused as growth, even with no importer', withFixture(({ work }) => {
+  write(work, { 'packages/domain/src/rules/merge-train.ts': 'export const train = 1;\n' });
+  commit(work, 'grow the set');
+  const r = run(work);
+  assert.notEqual(r.status, 0, r.out);
+  assert.match(r.out, /rule 2: the set grew by 1 file/);
+  assert.match(r.out, /packages\/domain\/src\/rules\/merge-train\.ts/);
+}));
+
+test('a new file on the kept list is not counted into the set', withFixture(({ work }) => {
+  write(work, {
+    [MANIFEST]: manifest() + 'keep packages/domain/src/rules/merge-train.ts\n',
+    'packages/domain/src/rules/merge-train.ts': 'export const train = 1;\n',
+  });
+  commit(work, 'a kept file');
+  const r = run(work);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /rule 2: 6 tracked file\(s\) in the set now, 6 at/);
+}));
+
+test('a file named on an add line joins the set without counting as growth', withFixture(({ work }) => {
+  write(work, {
+    [MANIFEST]: manifest({ adds: ['skills/plot/scripts/plot-work-gates.sh'] }),
+    'skills/plot/scripts/plot-work-gates.sh': '#!/usr/bin/env bash\necho gates\n',
+  });
+  commit(work, 'add a work gate');
+  const r = run(work);
+  assert.equal(r.status, 0, r.out);
+  write(work, { 'skills/plot/scripts/plot-ask.sh': '#!/usr/bin/env bash\n"$(dirname "$0")/plot-work-gates.sh"\n' });
+  commit(work, 'spawn it');
+  const s = run(work);
+  assert.notEqual(s.status, 0, s.out);
+  assert.deepEqual(counts(s.out, 'skills/plot/scripts'), [1, 0]);
+}));
+
+test('a SKILL.md naming plot-dispatch passes while its group reads present and is refused once it reads removed', withFixture(({ work }) => {
+  write(work, { 'skills/plot/SKILL.md': '# plot\n\nRun `/plot-dispatch` to fan out.\n' });
+  commit(work, 'name the dispatcher');
+  const present = run(work);
+  assert.equal(present.status, 0, present.out);
+  assert.match(present.out, /rule 3: no group reads removed/);
+  write(work, { [MANIFEST]: manifest({ runtime: 'removed' }) });
+  commit(work, 'remove the runtime');
+  const removed = run(work);
+  assert.notEqual(removed.status, 0, removed.out);
+  assert.match(removed.out, /rule 3: skills\/plot\/SKILL\.md:3 names plot-dispatch, which the removed group runtime took out/);
+  assert.doesNotMatch(removed.out, /skills\/plot-dispatch\/SKILL\.md:/);
+}));
+
+test('a bundle-inputs.json listing a removed source is refused; a missing one prints the skip line and passes rule 4', withFixture(({ work }) => {
+  write(work, { [MANIFEST]: manifest({ runtime: 'removed' }) });
+  commit(work, 'remove the runtime');
+  const missing = run(work);
+  assert.equal(missing.status, 0, missing.out);
+  assert.match(missing.out, /rule 4: not asked: packages\/board\/dist\/bundle-inputs\.json is missing/);
+  assert.doesNotMatch(missing.out, /rule 4: no shipped bundle/);
+  write(work, {
+    'packages/board/dist/bundle-inputs.json': JSON.stringify([
+      { shipped: 'skills/plot/scripts/board/plot-ask.mjs', inputs: ['packages/fleet/src/shared/x.ts', 'packages/board/src/server/board.ts'] },
+    ]),
+  });
+  const listed = run(work);
+  assert.notEqual(listed.status, 0, listed.out);
+  assert.match(listed.out, /rule 4: skills\/plot\/scripts\/board\/plot-ask\.mjs is built from packages\/fleet\/src\/shared\/x\.ts/);
+  write(work, {
+    'packages/board/dist/bundle-inputs.json': JSON.stringify([
+      { shipped: 'skills/plot/scripts/board/plot-ask.mjs', inputs: ['packages/board/src/server/board.ts'] },
+    ]),
+  });
+  const clean = run(work);
+  assert.equal(clean.status, 0, clean.out);
+  assert.match(clean.out, /rule 4: no shipped bundle is built from a removed group's source/);
+}));
+
+test('a manifest whose count differs from the table is refused', withFixture(({ work }) => {
+  write(work, { [MANIFEST]: manifest({ scriptsCount: 3 }) });
+  commit(work, 'miscount');
+  const r = run(work);
+  assert.notEqual(r.status, 0, r.out);
+  assert.match(r.out, /runtime `skills\/plot\/scripts\/\*\.sh`: the manifest counts 3, the table 1/);
+}));
+
+test('a table row the manifest does not carry is refused', withFixture(({ work }) => {
+  write(work, { [PLAN]: table({ scripts: 1, skills: 2, server: 1, rules: 2 }).replace('| tests |', '| domain | `packages/domain/src/ports/` | 4 | 9 | `x` |\n| tests |') });
+  commit(work, 'a new table row');
+  const r = run(work);
+  assert.notEqual(r.status, 0, r.out);
+  assert.match(r.out, /the table row domain `packages\/domain\/src\/ports\/` has no manifest row/);
+}));
+
+test('a missing manifest fails the gate rather than passing', withFixture(({ work }) => {
+  git(work, 'rm', '-q', MANIFEST);
+  commit(work, 'drop the manifest');
+  const r = run(work);
+  assert.notEqual(r.status, 0, r.out);
+  assert.match(r.out, /planning-core-removals\.txt is missing at HEAD/);
+}));
+
+test('a count that falls against the merge base passes', withFixture(({ work }) => {
+  git(work, 'rm', '-q', 'packages/domain/src/rules/merge-queue.ts');
+  write(work, { 'packages/board/src/server/board.ts': "import { dispatch } from './dispatch.ts';\nexport const board = dispatch;\n" });
+  commit(work, 'base gains one import');
+  git(work, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
+  git(work, 'fetch', '-q', '--no-tags', 'origin', 'main:refs/remotes/origin/main');
+  write(work, { 'packages/board/src/server/board.ts': 'export const board = 1;\n' });
+  git(work, 'rm', '-q', 'packages/board/src/server/dispatch.ts');
+  commit(work, 'cut the import and shrink the set');
+  const r = run(work);
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(counts(r.out, 'packages/board/src'), [0, 1]);
+  assert.match(r.out, /rule 2: 4 tracked file\(s\) in the set now, 5 at/);
+}));
+
+test('an import that moves from one counted directory to another is refused', withFixture(({ work }) => {
+  write(work, { 'packages/board/src/server/board.ts': "import { dispatch } from './dispatch.ts';\nexport const board = dispatch;\n" });
+  commit(work, 'base imports from the board');
+  git(work, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
+  git(work, 'fetch', '-q', '--no-tags', 'origin', 'main:refs/remotes/origin/main');
+  write(work, {
+    'packages/board/src/server/board.ts': 'export const board = 1;\n',
+    'packages/domain/src/rules/plan.ts': "import { queue } from './queue.ts';\nexport const plan = queue;\n",
+  });
+  commit(work, 'move the import');
+  const r = run(work);
+  assert.notEqual(r.status, 0, r.out);
+  assert.deepEqual(counts(r.out, 'packages/board/src'), [0, 1]);
+  assert.deepEqual(counts(r.out, 'packages/domain/src'), [1, 0]);
+}));
+
+test('push: growth against the before SHA fails the run and names the reference', withFixture(({ work }) => {
+  const before = git(work, 'rev-parse', 'HEAD');
+  write(work, { 'packages/domain/src/rules/plan.ts': "export { queue } from './queue.ts';\n" });
+  commit(work, 'export the queue');
+  const r = run(work, ['push', before]);
+  assert.notEqual(r.status, 0, r.out);
+  assert.match(r.out, /merge base|push start/);
+  assert.match(r.out, /packages\/domain\/src\/rules\/plan\.ts -> packages\/domain\/src\/rules\/queue\.ts/);
+}));
+
+test('an absent base ref fails rather than passing', withFixture(({ work }) => {
+  const r = run(work, ['pr', 'origin/nope']);
+  assert.notEqual(r.status, 0, r.out);
+  assert.match(r.out, /origin\/nope is absent/);
+}));
