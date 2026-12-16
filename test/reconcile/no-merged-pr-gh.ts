@@ -11,7 +11,7 @@ import path from 'node:path';
 
 const STUB = `#!/usr/bin/env bash
 if [ "$1" = api ] && [[ "$2" == */pulls\\?state=all* ]]; then
-  printf 'HTTP/2 200\\r\\n\\r\\n[]'
+  printf '[]'
   exit 0
 fi
 echo "gh stub: no host behind a path remote" >&2

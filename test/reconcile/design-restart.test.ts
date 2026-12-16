@@ -111,7 +111,7 @@ if [ "$1" = pr ] && [ "$2" = view ]; then
 elif [ "$1" = pr ] && [ "$2" = list ]; then
   ${listBody}
 elif [ "$1" = api ] && [[ "$2" == */pulls\?* ]]; then
-  printf 'HTTP/2 200\r\n\r\n%s' '${JSON.stringify(mergedAt === null ? [] : [{ number: 7, state: 'closed', merged_at: mergedAt, updated_at: mergedAt, head: { ref: 'b', sha: null }, base: { ref: 'main' } }])}'
+  printf '%s' '${JSON.stringify(mergedAt === null ? [] : [{ number: 7, state: 'closed', merged_at: mergedAt, updated_at: mergedAt, head: { ref: 'b', sha: null }, base: { ref: 'main' } }])}'
 elif [ "$1" = api ] && [ "$2" = -X ] && [ "$3" = POST ] && [[ "$4" == */pulls ]]; then
   printf '%s' '{"html_url":"${createUrl}"}'
 elif [ "$1" = repo ] && [ "$2" = view ]; then

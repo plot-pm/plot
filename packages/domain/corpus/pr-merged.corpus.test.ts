@@ -148,8 +148,7 @@ const pathWithoutGh = (dir: string): string => {
  * The stub `gh` for one case, and the file it records its argv in.
  *
  * IT ANSWERS `gh api …/pulls?…` AS REST, which is the read both lookups make:
- * a header block, as `gh api --include` prints it, then the rows with
- * `merged_at`. THE STUB ANSWERS AN EMPTY HEAD WITH EVERY ROW IT HOLDS, as the
+ * the rows with `merged_at`, as `gh api` prints them. THE STUB ANSWERS AN EMPTY HEAD WITH EVERY ROW IT HOLDS, as the
  * real host does. Measured 2026-10-01: `gh pr list --head ""` applies no
  * filter. A stub that returned nothing for an empty head would reproduce a
  * stub's idea of the defect and would pass with the guard removed.
@@ -179,7 +178,7 @@ const ghStub = (dir: string, one: Case): string => {
     `printf '%s\\n' "$@" >> ${JSON.stringify(argv)}`,
     '[ "$1" = api ] || { echo "stub gh: only gh api is served" >&2; exit 1; }',
     'per=$(sed -nE "s/.*[?&]per_page=([0-9]+).*/\\1/p" <<<"$2"); page=$(sed -nE "s/.*[?&]page=([0-9]+).*/\\1/p" <<<"$2")',
-    `PER="\${per:-30}" PAGE="\${page:-1}" node -e 'let s="";process.stdin.on("data",(d)=>{s+=d;}).on("end",()=>{const per=Number(process.env.PER),from=(Number(process.env.PAGE)-1)*per;const rows=JSON.parse(s).map((r)=>({number:r.number,state:r.mergedAt?"closed":"open",merged_at:r.mergedAt,updated_at:"2026-01-01T00:00:00Z",head:{ref:"b",sha:null},base:{ref:"main"},merge_commit_sha:null}));process.stdout.write("HTTP/2 200\\r\\n\\r\\n"+JSON.stringify(rows.slice(from,from+per)));});' <<<'${rows}'`,
+    `PER="\${per:-30}" PAGE="\${page:-1}" node -e 'let s="";process.stdin.on("data",(d)=>{s+=d;}).on("end",()=>{const per=Number(process.env.PER),from=(Number(process.env.PAGE)-1)*per;const rows=JSON.parse(s).map((r)=>({number:r.number,state:r.mergedAt?"closed":"open",merged_at:r.mergedAt,updated_at:"2026-01-01T00:00:00Z",head:{ref:"b",sha:null},base:{ref:"main"},merge_commit_sha:null}));process.stdout.write(JSON.stringify(rows.slice(from,from+per)));});' <<<'${rows}'`,
     '',
   ].join('\n'));
   return argv;

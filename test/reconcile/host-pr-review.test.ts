@@ -53,7 +53,7 @@ const ghStub = ({ view, statuses, pages = [statuses], commentPages = [view.comme
   const body = `#!/usr/bin/env bash
 case "$*" in
   *${failOn ?? 'NEVER-MATCHES'}*) echo "HTTP 502" >&2; exit 1 ;;
-  "api repos/{owner}/{repo}/pulls/7 --include") printf '%s' ${JSON.stringify(JSON.stringify({ head: { sha: view.headRefOid } }))} ;;
+  "api repos/{owner}/{repo}/pulls/7") printf '%s' ${JSON.stringify(JSON.stringify({ head: { sha: view.headRefOid } }))} ;;
   "api --paginate repos/{owner}/{repo}/issues/7/comments?per_page=100") printf '%s' ${JSON.stringify(commentPages.map((page) => JSON.stringify(page)).join(''))} ;;
   "api --paginate repos/{owner}/{repo}/commits/abc123/statuses?per_page=100") printf '%s' ${JSON.stringify(pages.map((page) => JSON.stringify(page)).join(''))} ;;
   *) exit 9 ;;
@@ -70,7 +70,6 @@ const prReview = (dir: string, { backend = 'github', num = '7' } = {}) => spawnS
     ...process.env,
     PATH: `${dir}:${process.env.PATH}`,
     PLOT_HOST: backend,
-    PLOT_BUDGET_HOME: tmp('pr-review-budget'),
   },
 });
 
