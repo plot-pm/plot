@@ -14,11 +14,12 @@ import {
   releaseViewReadingFor,
   type ReleaseViewEstate,
 } from '../../src/server/release-view-reading.ts';
+import { rmTree } from '../helpers.ts';
 
 const made: string[] = [];
 afterEach(() => {
   forgetReleaseView();
-  for (const dir of made.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+  for (const dir of made.splice(0)) rmTree(dir);
 });
 
 const opts = () => {
