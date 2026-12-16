@@ -166,7 +166,7 @@ The compiler's list on `0d43a2b00` with the corrected move set deleted. Each ent
 
 ### Remove the Delivery tab
 
-- `infra/remove-the-delivery-tab` — runs before the runtime removal, so `packages/fleet` still exists while the tab leaves; removes the board group and the board's `@plot-pm/fleet` dependency with it: the Delivery extension, its 29 components, `lib/agent-rows/`, `delivery.css`, the 39 server files and 35 entries, and the work-gate entry and its hook line <!-- builds: removal of the board group; hooks.json with one entry; the board group marked removed in planning-core-removals.txt --> <!-- tests: fails first. packages/board/test/integration: the board with no extension installed shows Discovery and Planning and the Release view, and ?tab=delivery redirects to planning (fails before: the in-repo Delivery extension answers). check-planning-core.sh: no board source or bundle input lies in the set -->
+- `infra/remove-the-delivery-tab` — runs before the runtime removal, so `packages/fleet` still exists while the tab leaves; removes the board group and the board's `@plot-pm/fleet` dependency with it: the Delivery extension, its 29 components, `lib/agent-rows/`, `delivery.css`, the 39 server files and 35 entries, and the work-gate entry and its hook line <!-- builds: removal of the board group; hooks.json with one entry; the board group marked removed in planning-core-removals.txt --> <!-- tests: fails first. packages/board/test/integration: the board with no extension installed shows Discovery and Planning and the Release view, and ?tab=delivery redirects to planning (fails before: the in-repo Delivery extension answers). check-planning-core.sh: no board source or bundle input lies in the set --> → #4279
 
 ### Remove the agent runtime
 
