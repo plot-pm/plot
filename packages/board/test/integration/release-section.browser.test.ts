@@ -103,7 +103,7 @@ describe('the Planning tab\'s Release section', () => {
         expect(await section.locator('[data-testid="release-section-merge-command"]').textContent()).toBe(`plot-ask.mjs merge 300 ${HEAD}`);
 
         const approve = section.getByRole('button', { name: 'Approve release' });
-        await expect.poll(() => approve.isEnabled(), { timeout: 10_000 }).toBe(true);
+        await expect.poll(() => approve.getAttribute('aria-disabled'), { timeout: 10_000 }).toBe(null);
         await approve.click();
         await expect.poll(() => posted.approve.length, { timeout: 10_000 }).toBe(1);
         expect(posted.approve[0]).toEqual({
@@ -116,7 +116,7 @@ describe('the Planning tab\'s Release section', () => {
           .toBe('Release PR #300 approved with passkey Y3JlZA.');
 
         const finish = section.getByRole('button', { name: 'Book as Released' });
-        await expect.poll(() => finish.isEnabled(), { timeout: 10_000 }).toBe(true);
+        await expect.poll(() => finish.getAttribute('aria-disabled'), { timeout: 10_000 }).toBe(null);
         await finish.click();
         await expect.poll(() => posted.finish.length, { timeout: 10_000 }).toBe(1);
         expect(posted.finish[0]).toEqual({ version: 'v2.7.0' });

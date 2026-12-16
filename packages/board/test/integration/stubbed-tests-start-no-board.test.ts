@@ -600,7 +600,8 @@ describe('a browser test that stubs its own state starts no board', () => {
 // 113 → 114 on 2026-12-14: `a-base-hold-disables-dispatch.browser.test.ts`, for a slice whose plan's `Base:` reads `base-unreadable`:
 // its Start work is disabled with the note as the reason. It serves its state through the catalogue and starts no board.
 // 114 → 116 on 2026-12-15: `board-tabs.browser.test.ts`, for the board's tabs following the registered board extensions and the redirect of `?tab=delivery` and `?tab=agents` to Planning when no extension answers; it serves its state through the catalogue and starts no board. And `extension-outside-repo.test.ts`, for an extension in a plugin root outside the repository whose tab mounts and unmounts; it starts a real board.
-const EXPECTED_FILES = 116;
+// 116 → 117 on 2026-12-16: `release-section.browser.test.ts`, for the Planning tab's Release section approving with a stubbed passkey and booking as released with fleetd absent, on a GitHub and a Bitbucket reading, and fitting at 375 px; it serves its state through the catalogue and starts no board.
+const EXPECTED_FILES = 117;
 /**
  * 454 → 457 → 461 ON 2026-09-01, and both raises added tests to the CATALOGUE.
  *
@@ -1036,7 +1037,8 @@ const EXPECTED_FILES = 116;
 // 811 → 820 on 2026-12-15: the four `it(` in the new `board-tabs.browser.test.ts` and the five in the new `extension-outside-repo.test.ts` (114 → 116 files): three tabs with Delivery registered and two without; `?tab=delivery` and `?tab=agents` open Planning and rewrite the address when no extension answers; `?tab=agents` opens Delivery when it is registered; an extension outside the repository is listed, answers its route, serves its client module, and mounts its tab and runs its cleanup on leaving it. Added, not moved.
 // 820 → 823 on 2026-12-16: the two `it(` added to `board-tabs.browser.test.ts` and the one added to `the-board-opens-offline.browser.test.ts`: `?tab=delivery` stays in the address while `/api/extensions` does not answer and opens Delivery once a later read answers; a client module whose mount throws is named in its tab; offline, `?tab=delivery` opens Delivery from the extension list the service worker kept and keeps the tab in the address. Added, not moved.
 // 823 → 824 on 2026-12-16: the one `it(` added to `board-tabs.browser.test.ts`: a read of `/api/extensions` that never settles is given up, and a later read opens Delivery with `?tab=delivery` kept in the address. Added, not moved.
-const EXPECTED_TESTS = 824;
+// 824 → 826 on 2026-12-16: the two `it(` in the new `release-section.browser.test.ts` (116 → 117 files): the Release section approves with the passkey and books as released with fleetd absent, once per backend from one declaration; and every control stays inside the section at 375 px. Added, not moved.
+const EXPECTED_TESTS = 826;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an

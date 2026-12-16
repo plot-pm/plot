@@ -9,26 +9,36 @@ import {
 import { approveReleaseView, readReleaseViewReading } from '../lib/release-view.ts';
 import { finishReleaseVersion } from '../lib/release-finish.ts';
 import { WriteBlock } from '../lib/offline-copy.ts';
+import { boardUrl } from '../lib/board-path.ts';
+import { useReasonTooltip } from './ui/reason-tooltip.tsx';
 
 /** How often the section asks `GET /api/release-view` again, in milliseconds. */
 export const RELEASE_SECTION_POLL_MS = 60_000;
 
-/** One action: the button, and the disabled reason as its title and as a caption under it. */
+/** One action: the button, and the disabled reason as its title, its reason tooltip and a caption under it. */
 const ActionButton = ({ action, block, testId, onClick }: { action: ReleaseViewAction; block: string | null; testId: string; onClick: () => void }) => {
   const reason = block ?? (action.state === 'disabled' ? action.reason : '');
+  const tip = useReasonTooltip(reason === '' ? null : reason);
+  const inert = reason !== '';
   return (
     <span className="flex min-w-0 max-w-full flex-col items-start gap-1">
-      <button
-        type="button"
-        data-testid={testId}
-        disabled={block !== null || action.state === 'disabled'}
-        title={reason || undefined}
-        onClick={onClick}
-        className="rounded-md border border-slate-300 px-3 py-1 text-sm font-medium text-slate-800 enabled:hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:text-slate-100 dark:enabled:hover:bg-slate-800"
-      >
-        {action.label}
-      </button>
-      {reason !== '' && <span data-testid={`${testId}-reason`} className="min-w-0 max-w-full break-words text-xs text-slate-500 dark:text-slate-400">{reason}</span>}
+      <span {...tip.wrapperProps}>
+        <button
+          {...tip.triggerProps}
+          type="button"
+          data-testid={testId}
+          aria-disabled={inert || undefined}
+          title={reason || undefined}
+          onClick={() => (inert ? tip.show() : onClick())}
+          className={`rounded-md border border-slate-300 px-3 py-1 text-sm font-medium text-slate-800 dark:border-slate-600 dark:text-slate-100 ${
+            inert ? 'cursor-not-allowed opacity-60' : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          {action.label}
+        </button>
+        {tip.tooltip}
+      </span>
+      {inert && <span data-testid={`${testId}-reason`} className="min-w-0 max-w-full break-words text-xs text-slate-500 dark:text-slate-400">{reason}</span>}
     </span>
   );
 };
@@ -38,8 +48,8 @@ const ActionButton = ({ action, block, testId, onClick }: { action: ReleaseViewA
  * approve with the passkey, Book as Released, and the hand merge command.
  *
  * Reads `GET /api/release-view` and no fleet payload. `releaseViewOf` decides every fact, label and
- * reason; the section only renders them. Every control always shows, and a disabled control carries
- * its reason as its title and as a caption under it.
+ * reason; the section only renders them. Every control always shows, and a disabled control is
+ * `aria-disabled` and carries its reason as its title, its reason tooltip and a caption under it.
  *
  * @param passkey - the registration answer for the page's origin, `null` while unread.
  * @param initial - a reading to start from; the section reads the route where absent.
@@ -99,7 +109,7 @@ export const ReleaseSection = ({ passkey, initial }: { passkey: PasskeyRegistrat
         <p data-testid="release-section-pr" className="min-w-0 break-words">
           {view.pr.state === 'open' ? (
             <>
-              <a href={view.pr.url} target="_blank" rel="noreferrer" className="font-medium underline">
+              <a href={boardUrl(view.pr.url)} target="_blank" rel="noreferrer" className="font-medium underline">
                 #{view.pr.number}
               </a>{' '}
               <span className="break-all">{view.pr.branch}</span>

@@ -27,7 +27,7 @@ describe('ReleaseSection', () => {
     expect(html).toContain('no Review app configured');
     expect(html).toContain(view.unbooked.state === 'owed' ? view.unbooked.status : '');
     expect(html).toMatch(/<button[^>]*data-testid="release-section-approve"[^>]*>Approve release<\/button>/);
-    expect(html).not.toMatch(/<button[^>]*data-testid="release-section-approve"[^>]* disabled=""/);
+    expect(html).not.toMatch(/<button[^>]*data-testid="release-section-approve"[^>]*aria-disabled="true"/);
     expect(html).toMatch(/<button[^>]*data-testid="release-section-finish"[^>]*>Book as Released<\/button>/);
     expect(html).toContain(`plot-ask.mjs merge 42 ${HEAD}`);
     expect(html).toContain(view.merge.reason);
@@ -35,8 +35,8 @@ describe('ReleaseSection', () => {
 
   it('shows every control disabled with its reason as title and caption while the reading is unread', () => {
     const html = render(null);
-    expect(html).toMatch(/<button[^>]*data-testid="release-section-approve"[^>]*disabled=""[^>]*>Approve release/);
-    expect(html).toMatch(/<button[^>]*data-testid="release-section-finish"[^>]*disabled=""[^>]*>Book as Released/);
+    expect(html).toMatch(/<button[^>]*data-testid="release-section-approve"[^>]*aria-disabled="true"[^>]*>Approve release/);
+    expect(html).toMatch(/<button[^>]*data-testid="release-section-finish"[^>]*aria-disabled="true"[^>]*>Book as Released/);
     expect(html).toContain(`title="${RELEASE_VIEW_UNREAD}"`);
     expect(html).toContain(`data-testid="release-section-approve-reason" class="min-w-0 max-w-full break-words text-xs text-slate-500 dark:text-slate-400">${RELEASE_VIEW_UNREAD}`);
     expect(html).not.toContain('no release PR is open');
@@ -52,7 +52,7 @@ describe('ReleaseSection', () => {
 
   it('disables approve where no passkey is registered, and still offers Book as Released', () => {
     const html = render(reading, { registered: false, port: 7777 } as typeof passkey);
-    expect(html).toMatch(/<button[^>]*data-testid="release-section-approve"[^>]*disabled=""/);
-    expect(html).not.toMatch(/<button[^>]*data-testid="release-section-finish"[^>]* disabled=""/);
+    expect(html).toMatch(/<button[^>]*data-testid="release-section-approve"[^>]*aria-disabled="true"/);
+    expect(html).not.toMatch(/<button[^>]*data-testid="release-section-finish"[^>]*aria-disabled="true"/);
   });
 });
