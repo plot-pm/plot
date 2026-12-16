@@ -271,5 +271,7 @@ export * from './workflows/slice-spend.ts';
 export * from './workflows/supervise.ts';
 export * from './workflows/agent-loop.ts';
 export * from './workflows/merge.ts';
+// `merge.ts` still exports its own release approval; the root names the hand-merge one.
+export { releaseApproveAt, type ReleaseApproveResult } from './workflows/release-approve.ts';
 export * from './workflows/repair-pr.ts';
 export * from './workflows/spend-rate.ts';

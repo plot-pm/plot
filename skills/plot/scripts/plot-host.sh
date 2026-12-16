@@ -111,6 +111,7 @@
 #                                 (exit 0) where none merged. The same query
 #                                 `pr-merge-commit` runs. EXIT 3 is the question
 #                                 failing.
+#   branch-checks <branch>         one JSON line `{"sha","checks"}`: the branch head the host names and its CI checks (`green|pending|failing|none`), without `plot/main` and `plot/review`. EXIT 3 is the read failing.
 #   pr-review <number>             one JSON line `{"sha","state","description","time","bypass","statuses"}`:
 #                                 the PR's head sha, the newest `plot/review`
 #                                 status on it from ANY writer
@@ -4205,6 +4206,20 @@ case "$op" in
       && jq -nc --arg sha "$sha" --slurpfile cm <(printf '%s' "$cm") --slurpfile st <(printf '%s' "$st") '[$st[][] | select(.context == "plot/review")] as $s | $s[0] as $m | {sha: $sha, state: ($m.state // "absent"), description: ($m.description // ""), time: ($m.updated_at // ""), bypass: any($cm[][]; .body | startswith("review-bypass:")), statuses: [$s[] | {state, description: (.description // ""), time: (.updated_at // ""), writer: (.creator.login // "")}]}' \
       || die3 "pr-review: the read failed" ;;
 
+  branch-checks)
+    # A BRANCH HEAD'S CI CHECKS, asked of the host: `{sha, checks}`, without `plot/main` and `plot/review`.
+    # `checks` reads `none` where the host lists no check; a caller reads that as no answer, never as green.
+    br="${1:?branch-checks needs a branch}"
+    if [ "$be" = "github" ]; then
+      sha="$(gh api "repos/{owner}/{repo}/commits/$(url_encode "$br")" --jq .sha)" && ck="$(gh api --paginate "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100")" && st="$(gh api --paginate "repos/{owner}/{repo}/commits/$sha/status?per_page=100")" \
+        && jq -cs --arg sha "$sha" "$CHECKS_OF"'{sha: $sha, checks: colour_of([.[] | (.check_runs // [])[] | {name, status: ((.status // "") | ascii_upcase), conclusion: ((.conclusion // "") | ascii_upcase)}] + [.[] | (.statuses // [])[] | {context, state: ((.state // "") | ascii_upcase)}] | map(select((.context // .name // "") | IN("plot/main", "plot/review") | not)))}' <<<"$ck$st" \
+        || die3 "branch-checks: the read failed"
+    else
+      sha="$(bb api "/repositories/{ws}/{repo}/refs/branches/$(url_encode "$br")" | jq -re '.target.hash')" && st="$(_bb_paged_walk "/repositories/{ws}/{repo}/commit/$sha/statuses?pagelen=50" "bitbucket branch-checks" "a status on a later page would be missed" "")" \
+        && jq -c --arg sha "$sha" "$CHECKS_OF"'{sha: $sha, checks: colour_of([.[] | select(.key | IN("plot/main", "plot/review") | not) | {state: ({SUCCESSFUL: "SUCCESS", INPROGRESS: "PENDING"}[.state] // "FAILURE")}])}' <<<"$st" \
+        || die3 "branch-checks: the read failed"
+    fi ;;
+
   pr-create)
     pr_text_args pr-create "$@"
     [ -n "$title" ] || die "pr-create needs --title"
@@ -5761,6 +5776,6 @@ case "$op" in
     gh_edit_or_post_comment "$cid" pr "$num" "${2:?pr-comment needs a body}" || gh_fail; rm -f "$HOST_ERR" ;;
 
   *)
-    die "unknown op '$op' (backend|default-branch|pr-state|pr-create|pr-merge|pr-list|issue-list|issue-view|issue-status|issue-open|issue-label|issue-comment|issue-comment-read|issue-close|version-list|pr-body|pr-review|limit|ci-limit|spend-rate|commit-status|pr-comment)"
+    die "unknown op '$op' (backend|default-branch|pr-state|pr-create|pr-merge|pr-list|issue-list|issue-view|issue-status|issue-open|issue-label|issue-comment|issue-comment-read|issue-close|version-list|pr-body|pr-review|branch-checks|limit|ci-limit|spend-rate|commit-status|pr-comment)"
     ;;
 esac

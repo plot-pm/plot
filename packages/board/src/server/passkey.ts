@@ -11,7 +11,7 @@ import { agentLogPath } from './agent-log.ts';
 import { recordActionReceipt } from './action-receipt.ts';
 import type { BuildBoardOptions } from './board.ts';
 import { declaredOrigins, isSameOrigin, readJsonBody } from './http.ts';
-import { mergePortsFor } from './entry/merge-ports.ts';
+import { handMergePortsFor } from './entry/hand-merge-ports.ts';
 import { finishContextFor } from './entry/release-finish-ports.ts';
 import { finishRelease, recordedOutcome, type FinishContext } from './entry/release-finish.ts';
 import { prRecordKey } from '@plot-pm/domain/entities/release-finish-record';
@@ -359,7 +359,7 @@ export const handlePasskeyRegister = async (
 export const startFinish = (
   opts: BuildBoardOptions,
   pr: number,
-  contextFor: (opts: BuildBoardOptions) => Promise<FinishContext> = async (o) => finishContextFor(o, await mergePortsFor(o, 'person')),
+  contextFor: (opts: BuildBoardOptions) => Promise<FinishContext> = async (o) => finishContextFor(o, await handMergePortsFor(o, 'person')),
 ): Promise<void> => {
   const log = agentLogPath(opts.repoRoot, 'release', `approve-${pr}`, 'log');
   const line = (s: string): void => {
@@ -433,7 +433,7 @@ export const handleReleaseApprove = async (
   // Above the approval, because the controller's authorisation precedes the
   // write it authorises; the receipt names the credential that proved the person.
   if (proof.kind === 'verified') recordActionReceipt(opts.repoRoot, 'release-approve', `${pr} passkey:${proof.credentialId}`);
-  const approve = deps.approve ?? (async (n: number, head: string, by: { credentialId: string } | 'none') => releaseApproveAt(await mergePortsFor(opts, 'person'), n, head, by));
+  const approve = deps.approve ?? (async (n: number, head: string, by: { credentialId: string } | 'none') => releaseApproveAt(await handMergePortsFor(opts, 'person'), n, head, by));
   const result = await approve(pr, sha, proof.kind === 'verified' ? { credentialId: proof.credentialId } : 'none');
   if (!result.approved) {
     await lift();

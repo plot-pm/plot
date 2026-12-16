@@ -9,26 +9,20 @@ import { answered, type StateHome } from '@plot-pm/domain';
 import { baseRepairFile, repairRecordFile } from '@plot-pm/domain/adapters';
 import { REPAIR_RECORD_VERSION, type RepairRecord } from '@plot-pm/domain/entities/repair-record';
 
-import type { MergePorts, NameRepairPrPorts } from '../../src/server/entry/merge.ts';
+import type { NameRepairPrPorts } from '../../src/server/entry/merge.ts';
 import { removeTree } from '../rm-tree.ts';
 import { gitStateHome } from '../state-home-root.ts';
 
 /**
- * `plot-ask.mjs repair-pr <pr>` and the repair ports `plot-ask.mjs merge`
- * hands `mergeAt`. Both workflows are replaced, so nothing reaches a host:
+ * `plot-ask.mjs repair-pr <pr>`. The workflow is replaced, so nothing reaches a host:
  * the test captures the ports the entry builds.
  */
 
 const named: NameRepairPrPorts[] = [];
-const merged: MergePorts[] = [];
 vi.mock('../../src/server/entry/merge.ts', () => ({
   nameRepairPrAt: vi.fn(async (ports: NameRepairPrPorts, pr: number) => {
     named.push(ports);
     return pr === 2942 ? { named: true, pr, branch: 'bug/main-repair-aaaaaaaaaaaa' } : { named: false, reason: 'pr-not-open', detail: 'stubbed' };
-  }),
-  mergeAt: vi.fn(async (ports: MergePorts) => {
-    merged.push(ports);
-    return { merged: false, reason: 'host-refused', detail: 'stubbed' };
   }),
 }));
 
@@ -63,7 +57,6 @@ const restore = (name: string, value: string | undefined): void => {
 
 afterEach(() => {
   named.splice(0);
-  merged.splice(0);
   vi.restoreAllMocks();
   restore('PLOT_REPO_ROOT', savedEnv.root);
   restore('PLOT_SCRIPTS_DIR', savedEnv.scripts);
@@ -147,17 +140,5 @@ describe('plot-ask repair-pr', () => {
     process.env.PLOT_UNATTENDED = '1';
     await run(['repair-pr', '2942'], HERE, vi.fn());
     expect(named[0]!.caller).toBe('unattended');
-  });
-});
-
-describe('plot-ask merge hands mergeAt the repair ports', () => {
-  it('passes the repository\'s record file, a CI connector and the declared checks', async () => {
-    await repoWithRecord();
-    expect(await run(['merge', '7', 'a'.repeat(40)], HERE, vi.fn())).toBe(1);
-    expect(merged).toHaveLength(1);
-    const ports = merged[0]!;
-    expect(await ports.repair!.read()).toEqual(answered(RECORD));
-    expect(typeof ports.build!.runsForSha).toBe('function');
-    expect(Array.isArray(ports.checks)).toBe(true);
   });
 });

@@ -19,7 +19,7 @@ import { trackerTransportStatusLine } from '@plot-pm/domain/rules/tracker-transp
 import { spawnerStatus, spawnerStatusText, spawnerStatusLines, bundleDriftDetected, bundleDriftText } from '@plot-pm/domain/rules/spawn-contract';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import { askOnce, askOncePerEstate, newMemory, type Question } from './ask.ts';
-import { mergeAt, nameRepairPrAt, type MergeResult } from './merge.ts';
+import { handMergeAt, nameRepairPrAt, type HandMergeResult } from './merge.ts';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import { appendPersonLine, type PersonLine } from './person-line.ts';
 import { readPlanLines } from '@plot-pm/fleet/shared/plan-lines';
@@ -29,7 +29,7 @@ import { prHoldAt, prHoldLiftAt, prHoldPortsFor } from './pr-hold.ts';
 import { routeDecide, routeDecidePortsFor } from './route-decide.ts';
 import { ticketPlanRetryAt, ticketPlanRetryPortsFor } from './ticket-plan-retry.ts';
 import { editHoldAt, editHoldLiftAt, editHoldPortsFor } from './edit-hold.ts';
-import { mergePortsFor } from './merge-ports.ts';
+import { handMergePortsFor } from './hand-merge-ports.ts';
 import { finishContextFor, versionFinishContextFor } from './release-finish-ports.ts';
 import { finishExitCode, finishRelease, finishReleaseVersion, releaseVersionArg } from './release-finish.ts';
 import { recordActionReceipt } from '../action-receipt.ts';
@@ -94,7 +94,7 @@ import { answered, failed, type PortResult } from '@plot-pm/domain';
  * **`merge` IS A WRITE TOO, AND IT FOLLOWS THE SAME SHAPE.** It dispatches on
  * `argv[0]` before {@link questionFrom} and prints one JSON line; it exits 0
  * when the PR merged and 1 when a rule or the host refused, the reason being in
- * the line. {@link mergeAt} is the workflow's caller.
+ * the line. {@link handMergeAt} is the workflow's caller.
  *
  * **`repair-pr` IS A WRITE OF THE SAME SHAPE.** It records a PR as the repair
  * PR of the open red episode on `.plot/state/repair-record.json`, through
@@ -574,7 +574,7 @@ export const questionFrom = (argv: string[]): Question | null => {
  * @returns whether the append succeeded; never rejects.
  */
 export const appendHandMergeLine = async (
-  result: Extract<MergeResult, { merged: true }>,
+  result: Extract<HandMergeResult, { merged: true }>,
   log: RunLog,
   planOf: (branch: string) => Promise<string>,
   now: () => number = Date.now,
@@ -660,7 +660,7 @@ export const run = async (
       return 2;
     }
     const { opts } = contextFrom(here);
-    const result = await mergeAt(await mergePortsFor(opts), Number(pr), sha);
+    const result = await handMergeAt(await handMergePortsFor(opts), Number(pr), sha);
     write(`${JSON.stringify(result)}\n`);
     if (!result.merged) return 1;
     // THE MERGE HAS LANDED: a failed append is reported and never changes the exit code.
@@ -688,7 +688,7 @@ export const run = async (
     }
     const { opts } = contextFrom(here);
     recordActionReceipt(opts.repoRoot, 'release-approve', pr);
-    const ports = await mergePortsFor(opts);
+    const ports = await handMergePortsFor(opts);
     // The command line carries no passkey assertion, so it is refused
     // `person-unproven` whatever its caller reads: the approval is the board button's.
     const result = await releaseApproveAt(ports, Number(pr), sha, 'none');
