@@ -57,7 +57,7 @@ import { handleImplement, implementStatus } from './implement.ts';
 import { handleDrop } from './drop.ts';
 import { handleReleaseClaim } from './release-claim.ts';
 import { startEventHub } from './channel-events.ts';
-import { extensionListing, handleExtensionRequest, loadBoardExtensions } from './extensions.ts';
+import { extensionListing, handleExtensionRequest, loadBoardExtensions, ownRootOf } from './extensions.ts';
 import { pluginRegistryFile } from '@plot-pm/domain/adapters/plugin-registry/plugin-registry-file';
 import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 import { logDir, processLog, truncateInherited } from '@plot-pm/fleet/shared/process-log';
@@ -257,13 +257,11 @@ primeWorktreeRoot(opts.repoRoot, (key, fallback) =>
 void primeAgentSettings(scriptsFor(opts));
 
 /**
- * The board extensions, loaded once at start from the plugin that ships this
- * board and from every install the plugin registry names for this repository.
- * The plugin root that ships the board is the one whose
- * `skills/plot/scripts/board/` holds this artifact; Plot's own root carries the
- * in-repo Delivery extension.
+ * The board extensions, loaded once at start from the root that ships this
+ * board ({@link ownRootOf}) and from every install the plugin registry names
+ * for this repository. Both roots that ship the board carry the in-repo
+ * Delivery extension.
  */
-const BOARD_DIR_SUFFIX = path.join('skills', 'plot', 'scripts', 'board');
 const mainRoot = ((): string => {
   const home = stateHomeAtSync(opts.repoRoot);
   return 'home' in home ? home.home : opts.repoRoot;
@@ -271,7 +269,7 @@ const mainRoot = ((): string => {
 const extensions = await loadBoardExtensions({
   registry: pluginRegistryFile(),
   repoRoot: mainRoot,
-  ownRoot: here.endsWith(BOARD_DIR_SUFFIX) ? path.resolve(here, '../../../..') : null,
+  ownRoot: ownRootOf(here),
   log: (line) => console.warn(line),
 });
 

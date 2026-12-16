@@ -9,7 +9,8 @@ import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
  * shows three tabs; with none it shows two, and `?tab=delivery` and
  * `?tab=agents` open Planning and rewrite the URL to `?tab=planning`. A list
  * that does not answer is unknown, not empty: the tab stays in the URL until a
- * later read answers. A client module whose mount throws is named in its tab.
+ * later read answers, and a read that never settles is given up and retried.
+ * A client module whose mount throws is named in its tab.
  * `board-tabs-follow-extensions.test.ts` holds what the server lists.
  */
 
@@ -95,6 +96,29 @@ describe('the board tabs follow the listed extensions (real browser, served stat
       await page.close();
     }
   }, 60_000);
+
+  it('gives up a read of the extension list that never settles, and opens Delivery once a later read answers', async () => {
+    let asked = 0;
+    const page = await cat.open('an-empty-estate', {
+      tab: 'delivery',
+      route: {
+        '**/api/extensions': (route: Route) => {
+          asked += 1;
+          // The first read hangs, as after a dropped connection; every later read answers.
+          if (asked === 1) return new Promise<void>(() => undefined);
+          return route.fulfill({ json: { extensions: [{ id: 'delivery', label: 'Delivery', client: false }] } });
+        },
+      },
+    });
+    try {
+      const current = page.getByRole('navigation', { name: 'Views' }).locator('[aria-current="page"]');
+      await expect.poll(() => current.textContent(), { timeout: 50_000 }).toBe('Delivery');
+      expect(asked).toBeGreaterThanOrEqual(2);
+      expect(new URL(page.url()).searchParams.get('tab')).toBe('delivery');
+    } finally {
+      await page.close();
+    }
+  }, 90_000);
 
   it('names a client module whose mount throws in its tab', async () => {
     const page = await cat.open('an-empty-estate', {

@@ -28,7 +28,14 @@ export interface ExtensionResponse {
   readonly body: unknown;
 }
 
-/** One server route, mounted at `/api/ext/<id>/<path>`. */
+/**
+ * One server route, mounted at `/api/ext/<id>/<path>`.
+ *
+ * A `GET` route only reads: the board applies no same-origin check and no
+ * write gate to it, and any web page can send a cross-origin `GET` to a board
+ * on the loopback address. A route that changes state must be a `POST`, which
+ * the board answers only for a same-origin request that its write gate admits.
+ */
 export interface ExtensionRoute {
   readonly method: 'GET' | 'POST';
   readonly path: string;

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { PluginRegistry } from '@plot-pm/domain/ports/plugin-registry';
 
-import { extensionListing, handleExtensionRequest, loadBoardExtensions, type LoadedExtension } from '../../src/server/extensions.ts';
+import { extensionListing, handleExtensionRequest, loadBoardExtensions, ownRootOf, type LoadedExtension } from '../../src/server/extensions.ts';
 
 /**
  * A plugin root's `board-extension.json` adds a tab: the loader reads it, the
@@ -109,6 +109,20 @@ const ask = async (
   });
   return { handled, answer };
 };
+
+describe('ownRootOf', () => {
+  it('answers the plugin root for a board under skills/plot/scripts/board', () => {
+    expect(ownRootOf(path.join('/plugins', 'plot', 'skills', 'plot', 'scripts', 'board'))).toBe(path.join('/plugins', 'plot'));
+  });
+
+  it('answers the package root for a board under the npm package dist directory', () => {
+    expect(ownRootOf(path.join('/app', 'node_modules', '@plot-pm', 'board', 'dist'))).toBe(path.join('/app', 'node_modules', '@plot-pm', 'board'));
+  });
+
+  it('answers null for any other directory', () => {
+    expect(ownRootOf(path.join('/tmp', 'boards'))).toBeNull();
+  });
+});
 
 describe('board extension loader', () => {
   it('loads the extension a registered plugin root declares', async () => {

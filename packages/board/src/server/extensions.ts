@@ -60,6 +60,23 @@ const importWithin = async (href: string, ms: number): Promise<Record<string, un
   }
 };
 
+/**
+ * The root that ships the running board, whose `board-extension.json` the
+ * loader reads first.
+ *
+ * @param here - the directory that holds the running board artifact.
+ * @returns the plugin root four levels up where `here` ends with
+ *   `skills/plot/scripts/board`; the package root one level up where `here` is
+ *   a directory named `dist`, as in the npm package `@plot-pm/board`; `null`
+ *   for every other directory.
+ */
+export const ownRootOf = (here: string): string | null => {
+  const dir = path.resolve(here);
+  if (dir.endsWith(path.join('skills', 'plot', 'scripts', 'board'))) return path.resolve(dir, '../../../..');
+  if (path.basename(dir) === 'dist') return path.dirname(dir);
+  return null;
+};
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 

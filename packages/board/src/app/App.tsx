@@ -226,7 +226,9 @@ const parseTab = (): Tab => {
  */
 const readExtensions = async (): Promise<BoardExtensionListing[] | null> => {
   try {
-    const res = await fetch(boardUrl('/api/extensions'));
+    // Bounded like the board and fleet polls: a read that never settles would
+    // hold the one-at-a-time guard and stop every later retry.
+    const res = await fetch(boardUrl('/api/extensions'), { signal: AbortSignal.timeout(POLL_TIMEOUT_MS) });
     if (!res.ok) return null;
     const body = (await res.json()) as { extensions?: unknown };
     return Array.isArray(body.extensions) ? (body.extensions as BoardExtensionListing[]) : null;
