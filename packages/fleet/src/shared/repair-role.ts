@@ -15,7 +15,7 @@ import { roleFilesAt } from './role-files.ts';
 export interface RepairRoleDeps {
   /** The repository root; the role's files and its run record live under `.plot/state/main-repair/`. */
   repoRoot: string;
-  /** Where `board/plot-gate.mjs` is; the gate bundle outside every desk tree. */
+  /** Where `board/plot-work-gate.mjs` is; the gate bundle outside every desk tree. */
   scriptsDir: string;
   trees: Pick<Trees, 'list' | 'fetch' | 'addBranch'>;
   refs: Pick<Refs, 'defaultBranch' | 'showFile'>;
@@ -173,7 +173,7 @@ const agentRunOf = async (
     contextWindow: 0,
     capabilities: [],
     env: {
-      PLOT_ROLE_GATE: join(deps.scriptsDir, 'board', 'plot-gate.mjs'),
+      PLOT_ROLE_GATE: join(deps.scriptsDir, 'board', 'plot-work-gate.mjs'),
     },
     logFile: join(stateDir(deps.repoRoot), 'run.log'),
     onStarted,

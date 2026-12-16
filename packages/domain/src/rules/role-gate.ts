@@ -7,7 +7,7 @@
  * or off the default branch — but never the authority to mark its own work
  * reviewed, merged, or exempt from the gates that watch every other change.
  * This file decides which call crosses that line; the settings files wire it
- * to `board/plot-gate.mjs` as a new gate, the shape the plan requires rather
+ * to `board/plot-work-gate.mjs` as a new gate, the shape the plan requires rather
  * than a bespoke script under `skills/`.
  *
  * Every predicate reads the command or path text only — the same posture as
@@ -24,12 +24,16 @@ import { gitPushCalls } from './main-checkout-write.ts';
 /**
  * A path a non-reviewer role may never create, edit or delete: the role
  * definitions and settings, CI, and the shipped bundles under
- * `skills/plot/scripts/board/`, which hold `plot-gate.mjs`.
+ * `skills/plot/scripts/board/`, which hold `plot-gate.mjs` and `plot-work-gate.mjs`.
  */
 const PROTECTED_PATH_PREFIXES: readonly string[] = ['.claude/', CI_WORKFLOW_DIR, 'skills/plot/scripts/board/'];
 
-/** A source file a non-reviewer role may never create, edit or delete: the role-deny rule and the gate entry that runs it. */
-const PROTECTED_FILES: readonly string[] = ['packages/domain/src/rules/role-gate.ts', 'packages/board/src/server/entry/gate.ts'];
+/** A source file a non-reviewer role may never create, edit or delete: the role-deny rule, the gate entry that runs it, and the entry it shares. */
+const PROTECTED_FILES: readonly string[] = [
+  'packages/domain/src/rules/role-gate.ts',
+  'packages/board/src/server/entry/work-gate.ts',
+  'packages/board/src/server/entry/gate.ts',
+];
 
 /** A path glob a non-reviewer role may never create, edit or delete, tested by basename. */
 const PROTECTED_BASENAME_GLOBS: readonly RegExp[] = [/^check-.*\.sh$/, /.*-gate\.sh$/];
@@ -37,7 +41,8 @@ const PROTECTED_BASENAME_GLOBS: readonly RegExp[] = [/^check-.*\.sh$/, /.*-gate\
 /**
  * Whether `path` is one this role may never write: under `.claude/`,
  * `.github/workflows/` or `skills/plot/scripts/board/`, the files
- * `packages/domain/src/rules/role-gate.ts` and
+ * `packages/domain/src/rules/role-gate.ts`,
+ * `packages/board/src/server/entry/work-gate.ts` and
  * `packages/board/src/server/entry/gate.ts`, a `scripts/check-*.sh`, or a
  * `skills/plot/scripts/*-gate.sh`.
  *

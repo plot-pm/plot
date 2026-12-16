@@ -1934,7 +1934,7 @@ export const unblockPortsFor = (deps: {
         boundSeconds: UNBLOCKER_BOUND_SECONDS,
         contextWindow: 0,
         capabilities: [],
-        env: { PLOT_ROLE_GATE: join(main, 'skills', 'plot', 'scripts', 'board', 'plot-gate.mjs'), PLOT_ROLE_BRANCH: branch },
+        env: { PLOT_ROLE_GATE: join(main, 'skills', 'plot', 'scripts', 'board', 'plot-work-gate.mjs'), PLOT_ROLE_BRANCH: branch },
         logFile,
       });
       recordRoleSessions(worktree, [...deskTranscriptHandles(worktree)].filter((handle) => !before.has(handle)));

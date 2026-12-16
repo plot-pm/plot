@@ -145,7 +145,7 @@ test('per-gate entries for listed gates report present, name plot-gates.sh, and 
   for (const args of [['--check'], []]) {
     const { code, out } = run(...args);
     assert.equal(code, 3, out);
-    assert.match(out, /^present — .*plot-state-gate\.sh plot-bundle-commit-gate\.sh one by one; .*plot-gates\.sh is the one entry that replaces them/m);
+    assert.match(out, /^present — .*plot-state-gate\.sh plot-bundle-commit-gate\.sh one by one; .*plot-gates\.sh is the one-entry form that replaces them/m);
     assert.deepEqual(registered(), settings, 'nothing is written');
   }
 });

@@ -1,4 +1,5 @@
-// Contract test for the CI-suite arm of skills/plot/scripts/plot-controller-gate.sh:
+// Contract test for the CI-suite arm of the work entry's work-controller gate,
+// reached through skills/plot/scripts/plot-work-gates.sh:
 // an unattended agent at a fleet desk that starts a suite the project's
 // `CI suites` key leaves to CI is refused, with the local checks command.
 //
@@ -13,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const gate = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-controller-gate.sh');
+const gate = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-work-gates.sh');
 
 const made: string[] = [];
 after(() => {

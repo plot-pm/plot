@@ -163,6 +163,8 @@ describe('isProtectedPath', () => {
     'packages/domain/src/rules/role-gate.ts',
     '/abs/tree/packages/domain/src/rules/role-gate.ts',
     'packages/board/src/server/entry/gate.ts',
+    'packages/board/src/server/entry/work-gate.ts',
+    'skills/plot/scripts/board/plot-work-gate.mjs',
     '.claude/settings/fixer.json',
   ])('refuses %s', (path) => {
     expect(isProtectedPath(path)).toBe(true);

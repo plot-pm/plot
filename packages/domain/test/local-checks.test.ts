@@ -441,7 +441,6 @@ const shippedScripts = (dir = 'skills'): { path: string; text: string }[] =>
 
 describe('launcherBundles', () => {
   const GATE_LAUNCHERS = [
-    'plot-brief-name-gate.sh',
     'plot-bundle-commit-gate.sh',
     'plot-controller-gate.sh',
     'plot-gates.sh',
@@ -461,6 +460,12 @@ describe('launcherBundles', () => {
 
   it('maps a bundle to every launcher that assigns it', () => {
     expect(launcherBundles(shippedScripts()).get('plot-gate.mjs')).toEqual(GATE_LAUNCHERS);
+    expect(launcherBundles(shippedScripts()).get('plot-work-gate.mjs')).toEqual(['plot-brief-name-gate.sh']);
+  });
+
+  it('reads a ${1:-<name>.mjs} default as the bundle it assigns', () => {
+    const map = launcherBundles([{ path: 'skills/g.sh', text: 'bundle="$script_dir/board/${1:-plot-g.mjs}"\n' }]);
+    expect(map.get('plot-g.mjs')).toEqual(['g.sh']);
   });
 
   it('a launcher with no bundle= line, a comment and a mid-script mention map to nothing', () => {
@@ -514,9 +519,9 @@ describe('launcher selection', () => {
     expect(searchTerms(WORKFLOW, [APPROVE], launchers)).toEqual(['approve.ts', 'approve.js', 'plot-approve.mjs', 'plot-approve.sh']);
   });
 
-  it('adds all six launchers of a bundle with six', () => {
+  it('adds all five launchers of a bundle with five', () => {
     const terms = searchTerms('packages/domain/src/rules/gate.ts', [GATE], launchers);
-    expect(terms.filter((term) => term.endsWith('.sh'))).toHaveLength(6);
+    expect(terms.filter((term) => term.endsWith('.sh'))).toHaveLength(5);
   });
 
   it('a workflow the approve bundle imports, with no entry change, selects the launcher test', () => {

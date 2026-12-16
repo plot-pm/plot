@@ -47,14 +47,24 @@ function repo() {
   return dir;
 }
 
-/** Fire the hook exactly as Claude Code does: JSON on stdin, from a cwd. */
-function run(cwd: string, command: string) {
-  return spawnSync('bash', [gate], {
-    cwd,
-    input: JSON.stringify({ tool_input: { command } }),
-    encoding: 'utf8',
-  });
-}
+/**
+ * Fire both controller hooks exactly as Claude Code does — JSON on stdin, from
+ * a cwd: `plot-controller-gate.sh` (the public half, in `board/plot-gate.mjs`)
+ * and the work half, `work-controller` in `board/plot-work-gate.mjs`, which
+ * `plot-work-gates.sh` reaches. A refusal of either is the refusal; stderr
+ * carries both.
+ */
+const fire = (scriptsDir: string, cwd: string, input: string, env: NodeJS.ProcessEnv = process.env) => {
+  const pub = spawnSync('bash', [path.join(scriptsDir, 'plot-controller-gate.sh')], { cwd, input, encoding: 'utf8', env });
+  const work = spawnSync(process.execPath, [path.join(scriptsDir, 'board', 'plot-work-gate.mjs'), 'work-controller'], { cwd, input, encoding: 'utf8', env });
+  const status = pub.status === 2 || work.status === 2 ? 2 : (pub.status || work.status);
+  return { status, stdout: `${pub.stdout}${work.stdout}`, stderr: `${pub.stderr}${work.stderr}` };
+};
+
+const run = (cwd: string, command: string) => fire(scripts, cwd, JSON.stringify({ tool_input: { command } }));
+
+/** {@link fire} with `spawnSync`'s options shape, for a call that sets its own env. */
+const fireWith = (o: { cwd: string; input: string; encoding?: string; env?: NodeJS.ProcessEnv }) => fire(scripts, o.cwd, o.input, o.env);
 
 /** The controller's half, through the file the escape and the scripts source. */
 function recordReceipt(dir: string, script: string, subject = 'x') {
@@ -334,7 +344,7 @@ test('controller gate: the exemption reads the working directory, never an env v
   // An env var is something an agent SETS, and this gate exists because a
   // master agent's own assertions cannot be trusted.
   const dir = repo();
-  const r = spawnSync('bash', [gate], {
+  const r = fireWith({
     cwd: dir,
     input: JSON.stringify({ tool_input: { command: DISPATCH } }),
     encoding: 'utf8',
@@ -428,20 +438,20 @@ test('controller gate: the refusal names the pin flag of the program refused (M6
 test('controller gate: an unpinned plot-host.sh pr-merge is refused on bitbucket too (M6)', () => {
   const dir = repo();
   const cmd = 'bash skills/plot/scripts/plot-host.sh pr-merge 123';
-  const bb = spawnSync('bash', [gate], {
+  const bb = fireWith({
     cwd: dir, input: JSON.stringify({ tool_input: { command: cmd } }), encoding: 'utf8',
     env: { ...process.env, PLOT_HOST: 'bitbucket' },
   });
   assert.equal(bb.status, 2, `bitbucket now pins via re-read (stderr: ${bb.stderr})`);
   assert.match(bb.stderr, /add --match-head <sha>/);
-  const pinned = spawnSync('bash', [gate], {
+  const pinned = fireWith({
     cwd: dir,
     input: JSON.stringify({ tool_input: { command: 'bash skills/plot/scripts/plot-host.sh pr-merge 123 --match-head abc123' } }),
     encoding: 'utf8',
     env: { ...process.env, PLOT_HOST: 'bitbucket' },
   });
   assert.equal(pinned.status, 0, `a pinned bitbucket pr-merge is allowed (stderr: ${pinned.stderr})`);
-  const gh = spawnSync('bash', [gate], {
+  const gh = fireWith({
     cwd: dir, input: JSON.stringify({ tool_input: { command: 'gh pr merge 123' } }), encoding: 'utf8',
     env: { ...process.env, PLOT_HOST: 'bitbucket' },
   });
@@ -594,7 +604,7 @@ test('controller gate: a missing bundle allows, exit 0, naming the file and both
 });
 
 test('controller gate: unparseable hook JSON allows', () => {
-  const r = spawnSync('bash', [gate], { cwd: repo(), input: 'not json', encoding: 'utf8' });
+  const r = fireWith({ cwd: repo(), input: 'not json', encoding: 'utf8' });
   assert.equal(r.status, 0);
 });
 
@@ -925,7 +935,7 @@ function pluginCopy() {
   const dir = path.join(tmp, 'plugin cache', 'plot', '9.9.9', 'scripts');
   mkdirSync(path.join(dir, 'board'), { recursive: true });
   for (const f of [gate, receipt]) copyFileSync(f, path.join(dir, path.basename(f)));
-  copyFileSync(path.join(scripts, 'board', 'plot-gate.mjs'), path.join(dir, 'board', 'plot-gate.mjs'));
+  for (const b of ['plot-gate.mjs', 'plot-work-gate.mjs']) copyFileSync(path.join(scripts, 'board', b), path.join(dir, 'board', b));
   return dir;
 }
 
@@ -943,9 +953,7 @@ test('controller gate: from a plugin copy, the escape names the receipt script b
   const copy = pluginCopy();
   const dir = repo();
   assert.ok(!existsSync(path.join(dir, 'skills')), 'the fixture repository has no skills/');
-  const r = spawnSync('bash', [path.join(copy, 'plot-controller-gate.sh')], {
-    cwd: dir, input: JSON.stringify({ tool_input: { command: DISPATCH } }), encoding: 'utf8',
-  });
+  const r = fire(copy, dir, JSON.stringify({ tool_input: { command: DISPATCH } }));
   assert.equal(r.status, 2, `must block (stderr: ${r.stderr})`);
   const { words } = escapeOf(r.stderr);
   assert.equal(words[0], 'bash');
@@ -956,9 +964,7 @@ test('controller gate: from a plugin copy, the escape names the receipt script b
 test('controller gate: the printed escape runs, from a path with a space, and is counted', () => {
   const copy = pluginCopy();
   const dir = repo();
-  const r = spawnSync('bash', [path.join(copy, 'plot-controller-gate.sh')], {
-    cwd: dir, input: JSON.stringify({ tool_input: { command: DISPATCH } }), encoding: 'utf8',
-  });
+  const r = fire(copy, dir, JSON.stringify({ tool_input: { command: DISPATCH } }));
   const { cmd } = escapeOf(r.stderr);
   const filled = cmd.replace('<slug>', 'some-slug').replace('"<reason>"', '"the board is not running"');
   const log = path.join(dir, '.plot', 'state', 'unowned-action-writes.tsv');

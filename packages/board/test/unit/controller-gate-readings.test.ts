@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -7,11 +7,12 @@ import { prHoldPersonFile } from '@plot-pm/domain/adapters';
 import type { PortResult } from '@plot-pm/domain';
 import type { PrHoldReading } from '@plot-pm/domain/entities/pr-hold-person';
 import { EXIT, controllerGateOf, prHoldReadingAt, runGates, type ControllerReadings, type Where } from '../../src/server/entry/gate.ts';
+import { workControllerGateOf } from '../../src/server/entry/work-gate.ts';
 import { run as approve } from '../../src/server/entry/approve.ts';
 import { run as deliver } from '../../src/server/entry/deliver.ts';
 
 /**
- * The controller gate against injected readings: which git readings it takes,
+ * The two controller gates, public and work, against injected readings: which git readings it takes,
  * what a failed reading answers, and that Bitbucket now requires the pin like
  * every other `plot-host.sh pr-merge` backend.
  */
@@ -40,9 +41,18 @@ const readings = (
   return { r, reads };
 };
 
-const ask = async (r: ControllerReadings, command: string) => {
+/**
+ * Runs the call through `entry`: by default both, as the two hooks run on
+ * every call — the public entry's controller gate and the work entry's
+ * work-controller gate.
+ */
+const ask = async (r: ControllerReadings, command: string, entry: 'both' | 'public' | 'work' = 'both') => {
   const warned: string[] = [];
-  const code = await runGates([controllerGateOf(r)], 'all', command, (l) => warned.push(l));
+  const gates = [
+    ...(entry === 'work' ? [] : [controllerGateOf(r)]),
+    ...(entry === 'public' ? [] : [workControllerGateOf(r)]),
+  ];
+  const code = await runGates(gates, 'all', command, (l) => warned.push(l));
   return { code, warned: warned.join('\n') };
 };
 
@@ -190,7 +200,7 @@ describe('a desk and no git', () => {
     try {
       writeFileSync(join(root, '.plot-worker.pid'), '1\n');
       const { r, reads } = readings({ root: { ok: true, value: root }, linked: true }, { desk: true });
-      expect(await ask(r, GATED)).toEqual({ code: EXIT.allow, warned: '' });
+      expect(await ask(r, GATED, 'work')).toEqual({ code: EXIT.allow, warned: '' });
       expect(reads.where).toBe(1);
       expect(write.mock.calls.join('')).not.toContain('UNVERIFIED');
     } finally {
@@ -417,7 +427,7 @@ describe('a merge of a held PR refuses from any checkout', () => {
 
   it('refuses when git cannot be read, and reads no git first', async () => {
     const { r, reads } = readings(new Error('git is broken'), { prHold: holding().prHold });
-    expect((await ask(r, `gh pr merge 3940 --match-head-commit ${SHA}`)).code).toBe(EXIT.refuse);
+    expect((await ask(r, `gh pr merge 3940 --match-head-commit ${SHA}`, 'public')).code).toBe(EXIT.refuse);
     expect(reads.where).toBe(0);
   });
 
@@ -518,7 +528,7 @@ describe('#2773: a quoted substitution and an unreadable glob word', () => {
 
   it.each(UNREADABLE)('refuses %s as unreadable-word naming the word, not as could-not-answer', async (command) => {
     const { r, reads } = readings(MAIN);
-    const answer = await ask(r, command);
+    const answer = await ask(r, command, 'public');
     expect(answer.code).toBe(EXIT.refuse);
     expect(answer.warned).toContain('unreadable-word');
     expect(answer.warned).toContain('a[$(plot-dispatch.sh');
@@ -547,5 +557,57 @@ describe('#2773: a quoted substitution and an unreadable glob word', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('each controller refusal comes from exactly one entry', () => {
+  const SHA = 'deadbeefcafe';
+  const HELD: PrHoldReading = { kind: 'record', record: { v: 1, pr: 3940, act: 'hold', at: '2026-12-06T10:00:00Z', by: 'jwloka', reason: 'client review' } };
+  let dir = '';
+  const inMain = (prHold?: ControllerReadings['prHold']) => readings({ root: { ok: true, value: dir }, linked: false }, prHold ? { prHold } : {}).r;
+
+  const withState = async (body: () => Promise<void>) => {
+    dir = mkdtempSync(join(tmpdir(), 'plot-entries-'));
+    try {
+      mkdirSync(join(dir, '.plot', 'state'), { recursive: true });
+      await body();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it('refuses a public action with no receipt from the public entry alone', async () => {
+    await withState(async () => {
+      expect((await ask(inMain(), 'bash skills/plot/scripts/plot-approve.sh a-slug', 'public')).code).toBe(EXIT.refuse);
+      expect(await ask(inMain(), 'bash skills/plot/scripts/plot-approve.sh a-slug', 'work')).toEqual({ code: EXIT.allow, warned: '' });
+    });
+  });
+
+  it('refuses a work action with no receipt from the work entry alone', async () => {
+    await withState(async () => {
+      expect((await ask(inMain(), 'bash skills/plot/scripts/plot-dispatch.sh a-slug', 'work')).code).toBe(EXIT.refuse);
+      expect(await ask(inMain(), 'bash skills/plot/scripts/plot-dispatch.sh a-slug', 'public')).toEqual({ code: EXIT.allow, warned: '' });
+    });
+  });
+
+  it('refuses a merge of a held PR from the public entry alone', async () => {
+    const prHold: ControllerReadings['prHold'] = async (_cwd, pr) => ({ ok: true, value: pr === 3940 ? HELD : { kind: 'absent' } });
+    await withState(async () => {
+      const command = `gh pr merge 3940 --match-head-commit ${SHA}`;
+      expect((await ask(inMain(prHold), command, 'public')).warned).toContain('person-hold');
+      expect(await ask(inMain(prHold), command, 'work')).toEqual({ code: EXIT.allow, warned: '' });
+    });
+  });
+
+  it('refuses an unpinned merge from the work entry alone', async () => {
+    await withState(async () => {
+      expect((await ask(inMain(), 'gh pr merge 12', 'work')).warned).toContain('--match-head-commit');
+      expect(await ask(inMain(), 'gh pr merge 12', 'public')).toEqual({ code: EXIT.allow, warned: '' });
+    });
+  });
+
+  it('keeps the public entry free of the work entry, so it answers with the work bundle absent', () => {
+    const source = readFileSync(new URL('../../src/server/entry/gate.ts', import.meta.url), 'utf8');
+    expect(source).not.toMatch(/from '\.\/work-gate(\.ts)?'/);
   });
 });
