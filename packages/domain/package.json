@@ -15,6 +15,7 @@
     "./rules/board-watch": "./src/subpath/rules-board-watch.ts",
     "./workflows/release-approve": "./src/subpath/workflows-release-approve.ts",
     "./workflows/state-sync": "./src/subpath/workflows-state-sync.ts",
+    "./workflows/reconcile": "./src/subpath/workflows-reconcile.ts",
     "./rules/*": "./src/rules/*.ts",
     "./transitions/*": "./src/transitions/*.ts",
     "./workflows/*": "./src/workflows/*.ts"

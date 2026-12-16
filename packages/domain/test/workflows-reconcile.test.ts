@@ -1,10 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import {
-  reconcile,
-  type PlanDrift,
-  type ReconcileReadings,
-  type SprintDrift,
-} from '../src/workflows/index.ts';
+import { type PlanDrift, type SprintDrift } from '../src/workflows/index.ts';
+import { reconcile, type ReconcileReadings } from '../src/workflows/reconcile-estate.ts';
 import { decided, refused } from '../src/workflows/decision.ts';
 import type { Worktree } from '../src/entities/worktree.ts';
 
