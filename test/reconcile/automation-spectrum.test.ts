@@ -334,7 +334,7 @@ const DEFAULTS: DocumentedDefault[] = [
   { what: 'Release hold', value: () => sourceValue(MERGE, /readConfig\(opts, RELEASE_HOLD_KEY, '(\w+)'\)/), doc: 'off', row: 12, text: '`Release hold` absent reads as `off`' },
   { what: 'Main repair bound', value: () => sourceValue(FLEETD, /'Main repair bound', '(\d+)'\)/), doc: '3600', row: 9, text: '`Main repair bound` 3600' },
   { what: 'Slice max runs', value: () => sourceValue('packages/domain/src/rules/run-limit.ts', /DEFAULT_SLICE_MAX_RUNS = (\d+);/), doc: '12', row: 4, text: '`Slice max runs` (12 runs per slice' },
-  { what: 'FIXER_ATTEMPTS_BUDGET', value: () => sourceValue('packages/domain/src/rules/fixer-attempts.ts', /FIXER_ATTEMPTS_BUDGET = (\d+);/), doc: '2', row: 7, text: '`FIXER_ATTEMPTS_BUDGET` = 2' },
+  { what: 'FIXER_ATTEMPTS_BUDGET', value: () => sourceValue('packages/domain/src/rules/attempt-budget.ts', /FIXER_ATTEMPTS_BUDGET = (\d+);/), doc: '2', row: 7, text: '`FIXER_ATTEMPTS_BUDGET` = 2' },
 ];
 
 for (const d of DEFAULTS) {
