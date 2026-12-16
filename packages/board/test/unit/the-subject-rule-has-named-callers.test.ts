@@ -90,6 +90,7 @@ describe('the subject rule has named callers', () => {
   it('names `mergedBySubject` only where the rule is asked', () => {
     expect(callersOf('mergedBySubject')).toEqual([
       'packages/board/src/server/entry/merge-subject.ts',
+      'packages/board/src/server/release-tag-slices.ts',
       'packages/domain/src/rules/merge-subject.ts',
       'packages/domain/src/workflows/plan-walk-branches.ts',
       'packages/fleet/src/server/entry/registryd-main.ts',
@@ -101,6 +102,7 @@ describe('the subject rule has named callers', () => {
     expect(callersOf('ownerOfRemote')).toEqual([
       'packages/board/src/server/entry/merge-subject.ts',
       'packages/board/src/server/entry/release-chain-walk.ts',
+      'packages/board/src/server/release-tag-slices.ts',
       'packages/domain/src/rules/remote-owner.ts',
       'packages/domain/src/workflows/plan-walk-branches.ts',
       'packages/fleet/src/server/entry/registryd-main.ts',
@@ -119,6 +121,7 @@ describe('the subject rule has named callers', () => {
 
   it('names `mergeSubjects` only in the refs port, its adapters, the walk cache, the queue world and the tag reading', () => {
     expect(callersOf('mergeSubjects')).toEqual([
+      'packages/board/src/server/release-tag-slices.ts',
       'packages/domain/src/adapters/refs/refs-fixture.ts',
       'packages/domain/src/adapters/refs/refs-git.ts',
       'packages/domain/src/ports/refs.ts',
@@ -153,6 +156,7 @@ describe('the subject rule has named callers', () => {
   it('names `carriesMergeOf` only in the rule, the release-chain walk and the tag reading', () => {
     expect(callersOf('carriesMergeOf')).toEqual([
       'packages/board/src/server/entry/release-chain-walk.ts',
+      'packages/board/src/server/release-tag-slices.ts',
       'packages/domain/src/rules/merge-subject.ts',
       'packages/fleet/src/shared/release-tag-slices.ts',
     ]);

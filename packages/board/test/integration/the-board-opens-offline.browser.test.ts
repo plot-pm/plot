@@ -126,7 +126,7 @@ describe('the board opens offline', () => {
       await page.getByText('Deal with the zucchini glut').waitFor({ timeout: 60_000 });
       expect(await page.locator('[data-offline-line]').count()).toBe(0);
       expect(await page.locator('[data-action-reason]', { hasText: OFFLINE_REASON }).count()).toBe(0);
-      expect(await page.getByRole('button', { name: /^Approve/ }).first().getAttribute('aria-disabled')).toBeNull();
+      expect(await page.getByRole('button', { name: 'Approve', exact: true }).first().getAttribute('aria-disabled')).toBeNull();
       const write = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/api/fleet-controls'));
       const status = await page.evaluate(async () => {
         const res = await fetch('api/fleet-controls', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '"not an object"' });

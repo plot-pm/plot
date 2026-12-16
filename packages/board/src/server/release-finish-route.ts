@@ -10,6 +10,7 @@ import {
   type FinishOutcome,
 } from './entry/release-finish.ts';
 import { forgetReleaseUnbooked } from './release-unbooked-reading.ts';
+import { forgetReleaseView } from './release-view-reading.ts';
 
 /** What the route needs of the server. */
 export interface ReleaseFinishOptions extends BuildBoardOptions {
@@ -97,7 +98,10 @@ export const handleReleaseFinish = async (
     (line) => steps.push(line),
     (line) => steps.push(line),
   );
-  if (outcome.outcome !== 'refused') forgetReleaseUnbooked(opts.repoRoot);
+  if (outcome.outcome !== 'refused') {
+    forgetReleaseUnbooked(opts.repoRoot);
+    forgetReleaseView();
+  }
   switch (outcome.outcome) {
     case 'booked':
       json(200, { version: outcome.version, outcome: 'booked', booked: outcome.booked, notes: outcome.notes, steps: steps.join('') });
