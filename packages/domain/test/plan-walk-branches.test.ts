@@ -617,6 +617,30 @@ describe('readBranchReadings — a subject-proven branch reads the host merge (#
     expect(pulseOf(unasked.estate, unasked.stage).plans[0]!.slices[0]!.branches[0]!.evidence).toBe('subject');
   });
 
+  it('settles a refless slice from the host mergedAt with no index rows and no listing', async () => {
+    const { host } = asking([merged]);
+    const estate = estateOf(line('feature/gone'));
+    const answer = await readBranchReadings(world({ merges: [] }), host, estate, INPUT);
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    const reading = answer.value.branches[0]!.readings;
+    expect(reading).toMatchObject({ refTip: null, mergeSubjectFound: false, pr: 'MERGED' });
+    expect(branchState(reading)).toBe('merged');
+    expect(allSlicesConfirmed({ file: PLAN }, pulseOf(estate, answer.value), true)).toBe('merged');
+  });
+
+  it('settles a refless slice from a merge subject with no index rows, and reads it unknown for delivery', async () => {
+    const estate = estateOf(line('feature/gone'));
+    const answer = await readBranchReadings(world(), hostFixture({ backend: 'github' }), estate, INPUT);
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    const reading = answer.value.branches[0]!.readings;
+    expect(reading).toMatchObject({ refTip: null, mergeSubjectFound: true });
+    expect(reading.pr).not.toBe('MERGED');
+    expect(branchState(reading)).toBe('merged');
+    const pulse = pulseOf(estate, answer.value);
+    expect(pulse.plans[0]!.slices[0]!.branches[0]!.evidence).toBe('subject');
+    expect(allSlicesConfirmed({ file: PLAN }, pulse, true)).toBe('unknown');
+  });
+
   // THE STORE IS READ FIRST FOR EVERY BRANCH (#3769). After a board restart
   // under a throttled Bitbucket, merged slices with a ref read `unknown`
   // because the walk read the index only for a refless, proven branch.
