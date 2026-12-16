@@ -146,16 +146,6 @@ prefix_re=$(bash "$script_dir/plot-config.sh" get "Branch prefixes" "idea/, feat
 meta=$(bash "$script_dir/plot-plan-meta.sh" --prefixes "$prefix_re" "$plan_file" 2>/dev/null) || meta=""
 [ -n "$meta" ] || die "cannot parse '$plan_file' — refusing rather than guessing"
 
-# The shared rule, resolved from THIS SCRIPT's location rather than the cwd, and
-# as a `file://` URL because `import()` needs one for an absolute path. Missing
-# or unreadable, the decision below reports "could not be asked" and keeps every
-# ref — the same fail-safe `plot-reap.sh` applies to the same module.
-#
-# THIS SCRIPT NOW NEEDS NODE. The alternative is a second implementation of the
-# guards living in shell where nothing can test it, which is what this branch
-# exists to end: the two copies had already drifted apart by three readings.
-RULE_PATH="file://$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." 2>/dev/null && pwd)/packages/domain/src/rules/reapable.ts"
-
 # The default branch, via the host adapter when it can answer. The rule compares
 # against it, and a wrong answer here can only ever protect MORE.
 HOST="$script_dir/plot-host.sh"
@@ -180,6 +170,10 @@ worktree_of() {
   printf '%s\n' "$checked_out" | awk -F'\t' -v b="$1" '$1 == b {print $2; exit}'
 }
 
+# THE BRANCH NAMES A LIVE SLICE HOLDS AS `branch-name-reused`, read once from
+# `plot-ask.mjs branch-reuse` and passed to every decision below. Another
+# plan's slice names such a branch, so this plan's merged PR does not free it.
+reuse=$(node "$script_dir/board/plot-ask.mjs" branch-reuse 2>/dev/null) || reuse=unread
 released=0; kept=0; deleted=0
 remote=$(git ls-remote --heads origin 2>/dev/null) || remote=unread
 printf '%-8s %-52s %s\n' "verdict" "branch" "why"
@@ -216,44 +210,18 @@ while IFS=$'\t' read -r br deferred; do
   # checked-out branch keeps its ref whatever is going on inside it.
   wt=$(worktree_of "$br")
 
-  # THE DECISION. `firstRefRefusal` in `packages/domain/src/rules/reapable.ts`,
-  # imported directly: node strips the types, so there is no build step between
-  # this script and the rule, and the JS arrives on STDIN from a QUOTED heredoc
-  # so the shell expands none of it. The rule names the first refusal in its
-  # own order; a host that could not be asked refuses as `merge-unaskable` or
-  # `open-unaskable`.
+  # THE DECISION. `plot-ask.mjs ref-refusal` asks `firstRefRefusal` in
+  # `packages/domain/src/rules/reapable.ts` with these readings, and then
+  # refuses a branch that `branch-reuse` holds as `branch-name-reused`. The rule
+  # names the first refusal in its own order; a host that could not be asked
+  # refuses as `merge-unaskable` or `open-unaskable`.
   #
-  # A rule that cannot be asked REFUSES: node missing, the import failing, the
-  # module throwing all leave `verdict` empty, and an empty verdict keeps the
-  # ref and says why.
+  # A rule that cannot be asked REFUSES: node missing or the bundle failing
+  # leave `verdict` empty, and an empty verdict keeps the ref and says why.
   verdict=$(PLOT_BRANCH="$br" PLOT_DEFAULT="$DEFAULT" PLOT_MERGE="$merge" \
-            PLOT_GIVEN_UP="$deferred" PLOT_OPEN_PR="$open_pr" \
+            PLOT_GIVEN_UP="$deferred" PLOT_OPEN_PR="$open_pr" PLOT_REUSED="$reuse" \
             PLOT_CHECKED_OUT="$([ -n "$wt" ] && echo true || echo false)" \
-            PLOT_RULE="$RULE_PATH" \
-            node --input-type=module - <<'NODE_EOF' 2>/dev/null
-// An ABSOLUTE path derived from this script, never from the cwd.
-//
-// NO APOSTROPHE MAY APPEAR ANYWHERE IN THIS BLOCK. bash 3.2 parses the body of
-// a quoted heredoc nested inside `$(...)`, so one contraction opens a string
-// that never closes and the whole file fails to parse.
-const { firstRefRefusal } = await import(process.env.PLOT_RULE);
-const e = process.env;
-const refusal = firstRefRefusal({
-  branch: e.PLOT_BRANCH,
-  defaultBranch: e.PLOT_DEFAULT,
-  isMain: false,
-  workerPid: null,
-  dirtyPath: "",
-  blockedMarker: false,
-  merge: { found: "merged", none: "not-merged" }[e.PLOT_MERGE] ?? "unreachable",
-  givenUp: e.PLOT_GIVEN_UP === "true",
-  openPr: e.PLOT_OPEN_PR === "found",
-  openPrUnaskable: e.PLOT_OPEN_PR === "unaskable",
-  checkedOut: e.PLOT_CHECKED_OUT === "true",
-});
-process.stdout.write(refusal === null ? "delete\t" : `${refusal.refusal}\t${refusal.detail}`);
-NODE_EOF
-  )
+            node "$script_dir/board/plot-ask.mjs" ref-refusal 2>/dev/null)
 
   refusal=${verdict%%$'\t'*}
 
@@ -268,6 +236,8 @@ NODE_EOF
       open-pr)             why="an open PR is using this branch" ;;
       checked-out)         why="checked out in a worktree — somebody is reading it" ;;
       on-default-branch)   why="the default branch — never deleted" ;;
+      branch-name-reused)  why="branch-name-reused — ${verdict#*$'\t'} names this branch too; rename its slice" ;;
+      reuse-unread)        why="the plans could not be read for a reused branch name" ;;
       # No arm for `live-worker`, `uncommitted-changes` or `blocked-marker`.
       # The rule answers all three and this script consults none, so none can
       # reach here; an arm for one would be the first line of a licence this

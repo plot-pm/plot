@@ -30,6 +30,7 @@ import {
   freshAgentDeskReads,
   mergeMemoOver,
   settledMergedHeadsFrom,
+  reusedBranchNamesFrom,
   escalationWorldForRepo,
   notifierFor,
   notifyEscalations,
@@ -61,6 +62,7 @@ import { startPromptOf, type StartPromptReadings } from '../../src/shared/probe-
 import type { HostAnswer, Scripts } from '@plot-pm/domain/ports/scripts';
 import { QUEUE_HOLDS, type HeldSlice } from '@plot-pm/domain/rules/queue';
 import { answered, failed, unaskable, PR_INDEX_VERSION } from '@plot-pm/domain';
+import { reapProblems } from '@plot-pm/domain/rules/reapable';
 import { TICK_INTERVAL_MS, applyUnblockDecisions, tick, type TickReport } from '../../src/server/entry/registryd.ts';
 import { readTick, worldFrom, type SupervisorWorld } from '../../src/shared/supervisor.ts';
 import type { AgentEntry } from '../../src/shared/registry.ts';
@@ -2318,6 +2320,66 @@ describe('a tick asks the host about a branch once', () => {
     const index = { read: async (backend: string) => answered(backend === 'github' ? { rows } : null) } as unknown as PrIndexStore;
     expect([...(await settledMergedHeadsFrom({ backend: async () => answered('github') }, index)())]).toEqual(['feature/done']);
     expect([...(await settledMergedHeadsFrom({ backend: async () => failed() }, index)())]).toEqual([]);
+  });
+
+  // A REUSED NAME HOLDS: the merged row may be another plan's PR, so the
+  // reaper must not read it as this desk's landing.
+  it('answers a reused branch the index settles as held, asks no host, and the reaper keeps its desk', async () => {
+    const host = countingHost(() => answered('merged'));
+    const memo = mergeMemoOver(host, async () => new Set(['bug/x', 'bug/y']), Date.now, async () => new Set(['bug/x']));
+    const root = mkdtempSync(join(tmpdir(), 'plot-merge-memo-'));
+    try {
+      const word = await worldForRepo(root, root, { calls: 0 }, memo).merge('bug/x');
+      expect(word).toBe('unreachable');
+      expect(host.asked).toEqual([]);
+      const desk = {
+        branch: 'bug/x',
+        defaultBranch: 'main',
+        isMain: false,
+        workerPid: null,
+        dirtyPath: '',
+        blockedMarker: false,
+        merge: word === 'not-asked' ? 'unreachable' : word,
+      } as const;
+      expect(reapProblems(desk).map((p) => p.refusal)).toContain('no-merged-pr');
+      expect(reapProblems({ ...desk, merge: 'merged' })).toEqual([]);
+      expect(await memo.ask('bug/y')).toEqual(answered('merged'));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('turns the host\'s merged answer for a reused branch the index does not settle into the hold', async () => {
+    const host = countingHost(() => answered('merged'));
+    const memo = mergeMemoOver(host, async () => new Set(), Date.now, async () => new Set(['bug/x']));
+    const answer = await memo.ask('bug/x');
+    expect(answer.ok).toBe(false);
+    expect(host.asked).toEqual(['bug/x']);
+  });
+
+  it('parses the plans once per bound, keeps the last set on a failed read, and lifts the hold once a slice is renamed', async () => {
+    let now = 0;
+    let reads = 0;
+    let named = ['bug/x', 'bug/x'];
+    let fail = false;
+    const plans = {
+      listPlans: async () => (reads += 1, fail ? failed<readonly string[]>() : answered(['a.md', 'b.md'])),
+      readPlans: async () => answered([
+        { file: 'a.md', phase: 'released', slices: [{ branches: [{ branch: named[0] }] }] },
+        { file: 'b.md', phase: 'approved', slices: [{ branches: [{ branch: named[1] }] }] },
+      ] as never),
+    };
+    const reader = reusedBranchNamesFrom(plans, () => now, 1000);
+    expect([...(await reader())]).toEqual(['bug/x']);
+    now = 999;
+    await reader();
+    expect(reads).toBe(1);
+    now = 1000;
+    fail = true;
+    expect([...(await reader())]).toEqual(['bug/x']);
+    fail = false;
+    named = ['bug/x', 'bug/x-again'];
+    expect([...(await reader())]).toEqual([]);
   });
 
   it('asks the host for every branch where the index read fails', async () => {

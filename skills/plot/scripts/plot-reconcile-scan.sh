@@ -2053,6 +2053,19 @@ echo
 # sprint drift, stale tallies, index drift and double claims each do. And it
 # sits below the `== blocking sections end ==` marker, which is what keeps it
 # out of /plot-deliver's gate — its number is not what does that.
+# 14a. A REUSED BRANCH NAME. `plot-ask.mjs branch-reuse` names each slice of a
+# Draft, Design or Approved plan whose merged branch name a slice of another
+# plan also names. That slice holds as `branch-name-reused` until a person
+# renames it. This section prints the bundle's report and holds no condition;
+# offline it asks nothing, because a name with no index row asks the host.
+echo "== 14a. Reused branch names (a live slice holds as branch-name-reused — a person renames it) =="
+if [ "$PR_SOURCE" = off ]; then
+  echo "  (not evaluated — pr_source=off, and a name with no merged index row asks the host)"
+else
+  node "$script_dir/board/plot-ask.mjs" branch-reuse --report 2>/dev/null || echo "  (not evaluated — plot-ask.mjs branch-reuse failed)"
+fi
+echo
+
 echo "== 15. Stale interrogation rounds (a Draft or Design plan amended since its last round) =="
 rounds_out=""
 if [ -n "$plan_json" ]; then

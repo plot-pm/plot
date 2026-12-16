@@ -21,6 +21,7 @@ import {
   blockingBranches,
   indexMergedHeads,
   knownPrFor,
+  reusedSliceBranches,
   landedSource,
 } from '@plot-pm/domain/rules/known-pr';
 import { claimTip, orphanedClaims, ORPHANED_CLAIM_AGE_MS, type ClaimReading } from '@plot-pm/domain/rules/claim';
@@ -449,6 +450,10 @@ export const readQueue = async (
   const answered = listing.whole
     ? new Map<string, LandedAnswer>()
     : await landedWithoutListing(plans, merged, provenFor, rows, world);
+  // A REUSED NAME WITH A MERGED ANSWER HOLDS ITS SLICE: the merge may be the
+  // other plan's, so the branch stays outstanding for its own plan and is held
+  // as `branch-name-reused` with no host call.
+  const reused = new Set(reusedSliceBranches(plans).map((r) => `${r.plan}\t${r.branch}`));
 
   // EVERY AGENT'S STATE IS READ ONCE, HERE, so the `assigned` map below and the
   // `agents` list built further down never ask `workerAlive`/`blocked` twice
@@ -483,10 +488,13 @@ export const readQueue = async (
     // once per plan and decides; nothing here does.
     const ofPlan: QueuedSlice[] = [];
     const ordered: PlanOrderedSlice[] = [];
+    const ownMerged = new Set([...merged, ...provenFor(plan)]);
+    const held = new Set([...ownMerged].filter((branch) => reused.has(`${plan.file}\t${branch}`)));
+    for (const branch of held) ownMerged.delete(branch);
     for (const entry of queueOfPlan(
       plan,
       claimed,
-      new Set([...merged, ...provenFor(plan)]),
+      ownMerged,
       listing.whole,
       base,
       thisRepo,
@@ -498,11 +506,13 @@ export const readQueue = async (
       const briefAt = entry.claimable && !briefPresent && world.briefAt !== undefined
         ? await world.briefAt(entry.branch, home)
         : undefined;
-      const landed: LandedAnswer =
+      const nameReused = held.has(entry.branch);
+      const landed: LandedAnswer = nameReused
+        ? 'unknown'
         // A BRANCH THE NUMBER LOOKUP ALREADY ANSWERED IS NOT ASKED AGAIN. Every
         // other branch goes to the per-branch question, as it did before the
         // listing could fail.
-        entry.claimable && briefPresent
+        : entry.claimable && briefPresent
           ? answered.get(entry.branch) ?? (await world.queuedHasLanded(entry.branch))
           : 'not-landed';
       // ASKED ONLY OF A CLAIMABLE SLICE, the same bound `whyNotReady` tests it
@@ -519,12 +529,15 @@ export const readQueue = async (
         briefPresent,
         ...(briefAt !== undefined ? { briefAt } : {}),
         landed,
+        ...(nameReused ? { nameReused } : {}),
         priorUnknown: false,
         refused,
         assignedTo,
         ...(refusal !== null ? { refusal } : {}),
       });
-      ordered.push({ branch: entry.branch, slice, claimable: entry.claimable, landed });
+      // A held slice is outstanding, not unanswered: a later slice of the plan
+      // reads `not-claimable` behind it rather than `prior-unknown`.
+      ordered.push({ branch: entry.branch, slice, claimable: entry.claimable, landed: nameReused ? 'not-landed' : landed });
     }
 
     const behind = new Set(behindUnknownLanding(ordered));
