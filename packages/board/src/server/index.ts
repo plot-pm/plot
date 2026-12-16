@@ -7,6 +7,7 @@ import { channelAddressFor, installObjectsReader, machineSystem, shellContext } 
 import { isAnswered, logMissNotFound } from '@plot-pm/domain';
 import { planStoreFor, scriptsFor, primeAgentSettings, renderPlanPage, renderStoryPage, renderDesignDocPage, documentRootOf, startBundleFor, type BuildBoardOptions } from './board.ts';
 import { fleetSnapshotArrived, issuesClosedReading, watchFleet } from './fleet.ts';
+import { releaseViewReadingFor } from './release-view-reading.ts';
 import { fleetState } from './controllers/fleet-state.ts';
 import { probeAppKeysAtBoardStart } from './app-key-probe.ts';
 import { boardAnswer } from './controllers/board-answer.ts';
@@ -644,6 +645,23 @@ async function handleRequest(
       res.end(JSON.stringify({ ...(await fleetState({ opts, estate: estate.source })), snapshotChannel: events.snapshotLink() }));
     } catch (err) {
       console.error('Error building fleet:', err);
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err instanceof Error ? err.message : String(err) }));
+    }
+    return;
+  }
+
+  if (url.pathname === '/api/release-view') {
+    // The Planning tab's Release section asks this on its own, not through
+    // `/api/board`: it reads git and the host, and `/api/board` starts no
+    // process while fleetd serves its snapshot. `releaseViewReadingFor` holds
+    // one reading for 60 s.
+    try {
+      const reading = await releaseViewReadingFor(opts, estate);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(reading));
+    } catch (err) {
+      console.error('Error reading the release view:', err);
       res.writeHead(500, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: err instanceof Error ? err.message : String(err) }));
     }

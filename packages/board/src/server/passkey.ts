@@ -18,6 +18,7 @@ import { prRecordKey } from '@plot-pm/domain/entities/release-finish-record';
 import { releaseApproveAt, type ReleaseApproveResult } from './entry/release-approve.ts';
 import { holdWho, releaseHoldLiftAt, releaseHoldPortsFor } from './entry/release-hold.ts';
 import { boardChallenges, boardEnrolments, CHALLENGE_TTL_MS, type ChallengeStore } from './passkey-challenges.ts';
+import { forgetReleaseView } from './release-view-reading.ts';
 
 /** The relying party id of `http://localhost:<port>`. An IP address is not a valid one, so the board is opened as `localhost`. */
 export const RP_ID = LOCAL_RP_ID;
@@ -439,6 +440,7 @@ export const handleReleaseApprove = async (
     await lift();
     return respond(res, 409, result);
   }
+  forgetReleaseView();
   void (deps.finish ?? startFinish)(opts, result.pr);
   respond(res, 200, { ...result, credentialId: proof.kind === 'verified' ? proof.credentialId : undefined });
 };

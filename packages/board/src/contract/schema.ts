@@ -1344,6 +1344,45 @@ export const StoryLaneGroupSchema = z.object({
 });
 export type StoryLaneGroup = z.infer<typeof StoryLaneGroupSchema>;
 
+/** The `plot/review` states a row records. */
+const PlotReviewStateSchema = z.enum(['success', 'failure', 'pending', 'error', 'absent']);
+
+/**
+ * The release view's reading: the open release PR, the unbooked release, whether a Review app is configured,
+ * and whether the host reports CI, as `GET /api/release-view` answers it. `releaseViewOf` in
+ * `@plot-pm/domain/rules/release-view` derives the view from it.
+ */
+export const ReleaseViewReadingSchema = z.object({
+  pr: z.union([
+    z.object({
+      number: z.number(),
+      head: z.string(),
+      url: z.string(),
+      headSha: z.string().optional(),
+      ciChecks: ChecksSchema.optional(),
+      checksSha: z.string().optional(),
+      plotReview: PlotReviewStateSchema.optional(),
+      plotReviewSha: z.string().optional(),
+      plotReviewJudged: PlotReviewStateSchema.optional(),
+      plotReviewCheckedSha: z.string().optional(),
+    }),
+    z.literal('none'),
+    z.literal('unaskable'),
+  ]),
+  unbooked: z.union([
+    z.object({
+      version: z.string(),
+      plans: z.array(z.string()),
+      sprintOpen: z.string().nullable(),
+      sprintHeld: z.object({ slug: z.string(), musts: z.array(z.string()) }).nullable(),
+    }),
+    z.literal('none'),
+    z.literal('unaskable'),
+  ]),
+  reviewApp: z.union([z.boolean(), z.literal('unaskable')]),
+  ciAsked: z.boolean(),
+});
+
 export const BoardSchema = z.object({
   generatedAt: z.string(),
   columns: z.array(ColumnSchema),
