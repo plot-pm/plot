@@ -62,12 +62,18 @@ Plot dog-foods its own config mechanism. Helpers read these via `skills/plot/scr
 - **CI:** github-actions
 - **Worktree root:** .worktrees
 - **People:** jwloka = Jan Wloka; eins78 = Max Albrecht
-- **Worker command:** PLOT_UNATTENDED=1 CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000 PLOT_MODEL=opus ${PLOT_WORKER_LOOP:-skills/plot/scripts/plot-worker-loop.sh}
+- **Worker command:** PLOT_UNATTENDED=1 CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000 PLOT_MODEL=opus ${PLOT_WORKER_LOOP_DIR:-skills/plot/scripts}/plot-worker-loop.sh
 <!-- The loop script implements, then asks `--next` for the next wave, claims
      it, and moves to its worktree — repeating until the plan has no more
      claimable branches. The prompt itself lives in `.plot/worker-prompt.sh`,
      separated because plot-config.sh strips `(...)` as prose and the prompt
      contains shell constructs like ${PLOT_BRANCH##*/}.
+     The command runs through `bash -c`, so ${PLOT_WORKER_LOOP_DIR:-…} expands
+     there: unset, the loop is skills/plot/scripts/plot-worker-loop.sh; a
+     machine whose fleet unit sets PLOT_WORKER_LOOP_DIR runs the loop of that
+     name from the directory it names. The variable stays before the file
+     name so the last word still ends in plot-worker-loop.sh, which
+     startCommand's loop check reads.
 
      `bypassPermissions` is set in the prompt file, not here, because the loop
      script sources it. A detached worker is non-interactive: nobody can answer
