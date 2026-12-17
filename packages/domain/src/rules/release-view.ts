@@ -71,8 +71,6 @@ export interface ReleaseView {
   readonly approve: ReleaseViewAction & { readonly pr?: number; readonly sha?: string };
   /** "Book as Released": `POST /api/release-finish {version}`. */
   readonly finish: ReleaseViewAction & { readonly version?: string };
-  /** The hand merge command, shown and never run; `''` where no PR head was read. */
-  readonly merge: ReleaseViewAction & { readonly command: string };
 }
 
 /** What the page is doing now. */
@@ -155,37 +153,22 @@ const finishOf = (reading: ReleaseViewReading | null, progress: ReleaseViewProgr
   return reason === null ? { state: 'enabled', reason: '', label, version: unbooked.version } : { ...no(reason), version: unbooked.version };
 };
 
-const mergeOf = (reading: ReleaseViewReading | null): ReleaseView['merge'] => {
-  const label = 'Merge by hand';
-  if (reading === null) return { state: 'disabled', reason: PR_REASON.unread, label, command: '' };
-  const { pr } = reading;
-  if (pr === 'none' || pr === 'unaskable') return { state: 'disabled', reason: PR_REASON[pr], label, command: '' };
-  if (pr.headSha === undefined) return { state: 'disabled', reason: "the board has not read the release PR's head yet", label, command: '' };
-  return {
-    state: 'disabled',
-    reason: 'plot-ask.mjs merge refuses a release PR as release-pr; approve it with the passkey',
-    label,
-    command: `plot-ask.mjs merge ${pr.number} ${pr.headSha}`,
-  };
-};
-
 /**
  * The Planning tab's release view: the open release PR, the release that still owes bookings, and
- * three actions.
+ * two actions.
  *
  * Approve reads, in order: an unread, unaskable or absent PR; an unread Review app answer; the origin
  * through {@link passkeyOriginReason}; then {@link releaseApprovable}, which skips the review criterion
  * where `reviewApp` is `false` and the CI criterion where `ciAsked` is `false`; then a running approval.
  * Book as Released reads the `releaseUnbooked` answer: `'none'` disables with `nothing is owed`,
  * `'unaskable'` with its own reason, and a sprint held open with no owed plan names the unfinished Must
- * items. The hand merge command names the PR's number and head; `plot-ask.mjs merge` refuses a release
- * PR as `release-pr`, so the action is `disabled` with that reason.
+ * items. A fact that reads `'none'` carries no wording of its own: the disabled action's reason states it.
  *
  * @param reading - what the board read, or `null` where it has not read the release yet.
  * @param passkey - the registration answer, `null` while unread or where the read failed.
  * @param origin - the page's origin, as `location.origin` reads it; absent skips the origin check.
  * @param progress - the action whose request is in flight.
- * @returns the facts and the three actions. An unread or unaskable read never reads as no release.
+ * @returns the facts and the two actions. An unread or unaskable read never reads as no release.
  */
 export const releaseViewOf = (
   reading: ReleaseViewReading | null,
@@ -202,6 +185,5 @@ export const releaseViewOf = (
     unbooked,
     approve: approveOf(reading, passkey, origin, progress),
     finish: finishOf(reading, progress),
-    merge: mergeOf(reading),
   };
 };

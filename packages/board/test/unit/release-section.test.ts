@@ -18,8 +18,15 @@ const reading: ReleaseViewReading = {
 const render = (initial: ReleaseViewReading | null, key = passkey) =>
   renderToStaticMarkup(createElement(ReleaseSection, { passkey: key, initial }));
 
+/** The text a reader sees: the markup without its tags and so without the `title` attributes. */
+const textOf = (html: string): string => html.replace(/<[^>]*>/g, '\n');
+
+const count = (text: string, part: string): number => text.split(part).length - 1;
+
+const line = (id: 'pr' | 'unbooked'): string => `data-testid="release-section-${id}"`;
+
 describe('ReleaseSection', () => {
-  it('renders the release PR, the unbooked release and three actions with no fleet payload', () => {
+  it('renders the release PR, the unbooked release and two actions with no fleet payload', () => {
     const html = render(reading);
     const view = releaseViewOf(reading, passkey, undefined);
     expect(html).toContain('data-testid="release-section"');
@@ -29,8 +36,8 @@ describe('ReleaseSection', () => {
     expect(html).toMatch(/<button[^>]*data-testid="release-section-approve"[^>]*>Approve release<\/button>/);
     expect(html).not.toMatch(/<button[^>]*data-testid="release-section-approve"[^>]*aria-disabled="true"/);
     expect(html).toMatch(/<button[^>]*data-testid="release-section-finish"[^>]*>Book as Released<\/button>/);
-    expect(html).toContain(`plot-ask.mjs merge 42 ${HEAD}`);
-    expect(html).toContain(view.merge.reason);
+    expect(html).not.toContain('plot-ask.mjs');
+    expect(html).not.toContain('Merge by hand');
   });
 
   it('shows every control disabled with its reason as title and caption while the reading is unread', () => {
@@ -54,5 +61,33 @@ describe('ReleaseSection', () => {
     const html = render(reading, { registered: false, port: 7777 } as typeof passkey);
     expect(html).toMatch(/<button[^>]*data-testid="release-section-approve"[^>]*aria-disabled="true"/);
     expect(html).not.toMatch(/<button[^>]*data-testid="release-section-finish"[^>]*aria-disabled="true"/);
+  });
+
+  it('renders no PR line where no release PR is open, and says so once, in the approve caption', () => {
+    const html = render({ ...reading, pr: 'none' });
+    expect(html).not.toContain(line('pr'));
+    expect(html).toContain(line('unbooked'));
+    expect(count(textOf(html), 'no release PR is open')).toBe(1);
+    expect(html).toMatch(/data-testid="release-section-approve-reason"[^>]*>no release PR is open</);
+  });
+
+  it('renders no unbooked line where nothing is owed, and says so once, in the Book as Released caption', () => {
+    const html = render({ ...reading, unbooked: 'none' });
+    expect(html).not.toContain(line('unbooked'));
+    expect(html).toContain(line('pr'));
+    expect(count(textOf(html), 'nothing is owed')).toBe(1);
+    expect(html).toMatch(/data-testid="release-section-finish-reason"[^>]*>nothing is owed</);
+  });
+
+  it('keeps both lines where the release is open and owed, unread or unaskable', () => {
+    const unaskable: ReleaseViewReading = { ...reading, pr: 'unaskable', unbooked: 'unaskable' };
+    for (const initial of [reading, null, unaskable]) {
+      const html = render(initial);
+      const view = releaseViewOf(initial, passkey, undefined);
+      const pr = view.pr.state === 'open' ? `#${view.pr.number}` : view.approve.reason;
+      const unbooked = view.unbooked.state === 'owed' ? view.unbooked.status : view.finish.reason;
+      expect(html.split(line('pr'))[1]?.split('</p>')[0]).toContain(pr);
+      expect(html.split(line('unbooked'))[1]?.split('</p>')[0]).toContain(unbooked);
+    }
   });
 });

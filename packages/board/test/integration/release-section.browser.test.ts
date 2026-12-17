@@ -100,7 +100,7 @@ describe('the Planning tab\'s Release section', () => {
           backend === 'github' ? 'CI green' : 'CI not reported by this host',
         );
         expect(await section.locator('[data-testid="release-section-pr"]').textContent()).toContain('no Review app configured');
-        expect(await section.locator('[data-testid="release-section-merge-command"]').textContent()).toBe(`plot-ask.mjs merge 300 ${HEAD}`);
+        expect(await section.textContent()).not.toContain('plot-ask.mjs merge');
 
         const approve = section.getByRole('button', { name: 'Approve release' });
         await expect.poll(() => approve.getAttribute('aria-disabled'), { timeout: 10_000 }).toBe(null);
