@@ -535,38 +535,6 @@ export function makeStubScripts() {
 }
 
 /**
- * Give a scratch repo an `Implement command` pointing at a stub.
- *
- * Required for dispatch tests after wave 2 of a-dispatch-hands-over-a-brief:
- * the dispatch now calls `/plot-implement` FIRST and waits for it, so a repo
- * without an `Implement command` refuses dispatch with 409.
- *
- * The stub exits 0 immediately and records its arguments — no brief is
- * actually created, but the dispatch proceeds.
- */
-export function writeImplementCommand(repo: string, { bin }: { bin: any; }) {
-  const claude = path.join(repo, 'CLAUDE.md');
-  const existing = fs.existsSync(claude) ? fs.readFileSync(claude, 'utf8') : '';
-  if (/^##\s*Plot Config/im.test(existing)) {
-    // Append to the existing Plot Config section.
-    const lines = existing.split('\n');
-    const configIndex = lines.findIndex((l) => /^##\s*Plot Config/i.test(l));
-    // Find the next heading after Plot Config, or the end.
-    let insertAt = lines.length;
-    for (let i = configIndex + 1; i < lines.length; i++) {
-      if (/^##\s/.test(lines[i])) {
-        insertAt = i;
-        break;
-      }
-    }
-    lines.splice(insertAt, 0, `- **Implement command:** ${bin}`);
-    fs.writeFileSync(claude, lines.join('\n'), 'utf8');
-  } else {
-    fs.writeFileSync(claude, `${existing}\n## Plot Config\n\n- **Implement command:** ${bin}\n`, 'utf8');
-  }
-}
-
-/**
  * Give a scratch repo an `Approve command` pointing at a stub, and hand back a
  * reader for what that stub was asked to do.
  *
@@ -886,35 +854,4 @@ export function liveFleetdHeartbeat(repo: string, everyMs = 5_000) {
   write();
   timer = setInterval(write, everyMs);
   timer.unref();
-}
-
-/**
- * Makes the fleet own the scan, with `pulse` as its last write.
- *
- * The scan walks the repository in process, so a stub `plot-fleet-scan.sh`
- * can no longer supply a pulse. A board reads the bridge instead when fleetd's
- * heartbeat is live with every loop on time (`fleetOwnsScan`), which is the
- * state this plants: a kept-fresh `.plot/state/fleetd.json`
- * ({@link liveFleetdHeartbeat}) and `.plot/state/last-pulse.json` in `repo`
- * holding `pulse`. Replaces any `plot-fleetctl.sh` already in `scriptsDir`,
- * which still reports the supervisor up for the readers that ask it. A `repo`
- * that is not a git repository is initialised as one: both files live under
- * its state home, and a plain directory has none.
- *
- * @param {string} scriptsDir - a scripts directory this test owns.
- * @param {string} repo - the repository the board serves.
- * @param {object} pulse - the reading the fleet last wrote.
- */
-export function ownTheScan(scriptsDir: string, repo: string, pulse: { main?: string; read_ref?: string; local_head?: string; head?: string; fetch_failed?: boolean; fetch_error?: string; plan_source?: string; plans: any; summary?: { plans: number; waves: number; branches: any; claimed: any; eligible: number; blocked: number; deferred: number; merge_detect: string; }; }) {
-  const ctl = path.join(scriptsDir, 'plot-fleetctl.sh');
-  fs.rmSync(ctl, { force: true });
-  fs.writeFileSync(ctl, '#!/usr/bin/env bash\necho "summary: supervisor=up"\nexit 0\n', { mode: 0o755 });
-  if (!fs.existsSync(path.join(repo, '.git'))) execFileSync('git', ['init', '-q', '-b', 'main', repo], { stdio: 'ignore' });
-  const file = path.join(repo, '.plot/state/last-pulse.json');
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({
-    version: 1, at: Date.now(), pulse,
-    ages: [], branchUrlBase: '', approvedAt: [], ideaPlans: [],
-  }), 'utf8');
-  liveFleetdHeartbeat(repo);
 }

@@ -17,8 +17,6 @@ import {
   startServer,
   fetchBoard,
   makeRepo,
-  makeStubScripts,
-  writeImplementCommand,
   request,
   rmTree,
   type RunningServer,
@@ -98,19 +96,15 @@ describe('PORT=0 binds zero and reports what the OS gave', () => {
 });
 
 describe('the BOUND port reaches the same-origin check', () => {
-  let tmp: string, server: RunningServer, stub: { implementBin: any; dir: any; cleanup: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
+  let tmp: string, server: RunningServer;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
-    stub = makeStubScripts();
-    // Configure the Implement command — dispatch now calls /plot-implement first.
-    writeImplementCommand(tmp, { bin: stub.implementBin });
-    server = await startServer(tmp, { PLOT_SCRIPTS_DIR: stub.dir });
+    server = await startServer(tmp);
   });
 
   after(() => {
     server?.kill();
-    stub?.cleanup();
     if (tmp) rmTree(tmp);
   });
 
@@ -118,20 +112,22 @@ describe('the BOUND port reaches the same-origin check', () => {
     // The assertion that catches the whole class. `const PORT` was read at
     // module load, before listen(); under PORT=0 the allowlist would have read
     // `http://localhost:0` and refused EVERY browser origin — silently
-    // disabling Start work, the one endpoint that spawns processes. A dispatch
-    // endpoint that fails closed looks like nothing is wrong until someone
-    // presses the button.
+    // disabling every write control. An endpoint that fails closed looks like
+    // nothing is wrong until someone presses the button.
+    //
+    // The body is not a slug, so the handler answers 400 after the origin
+    // check passed and runs nothing.
     const res = await request(server.port, {
       method: 'POST',
-      path: '/api/dispatch',
+      path: '/api/approve',
       headers: {
         'sec-fetch-site': 'same-origin',
         origin: `http://localhost:${server.port}`,
       },
-      body: JSON.stringify({ slug: 'ship-the-widget' }),
+      body: JSON.stringify({ slug: '../not-a-slug' }),
     });
     assert.notEqual(res.status, 403, `refused a same-origin request: ${res.body}`);
-    assert.equal(res.status, 202);
+    assert.equal(res.status, 400);
   });
 
   it('still refuses an origin naming a different port', async () => {
@@ -139,12 +135,12 @@ describe('the BOUND port reaches the same-origin check', () => {
     // accepting anything: the guard is still a guard.
     const res = await request(server.port, {
       method: 'POST',
-      path: '/api/dispatch',
+      path: '/api/approve',
       headers: {
         'sec-fetch-site': 'same-origin',
         origin: `http://localhost:${server.port + 1}`,
       },
-      body: JSON.stringify({ slug: 'ship-the-widget' }),
+      body: JSON.stringify({ slug: '../not-a-slug' }),
     });
     assert.equal(res.status, 403);
   });
@@ -196,18 +192,15 @@ describe('the default port is unchanged', () => {
 });
 
 describe('the board answers on both loopback families', () => {
-  let tmp: string, server: RunningServer, stub: { implementBin: any; dir: any; cleanup: any; marker?: string; blockingImplementBin?: string; release?: () => void; implementMarker?: string; runs?: () => string[]; implementRuns?: () => string[]; };
+  let tmp: string, server: RunningServer;
 
   before(async () => {
     tmp = makeRepo({ plans: [{ name: '2026-08-16-ship-the-widget.md', content: APPROVED }] });
-    stub = makeStubScripts();
-    writeImplementCommand(tmp, { bin: stub.implementBin });
-    server = await startServer(tmp, { PLOT_SCRIPTS_DIR: stub.dir });
+    server = await startServer(tmp);
   });
 
   after(() => {
     server?.kill();
-    stub?.cleanup();
     if (tmp) rmTree(tmp);
   });
 
@@ -270,20 +263,21 @@ describe('the board answers on both loopback families', () => {
     // is bound to :: , not localhost" — a healthy process with broken buttons,
     // the same shape of failure this suite's subject is fixing.
     //
-    // Asserted as "not 403" rather than as one status: 403 is the gate refusing,
-    // and every other code means the request reached the handler behind it.
+    // 403 is the gate refusing. The body is not a slug, so 400 means the
+    // request passed the gate and reached the handler behind it.
     for (const host of ['127.0.0.1', '::1']) {
       const res = await request(server.port, {
         method: 'POST',
-        path: '/api/dispatch',
+        path: '/api/approve',
         host,
         headers: {
           'sec-fetch-site': 'same-origin',
           origin: `http://localhost:${server.port}`,
         },
-        body: JSON.stringify({ slug: 'ship-the-widget' }),
+        body: JSON.stringify({ slug: '../not-a-slug' }),
       });
       assert.notEqual(res.status, 403, `the write gate refused a caller at ${host}: ${res.body}`);
+      assert.equal(res.status, 400, `the handler did not answer at ${host}: ${res.body}`);
     }
   });
 
