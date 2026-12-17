@@ -95,6 +95,7 @@
 1 4.4 state-branch-delete-paths.test.ts
 2 4.1 record-pr.test.ts
 1 3.9 impl-status-dialects.test.ts
+2 3.8 brief-name-gate.test.ts
 2 3.6 deliver-commit-slices.test.ts
 1 3.5 scan-stale-checkout.test.ts
 1 3.4 fleetdelivered.test.ts

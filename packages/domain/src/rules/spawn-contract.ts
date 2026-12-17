@@ -15,8 +15,9 @@
  * **THE BUMP RULE IS BINDING, NOT ADVISORY.** Any change — in this slice or a
  * future one — that adds, removes or renames an environment variable a gate
  * reads, or changes which spawn sets or clears one of them, MUST raise
- * {@link SPAWN_CONTRACT} by one in the same change. The two variables
- * {@link SPAWN_CONTRACT_SHAPE} holds are `PLOT_MAIN_CHECKOUT_WRITER` and
+ * {@link SPAWN_CONTRACT} by one in the same change. The five variables
+ * {@link SPAWN_CONTRACT_SHAPE} holds are `PLOT_BRIEF_BRANCH`,
+ * `PLOT_BRIEF_ONLY`, `PLOT_MAIN_CHECKOUT_WRITER`, `PLOT_ROLE_BRANCH` and
  * `PLOT_UNATTENDED`. `PLOT_SPAWN_CONTRACT` is not among them: it carries the
  * number the shape is keyed to, so its setters are not part of the shape. `test/reconcile/spawn-contract-gate.test.ts` enforces this: it
  * reads the gate-read variable names and their setter files fresh from the
@@ -29,7 +30,7 @@ import type { BoardStatus } from './default-branch.ts';
 import { mainCheckoutRefusalText } from './main-checkout-write.ts';
 
 /** The number every unattended spawn's environment carries today. */
-export const SPAWN_CONTRACT = 10;
+export const SPAWN_CONTRACT = 9;
 
 /** The variable an unattended spawn's environment carries {@link SPAWN_CONTRACT} in. */
 export const SPAWN_CONTRACT_ENV = 'PLOT_SPAWN_CONTRACT';
@@ -278,6 +279,17 @@ export const bundleDriftEntry = (drifted: boolean, bundlePath: string, verdict: 
 
 export const SPAWN_CONTRACT_SHAPE: readonly SpawnContractVariableShape[] = [
   {
+    name: 'PLOT_BRIEF_BRANCH',
+    setters: [
+      'packages/fleet/src/shared/implement-run.ts',
+      'skills/plot/scripts/plot-dispatch.sh',
+    ],
+  },
+  {
+    name: 'PLOT_BRIEF_ONLY',
+    setters: ['packages/fleet/src/shared/implement-run.ts'],
+  },
+  {
     name: 'PLOT_MAIN_CHECKOUT_WRITER',
     setters: [
       'packages/board/src/server/deliver.ts',
@@ -286,6 +298,13 @@ export const SPAWN_CONTRACT_SHAPE: readonly SpawnContractVariableShape[] = [
       'packages/fleet/src/shared/brief-ask.ts',
       'packages/fleet/src/shared/continuation.ts',
       'skills/plot/scripts/plot-dispatch.sh',
+    ],
+  },
+  {
+    name: 'PLOT_ROLE_BRANCH',
+    setters: [
+      'packages/fleet/src/server/entry/registryd-main.ts',
+      'packages/fleet/src/shared/auto-fixer.ts',
     ],
   },
   {

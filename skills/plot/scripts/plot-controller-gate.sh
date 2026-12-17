@@ -4,7 +4,9 @@
 # merge of a PR that a person's hold holds. The decision lives in
 # `controllerInvocation` and the rules beside it
 # (packages/domain/src/rules/controller-gate.ts), reached through
-# `board/plot-gate.mjs`. This resolves the bundle, passes the hook JSON on stdin and the exit
+# `board/plot-gate.mjs`. The work actions, the merge pin and the CI-suite arm
+# are the work entry's `work-controller` gate, which `plot-work-gates.sh`
+# reaches. This resolves the bundle, passes the hook JSON on stdin and the exit
 # code through, and decides nothing.
 # A missing bundle, or no `node` on PATH, ALLOWS the call and says so: exiting 2
 # here would block every Bash call, including the one that repairs the install.

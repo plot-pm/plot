@@ -41,7 +41,9 @@ import { prPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
 
 /**
  * The `node` entry point `plot-gates.sh` launches: one PreToolUse hook that
- * answers every Plot gate for a Bash call.
+ * answers every public Plot gate for a Bash call. The work entry, `work-gate.ts`
+ * behind `plot-work-gates.sh`, answers the gates that guard fleet work, and
+ * imports its shared parts from here.
  *
  * ```
  * echo '{"tool_input":{"command":"git commit -m x"}}' | plot-gate.mjs --all
@@ -919,7 +921,8 @@ const unreadableWordRefusal = (word: string): string =>
  * that runs a public controller action (`approve`, `deliver`, `release`,
  * `release-approve`, `release-finish`, `needs-design`, `supersede`,
  * `story-status`, `pr-hold`, `pr-hold-lift`; {@link actionEntry}) without the
- * controller's receipt, and a merge of a PR that a person's hold holds.
+ * controller's receipt, and a merge of a PR that a person's hold holds. The
+ * work entry, `work-gate.ts`, answers every other action and the merge pin.
  *
  * `ask` runs in order: the single-quoted heredoc blank, then the
  * message-sink blank ({@link withoutMessageSinks} — a `git commit
