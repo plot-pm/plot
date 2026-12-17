@@ -62,7 +62,7 @@ Plot dog-foods its own config mechanism. Helpers read these via `skills/plot/scr
 - **CI:** github-actions
 - **Worktree root:** .worktrees
 - **People:** jwloka = Jan Wloka; eins78 = Max Albrecht
-- **Worker command:** PLOT_UNATTENDED=1 CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000 PLOT_MODEL=opus skills/plot/scripts/plot-worker-loop.sh
+- **Worker command:** PLOT_UNATTENDED=1 CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000 PLOT_MODEL=opus ${PLOT_WORKER_LOOP:-skills/plot/scripts/plot-worker-loop.sh}
 <!-- The loop script implements, then asks `--next` for the next wave, claims
      it, and moves to its worktree — repeating until the plan has no more
      claimable branches. The prompt itself lives in `.plot/worker-prompt.sh`,
