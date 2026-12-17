@@ -1563,7 +1563,7 @@ export function App() {
           // Until the list answers, and for the one render before a redirect
           // lands, a waiting tab shows no other tab's content.
           <p className="text-sm text-slate-500">Loading…</p>
-        ) : tab === 'delivery' && delivery ? (
+        ) : tab === 'delivery' && delivery && !extensions?.some((extension) => extension.id === tab && extension.client) ? (
           fleet ? (
             // The poll rate is the client's own, and it is passed rather than
             // re-declared so the countdown cannot drift from the interval it
@@ -1599,7 +1599,12 @@ export function App() {
             <p className="text-sm text-slate-500">Loading…</p>
           )
         ) : tab !== 'planning' && extensions?.some((extension) => extension.id === tab) ? (
-          <ExtensionTab key={tab} listing={extensions.find((extension) => extension.id === tab)!} />
+          <ExtensionTab
+            key={tab}
+            listing={extensions.find((extension) => extension.id === tab)!}
+            board={board}
+            onOpenPlanFile={onOpenPlanFile}
+          />
         ) : error && !board ? (
           // DEGRADE, DO NOT HIDE — applied where it had not reached yet.
           //

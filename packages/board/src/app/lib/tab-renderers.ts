@@ -73,8 +73,10 @@ export const registerDeliveryTab = (tab: DeliveryTab): void => {
 export const deliveryTab = (): DeliveryTab | undefined => registered;
 
 /**
- * The extension listing the app can show: the listing without the `delivery`
- * entry where no Delivery renderer is registered.
+ * The extension listing the app can show: the listing without a `delivery`
+ * entry that names no client where no Delivery renderer is registered. A
+ * `delivery` entry with a client renders through its own client module, and
+ * stays.
  *
  * @param listing - the listing `/api/extensions` answered, or `null` before it answers.
  * @param hasDelivery - whether a Delivery renderer is registered.
@@ -84,4 +86,6 @@ export const shownExtensions = (
   listing: readonly BoardExtensionListing[] | null,
   hasDelivery: boolean,
 ): BoardExtensionListing[] | null =>
-  listing === null ? null : listing.filter((extension) => hasDelivery || extension.id !== DELIVERY_TAB_ID);
+  listing === null
+    ? null
+    : listing.filter((extension) => hasDelivery || extension.client || extension.id !== DELIVERY_TAB_ID);

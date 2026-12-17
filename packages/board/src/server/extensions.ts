@@ -143,15 +143,23 @@ const loadRoot = async (root: string, importMs: number): Promise<LoadedExtension
 };
 
 /**
+ * Whether `next` replaces `held`, an extension loaded earlier with the same id:
+ * only where `held` names no client module and `next` names one.
+ */
+export const takesOver = (held: LoadedExtension, next: LoadedExtension): boolean =>
+  held.clientPath === null && next.clientPath !== null;
+
+/**
  * Loads the board extensions of every plugin root that applies.
  *
  * The roots are the running board's own plugin root, then the root of every
  * install the plugin registry names for this repository. A registry that is
  * absent or does not parse adds no root. A root without `board-extension.json`
  * adds nothing; a malformed file, a module that does not load or does not
- * match the contract, a module whose import takes longer than `importMs`, and a
- * second extension with an id already loaded are each named in the log and
- * skipped.
+ * match the contract, and a module whose import takes longer than `importMs`
+ * are each named in the log and skipped. A second extension with an id already
+ * loaded replaces the loaded one at its position where {@link takesOver}
+ * answers true, and is otherwise named in the log and skipped.
  *
  * @returns the loaded extensions, in root order.
  */
@@ -173,11 +181,16 @@ export const loadBoardExtensions = async (sources: ExtensionSources): Promise<Lo
       sources.log(`[board] board extension skipped: ${answer}`);
       continue;
     }
-    if (loaded.some((e) => e.id === answer.id)) {
-      sources.log(`[board] board extension skipped: ${path.join(root, BOARD_EXTENSION_FILE)}: id '${answer.id}' is already loaded`);
+    const held = loaded.findIndex((e) => e.id === answer.id);
+    if (held < 0) {
+      loaded.push(answer);
       continue;
     }
-    loaded.push(answer);
+    if (takesOver(loaded[held]!, answer)) {
+      loaded[held] = answer;
+      continue;
+    }
+    sources.log(`[board] board extension skipped: ${path.join(root, BOARD_EXTENSION_FILE)}: id '${answer.id}' is already loaded`);
   }
   return loaded;
 };
