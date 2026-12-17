@@ -13,7 +13,7 @@ import { buildSandbox, type Sandbox } from './sandbox.ts';
 import { censusGate, findStrace } from './strace-run.ts';
 import type { ExecRecord, StraceCensus } from './strace-execs.ts';
 
-// The board over a wall-clock window (S1, S2, S3, S7, and P3 for the board). The
+// The board over a wall-clock window (S1, S2, S3, and P3 for the board). The
 // board's pulse takes no injected clock (`startPulse(clockSystem(), …)`), so
 // each scenario counts the board's tree between two marks and reports it per
 // minute. `PLOT_CENSUS_WINDOW_MS` sets the window; 60 s by default.
@@ -187,65 +187,8 @@ describe.skipIf(gate.kind !== 'run')('an idle board with one visible page and fl
   });
 });
 
-/** The page's poll interval, `POLL_MS` in `packages/board/src/app/App.tsx`. */
-const POLL_MS = 30_000;
-
-/**
- * Sends one `GET /api/board` now and one every `POLL_MS`, as a visible page
- * does, recording each answer's status; the returned stop waits for the
- * request in flight.
- */
-const pollBoard = (board: BoardRun, statuses: number[]): (() => Promise<void>) => {
-  let inFlight: Promise<void> = Promise.resolve();
-  const once = (): void => {
-    inFlight = inFlight.then(async () => {
-      statuses.push(await board.read().catch(() => 0));
-    });
-  };
-  once();
-  const timer = setInterval(once, POLL_MS);
-  return async () => {
-    clearInterval(timer);
-    await inFlight;
-  };
-};
-
-describe.skipIf(gate.kind !== 'run')('an idle board with one visible page that polls /api/board, and fleetd running (S7)', () => {
-  const fixture: CensusFixture = { host: 'github', desks: 0, openPrs: 5 };
-  let box: Sandbox;
-  let entry: FleetdEntry;
-  let fleetd: FleetdRun | undefined;
-  let window: Window;
-  const statuses: number[] = [];
-
-  beforeAll(async () => {
-    box = await buildSandbox(fixture);
-    entry = await buildFleetdEntry();
-    // S3's window, with the page's poll inside it: fleetd untraced under
-    // systemd, one SSE client attached, one GET /api/board at the window's
-    // start and one every 30 s.
-    fleetd = startFleetd(entry, box, { trace: false, clock: 'system', supervisor: 'systemd' });
-    await fleetd.session.waitFor(/^plot-fleetd: supervising /, 60_000);
-    window = await measureBoard(box, async (board) => {
-      const page = await board.attach();
-      return () => page.detach();
-    }, { quiet: false, during: (board) => pollBoard(board, statuses) });
-  }, 300_000);
-
-  afterAll(async () => {
-    await fleetd?.stop();
-    entry?.remove();
-    await box?.remove();
-  });
-
-  it('answers 200 to every read inside the window', () => {
-    expect(statuses.length).toBeGreaterThanOrEqual(Math.max(1, Math.floor(WINDOW_MS / POLL_MS)));
-    expect(statuses.every((status) => status === 200)).toBe(true);
-  });
-
-  it(rowTitle(CENSUS_ROWS.S7, fixture), () => {
-    recordCount(CENSUS_ROWS.S7, fixture, perMinute(window.execs.length), window.execs);
-    // Each start as its argv, so a failure names the command and not only its count.
-    expect(window.execs.map((e) => e.argv.join(' '))).toEqual([]);
-  });
-});
+// S7 (an idle board that polls `GET /api/board`, with fleetd running, starts
+// nothing) is not measured here. It held because the board built from fleetd's
+// snapshot, and that snapshot reached the board through `fleet-readings.ts`,
+// which `remove-the-delivery-tab` removed with the board group. With no fleet
+// readings provider the board reads its own estate on each poll.
