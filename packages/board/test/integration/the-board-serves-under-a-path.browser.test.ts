@@ -181,13 +181,13 @@ describe('a board under a path a proxy strips', () => {
   it('lets a write from the page reach the board under the path, past the same-origin check', async () => {
     const { page } = await openBoard(base);
     try {
-      // A body that is not an object: the handler refuses it with 400 after the
-      // same-origin check passed (a refused origin answers 403), and writes nothing.
+      // A body with no plan slug: the approve handler refuses it with 400 after
+      // the same-origin check passed (a refused origin answers 403), and writes nothing.
       const answer = await page.evaluate(async (url) => {
         const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '"not an object"' });
         return { status: res.status, body: (await res.json()) as unknown };
-      }, `${PREFIX}/api/fleet-controls`);
-      expect(answer).toEqual({ status: 400, body: { error: 'body must be a JSON object' } });
+      }, `${PREFIX}/api/approve`);
+      expect(answer).toEqual({ status: 400, body: { error: 'slug must be a plan slug' } });
     } finally {
       await page.close();
     }

@@ -26,7 +26,10 @@ const overflowingChildren = (page: Page, container: string): Promise<string[]> =
 /** One listed extension, so the header holds the most tabs it can show: Discovery, Planning and the extension's tab. */
 const ONE_EXTENSION = {
   '**/api/extensions': (route: Route) =>
-    route.fulfill({ json: { extensions: [{ id: 'delivery', label: 'Delivery', client: false }] } }),
+    route.fulfill({ json: { extensions: [{ id: 'delivery', label: 'Delivery', client: true }] } }),
+  // The board ships no Delivery renderer, so the listed tab shows only with its own client.
+  '**/api/ext/delivery/client.js': (route: Route) =>
+    route.fulfill({ contentType: 'text/javascript', body: 'export const mount = (el) => { el.textContent = "outside delivery"; };\n' }),
 };
 
 describe('the board fits a phone screen (real browser renders the shipped artifact)', () => {
