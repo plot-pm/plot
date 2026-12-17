@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   listenForEvents,
+  onBoardEvent,
   openSharedEventSource,
   pageShown,
   pollWhileShown,
@@ -24,6 +25,26 @@ const fakeSource = () => {
 describe('listenForEvents', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+
+  it('hands each message body to a board event listener, and a throwing listener stops nothing', () => {
+    const source = fakeSource();
+    let refetches = 0;
+    const heard: string[] = [];
+    const stopThrowing = onBoardEvent(() => {
+      throw new Error('extension failure');
+    });
+    const stop = onBoardEvent((data) => heard.push(data));
+    const close = listenForEvents({ open: () => source, refetch: () => (refetches += 1) });
+    source.onmessage?.({ data: '{"type":"welcome"}' });
+    source.onmessage?.({ data: '{"type":"finding"}' });
+    expect(heard).toEqual(['{"type":"welcome"}', '{"type":"finding"}']);
+    expect(refetches).toBe(1);
+    stop();
+    source.onmessage?.({ data: '{"type":"later"}' });
+    expect(heard).toHaveLength(2);
+    stopThrowing();
+    close();
+  });
 
   it('refetches once for a burst of events inside the window', () => {
     const source = fakeSource();
