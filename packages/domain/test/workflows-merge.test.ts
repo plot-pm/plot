@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { merge, mergeAt, readStack, type MergeReadings, type MergePorts } from '../src/workflows/index.ts';
+import { merge, mergeAt, readStack, type MergeReadings, type MergePorts } from '../src/package-entry.ts';
 import { readUnsettled } from '../src/workflows/unsettled-line.ts';
 import { mergeArm, type SlicePrNextReadings } from '../src/rules/slice-pr-next.ts';
 import type { Pr } from '../src/entities/pr.ts';
@@ -578,6 +578,16 @@ describe('mergeAt — the workflow wired to its ports', () => {
       expect(asked).toEqual([7]);
       expect(review).toEqual([]);
       expect(held.calls.filter((c) => c[0] === 'pr-merge')).toEqual([]);
+    });
+
+    it('names no reason given for a hold whose reason is empty', async () => {
+      const held = ports(prFixture());
+      const bare = hold();
+      held.p.prHold = store({ ...bare, value: { ...bare.value, record: { ...bare.value.record, reason: '' } } });
+      const out = await mergeAt(held.p, 7, HEAD2);
+      expect(out).toMatchObject({ merged: false, reason: 'person-hold' });
+      if (out.merged) return;
+      expect(out.detail).toContain('no reason given');
     });
 
     it('refuses a held PR into a sprint/* base as well', async () => {

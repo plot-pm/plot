@@ -61,8 +61,8 @@ const SERVER = path.resolve(here, '../../src/server');
 /**
  * WHERE A READ REQUEST ENTERS THE PROGRAM.
  *
- * Read off `src/server/index.ts`, and each one is a call the handler makes
- * directly:
+ * Read off `src/server/index.ts` (`/api/board`) and `src/server/fleet-routes.ts`
+ * (`/api/fleet`), and each one is a call the handler makes directly:
  *
  * | route | call |
  * |---|---|
@@ -78,7 +78,7 @@ const SERVER = path.resolve(here, '../../src/server');
  */
 const ENTRIES: readonly EntryPoint[] = [
   { file: path.join(SERVER, 'controllers/board-answer.ts'), fn: 'boardAnswer' },
-  { file: path.join(SERVER, 'controllers/fleet-state.ts'), fn: 'boardState' },
+  { file: path.join(SERVER, 'controllers/board-state.ts'), fn: 'boardState' },
   { file: path.join(SERVER, 'controllers/fleet-state.ts'), fn: 'fleetState' },
   { file: path.join(SERVER, 'server-info.ts'), fn: 'serverInfo' },
 ];

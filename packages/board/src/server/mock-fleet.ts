@@ -1,26 +1,17 @@
-import { planRecord } from '@plot-pm/domain/adapters';
+import { hostFixture, planRecord, planStoreFixture, refsFixture } from '@plot-pm/domain/adapters';
 import { DEFAULT_PHASE_MAP, cardControls, phaseColumns, phaseOfPlan } from '@plot-pm/domain';
 import { planFactsOf, type CardFields } from './plan-facts.ts';
 import type { FleetReading, PlanRecord, PlanStatus } from '@plot-pm/domain';
 
 import { FleetSchema, RowKindSchema } from '../contract/schema.ts';
 import type { Fleet, AgentRow, Card, Column } from '../contract/schema.ts';
+import type { Estate } from './estate.ts';
+import type { FleetEstateSource } from './controllers/fleet-state.ts';
 
-/**
- * The environment variable that turns the mock on. An env var rather than a
- * flag because this server parses no arguments at all — `PLOT_BOARD_ORIGINS`
- * is how it is already configured, and adding the first flag for a development
- * aid would be the wrong place to start.
- */
 /** The phase an `idea/` row reads in: the one holding `plan:draft`. */
 const IDEA_PHASE = phaseOfPlan(DEFAULT_PHASE_MAP, { state: 'draft' });
 
-export const MOCK_ENV = 'PLOT_BOARD_MOCK';
-
-/** On only for an exact `1`. A truthy guess must not reach a real estate. */
-export function mockRequested(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env[MOCK_ENV] === '1';
-}
+export { MOCK_ENV, mockRequested } from './estate.ts';
 
 /**
  * A row of each kind, for looking at.
@@ -631,3 +622,59 @@ export function mockPulse(): FleetReading {
     summary: mockFleet().summary,
   };
 }
+
+/** The mock's columns and rows, replacing the real estate's. */
+const mockSource: FleetEstateSource = { columns: () => mockCards(), fleet: async () => mockFleet() };
+
+/**
+ * The estate the mock board serves: fixtures behind the same ports.
+ *
+ * Built from this module's data, so the mock has ONE definition and the
+ * adapters are a second way to reach it rather than a second copy of it.
+ *
+ * It takes no options and reads no environment. Everything it answers was
+ * decided when it was constructed, which is what makes it usable from a test
+ * that holds no repository.
+ *
+ * @returns adapters backed by fixtures.
+ */
+export const mockEstate = (): Estate => {
+  const plans = mockPlans();
+  return {
+    planStore: planStoreFixture({ plans }),
+    refs: refsFixture({
+      defaultBranch: 'main',
+      branches: plans.flatMap((plan) => [...plan.branches]),
+      pulse: mockPulse(),
+    }),
+    // Every branch the mock's plans name reads as merged: the mock estate is a
+    // finished one, and a fixture knows its own world rather than guessing at it.
+    host: hostFixture({ merged: plans.flatMap((plan) => [...plan.branches]) }),
+    // No store to read, which per the port's own contract means ask the host
+    // for everything — exactly what a mock board, which never ran a refresh,
+    // should do.
+    prIndex: {
+      location: async () => ({ ok: true, value: '' }),
+      read: async () => ({ ok: true, value: null }),
+      write: async () => ({ ok: true, value: undefined }),
+    },
+    // No reading, which `defaultBranchStatus` already treats as "not red" —
+    // a mock board never ran fleetd and has nothing to report. `boardQueryFor`
+    // hands this field to `buildBoard` for `GET /api/board` and `plot-ask.mjs
+    // board`, so a red real file does not show on a mock board.
+    defaultBranch: {
+      read: async () => ({ ok: true, value: null }),
+      write: async () => ({ ok: true, value: undefined }),
+    },
+    // No file, so no row: a mock board names no run main waits behind.
+    mainRunBlocking: {
+      read: async () => ({ ok: true, value: null }),
+      write: async () => ({ ok: true, value: undefined }),
+      remove: async () => ({ ok: true, value: undefined }),
+    },
+    // `fleet` answers a resolved promise because the port made the real one
+    // awaited; the fixture reads nothing and waits for nothing, which is
+    // exactly what a caller cannot tell from the outside.
+    source: mockSource,
+  };
+};

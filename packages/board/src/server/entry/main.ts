@@ -2,15 +2,13 @@ import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { scriptsFor, primeAgentSettings, refsFor, hostFor, gateContractFor, type BuildBoardOptions } from '../board.ts';
+import { scriptsFor, primeAgentSettings, refsFor, hostFor, gateContractFor } from '../board.ts';
 import { estateFromEnv, realEstate } from '../estate.ts';
 import { leaveBoardRunsToTheBoard } from '../board-run.ts';
-import { gatherReadingsAndRelease } from '../release-claim.ts';
-import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 import { stateHomeReadOf } from '@plot-pm/domain';
 import { baseBranchIn, baseRepairIn, repairRecordIn, stateHomeFor } from '../state-home.ts';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
-import { CALLER_ENV, fleetdStartFile, prIndexFile, readFleetdHeartbeatSync, runLogFile, ticketPlanRecordStem } from '@plot-pm/domain/adapters';
+import { CALLER_ENV, fleetdStartFile, prIndexFile, readFleetdHeartbeatSync, runLogFile } from '@plot-pm/domain/adapters';
 import { deliveryMetrics, deliveryMetricsLines, lastIsoWeeks, planTransitionsOf, type PlanTransitions } from '@plot-pm/domain/rules/delivery-metrics';
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { Refs } from '@plot-pm/domain/ports/refs';
@@ -19,17 +17,16 @@ import { trackerTransportStatusLine } from '@plot-pm/domain/rules/tracker-transp
 import { spawnerStatus, spawnerStatusText, spawnerStatusLines, bundleDriftDetected, bundleDriftText } from '@plot-pm/domain/rules/spawn-contract';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import { askOnce, askOncePerEstate, newMemory, type Question } from './ask.ts';
-import { mergeAt, nameRepairPrAt, type MergeResult } from './merge.ts';
+import { handMergeAt, nameRepairPrAt, type HandMergeResult } from './merge.ts';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
-import { appendPersonLine, type PersonLine } from './person-line.ts';
+import { appendPersonLine } from './person-line.ts';
 import { readPlanLines } from '@plot-pm/fleet/shared/plan-lines';
 import { releaseApproveAt } from './release-approve.ts';
-import { holdWho, releaseHoldAt, releaseHoldLiftAt, releaseHoldPortsFor } from './release-hold.ts';
+import { holdWho } from './hold-who.ts';
 import { prHoldAt, prHoldLiftAt, prHoldPortsFor } from './pr-hold.ts';
-import { routeDecide, routeDecidePortsFor } from './route-decide.ts';
-import { ticketPlanRetryAt, ticketPlanRetryPortsFor } from './ticket-plan-retry.ts';
-import { editHoldAt, editHoldLiftAt, editHoldPortsFor } from './edit-hold.ts';
-import { finishContextFor, mergePortsFor, versionFinishContextFor } from './merge-ports.ts';
+import { appendHoldLine, askCommandFor, contextFrom, holdFlags } from './ask-commands.ts';
+import { handMergePortsFor } from './hand-merge-ports.ts';
+import { finishContextFor, versionFinishContextFor } from './release-finish-ports.ts';
 import { finishExitCode, finishRelease, finishReleaseVersion, releaseVersionArg } from './release-finish.ts';
 import { recordActionReceipt } from '../action-receipt.ts';
 import { planGateAnswer, planGateAskFrom } from './plangate.ts';
@@ -40,9 +37,10 @@ import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
 import { deskLiveness, resolveManifestDirAsync } from '@plot-pm/fleet/shared/registry';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import { prIndexRowsOf } from '@plot-pm/fleet/shared/walk-index';
-import { indexMergedPr, mergedSliceWord } from '@plot-pm/domain/rules/known-pr';
+import { BRANCH_NAME_REUSED, indexMergedPr, mergedSliceWord, planDateOf, reusedSliceBranches } from '@plot-pm/domain/rules/known-pr';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
-import type { PortResult } from '@plot-pm/domain';
+import { firstRefRefusal } from '@plot-pm/domain/rules/reapable';
+import { answered, failed, type PortResult } from '@plot-pm/domain';
 
 /**
  * The `node` entry point a skill runs.
@@ -51,19 +49,12 @@ import type { PortResult } from '@plot-pm/domain';
  * node skills/plot/scripts/board/plot-ask.mjs board
  * node skills/plot/scripts/board/plot-ask.mjs fleet
  * node skills/plot/scripts/board/plot-ask.mjs deliverable <slug> <plan-file>
- * node skills/plot/scripts/board/plot-ask.mjs release-claim <branch>
  * node skills/plot/scripts/board/plot-ask.mjs merge <pr> <sha>
  * node skills/plot/scripts/board/plot-ask.mjs release-approve <pr> <sha>
  * node skills/plot/scripts/board/plot-ask.mjs release-finish <version>
  * node skills/plot/scripts/board/plot-ask.mjs repair-pr <pr>
- * node skills/plot/scripts/board/plot-ask.mjs release-hold <sha> [--who <name>]
- * node skills/plot/scripts/board/plot-ask.mjs release-hold-lift <sha> [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs pr-hold <pr> [--reason <text>] [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs pr-hold-lift <pr> [--who <name>]
- * node skills/plot/scripts/board/plot-ask.mjs route-decide <pr> <sha> accept|fixer [--who <name>]
- * node skills/plot/scripts/board/plot-ask.mjs ticket-plan-retry <key> [--who <name>]
- * node skills/plot/scripts/board/plot-ask.mjs edit-hold <branch> [--reason <text>] [--who <name>]
- * node skills/plot/scripts/board/plot-ask.mjs edit-hold-lift <branch> [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs spike <slug> [<plan-file>]
  * node skills/plot/scripts/board/plot-ask.mjs spawner [pid] [--lines]
  * node skills/plot/scripts/board/plot-ask.mjs desk-states <desk>...   (a third field names a merged branch)
@@ -72,16 +63,6 @@ import type { PortResult } from '@plot-pm/domain';
  * <GET /api/board body> | node skills/plot/scripts/board/plot-ask.mjs spawner --from-board [--lines]
  * <plan-meta JSON> | node skills/plot/scripts/board/plot-ask.mjs plangate --slug <slug> --default-branch <main> [--source <text>] [--ref-resolved] [--allow-local]
  * ```
- *
- * **`release-claim` is a WRITE, not a `Question`.** The three questions above
- * answer `Board | Fleet | DeliverabilityAnswer` through `askOnce`'s ternary;
- * this one runs {@link gatherReadingsAndRelease} — the SAME function
- * `POST /api/release-claim` calls — directly, so there is exactly one
- * computation of "is this branch releasable" reached from two callers. It does
- * not join `Question`/`askOnce`: that machinery is built around read-only
- * answers with no action to perform, and widening it for one write would make
- * it the general action dispatcher the plan this implements explicitly rules
- * out.
  *
  * **A SECOND artifact rather than a flag on the board's.** `index.ts` binds a
  * port the moment it is imported, so a `--json` flag on it would mean a skill
@@ -92,7 +73,7 @@ import type { PortResult } from '@plot-pm/domain';
  * **`merge` IS A WRITE TOO, AND IT FOLLOWS THE SAME SHAPE.** It dispatches on
  * `argv[0]` before {@link questionFrom} and prints one JSON line; it exits 0
  * when the PR merged and 1 when a rule or the host refused, the reason being in
- * the line. {@link mergeAt} is the workflow's caller.
+ * the line. {@link handMergeAt} is the workflow's caller.
  *
  * **`repair-pr` IS A WRITE OF THE SAME SHAPE.** It records a PR as the repair
  * PR of the open red episode on `.plot/state/repair-record.json`, through
@@ -100,46 +81,24 @@ import type { PortResult } from '@plot-pm/domain';
  * names the PR and 1 on a refusal. A person runs it: `PLOT_UNATTENDED=1` maps
  * to the `unattended` caller, which refuses before any read.
  *
- * **`release-hold` and `release-hold-lift` ARE WRITES OF THE SAME SHAPE.** They
- * write the person hold of the open release PR into the default branch to
- * `.plot/state/release-hold-person.json`, through {@link releaseHoldAt} and
- * {@link releaseHoldLiftAt}, and print one JSON line; each exits 0 on a write
- * and 1 on a refusal. `PLOT_UNATTENDED=1` refuses before any read.
- *
  * **`pr-hold` and `pr-hold-lift` ARE WRITES OF THE SAME SHAPE.** They write a
  * person's hold of one PR to `.plot/state/pr-hold/<pr>.json`, through
  * {@link prHoldAt} and {@link prHoldLiftAt}, and print one JSON line; each
  * exits 0 on a write, 1 on a refusal and 2 on a usage error.
  * `PLOT_UNATTENDED=1` refuses before any read.
  *
- * **`route-decide` writes a person's decision on a HIGH held as
- * `route-next-sprint`** to `.plot/state/route-decision/<pr>.json`, through
- * {@link routeDecide}: `accept` takes the head's ticket as its answer, and
- * `fixer` starts the fixer on the head. It prints one JSON line and exits 0 on
- * a write, 1 on a refusal and 2 on a usage error. `PLOT_UNATTENDED=1` refuses
- * before any read.
+ * **A landed `merge`, `pr-hold` or `pr-hold-lift` appends one `person`
+ * run-log line**, `merge: #<pr>`, `pr-hold: #<pr>` or `pr-hold-lift: #<pr>`.
+ * A merge also keeps its `merged by hand` line, so it appends two. A refusal
+ * appends none, and a failed append is reported on stderr and leaves the exit
+ * code unchanged.
  *
- * **`ticket-plan-retry` marks one ticket's plan-run start record** under
- * `.plot/state/ticket-plans/` with a person's `retry`, through
- * {@link ticketPlanRetryAt}, so fleetd's next ticket-plan pass starts the run
- * once more. It prints one JSON line and exits 0 on a write, 1 on a refusal and
- * 2 on a usage error. `PLOT_UNATTENDED=1` refuses before any read.
- *
- * **`edit-hold` and `edit-hold-lift` ARE WRITES OF THE SAME SHAPE.** They write
- * a person's hold of one branch for a hand edit under `.plot/state/edit-hold/`,
- * through {@link editHoldAt} and {@link editHoldLiftAt}; the lift also removes
- * the branch's amendment record. Each prints one JSON line and exits 0 on a
- * write, 1 on a refusal and 2 on a usage error. `PLOT_UNATTENDED=1` refuses
- * before any read.
- *
- * **A landed `merge`, `pr-hold`, `pr-hold-lift`, `route-decide`, `edit-hold`,
- * `edit-hold-lift`, `release-hold` or `release-hold-lift` appends one `person`
- * run-log line**, `merge: #<pr>`, `pr-hold: #<pr>`, `pr-hold-lift: #<pr>`,
- * `route-decide: #<pr> <decision>`, `edit-hold: <branch>`,
- * `edit-hold-lift: <branch>`, `release-hold: <head>` or
- * `release-hold-lift: <head>`. A merge also keeps
- * its `merged by hand` line, so it appends two. A refusal appends none, and a
- * failed append is reported on stderr and leaves the exit code unchanged.
+ * **A module can register more commands** through `registerAskCommand`
+ * (`ask-commands.ts`). The bundle entry imports such a module ahead of this
+ * one, and `run` dispatches a registered command before every command below.
+ * `fleet-ask-commands.ts` registers `release-claim`, `release-hold`,
+ * `release-hold-lift`, `route-decide`, `ticket-plan-retry`, `edit-hold` and
+ * `edit-hold-lift`.
  *
  * **`spike` answers one line of words, not JSON.** It reads a plan through the
  * plan store and answers `licensedSpike` over that one record: `licensed <branch> <date>`
@@ -162,41 +121,6 @@ import type { PortResult } from '@plot-pm/domain';
  * reason it gives: node is already required to run the board and every test
  * suite.
  */
-
-/**
- * Reads the `--flag <value>` pairs after a PR hold verb's PR number.
- *
- * @param rest - the arguments after the PR number.
- * @param allowed - the flags the verb takes.
- * @returns each flag's value, or `null` for an unknown or repeated flag, or a flag with no value.
- */
-const prHoldFlags = (rest: readonly string[], allowed: readonly string[]): Record<string, string> | null => {
-  const flags: Record<string, string> = {};
-  for (let i = 0; i < rest.length; i += 2) {
-    const flag = rest[i] ?? '';
-    const value = rest[i + 1];
-    if (!allowed.includes(flag) || flag in flags || value === undefined || value === '') return null;
-    flags[flag] = value;
-  }
-  return flags;
-};
-
-/** Where the plot helper scripts sit, relative to this artifact. */
-const scriptsDirFor = (here: string): string =>
-  process.env.PLOT_SCRIPTS_DIR ?? path.resolve(here, '..');
-
-/**
- * The configured plan directory, read the way every other helper reads config.
- *
- * Through the `Scripts` port rather than a second parser: the key has a default
- * and an override, and a duplicate reader is how the two drift. A repo that
- * cannot be asked falls back to the same default the script does.
- */
-const planDirFor = (opts: BuildBoardOptions): string => {
-  const answer = scriptsFor(opts).configSync('Plan directory', 'docs/plans/');
-  if (!answer.ok) return 'docs/plans';
-  return (answer.value.trim() || 'docs/plans/').replace(/\/$/, '');
-};
 
 /**
  * The plan file a slug names in the plan directory: `<slug>.md` or `<date>-<slug>.md`.
@@ -232,6 +156,140 @@ export const spikeAnswerOf = async (store: PlanStore, file: string): Promise<{ l
   return answer.licensed
     ? { line: `licensed ${answer.branch} ${date}`, code: 0 }
     : { line: `unlicensed ${answer.reason} ${date}`, code: 1 };
+};
+
+/**
+ * The plan files of the configured plan directory, in name order.
+ *
+ * @param repoRoot - the repository root.
+ * @param planDir - the configured plan directory, relative to the root.
+ * @returns each `.md` file as a path relative to the root, or a failure where
+ *   the directory cannot be read.
+ */
+export const planFilesIn = (repoRoot: string, planDir: string): PortResult<readonly string[]> => {
+  try {
+    return answered(
+      readdirSync(path.join(repoRoot, planDir), { withFileTypes: true })
+        .filter((e) => e.isFile() && e.name.endsWith('.md'))
+        .map((e) => path.posix.join(planDir, e.name))
+        .sort(),
+    );
+  } catch {
+    return failed<readonly string[]>();
+  }
+};
+
+/**
+ * The `branch-reuse` answer: one line per slice that holds as `branch-name-reused`.
+ *
+ * Reads every plan through the plan store and asks {@link reusedSliceBranches}
+ * which slice branches of a Draft, Design or Approved plan another plan's
+ * slice also names. A name holds where the PR index settles it as merged, or
+ * else where the host answers `merged`. Each line is tab-separated:
+ * `branch-name-reused`, the branch, the holding plan file, the other plan
+ * files joined by `,`, and the merged PR as `#<n>`, `-` where only the host
+ * answered and gave no number, or `unaskable` where the host could not answer.
+ * A name the host answers as not merged prints no line.
+ *
+ * @param plans - the plan store to list and read.
+ * @param rows - reads the PR index rows; empty where no store is held.
+ * @param prMerged - asks the host whether a PR under the branch merged.
+ * @returns the lines and the exit code: 0 with zero or more lines, or 2 with
+ *   `unaskable plans-unread` where the plans could not be listed or read.
+ */
+export const branchReuseAnswerOf = async (
+  plans: Pick<PlanStore, 'listPlans' | 'readPlans'>,
+  rows: () => Promise<readonly PrIndexRow[]>,
+  prMerged: Host['prMerged'],
+): Promise<{ lines: string[]; code: number }> => {
+  const files = await plans.listPlans();
+  const records = files.ok ? await plans.readPlans(files.value) : null;
+  if (records === null || !records.ok) return { lines: ['unaskable plans-unread'], code: 2 };
+  const reused = reusedSliceBranches(records.value);
+  if (reused.length === 0) return { lines: [], code: 0 };
+  const held = await rows();
+  const answers = new Map<string, string | null>();
+  const prOf = async (branch: string): Promise<string | null> => {
+    const known = answers.get(branch);
+    if (known !== undefined) return known;
+    const indexed = indexMergedPr(held, branch);
+    let answer: string | null;
+    if (indexed !== null) answer = `#${indexed}`;
+    else {
+      const asked = await prMerged(branch);
+      answer = !asked.ok || asked.value === 'unknown' ? 'unaskable' : asked.value === 'merged' ? '-' : null;
+    }
+    answers.set(branch, answer);
+    return answer;
+  };
+  const lines: string[] = [];
+  for (const slice of reused) {
+    const pr = await prOf(slice.branch);
+    if (pr !== null) lines.push([BRANCH_NAME_REUSED, slice.branch, slice.plan, slice.others.join(','), pr].join('\t'));
+  }
+  return { lines, code: 0 };
+};
+
+/**
+ * The `ref-refusal` answer for one branch of `plot-release-refs.sh`.
+ *
+ * Asks {@link firstRefRefusal} with the readings the script took, and passes
+ * the three desk readings the script never takes as empty. Where the rule
+ * refuses nothing, a branch that `PLOT_REUSED` names refuses as
+ * `branch-name-reused`, and a `PLOT_REUSED` of `unread` refuses as
+ * `reuse-unread`.
+ *
+ * @param env - `PLOT_BRANCH`, `PLOT_DEFAULT`, `PLOT_MERGE` (`found`, `none` or
+ *   anything else for unreachable), `PLOT_GIVEN_UP`, `PLOT_OPEN_PR` (`found`,
+ *   `none` or `unaskable`), `PLOT_CHECKED_OUT`, and `PLOT_REUSED`: the output of
+ *   `branch-reuse`, or `unread`.
+ * @returns `delete\t`, or the refusal and its detail separated by a tab.
+ */
+export const refRefusalLineOf = (env: Readonly<Record<string, string | undefined>>): string => {
+  const branch = env.PLOT_BRANCH ?? '';
+  const refusal = firstRefRefusal({
+    branch,
+    defaultBranch: env.PLOT_DEFAULT ?? '',
+    isMain: false,
+    workerPid: null,
+    dirtyPath: '',
+    blockedMarker: false,
+    merge: env.PLOT_MERGE === 'found' ? 'merged' : env.PLOT_MERGE === 'none' ? 'not-merged' : 'unreachable',
+    givenUp: env.PLOT_GIVEN_UP === 'true',
+    openPr: env.PLOT_OPEN_PR === 'found',
+    openPrUnaskable: env.PLOT_OPEN_PR === 'unaskable',
+    checkedOut: env.PLOT_CHECKED_OUT === 'true',
+  });
+  if (refusal !== null) return `${refusal.refusal}\t${refusal.detail}`;
+  const reused = env.PLOT_REUSED ?? 'unread';
+  if (reused.trim() === 'unread') return 'reuse-unread\t';
+  const holder = reused.split('\n').map((line) => line.split('\t')).find((f) => f[0] === BRANCH_NAME_REUSED && f[1] === branch);
+  return holder === undefined ? 'delete\t' : `${BRANCH_NAME_REUSED}\t${holder[2] ?? ''}`;
+};
+
+/**
+ * The `/plot-reconcile` section lines for a `branch-reuse` answer.
+ *
+ * @param answer - the lines and the exit code {@link branchReuseAnswerOf} returned.
+ * @returns two lines per held slice (the finding and the rename), one `(none …)`
+ *   line where nothing holds, or one `(not evaluated …)` line where the plans
+ *   could not be read.
+ */
+export const branchReuseReportOf = (answer: { lines: readonly string[]; code: number }): string[] => {
+  if (answer.code !== 0) return [`  (not evaluated — ${answer.lines.join('; ')})`];
+  if (answer.lines.length === 0) return ['  (none — no live slice reuses a merged branch name)'];
+  return answer.lines.flatMap((line) => {
+    const [, branch, plan, others, pr] = line.split('\t');
+    const earliest = others.split(',')[0];
+    const own = planDateOf(plan);
+    const first = planDateOf(earliest);
+    // The earliest plan keeps the name and its merged PR. Where the dates do
+    // not order the two plans, the report cannot tell which one owns the merge.
+    const fix = own !== null && first !== null && first < own
+      ? `    fix: rename the branch in the slice of ${plan}; ${earliest} keeps the name`
+      : `    fix: rename the branch in the slice of whichever of ${plan} and ${earliest} did not merge PR ${pr}`;
+    return [`  ${branch} — ${plan} holds as ${BRANCH_NAME_REUSED}; ${others} also names it, merged PR ${pr}`, fix];
+  });
 };
 
 /** The most `Approved:` writes `shape-drift` walks back through to find the first one. */
@@ -387,32 +445,6 @@ export const deskMergedWords = async (
   });
 };
 
-/** Everything the entry point needs, assembled from the environment. */
-export interface EntryContext {
-  opts: BuildBoardOptions;
-  planDir: string;
-}
-
-/**
- * Assemble the context this process runs in.
- *
- * The same two environment variables the board reads, so a caller that can
- * point the board at a repo can point this at the same one.
- *
- * @param here the directory this artifact sits in
- * @returns the estate options and the configured plan directory
- */
-export const contextFrom = (here: string): EntryContext => {
-  const repoRoot = process.env.PLOT_REPO_ROOT ?? process.cwd();
-  const opts: BuildBoardOptions = {
-    repoRoot,
-    scriptsDir: scriptsDirFor(here),
-    // The four state files live under the main checkout, also from a linked worktree.
-    stateHome: stateHomeAtSync(repoRoot),
-  };
-  return { opts, planDir: planDirFor(opts) };
-};
-
 /**
  * Parse the one argument this entry point takes.
  *
@@ -438,7 +470,7 @@ export const questionFrom = (argv: string[]): Question | null => {
  * @returns whether the append succeeded; never rejects.
  */
 export const appendHandMergeLine = async (
-  result: Extract<MergeResult, { merged: true }>,
+  result: Extract<HandMergeResult, { merged: true }>,
   log: RunLog,
   planOf: (branch: string) => Promise<string>,
   now: () => number = Date.now,
@@ -458,21 +490,6 @@ export const appendHandMergeLine = async (
     return appended.ok;
   } catch {
     return false;
-  }
-};
-
-/**
- * Appends the `person` line for a hold or lift that landed, and reports a
- * failed append on stderr; the act's exit code does not change.
- *
- * @param repoRoot - the repository whose run log takes the line.
- * @param command - the `plot-ask.mjs` command, for the stderr report.
- * @param line - the act, its detail and the fields it knows.
- * @returns once the append was tried; never rejects.
- */
-const appendHoldLine = async (repoRoot: string, command: string, line: PersonLine): Promise<void> => {
-  if (!(await appendPersonLine(runLogFile({ cwd: repoRoot }), line))) {
-    process.stderr.write(`plot-ask: ${command}: the act landed, but could not append its person line to the run log\n`);
   }
 };
 
@@ -502,20 +519,10 @@ export const run = async (
   // next pass.
   leaveBoardRunsToTheBoard(true);
 
-  if (argv[0] === 'release-claim') {
-    const branch = argv[1];
-    if (!branch) {
-      process.stderr.write('usage: plot-ask.mjs release-claim <branch>\n');
-      return 2;
-    }
-    const { opts } = contextFrom(here);
-    const { result } = await gatherReadingsAndRelease(branch, {
-      repoRoot: opts.repoRoot,
-      scriptDir: opts.scriptsDir,
-    });
-    write(`${JSON.stringify(result)}\n`);
-    return 0;
-  }
+  // A command a module registered: `fleet-ask-commands.ts` registers the
+  // fleet's and the Delivery tab's commands ahead of this module.
+  const registered = askCommandFor(argv[0]);
+  if (registered !== undefined) return registered(argv, here, write);
 
   if (argv[0] === 'merge') {
     const [, pr, sha] = argv;
@@ -524,7 +531,7 @@ export const run = async (
       return 2;
     }
     const { opts } = contextFrom(here);
-    const result = await mergeAt(await mergePortsFor(opts), Number(pr), sha);
+    const result = await handMergeAt(await handMergePortsFor(opts), Number(pr), sha);
     write(`${JSON.stringify(result)}\n`);
     if (!result.merged) return 1;
     // THE MERGE HAS LANDED: a failed append is reported and never changes the exit code.
@@ -552,7 +559,7 @@ export const run = async (
     }
     const { opts } = contextFrom(here);
     recordActionReceipt(opts.repoRoot, 'release-approve', pr);
-    const ports = await mergePortsFor(opts);
+    const ports = await handMergePortsFor(opts);
     // The command line carries no passkey assertion, so it is refused
     // `person-unproven` whatever its caller reads: the approval is the board button's.
     const result = await releaseApproveAt(ports, Number(pr), sha, 'none');
@@ -590,29 +597,9 @@ export const run = async (
     return finishExitCode(outcome);
   }
 
-  if (argv[0] === 'release-hold' || argv[0] === 'release-hold-lift') {
-    const [act, sha, flag, name] = argv;
-    const whoOk = argv.length === 2 || (argv.length === 4 && flag === '--who' && name !== undefined && name !== '');
-    if (!sha || !/^[0-9a-f]{7,40}$/i.test(sha) || !whoOk) {
-      process.stderr.write(`usage: plot-ask.mjs ${act} <sha> [--who <name>]\n`);
-      return 2;
-    }
-    const { opts } = contextFrom(here);
-    const ports = await releaseHoldPortsFor(opts, callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }), holdWho(name));
-    const result = act === 'release-hold' ? await releaseHoldAt(ports, sha) : await releaseHoldLiftAt(ports, sha);
-    write(`${JSON.stringify(result)}\n`);
-    if (result.ok && result.act === 'hold') {
-      await appendHoldLine(opts.repoRoot, act, { act: 'release-hold', detail: result.head, pr: String(result.pr), head: result.head });
-    }
-    if (result.ok && result.act === 'lift') {
-      await appendHoldLine(opts.repoRoot, act, { act: 'release-hold-lift', detail: result.head, pr: String(result.pr), head: result.head });
-    }
-    return result.ok ? 0 : 1;
-  }
-
   if (argv[0] === 'pr-hold' || argv[0] === 'pr-hold-lift') {
     const [act, pr] = argv;
-    const flags = prHoldFlags(argv.slice(2), act === 'pr-hold' ? ['--reason', '--who'] : ['--who']);
+    const flags = holdFlags(argv.slice(2), act === 'pr-hold' ? ['--reason', '--who'] : ['--who']);
     if (!pr || !/^[1-9][0-9]*$/.test(pr) || flags === null) {
       process.stderr.write(act === 'pr-hold'
         ? 'usage: plot-ask.mjs pr-hold <pr> [--reason <text>] [--who <name>]\n'
@@ -628,59 +615,6 @@ export const run = async (
     }
     if (result.ok && result.act === 'lift') {
       await appendHoldLine(opts.repoRoot, act, { act: 'pr-hold-lift', detail: `#${result.pr}`, pr: String(result.pr) });
-    }
-    return result.ok ? 0 : 1;
-  }
-
-  if (argv[0] === 'route-decide') {
-    const [, pr, sha, decision] = argv;
-    const flags = prHoldFlags(argv.slice(4), ['--who']);
-    if (!pr || !/^[1-9][0-9]*$/.test(pr) || !sha || (decision !== 'accept' && decision !== 'fixer') || flags === null) {
-      process.stderr.write('usage: plot-ask.mjs route-decide <pr> <sha> accept|fixer [--who <name>]\n');
-      return 2;
-    }
-    const { opts } = contextFrom(here);
-    const ports = routeDecidePortsFor(opts, callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }), holdWho(flags['--who']));
-    const result = await routeDecide(ports, Number(pr), sha, decision);
-    write(`${JSON.stringify(result)}\n`);
-    if (result.ok) {
-      await appendHoldLine(opts.repoRoot, 'route-decide', { act: 'route-decide', detail: `#${result.pr} ${result.decision}`, pr: String(result.pr), head: result.head });
-    }
-    return result.ok ? 0 : 1;
-  }
-
-  if (argv[0] === 'ticket-plan-retry') {
-    const [, key] = argv;
-    const flags = prHoldFlags(argv.slice(2), ['--who']);
-    if (!key || ticketPlanRecordStem(key) === null || flags === null) {
-      process.stderr.write('usage: plot-ask.mjs ticket-plan-retry <key> [--who <name>]\n');
-      return 2;
-    }
-    const { opts } = contextFrom(here);
-    const ports = ticketPlanRetryPortsFor(opts, callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }), holdWho(flags['--who']));
-    const result = await ticketPlanRetryAt(ports, key);
-    write(`${JSON.stringify(result)}\n`);
-    return result.ok ? 0 : 1;
-  }
-
-  if (argv[0] === 'edit-hold' || argv[0] === 'edit-hold-lift') {
-    const [act, branch] = argv;
-    const flags = prHoldFlags(argv.slice(2), act === 'edit-hold' ? ['--reason', '--who'] : ['--who']);
-    if (!branch || !/^[^-\s]\S*$/.test(branch) || flags === null) {
-      process.stderr.write(act === 'edit-hold'
-        ? 'usage: plot-ask.mjs edit-hold <branch> [--reason <text>] [--who <name>]\n'
-        : 'usage: plot-ask.mjs edit-hold-lift <branch> [--who <name>]\n');
-      return 2;
-    }
-    const { opts } = contextFrom(here);
-    const ports = editHoldPortsFor(opts, callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }), holdWho(flags['--who']));
-    const result = act === 'edit-hold' ? await editHoldAt(ports, branch, flags['--reason'] ?? '') : await editHoldLiftAt(ports, branch);
-    write(`${JSON.stringify(result)}\n`);
-    if (result.ok && result.act === 'hold') {
-      await appendHoldLine(opts.repoRoot, act, { act: 'edit-hold', detail: result.branch, branch: result.branch });
-    }
-    if (result.ok && result.act === 'lift') {
-      await appendHoldLine(opts.repoRoot, act, { act: 'edit-hold-lift', detail: result.branch, branch: result.branch });
     }
     return result.ok ? 0 : 1;
   }
@@ -744,6 +678,29 @@ export const run = async (
     const { line, code } = await spikeAnswerOf(estateFromEnv(opts).planStore, file);
     write(`${line}\n`);
     return code;
+  }
+
+  if (argv[0] === 'ref-refusal') {
+    write(`${refRefusalLineOf(process.env)}`);
+    return 0;
+  }
+
+  if (argv[0] === 'branch-reuse') {
+    const report = argv[1] === '--report';
+    if (argv.length > (report ? 2 : 1)) {
+      process.stderr.write('usage: plot-ask.mjs branch-reuse [--report]\n');
+      return 2;
+    }
+    const { opts, planDir } = contextFrom(here);
+    const host = hostFor(opts);
+    const store = estateFromEnv(opts).planStore;
+    const { lines, code } = await branchReuseAnswerOf(
+      { listPlans: async () => planFilesIn(opts.repoRoot, planDir), readPlans: (files) => store.readPlans(files) },
+      prIndexRowsOf(host, prIndexFile({ cwd: opts.repoRoot })),
+      (branch) => host.prMerged(branch),
+    );
+    for (const line of report ? branchReuseReportOf({ lines, code }) : lines) write(`${line}\n`);
+    return report ? 0 : code;
   }
 
   if (argv[0] === 'shape-drift') {
@@ -911,7 +868,7 @@ export const run = async (
   const question = questionFrom(argv);
   if (!question) {
     process.stderr.write(
-      'usage: plot-ask.mjs <board|fleet> | deliverable <slug> <plan-file> | release-claim <branch> | merge <pr> <sha> | spike <slug> [<plan-file>] | shape-drift <slug> | spawner [pid] [--lines] | spawner --from-board [--lines] | desk-states <desk>... | desk-quiet <desk>... | plangate --slug <slug> --default-branch <main> | metrics [--weeks N]\n',
+      'usage: plot-ask.mjs <board|fleet> | deliverable <slug> <plan-file> | release-claim <branch> | merge <pr> <sha> | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse [--report] | ref-refusal | spawner [pid] [--lines] | spawner --from-board [--lines] | desk-states <desk>... | desk-quiet <desk>... | plangate --slug <slug> --default-branch <main> | metrics [--weeks N]\n',
     );
     return 2;
   }
@@ -976,3 +933,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
 }
 
 export { askOnce, askOncePerEstate, newMemory };
+export { contextFrom, type EntryContext } from './ask-commands.ts';

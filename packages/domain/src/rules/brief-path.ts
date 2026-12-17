@@ -1,5 +1,5 @@
-/** The directory every brief lives in, relative to the repository root. */
-export const BRIEFS_DIR = '.plot/briefs';
+import { BRIEFS_DIR } from './state-sync.ts';
+
 
 /**
  * Where a branch's hand-off brief lives: `.plot/briefs/<slug>.md`, the slug
@@ -16,3 +16,5 @@ export const BRIEFS_DIR = '.plot/briefs';
  * @returns the brief's path, relative to the repository root.
  */
 export const briefPath = (branch: string): string => `${BRIEFS_DIR}/${branch.slice(branch.lastIndexOf('/') + 1)}.md`;
+
+export { BRIEFS_DIR } from './state-sync.ts';

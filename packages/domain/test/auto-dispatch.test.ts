@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { firstBrieflessBranch, skippedClaimedBranches, planAutoDispatch, startableBranches, liveAgentCount, liveAgentBranches, freeAgentCount, pruneInFlight, freeAgentLabels, mergedBranches, planSlug, dispatchCandidates, machineDefers, machineIsClear, skippedPlans, sharedInFlightBlocks, type AutoDispatchPlan, type AutoDispatchAgent, type AutoDispatchControls } from '../src/index.ts';
-import { measureMachine, ceilingFor, HEADROOM_THRESHOLDS, type Machine as MachineEntity } from '../src/index.ts';
+import { firstBrieflessBranch, skippedClaimedBranches, planAutoDispatch, startableBranches, liveAgentCount, liveAgentBranches, freeAgentCount, pruneInFlight, freeAgentLabels, mergedBranches, planSlug, dispatchCandidates, machineDefers, machineIsClear, skippedPlans, sharedInFlightBlocks, type AutoDispatchPlan, type AutoDispatchAgent, type AutoDispatchControls } from '../src/package-entry.ts';
+import { measureMachine, ceilingFor, HEADROOM_THRESHOLDS, type Machine as MachineEntity } from '../src/package-entry.ts';
 import { FleetReadingSchema, type FleetReading } from '../src/entities/fleet.ts';
 import { dispatchReading, dispatchReadingFor } from '../src/rules/auto-dispatch.ts';
 import { dispatchReadingForPulses } from '../src/rules/pulse-branch.ts';

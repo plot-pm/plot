@@ -1,7 +1,8 @@
 import { FleetReadingSchema, type FleetReading } from '../entities/fleet.ts';
-import type { PrIndexRow } from '../entities/pr-index.ts';
-import { readingValue, type PlanEntry, type RepoSnapshot } from '../entities/snapshot.ts';
-import type { BranchDatesValue, QuestionsValue, WalkValue } from '../entities/view-readings.ts';
+import type { PrIndexRow } from '../entities/pr-row.ts';
+import type { DeskEntry, DeskFiles, DeskProcessReading } from '../entities/desk-readings.ts';
+import { readingValue, type PlanEntry, type PlansValue, type SnapshotReading } from '../entities/plan-readings.ts';
+import type { BranchDatesValue, QuestionsValue, UnmergedValue, WalkValue } from '../entities/view-readings.ts';
 import { answered } from '../port-result.ts';
 import { branchUrlBase, type BranchUrlScheme } from '../rules/branch-url.ts';
 import { mapsOfRows, type PrRecord } from '../rules/pr-maps.ts';
@@ -9,6 +10,23 @@ import { assemblePlanWalk, fleetReading } from './plan-walk-assembly.ts';
 import type { BranchStageReadings } from './plan-walk-branches.ts';
 import type { DeskStageReadings } from './plan-walk-desks.ts';
 import type { Estate } from './plan-walk-estate.ts';
+
+/** The readings of a snapshot that {@link fleetViewFrom} and {@link registryViewFrom} read, keyed as the snapshot keys them. */
+export interface ViewReadings {
+  readonly readings: {
+    readonly walk: SnapshotReading<WalkValue>;
+    readonly plans: SnapshotReading<PlansValue>;
+    readonly desks: SnapshotReading<readonly DeskEntry[]>;
+    readonly deskFiles: SnapshotReading<DeskFiles>;
+    readonly workers: SnapshotReading<Record<string, DeskProcessReading>>;
+    readonly prs: SnapshotReading<readonly PrIndexRow[]>;
+    readonly branchDates: SnapshotReading<BranchDatesValue>;
+    readonly unmerged: SnapshotReading<UnmergedValue>;
+    readonly ideaPlans: SnapshotReading<Record<string, string>>;
+    readonly releaseVersions: SnapshotReading<Record<string, string>>;
+    readonly questions: SnapshotReading<QuestionsValue>;
+  };
+}
 
 /** What the board's cache entry holds, derived from one snapshot. `unknown` where a reading it needs is not `read`. */
 export interface BoardView {
@@ -152,9 +170,9 @@ const baseOf = (file: string): string => file.slice(file.lastIndexOf('/') + 1);
  */
 const pulseOf = (
   walk: WalkValue,
-  plans: RepoSnapshot['readings']['plans'],
-  deskFiles: RepoSnapshot['readings']['deskFiles'],
-  workers: RepoSnapshot['readings']['workers'],
+  plans: ViewReadings['readings']['plans'],
+  deskFiles: ViewReadings['readings']['deskFiles'],
+  workers: ViewReadings['readings']['workers'],
 ): { pulse: FleetReading; records: readonly PlanEntry[] } | 'unknown' => {
   const records = readingValue(plans);
   const files = readingValue(deskFiles);
@@ -233,7 +251,7 @@ const mapOf = <T>(reading: { value: Record<string, T> } | 'unknown'): Map<string
  * @returns the view.
  * @throws where the walk's readings assemble into a document that is not a pulse.
  */
-export const fleetViewFrom = (snapshot: RepoSnapshot, now: number, hostSchemes: readonly BranchUrlScheme[]): BoardView => {
+export const fleetViewFrom = (snapshot: ViewReadings, now: number, hostSchemes: readonly BranchUrlScheme[]): BoardView => {
   const { readings } = snapshot;
   const walk = readings.walk;
   const walked = walk.state === 'read' ? pulseOf(walk.value, readings.plans, readings.deskFiles, readings.workers) : 'unknown';
@@ -292,7 +310,7 @@ export interface RegistryView {
  * @param snapshot - the snapshot fleetd sent.
  * @returns the worktrees, the worker states, the cleanliness and the PR rows.
  */
-export const registryViewFrom = (snapshot: RepoSnapshot): RegistryView => {
+export const registryViewFrom = (snapshot: ViewReadings): RegistryView => {
   const { readings } = snapshot;
   const desks = readingValue(readings.desks);
   const workers = readingValue(readings.workers);

@@ -1,8 +1,18 @@
+/** What the local checks a `checks` hand-back asked for answered. */
+export type LocalChecksReading =
+  | { readonly passed: true }
+  | {
+      readonly passed: false;
+      /** The first command that failed, verbatim. */
+      readonly command: string;
+      /** The last lines of that command's output. */
+      readonly tail: string;
+    };
+
 /**
  * Reads what `plot-local-checks.mjs` printed, and what a failed check hands
  * back to the agent.
  */
-import type { LocalChecksReading } from '../workflows/agent-loop.ts';
 
 /** How many lines of a failed check's output the resume carries. */
 export const CHECKS_TAIL_LINES = 80;

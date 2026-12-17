@@ -35,7 +35,7 @@ On 2026-12-11 seven tickets showed the fleet misreading state it had already wri
 - [x] [the-phase-parser-and-double-claim-sweep-have-corpus-pairs] The phase parser and the double-claim sweep have corpus pairs (#1854) <!-- pr: #4163, branch: bug/the-phase-parser-and-double-claim-sweep-have-corpus-pairs -->
 - [x] [the-sprint-member-gate-reads-plans-and-not-their-links] The sprint-member gate reads plans and not their links (#4187) <!-- pr: #4188, branch: bug/the-sprint-member-gate-reads-plans-and-not-their-links -->
 - [x] [bitbucket-review-writer-falls-back-to-operator] The Bitbucket review status falls back to the operator account <!-- pr: #4192, branch: feature/bitbucket-review-writer-falls-back-to-operator -->
-- [ ] [every-plot-entry-runs-the-installed-plugin] Every Plot entry runs the installed plugin <!-- pr: #4193, branch: bug/a-gate-refuses-marketplace-paths -->
+- [x] [every-plot-entry-runs-the-installed-plugin] Every Plot entry runs the installed plugin <!-- pr: #4193, branch: bug/a-gate-refuses-marketplace-paths -->
 
 ### Could Have
 - [x] [a-delivery-names-the-sync-it-hands-to-fleetd] A delivery names the sync it hands to fleetd (#4151) <!-- pr: #4159, branch: bug/a-delivery-names-the-sync-it-hands-to-fleetd -->

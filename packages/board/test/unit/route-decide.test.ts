@@ -17,6 +17,8 @@ import type { RunLog, RunLogLine } from '@plot-pm/domain/ports/run-log';
 import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
 import type { RouteDecidePorts } from '@plot-pm/domain/workflows/route-decide';
 import { AgentRowSchema } from '../../src/contract/schema.ts';
+// Registers the fleet subcommands the plot-ask bundle composes into `run`.
+import '../../src/server/fleet-ask-commands.ts';
 import { run } from '../../src/server/entry/main.ts';
 import { handleRouteDecide, routeDecideStatus } from '../../src/server/route-decide-route.ts';
 import { withRouteDecide } from '../../src/server/route-decide-facts.ts';

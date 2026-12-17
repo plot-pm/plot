@@ -1,5 +1,4 @@
 import type { HostRefusal } from '../../ports/host.ts';
-import type { GhRun } from '../../rules/runs-for-sha.ts';
 import type { GithubApi } from './github-api.ts';
 
 /** The runs `plot-host.sh runs-for-sha` asks `gh run list` for. */
@@ -10,6 +9,17 @@ const WORKFLOW_PAGE = 100;
 
 /** The time `gh` exports for a REST time that is null: Go's zero time. */
 const ZERO_TIME = '0001-01-01T00:00:00Z';
+
+/** One workflow run, as `gh run list --json` exports it. */
+export interface GhRun {
+  readonly headSha: string;
+  readonly conclusion: string | null;
+  readonly status: string;
+  readonly startedAt: string;
+  readonly url: string;
+  readonly databaseId?: number;
+  readonly workflowName?: string | null;
+}
 
 /** What one listing answered. */
 export type GithubRunsAnswer =

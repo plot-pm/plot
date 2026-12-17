@@ -1,1 +1,0 @@
-../2026-12-12-verify-reaches-git-and-node-through-ports.md

@@ -126,7 +126,7 @@ describe('the board opens offline', () => {
       await page.getByText('Deal with the zucchini glut').waitFor({ timeout: 60_000 });
       expect(await page.locator('[data-offline-line]').count()).toBe(0);
       expect(await page.locator('[data-action-reason]', { hasText: OFFLINE_REASON }).count()).toBe(0);
-      expect(await page.getByRole('button', { name: /^Approve/ }).first().getAttribute('aria-disabled')).toBeNull();
+      expect(await page.getByRole('button', { name: 'Approve', exact: true }).first().getAttribute('aria-disabled')).toBeNull();
       const write = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/api/fleet-controls'));
       const status = await page.evaluate(async () => {
         const res = await fetch('api/fleet-controls', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '"not an object"' });
@@ -175,6 +175,33 @@ describe('the board opens offline', () => {
       );
       expect(approve.length).toBeGreaterThan(0);
       expect(approve.every((value) => value === 'true')).toBe(true);
+    } finally {
+      await context.close();
+    }
+  }, 120_000);
+
+  it('opens ?tab=delivery offline on the Delivery tab from the kept extension list, and keeps the tab in the URL', async () => {
+    const context = await browser.newContext();
+    try {
+      const page = await openAndKeep(context, root);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(async () => {
+              const scope = (await navigator.serviceWorker.ready).scope;
+              for (const name of await caches.keys()) {
+                if (await (await caches.open(name)).match(new URL('api/extensions', scope).href)) return true;
+              }
+              return false;
+            }),
+          { timeout: 30_000, message: 'the worker keeps the extension list' },
+        )
+        .toBe(true);
+      await context.setOffline(true);
+      await page.goto(`${root}?tab=delivery`);
+      const current = page.getByRole('navigation', { name: 'Views' }).locator('[aria-current="page"]');
+      await expect.poll(() => current.textContent(), { timeout: 30_000 }).toBe('Delivery');
+      expect(new URL(page.url()).searchParams.get('tab')).toBe('delivery');
     } finally {
       await context.close();
     }

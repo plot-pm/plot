@@ -3,7 +3,9 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fleetStateIn, issueIndexFile, readerLockFixture } from '@plot-pm/domain/adapters';
+import { fleetStateIn } from '@plot-pm/domain/adapters';
+import { issueIndexFile } from '@plot-pm/domain/adapters/issue-index/issue-index-file';
+import { readerLockFixture } from '@plot-pm/domain/adapters/reader-lock/reader-lock-fixture';
 import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 import type { Detached } from '@plot-pm/domain';
 import { ISSUE_INDEX_VERSION, type IssueIndex } from '@plot-pm/domain';
@@ -19,6 +21,8 @@ import {
   ticketLaneData,
   type CacheEntry,
 } from '../../src/server/fleet.ts';
+// Registers the Delivery readings the kept board code asks for.
+import '../../src/server/fleet-readings.ts';
 import { discoveryLanes } from '../../src/server/discovery-lanes.ts';
 import { rmTree } from '../helpers.ts';
 import { writeFleetdHeartbeat } from './live-fleetd.ts';

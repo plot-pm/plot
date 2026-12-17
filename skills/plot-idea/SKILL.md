@@ -55,7 +55,7 @@ Add a `## Plot Config` section to the adopting project's `CLAUDE.md`:
 | 4. O expert and examples | Mid | A Mid model drafts the examples from the plan's sources and asks for the expert's name. A Small model asks the author for both, and unattended writes neither |
 | 4. Kept-list draft | Frontier | Naming which callers a change reaches is judgement. A Small model asks the author, and unattended writes `Not derived: <reason>` |
 | 5. Ask the Design Question | Mid | A Mid model recommends an answer from the plan's weight; a Small model asks. The unattended default is mechanical |
-| 6-9. Create the Plan through Board Status | Small | Git/host commands, template resolution, file ops; the plan file is staged before the best-effort index link. The `duplicate-builds` report is a script call whose output is read, not judged |
+| 6-9. Create the Plan through Board Status | Small | Git/host commands, template resolution, file ops; the plan file is staged before the best-effort index link. The `duplicate-builds` report and the merged-name flag are script calls whose output is read, not judged; a new branch name for a `merged` branch comes from the author |
 | 10. Summary | Small | Template formatting |
 
 > **User interaction:** Use `AskUserQuestion` (Claude Code) / `ask_question` (Cursor) for all questions, proposals, and confirmations.
@@ -431,6 +431,19 @@ It is a report, like the deliverable search of step 3, and refuses nothing: the 
 
 > **Unattended (`PLOT_UNATTENDED=1`):** run the report and proceed. Put each output line, or the line saying the report did not run, in the output.
 > `PLOT-UNASKED: Do these slices build one element twice? — default — proceeded; the shared names are listed`
+
+**Flag a slice branch whose name already has a merged PR.** A slice claim refuses such a name (`branch-merged-before`), so a plan that names one cannot start that slice. Ask the host about each branch of the new plan, and nothing else:
+
+```bash
+printf '%s\n' "$META" | jq -r '.waves[]?.branches[]?.branch' | while IFS= read -r BRANCH; do
+  printf '%s\t%s\n' "$BRANCH" "$(../plot/scripts/plot-host.sh pr-merged "$BRANCH")"
+done
+```
+
+Each output line names a branch and the host's answer: `merged`, `not-merged` or `unknown`. For a `merged` branch, tell the author that the name already has a merged PR and ask for a new branch name, then rename it in `## Slices` before the commit. For an `unknown` branch, say that the host could not answer, and continue. A `not-merged` branch needs nothing.
+
+> **Unattended (`PLOT_UNATTENDED=1`):** rename nothing and proceed. Put each `merged` and `unknown` line in the output.
+> `PLOT-UNASKED: Which new name should replace a branch whose name already has a merged PR? — default — proceeded; the merged names are listed`
 
 ### 7. Commit the Plan (and link it, best effort)
 

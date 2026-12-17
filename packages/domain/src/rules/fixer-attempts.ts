@@ -1,8 +1,8 @@
-import type { FixerAttemptsRecord, FixerFinding, FixerReroute, FixerRerun, FixerRerunAnswer } from '../entities/fixer-attempts.ts';
+import type { FixerAttemptsRecord, FixerFinding, FixerRerun, FixerRerunAnswer } from '../entities/fixer-attempts.ts';
 import type { FixerReading } from './slice-pr-next.ts';
+import { FIXER_ATTEMPTS_BUDGET, fixerAttemptsExhausted, fixerAttemptsSpent, fixerReroutedOn } from './attempt-budget.ts';
 
-/** How many fixer attempts a PR may spend before the HIGH goes to a ticket instead. */
-export const FIXER_ATTEMPTS_BUDGET = 2;
+export { FIXER_ATTEMPTS_BUDGET, fixerAttemptsExhausted, fixerAttemptsSpent, fixerReroutedOn };
 
 /** How many seconds one fixer run may take before the process runner ends it. */
 export const FIXER_BOUND_SECONDS = 3600;
@@ -11,40 +11,6 @@ export const FIXER_BOUND_SECONDS = 3600;
 export type FixerKind = FixerFinding['kind'];
 
 type AttemptsReading = FixerAttemptsRecord | 'none' | 'unreadable';
-
-/**
- * How many attempts a PR has spent on one kind of finding, for the budget check.
- *
- * An attempt with `start: 'failed'` spent nothing: the CLI refused the run
- * before any agent started. HIGH, CI-red and conflict attempts count apart, so
- * two attempts on red CI leave the HIGH and conflict budgets whole.
- *
- * **A MISSING OR UNREADABLE RECORD READS AS ZERO.** Zero is the SAFE
- * direction for a budget: reading "no record" as "budget exhausted" would
- * refuse every fixer forever on a filesystem hiccup, while reading it as zero
- * costs at most one extra attempt before the record exists to say otherwise.
- * This is the opposite direction from {@link fixerInFlight}, deliberately —
- * see that function's own contract for why the two must not share a reading.
- *
- * @param record - the decoded record, or `'none'`/`'unreadable'` from
- *   {@link decodeFixerAttempts}.
- * @param kind - the finding kind to count.
- * @returns the number of attempts spent; `0` where there is nothing to count.
- */
-export const fixerAttemptsSpent = (record: AttemptsReading, kind: FixerKind): number =>
-  record === 'none' || record === 'unreadable'
-    ? 0
-    : record.attempts.filter((attempt) => attempt.start !== 'failed' && attempt.finding.kind === kind).length;
-
-/**
- * Whether a PR has spent its whole fixer budget for one kind of finding.
- *
- * @param record - the decoded record, or `'none'`/`'unreadable'`.
- * @param kind - the finding kind to check.
- * @returns true once {@link fixerAttemptsSpent} reaches {@link FIXER_ATTEMPTS_BUDGET}.
- */
-export const fixerAttemptsExhausted = (record: AttemptsReading, kind: FixerKind): boolean =>
-  fixerAttemptsSpent(record, kind) >= FIXER_ATTEMPTS_BUDGET;
 
 /**
  * Whether the record proves the fixer pushed a head.
@@ -58,22 +24,6 @@ export const fixerAttemptsExhausted = (record: AttemptsReading, kind: FixerKind)
  */
 export const fixerPushedHead = (record: AttemptsReading, head: string): boolean =>
   record !== 'none' && record !== 'unreadable' && record.attempts.some((attempt) => attempt.pushedSha === head);
-
-/**
- * The newest reroute a HIGH fixer attempt on `head` recorded.
- *
- * Only an attempt whose `headSha` is `head` and whose finding is `high`
- * counts; a reroute on another head decides nothing for this one.
- *
- * @param record - the decoded record, or `'none'`/`'unreadable'`.
- * @param head - the PR's current head SHA.
- * @returns the reroute of the last such attempt that carries one; `undefined`
- *   for none, an empty `head`, or a missing or unreadable record.
- */
-export const fixerReroutedOn = (record: AttemptsReading, head: string): FixerReroute | undefined => {
-  if (record === 'none' || record === 'unreadable' || head === '') return undefined;
-  return record.attempts.filter((a) => a.headSha === head && a.finding.kind === 'high' && a.rerouted !== undefined).at(-1)?.rerouted;
-};
 
 /**
  * Whether the record holds a conflict attempt on this head and this base tip.

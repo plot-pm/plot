@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { issueIndexFile, issueWriteSpoolOver } from '@plot-pm/domain/adapters';
+import { issueWriteSpoolOver } from '@plot-pm/domain/adapters';
+import { issueIndexFile } from '@plot-pm/domain/adapters/issue-index/issue-index-file';
 import { ISSUE_INDEX_VERSION, type IssueIndex } from '@plot-pm/domain';
 
 import {

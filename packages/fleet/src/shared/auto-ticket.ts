@@ -23,14 +23,9 @@ import type { FixerAttemptsStore } from '@plot-pm/domain/ports/fixer-attempts';
 import type { TicketRecordStore } from '@plot-pm/domain/ports/ticket-record';
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { Tracker } from '@plot-pm/domain/ports/tracker';
-import {
-  fixerAttemptsFile,
-  hostShell,
-  routeDecisionFile,
-  scriptsShell,
-  ticketRecordFile,
-  trackerForIssues,
-} from '@plot-pm/domain/adapters';
+import { hostShell, routeDecisionFile, scriptsShell, trackerForIssues } from '@plot-pm/domain/adapters';
+import { fixerAttemptsFile } from '@plot-pm/domain/adapters/fixer-attempts/fixer-attempts-file';
+import { ticketRecordFile } from '@plot-pm/domain/adapters/ticket-record/ticket-record-file';
 import { sprintScopeRef } from '@plot-pm/domain/adapters/sprint-scope-ref';
 import { readHeadRoute, readRouteDecision, reviewVerdictPath, readFixerPass, type HeadRouteReading } from './auto-fixer.ts';
 import { planNameOf, refsOf, runLogOf, scriptsOf, stateHomeOfOpts, type ActOptions } from './action-log.ts';

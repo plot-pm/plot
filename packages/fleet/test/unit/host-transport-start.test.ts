@@ -36,12 +36,12 @@ describe('fleetd names its host transport at start', () => {
     expect(lines).toEqual(['plot-fleetd: host reads: in-process (the git host is github; token from gh auth token)\n']);
   });
 
-  it('logs the Bitbucket transport with its credential source, and the Jenkins split', async () => {
+  it('logs the Bitbucket transport with its credential source', async () => {
     const lines = await startLines({
       hostReads: {
         choice: {
           transport: 'in-process',
-          reason: 'the git host is bitbucket; CI is jenkins, so the rich open read stays on the shell',
+          reason: 'the git host is bitbucket',
           tokenSource: 'worktree .env',
         },
         api: null,
@@ -49,7 +49,7 @@ describe('fleetd names its host transport at start', () => {
       },
     });
     expect(lines).toEqual([
-      'plot-fleetd: host reads: in-process (the git host is bitbucket; CI is jenkins, so the rich open read stays on the shell; token from worktree .env)\n',
+      'plot-fleetd: host reads: in-process (the git host is bitbucket; token from worktree .env)\n',
     ]);
   });
 

@@ -72,6 +72,7 @@ const post = async (repoRoot: string, stub: string, body: unknown, reading: Disp
     end() { return this; },
   } as unknown as http.ServerResponse;
   await handleDispatch(req, res, { repoRoot, scriptsDir: SCRIPTS, host: 'localhost', port: 7777 }, {
+      mergedName: async () => ({ kind: 'free' }),
     config: (_o, key, fallback) => (key === IMPLEMENT_COMMAND_KEY ? stub : fallback),
     startReading: () => reading,
   });

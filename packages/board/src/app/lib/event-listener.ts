@@ -163,6 +163,34 @@ export const openSharedEventSource = (): EventSourceLike => {
   return shared;
 };
 
+const messageListeners = new Set<(data: string) => void>();
+
+/**
+ * Calls `listener` with the `data` of each message that a stream opened by
+ * {@link listenForEvents} delivers, welcomes included. A listener that throws
+ * is skipped for that message and stops neither the refetch nor the others.
+ *
+ * @returns a function that stops the calls.
+ */
+export const onBoardEvent = (listener: (data: string) => void): (() => void) => {
+  messageListeners.add(listener);
+  return () => {
+    messageListeners.delete(listener);
+  };
+};
+
+const relay = (event: unknown): void => {
+  const data = (event as { data?: unknown } | null)?.data;
+  if (typeof data !== 'string') return;
+  for (const listener of [...messageListeners]) {
+    try {
+      listener(data);
+    } catch {
+      // An extension's failure stays in the extension.
+    }
+  }
+};
+
 const isWelcome = (event: unknown): boolean => {
   const data = (event as { data?: unknown } | null)?.data;
   if (typeof data !== 'string') return false;
@@ -176,7 +204,8 @@ const isWelcome = (event: unknown): boolean => {
 /**
  * Refetch the board when the server reports a change, and say nothing otherwise.
  *
- * The event body is ignored: the refetch is the only path into the page's state.
+ * The refetch ignores the event body: it is the only path into the page's state.
+ * {@link onBoardEvent} hands each body to the board's extension tabs.
  * An event inside the window is not lost: one trailing refetch fires when the
  * window closes. A `welcome` within one window of the listener starting
  * refetches nothing, since the page loaded the board itself just before; every
@@ -227,6 +256,7 @@ export const listenForEvents = (options: EventListenerOptions): (() => void) => 
       source = opened;
       opened.onmessage = (event) => {
         attempts = 0;
+        relay(event);
         if (isWelcome(event) && !ruleWelcome(welcomeState, now(), windowMs)) return;
         arrive();
       };

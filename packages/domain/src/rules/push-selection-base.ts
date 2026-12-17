@@ -1,10 +1,11 @@
+/** How many commits the local first-parent walk from the head reads, the head included. */
+export const ANCESTOR_WALK_DEPTH = 50;
+
 /**
  * The commit a `main` push run's selection diffs from: the head of the newest
  * `CI` push run on `main` that concluded `success`, where it lies on the
  * head's first-parent line.
  */
-
-import { ANCESTOR_WALK_DEPTH } from './default-branch.ts';
 
 /** What the caller read. */
 export interface PushSelectionReadings {

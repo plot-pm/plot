@@ -4,19 +4,11 @@ import path from 'node:path';
 import { agentLogDir, agentLogPath } from './agent-log.ts';
 import { readConfig, type BuildBoardOptions } from './board.ts';
 import { markBoardRun, readRunState, startBoardRun } from './board-run.ts';
-import {
-  dispatchAvailability,
-  isSameOrigin,
-  readJsonBody,
-  SLUG_RE,
-  type DispatchAvailability,
-} from './dispatch.ts';
+import { isSameOrigin, loopbackAvailability, readJsonBody, SLUG_RE, type WriteAvailability } from './http.ts';
 import { scriptsFor } from './board.ts';
 import { recordActionReceipt } from './action-receipt.ts';
 import { approvalArm, type ArmShape } from '@plot-pm/domain/rules/approval-arm';
 import { jurorAbsentWords, personCause, shapeLetters } from '@plot-pm/domain/rules/person-cause';
-import { fleetdWroteFor, ticketPlanRecordsIn } from './fleetd-wrote-read.ts';
-import { stateHomeFor } from './state-home.ts';
 import { panelDir } from '@plot-pm/domain/rules/panel';
 import { shapeGatesOf } from '@plot-pm/domain/rules/shape-gates';
 import { shapeReadingAt } from '@plot-pm/domain/rules/shape-reading';
@@ -105,8 +97,8 @@ export interface ApproveOptions extends BuildBoardOptions {
  * The phone that reads the board does not approve from it, and `Start work`
  * behaves identically for the same reason.
  */
-export function approveAvailability(host: string): DispatchAvailability {
-  return dispatchAvailability(host);
+export function approveAvailability(host: string): WriteAvailability {
+  return loopbackAvailability(host);
 }
 
 /** Read the configured command, or "" — the one place that key is looked up. */
@@ -168,11 +160,7 @@ const readPlanFacts = async (
   } catch {
     return null;
   }
-  const shape = shapeInCheckout(opts, file, meta.phase);
-  // Only `disagree` and `all` pair a juror against the author, so only they read the start record.
-  if (shape.gates !== 'disagree' && shape.gates !== 'all') return { phase: meta.phase, review: meta.review, shape };
-  const wrote = await fleetdWroteFor(ticketPlanRecordsIn(stateHomeFor(opts)), meta.issues);
-  return { phase: meta.phase, review: meta.review, shape: { ...shape, ...wrote } };
+  return { phase: meta.phase, review: meta.review, shape: shapeInCheckout(opts, file, meta.phase) };
 };
 
 /**

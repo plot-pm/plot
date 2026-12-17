@@ -11,11 +11,16 @@
 //
 // **NO SERVER AND NO BROWSER.** The controller takes ports and the domain
 // takes values, so this file needs neither a scratch repo nor real git.
+// `deliverabilityOf` asks the host for every branch that names no commit and no
+// cross-repo reference: one `prMerged` call per branch. It reads no PR store.
+// A host that cannot answer reads `unknown`, which refuses as `cannot-tell`
+// rather than as unmerged.
+//
+// **NO SERVER AND NO BROWSER.** The controller takes ports and the domain
+// takes values, so this file needs neither a scratch repo nor real git.
 import { describe, it, expect } from 'vitest';
 import { hostFixture, planRecord, planStoreFixture } from '@plot-pm/domain/adapters';
-import { PR_INDEX_VERSION, type Host } from '@plot-pm/domain';
-import type { PrIndex, PrIndexRow } from '@plot-pm/domain/entities/pr-index';
-import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
+import type { Host } from '@plot-pm/domain';
 
 import {
   deliverabilityOf,
@@ -25,52 +30,7 @@ import {
 const FILE = 'docs/plans/x.md';
 const SLUG = 'x';
 
-/** A terminal `MERGED` row for a branch, numbered for a stable sort. */
-const mergedRow = (number: number, head: string): PrIndexRow => ({
-  number,
-  head,
-  state: 'MERGED',
-  draft: false,
-  checks: 'none',
-  review: '',
-  url: '',
-});
-
-/** An `OPEN` row — never trusted without asking the host. */
-const openRow = (number: number, head: string): PrIndexRow => ({
-  number,
-  head,
-  state: 'OPEN',
-  draft: false,
-  checks: 'none',
-  review: '',
-  url: '',
-});
-
-const store = (rows: readonly PrIndexRow[]): PrIndex => ({
-  v: PR_INDEX_VERSION,
-  connector: 'github',
-  watermark: null,
-  complete: true,
-  at: '2026-10-08T00:00:00Z',
-  rows,
-});
-
-/** A `PrIndexStore` that answers one connector from a fixed index, or `null`. */
-const prIndexFixture = (held: PrIndex | null): PrIndexStore => ({
-  location: async () => ({ ok: true, value: '/dev/null' }),
-  read: async () => ({ ok: true, value: held }),
-  write: async () => ({ ok: true, value: undefined }),
-});
-
-/** A `PrIndexStore` whose read fails outright — the unparseable/wrong-version case. */
-const failingPrIndex = (): PrIndexStore => ({
-  location: async () => ({ ok: true, value: '/dev/null' }),
-  read: async () => ({ ok: false, why: 'failed' }),
-  write: async () => ({ ok: true, value: undefined }),
-});
-
-/** A `Host` that throws on every call — proof the store path asks it nothing. */
+/** A `Host` that throws on every call — proof a path asks it nothing. */
 const throwingHost = (): Host => {
   const boom = () => {
     throw new Error('the host must not be asked');
@@ -89,19 +49,13 @@ const throwingHost = (): Host => {
   } as unknown as Host;
 };
 
-/**
- * `throwingHost` with `prMergeCommit` answered.
- *
- * `carriedWorkOf` calls `prMergeCommit` unconditionally for every merged,
- * non-deferred branch — regardless of whether `merged` came from the store or
- * the host, by the brief's own instruction (`deliverability.ts:175`). The
- * "zero host calls" claim this file tests is about `prMerged` only; a host
- * that threw on `prMergeCommit` too would fail every merged-branch test for a
- * call the fix never promised to remove.
- */
-const throwingHostExceptMergeCommit = (): Host => ({
+/** A `Host` that answers `merged` for every branch and records each `prMerged` call. */
+const mergedHost = (asked: string[] = []): Host => ({
   ...throwingHost(),
-  prMergeCommit: async () => ({ ok: true, value: '' }),
+  prMerged: async (branch: string) => {
+    asked.push(branch);
+    return { ok: true, value: 'merged' } as const;
+  },
 });
 
 const plan = (branches: readonly string[]) =>
@@ -121,11 +75,11 @@ const plan = (branches: readonly string[]) =>
     ],
   });
 
-const ports = (plans: ReturnType<typeof plan>[], host: Host, prIndex: PrIndexStore): DeliverabilityPorts => ({
-  planStore: planStoreFixture({ plans }),
+const ports = (plans: ReturnType<typeof plan>[], host: Host): DeliverabilityPorts => ({
+  // Each plan is a file as well, so the plan directory lists it.
+  planStore: planStoreFixture({ plans, files: Object.fromEntries(plans.map((p) => [p.file, ''])) }),
   host,
   refs: { commitFiles: async () => ({ ok: true, value: [] }) } as never,
-  prIndex,
 });
 
 describe('deliverabilityOf refuses a plan with an unread branch item', () => {
@@ -153,9 +107,8 @@ describe('deliverabilityOf refuses a plan with an unread branch item', () => {
           }),
         ],
       }),
-      host: throwingHostExceptMergeCommit(),
+      host: mergedHost(),
       refs: { commitFiles: async () => ({ ok: true, value: [] }) } as never,
-      prIndex: prIndexFixture(store([mergedRow(1, 'feature/a')])),
     };
 
     const answer = await deliverabilityOf(p, SLUG, FILE);
@@ -166,32 +119,31 @@ describe('deliverabilityOf refuses a plan with an unread branch item', () => {
   });
 });
 
-describe('deliverabilityOf reads the PR store before the host', () => {
-  it('is deliverable with zero host calls when the store holds every branch MERGED', async () => {
+describe('deliverabilityOf asks the host for each unreferenced branch', () => {
+  it('is deliverable when the host answers merged for every branch, and asks it once per branch', async () => {
     const branches = Array.from({ length: 12 }, (_, i) => `feature/slice-${i}`);
-    const rows = branches.map((branch, i) => mergedRow(i + 1, branch));
-    const p = ports([plan(branches)], throwingHostExceptMergeCommit(), prIndexFixture(store(rows)));
+    const asked: string[] = [];
+    const p = ports([plan(branches)], mergedHost(asked));
 
     const answer = await deliverabilityOf(p, SLUG, FILE);
 
     expect(answer.deliverable).toBe(true);
     expect(answer.merged).toBe(12);
+    expect(asked).toHaveLength(12);
+    expect([...asked].sort()).toEqual([...branches].sort());
   });
 
   it('refuses as cannot-tell, naming the confirmed count, when the host answers unknown for one branch', async () => {
     const branches = Array.from({ length: 12 }, (_, i) => `feature/slice-${i}`);
-    const rows = branches.slice(0, 11).map((branch, i) => mergedRow(i + 1, branch));
     const unresolved = branches[11];
     const host: Host = {
       ...throwingHost(),
       prMerged: async (branch: string) =>
         branch === unresolved
           ? ({ ok: false, why: 'failed' } as const)
-          : (() => {
-              throw new Error('only the unresolved branch should be asked');
-            })(),
+          : ({ ok: true, value: 'merged' } as const),
     };
-    const p = ports([plan(branches)], host, prIndexFixture(store(rows)));
+    const p = ports([plan(branches)], host);
 
     const answer = await deliverabilityOf(p, SLUG, FILE);
 
@@ -205,7 +157,7 @@ describe('deliverabilityOf reads the PR store before the host', () => {
     const owed = 'feature/owed';
     const parked = 'feature/parked';
     const host: Host = {
-      ...throwingHostExceptMergeCommit(),
+      ...throwingHost(),
       prMerged: async (branch: string) =>
         branch === parked
           ? ({ ok: true, value: 'unknown' } as const)
@@ -223,7 +175,7 @@ describe('deliverabilityOf reads the PR store before the host', () => {
         },
       ],
     });
-    const p = ports([deferredPlan], host, prIndexFixture(null));
+    const p = ports([deferredPlan], host);
 
     const answer = await deliverabilityOf(p, SLUG, FILE);
 
@@ -231,62 +183,6 @@ describe('deliverabilityOf reads the PR store before the host', () => {
     expect(answer.deliverable).toBe(true);
     expect(answer.merged).toBe(1);
     expect(answer.deferred).toBe(1);
-  });
-
-  it('asks the host when the stored row is OPEN, giving the host the last word', async () => {
-    const branch = 'feature/reopened';
-    const host: Host = {
-      ...throwingHostExceptMergeCommit(),
-      prMerged: async () => ({ ok: true, value: 'merged' }),
-    };
-    const p = ports([plan([branch])], host, prIndexFixture(store([openRow(1, branch)])));
-
-    const answer = await deliverabilityOf(p, SLUG, FILE);
-
-    expect(answer.deliverable).toBe(true);
-    expect(answer.merged).toBe(1);
-  });
-
-  it('asks the host when the store holds no store at all', async () => {
-    const branch = 'feature/no-store';
-    const host: Host = {
-      ...throwingHostExceptMergeCommit(),
-      prMerged: async () => ({ ok: true, value: 'merged' }),
-    };
-    const p = ports([plan([branch])], host, prIndexFixture(null));
-
-    const answer = await deliverabilityOf(p, SLUG, FILE);
-
-    expect(answer.deliverable).toBe(true);
-    expect(answer.merged).toBe(1);
-  });
-
-  it('asks the host when the store holds no row for this branch', async () => {
-    const branch = 'feature/missing-row';
-    const host: Host = {
-      ...throwingHostExceptMergeCommit(),
-      prMerged: async () => ({ ok: true, value: 'merged' }),
-    };
-    const p = ports([plan([branch])], host, prIndexFixture(store([mergedRow(1, 'feature/other')])));
-
-    const answer = await deliverabilityOf(p, SLUG, FILE);
-
-    expect(answer.deliverable).toBe(true);
-    expect(answer.merged).toBe(1);
-  });
-
-  it('asks the host when the store read fails outright (unparseable or wrong version)', async () => {
-    const branch = 'feature/wrong-version';
-    const host: Host = {
-      ...throwingHostExceptMergeCommit(),
-      prMerged: async () => ({ ok: true, value: 'merged' }),
-    };
-    const p = ports([plan([branch])], host, failingPrIndex());
-
-    const answer = await deliverabilityOf(p, SLUG, FILE);
-
-    expect(answer.deliverable).toBe(true);
-    expect(answer.merged).toBe(1);
   });
 });
 
@@ -328,7 +224,6 @@ describe('deliverabilityOf reads the commits a slice names', () => {
     ({
       ...throwingHost(),
       prMerged: async (branch: string) => ({ ok: true, value: heads.includes(branch) ? 'merged' : 'not-merged' }),
-      prMergeCommit: async () => ({ ok: true, value: '' }),
     }) as unknown as Host;
 
   const withRefs = (
@@ -339,7 +234,6 @@ describe('deliverabilityOf reads the commits a slice names', () => {
     planStore: planStoreFixture({ plans: [p] }),
     host,
     refs,
-    prIndex: prIndexFixture(null),
   });
 
   it('is deliverable when every named commit is on the default branch, and asks the host nothing', async () => {
@@ -461,13 +355,12 @@ describe('deliverabilityOf reads a cross-repo reference from the plan text', () 
     planStore: planStoreFixture({ plans: [plan([branch])], files: { [FILE]: text } }),
     host,
     refs: { commitFiles: async () => ({ ok: true, value: [] }) } as never,
-    prIndex: prIndexFixture(null),
   });
 
   it('asks Host.prState with the repo the reference names, never prMerged', async () => {
     const asked: unknown[] = [];
     const host: Host = {
-      ...throwingHostExceptMergeCommit(),
+      ...throwingHost(),
       prState: async (ref, opts) => {
         asked.push([ref, opts]);
         return { ok: true, value: { state: 'MERGED' } } as never;
@@ -480,7 +373,7 @@ describe('deliverabilityOf reads a cross-repo reference from the plan text', () 
   });
 
   it('refuses as cannot-tell when the host that reference names cannot be asked', async () => {
-    const host: Host = { ...throwingHostExceptMergeCommit(), prState: async () => ({ ok: false, why: 'failed' }) };
+    const host: Host = { ...throwingHost(), prState: async () => ({ ok: false, why: 'failed' }) };
     const answer = await deliverabilityOf(portsWithText(host), SLUG, FILE);
 
     expect(answer.reason).toBe('cannot-tell');
@@ -498,9 +391,8 @@ describe('deliverabilityOf reads no PR from an arrow its tests comment quotes', 
   it('delivers on its own merged branch and asks no host about owner/other', async () => {
     const p: DeliverabilityPorts = {
       planStore: planStoreFixture({ plans: [plan([branch])], files: { [FILE]: text } }),
-      host: throwingHostExceptMergeCommit(),
+      host: mergedHost(),
       refs: { commitFiles: async () => ({ ok: true, value: [] }) } as never,
-      prIndex: prIndexFixture(store([mergedRow(4145, branch)])),
     };
 
     const answer = await deliverabilityOf(p, SLUG, FILE);
@@ -530,13 +422,12 @@ describe('deliverabilityOf reads every cross-repo reference a branch names, not 
     planStore: planStoreFixture({ plans: [plan([branch])], files: { [FILE]: text } }),
     host,
     refs: { commitFiles: async () => ({ ok: true, value: [] }) } as never,
-    prIndex: prIndexFixture(null),
   });
 
   it('asks every reference and refuses, naming each unmerged reference, when two of three are unmerged', async () => {
     const asked: unknown[] = [];
     const host: Host = {
-      ...throwingHostExceptMergeCommit(),
+      ...throwingHost(),
       prState: async (ref, opts) => {
         asked.push([ref, opts]);
         const merged = ref === 11;
@@ -558,7 +449,7 @@ describe('deliverabilityOf reads every cross-repo reference a branch names, not 
 
   it('names only the reference whose host could not answer, when one cannot tell', async () => {
     const host: Host = {
-      ...throwingHostExceptMergeCommit(),
+      ...throwingHost(),
       prState: async (ref) =>
         (ref === 22 ? { ok: false, why: 'failed' } : { ok: true, value: { state: 'MERGED' } }) as never,
     };
@@ -570,7 +461,7 @@ describe('deliverabilityOf reads every cross-repo reference a branch names, not 
 
   it('delivers only once every reference answers merged', async () => {
     const host: Host = {
-      ...throwingHostExceptMergeCommit(),
+      ...throwingHost(),
       prState: async () => ({ ok: true, value: { state: 'MERGED' } }) as never,
     };
     const answer = await deliverabilityOf(portsWithText(host), SLUG, FILE);
@@ -580,26 +471,25 @@ describe('deliverabilityOf reads every cross-repo reference a branch names, not 
   });
 });
 
-describe('deliverabilityOf asks a referenced branch of its own repository, never this repository\'s PR store', () => {
+describe('deliverabilityOf asks a referenced branch of its own repository, never prMerged', () => {
   const branch = 'feature/x';
   const text = ['# X', '', '## Slices', '', `- \`${branch}\` — the work → other/repo#7`, ''].join('\n');
-  const portsWithText = (host: Host, prIndex: PrIndexStore): DeliverabilityPorts => ({
+  const portsWithText = (host: Host): DeliverabilityPorts => ({
     planStore: planStoreFixture({ plans: [plan([branch])], files: { [FILE]: text } }),
     host,
     refs: { commitFiles: async () => ({ ok: true, value: [] }) } as never,
-    prIndex,
   });
 
-  it('refuses, naming the open reference, when the store holds a MERGED row under the same head name', async () => {
+  it('refuses, naming the open reference, when the referenced PR is OPEN', async () => {
     const asked: unknown[] = [];
     const host: Host = {
-      ...throwingHostExceptMergeCommit(),
+      ...throwingHost(),
       prState: async (ref, opts) => {
         asked.push([ref, opts]);
         return { ok: true, value: { state: 'OPEN' } } as never;
       },
     };
-    const answer = await deliverabilityOf(portsWithText(host, prIndexFixture(store([mergedRow(1, branch)]))), SLUG, FILE);
+    const answer = await deliverabilityOf(portsWithText(host), SLUG, FILE);
 
     expect(asked).toEqual([[7, { repo: 'other/repo' }]]);
     expect(answer.deliverable).toBe(false);
@@ -607,19 +497,89 @@ describe('deliverabilityOf asks a referenced branch of its own repository, never
     expect(answer.unmerged).toEqual([`other/repo#7 (${branch})`]);
   });
 
-  it('delivers when the referenced PR is MERGED and the store holds only an OPEN row under the same head name', async () => {
+  it('delivers when the referenced PR is MERGED', async () => {
     const asked: unknown[] = [];
     const host: Host = {
-      ...throwingHostExceptMergeCommit(),
+      ...throwingHost(),
       prState: async (ref, opts) => {
         asked.push([ref, opts]);
         return { ok: true, value: { state: 'MERGED' } } as never;
       },
     };
-    const answer = await deliverabilityOf(portsWithText(host, prIndexFixture(store([openRow(1, branch)]))), SLUG, FILE);
+    const answer = await deliverabilityOf(portsWithText(host), SLUG, FILE);
 
     expect(asked).toEqual([[7, { repo: 'other/repo' }]]);
     expect(answer.deliverable).toBe(true);
     expect(answer.merged).toBe(1);
+  });
+});
+
+describe('deliverabilityOf holds a branch name another plan names', () => {
+  const other = planRecord({
+    file: 'docs/plans/2026-01-01-old.md',
+    phase: 'released',
+    slices: [
+      {
+        name: 'old',
+        branches: [{ branch: 'feature/one', deferred: false, deferredReason: '', claimed: '', waitsOn: [] }],
+      },
+    ],
+  });
+  const approved = (branches: readonly string[]) => ({ ...plan(branches), phase: 'approved' });
+
+  it('does not confirm the host merged answer for the reused branch', async () => {
+    const host: Host = { ...throwingHost(), prMerged: async () => ({ ok: true, value: 'merged' }) };
+    const p = ports([approved(['feature/one']), other], host);
+
+    const answer = await deliverabilityOf(p, SLUG, FILE);
+
+    expect(answer.deliverable).toBe(false);
+    expect(answer.refusal).toContain('feature/one hold as branch-name-reused');
+  });
+
+  it('confirms the branch as before where one plan names it', async () => {
+    const p = ports([approved(['feature/one'])], mergedHost());
+
+    const answer = await deliverabilityOf(p, SLUG, FILE);
+
+    expect(answer.deliverable).toBe(true);
+  });
+
+  it('reads the other plans from the directory that holds the plan, not docs/plans', async () => {
+    const mine = { ...approved(['feature/one']), file: 'plans/x.md' };
+    const theirs = { ...other, file: 'plans/2026-01-01-old.md' };
+    const p = ports([mine, theirs], mergedHost());
+    // The shell store's `listPlans` reads docs/plans only, which holds nothing here.
+    const shellLike = { ...p, planStore: { ...p.planStore, listPlans: async () => ({ ok: true, value: [] }) } as never };
+
+    const answer = await deliverabilityOf(shellLike, SLUG, 'plans/x.md');
+
+    expect(answer.deliverable).toBe(false);
+    expect(answer.refusal).toContain('feature/one hold as branch-name-reused');
+  });
+
+  it('refuses as cannot-tell where the plan directory cannot be listed', async () => {
+    const p = ports([approved(['feature/one'])], mergedHost());
+    const answer = await deliverabilityOf(
+      { ...p, planStore: { ...p.planStore, listDir: async () => ({ ok: false, why: 'failed' }) } as never },
+      SLUG,
+      FILE,
+    );
+
+    expect(answer.deliverable).toBe(false);
+    expect(answer.reason).toBe('cannot-tell');
+    expect(answer.refusal).toContain("cannot read the plans in 'docs/plans'");
+  });
+
+  it('refuses as cannot-tell where the plans cannot be read', async () => {
+    const p = ports([approved(['feature/one']), other], mergedHost());
+    const answer = await deliverabilityOf(
+      { ...p, planStore: { ...p.planStore, readPlans: async () => ({ ok: false, why: 'failed' }) } as never },
+      SLUG,
+      FILE,
+    );
+
+    expect(answer.deliverable).toBe(false);
+    expect(answer.reason).toBe('cannot-tell');
   });
 });

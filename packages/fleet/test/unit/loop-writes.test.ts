@@ -2,17 +2,11 @@
 // each against a fixture port, proving `performLoopWrites` routes to the right
 // operation with the right arguments and nothing more.
 import { describe, it, expect } from 'vitest';
-import {
-  agentsFixture,
-  deskFixture,
-  deskFixtureCalls,
-  hostFixture,
-  refsFixture,
-  treesFixture,
-  type AgentsFixture,
-  refusedSlicesFixture,
-  runLogFixture,
-} from '@plot-pm/domain/adapters';
+import { hostFixture, refsFixture, treesFixture } from '@plot-pm/domain/adapters';
+import { agentsFixture, type AgentsFixture } from '@plot-pm/domain/adapters/agents/agents-fixture';
+import { deskFixture, deskFixtureCalls } from '@plot-pm/domain/adapters/desk/desk-fixture';
+import { refusedSlicesFixture } from '@plot-pm/domain/adapters/refused-slices/refused-slices-fixture';
+import { runLogFixture } from '@plot-pm/domain/adapters/run-log/run-log-fixture';
 import type { BoundedRun, Write } from '@plot-pm/domain';
 import type { LoopWrite, LoopWritePorts } from '../../src/server/entry/loop-writes.ts';
 import { performLoopWrites } from '../../src/server/entry/loop-writes.ts';

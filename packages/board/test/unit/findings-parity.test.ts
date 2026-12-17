@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { deskFs } from '@plot-pm/domain/adapters';
+import { deskFs } from '@plot-pm/domain/adapters/desk/desk-fs';
 import { findingsFor } from '../../src/server/findings.ts';
 import { rmTree } from '../helpers.ts';
 

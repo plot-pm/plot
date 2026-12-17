@@ -36,10 +36,11 @@
 #                                   {"number":N,"state":"OPEN|MERGED|CLOSED|NONE",
 #                                    "draft":true|false,"url":"...",
 #                                    "mergeable":"mergeable|conflicting|unknown"}
-#                                 ON BITBUCKET, `checks` and the Jenkins lookup
-#                                 it costs are read ONLY with `--with-checks`;
-#                                 without the flag `checks` reads `unknown`
-#                                 and no Jenkins call is made. GitHub reads
+#                                 ON BITBUCKET, `checks` and the build-status
+#                                 read it costs are read ONLY with
+#                                 `--with-checks`; without the flag `checks`
+#                                 reads `unknown` and no status call is made.
+#                                 Bitbucket's `mergeable` is `unknown`. GitHub reads
 #                                 `checks` either way. No caller under
 #                                 skills/plot/scripts/ reads `.checks` from
 #                                 this op (surveyed 2026-10-24, #2481); the
@@ -111,6 +112,7 @@
 #                                 (exit 0) where none merged. The same query
 #                                 `pr-merge-commit` runs. EXIT 3 is the question
 #                                 failing.
+#   branch-checks <branch>         one JSON line `{"sha","checks"}`: the branch head the host names and its CI checks (`green|pending|failing|none`), without `plot/main` and `plot/review`. EXIT 3 is the read failing.
 #   pr-review <number>             one JSON line `{"sha","state","description","time","bypass","statuses"}`:
 #                                 the PR's head sha, the newest `plot/review`
 #                                 status on it from ANY writer
@@ -533,21 +535,6 @@
 #                                 this connector meters nothing — which is not
 #                                 the same fact as a limit of zero, and not
 #                                 `free` either.
-#   spend-rate [--connector C] [--account A] [--bucket B]
-#                                 what this COMPUTER has spent, read back from
-#                                 the record every spender appends to, as one
-#                                 JSON object: {"connector","account","bucket",
-#                                 "spent","spanMs","perHour","lines",
-#                                 "unreadable","limit","remaining","basis"}.
-#                                 AN OMITTED --bucket MEANS EVERY BUCKET, which
-#                                 is what "what am I spending?" asks: one
-#                                 connector meters several pools and an account
-#                                 spends all of them, so the cadence divides by
-#                                 the sum. A caller deciding whether a POOL is
-#                                 spent names it — `remaining` and `basis` in
-#                                 the aggregate describe whichever pool was
-#                                 spent last, which is a reading and not a
-#                                 verdict.
 #                                 OVER THE CONNECTOR'S WINDOW, never the whole
 #                                 file — ~1,160 lines an hour were measured
 #                                 2026-09-01, and a rate over an ever-growing
@@ -645,7 +632,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # process, created here in the parent because the calls redirect into it from
 # inside command substitutions, where an assignment would not reach the caller.
 # `BB_RC` holds the exit code of the last `bb()` call, for the same reason, and
-# `BB_ERR` a copy of that call's stderr, which `bb_sent` reads.
+# `BB_ERR` a copy of that call's stderr.
 HOST_ERR="" BB_RC="" BB_ERR=""
 plot_tmpfile HOST_ERR host-err && plot_tmpfile BB_RC host-bb-rc && plot_tmpfile BB_ERR host-bb-err || { echo "plot-host: no temp file could be made under ${TMPDIR:-/tmp}" >&2; exit 3; }
 
@@ -693,7 +680,7 @@ gh_marker_comment_id() { gh api --paginate "repos/{owner}/{repo}/issues/$1/comme
 gh_edit_or_post_comment() { if [ -n "$1" ]; then gh api -X PATCH "repos/{owner}/{repo}/issues/comments/$1" -f body="$4" >/dev/null 2>"$HOST_ERR"; else gh api -X POST "repos/{owner}/{repo}/issues/$3/comments" -f body="$4" >/dev/null 2>"$HOST_ERR"; fi; }
 
 # Exit 3 — reserved for "the op itself cannot proceed", distinct from `die`'s
-# generic 1. A Jenkins overlay with no instance to ask is such a case: a config
+# generic 1. A Jenkins op with no instance to ask is such a case: a config
 # error a person must fix, not a transient the board should retry past.
 # `failed_code` answers 5 instead where the last `bb()` call exited 75: `bb`
 # refused it on its hourly ceiling, a pause, or a 429, so the op is throttled.
@@ -905,7 +892,7 @@ pr_list_failed() { # $1=stderr text
 # Run one `pr-list` host call, or die reporting which failure it was.
 #
 # SIX CALL SITES SHARE THIS, and that is the point rather than a tidy-up.
-# `pr-list` branches on backend × rich × Jenkins into six separate invocations,
+# `pr-list` branches on backend × rich into separate invocations,
 # each of which had its own unchecked assignment; a fix applied by hand six
 # times is a fix that drifts, and the arm that drifts is the one nobody's repo
 # exercises. `plot-pr-merged.sh` makes the same argument for being sourced
@@ -965,7 +952,7 @@ PR_LIST_PARTIAL_RC=7
 # ONE MECHANISM FOR THREE CALL SITES, and that is the point rather than a
 # tidy-up — `pr_list_call`'s own header makes the argument: *"a fix applied by
 # hand six times is a fix that drifts, and the arm that drifts is the one
-# nobody's repo exercises."* The three sites (rich+Jenkins, rich, plain) differ
+# nobody's repo exercises."* The sites (rich, plain) differ
 # ONLY in the jq program they pipe the payload through, so that program and its
 # arguments are what this takes.
 #
@@ -1001,7 +988,7 @@ PR_LIST_JQ_ARGS=()
 # The name of a function to call with this state's raw rows ($1) right before
 # they are piped through `jq_prog`, or empty to skip it (every existing
 # caller's behaviour). Runs INSIDE the one per-state loop below rather than a
-# second walk, because the Jenkins sha-bind needs each state's own rows and
+# second walk, because the status overlay needs each state's own rows and
 # `pr_list_states` is the one place that holds them before they are consumed.
 # Set and cleared by the caller, same as `PR_LIST_JQ_ARGS`.
 PR_LIST_BIND_FN=""
@@ -1661,29 +1648,9 @@ pr_list_states() { # $1=backend $2=limit $3=states $4=jq-program; rest=the host 
 }
 
 # --- Jenkins CI integration ------------------------------------------------
-# A repo may declare `CI: jenkins` independently of `Git host`. When it does,
-# build status (`checks`) is resolved through `jen` — a multibranch job's
-# branches in one call, joined locally to the PR list the host provides.
-#
-# The colour table (plan "i-can-see-whether-my-build-passed", measured spike):
-#   blue         → passing        (last build succeeded)
-#   red          → failing        (last build FAILED)
-#   yellow       → failing        (UNSTABLE: ran, tests failed, no error)
-#   *_anime      → pending        (a build is RUNNING)
-#   disabled     → none           (no build to report)
-#   absent       → none           (branch exists, job not yet built)
-#
-# `yellow` maps to `failing`, deliberately: a branch whose tests failed must
-# not read green on a board used to decide readiness. It reports `failing`
-# and names the job in `failing_checks`, so the difference is visible.
-#
-# Branch names arrive URL-encoded (measured: 27 of 45 names in a production
-# job). Decoded before the join; Done-when 6 is the test.
-#
-# `jen` exits 0 while printing "NOT reachable" — Done-when 4 checks the output
-# rather than $?. When Jenkins is unreachable, `checks:"unknown"` is returned
-# per row rather than blanking the entire list, and exit 3 is reserved for
-# when the operation itself cannot proceed.
+# A repo may declare `CI: jenkins` independently of `Git host`. Its `runs`,
+# `run-for-sha` and `runs-for-sha` read builds through `jen`. A PR's `checks`
+# come from the git host's own statuses on every CI system.
 
 # The raw `CI` declaration: `$PLOT_CI`, then the `CI` key, else empty.
 #
@@ -1726,191 +1693,6 @@ ci_scheme() {
   ci_raw | awk '{print tolower($1)}'
 }
 
-# Fetch Jenkins build statuses for every branch in a multibranch job, in ONE
-# call, and return them as a JSON object keyed by DECODED branch name.
-#
-# $1 = Jenkins instance value from config: `<slug>` or `<slug>/<job/path>`.
-#      The slug is what `jen -I` takes; the remainder (after the first `/`) is
-#      the multibranch job's container path. The plan said the job path "derives
-#      from the branch name", but a multibranch container (`webbloqs/…`) is the
-#      PARENT of the branch and cannot — so the container travels here, on the
-#      instance value, WITHOUT a new config key (the brief forbids one). A job
-#      path in `PLOT_JENKINS_JOB` overrides, for a caller that has it separately.
-#
-# Output on stdout: a SINGLE object `{"status":"ok|failed|unknown","map":{…}}`.
-# Status is returned IN the payload rather than in a variable because the caller
-# reads this through `$(…)`, a subshell whose variable assignments never reach
-# the parent — the earlier draft set a global here and it was always empty.
-#
-#   ok      — Jenkins answered; `map` holds branch→{color,checks,job}
-#   failed  — Jenkins is unreachable (`jen auth status` says so, while EXITING
-#             0 — Done-when 4: the wording decides, never `$?`), or the listing
-#             was empty/garbled. `map` is {}; the caller renders rows `unknown`.
-#   unknown — the auth wording was unrecognised, or the configured job is a
-#             SHAPE NOBODY MEASURED; degrade to failure-shaped (cannot verify),
-#             never to ok. `map` is {}.
-#
-# THE JOB'S SHAPE DECIDES THE VERB, and reading the shape off the wrong object
-# is the defect this function carried until 2026-09-15.
-#
-# `job list` enumerates a CONTAINER'S CHILDREN. A `WorkflowMultiBranchProject`
-# has one child per branch, so listing it yields exactly the branch→colour map
-# below. A plain `WorkflowJob` has no children, so the same call yields `null` —
-# not an error, not an empty array — and the `type=="array"` guard reported
-# `failed`, which is the word for an unreachable host. Measured live 2026-09-15
-# on `Quatico.Webseite/quaweb-website`: `job list quaweb/continuous-deploy`
-# answered `null` while `job view` on the same path answered `color blue`,
-# `lastBuild #938 SUCCESS`. A healthy, signed-in, correctly declared pipeline
-# read as *the connector cannot be asked*.
-#
-# THE DECIDING `_class` IS THE CONFIGURED JOB'S OWN, AND IT IS NOT IN THE
-# LISTING THIS FUNCTION ALREADY PERFORMS. A child's `_class` describes the
-# CHILD: measured live, every child of the multibranch `quaweb/continuous-build`
-# carries `...job.WorkflowJob`, and this repository's own fixture agrees. So
-# reading `.[0]._class` from the listing would read a healthy multibranch job as
-# plain, route it to `job view`, and break the half that works today — while
-# every gate still passed. That mistake sank an earlier draft of the plan.
-#
-# SO `job view` IS ASKED FIRST, and it answers BOTH questions in ONE call: the
-# job's own `_class`, and — for a plain job — the `color` and `lastBuild` that
-# are its state. The multibranch path then makes the single `job list` it has
-# always made, so a multibranch refresh costs two calls rather than one per
-# branch, and the branch→checks map it returns is byte-identical.
-#
-# EXACTLY TWO SHAPES ARE READ, and anything else is `unknown` rather than a
-# guess. A `FreeStyleProject` has a `color` and would be readable; it still
-# reports `unknown`, which is the honest word — *a shape nobody measured*. It is
-# deliberately NOT `failed`, which claims the host did not answer.
-jenkins_build_map() {
-  local instance="$1"
-  # A Jenkins colour as a PR row's `checks` word, shared by both shapes of job.
-  # Local, so the function lifts out of this file alone.
-  local JEN_COLOUR_JQ='def color_to_checks:
-    if . == null or . == "" then "none"
-    elif endswith("_anime") then "pending"
-    elif . == "blue" then "green"
-    elif . == "red" or . == "yellow" then "failing"
-    else "none"
-    end; '
-  local slug job
-  slug="${instance%%/*}"
-  if [ -n "${PLOT_JENKINS_JOB:-}" ]; then
-    job="$PLOT_JENKINS_JOB"
-  elif [ "$instance" = "$slug" ]; then
-    # A bare-host instance carries no job path; list at the root scope. A repo
-    # whose multibranch job sits at the root joins; otherwise no branch matches
-    # and every row reads `none` — honest, and the open point's fallback.
-    job=""
-  else
-    job="${instance#*/}"
-  fi
-
-  # Auth FIRST — `jen` exits 0 even when Jenkins is unreachable, so the exit
-  # code is worthless here and the `Jenkins auth:` line is the only witness.
-  # `NOT reachable` must be tested BEFORE `reachable` (it contains it).
-  # The `Jenkins auth:` line carries the verdict. Its FAILURE wording is stable
-  # (`NOT reachable`, measured 2026-08-18) and tested first because it contains
-  # the success word. Its SUCCESS wording is `OK` on jen 0.2.0 (measured live
-  # 2026-08-26: `Jenkins auth:  OK — user@host`) — older notes said `reachable`,
-  # so both are accepted. Anything else on that line is UNRECOGNISED → degrade to
-  # failure-shaped (cannot verify), never to ok — the probe's `classify` rule.
-  local auth_out=""
-  auth_out=$(jen -I "$slug" auth status 2>&1) || true
-  printf '%s' "$auth_out" | grep -qiE 'jenkins auth:[[:space:]]*not reachable' && { printf '{"status":"failed","map":{}}\n'; return 0; }
-  printf '%s' "$auth_out" | grep -qiE 'jenkins auth:[[:space:]]*(ok|reachable)' || { printf '{"status":"unknown","map":{}}\n'; return 0; }
-
-  # THE SHAPE, READ FROM THE CONFIGURED JOB ITSELF. `job view` returns that
-  # job's own `_class` — never a child's — plus the `color` and `lastBuild` a
-  # plain job's state is made of. One call, two answers.
-  #
-  # A BARE-HOST INSTANCE NAMES NO JOB, so there is nothing to view: `job` is
-  # empty, the root scope has no `_class` of its own, and the multibranch path
-  # below already handles it by listing at the root. Probing with an empty path
-  # would ask about the instance rather than about a job.
-  local shape="" view_out=""
-  if [ -n "$job" ]; then
-    view_out=$(jen -I "$slug" job view "$job" --json 2>&1) || true
-    if [ -n "$view_out" ]; then
-      shape=$(printf '%s' "$view_out" | jq -r 'if type=="object" then (._class // "") else "" end' 2>/dev/null || echo "")
-    fi
-  fi
-
-  case "$shape" in
-    # A PLAIN PIPELINE — the case that reported `failed` until 2026-09-15. Its
-    # state is already in hand: `job view` answered it, and no `job list`
-    # follows, because listing a job with no children is what returned `null`.
-    #
-    # THE BRANCH KEY IS THE JOB PATH'S LAST SEGMENT. A plain job builds one
-    # thing and Jenkins names no branch for it, so there is no branch→colour
-    # map to build. Keying on the job's own name is what lets `.map[$branch]`
-    # find it — `runs` reads that key, and the op's caller asks by the name the
-    # instance declares.
-    *'.WorkflowJob')
-      printf '%s' "$view_out" | jq -c --arg job "$job" "$JEN_COLOUR_JQ"'
-        ($job | split("/") | last) as $name
-        | { status: "ok",
-            map: { ($name): { color: .color,
-                              checks: (.color | color_to_checks),
-                              job: $job } } }
-      ' 2>/dev/null || printf '{"status":"failed","map":{}}\n'
-      return 0
-      ;;
-    *'.WorkflowMultiBranchProject')
-      : # fall through to the listing below — the path that has always worked
-      ;;
-    '')
-      # `job view` answered nothing usable. NOT a shape verdict: an instance
-      # naming no job reaches here by design, and so does a `jen` too old to
-      # know the verb. Fall through and let the listing decide, which is
-      # exactly what this function did before the probe existed.
-      :
-      ;;
-    *)
-      # A SHAPE NOBODY MEASURED. `unknown` says that; `failed` would claim
-      # Jenkins did not answer, when it answered clearly and said something
-      # this reader has never been taught to read.
-      printf '{"status":"unknown","map":{}}\n'; return 0
-      ;;
-  esac
-
-  # One call, every branch — the spike's whole point (Done-when 5).
-  local out=""
-  out=$(jen -I "$slug" job list ${job:+"$job"} --json 2>&1) || true
-  [ -n "$out" ] && printf '%s' "$out" | jq -e 'type=="array"' >/dev/null 2>&1 || { printf '{"status":"failed","map":{}}\n'; return 0; }
-
-  # Transform to `branch → {color, checks, job}`, decoding percent-encoded names
-  # (Done-when 6: `feature%2Ffoo` → `feature/foo`, else every slashed branch
-  # misses AS `none`). The plan's colour table, mapped to the FOUR `checks` words
-  # the adapter already reports and the board already renders:
-  #   blue                 → green    (success; the board's success word — its
-  #                                     `checkWord()` maps anything but green|
-  #                                     pending|failing|none to `unknown`, so the
-  #                                     plan's prose word "passing" would render
-  #                                     as *cannot read the checks*. The state,
-  #                                     not the word, is what the plan settles.)
-  #   red | yellow         → failing  (yellow is UNSTABLE — tests failed; NOT green)
-  #   *_anime              → pending  (a build is running)
-  #   disabled | absent    → none     (no build to report — absent is not failed)
-  printf '%s' "$out" | jq -c --arg job "$job" "$JEN_COLOUR_JQ"'
-    def urldecode:
-      gsub("%(?<h>[0-9A-Fa-f]{2})";
-        "\(.h | explode | reduce .[] as $c (0; . * 16 + (if $c >= 97 then $c - 87 elif $c >= 65 then $c - 55 else $c - 48 end)) | [.] | implode)");
-    # `job` NAMES the specific failing build for `failing_checks` — the whole
-    # point of naming it is so a reader knows which Jenkins job to open. That is
-    # the branch job, qualified by its container: `<container>/<branch>` (or the
-    # branch alone when the container is the root). NOT the container path, which
-    # every branch would share and none of which is the one that failed.
-    { status: "ok",
-      map: ([.[]
-             | (.name | urldecode) as $branch
-             | { key: $branch,
-                 value: { color: .color,
-                          checks: (.color | color_to_checks),
-                          job: (if $job == "" then $branch else "\($job)/\($branch)" end) } }]
-            | from_entries) }
-  '
-}
-
 # Where this repository's Jenkins lives — the `Jenkins instance` key, else
 # `JENKINS_INSTANCE`. Prints nothing when neither is set.
 #
@@ -1950,7 +1732,7 @@ jenkins_no_instance() {
 # `quaweb/release` is the path a person writes and `job/quaweb/job/release` is
 # the URL, because a Jenkins folder is itself a job. A multibranch branch adds
 # one more segment, PERCENT-ENCODED — `bug/foo` is `bug%2Ffoo`, the same
-# encoding `jenkins_build_map` already decodes on the way back.
+# encoding Jenkins decodes on the way back.
 jenkins_job_url_path() { # $1 = job path, $2 = branch or ""
   local out="" seg
   local IFS=/
@@ -1984,7 +1766,7 @@ jenkins_job_url_path() { # $1 = job path, $2 = branch or ""
 # BRANCH'S BUILDS, so an unfiltered read of it keeps only the builds whose
 # recorded `lastBuiltRevision.branch` names the asked branch, and a build that
 # records no branch only when the asked branch is the job's own key (the last
-# path segment, as `jenkins_build_map` keys it). A multibranch container that
+# path segment). A multibranch container that
 # answers `jobs` and no `builds` has not indexed the branch: an empty history.
 #
 # A `jen` THAT CANNOT AUTHENTICATE IS *CANNOT BE ASKED*, never *no run*; an
@@ -2033,9 +1815,8 @@ jenkins_job_url_path() { # $1 = job path, $2 = branch or ""
 # therefore ask for MORE than `$limit` builds, or a build filtered out after
 # the cut silently shrinks the answer — `runs --limit 3` over five builds where
 # two are `NOT_BUILT` returning 1 row instead of 3. The over-fetch factor is
-# fixed at 3x, uncapped: it costs response BYTES, never an extra round trip or
-# rate-budget slot (the `jen()` wrapper records one ledger row per path
-# regardless of `limit`), and a single multibranch job's full history is
+# fixed at 3x, uncapped: it costs response BYTES, never an extra round trip,
+# and a single multibranch job's full history is
 # small enough that 3x of any realistic `--limit` stays well under what one
 # `tree=` query already returns today (measured 2026-09-10: 4855 bytes for
 # five builds).
@@ -2113,161 +1894,34 @@ jenkins_sha_runs() {
     | map(.sha = headsha(.records) | del(.records)) | .[0:$limit]' || exit 4
 }
 
-# The sha-bound readings of the PR rows $3 whose branch colour in $2 cannot
-# settle the head: a JSON object keyed by branch, or nothing where no lookup
-# was needed. $1 = the op's name, $4 = optional path to also receive the
-# branches `rowsToBind` named this pass (one per line), so a caller can tell
-# "named but the ask broke early" from "never named because the row is past
-# the cap" without a second, duplicate run of the same `rows` verb. A row past
-# the cap never stands on its colour. A named row whose ask broke stands on it
-# in GitHub's `pr-list`, and reads `checksLookup: broken` in Bitbucket's
-# `pr-list` and `pr-state`.
-# $5 = optional JSON object, branch -> the checksSha the caller's PR index
-# already has on record; a branch bound there to its CURRENT head costs the
-# pass nothing to re-confirm, so `rowsToBind` (rotation) spends the cap's
-# lookups on branches that are absent or stale there first. Absent entirely
-# where the caller holds no index — every row then sorts exactly as before.
-# `jenkins_sha_runs` reads each named row by sha, the bundle binds them. A
-# lookup that cannot ask Jenkins ends the pass, and the rows it did not reach
-# get no bound entry. A failing `rows` call itself (the bundle crashes or
-# prints nothing) empties $4 and returns with no stdout at all, so every
-# ambiguous row this pass reads unknown rather than some subset of them.
-jenkins_bind_rows() {
-  local _named; _named="$({ jq -c . <<<"$2"; jq -c . <<<"$3"; jq -c . <<<"${5:-null}"; } | node "$here/board/plot-jenkins-pr-checks.mjs" rows 2>/dev/null)"
-  : >"${4:-/dev/null}"; [ -z "$_named" ] && return; cut -f1 <<<"$_named" >"${4:-/dev/null}"
-  printf '%s\n' "$_named" | while IFS=$'\t' read -r _b _s _j; do
-      _r=$(jenkins_sha_runs "$1" "$_b" 20 "$_s" </dev/null) || break; printf '%s\t%s\t%s\t%s\n' "$_b" "$_s" "$_j" "$_r"
-    done | node "$here/board/plot-jenkins-pr-checks.mjs" bind 2>/dev/null
-}
-
 # The build-status check fields of the OPEN rows in the raw Bitbucket rows $2:
 # a JSON object keyed by branch. $1 = the op's name, $3 = optional JSON object
-# branch -> stored checksSha (the rotation `jenkins_bind_rows` takes as its
-# $5). `status-rows` names at most `SHA_LOOKUPS_PER_PASS` heads; each is one
+# branch -> stored checksSha, which `status-rows` uses to order its reads.
+# `status-rows` names at most `SHA_LOOKUPS_PER_PASS` heads; each is one
 # `_bb_paged_walk` of the commit's statuses, the read `pr-review` makes. A walk
 # that fails prints nothing, and `status-bind` reads that row `checksLookup:
 # broken`. A bundle that cannot answer prints nothing, and the caller reads
 # every row `unknown`. A row read in full also carries `ciChecks` and
 # `plotReview`/`plotReviewSha`/`plotReviewAt` from the same statuses, so the
-# review costs no request of its own. $4 = optional, where Jenkins answered:
-# its bound checks (`jenkins_bind_rows`' answer); the overlay then reads
-# `plot/review` alone, for the rows Jenkins reads green on their head.
+# review costs no request of its own.
 bb_status_overlay() {
   local _b _s _rows="$(jq -c '[.[] | select(.state == "OPEN") | {headRefName:.source.branch.name,headRefOid:(.source.commit.hash // ""),updatedAt:.updated_on}]' <<<"$2")"
-  node "$here/board/plot-jenkins-pr-checks.mjs" status-rows "$_rows" "${3:-null}" ${4:+"$4"} </dev/null 2>/dev/null | while IFS=$'\t' read -r _b _s; do
+  node "$here/board/plot-bitbucket-reading.mjs" status-rows "$_rows" "${3:-null}" </dev/null 2>/dev/null | while IFS=$'\t' read -r _b _s; do
     printf '%s\t%s\n' "$_b" "$(_bb_paged_walk "/repositories/{ws}/{repo}/commit/$_s/statuses?sort=-created_on&pagelen=50&fields=next,values.key,values.state,values.created_on,values.updated_on" "bitbucket $1" "the row reads checksLookup: broken" "" ${repo_args[@]+"${repo_args[@]}"} </dev/null)"
-  done | node "$here/board/plot-jenkins-pr-checks.mjs" status-bind "$_rows" "${3:-null}" ${4:+"$4"} 2>/dev/null
+  done | node "$here/board/plot-bitbucket-reading.mjs" status-bind "$_rows" "${3:-null}" 2>/dev/null
 }
-
-# Seconds `bb_fold_mergeable` allows one `git fetch` of the base before
-# treating it as failed. `Checks wait` (3600s) is sized for a CI poll, not one
-# fetch; this is its own, much smaller bound. No config key is read nearby
-# this call site, so a constant stands, per the plan.
-readonly BB_FETCH_BOUND_S=10
-
-# Runs `git fetch -q origin "+refs/heads/$1:refs/remotes/origin/$1"` and kills
-# it if it outruns `BB_FETCH_BOUND_S`, so a stalled SSH prompt (`git fetch` has
-# no built-in timeout) cannot hang `pr-state`/`pr-list` on one row. A timed-out
-# fetch exits non-zero, same as any other failed fetch — the caller cannot and
-# need not tell the two apart (#2481).
-bb_fetch_base_bounded() {
-  local base="$1" pid watcher rc was_m
-  # `git fetch` can itself spawn a child (an askpass helper, ssh, a credential
-  # helper) that inherits this function's stdout/stderr. Killing only $pid
-  # leaves that child orphaned and still holding the pipe open, so a caller
-  # waiting on the pipe to close (not just on $pid to exit) stays blocked for
-  # the full hang rather than the bound — measured against a stub `git fetch`
-  # that forks a long-running child: `kill -TERM "$pid"` alone left the run
-  # waiting the full duration even though `bb_fetch_base_bounded` itself had
-  # already returned. `set -m` makes the backgrounded `git fetch` the leader
-  # of its own process group, so `kill -TERM "-$pid"` (the negative pid) signals
-  # the whole group — fetch and any child it spawned — not just the leader.
-  case $- in *m*) was_m=yes ;; *) was_m=no ;; esac; set -m
-  GIT_TERMINAL_PROMPT=0 git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" 2>/dev/null & pid=$!
-  ( sleep "$BB_FETCH_BOUND_S"; kill -TERM "-$pid" 2>/dev/null ) & watcher=$!
-  wait "$pid" 2>/dev/null; rc=$?
-  kill -TERM "-$watcher" 2>/dev/null; wait "$watcher" 2>/dev/null; [ "$was_m" = yes ] || set +m
-  return "$rc"
-}
-
-# Overlays the `mergeable` reading on a Bitbucket `pr-state`/`pr-list` row ($1,
-# carrying `state`, `headSha` and `base`) from a local `git merge-tree
-# --write-tree` check; Bitbucket Cloud's REST API has no conflict field (see
-# `bitbucket-pr-reading.ts`). A row that is not `OPEN` is printed unchanged
-# before any `jq`, `git` or `node` runs for it — MERGED and CLOSED rows are
-# settled, and a NONE row has no PR, so none of that work is theirs to pay for
-# (#2481).
-#
-# $2 = the repo slug (`owner/repo`) the caller resolved the row against, via
-# `--repo`; empty where the caller passed none. The fold runs `git` in the
-# CURRENT directory against ITS `origin` — a row from another repository would
-# be folded against the wrong base, silently. So a non-empty $2 that does not
-# match the local clone's `origin` slug (read through `plot-bitbucket-slug.mjs`,
-# the same bundle the Bitbucket build-status write resolves `origin` with)
-# answers `unknown` naming the mismatch, and never guesses by running git
-# anyway. A clone whose `origin` resolves to no slug cannot be compared either,
-# and also answers `unknown` rather than assume a match.
-#
-# The base is fetched ALONE, once per distinct base per invocation
-# (`BB_FETCHED`), bounded by `bb_fetch_base_bounded`, and a failed or timed-out
-# fetch reads `unknown`: a fetch that names the head too fails whole on
-# Bitbucket's short hash, and the stale `origin/<base>` it leaves behind
-# answers wrongly with confidence (#2208). The head is never fetched; a head
-# commit absent from the clone reads `unknown` with its sha. `git fetch` is a
-# git read, not a host CLI call, so the host stays unasked. A bundle that
-# cannot answer prints the unchanged row.
-bb_fold_mergeable() {
-  local row="$1" wantrepo="${2:-}" head base fetch="" in_clone="" mt_code="" mt_err="" localrepo reason
-  jq -e '.state == "OPEN"' >/dev/null 2>&1 <<<"$row" || { printf '%s\n' "$row"; return 0; }
-  if [ -n "$wantrepo" ]; then
-    localrepo="$(node "$here/board/plot-bitbucket-slug.mjs" "$(git config --get remote.origin.url 2>/dev/null)" 2>/dev/null)"
-    [ "$(tr '[:upper:]' '[:lower:]' <<<"$localrepo")" = "$(tr '[:upper:]' '[:lower:]' <<<"$wantrepo")" ] || { reason="this checkout's origin is ${localrepo:-unrecognised}, not $wantrepo — cannot fold mergeable against the wrong clone"; jq -c --arg reason "$reason" '. + {mergeable:"unknown", mergeableReason:$reason}' <<<"$row"; return 0; }
-  fi
-  IFS=$'\x1f' read -r head base < <(jq -r '[(.headSha // ""), (.base // "")] | join("\u001f")' <<<"$row" 2>/dev/null)
-  if [ -n "$head" ] && [ -n "$base" ]; then
-    case " ${BB_FETCHED:-} " in *" $base=ok "*) fetch=ok ;; *" $base=failed "*) fetch=failed ;; *) bb_fetch_base_bounded "$base" && fetch=ok || fetch=failed; BB_FETCHED="${BB_FETCHED:-} $base=$fetch" ;; esac
-    git cat-file -e "$head^{commit}" 2>/dev/null && in_clone=yes || in_clone=no
-    [ "$fetch$in_clone" = okyes ] && { mt_err="$(git merge-tree --write-tree "origin/$base" "$head" 2>&1 >/dev/null)"; mt_code=$?; }
-  fi
-  printf '%s\n' "$row" "$head" "${base:+origin/$base}" "$(git --version 2>/dev/null)" "$fetch" "$in_clone" "$mt_code" "$mt_err" | node "$here/board/plot-bitbucket-mergeable.mjs" 2>/dev/null || printf '%s\n' "$row"
-}
-
-# `pr-list --rich`'s per-line fold. $1 = the repo slug (see `bb_fold_mergeable`),
-# threaded onto every row. Each row keeps its `base`, as a GitHub row does; an
-# OPEN row whose reading is `unknown` gains `mergeableReason`. The loop runs in
-# one shell, so `BB_FETCHED` holds across its rows.
-bb_fold_mergeable_stream() { local wantrepo="${1:-}" line; while IFS= read -r line; do [ -z "$line" ] || bb_fold_mergeable "$line" "$wantrepo"; done; }
 
 # Prints the `pr-state` row of the Bitbucket PR payload $1 (`null` for no PR).
 #
-# $2 = "1" to ask Jenkins for the check at all; anything else (including
-# absent) skips `jenkins_instance`/`jenkins_build_map`/`jenkins_bind_rows`
-# entirely and reads `checks: unknown` with no Jenkins call made — the shell
-# side of `pr-state --with-checks`. The merge controller passes the flag;
-# `pr-merge`'s head re-read does not, because it reads only `headSha`.
-#
-# Without `CI: jenkins` the check is `unknown`, absent and not false, as in
-# `pr-list`'s plain Bitbucket arm. Under it the branch colour from
-# `jenkins_build_map` settles `none` and `pending`, and a head whose colour is
-# `green` or `failing` is read by sha through `jenkins_bind_rows`, because a
-# colour carries no commit. Jenkins unreachable or no instance reads `unknown`.
-# `headSha` is `source.commit.hash`, a short hash `jenkins_sha_runs` prefix-matches.
-# `mergeable` is `unknown` here; `pr-state` folds the real reading on top with
-# `bb_fold_mergeable`, and `pr-merge --match-head` reads only `headSha`.
-#
-# A row `rowsToBind` names for a sha lookup whose `jenkins_sha_runs` call then
-# broke early (Jenkins unreachable mid-pass) must not stand on its stale branch
-# colour. The `state` verb asks `rowsToBind` itself whether this one row was
-# named, from the same colours, and reads it `checksLookup: broken`.
+# $2 = "1" to read the head's build statuses, the shell side of `pr-state
+# --with-checks`; anything else reads `checks: unknown` with no status call.
+# The merge controller passes the flag; `pr-merge`'s head re-read does not,
+# because it reads only `headSha`. `mergeable` is `unknown`: Bitbucket Cloud's
+# REST API has no conflict field.
 bb_state_row() {
-  local colours=null bound=null inst ov=''
-  if [ "${2:-0}" = 1 ] && jq -e '.id' >/dev/null 2>&1 <<<"$1" && [ "$(ci_scheme)" = "jenkins" ]; then
-    inst="$(jenkins_instance)"
-    [ -z "$inst" ] || colours="$(jenkins_build_map "$inst" | jq -c 'if .status == "ok" then (.map // {}) else null end' 2>/dev/null)" || colours=null
-    [ "$colours" = null ] || bound="$(jenkins_bind_rows pr-state "$colours" "$(jq -c '[{headRefName:.source.branch.name,headRefOid:.source.commit.hash}]' <<<"$1")")"
-  fi
-  [ "${2:-0}$colours" != 1null ] || ov="$(bb_status_overlay pr-state "$(jq -c '[.]' <<<"$1")")"
-  printf '%s\n%s\n%s\n%s\n' "$(jq -c . <<<"$1")" "$colours" "${bound:-null}" "${ov:-null}" | node "$here/board/plot-jenkins-pr-checks.mjs" state
+  local ov=''
+  [ "${2:-0}" != 1 ] || ! jq -e '.id' >/dev/null 2>&1 <<<"$1" || ov="$(bb_status_overlay pr-state "$(jq -c '[.]' <<<"$1")")"
+  printf '%s\n%s\n' "$(jq -c . <<<"$1")" "${ov:-null}" | node "$here/board/plot-bitbucket-reading.mjs" state
 }
 
 ci_unaskable() { # $1 = the op's name, $2 = the CI word (may be empty)
@@ -2330,8 +1984,7 @@ is_lookup_miss() { [[ $1 != *'command not found'* ]] && LC_ALL=C grep -qiE "$PR_
 # of any bucket predicts that, which is why the refusal itself is the evidence.
 #
 # Measured 2026-09-01. A polling burst tripped GitHub's secondary limit on
-# GraphQL while BOTH buckets read `5000/5000`, so `graphql_budget_spent` was
-# false, the cheap path was chosen, and every `gh pr` call returned
+# GraphQL while BOTH buckets read `5000/5000`, the cheap path was chosen, and every `gh pr` call returned
 # `API rate limit already exceeded`. REST answered the same questions normally
 # throughout. The estate's whole reap stalled on it — 18 worktrees read
 # `rule could not be asked` and every one was kept.
@@ -2380,83 +2033,6 @@ host_miss_or_fail() {
   return "$(failed_code)"
 }
 
-# WHY A SECOND PATH EXISTS AT ALL: GitHub meters GraphQL and REST separately,
-# so a spent GraphQL bucket leaves a full REST one. `gh pr view` spends GraphQL;
-# `gh api` spends REST. When the first budget is gone the second is sitting
-# there unused, and the same question can still be answered — degraded and more
-# expensive, but answered.
-#
-# THIS GATE READ `gh api rate_limit` UNTIL 2026-09-02, AND IT COULD NOT SEE THE
-# CONDITION IT GATES ON. Measured 2026-09-01 in a quiet moment, same account,
-# seconds apart:
-#
-#   gh api rate_limit     graphql: 5000/5000, used 0
-#   a real call's header  X-Ratelimit-Remaining: 1236, Used: 3764
-#
-# Reproduced 2026-09-02: `rate_limit` reported 5000/5000 used 0 while the header
-# on the same account read `Remaining: 2732, Used: 2268`. So the `-eq 0` test
-# below has never been able to fire, and the fallback it guards has never been
-# reached by a budget reading.
-#
-# **A gate that cannot see the condition it gates on is worse than no gate,
-# because it reports safety.** Measured 2026-09-01: a polling burst tripped
-# GitHub's secondary limit on GraphQL while both buckets read `5000/5000`, this
-# gate was therefore false, the cheap path was chosen, and every `gh pr` call
-# returned `API rate limit already exceeded`. REST answered normally throughout.
-# The estate's whole reap stalled — 18 worktrees read `rule could not be asked`
-# and every one was kept.
-#
-# SO IT READS THE RECORD, AND THE RECORD IS WRITTEN FROM RESPONSE HEADERS. Every
-# `gh` call this script makes files its spend against the bucket it spent, and a
-# call that harvested `X-RateLimit-*` files the connector's own numbers with it.
-# Three properties follow, and each answers an objection to the old reading:
-#
-#   FREE       it reads a file. No host is asked, so the "the query is free"
-#              argument the old docblock made is no longer needed — nothing is
-#              spent at all, rather than one call against the bucket in question.
-#   CURRENT    the newest live line describes the last call that actually
-#              happened, not a separate endpoint's view of it.
-#   BY NAME    the line names its own bucket, so `graphql` is asked about
-#              `graphql` and a full `core` cannot answer for it.
-#
-# THE CHEAP PATH STAYS THE DEFAULT, and the reason is measured. For 93 branches:
-# ONE GraphQL call (`pr-list` with the check rollup) versus ~186 REST calls,
-# because REST's list endpoint returns `mergeable_state: null` and no rollup, so
-# full data costs two calls per PR. "Use REST whenever possible" trades one cheap
-# call for a hundred and eighty. This returns true only when GraphQL is
-# ACTUALLY spent.
-#
-# UNKNOWN IS NOT ZERO. #485 pinned that rule where it was informational; here is
-# where it bites. A record with no `graphql` line yet, a reading the connector
-# did not number, and an unreadable file all report `unknown` — and reading any
-# of them as "exhausted" would send every branch down the expensive path
-# forever. So only a `remaining` that IS a number and IS zero returns true.
-#
-# IT IS STILL BLIND TO THE SECONDARY LIMIT, and that is stated rather than
-# fixed here. A burst refusal arrives while the bucket has 4854 of 5000 left —
-# measured 2026-09-01 — so no reading of any bucket predicts it. What answers
-# that is the rate-refusal re-entry in `pr-state`, which reads the refusal
-# itself; `bug/a-spent-bucket-waits-for-its-reset` owns the reaction.
-graphql_budget_spent() {
-  local rate remaining basis
-  # THE RECORD, NEVER THE HOST. `budget_rate` reads one file and asks nothing,
-  # so this costs no request against the bucket it is asking about — which the
-  # old reading did, on every lookup.
-  rate="$(budget_rate github "$(budget_account github)" graphql 2>/dev/null)" || return 1
-  remaining="$(jq -r '.remaining' <<<"$rate" 2>/dev/null)" || return 1
-  basis="$(jq -r '.basis' <<<"$rate" 2>/dev/null)" || return 1
-  # ONLY AN `actual` READING MAY CLOSE THIS GATE. A `predicted` number is the
-  # adapter's estimate of a ceiling and carries no spend against it; an
-  # `unknown` one is the absence of a reading. Neither is evidence that a
-  # bucket is empty, and treating either as one takes the expensive path on a
-  # guess.
-  [ "$basis" = actual ] || return 1
-  # `== 0` and not `<= 0`: only a number can be spent. `null`, an empty string
-  # and a malformed payload all fall through to false, which is the cheap path
-  # — the honest direction to be wrong in.
-  [[ "$remaining" =~ ^[0-9]+$ ]] && [ "$remaining" -eq 0 ]
-}
-
 # THE ROUTER. One function decides REST versus GraphQL for the GitHub
 # connector, and it is the only place in this script that decides. Every GitHub
 # op asks it; no op re-derives the answer.
@@ -2491,7 +2067,7 @@ graphql_budget_spent() {
 #
 # THE ARMS, AND WHY EACH IS WHERE IT IS:
 #
-#   pr-state          both transports, so the budget can change the answer.
+#   pr-state          both transports; `PLOT_HOST_FORCE_REST` picks REST.
 #   pr-list           both transports for the PLAIN listing (`gh_pr_list_routed`).
 #                     `--rich`, `--rich-open`'s open half and the Jenkins arm stay
 #                     GraphQL whatever the route: REST's list endpoint carries no
@@ -2518,23 +2094,8 @@ graphql_budget_spent() {
 # `pr-state` re-enters itself with the variable set after GraphQL is refused
 # for rate; plain `pr-list` asks REST in `gh_pr_list_routed` instead. An
 # operator may also set it, and that is supported, but the re-entry is why it
-# exists. It is consulted before the budget because it is
-# free and the budget read is not.
-#
-# THE BUDGET IS CONSULTED LAST, AND IT READS THE RECORD BY BUCKET NAME. Every
-# `gh` call files its spend against the pool it spent, and a call that harvested
-# `X-RateLimit-*` files the connector's own numbers with it — so `graphql` is
-# asked about `graphql`, and a `core` with 4990 left cannot answer for it.
-#
-# It read `gh api rate_limit` until 2026-09-02, and that reading could not see
-# the condition it gates on: the endpoint was measured 2026-09-01 reporting
-# `graphql: 5000/5000, used 0` while a real response header reported
-# `Remaining: 1236, Used: 3764`, and reproduced 2026-09-02 against a header's
-# 2732. So the `-eq 0` test never fired, and a gate that cannot see its
-# condition is worse than no gate because it reports safety.
-#
-# Last, because it is the only one of the three reasons that can be wrong. It
-# no longer costs a call to establish — the record is a file.
+# exists.
+
 gh_route() { # $1=op → graphql|rest
   case "${1:-}" in
     # REST-only: no GraphQL route exists to choose, so nothing is consulted. The
@@ -2544,7 +2105,7 @@ gh_route() { # $1=op → graphql|rest
       ;;
     # Both transports implemented — the ops where the reasons apply.
     pr-state|pr-list)
-      if [ "${PLOT_HOST_FORCE_REST:-0}" = "1" ] || graphql_budget_spent; then
+      if [ "${PLOT_HOST_FORCE_REST:-0}" = "1" ]; then
         printf 'rest\n'
       else
         printf 'graphql\n'
@@ -2601,10 +2162,10 @@ gh_rest_repo() { local d='{owner}/{repo}'; echo "${repo_args[1]:-$d}"; }
 # is a miss); exit 2: a later read failed, which is never a miss.
 rest_pr_state() { # $1=owner/repo $2=PR number or branch; returns 3 when the branch has no PR
   local pr sha ck='{}' st='{}'
-  if [[ "$2" =~ ^[0-9]+$ ]]; then pr="$(gh_api_harvest "repos/$1/pulls/$2")" || return 1
-  else pr="$(gh_api_harvest "repos/$1/pulls?head=${1%%/*}:$2&state=all&per_page=1")" || return 1; pr="$(jq -ce '.[0]' <<<"$pr")" || return 3; fi
+  if [[ "$2" =~ ^[0-9]+$ ]]; then pr="$(gh api "repos/$1/pulls/$2")" || return 1
+  else pr="$(gh api "repos/$1/pulls?head=${1%%/*}:$2&state=all&per_page=1")" || return 1; pr="$(jq -ce '.[0]' <<<"$pr")" || return 3; fi
   sha="$(jq -r '.head.sha // ""' <<<"$pr")"
-  ck="$(gh_api_harvest "repos/$1/commits/$sha/check-runs?per_page=100")" && st="$(gh_api_harvest "repos/$1/commits/$sha/status?per_page=100")" || return 2
+  ck="$(gh api "repos/$1/commits/$sha/check-runs?per_page=100")" && st="$(gh api "repos/$1/commits/$sha/status?per_page=100")" || return 2
   jq -cs "$CHECKS_OF$MERGEABLE_OF"'.[0] as $p | (.[1].check_runs // []) as $c | (.[2].statuses // []) as $s | (($p.merged == true) or ($p.merged_at != null)) as $m | {number: $p.number, state: (if $m then "MERGED" else ($p.state // "" | ascii_upcase) end), isDraft: ($p.draft // false), url: ($p.html_url // ""), mergeCommit: (if $m then {oid: ($p.merge_commit_sha // "")} else null end), headRefName: ($p.head.ref // ""), headRefOid: ($p.head.sha // ""), baseRefName: ($p.base.ref // ""), mergedAt: ($p.merged_at // ""), mergeable: (if $p.mergeable == true then "MERGEABLE" elif $p.mergeable == false then "CONFLICTING" else "UNKNOWN" end), mergeStateStatus: (($p.mergeable_state // "") | ascii_upcase), statusCheckRollup: ([$c[] | {name, status: ((.status // "") | ascii_upcase), conclusion: ((.conclusion // "") | ascii_upcase), startedAt: (.started_at // "")}] + [$s[] | {context, state: ((.state // "") | ascii_upcase), startedAt: (.created_at // "")}] + (if ((.[1].total_count // 0) > ($c | length)) or ((.[2].total_count // 0) > ($s | length)) then [{status: "QUEUED"}] else [] end))} |'"$PR_STATE_OF" <<<"$pr$ck$st"
 }
 
@@ -2632,7 +2193,7 @@ gh_pr_list_routed() {
   repo="$(gh_rest_repo)"
   sel='def keep: .updated_at > $s and (if $st == "merged" then .merged_at != null elif $st == "closed" then .merged_at == null else true end);'
   while [ "$page" -gt 0 ]; do
-    pages="$pages$(gh_api_harvest "repos/$repo/pulls?state=${state/merged/closed}&per_page=100&page=$page${since:+&sort=updated&direction=desc}${head_args[1]:+&head=${repo%%/*}:${head_args[1]}}")" || return
+    pages="$pages$(gh api "repos/$repo/pulls?state=${state/merged/closed}&per_page=100&page=$page${since:+&sort=updated&direction=desc}${head_args[1]:+&head=${repo%%/*}:${head_args[1]}}")" || return
     page="$(jq -s --arg st "$state" --arg s "$since" --argjson n "$n" --argjson p "$page" "$sel"'if (.[-1] | length) == 100 and ([.[][] | select(keep)] | length) < $n and .[-1][-1].updated_at > $s then $p + 1 else 0 end' <<<"$pages")" || return
   done
   jq -cs --arg st "$state" --arg s "$since" --argjson n "$n" "$sel"'[.[][] | select(keep)] | sort_by(-.number) | .[:$n] | map({number, title, state: (if .merged_at then "MERGED" else (.state | ascii_upcase) end), headRefName: .head.ref, baseRefName: .base.ref, isDraft: (.draft // false), url: .html_url, updatedAt: .updated_at, author: {login: (.user.login // "")}, headRefOid: .head.sha, mergedAt: .merged_at, mergeCommit: (if .merged_at then {oid: .merge_commit_sha} else null end)})' <<<"$pages"
@@ -2975,58 +2536,8 @@ jira_curl() {
     -H 'Accept: application/json' \
     -w '\n%{http_code}' \
     "$(tracker_base_url)$path" "$@"
-  local rc=$?
-  # JIRA IS COUNTED HERE AND NOT BY A WRAPPER, because it is reached through
-  # `curl` rather than a CLI of its own — and shadowing `curl` would count every
-  # unrelated use of it. This is the one place plot speaks to a Jira, so it is
-  # the one place that records the spend, which is the same argument the `gh`
-  # wrapper makes one level up.
-  #
-  # The account is the Jira user, which is already in the environment and costs
-  # nothing to read — the one connector here whose account needs no lookup.
-  budget_record_jira
-  return $rc
 }
 
-# The account a Jira record is keyed on — DERIVED, never the email itself.
-#
-# THE EMAIL IS HALF A BASIC CREDENTIAL and this ledger is written on every call:
-# measured 2026-09-17, `$HOME/.plot/state/budget.tsv` held 2448 jira lines on one
-# machine. Until `.env` was read that happened only where somebody exported the
-# variable deliberately; it now happens wherever a `.env` exists — a population
-# that never consented to a machine-local record of it. A change that widens who
-# gets written down owns the writing down.
-#
-# AND IT STAYS PER-ACCOUNT DISTINGUISHABLE, because the field is a MATCH KEY and
-# not a label: `plot-budget.sh:250` is `if ($2 != want_c || $3 != want_a) next`,
-# `spend-rate` publishes it, and `decodeEntry`/`sameKey` read it. One machine's
-# ledger holds three distinct Jira accounts, so a CONSTANT redaction would merge
-# their rate windows and the rate a connector reads becomes the sum of several
-# people's. A hash keeps the key one-to-one while carrying no address.
-#
-# AT THE SOURCE rather than at `budget.tsv`, because fixing the one known writer
-# leaves the next to inherit the defect — `slots-file.ts:185` turns an account
-# into a DIRECTORY NAME and is one `slots.acquire` call away from being live.
-#
-# `jira:` prefixed and truncated to 12 hex: long enough that two accounts on one
-# machine will not collide, short enough to read in a ledger line.
-jira_budget_account() {
-  local raw="${JIRA_EMAIL:-}"
-  [ -n "$raw" ] || { printf 'unknown\n'; return 0; }
-  local h; h="$(printf '%s' "$raw" | shasum -a 256 2>/dev/null | awk '{print $1}')"
-  # No hasher, no guess: a raw email must never be the fallback, so an
-  # unhashable account degrades to the same word an absent one uses.
-  [ -n "$h" ] || { printf 'unknown\n'; return 0; }
-  printf 'jira:%s\n' "${h:0:12}"
-}
-
-# Records one Jira call. Jira meters, publishes no header this adapter reads,
-# and this slice does not add header parsing — so the reading is `unknown`,
-# which is never read as free.
-budget_record_jira() {
-  [ -z "${PLOT_BUDGET_OFF:-}" ] || return 0
-  budget_append jira "$(jira_budget_account)" api 1 - - - unknown "$op"
-}
 
 # Split a jira_curl response into (body, status) and enforce the three outcomes.
 # Prints the JSON body on stdout on success; on failure prints nothing on stdout,
@@ -3139,8 +2650,8 @@ BB_LIST_PAGE_VERSIONS="1.9.0"
 # WHICH `bb` ANSWERS, read by `bb_identity_check` before the first `bb()` call
 # of a run. `BB_RC` is empty until a `bb()` call ends, and it is one file for the
 # run and its subshells, so the check runs once; an op that never calls `bb`
-# never reads it. `command bb --version` runs outside the `bb()` wrapper: it
-# sends no request, so it takes no host slot and records no budget row.
+# never reads it. `command bb --version` runs outside the `bb()` wrapper and
+# sends no request.
 #
 # The check refuses craftamap/bb, which has no `--json` and prints a git sha in
 # parentheses (`bb version 0.6.0 (abc1234)`). It does not demand the word
@@ -3214,10 +2725,6 @@ pr_list_report_truncation() {
   # no --limit → no completeness claim owed; an empty page had nothing to hide
   [ -n "$limit" ] || return 0; [ "$count" -gt 0 ] 2>/dev/null || [ "$next" = "1" ] || return 0
   if [ "$be" = "github" ]; then
-    # `gh` pages inside this one process and `gh()` recorded one request for it, so
-    # the pages past the first are recorded here, from the rows: a request count,
-    # not GraphQL points. The rule is the domain's (`githubExtraPages`).
-    budget_record_call github github graphql "$(node "$here/board/plot-listing-pages.mjs" "$count" 2>/dev/null)"
     # github honours the limit: complete unless the page came back AT the limit.
     # Measured 2026-10-02 on this repository (1064 PRs): `--limit 1100`
     # answered 1065 rows and `--limit 2000` the same 1065, so a page short of
@@ -3355,232 +2862,18 @@ backend() {
 }
 
 
-# --- the connector counts what it spends -----------------------------------
+# --- the host CLI wrappers --------------------------------------------------
 #
-# EVERY HOST CALL APPENDS ONE LINE, AND SO DOES EVERY REFUSAL. A record that
-# omits failures under-counts exactly when the count matters most: a refused
-# call spent quota — GitHub debits the request before it decides to refuse it —
-# and a budget blind to refusals reads a throttled account as an idle one.
-#
-# INSTRUMENTED BY SHADOWING, NOT BY EDITING 40 CALL SITES. `gh`, `bb` and `jen`
-# below are shell FUNCTIONS, and a function shadows a PATH executable for every
-# caller in this file. `command gh` reaches the real binary, so the wrapper is
-# the one place the counting happens and no call site changes.
-#
-# THE ALTERNATIVE WAS MEASURED AND REJECTED. This script makes ~40 host CLI
-# invocations across 14 backend branches; recording at each would be 40 edits
-# that must all stay right, and the arm that drifts is the one nobody's repo
-# exercises — the same argument `pr_list_call` makes for gathering six call
-# sites into one helper, and `plot-pr-merged.sh` makes for being sourced rather
-# than copied. A wrapper also counts a call site written NEXT year, which no
-# number of careful edits can.
-#
-# IT CHANGES NO BEHAVIOUR. The wrapper forwards argv untouched, passes stdin
-# through, preserves stdout, stderr and the exit code exactly, and appends
-# afterwards. A call that succeeds today succeeds identically with a line
-# written beside it.
-. "$here/plot-budget.sh"
+# `bb` and `jen` are shell FUNCTIONS that shadow the binaries for every caller
+# in this file; `command` reaches the binary. `gh` is called directly.
 
-# THE MEMO IS SWEPT ON THE WAY OUT. `budget_rate` caches its reading under
-# `$PLOT_BUDGET_HOME/memo/$$` because a command substitution is a subshell and a
-# variable set inside one does not survive it — see the block above
-# `budget_rate`. A directory keyed on a pid must be removed by the process that
-# made it, or a long-lived machine accumulates one per `plot-host.sh` call.
-#
-# Registered with `plot-tmp.sh`, which owns this process's EXIT, INT and TERM
-# traps: a second `trap … EXIT` here would replace the helper's and leak every
-# temp path above. A memo that outlives a SIGKILL costs a stale reading at
-# worst, and `plot-reap.sh --sweep-temp` removes a dead pid's directory.
-plot_on_exit budget_memo_clear
-
-# WHO IS SPENDING — read from the CLI's own config, never from an API call.
-#
-# `gh api user` would answer authoritatively and cost one request against the
-# very bucket this is counting, on every invocation of this script. So the
-# account is read from `gh`'s config file, which `gh auth login` wrote and which
-# costs a file read. It is cached in an exported variable so a script that makes
-# several calls reads it once.
-#
-# AN UNKNOWN ACCOUNT IS RECORDED AS `unknown`, not skipped. Two checkouts whose
-# account cannot be read still share one real budget, and dropping their lines
-# would under-count the machine — the failure this plan exists to remove. They
-# group together under one honest name instead.
-#
-# JIRA IS KEYED BY `jira_budget_account`, the key `budget_record_jira` writes,
-# and `PLOT_BUDGET_ACCOUNT` does not override it, because that writer reads no
-# override either.
-budget_account() {
-  [ "${1:-}" != jira ] || { jira_budget_account; return; }
-  if [ -n "${PLOT_BUDGET_ACCOUNT:-}" ]; then printf '%s\n' "$PLOT_BUDGET_ACCOUNT"; return; fi
-  local who=''
-  case "$1" in
-    github)
-      # `gh`'s hosts.yml names the active user under the host it belongs to.
-      # `yq` is not a dependency here, and the file's shape is two levels of
-      # indentation, so the top-level `user:` key is read directly.
-      who="$(awk '/^[[:space:]]+user:/ {print $2; exit}' "${GH_CONFIG_DIR:-$HOME/.config/gh}/hosts.yml" 2>/dev/null)"
-      ;;
-    bitbucket)
-      # Asking `bb` who is logged in would spend a `bb` call, which is the
-      # thing being counted. The remote's owner is the
-      # free approximation and is the half of the key that groups correctly:
-      # two checkouts of one workspace share a budget.
-      who="$(git config --get remote.origin.url 2>/dev/null | sed -E 's#^.*[:/]([^/]+)/[^/]+(\.git)?$#\1#')"
-      ;;
-  esac
-  printf '%s\n' "${who:-unknown}"
-}
-
-# The bucket a call spent, in the connector's OWN word.
-#
-# TWO SOURCES, AND THE HEADER OUTRANKS THE ARGV. A response reports the bucket
-# it spent in `X-RateLimit-Resource` — `core`, `graphql`, and `code_search` for
-# a search, which no reading of the command line would ever name. So a call that
-# harvested a header records what the header said, and this function answers
-# only for the calls that could not.
-#
-# `gh` OFFERS NO HEADERS ON MOST OF ITS SURFACE. `gh pr list` and `gh issue
-# list` are `gh`'s own GraphQL wrappers: they print a rendered payload and there
-# is no flag that adds the response headers to it. `--verbose` writes the whole
-# exchange to STDOUT, which would corrupt every caller's parse. So the argv is
-# what remains, and it is enough for the split that matters: `gh api graphql` and
-# every `gh pr`/`gh issue` command spend `graphql`, while `gh api <path>`,
-# `gh run` and `gh repo` spend `core`.
-#
-# AN UNRECOGNISED VERB NAMES NO BUCKET, and that empty string is the honest
-# answer rather than a default. Guessing `core` for a command nobody has
-# classified would file its spend against a pool it never touched, and the
-# gate below reads that pool.
-#
-# NOT NORMALISED, EVER. A connector nobody has written an adapter for names a
-# third thing, and `BudgetKey` carries the bucket as an unvalidated string for
-# exactly that reason — see `packages/domain/src/entities/limit.ts`: *"A closed
-# set here is the edit that gets forgotten when GitLab arrives."*
-gh_bucket_of_argv() {
-  case "${1:-}" in
-    # `gh api graphql` is the ONE `gh api` form that is not REST, and it is
-    # named by its first positional rather than by a flag.
-    api) if [ "${2:-}" = graphql ]; then printf 'graphql\n'; else printf 'core\n'; fi ;;
-    # `gh`'s PR and issue commands are its GraphQL wrappers throughout.
-    pr|issue) printf 'graphql\n' ;;
-    # REST, all of them: `gh run list` reads the Actions API, `gh repo view`
-    # the repository one, and `gh auth` the user one.
-    run|repo|auth|release|workflow|search) printf 'core\n' ;;
-    *) printf '\n' ;;
-  esac
-}
-
-# The bucket a NON-GitHub connector spends.
-#
-# One bucket per connector, which is the truth for `bb`, `jen` and `jira`: each
-# meters one pool or none, and neither reports a resource name. GitHub is the
-# connector that meters several, and `gh_bucket_of_argv` above is what names
-# them.
-budget_bucket() {
-  case "$1" in
-    github) printf 'core\n' ;;
-    bitbucket) printf 'api\n' ;;
-    *) printf '\n' ;;
-  esac
-}
-
-# What the connector's basis is, WITHOUT spending a call to find out.
-#
-# `plot-host.sh limit` reads a real response's headers, and it costs one
-# request. Calling it from inside the wrapper would double every host call this
-# script makes — the failure mode in miniature. So the wrapper records the
-# basis it can state for free, and the numbers stay absent:
-#
-#   github     `unknown` — GitHub HAS an actual reading, and this wrapper does
-#              not hold it. Recording a `predicted` 5000 here would tag a
-#              constant as an estimate nobody made; recording `actual` would tag
-#              a guess as a measurement. `unknown` is the honest word, and
-#              `unknown` is NEVER read as free — `headroom()` returns null for
-#              it by construction.
-#   bitbucket  `predicted` — the `Host rate limit` key, else 800, the same
-#              number `limit` reports; `declaredHostLimit` is its duplicate.
-#
-# A CALL THAT HARVESTED ITS OWN HEADERS OVERRIDES THIS, and that is the whole
-# of what slice 7 adds: `gh_api_harvest` puts the response's own
-# `X-RateLimit-*` into `PLOT_BUDGET_HARVEST`, and `budget_record_call` reads
-# that in preference to this. The reading is then FREE — the call was going to
-# happen anyway — and CURRENT, because it describes the call that just
-# happened rather than a separate endpoint's view of it.
-budget_reading() { # $1=backend → "<limit>\t<remaining>\t<reset>\t<basis>"
-  # THE FIELDS ARE ARGUMENTS, NOT A FORMAT. Three of the four are the absent
-  # marker `-`, and `printf '-\t...'` reads that leading `-` as an option flag:
-  # bash answers `printf: -\: invalid option` and writes nothing. Measured
-  # 2026-09-02, that broke the GitHub arm — the common path — in 10 host tests.
-  case "$1" in
-    bitbucket) printf '%s\t%s\t%s\t%s\n' "$(bash "$here/plot-config.sh" get "Host rate limit" "" 2>/dev/null | grep -xE '[1-9][0-9]*' || echo 800)" - - predicted ;;
-    *) printf '%s\t%s\t%s\t%s\n' - - - unknown ;;
-  esac
-}
-
-# The reading the LAST harvested response carried, as
-# "<bucket>\t<limit>\t<remaining>\t<reset>", or empty where nothing was
-# harvested.
-#
-# A SHELL VARIABLE RATHER THAN A RETURN, because the harvest happens inside a
-# command substitution — `out="$(gh_api_harvest …)"` — and a subshell's
-# variables do not survive it. So the harvester writes the reading to a file
-# whose path the parent chose, and the parent reads it back. A pipe would have
-# the same problem in the other direction.
-PLOT_BUDGET_HARVEST=""
-
-# Records one call against one connector, whatever it cost and however it ended.
-#
-# `PLOT_BUDGET_OFF=1` disables recording entirely. It is for the tests that must
-# prove the record changes NOTHING about a call's behaviour, and for an operator
-# whose home directory is read-only; it is not a performance switch.
-#
-# THE BUCKET IS THE THIRD ARGUMENT AND IT IS NOT OPTIONAL FOR GITHUB. One
-# connector meters several pools independently, and until this slice every
-# GitHub call was filed against one bucket named `api` — so a spent GraphQL pool
-# and a full REST one summed to a number describing neither. Measured
-# 2026-09-01 from the response headers: `core` 4990 of 5000, `graphql` 0 of
-# 5000.
-budget_record_call() { # $1=connector $2=backend-for-account $3=bucket $4=spent (default 1; 0 or empty records nothing)
-  [ -z "${PLOT_BUDGET_OFF:-}" ] || return 0
-  # A spend that is not a positive number records nothing: the caller asked a rule
-  # for it and the rule did not answer, and a made-up `1` would be a made-up spend.
-  [ "${4-1}" -gt 0 ] 2>/dev/null || return 0
-  local reading account bucket
-  account="$(budget_account "${2:-$1}")"
-  bucket="${3:-}"; [ -n "$bucket" ] || bucket="$(budget_bucket "$1")"
-  # A HARVESTED HEADER OUTRANKS EVERYTHING, including the argv's guess at the
-  # bucket: `X-RateLimit-Resource` names `code_search` for a search that no
-  # reading of the command line would have classified as anything but `core`.
-  if [ -n "${PLOT_BUDGET_HARVEST:-}" ]; then
-    IFS=$'\t' read -r _hbkt _blim _brem _brst <<<"$PLOT_BUDGET_HARVEST"; PLOT_BUDGET_HARVEST=""
-    [ -z "$_hbkt" ] || bucket="$_hbkt"
-    # `actual` is the one basis a caller is entitled to trust, and a harvested
-    # header is the only thing in this script that earns it: the connector said
-    # it, about the call that just happened.
-    budget_append "$1" "$account" "$bucket" "${4:-1}" "$_blim" "$_brem" "$_brst" actual "$op"
-    return 0
-  fi
-  reading="$(budget_reading "$1")"
-  IFS=$'\t' read -r _blim _brem _brst _bbas <<<"$reading"
-  budget_append "$1" "$account" "$bucket" "${4:-1}" "$_blim" "$_brem" "$_brst" "$_bbas" "$op"
-}
-
-# Reads `X-RateLimit-*` out of a header block, into the harvest variable.
-#
-#   plot_harvest_headers <file-holding-the-header-block>
-#
-# CASE-INSENSITIVE ON THE NAME. `gh` prints `X-Ratelimit-Limit` while GitHub
-# documents `X-RateLimit-Limit`, and a case-sensitive match reads a present
-# header as absent — which records `unknown` against a host that answered
-# perfectly.
-#
-# A MISSING HEADER LEAVES THE HARVEST EMPTY, so the caller records `unknown`
-# rather than a number. A proxy or an enterprise instance that strips them has
-# not reported a full budget and has not reported an empty one: `unknown` is
-# never `free`, and `headroom()` returns null for it by construction.
+# Reads `X-RateLimit-*` out of a header block into `PLOT_HOST_HARVEST`, as
+# "<resource>\t<limit>\t<remaining>\t<reset>". Header names match
+# case-insensitively: `gh` prints `X-Ratelimit-Limit`. A limit that is not a
+# number leaves the variable empty.
 plot_harvest_headers() {
   local file="${1:-}" lim rem rst res
-  PLOT_BUDGET_HARVEST=""
+  PLOT_HOST_HARVEST=""
   [ -f "$file" ] || return 0
   _hv() { LC_ALL=C grep -im1 "^$1:" "$file" | sed 's/^[^:]*:[[:space:]]*//' | tr -d '\r'; }
   lim="$(_hv 'X-RateLimit-Limit')"
@@ -3594,230 +2887,30 @@ plot_harvest_headers() {
   [[ "$lim" =~ ^[0-9]+$ ]] || return 0
   [[ "$rem" =~ ^[0-9]+$ ]] || rem='-'
   [[ "$rst" =~ ^[0-9]+$ ]] || rst='-'
-  PLOT_BUDGET_HARVEST="$(printf '%s\t%s\t%s\t%s' "$res" "$lim" "$rem" "$rst")"
+  PLOT_HOST_HARVEST="$(printf '%s\t%s\t%s\t%s' "$res" "$lim" "$rem" "$rst")"
 }
 
-# `gh api` WITH ITS OWN HEADERS HARVESTED, and the body printed unchanged.
-#
-#   out="$(gh_api_harvest <args…>)"
-#
-# THE READING IS FREE BECAUSE THE CALL WAS GOING TO HAPPEN ANYWAY. `--include`
-# adds a header block to a request this script was already making, so no extra
-# request is spent — which is the objection that justified `gh api rate_limit`,
-# and it does not apply here. It is also CURRENT: it describes the call that
-# just happened rather than a separate endpoint's view of it. Measured
-# 2026-09-02 on this account, seconds apart: `gh api rate_limit` reported
-# graphql 5000/5000 used 0 while the same account's header read
-# `Remaining: 2732, Used: 2268`.
-#
-# STDOUT IS THE BODY AND NOTHING ELSE. The header block is split off here, so
-# every caller parses exactly what it parsed before. `--verbose` was the
-# alternative and it is unusable: `gh` writes the whole exchange to STDOUT,
-# which would corrupt the payload of every call that reads one.
-#
-# THE EXIT CODE AND STDERR ARE THE REAL CALL'S. A harvest that changed either
-# would make the reading cost correctness, which is the one price a bookkeeping
-# read may not charge.
-gh_api_harvest() {
-  local raw rc hdr_tmp err_tmp
-  plot_tmpfile hdr_tmp host-hdr || {
-    # No temp file, no harvest — and the call still happens, recorded by the
-    # wrapper from its argv alone. Bookkeeping never fails its caller.
-    gh api "$@"
-    return $?
-  }
-  plot_tmpfile err_tmp host-herr || {
-    rm -f "$hdr_tmp"
-    gh api "$@"
-    return $?
-  }
-  # `command gh`, NOT THE WRAPPER, and the reason is ordering. The wrapper
-  # records the call the moment it returns, which is before any header has been
-  # read — so a wrapped call here would file an `unknown` line and this
-  # function's reading would arrive too late to be the one recorded. Recording
-  # is therefore done below, once, with the header in hand.
-  # `--include` LAST, AFTER THE ENDPOINT. `gh` accepts it in either position,
-  # and the trailing one keeps the argv a reader — or a test's stub — sees
-  # identical up to the flag: `api repos/owner/repo/pulls/7 --include`, not
-  # `api --include repos/…`. The endpoint is what identifies the call.
-  raw="$(command gh api "$@" --include 2>"$err_tmp")"
-  rc=$?
-  # THE EXIT CODE AND STDERR ARE THE REAL CALL'S. A harvest that changed either
-  # would make the reading cost correctness, which is the one price a
-  # bookkeeping read may not charge — so the CLI's own words are replayed on
-  # this function's stderr exactly as they arrived.
-  cat "$err_tmp" >&2
-  rm -f "$err_tmp"
-  if [ $rc -ne 0 ]; then
-    rm -f "$hdr_tmp"
-    # A FAILED CALL IS STILL A SPENT CALL on every refusal GitHub meters, so it
-    # is recorded like any other — from the argv, with no numbers.
-    budget_record_call github github "$(gh_bucket_of_argv api "$@")"
-    return $rc
-  fi
-  # THE STATUS LINE IS WHAT PROVES A HEADER BLOCK IS THERE, and the check is not
-  # defensive padding. `sed '1,/^$/d'` on a body with NO header block deletes
-  # everything up to the first blank line IN THE BODY — pretty-printed JSON has
-  # none, so the whole payload would go. A `gh` too old for `--include`, or one
-  # that ignores it, produces exactly that input.
-  if [[ "$raw" != HTTP/* ]]; then
-    budget_record_call github github "$(gh_bucket_of_argv api "$@")"
-    printf '%s\n' "$raw"
-    return 0
-  fi
-  # `--include` prints the status line, the headers, a BLANK line, then the
-  # body. The blank line is the split, and it carries a CR — the headers are
-  # CRLF-terminated while the body is not — so the match tolerates one.
-  printf '%s\n' "$raw" | LC_ALL=C sed -n '1,/^[[:space:]]*$/p' >"$hdr_tmp"
-  plot_harvest_headers "$hdr_tmp"
-  rm -f "$hdr_tmp"
-  # THE ARGV NAMES THE BUCKET WHERE THE HEADER DID NOT. A response that carried
-  # no `X-RateLimit-Resource` still spent something, and `gh api <path>` is
-  # `core` by construction — so the call is recorded either way, and only the
-  # numbers are absent.
-  budget_record_call github github "$(gh_bucket_of_argv api "$@")"
-  # The body is everything after the first blank line. `sed` rather than a
-  # bash parameter expansion: the body may be megabytes of JSON, and the
-  # expansion would hold two copies of it.
-  printf '%s\n' "$raw" | LC_ALL=C sed '1,/^[[:space:]]*$/d'
-  return 0
+# The signed-in GitHub user, from `gh`'s hosts.yml: a file read, no request.
+# `PLOT_BUDGET_ACCOUNT` overrides it.
+gh_account() {
+  if [ -n "${PLOT_BUDGET_ACCOUNT:-}" ]; then printf '%s\n' "$PLOT_BUDGET_ACCOUNT"; return; fi
+  awk '/^[[:space:]]+user:/ {print $2; exit}' "${GH_CONFIG_DIR:-$HOME/.config/gh}/hosts.yml" 2>/dev/null
 }
-
-# THE WRAPPERS. Each forwards argv untouched and returns the real CLI's exit
-# code unchanged; the append happens after, and `budget_append` never fails its
-# caller. `command` is what reaches past the function to the binary.
-#
-# THE BUCKET IS READ FROM THE ARGV THIS WRAPPER ALREADY HOLDS. `gh api graphql`
-# and `gh pr view` spend `graphql`; `gh api repos/…` and `gh run list` spend
-# `core`. A harvested header overrides it where one was taken — see
-# `budget_record_call`.
-# ── The concurrency bound ────────────────────────────────────────────────────
-#
-# HOW MANY CALLS THIS ACCOUNT MAY HAVE OPEN AT ONCE. The wrappers below claim a
-# slot before the CLI runs and give it back after, so eight workers running this
-# script at once compete for one account's cap rather than all calling together
-# — which is exactly what 2026-08-27 measured: eight workers, a 403 naming abuse
-# detection, and both buckets reading `5000/5000 used=0`.
-#
-# **DISCOVERED, NOT CONFIGURED.** `seven` has no independent source — the two
-# comments in this file that cite it cite the one incident, where eight failed
-# and seven is the inference — so no number is compiled in here. The bound is
-# derived from the ceiling the record already holds, by the arithmetic
-# `boundFromLimit` states: a limit is requests per HOUR and a bound is requests
-# at one MOMENT, so an account allowed `limit` an hour can sustain
-# `limit / (3600 / 4)` of them simultaneously at four seconds a call.
-#
-# **AND A CONNECTOR THAT REPORTS NOTHING IS UNBOUNDED**, which is what every
-# caller was before this slice. `unknown` is not a number, and a bound invented
-# here would be the compiled-in seven under another name.
-PLOT_SLOT_SECONDS=4
-
-# The bound for one connector and account, from the record's own reading.
-# Prints nothing and exits 1 where nothing licenses a bound.
-host_concurrency_bound() { # $1=connector $2=account
-  local rate limit basis
-  rate="$(budget_rate "$1" "$2" '' 2>/dev/null)" || return 1
-  basis="$(printf '%s' "$rate" | LC_ALL=C sed -n 's/.*"basis":"\([a-z]*\)".*/\1/p')"
-  [ "$basis" = actual ] || [ "$basis" = predicted ] || return 1
-  limit="$(printf '%s' "$rate" | LC_ALL=C sed -n 's/.*"limit":\([0-9]*\).*/\1/p')"
-  case "$limit" in ''|*[!0-9]*) return 1 ;; esac
-  [ "$limit" -gt 0 ] || return 1
-  local bound=$(( limit * PLOT_SLOT_SECONDS / 3600 ))
-  # NEVER ZERO. A bound of zero is a connector that can never be called again,
-  # which no reading licenses.
-  [ "$bound" -ge 1 ] || bound=1
-  printf '%s\n' "$bound"
-}
-
-# How long a caller keeps asking for a slot before it proceeds anyway, and how
-# often it asks. Thirty seconds is the queue eight deep draining at four seconds
-# a call; a caller still waiting after it PROCEEDS rather than refusing, because
-# a script that waited forever would hang a worker where the plan asks only that
-# the cadence degrade. The cost of one extra simultaneous call is a secondary
-# refusal that lowers the bound — evidence, through the mechanism this slice is
-# built on.
-PLOT_SLOT_WAIT_MAX_S=30; PLOT_SLOT_POLL_S=1
-
-# The slot this process holds, so the wrappers can give it back. Empty where
-# none was taken — an unbounded connector, or a wait that ran out.
-PLOT_SLOT_INDEX=''; PLOT_SLOT_ACCOUNT=''
-
-# Claims a slot for the call about to be made, waiting where the account is
-# busy. Never refuses: at worst it proceeds unbounded, which is what every
-# caller did before this slice.
-host_slot_take() { # $1=connector $2=backend-for-account
-  PLOT_SLOT_INDEX=''; PLOT_SLOT_ACCOUNT=''
-  [ -z "${PLOT_BUDGET_OFF:-}" ] || return 0
-  local account bound waited=0 got
-  account="$(budget_account "${2:-$1}")" || return 0
-  bound="$(host_concurrency_bound "$1" "$account")" || return 0
-  local rc
-  while :; do
-    # CAPTURED IMMEDIATELY, because `$?` after an `if` reports the `if`. The
-    # three exits mean three different things and collapsing any two of them is
-    # the defect this whole plan is about.
-    got="$(budget_slot_acquire "$account" "$bound")"; rc=$?
-    if [ "$rc" -eq 0 ]; then
-      PLOT_SLOT_INDEX="$got"; PLOT_SLOT_ACCOUNT="$account"; return 0
-    fi
-    # Exit 2 is *the claims could not be managed*, which is not the account
-    # being busy — and a script that stopped calling because a directory could
-    # not be created would go dark on a disk fault. It proceeds.
-    [ "$rc" -eq 1 ] || return 0
-    [ "$waited" -lt "$PLOT_SLOT_WAIT_MAX_S" ] || return 0
-    sleep "$PLOT_SLOT_POLL_S"
-    waited=$(( waited + PLOT_SLOT_POLL_S ))
-  done
-}
-
-# Gives the slot back. Called on every path out of a wrapper, taken or not.
-host_slot_give() {
-  [ -n "$PLOT_SLOT_INDEX" ] || return 0
-  budget_slot_release "$PLOT_SLOT_ACCOUNT" "$PLOT_SLOT_INDEX"
-  PLOT_SLOT_INDEX=''; PLOT_SLOT_ACCOUNT=''
-}
-
-# Runs one host CLI call inside its connector's slot and records it on the
-# ledger, failed or not. $1=connector $2=backend-for-account $3=bucket ("" lets
-# `budget_record_call` choose) $4=a test of the call's exit code that fails
-# where no request went out ("" records every call), then the command line.
-host_cli_call() {
-  local connector="$1" account_be="$2" bucket="$3" sent="${4:-true}" spent=1 rc; shift 4
-  host_slot_take "$connector" "$account_be"
-  "$@"; rc=$?
-  host_slot_give
-  "$sent" "$rc" || spent=0
-  budget_record_call "$connector" "$account_be" "$bucket" "$spent"
-  return $rc
-}
-
-gh() { host_cli_call github github "$(gh_bucket_of_argv "$@")" '' command gh "$@"; }
 
 # `bb` also writes its exit code to `BB_RC` for `failed_code`, and runs
 # `bb_identity_check` while `BB_RC` is still empty. Its stderr goes to `BB_ERR`
 # and then to the caller's stderr, so the caller still reads every word.
 bb() {
   [ -s "$BB_RC" ] || bb_identity_check
-  host_cli_call bitbucket bitbucket '' bb_sent command bb "$@" 2>"$BB_ERR"
+  command bb "$@" 2>"$BB_ERR"
   local rc=$?
   cat "$BB_ERR" >&2
   printf '%s\n' "$rc" >"$BB_RC"
   return $rc
 }
 
-# Fails where `bb` exited 75 and its stderr names the hourly ceiling or a pause
-# after an earlier 429: both refuse before a request goes out. Succeeds for every
-# other exit, a 429 the host sent included, and for an unreadable copy.
-# A DECLARED DUPLICATE of `bbThrottleCause` (`rules/bb-ledger.ts`), held to it by
-# `packages/domain/corpus/bb-refused-spend.corpus.test.ts`.
-bb_sent() {
-  [ "$1" != 75 ] || ! grep -qE 'requests in the last hour from this machine; next request at|bb paused until [^ ]+ after [^ ]+ refused a request' "$BB_ERR"
-}
-
-# Jenkins is the CI axis, a connector of its own — this repo is GitHub +
-# Actions while `ekzweb` is Bitbucket + Jenkins, so a `jen` call spends
-# against a server the git host knows nothing about.
-jen() { host_cli_call jenkins '' '' '' ${PLOT_JEN_BOUND_S:+jen_bounded} command jen "$@"; }
+# Jenkins is the CI axis, a connector of its own; `PLOT_JEN_BOUND_S` bounds a call.
+jen() { ${PLOT_JEN_BOUND_S:+jen_bounded} command jen "$@"; }
 
 # Runs its argv with a `PLOT_JEN_BOUND_S` bound and exits 143 when the bound
 # kills it. A SUBSHELL HOLDS `set -m`, so the caller's job-control mode never
@@ -3852,14 +2945,9 @@ be="$(backend)" || exit $?
 # so an op cannot spend a GitHub call without the route for that call having
 # been decided, and there is no second place where an op could decide it.
 #
-# ASKED ONCE PER RUN, NOT ONCE PER CALL. `pr-state`'s arm reads the budget, and
-# that read is free (`gh api rate_limit` consumes neither bucket, measured
-# 2026-08-27) but not instant. One process answers one op, so one reading is
-# the whole of what that process needs.
-#
 # ONLY WHEN THE BACKEND IS GITHUB. The route is a GitHub distinction and this
 # is the connector boundary: a Bitbucket or Jenkins run never reaches
-# `gh_route`, never reads a budget, and `$route` stays empty for it. That
+# `gh_route`, and `$route` stays empty for it. That
 # emptiness is the honest value — there is no route where there is no fork.
 route=""
 [ "$be" = "github" ] && route="$(gh_route "$op")"
@@ -3908,25 +2996,24 @@ case "$op" in
     ;;
 
   account)
-    # WHO IS READING, from the same free reading `budget_account` makes. It
+    # WHO IS READING, from `gh_account`: a file read and no request. It
     # costs a file read and no request, which matters because the board asks on
     # its timer. `PLOT_BUDGET_ACCOUNT` overrides it on every backend.
     #
-    # THE BITBUCKET ARM IS NOT EXPOSED. `budget_account bitbucket` answers the
-    # remote's owner segment, which is the WORKSPACE: on a team workspace every
+    # THE BITBUCKET ARM IS NOT EXPOSED. The remote's owner segment is the
+    # WORKSPACE: on a team workspace every
     # contributor gets the same word, and it matches no PR author. Measured
     # 2026-09-25, `bb` stores no username for free: it keeps only the
     # Atlassian email, in the Keychain. A Bitbucket PR author carries a nickname, an
     # account id and a uuid, and never an email. So this backend has no answer,
     # and exit 4 says so.
     #
-    # `unknown` IS NEVER PRINTED. It groups budget lines correctly and names
-    # nobody, so an unreadable `hosts.yml` exits 3 with the reason on stderr.
+    # An unreadable `hosts.yml` exits 3 with the reason on stderr.
     _acct=''
     if [ -n "${PLOT_BUDGET_ACCOUNT:-}" ]; then
       _acct="$PLOT_BUDGET_ACCOUNT"
     elif [ "$be" = "github" ]; then
-      _acct="$(budget_account github)"
+      _acct="$(gh_account)"
     else
       echo "plot-host.sh: account: $be names no signed-in user without an API request" >&2
       exit 4
@@ -3940,10 +3027,10 @@ case "$op" in
 
   pr-state)
     ref="${1:?pr-state needs a PR number or branch}"; shift || true
-    repo_args=(); repo_slug=""; with_checks=0
+    repo_args=(); with_checks=0
     while [ $# -gt 0 ]; do
       case "$1" in
-        --repo) repo_args=(-R "${2:?}"); repo_slug="${2:?}"; shift 2 ;;
+        --repo) repo_args=(-R "${2:?}"); shift 2 ;;
         --with-checks) with_checks=1; shift ;;
         *) die "pr-state: unknown arg $1" ;;
       esac
@@ -3954,10 +3041,6 @@ case "$op" in
       # cheap path is the default (~186 REST calls against one GraphQL call
       # for a 93-branch scan) and for what the fallback honestly buys.
       if [ "$route" = "rest" ]; then
-        # THE GRAPHQL PATH IS NOT ATTEMPTED FIRST once its budget is known to be
-        # gone. Trying it anyway would spend a call that is already refused, to
-        # learn what was just read for free.
-        #
         # A number and a branch name need DIFFERENT endpoints, and their
         # payload shapes differ too — see `rest_pr_state`, which is the one
         # place that knows how to read either.
@@ -3977,9 +3060,7 @@ case "$op" in
         jq -c "$CHECKS_OF$MERGEABLE_OF$PR_STATE_OF" <<<"$out"
       else
         host_err
-        # REFUSED FOR RATE IS NOT ANSWERED. The budget gate above could not see
-        # this coming — `rate_limit` does not report the secondary limit — so the
-        # cheap path was chosen and then declined. The second path is the one
+        # REFUSED FOR RATE IS NOT ANSWERED. The second path is the one
         # thing left to try before calling the host unreachable, and re-entering
         # the op is how it is reached without a second copy of the REST code.
         if is_rate_refusal "$err"; then
@@ -4028,12 +3109,7 @@ case "$op" in
         out="$(bb_branch_query "$ref" "$(bb_states_for all)" ${repo_args[@]+"${repo_args[@]}"} 2>"$HOST_ERR" | jq -c '.[0] // null')"
       fi || { host_err; host_miss_or_fail "$err" '{"number":0,"state":"NONE","draft":false,"url":"","mergeCommit":""}'; exit $?; }
       rm -f "$HOST_ERR"
-      # `$(bb_state_row ...)` RUNS IN A SUBSHELL, so a failure inside it (a bad
-      # Jenkins answer, an unreadable row) is lost once its stdout is captured.
-      # The assignment's status is the substitution's, so `|| exit $?` ends the
-      # op with it before `bb_fold_mergeable` (which cannot fail) runs.
-      state_row="$(bb_state_row "$out" "$with_checks")" || exit $?
-      bb_fold_mergeable "$state_row" "$repo_slug"
+      bb_state_row "$out" "$with_checks"
     fi
     ;;
 
@@ -4189,7 +3265,7 @@ case "$op" in
       out="$(bb api "$pr")" && sha="$(jq -re '.source.commit.hash' <<<"$out")" \
         && st="$(_bb_paged_walk "/repositories/{ws}/{repo}/commit/$sha/statuses?sort=-created_on&pagelen=50" "bitbucket pr-review" "$detail" "" | jq -c '{values: .}')" \
         && cm="$(_bb_paged_walk "$pr/comments?pagelen=100" "bitbucket pr-review" "$detail" "" | jq -c '{values: .}')" \
-        && printf '%s\n%s\n%s\n' "$sha" "$st" "$cm" | node "$here/board/plot-jenkins-pr-checks.mjs" review \
+        && printf '%s\n%s\n%s\n' "$sha" "$st" "$cm" | node "$here/board/plot-bitbucket-reading.mjs" review \
         || die3 "pr-review: the read failed"
       exit 0; fi
     # EVERY `plot/review` STATUS IS REPORTED WITH ITS WRITER, and nothing is
@@ -4200,10 +3276,24 @@ case "$op" in
     # reviews on 2026-11-08 while core stood at 4797 of 5000. Comments and
     # statuses are paginated, and a failed read is a failed answer, never an
     # empty list. The pages reach `jq` through `--slurpfile`, not `--argjson`.
-    out="$(gh_api_harvest "repos/{owner}/{repo}/pulls/${1:?pr-review needs a PR number}")" && sha="$(jq -re '.head.sha' <<<"$out")" \
+    out="$(gh api "repos/{owner}/{repo}/pulls/${1:?pr-review needs a PR number}")" && sha="$(jq -re '.head.sha' <<<"$out")" \
       && cm="$(gh api --paginate "repos/{owner}/{repo}/issues/$1/comments?per_page=100")" && st="$(gh api --paginate "repos/{owner}/{repo}/commits/$sha/statuses?per_page=100")" \
       && jq -nc --arg sha "$sha" --slurpfile cm <(printf '%s' "$cm") --slurpfile st <(printf '%s' "$st") '[$st[][] | select(.context == "plot/review")] as $s | $s[0] as $m | {sha: $sha, state: ($m.state // "absent"), description: ($m.description // ""), time: ($m.updated_at // ""), bypass: any($cm[][]; .body | startswith("review-bypass:")), statuses: [$s[] | {state, description: (.description // ""), time: (.updated_at // ""), writer: (.creator.login // "")}]}' \
       || die3 "pr-review: the read failed" ;;
+
+  branch-checks)
+    # A BRANCH HEAD'S CI CHECKS, asked of the host: `{sha, checks}`, without `plot/main` and `plot/review`.
+    # `checks` reads `none` where the host lists no check; a caller reads that as no answer, never as green.
+    br="${1:?branch-checks needs a branch}"
+    if [ "$be" = "github" ]; then
+      sha="$(gh api "repos/{owner}/{repo}/commits/$(url_encode "$br")" --jq .sha)" && ck="$(gh api --paginate "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100")" && st="$(gh api --paginate "repos/{owner}/{repo}/commits/$sha/status?per_page=100")" \
+        && jq -cs --arg sha "$sha" "$CHECKS_OF"'{sha: $sha, checks: colour_of([.[] | (.check_runs // [])[] | {name, status: ((.status // "") | ascii_upcase), conclusion: ((.conclusion // "") | ascii_upcase)}] + [.[] | (.statuses // [])[] | {context, state: ((.state // "") | ascii_upcase)}] | map(select((.context // .name // "") | IN("plot/main", "plot/review") | not)))}' <<<"$ck$st" \
+        || die3 "branch-checks: the read failed"
+    else
+      sha="$(bb api "/repositories/{ws}/{repo}/refs/branches/$(url_encode "$br")" | jq -re '.target.hash')" && st="$(_bb_paged_walk "/repositories/{ws}/{repo}/commit/$sha/statuses?pagelen=50" "bitbucket branch-checks" "a status on a later page would be missed" "")" \
+        && jq -c --arg sha "$sha" "$CHECKS_OF"'{sha: $sha, checks: colour_of([.[] | select(.key | IN("plot/main", "plot/review") | not) | {state: ({SUCCESSFUL: "SUCCESS", INPROGRESS: "PENDING"}[.state] // "FAILURE")}])}' <<<"$st" \
+        || die3 "branch-checks: the read failed"
+    fi ;;
 
   pr-create)
     pr_text_args pr-create "$@"
@@ -4218,7 +3308,7 @@ case "$op" in
     # `pipefail` makes a failed POST the op's exit code, with `gh`'s own words.
     if [ "$be" = "github" ]; then
       slug="$(gh_origin_slug)" && head="${head:-$(git symbolic-ref --short HEAD)}" && base="${base:-$(bash "$here/plot-host.sh" default-branch)}" || die3 "pr-create: no owner/repo on origin or no head branch; nothing was opened"
-      gh_api_harvest -X POST "repos/$slug/pulls" -f title="$title" -f head="$head" -f base="$base" -f body="$body" -F draft="$([ -n "$draft" ] && echo true || echo false)" | jq -r '.html_url'
+      gh api -X POST "repos/$slug/pulls" -f title="$title" -f head="$head" -f base="$base" -f body="$body" -F draft="$([ -n "$draft" ] && echo true || echo false)" | jq -r '.html_url'
     else bb pr create --title "$title" --body "$body" ${base:+--base "$base"} ${head:+--head "$head"} ${draft:+--draft}; fi
     ;;
 
@@ -4292,7 +3382,7 @@ case "$op" in
     # — so a caller comparing `origin/*` refs would join its refs against
     # another repository's PRs and report every branch as having none. The
     # caller knows which remote its refs came from; this op cannot guess it.
-    repo_args=(); repo_slug=""
+    repo_args=()
     # `gh pr list` and `bb pr list` both cap at 30 by default. That is invisible
     # with --state open (few repos have 30 open PRs) and bites immediately with
     # --state all, where the newest 30 crowd out every older merged PR. A caller
@@ -4325,7 +3415,7 @@ case "$op" in
         # With `--state open` asked, both calls would list the same PRs and the
         # second would be waste, so this collapses to plain `--rich` there.
         --rich-open) rich=1; rich_open=1; shift ;;
-        --repo) repo_args=(-R "${2:?}"); repo_slug="${2:?}"; shift 2 ;;
+        --repo) repo_args=(-R "${2:?}"); shift 2 ;;
         # `${2:?}` REFUSES AN EMPTY VALUE, and that is the point rather than
         # boilerplate. `--since ""` would reach GitHub as `--search "updated:>"`,
         # a syntax error the host may answer with everything or with nothing —
@@ -4346,13 +3436,8 @@ case "$op" in
         # over the wrong set answers confidently about branches nobody asked
         # about while missing the ones they did.
         --branch) branches="${branches:+$branches }${2:?}"; shift 2 ;;
-        # ROTATION'S READ-ONLY INPUT (`bitbucket-jenkins-a-pr-list-row`):
-        # branch -> the `checksSha` the caller's PR index already has on
-        # record, JSON, so `jenkins_bind_rows` spends this pass's capped
-        # lookups on branches the index does NOT yet confirm bound to their
-        # current head. OPT-IN, like `--branch` above — a caller with no
-        # index (or none built yet) passes nothing, and every row sorts
-        # exactly as it always has.
+        # Branch -> the `checksSha` the caller already holds, JSON: the
+        # status overlay reads the heads that are absent or stale there first.
         --bound-shas) _bound_shas="${2:?}"; shift 2 ;;
         *) die "pr-list: unknown arg $1" ;;
       esac
@@ -4378,38 +3463,6 @@ case "$op" in
     [ -n "$since" ] && search_args=(--search "updated:>$since")
     # One named branch is asked as one: `--head` filters server-side in the same single list call.
     head_args=(); [ "$(wc -w <<<"$branches")" -eq 1 ] && head_args=(--head "$branches")
-
-    # --- Jenkins CI integration (orthogonal to Git host) ---
-    # When `CI: jenkins` is configured, build status comes from Jenkins rather
-    # than the Git host. One call per refresh, joined locally — Done-when 5.
-    #
-    # `CI` and `Git host` are SEPARATE keys, so this runs ABOVE the backend
-    # branch and overlays whichever backend produced the rows (Done-when 3).
-    #
-    # Two failure directions, kept apart deliberately:
-    #   - The OP CANNOT PROCEED (`CI: jenkins` but no instance to ask) — a config
-    #     error only a person can fix. EXIT 3, the code the header reserves for
-    #     "the op itself cannot proceed". Blanking would look like a transient.
-    #   - Jenkins is UNREACHABLE — the rows survive as `checks:"unknown"` and the
-    #     op still exits 0. A hard exit here would blank the WHOLE PR list, since
-    #     the board rejects a non-zero pr-list and keeps its last good map; one
-    #     dead Jenkins must not darken every row. This reconciles Done-when 4's
-    #     "exits 3" with the brief's "prefer unknown on the affected rows".
-    ci="$(ci_scheme)"
-    jen_map=""
-    jen_status=""
-    if [ "$ci" = "jenkins" ] && [ "$rich" = 1 ]; then
-      jen_instance="$(jenkins_instance)"; [ -n "$jen_instance" ] || jenkins_no_instance
-      jen_payload=$(jenkins_build_map "$jen_instance")
-      jen_status=$(printf '%s' "$jen_payload" | jq -r '.status // "failed"' 2>/dev/null || echo "failed")
-      jen_map=$(printf '%s' "$jen_payload" | jq -c '.map // {}' 2>/dev/null || echo "{}")
-      # A failed/unknown Jenkins is still an active overlay: it marks rows
-      # `unknown` rather than leaving them at the backend's answer. So the arm is
-      # "on" whenever CI is jenkins, and $jen_status carries whether it answered.
-      if [ "$jen_status" != "ok" ]; then
-        echo "plot-host: jenkins unreachable ($jen_status) — checks reported as unknown (on Bitbucket: read from build statuses)" >&2
-      fi
-    fi
 
     if [ "$be" = "github" ]; then
       # `settled` HAS NO GITHUB QUERY OF ITS OWN: `gh pr list --state all`
@@ -4470,12 +3523,12 @@ case "$op" in
       fi
       # ONE CALL FOR ALL THREE ARMS, and the arm decides only the fields and the
       # projection. The plain fields always travel; `--rich` adds the verdicts,
-      # and the rollup only where CI is not Jenkins (the Jenkins arm discards it).
+      # and the rollup.
       # THE FIELD ORDER IS THE QUERY `gh` SENDS, and the corpus pins it
       # (`github-pr-listing.ts`'s fragments), so each arm keeps its own order.
       # `gh_pr_list_routed` asks GraphQL or REST; a rich call is GraphQL always.
       _json=number,title,state,headRefName,baseRefName,isDraft,url,updatedAt,author,headRefOid,mergedAt
-      [ "$rich" = 1 ] && _json="number,title,state,headRefName,baseRefName,isDraft,$([ "$ci" = jenkins ] || echo statusCheckRollup,)mergeable,mergeStateStatus,reviewDecision,url,updatedAt,author,headRefOid,mergedAt"
+      [ "$rich" = 1 ] && _json="number,title,state,headRefName,baseRefName,isDraft,statusCheckRollup,mergeable,mergeStateStatus,reviewDecision,url,updatedAt,author,headRefOid,mergedAt"
       _gh_raw="$(pr_list_call gh_pr_list_routed gh ${repo_args[@]+"${repo_args[@]}"} pr list --state "$state" ${limit_args[@]+"${limit_args[@]}"} ${search_args[@]+"${search_args[@]}"} ${head_args[@]+"${head_args[@]}"} \
         --json "$_json")" || exit $?
       pr_list_report_truncation github "$limit" "$state" \
@@ -4542,80 +3595,22 @@ case "$op" in
         #
         # Free: same GraphQL response, same call, no extra request.
         #
-        # --- Jenkins override ---
-        # When `CI: jenkins` is configured, checks come from Jenkins instead of
-        # GitHub's statusCheckRollup. Done-when 3 verifies this is orthogonal:
-        # a GitHub repo without Jenkins still reads its own rollup exactly as
-        # before.
-        # COMMIT FIELDS PER ARM. `headSha` is `headRefOid` on all three GitHub
-        # arms. `checksSha` is emitted by the rollup arm (`statusCheckRollup`
-        # belongs to the head commit, so it equals `headSha`) and by the
-        # Jenkins arm wherever a sha-bound Jenkins read (`board/plot-jenkins-pr-checks.mjs`)
-        # found a build for that exact head — never from the branch-colour map,
-        # which carries no commit. The plain arm reads no checks and emits none.
-        # `mergedAt` is the host's, `""` on an open PR.
-        if [ "$ci" = "jenkins" ]; then
-          # GitHub PR list, but `checks` comes from Jenkins, joined on branch
-          # name. `statusCheckRollup` is NOT even requested — the GitHub rollup
-          # is irrelevant for a Jenkins team, and asking for it would be a slower
-          # query for a field this arm discards.
-          #   $jstatus != "ok"  → Jenkins could not answer; every row `unknown`.
-          #   $jentry == null   → the branch has no Jenkins job; `none`.
-          #   otherwise         → the joined colour's `checks`, job named on fail.
-          # GAPS 3/4/10: `jmap` names no commit, so a push between builds would
-          # carry the OLD head's colour onto the new one. The bundle names the
-          # rows `jmap` cannot settle (green/failing with a head sha, at most
-          # `SHA_LOOKUPS_PER_PASS`); this reads each one's builds by sha, and the
-          # bundle binds them. A lookup that exits non-zero could not ask: no row
-          # gets a reading from it, the pass asks no further row.
-          # 20 builds per lookup: one round trip at any window, and a plain job lists every branch's builds.
-          #
-          # A ROW PAST THE CAP IS NOT THE SAME AS A ROW A BROKEN ASK LEAVES
-          # UNBOUND. `none`/`pending` need no commit, so `$jmap` answers them
-          # safely either way. For `green`/`failing`: a row `$named` lists but
-          # `$shamap` has no entry for is one `jenkins_sha_runs` never reached
-          # because an earlier ask in the same pass broke — "a lookup that
-          # cannot ask is not an answer", carried over unchanged from #2053/
-          # #2075, so its colour stands. A row `$named` never listed is past
-          # `SHA_LOOKUPS_PER_PASS` (`rowsToBind`) and reads `unknown`: its
-          # colour may belong to a commit this PR no longer carries (same gap
-          # as the Bitbucket arm, `bitbucket-jenkins-pr-list-rows-past`).
-          plot_tmpfile _named_file host-prlist-named; _sha_map=$(jenkins_bind_rows pr-list "$jen_map" "$_gh_raw" "$_named_file" "$_bound_shas"); _named=$(jq -R -c -s 'split("\n") | map(select(length > 0))' <"$_named_file")
-          printf '%s' "$_gh_raw" \
-            | jq -c --argjson jmap "$jen_map" --argjson shamap "${_sha_map:-null}" --argjson named "${_named:-[]}" --arg jstatus "$jen_status" "$MERGEABLE_OF"'.[] |
-              ($jmap[.headRefName]) as $colour | (($colour.checks == "green" or $colour.checks == "failing")) as $ambiguous | (.headRefName) as $head | ((.headRefOid // "") != "") as $hasSha | (($named | index($head)) != null) as $wasNamed | ($shamap[.headRefName] // (if ($ambiguous and $hasSha and ($wasNamed | not)) then null else $colour end) // null) as $eff |
-              # A ROW `$eff == null` WITH `$ambiguous` NEVER GOT A JENKINS ANSWER
-              # THIS PASS — past the cap, or a lookup that broke early. That is a
-              # different fact from Jenkins NAMING "unknown", so it carries its
-              # own field rather than collapsing into the same `checks` word
-              # (`bitbucket-jenkins-a-pr-list-row`).
-              {
-                number:.number, title:.title, state:.state, head:.headRefName, base:(.baseRefName // ""),
-                draft:.isDraft,
-                checks:(if $jstatus != "ok" then "unknown" elif $eff == null then (if $ambiguous then "unknown" else "none" end) else $eff.checks end),
-                mergeable:mergeable_of,
-                review:(.reviewDecision // ""),
-                url:.url,
-                updatedAt:(.updatedAt // ""),headSha:(.headRefOid // ""),mergedAt:(.mergedAt // ""),
-                checksSha:($eff.checksSha // ""),
-                author:(.author.login // ""),
-                failing_checks:(if $eff.checks == "failing" then [$eff.job] else [] end)
-              } + (if $jstatus == "ok" and $ambiguous and $eff == null then {checksLookup:"skipped"} else {} end)'
-        else
-          # GitHub without Jenkins (or Jenkins not configured): use GitHub rollup
-          printf '%s' "$_gh_raw" \
-            | jq -c "$CHECKS_OF$MERGEABLE_OF"'.[] | {
-                number:.number, title:.title, state:.state, head:.headRefName, base:(.baseRefName // ""),
-                draft:.isDraft,
-                checks:checks_of, mergeable:mergeable_of,
-                review:(.reviewDecision // ""),
-                url:.url,
-                updatedAt:(.updatedAt // ""),headSha:(.headRefOid // ""),checksSha:(.headRefOid // ""),mergedAt:(.mergedAt // ""),
-                author:(.author.login // ""),
-                failing_checks:[
-                  .statusCheckRollup[]? | select(ck == "bad" and (.context // .name // "") != "plot/main") | (.name // .context // "")] | map(select(. != "")), ciChecks:ci_checks_of
-              } + (([.statusCheckRollup[]? | select((.context // "") == "plot/review")] | .[0]) as $pr | if $pr == null then {plotReview:"absent"} else {plotReview:($pr.state // "" | ascii_downcase), plotReviewSha:(.headRefOid // ""), plotReviewAt:($pr.startedAt // "")} end)'
-        fi
+        # COMMIT FIELDS. `headSha` is `headRefOid`. `checksSha` equals it on the
+        # rich arm, because `statusCheckRollup` belongs to the head commit. The
+        # plain arm reads no checks and emits none. `mergedAt` is the host's,
+        # `""` on an open PR.
+        printf '%s' "$_gh_raw" \
+          | jq -c "$CHECKS_OF$MERGEABLE_OF"'.[] | {
+              number:.number, title:.title, state:.state, head:.headRefName, base:(.baseRefName // ""),
+              draft:.isDraft,
+              checks:checks_of, mergeable:mergeable_of,
+              review:(.reviewDecision // ""),
+              url:.url,
+              updatedAt:(.updatedAt // ""),headSha:(.headRefOid // ""),checksSha:(.headRefOid // ""),mergedAt:(.mergedAt // ""),
+              author:(.author.login // ""),
+              failing_checks:[
+                .statusCheckRollup[]? | select(ck == "bad" and (.context // .name // "") != "plot/main") | (.name // .context // "")] | map(select(. != "")), ciChecks:ci_checks_of
+            } + (([.statusCheckRollup[]? | select((.context // "") == "plot/review")] | .[0]) as $pr | if $pr == null then {plotReview:"absent"} else {plotReview:($pr.state // "" | ascii_downcase), plotReviewSha:(.headRefOid // ""), plotReviewAt:($pr.startedAt // "")} end)'
       else
         # `isDraft`, `url` AND `updatedAt` TRAVEL ON THE PLAIN ARM TOO, and they
         # are cheap: measured 2026-09-21, `number,updatedAt` over 937 PRs is
@@ -4699,96 +3694,14 @@ case "$op" in
         bb_cmd=(bb_window_listing ${repo_args[@]+"${repo_args[@]}"})
       fi
       if [ "$rich" = 1 ]; then
-        if [ "$ci$jen_status" = "jenkinsok" ]; then
-          # Bitbucket PR list, `checks` filled from Jenkins — the SAME overlay
-          # the GitHub arm uses, which is why it lives above the backend branch.
-          # `bb`'s standing `unknown` becomes a real value where Jenkins answers.
-          #
-          # A PUSH BETWEEN BUILDS LEAVES `$jmap`'S COLOUR STALE, same gap the
-          # GitHub arm closed (#1959/#1974): the branch-colour map carries no
-          # commit, so a green row can describe a head Jenkins never built. The
-          # fix is `jenkins_bind_rows` (`pr-state`'s own bind path, #1974),
-          # called here via `PR_LIST_BIND_FN` because `pr_list_states` loops
-          # per Bitbucket state and each state's rows are the only place the
-          # head shas live — see that global's header.
-          #
-          # A ROW `jenkins_bind_rows` DROPPED FOR THE CAP (`SHA_LOOKUPS_PER_PASS`,
-          # `rowsToBind`) IS NOT THE SAME AS A ROW IT NEVER NEEDED TO ASK ABOUT.
-          # `$jmap`'s colour binds safely for `none`/`pending` — neither needs a
-          # commit — but `green`/`failing` carry the PREVIOUS head's result, the
-          # defect `rowsToBind` exists to flag by leaving the row out of
-          # `$shamap`.
-          #
-          # AND A ROW PAST THE CAP IS NOT THE SAME AS ONE THE CAP NAMED WHOSE
-          # ASK THEN BROKE EARLY. `$named` (`jenkins_bind_rows`'s own 4th-arg
-          # side file, pure and network-free) lists exactly what `rowsToBind`
-          # selected. A row `$named` never lists is past the cap and reads
-          # `unknown`: its colour may belong to a commit this PR no longer
-          # carries. A row `$named` lists but `$shamap` has no entry for is one
-          # `jenkins_sha_runs` never reached because an earlier ask in the same
-          # pass broke early. It reads `unknown` with `checksLookup: broken`
-          # for the same reason: its colour may belong to an older commit.
-          # `updatedAt` travels too: `rowsToBind` sorts by it to pick the most
-          # recently updated rows, and a row list that never carries it sorts
-          # as a no-op, leaving the cap keyed on array order instead.
-          # A MERGED or DECLINED row is settled; binding it spends a cap slot
-          # on a row nobody acts on, the same waste `bb_fold_mergeable` was
-          # fixed to skip for `mergeable` (wave 1, #2546). Filtered OUT before
-          # `jenkins_bind_rows` ever sees the row, so it cannot be `$named`
-          # either — a settled row reads its plain colour, never `skipped` or
-          # `broken`.
-          #
-          # ONE CAP COVERS `--state all`. `pr_list_states` calls
-          # `$PR_LIST_BIND_FN` once for the one request that asks every state,
-          # and the bind names OPEN rows only: the pass spends at most
-          # `SHA_LOOKUPS_PER_PASS`.
-          #
-          # `plot/review` IS NOT JENKINS', so it costs a status read: only an
-          # OPEN row Jenkins reads green on its head is asked, at most
-          # `SHA_LOOKUPS_PER_PASS` (`bb_status_overlay`'s 4th argument). A row
-          # not asked carries no `plotReview`, and the review arm reads it
-          # `not-asked`. `ciChecks` is `checks`: Jenkins' colour is CI only.
-          _bb_jen_bind() { local s n named_file; plot_tmpfile named_file host-bbprlist-named; s="$(jenkins_bind_rows pr-list "$jen_map" "$(jq -c '[.[] | select(.state == "OPEN") | {headRefName:.source.branch.name,headRefOid:.source.commit.hash,updatedAt:.updated_on}]' <<<"$1")" "$named_file" "$_bound_shas")"; n="$(jq -R -c -s 'split("\n") | map(select(length > 0))' <"$named_file")"; PR_LIST_JQ_ARGS=(--argjson jmap "$jen_map" --arg jstatus "$jen_status" --argjson shamap "${s:-null}" --argjson named "${n:-[]}" --arg ov "$(bb_status_overlay pr-list "$1" "$_bound_shas" "${s:-null}")"); } # $1 = this state's raw Bitbucket rows
-          PR_LIST_BIND_FN=_bb_jen_bind
-          pr_list_states bitbucket "$limit" "$bb_states" '.[] |
-                (.state == "OPEN") as $open | ($jmap[.source.branch.name]) as $colour | (($colour.checks == "green" or $colour.checks == "failing")) as $ambiguous | (.source.branch.name) as $head | ((.source.commit.hash // "") != "") as $hasSha | (($named | index($head)) != null) as $wasNamed | ($open and $ambiguous and $hasSha and ($wasNamed | not)) as $capped | ($open and $ambiguous and $wasNamed and ($shamap[.source.branch.name] == null)) as $broken | ($shamap[.source.branch.name] // (if ($capped or $broken) then null else $colour end) // null) as $jentry |
-                # A ROW `$jentry == null` WITH `$ambiguous` NEVER GOT A JENKINS
-                # ANSWER THIS PASS — `$capped` (past the cap, never named this
-                # pass) or `$broken` (named, but `jenkins_sha_runs` broke early
-                # before reaching it). Distinct from Jenkins naming "unknown"
-                # itself — own field rather than the same `checks` word
-                # (`bitbucket-jenkins-a-pr-list-row`). A `$broken` row must not
-                # stand on `$colour`: that colour may belong to a commit this
-                # PR no longer carries, the same reason `$capped` already
-                # refuses it — only the reason differs between `$capped` and
-                # `$broken`.
-                {
-                  number:.id, title:.title,
-                  state:(if .state=="DECLINED" then "CLOSED" else .state end),
-                  head:.source.branch.name,
-                  draft:(.draft // false),
-                  checks:(
-                    if $jstatus != "ok" then "unknown"
-                    elif $jentry == null then (if $ambiguous then "unknown" else "none" end)
-                    else $jentry.checks
-                  end),
-                  mergeable:"unknown",
-                  review:"",
-                  url:(.links.html.href // ""),
-                  updatedAt:(.updated_on // ""),headSha:(.source.commit.hash // ""),mergedAt:(if .state=="MERGED" then (.updated_on // "") else "" end),checksSha:($jentry.checksSha // ""),
-                  author:(.author.nickname // ""),
-                  failing_checks:(if $jentry != null and $jentry.checks == "failing" then [$jentry.job] else [] end), base:(.destination.branch.name // "")
-                } + (if $jstatus == "ok" and $jentry == null then (if $broken then {checksLookup:"broken"} elif $capped then {checksLookup:"skipped"} else {} end) else {} end) + (if .state == "OPEN" then (($ov | fromjson?)[.source.branch.name] // {}) else {} end) | .ciChecks = .checks' "${bb_cmd[@]}" | bb_fold_mergeable_stream "$repo_slug" || exit $?
-        else
-          # Bitbucket with no Jenkins that answered, `CI: jenkins` declared and
-          # unreadable included: `checks` from the OPEN head commits' build
-          # statuses (`bb_status_overlay`), capped per pass as the Jenkins arm is.
-          # A settled row reads `unknown` and spends no lookup.
-          _bb_st_bind() { PR_LIST_JQ_ARGS=(--arg ov "$(bb_status_overlay pr-list "$1" "$_bound_shas")"); }
-          PR_LIST_BIND_FN=_bb_st_bind pr_list_states bitbucket "$limit" "$bb_states" \
-            '.[] | {number:.id,title:.title,state:(if .state=="DECLINED" then "CLOSED" else .state end),head:.source.branch.name,draft:(.draft // false),checks:"unknown",mergeable:"unknown",review:"",url:(.links.html.href // ""),updatedAt:(.updated_on // ""),headSha:(.source.commit.hash // ""),mergedAt:(if .state=="MERGED" then (.updated_on // "") else "" end),author:(.author.nickname // ""),failing_checks:[],base:(.destination.branch.name // "")} + (if .state == "OPEN" then (($ov | fromjson?)[.source.branch.name] // {}) else {} end)' \
-            "${bb_cmd[@]}" | bb_fold_mergeable_stream "$repo_slug" || exit $?
-        fi
+        # `checks` comes from the OPEN head commits' build statuses
+        # (`bb_status_overlay`), capped per pass. A settled row reads `unknown`
+        # and spends no lookup. `mergeable` is `unknown`: Bitbucket Cloud's
+        # REST API has no conflict field.
+        _bb_st_bind() { PR_LIST_JQ_ARGS=(--arg ov "$(bb_status_overlay pr-list "$1" "$_bound_shas")"); }
+        PR_LIST_BIND_FN=_bb_st_bind pr_list_states bitbucket "$limit" "$bb_states" \
+          '.[] | {number:.id,title:.title,state:(if .state=="DECLINED" then "CLOSED" else .state end),head:.source.branch.name,draft:(.draft // false),checks:"unknown",mergeable:"unknown",review:"",url:(.links.html.href // ""),updatedAt:(.updated_on // ""),headSha:(.source.commit.hash // ""),mergedAt:(if .state=="MERGED" then (.updated_on // "") else "" end),author:(.author.nickname // ""),failing_checks:[],base:(.destination.branch.name // "")} + (if .state == "OPEN" then (($ov | fromjson?)[.source.branch.name] // {}) else {} end)' \
+          "${bb_cmd[@]}" || exit $?
       else
         pr_list_states bitbucket "$limit" "$bb_states" \
           '.[] | {number:.id,title:.title,state:(if .state=="DECLINED" then "CLOSED" else .state end),head:.source.branch.name,draft:(.draft // false),url:(.links.html.href // ""),updatedAt:(.updated_on // ""),headSha:(.source.commit.hash // ""),mergedAt:(if .state=="MERGED" then (.updated_on // "") else "" end),author:(.author.nickname // ""),base:(.destination.branch.name // "")}' \
@@ -5307,10 +4220,6 @@ case "$op" in
         gh_json="${gh_json/,issueType/}"
       done
       rm -f "$HOST_ERR"
-      # `gh` pages inside ONE process and the wrapper records one call per
-      # process, so each page past the first is recorded here. Run before the jq
-      # print below so that print's exit status is the branch's, not this call's.
-      budget_record_call github github graphql "$(node "$here/board/plot-listing-pages.mjs" <<<"$out" 2>/dev/null)"
       jq -c --arg status "$gh_state" \
         '.[] | ((.state // $status) | ascii_downcase) as $actual |
                 {number:.number,title:.title,url:(.url // ""),createdAt:(.createdAt // ""),
@@ -5504,7 +4413,7 @@ case "$op" in
     # WITH NO FLAG IT READS: it prints the PR's body, "" where it has none.
     # GitHub reads `GET pulls/<n>` over REST; Bitbucket reads `description`.
     if [ $# -eq 0 ]; then
-      if [ "$be" = "github" ]; then gh_api_harvest "repos/$(gh_origin_slug)/pulls/$num" | jq -r '.body // ""'
+      if [ "$be" = "github" ]; then gh api "repos/$(gh_origin_slug)/pulls/$num" | jq -r '.body // ""'
       else bb pr view "$num" --json | jq -r '.description // ""'; fi
       exit
     fi
@@ -5517,7 +4426,7 @@ case "$op" in
     # already exceeded" while REST held budget. `pr-create` takes the same route.
     if [ "$be" = "github" ]; then
       slug="$(gh_origin_slug)" || die3 "pr-body: no owner/repo on origin; nothing was written"
-      gh_api_harvest -X PATCH "repos/$slug/pulls/$num" -f body="$body" | jq -r '.html_url'
+      gh api -X PATCH "repos/$slug/pulls/$num" -f body="$body" | jq -r '.html_url'
     else bb pr edit "$num" --body "$body"; fi
     ;;
 
@@ -5539,29 +4448,13 @@ case "$op" in
     #   gh api rate_limit    graphql: 5000/5000, used 0
     #   a real call's header X-Ratelimit-Remaining: 1236, Used: 3764
     #
-    # 3764 calls spent, reported as zero. The endpoint is wrong when nothing is
-    # wrong, so `graphql_budget_spent()` above — which reads it and tests
-    # `-eq 0` — has never been able to fire. The authority is the header on a
+    # 3764 calls spent, reported as zero. The authority is the header on a
     # response that actually came back.
     #
     # THIS CALL SPENDS ONE REQUEST, AND SAYS SO. It asks the cheapest real
     # question there is — `{viewer{login}}` — and reports what its response
     # carried. One request against the bucket it reports is an honest cost; a
     # free reading of the wrong number is not.
-    #
-    # THE OTHER READINGS ARE FREE, and this op is the one that is not. Every
-    # `gh api` call the adapter makes harvests its own headers through
-    # `gh_api_harvest`, on a request that was going to happen anyway, and files
-    # the reading in the budget record. So a caller that merely wants to know
-    # whether a pool is spent reads the record and spends nothing; this op is
-    # for a caller that wants a reading NOW, on a connector that may not have
-    # been called yet.
-    #
-    # `gh pr list` CANNOT BE HARVESTED. It is `gh`'s own GraphQL wrapper: no
-    # flag adds the response headers, and `--verbose` writes the whole exchange
-    # to stdout, which would corrupt every caller's parse. So a GraphQL call
-    # names its bucket from the argv and records no numbers — `unknown`, which
-    # is never read as free.
     #
     # ONE BUCKET, NOT TWO. A response reports the bucket IT spent, in
     # `X-RateLimit-Resource`. Reporting `core` from a GraphQL response would be
@@ -5570,31 +4463,15 @@ case "$op" in
     if [ "$be" = "github" ]; then
       _hdr_tmp=""
       plot_tmpfile _hdr_tmp host-limit || die3 "limit: no temp file could be made under ${TMPDIR:-/tmp}"
-      # `command gh`, NOT THE WRAPPER, and for the ordering reason
-      # `gh_api_harvest` gives: the wrapper records the moment the call returns,
-      # before any header has been read, so a wrapped call here would file an
-      # `unknown` line AND this arm would file the real one — two lines for one
-      # request, which over-counts the very spend the record exists to measure.
       if command gh api graphql -f query='{viewer{login}}' --include >"$_hdr_tmp" 2>/dev/null; then
-        # ONE HEADER READER, NOT TWO. `plot_harvest_headers` is what every
-        # harvested call already reads its bucket and numbers with, and a second
-        # implementation here is the drift `plot-pr-merged.sh` argues against —
-        # the copy that goes permissive is the one that fails unrepairably. It
-        # matches header names case-insensitively because `gh` prints
-        # `X-Ratelimit-Limit` while GitHub documents `X-RateLimit-Limit`.
         plot_harvest_headers "$_hdr_tmp"
         rm -f "$_hdr_tmp"
         # A number or null — never a quoted "unknown", and never 0 standing in
         # for absent. `jq -n` with `--argjson` refuses a non-number, so each
         # value is tested first and passed as the literal `null` otherwise.
         _num() { [[ "$1" =~ ^[0-9]+$ ]] && echo "$1" || echo null; }
-        if [ -n "${PLOT_BUDGET_HARVEST:-}" ]; then
-          IFS=$'\t' read -r _res _lim _rem _rst <<<"$PLOT_BUDGET_HARVEST"
-          # THE READING GOES INTO THE RECORD TOO. This call spent a request and
-          # got the connector's own numbers back, so leaving them unrecorded
-          # would throw away the one `actual` reading in the run — and
-          # `graphql_budget_spent` reads the record.
-          budget_record_call github github "${_res:-graphql}"
+        if [ -n "${PLOT_HOST_HARVEST:-}" ]; then
+          IFS=$'\t' read -r _res _lim _rem _rst <<<"$PLOT_HOST_HARVEST"
           jq -cn \
             --arg bucket "${_res:-graphql}" \
             --argjson limit "$(_num "$_lim")" \
@@ -5609,10 +4486,6 @@ case "$op" in
         fi
       else
         rm -f "$_hdr_tmp"
-        # A FAILED CALL IS STILL A SPENT CALL on every refusal GitHub meters, so
-        # it is recorded like any other — against `graphql`, which is what the
-        # query above spends, with no numbers.
-        budget_record_call github github graphql
         # The host could not be asked. Exit 3 rather than printing `unknown`:
         # *could not ask* and *asked, and it reports no limit* are different
         # facts, and the port keeps them apart as `failed` versus an answered
@@ -5625,11 +4498,9 @@ case "$op" in
       #
       # `bb rate-limit --json` (bb 1.15.0) reports its own ledger: `requests` in
       # the last hour, its `ceiling`, `paused_until` and `wait_seconds`. It sends
-      # no request and takes no host slot, so it runs as `command bb` and
-      # records no budget row. It exits 0, or 75 where a request would be
-      # refused now. Its fields are printed beside the declared `Host rate
-      # limit` (null where none is declared), and `bbLimitReading` in
-      # `rules/bb-ledger.ts` turns them into a reading: this script computes
+      # no request, so it runs as `command bb`. It exits 0, or 75 where a
+      # request would be refused now. Its fields are printed beside the declared
+      # `Host rate limit` (null where none is declared); this script computes
       # nothing from them.
       #
       # ANY OTHER ANSWER PRINTS THE PREDICTION ALONE, with `remaining` null: the
@@ -5639,7 +4510,7 @@ case "$op" in
       if _rl="$(command bb rate-limit --json 2>/dev/null || [ $? = 75 ])" && _rl="$(jq -ce 'objects | select(.wait_seconds | type == "number") | {requests, ceiling, paused_until, wait_seconds}' <<<"$_rl" 2>/dev/null)"; then
         jq -c --arg d "$(bash "$here/plot-config.sh" get "Host rate limit" "" 2>/dev/null | grep -xE '[1-9][0-9]*')" '{connector: "bitbucket", bucket: "api", limit: ($d | tonumber? // null), remaining: null, reset: null, basis: "predicted"} + .' <<<"$_rl"
       else
-        echo "{\"connector\":\"bitbucket\",\"bucket\":\"api\",\"limit\":$(budget_reading bitbucket | cut -f1),\"remaining\":null,\"reset\":null,\"basis\":\"predicted\"}"
+        echo "{\"connector\":\"bitbucket\",\"bucket\":\"api\",\"limit\":$(bash "$here/plot-config.sh" get "Host rate limit" "" 2>/dev/null | grep -xE '[1-9][0-9]*' || echo 800),\"remaining\":null,\"reset\":null,\"basis\":\"predicted\"}"
       fi
     fi
     ;;
@@ -5678,62 +4549,6 @@ case "$op" in
     esac
     ;;
 
-  spend-rate)
-    # WHAT HAS THIS COMPUTER SPENT, AND HOW FAST? Read back from the record
-    # every spender appends to — eleven scripts, a board, and a person at a
-    # terminal — so a caller can divide its cadence by what the account is
-    # actually spending rather than by a headcount of boards it cannot take.
-    #
-    # ONE JSON OBJECT:
-    #   {"connector":"github","account":"jwloka","bucket":"api","spent":41,
-    #    "spanMs":214000,"perHour":689.72,"lines":41,"unreadable":0,
-    #    "limit":null,"remaining":null,"resetAt":null,"basis":"unknown"}
-    #
-    # `resetAt` IS WHEN THE BUCKET REFILLS, epoch milliseconds, and it is what a
-    # caller reacting to a refusal waits for. The record has stored it since the
-    # headers were first harvested; until this slice no reader could get it back
-    # out, so the one component that needed it had to ask `gh api rate_limit` —
-    # a call that is both metered and, measured 2026-09-01, wrong.
-    #
-    # OVER THE CONNECTOR'S WINDOW, NEVER THE WHOLE FILE. Measured 2026-09-01,
-    # one board at 5 s and eleven scripts at 90 s append ~1,160 lines an hour:
-    # a rate divided by an ever-growing span approaches zero, and a cadence
-    # derived from it would relax forever — the opposite of what the record is
-    # for. The window starts at the latest reset that has already PASSED, or an
-    # hour back where no connector stated one.
-    #
-    # IT SPENDS NOTHING. This reads a file; no host is asked. That is the whole
-    # reason the record exists rather than a `rate_limit` call per decision —
-    # and `rate_limit` was measured 2026-09-01 reporting 5000 while the headers
-    # read 0, so it would be both expensive and wrong.
-    #
-    # `perHour` IS null WHERE THERE IS NO SPAN TO DIVIDE BY — one line, or
-    # several written inside one millisecond. An invented rate would be exactly
-    # the dishonest cadence input this slice exists to remove.
-    _sr_connector="$be"; _sr_account=""; _sr_bucket=""
-    while [ $# -gt 0 ]; do
-      case "$1" in
-        --connector) _sr_connector="${2:?}"; shift 2 ;;
-        --account) _sr_account="${2:?}"; shift 2 ;;
-        --bucket) _sr_bucket="${2:?}"; shift 2 ;;
-        *) die "spend-rate: unknown arg $1" ;;
-      esac
-    done
-    # Defaults name THIS connector and THIS account, which is what a caller
-    # asking "what am I spending?" means. An explicit triple is for a caller
-    # asking about a connector it is not itself using. An omitted `--account`
-    # names this machine's account on the connector asked.
-    [ -n "$_sr_account" ] || _sr_account="$(budget_account "$_sr_connector")"
-    # AN OMITTED `--bucket` MEANS EVERY BUCKET, which is what *what am I
-    # spending?* asks. One connector meters several pools independently, and the
-    # cadence this feeds is about how fast the ACCOUNT is going — it spends both,
-    # so summing them is the honest input and naming one would ignore the
-    # traffic on the other. A caller deciding whether a POOL is spent names it.
-    _sr_rate="$(budget_rate "$_sr_connector" "$_sr_account" "$_sr_bucket")"
-    jq -c --arg connector "$_sr_connector" --arg account "$_sr_account" --arg bucket "$_sr_bucket" \
-      '{connector:$connector,account:$account,bucket:$bucket} + .' <<<"$_sr_rate"
-    ;;
-
   commit-status)
     # GITHUB AND BITBUCKET — the only two words `backend` above ever returns,
     # which already refused anything else before this case ran. Each backend's
@@ -5761,6 +4576,6 @@ case "$op" in
     gh_edit_or_post_comment "$cid" pr "$num" "${2:?pr-comment needs a body}" || gh_fail; rm -f "$HOST_ERR" ;;
 
   *)
-    die "unknown op '$op' (backend|default-branch|pr-state|pr-create|pr-merge|pr-list|issue-list|issue-view|issue-status|issue-open|issue-label|issue-comment|issue-comment-read|issue-close|version-list|pr-body|pr-review|limit|ci-limit|spend-rate|commit-status|pr-comment)"
+    die "unknown op '$op' (backend|default-branch|pr-state|pr-create|pr-merge|pr-list|issue-list|issue-view|issue-status|issue-open|issue-label|issue-comment|issue-comment-read|issue-close|version-list|pr-body|pr-review|branch-checks|limit|ci-limit|commit-status|pr-comment)"
     ;;
 esac

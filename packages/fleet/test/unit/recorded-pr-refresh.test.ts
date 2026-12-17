@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { prIndexFile, readerLockFixture } from '@plot-pm/domain/adapters';
+import { prIndexFile } from '@plot-pm/domain/adapters';
+import { readerLockFixture } from '@plot-pm/domain/adapters/reader-lock/reader-lock-fixture';
 import { answered, failed } from '@plot-pm/domain';
 import { OPEN_SWEEP_MS } from '@plot-pm/domain/rules/open-sweep';
 import type { Pr } from '@plot-pm/domain/entities/pr';

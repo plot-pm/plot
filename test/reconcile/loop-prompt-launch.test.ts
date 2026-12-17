@@ -17,6 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { signalRecorded } from './own-process.ts';
 import { execFailure } from './exec-failure.ts';
+import { noMergedPrGh } from './no-merged-pr-gh.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const loop = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-worker-loop.sh');
@@ -78,6 +79,7 @@ ${configLines}`);
 
 const loopEnv = (sb: { root?: string; work?: string; wt: any; manifest: any; }) => ({
   ...cleanEnv,
+  ...noMergedPrGh(path.dirname(sb.wt)),
   PLOT_WORKTREE: sb.wt,
   PLOT_MANIFEST_FILE: sb.manifest,
   PLOT_WAIT_POLL_SECONDS: '1',

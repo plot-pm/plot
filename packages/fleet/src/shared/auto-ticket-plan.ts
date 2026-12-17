@@ -18,14 +18,8 @@ import { keyedFindingLines } from '@plot-pm/domain/rules/review-verdict';
 import { reviewIssueTitle } from '@plot-pm/domain/rules/review-issue';
 import { nobodyEpisodeKey, nobodyEpisodesOf } from '@plot-pm/domain/rules/whose-turn';
 import { encodeNotifyOutcome } from '@plot-pm/domain/rules/release-prepare';
-import {
-  prIndexFile,
-  refsGit,
-  ticketPlanRecordFile,
-  ticketPlanRecordStem,
-  ticketRecordFile,
-  treesGit,
-} from '@plot-pm/domain/adapters';
+import { prIndexFile, refsGit, ticketPlanRecordFile, ticketPlanRecordStem, treesGit } from '@plot-pm/domain/adapters';
+import { ticketRecordFile } from '@plot-pm/domain/adapters/ticket-record/ticket-record-file';
 import { processProbeSystem } from '@plot-pm/domain/adapters/process-probe/process-probe-system';
 
 import { hostOf, planNameOf, runLogOf, type ActOptions } from './action-log.ts';

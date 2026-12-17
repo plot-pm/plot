@@ -426,20 +426,15 @@ describe.skipIf(gate.kind !== 'run').each(FIXTURES)('fleetd on $host, $desks des
     });
 
     if (fixture.ci === 'jenkins') {
-      // The row holds the zero and a lower bound: the stub's Jenkins route receives requests over
-      // the three passes. Measured on CI run 44316759954 (9b95ab92e): the idle passes 2 and 3 read
-      // no listing on this fixture, in-process or on the shell (P10 reads 0, 0 and the shell run's
-      // `jen` calls 0, 0), so the bound over the idle passes alone held 0 and failed; pass 1 carries
-      // the reads. The store's `checks` words equal the shell run's,
-      // and one of them is a bound green word, so a Jenkins read that answers nothing fails here.
+      // The row holds the zero: no idle pass starts a `jen` process or a `plot-host.sh` Jenkins
+      // read. A PR's checks come from the host's statuses and no Jenkins colour is overlaid, so
+      // the store's `checks` words equal the shell run's.
       it(rowTitle(CENSUS_ROWS.P12, fixture), () => {
         const { mean, each, execs } = perPass(isJenkinsRead);
         recordCount(CENSUS_ROWS.P12, fixture, mean, execs);
         console.log(`process census P12: in-process Jenkins requests per idle pass ${jenkinsRequestsPerPass.join(', ')}, over three passes ${jenkinsRequestsTotal}; token-route requests ${tokenRequestsTotal}`);
         expect(each).toEqual([0, 0]);
-        expect(jenkinsRequestsTotal).toBeGreaterThan(0);
         expect(storedInProcess).toEqual(storedShell);
-        expect(storedInProcess.some((w) => w.endsWith(':green'))).toBe(true);
       });
 
       // The in-process reads do not exceed the shell's `jen api`, `jen job view` and `jen job list`

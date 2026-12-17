@@ -26,13 +26,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { ListingFixture } from '../test/fixtures/github-replay.ts';
-import { INSTANCE, jenCallsIn, jenShim, jenkinsEnv, jenkinsRoutes, jenkinsScratch, realJen, startJenkins, type JenkinsSpec, type JenkinsSpecBuild } from './jenkins-listing.ts';
-import type { JenkinsRecording } from './jenkins-listing-replay.ts';
 
 const ROOT = new URL('../../..', import.meta.url).pathname.replace(/\/$/, '');
 const HOST = join(ROOT, 'skills/plot/scripts/plot-host.sh');
 const OUT = join(ROOT, 'packages/domain/corpus/fixtures/github-pr-listing');
-const OUT_JENKINS = join(ROOT, 'packages/domain/corpus/fixtures/github-pr-listing-jenkins');
 const OWNER = 'plot-fixture';
 const REPO = 'listing';
 
@@ -138,12 +135,11 @@ type GithubPullRequest = ReturnType<typeof pr>;
 const range = (from: number, count: number, state: string | ((n: number) => string)) => Array.from({ length: count }, (_, i) => pr(from - i, typeof state === 'function' ? state(from - i) : state));
 const mixed = (n: number) => (n % 5 === 0 ? 'OPEN' : n % 3 === 0 ? 'CLOSED' : 'MERGED');
 
-/** One case: the query the port is asked, the `pr-list` argv, the stub's pull requests, and for a Jenkins case its scenario. */
+/** One case: the query the port is asked, the `pr-list` argv and the stub's pull requests. */
 type GithubCase = {
   query: ListingFixture['query'];
   args: string[];
   nodes: GithubPullRequest[];
-  jenkins?: { numbers: number[]; refused?: boolean };
 };
 
 /**
@@ -203,52 +199,6 @@ const CASES: Record<string, GithubCase> = {
   },
 };
 
-/**
- * The cases that run the Jenkins arm (`CI: jenkins`). `jenkins.numbers` lists
- * the pull requests whose branch the stub Jenkins knows, newest first, and
- * `jenkins.refused` leaves every branch without builds, so a read by commit
- * fails. They are written to `fixtures/github-pr-listing-jenkins/`.
- */
-const JENKINS_CASES: Record<string, GithubCase> = {
-  'jenkins-open-rich': {
-    query: { state: 'open', limit: 50, rich: true },
-    args: ['--rich', '--state', 'open', '--limit', '50'],
-    nodes: range(60, 14, 'OPEN'),
-    jenkins: { numbers: Array.from({ length: 14 }, (_, i) => 60 - i) },
-  },
-  'jenkins-all-rich-open': {
-    query: { state: 'all', limit: 200, richOpen: true },
-    args: ['--rich-open', '--state', 'all', '--limit', '200'],
-    nodes: range(700, 140, mixed),
-    jenkins: { numbers: Array.from({ length: 40 }, (_, i) => 700 - i) },
-  },
-  'jenkins-open-rich-refused': {
-    query: { state: 'open', limit: 50, rich: true },
-    args: ['--rich', '--state', 'open', '--limit', '50'],
-    nodes: range(60, 14, 'OPEN'),
-    jenkins: { numbers: Array.from({ length: 14 }, (_, i) => 60 - i), refused: true },
-  },
-};
-
-/**
- * One scenario's Jenkins answers: the first ten branches carry a colour, cycling
- * through ones that settle a row (`yellow`, `notbuilt`) and ones that do not
- * (`blue`, `red`), and the fourth blue branch has only a build of another commit.
- */
-const jenkinsSpec = ({ numbers, refused = false }: { numbers: number[]; refused?: boolean }): JenkinsSpec => {
-  const palette = ['blue', 'red', 'yellow', 'blue', 'notbuilt', 'red', 'blue', 'blue', 'red', 'blue'];
-  const colours: Record<string, string> = {};
-  const builds: Record<string, JenkinsSpecBuild[]> = {};
-  numbers.filter((n) => n % 17 !== 0).slice(0, palette.length).forEach((n, i) => {
-    const branch = `feature/change-${n}`;
-    colours[branch] = palette[i];
-    if (refused || (palette[i] !== 'blue' && palette[i] !== 'red')) return;
-    const unmatched = i === 3;
-    builds[branch] = [{ number: i + 1, result: palette[i] === 'red' ? 'FAILURE' : 'SUCCESS', sha: unmatched ? sha(n, 'x') : sha(n) }];
-  });
-  return { colours, builds };
-};
-
 /** Keeps the fields the request's fragment names. */
 const project = (node: Record<string, unknown>, query: string) => {
   const fields = /statusCheckRollup/.test(query) ? RICH : PLAIN;
@@ -293,13 +243,12 @@ const answer = (nodes: GithubPullRequest[], body: GraphqlRequest) => {
   return { data: { repository: { pullRequests: { totalCount: matching.length, ...page(matching) } } } };
 };
 
-/** One fixture this recorder writes; a Jenkins case also carries the Jenkins recording. */
-type RecordedFixture = Omit<ListingFixture, 'name'> & { jenkins?: JenkinsRecording };
+/** One fixture this recorder writes. */
+type RecordedFixture = Omit<ListingFixture, 'name'>;
 
 /** Records one case. */
 const record = async (name: string, one: GithubCase, ghVersion: string) => {
   const dir = mkdtempSync(join(tmpdir().length > 60 ? '/tmp' : tmpdir(), 'ghr-'));
-  let jenkins: { scratch: ReturnType<typeof jenkinsScratch>; server: Awaited<ReturnType<typeof startJenkins>> } | null = null;
   try {
     const sock = join(dir, 's');
     const exchanges: { request: GraphqlRequest; response: ReturnType<typeof answer> }[] = [];
@@ -335,21 +284,10 @@ const record = async (name: string, one: GithubCase, ghVersion: string) => {
     chmodSync(join(bin, 'gh'), 0o755);
     execFileSync('git', ['init', '-q'], { cwd: repo });
     execFileSync('git', ['remote', 'add', 'origin', `git@github.com:${OWNER}/${REPO}.git`], { cwd: repo });
-    let ciEnv: Record<string, string> = { PLOT_CI: 'github-actions' };
-    let jenkinsPath = '';
-    if (one.jenkins !== undefined) {
-      const { jen } = realJen();
-      const scratch = jenkinsScratch(dir);
-      const server = await startJenkins(jenkinsRoutes(jenkinsSpec(one.jenkins)));
-      jenShim(scratch.bin, scratch.calls, jen);
-      jenkins = { scratch, server };
-      ciEnv = jenkinsEnv(server.port, scratch.store);
-      jenkinsPath = `${scratch.bin}:`;
-    }
     const run = await new Promise<{ code: number | null; stderr: string }>((resolve) => {
       const child = spawn('bash', [HOST, 'pr-list', ...one.args], {
         cwd: repo,
-        env: { ...process.env, PATH: `${jenkinsPath}${bin}:${process.env.PATH}`, PLOT_HOST: 'github', PLOT_BUDGET_OFF: '1', GH_TOKEN: 'fixture', ...ciEnv },
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, PLOT_HOST: 'github', PLOT_CI: 'github-actions', GH_TOKEN: 'fixture' },
       });
       let stderr = '';
       child.stderr.on('data', (d) => (stderr += d));
@@ -364,23 +302,9 @@ const record = async (name: string, one: GithubCase, ghVersion: string) => {
       stdout: readFileSync(join(calls, `${f}.out`), 'utf8'),
     }));
     const fixture: RecordedFixture = { gh: ghVersion, query: one.query, args: one.args, calls: recorded, exchanges };
-    if (jenkins !== null && one.jenkins !== undefined) {
-      const spec = jenkinsSpec(one.jenkins);
-      fixture.jenkins = {
-        instance: INSTANCE,
-        routes: jenkinsRoutes(spec),
-        calls: jenCallsIn(jenkins.scratch.calls, jenkins.server.port),
-        requests: jenkins.server.seen.map((u) => u.replace(/^\/jenkins/, '')),
-      };
-      await jenkins.server.close();
-      jenkins = null;
-    }
-    const out = one.jenkins === undefined ? OUT : OUT_JENKINS;
-    mkdirSync(out, { recursive: true });
-    writeFileSync(join(out, `${name}.json`), `${JSON.stringify(fixture)}\n`);
+    writeFileSync(join(OUT, `${name}.json`), `${JSON.stringify(fixture)}\n`);
     process.stdout.write(`${name}: ${recorded.length} gh call(s), ${exchanges.length} request(s)\n`);
   } finally {
-    if (jenkins !== null) await jenkins.server.close();
     rmSync(dir, { recursive: true, force: true });
   }
 };
@@ -389,7 +313,7 @@ const main = async () => {
   mkdirSync(OUT, { recursive: true });
   const ghVersion = execFileSync('gh', ['--version'], { encoding: 'utf8' }).split('\n')[0];
   const names = process.argv.slice(2);
-  const all = { ...CASES, ...JENKINS_CASES };
+  const all = CASES;
   for (const name of names.length === 0 ? Object.keys(all) : names) {
     if (all[name] === undefined) throw new Error(`no case named ${name}`);
     await record(name, all[name], ghVersion);

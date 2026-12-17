@@ -1,1 +1,0 @@
-../2026-12-12-a-new-mjs-file-fails-its-own-pr.md

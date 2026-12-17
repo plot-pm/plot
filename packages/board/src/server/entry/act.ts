@@ -1,5 +1,5 @@
 import type { ChannelMessage, Finding } from '@plot-pm/domain';
-import { subscribe } from '@plot-pm/domain/adapters';
+import { subscribe } from '@plot-pm/domain/adapters/channel/channel-client';
 import {
   actOnFinding,
   newActedMemory,

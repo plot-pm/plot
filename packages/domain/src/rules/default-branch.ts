@@ -185,9 +185,6 @@ export const advanceSettled = (
 /** How many first-parent ancestors of the head one refresh asks CI about, at most. The walk resumes past the last one asked ({@link ancestorsToAsk}), so a longer burst takes more refreshes rather than more asks. */
 export const ANCESTOR_ASKS_MAX = 5;
 
-/** How many commits the local first-parent walk from the head reads, the head included. */
-export const ANCESTOR_WALK_DEPTH = 50;
-
 /**
  * The commits between the head and the settled commit whose runs a refresh asks, newest first.
  *
@@ -473,3 +470,5 @@ export const defaultBranchStatus = (
     text: `${reading.branch} is red on ${reading.settled.sha.slice(0, 7)}${which}, ${when}.`,
   };
 };
+
+export { ANCESTOR_WALK_DEPTH } from './push-selection-base.ts';

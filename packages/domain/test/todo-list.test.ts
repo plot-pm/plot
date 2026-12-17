@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reasonVerb, todoList, youCaseOf, TICKETS_ANCHOR, type ItemPlacement, type TodoItem, type YouReason } from '../src/index.ts';
+import { reasonVerb, todoList, youCaseOf, TICKETS_ANCHOR, type ItemPlacement, type TodoItem, type YouReason } from '../src/package-entry.ts';
 
 const you = (id: string, reason: YouReason): TodoItem => {
   const c = youCaseOf(reason);

@@ -35,8 +35,8 @@ import { readAbsentBriefs } from '@plot-pm/fleet/shared/auto-dispatch';
 import { originPlanHome } from '@plot-pm/fleet/shared/origin-desk';
 import { readAllBriefSpent, removeBriefSpent } from '@plot-pm/fleet/shared/brief-spent';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
-import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.ts';
-import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.ts';
+import { deliveryReadings } from './delivery-readings.ts';
+import { isSameOrigin, readJsonBody, SLUG_RE } from './http.ts';
 import { lastLines, usableCommand, type IdeaState } from './idea.ts';
 import { localCapability } from './controllers/caller.ts';
 
@@ -199,7 +199,7 @@ export interface BriefsRead {
  */
 export const briefsOf = (opts: BuildBoardOptions, slug: string): BriefsRead | null => {
   const candidates = new Set<string>();
-  for (const pulse of [pulseFor(opts), lastCompletePulseFor(opts)]) {
+  for (const pulse of [deliveryReadings().pulse(opts), deliveryReadings().lastCompletePulse(opts)]) {
     if (pulse === null) continue;
     for (const b of startableBranches(pulse, slug, new Set())) candidates.add(b);
   }
@@ -332,7 +332,7 @@ export async function handleImplement(
   const briefs = named.branch === undefined ? (deps.briefs ?? briefsOf)(opts, slug) : null;
   const reading = (
     deps.startReading ??
-    ((o, s, b, m) => startReadingFromPulses(pulseFor(o), pulseCompleteFor(o), lastCompletePulseFor(o), s, b, m))
+    ((o, s, b, m) => startReadingFromPulses(deliveryReadings().pulse(o), deliveryReadings().pulseComplete(o), deliveryReadings().lastCompletePulse(o), s, b, m))
   )(opts, slug, named.branch, briefs?.absent);
   if (reading.kind === 'pulse-partial') {
     refuse(409, 'pulse-partial', slug, reading.detail);

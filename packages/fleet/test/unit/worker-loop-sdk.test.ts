@@ -3,21 +3,16 @@
 // starts: the connector is the fixture and `boundedRun` is scripted.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { removeTree as rmTree } from '../rm-tree.ts';
-import {
-  agentRunFixture,
-  boundedRunProcess,
-  processesShell,
-  agentsFixture,
-  buildFixture,
-  deskFixture,
-  deskFixtureCalls,
-  hostFixture,
-  refsFixture,
-  transcriptFixture,
-  treesFixture,
-  refusedSlicesFixture,
-  runLogFixture,
-} from '@plot-pm/domain/adapters';
+import { hostFixture, refsFixture, treesFixture } from '@plot-pm/domain/adapters';
+import { agentRunFixture } from '@plot-pm/domain/adapters/agent-run/agent-run-fixture';
+import { boundedRunProcess } from '@plot-pm/domain/adapters/bounded-run/bounded-run-process';
+import { processesShell } from '@plot-pm/domain/adapters/processes/processes-shell';
+import { agentsFixture } from '@plot-pm/domain/adapters/agents/agents-fixture';
+import { buildFixture } from '@plot-pm/domain/adapters/build/build-fixture';
+import { deskFixture, deskFixtureCalls } from '@plot-pm/domain/adapters/desk/desk-fixture';
+import { transcriptFixture } from '@plot-pm/domain/adapters/transcript/transcript-fixture';
+import { refusedSlicesFixture } from '@plot-pm/domain/adapters/refused-slices/refused-slices-fixture';
+import { runLogFixture } from '@plot-pm/domain/adapters/run-log/run-log-fixture';
 import type { AgentRunResult, AgentRunRequest } from '@plot-pm/domain/ports/agent-run';
 import type { BoundedRun, Pr } from '@plot-pm/domain';
 import type { LocalChecksReading } from '@plot-pm/domain/workflows/agent-loop';

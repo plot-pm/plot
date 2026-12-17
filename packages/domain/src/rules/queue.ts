@@ -99,6 +99,14 @@ export interface QueuedSlice {
    */
   landed: LandedAnswer;
   /**
+   * Whether the branch name holds as `branch-name-reused`: a slice of another
+   * plan names the same branch and a merged PR exists on it
+   * (`reusedSliceBranches`). The merge may be the other plan's, so it neither
+   * finishes this slice nor offers it to an agent. Absent or false holds
+   * nothing.
+   */
+  nameReused?: boolean;
+  /**
    * Whether an earlier slice of this plan holds a branch whose landing the host
    * could not answer this pass.
    *
@@ -445,6 +453,14 @@ export type QueueHold =
    */
   | 'merge-unknown'
   /**
+   * A slice of another plan names this branch too, and a merged PR exists on
+   * the name (`reusedSliceBranches`). The merge may be the other plan's work,
+   * so the slice neither leaves the queue as `already-merged` nor goes to an
+   * agent. The hold ends when a person renames the slice in the plan or
+   * releases the claim.
+   */
+  | 'branch-name-reused'
+  /**
    * The default branch's newest settled CI reading is red.
    *
    * **A PASS-LEVEL HOLD: ONE READING HOLDS EVERY SLICE THAT WOULD OTHERWISE BE
@@ -553,6 +569,7 @@ export type QueueHold =
  */
 export const QUEUE_HOLDS: readonly QueueHold[] = [
   'already-merged',
+  'branch-name-reused',
   'merge-unknown',
   'default-branch-red',
   'assigned',
@@ -671,6 +688,7 @@ export const whyNotReady = (
   defaultBranchRed: boolean = false,
 ): QueueHold | null => {
   if (slice.landed === 'landed') return 'already-merged';
+  if (slice.nameReused === true) return 'branch-name-reused';
   if (slice.landed === 'unknown') return 'merge-unknown';
   if (defaultBranchRed) return 'default-branch-red';
   if (slice.assignedTo !== '') return 'assigned';
@@ -979,7 +997,7 @@ const prerequisiteAnswer = (
  */
 export type QueuedBranch = Omit<
   QueuedSlice,
-  'briefPresent' | 'briefAt' | 'landed' | 'priorUnknown' | 'refused' | 'assignedTo'
+  'briefPresent' | 'briefAt' | 'landed' | 'nameReused' | 'priorUnknown' | 'refused' | 'assignedTo'
 > & {
   /** The plan's slice this branch belongs to, zero-based, in plan order. */
   slice: number;

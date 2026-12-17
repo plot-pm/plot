@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 
-import { readerLockFixture } from '@plot-pm/domain/adapters';
+import { readerLockFixture } from '@plot-pm/domain/adapters/reader-lock/reader-lock-fixture';
 import type { Detached } from '@plot-pm/domain';
 import type { ProcessProbe } from '@plot-pm/domain/ports/process-probe';
 import { HEARTBEAT_STALE_MS, READER_STALE_MS } from '@plot-pm/domain/rules/reader-election';

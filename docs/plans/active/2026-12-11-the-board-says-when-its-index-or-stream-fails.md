@@ -1,1 +1,0 @@
-../2026-12-11-the-board-says-when-its-index-or-stream-fails.md

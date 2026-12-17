@@ -2,7 +2,18 @@ import { sprintsListing, type SprintFile } from '../rules/sprint-membership.ts';
 import { annotateSprintItem } from '../rules/sprint-annotation.ts';
 import { tickSprintItem } from '../rules/sprint-tick.ts';
 import { branchClaims } from '../rules/cross-repo-reference.ts';
-import { planIssueValue } from '../rules/escalation.ts';
+
+/**
+ * The raw value of a plan's `## Status` `- **Issue:**` line.
+ *
+ * @param planText - the whole plan file.
+ * @returns the text after `- **Issue:** `, or `''` where the plan has no
+ *   `## Status` section or the section has no `Issue:` line. Never throws.
+ */
+export const planIssueValue = (planText: string): string => {
+  const statusBody = planText.match(/## Status\s*\n([\s\S]*?)(?=\n## |$)/)?.[1] ?? '';
+  return statusBody.match(/^- \*\*Issue:\*\* (.+)$/m)?.[1] ?? '';
+};
 
 /**
  * `add`, `defer` and `remove` write a sprint's member line, the plan's

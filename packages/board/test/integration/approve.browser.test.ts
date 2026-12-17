@@ -157,7 +157,7 @@ describe('approve: a Draft card can act, behind one confirmation', () => {
         await card.first().waitFor({ timeout: 10_000 });
         expect(await card.getByRole('button', { name: /^Approve/ }).count()).toBe(0);
       }
-      expect(await page.getByRole('button', { name: 'Approve' }).count()).toBe(3);
+      expect(await page.getByRole('button', { name: 'Approve', exact: true }).count()).toBe(3);
     } finally {
       await page.close();
     }

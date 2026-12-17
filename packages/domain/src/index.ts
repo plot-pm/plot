@@ -12,79 +12,38 @@
  */
 export * from './entities/fleet.ts';
 export * from './port-result.ts';
-export * from './entities/identity.ts';
 export * from './entities/person.ts';
-export * from './entities/machine.ts';
 export * from './entities/worktree.ts';
 export * from './entities/pr.ts';
-export * from './entities/agent.ts';
 export * from './entities/declaration.ts';
-export * from './entities/charter.ts';
-export * from './entities/ending.ts';
 export * from './entities/release.ts';
-export * from './entities/release-hold-person.ts';
 export * from './entities/pr-hold-person.ts';
-export * from './entities/route-decision.ts';
-export * from './entities/edit-hold.ts';
-export * from './entities/build.ts';
 export * from './entities/story.ts';
 export * from './entities/sprint.ts';
 export * from './entities/issue.ts';
 export * from './entities/limit.ts';
-export * from './entities/budget.ts';
-export * from './entities/slice-spend.ts';
-export * from './entities/pr-index.ts';
-export * from './entities/reader-state.ts';
-export * from './entities/issue-index.ts';
-export * from './entities/issue-write.ts';
-export * from './entities/supervision-report.ts';
-export * from './entities/wave.ts';
 export * from './entities/finding.ts';
-export * from './entities/subscription.ts';
-export * from './entities/pulse.ts';
-export * from './entities/channel-message.ts';
 export * from './entities/workflow.ts';
 export * from './entities/plan.ts';
-export * from './entities/default-branch.ts';
 export * from './entities/state-home.ts';
-export * from './entities/snapshot.ts';
-export * from './entities/fleetd-heartbeat.ts';
-export * from './entities/fleet-stopped.ts';
-export * from './entities/fixer-attempts.ts';
-export * from './entities/ticket-record.ts';
-export * from './entities/ticket-plan-record.ts';
 export * from './entities/shape-round-record.ts';
 export * from './entities/continue-refusal.ts';
 export * from './rules/deliverable.ts';
 export * from './rules/checked-review.ts';
-export * from './rules/pending-reask.ts';
-export * from './rules/mergeability-reask.ts';
 export * from './rules/plan-walk-estate.ts';
 export * from './workflows/plan-walk-estate.ts';
 export * from './rules/story-date.ts';
 export * from './rules/story-path.ts';
-export * from './rules/reapable.ts';
-export * from './rules/recorded-reap.ts';
-export * from './rules/channel.ts';
-export * from './rules/fleetd-live.ts';
-export * from './rules/fleetd-supervisor.ts';
-export * from './rules/event-window.ts';
 export * from './rules/board-load-gate.ts';
 export * from './rules/board-watch.ts';
-export * from './rules/index-findings.ts';
 export * from './rules/eligible.ts';
 export * from './rules/spike.ts';
 export * from './rules/spike-confirm.ts';
 export * from './rules/draft-placement.ts';
 export * from './rules/pr-row.ts';
 export * from './rules/gates.ts';
-export * from './rules/resume.ts';
-export * from './rules/fresh-agent.ts';
-export * from './rules/movable.ts';
 export * from './rules/old-label-migration.ts';
 export * from './rules/unit-name.ts';
-export * from './rules/fleetctl-start.ts';
-export * from './rules/process-candidates.ts';
 export * from './rules/phase.ts';
 export * from './rules/board-tab.ts';
 export * from './rules/workflow-phases.ts';
@@ -113,59 +72,22 @@ export * from './rules/card-controls.ts';
 export * from './rules/plan-status-word.ts';
 export * from './rules/plan-link-click.ts';
 export * from './rules/plan-reference.ts';
-export * from './rules/pulse.ts';
-export * from './rules/clock-drift.ts';
-export * from './rules/next-deadline.ts';
-export * from './rules/missed-changes.ts';
 export * from './rules/verdict.ts';
-export * from './rules/restart-offer.ts';
-export * from './rules/loose-delete.ts';
 export * from './rules/plan-names-branch.ts';
 export * from './rules/elide-middle.ts';
 export * from './rules/attention.ts';
-export * from './rules/monitor-log.ts';
-export * from './rules/budget-record.ts';
-export * from './rules/budget-estimate.ts';
 export * from './rules/state-sync-trigger.ts';
-export * from './rules/slice-spend-record.ts';
-export * from './rules/pr-index.ts';
-export * from './rules/reader-election.ts';
 export * from './rules/plan-spend.ts';
-export * from './rules/cadence.ts';
-export * from './rules/reaction.ts';
-export * from './rules/concurrency.ts';
 export * from './rules/implement-lock.ts';
-export * from './rules/continue-lock.ts';
 export * from './rules/refusal.ts';
 export * from './rules/pr-status.ts';
 export * from './rules/sample.ts';
-export * from './rules/acting.ts';
 export * from './rules/free.ts';
-export * from './rules/queue.ts';
-export * from './rules/fleet-size.ts';
-export * from './rules/parallel-agents-cap.ts';
-export * from './rules/brief-budget.ts';
-export * from './rules/sweepable.ts';
 export * from './rules/prompt.ts';
 export * from './rules/panel.ts';
-export * from './rules/ended-desk.ts';
 export * from './rules/quiet.ts';
-export * from './rules/unworked-branch.ts';
-export * from './rules/brief-writer.ts';
-export * from './rules/supervisor-reading.ts';
-export * from './rules/supervision-debt.ts';
-export * from './rules/checks-reading.ts';
-export * from './rules/default-branch.ts';
-export * from './rules/main-hold-status.ts';
 export * from './rules/state-home.ts';
-export * from './rules/snapshot-record.ts';
-export * from './rules/snapshot-change.ts';
-export * from './rules/scan-trigger.ts';
-export * from './rules/snapshot-stale.ts';
-export * from './rules/fixer-attempts.ts';
-export * from './rules/fixer-concurrency.ts';
 export * from './rules/ticket.ts';
-export * from './rules/fixer-start.ts';
 export * from './rules/task.ts';
 export * from './rules/landed.ts';
 export * from './rules/stack.ts';
@@ -177,27 +99,12 @@ export * from './rules/sprint-ownership.ts';
 export * from './rules/mine-mode.ts';
 export * from './rules/release-plan-shown.ts';
 export * from './rules/waiting-tickets.ts';
-export * from './rules/handed-to.ts';
-export * from './rules/question-escalation.ts';
-export * from './rules/escalation.ts';
 export * from './rules/poll-refusal.ts';
-export * from './rules/agent-run-env.ts';
-export * from './rules/run-limit.ts';
-export * from './rules/runner-choice.ts';
-export * from './rules/fragment-model.ts';
-export * from './rules/fragment-strict-mcp.ts';
-export * from './rules/loop-restart.ts';
 export {
   limitAnswer,
   type LimitVerdict,
   type ResetReading,
 } from './rules/prompt-exit.ts';
-export {
-  sdkRunExit,
-  type SdkRunReading,
-  type SdkRunExit,
-  type SdkHandBack,
-} from './rules/sdk-run-exit.ts';
 /**
  * The BranchState producer, beside the three rules that consume it.
  *
@@ -214,8 +121,6 @@ export type {
   PrReading,
   WaitsReading,
 } from './rules/branch-state.ts';
-export * from './rules/spend.ts';
-export * from './rules/slice-tokens.ts';
 export * from './rules/issue-status.ts';
 export * from './rules/issue-source.ts';
 export * from './rules/issue-offline-fallback.ts';
@@ -224,8 +129,6 @@ export * from './rules/release-of.ts';
 export * from './rules/release-tickets.ts';
 export * from './rules/issue-write-through.ts';
 export * from './rules/listing-page.ts';
-export * from './rules/listing-spend.ts';
-export * from './rules/listing-backoff.ts';
 export * from './rules/timebox.ts';
 /**
  * The per-agent half of the tick, disambiguated for the same reason the phase
@@ -237,13 +140,6 @@ export * from './rules/timebox.ts';
  * The workflow keeps the plain name because it is what a daemon calling one
  * tick means. The rule takes the qualified one.
  */
-export { supervise as superviseAgent, boundRefusal, missingDeclarationFailure, MAX_ATTEMPTS } from './rules/supervision.ts';
-export type {
-  Supervision,
-  SupervisionReadings,
-  SupervisionVerdict,
-  SupervisionCause,
-} from './rules/supervision.ts';
 /**
  * The phase transitions — `plan -> phase + record`, the NARROW question of
  * which `## Status` line a lifecycle step writes.
@@ -390,30 +286,6 @@ export type {
  * `elsewhereIsHonest` collide with nothing, and an alias on an uncollided name
  * is the residue `scripts/count-domain-aliases.sh` holds at zero.
  */
-export {
-  observeAgentState,
-  agentStateObservable,
-  endingIsAttributable,
-  manifestIsRegistryWritten,
-  elsewhereIsHonest,
-  STATE_SOURCE,
-  ENDING_ACTORS,
-  isDecision as isAgentDecision,
-  isRefusal as isAgentRefusal,
-} from './transitions/agent.ts';
-export type {
-  StateSource,
-  ManifestWriter,
-  ObserveStateInput,
-  EndingAttributionInput,
-  ManifestWriterInput,
-  ElsewhereInput,
-  Precondition as AgentPrecondition,
-  RefusalReason as AgentRefusalReason,
-  TransitionResult as AgentTransitionResult,
-  Decision as AgentDecision,
-  Refusal as AgentRefusal,
-} from './transitions/agent.ts';
 
 /**
  * The worktree's transitions, disambiguated the way the other three are — the
@@ -430,24 +302,6 @@ export type {
  * an alias on an uncollided name is the residue
  * `scripts/count-domain-aliases.sh` holds at zero.
  */
-export {
-  observeWorktreeState,
-  worktreeStateObservable,
-  removalIsRecreatable,
-  REMOVAL_IS_RECREATABLE,
-  isDecision as isWorktreeDecision,
-  isRefusal as isWorktreeRefusal,
-} from './transitions/worktree.ts';
-export type {
-  RemovalTarget,
-  ObserveStateInput as WorktreeObserveStateInput,
-  RemovalInput,
-  Precondition as WorktreePrecondition,
-  RefusalReason as WorktreeRefusalReason,
-  TransitionResult as WorktreeTransitionResult,
-  Decision as WorktreeDecision,
-  Refusal as WorktreeRefusal,
-} from './transitions/worktree.ts';
 
 /**
  * The slice's transitions, disambiguated the way the other four are — the same
@@ -519,22 +373,6 @@ export type {
   Refusal as BranchRefusal,
 } from './transitions/branch.ts';
 
-export {
-  readWorkerState,
-  workerStateReadable,
-  workerStateSource,
-  WORKER_LIFECYCLE,
-  isDecision as isWorkerStateDecision,
-  isRefusal as isWorkerStateRefusal,
-} from './transitions/worker.ts';
-export type {
-  WorkerStateReading,
-  Precondition as WorkerStatePrecondition,
-  RefusalReason as WorkerStateRefusalReason,
-  TransitionResult as WorkerStateTransitionResult,
-  Decision as WorkerStateDecision,
-  Refusal as WorkerStateRefusal,
-} from './transitions/worker.ts';
 
 export {
   setSprintState,
@@ -601,21 +439,6 @@ export type {
   Refusal as PrRefusal,
 } from './transitions/pr.ts';
 
-export {
-  observeBuildState,
-  buildStateObservable,
-  BUILD_LIFECYCLE,
-  isDecision as isBuildDecision,
-  isRefusal as isBuildRefusal,
-} from './transitions/build.ts';
-export type {
-  ObserveBuildInput,
-  Precondition as BuildPrecondition,
-  RefusalReason as BuildRefusalReason,
-  TransitionResult as BuildTransitionResult,
-  Decision as BuildDecision,
-  Refusal as BuildRefusal,
-} from './transitions/build.ts';
 
 /**
  * The lifecycle workflows — `readings -> Decision | Refusal`, deciding and
@@ -646,63 +469,19 @@ export type * from './ports/plan-store.ts';
 export type * from './ports/refs.ts';
 export type * from './ports/host.ts';
 export type * from './ports/tracker.ts';
-export type * from './ports/issue-write-spool.ts';
-export type * from './ports/notifier.ts';
-export type * from './ports/build.ts';
-export type * from './ports/budget.ts';
-export type * from './ports/slice-spend.ts';
-export type * from './ports/worker-records.ts';
-export type * from './ports/release-hold-person.ts';
 export type * from './ports/pr-hold-person.ts';
-export type * from './ports/route-decision.ts';
-export type * from './ports/edit-hold.ts';
-export type * from './ports/fresh-agent-record.ts';
-export * from './ports/run-log.ts';
 export * from './rules/route-outcome.ts';
 export * from './rules/shape-route.ts';
 export * from './rules/person-outcome.ts';
 export * from './rules/sprint-findings.ts';
-export type * from './ports/ending-ask-record.ts';
-export type * from './ports/refused-slices.ts';
-export type * from './ports/refused-retries.ts';
 export * from './rules/refused-retry.ts';
-export type * from './ports/pinned-tips.ts';
-export type * from './ports/reap-record.ts';
-export type * from './ports/supervision-report.ts';
-export type * from './ports/fleetd-heartbeat.ts';
-export type * from './ports/slots.ts';
-export type * from './ports/processes.ts';
-export type * from './ports/performer.ts';
-export type * from './ports/agents.ts';
 export type * from './ports/trees.ts';
 export type * from './ports/clock.ts';
-export type * from './ports/watch.ts';
 export type * from './ports/scripts.ts';
-export type * from './ports/bounded-run.ts';
-export type * from './ports/verify-run.ts';
-export type * from './ports/desk.ts';
-export type * from './ports/desk-monitors.ts';
-export type * from './ports/claim-release.ts';
-export type * from './ports/agent-run.ts';
-export type { MachineReading } from './ports/machine.ts';
-export type { Machine as MachinePort } from './ports/machine.ts';
 export type * from './ports/detached.ts';
 export type * from './ports/process-probe.ts';
-export type * from './ports/agent-capabilities.ts';
-export type * from './ports/reexec.ts';
-export type * from './ports/fleet-state.ts';
-export type * from './ports/fixer-attempts.ts';
-export type * from './ports/ticket-record.ts';
-export type * from './ports/ticket-plan-record.ts';
 export type * from './ports/shape-round-record.ts';
-export * from './rules/auto-dispatch.ts';
-export * from './rules/auto-deliver.ts';
-export * from './rules/claim-only-slice.ts';
 export * from './rules/branch-given-up.ts';
-export * from './rules/restart-kept.ts';
-export * from './rules/merge-stopped.ts';
-export * from './rules/fleet-run.ts';
-export * from './rules/auto-verify.ts';
 export * from './rules/design-work.ts';
 export * from './rules/sprint-selection.ts';
 export * from './rules/plan-ref-age.ts';
@@ -712,27 +491,11 @@ export * from './rules/release-version.ts';
 export * from './rules/release-row-pr.ts';
 export * from './rules/release-head.ts';
 export * from './rules/release-prepare.ts';
-export * from './rules/release-hold-person.ts';
 export * from './rules/pr-hold-person.ts';
-export * from './rules/route-decision.ts';
-export * from './rules/route-decide-action.ts';
-export * from './rules/ticket-plan-retry.ts';
-export * from './rules/ticket-plan-retry-action.ts';
-export * from './rules/edit-hold.ts';
-export * from './rules/amend-target.ts';
-export * from './rules/amend-action.ts';
 export * from './rules/release-unbooked.ts';
 export * from './rules/sprint-scope.ts';
 export * from './rules/sprint-membership.ts';
 export * from './rules/sprint-member-gate.ts';
-export * from './rules/desk-dead.ts';
-export * from './rules/review-run.ts';
-export * from './rules/merge-identity.ts';
-export * from './rules/slice-pr-next.ts';
-export * from './rules/conflict-action.ts';
-export * from './rules/fleet-scope.ts';
-export * from './rules/pulse-branch.ts';
-export * from './rules/log-miss.ts';
 export * from './rules/delivery-placement.ts';
 export * from './rules/release-plan-rows.ts';
 export * from './rules/plan-owner.ts';
@@ -745,28 +508,13 @@ export * from './rules/release-approve-button.ts';
 export * from './rules/delivery-scope.ts';
 export * from './rules/sprint-delivery.ts';
 export * from './rules/tickets-section.ts';
-export * from './rules/agent-roles.ts';
-export * from './rules/agent-acts-on-branch.ts';
-export * from './rules/agent-time-left.ts';
-export * from './rules/agent-run-tokens.ts';
-export * from './rules/delivery-row-form.ts';
 export * from './rules/plan-head-lines.ts';
 export * from './rules/plan-head-fold.ts';
-export * from './rules/delivery-work-columns.ts';
 export * from './rules/status-pill.ts';
-export * from './rules/fleet-section.ts';
 export * from './rules/host-transport.ts';
 export * from './rules/tracker-transport.ts';
 export * from './rules/plan-open-questions.ts';
-export * from './rules/you-header.ts';
-export * from './rules/delivery-header.ts';
-export * from './rules/section-summary.ts';
 export * from './rules/todo-list.ts';
 export * from './rules/link-icon.ts';
-export * from './rules/fleet-not-working.ts';
 export * from './rules/scope-tickets.ts';
-export * from './rules/checkout-restore.ts';
-export * from './rules/live-review.ts';
-export * from './rules/pr-index-failure.ts';
 export * from './rules/stream-reopen-delay.ts';
-export * from './rules/stopped-entry.ts';

@@ -1,10 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import {
-  reconcile,
-  type PlanDrift,
-  type ReconcileReadings,
-  type SprintDrift,
-} from '../src/workflows/index.ts';
+import { type PlanDrift, type SprintDrift } from '../src/workflows/index.ts';
+import { reconcile, type ReconcileReadings } from '../src/workflows/reconcile-estate.ts';
+import { reconcile as reconcilePlans } from '../src/workflows/reconcile.ts';
 import { decided, refused } from '../src/workflows/decision.ts';
 import type { Worktree } from '../src/entities/worktree.ts';
 
@@ -123,6 +120,14 @@ describe('reconcile — the three scopes answer differently for one estate', () 
     expect(kinds).toContain('merged-not-delivered'); // its member plan's
     expect(kinds).toContain('sprint-outlived-release'); // the sprint's own
     expect(kinds).not.toContain('needs-attention'); // the non-member plan's
+  });
+
+  it('reports only plan and sprint findings at the workspace scope when no estate findings are given', () => {
+    const out = reconcilePlans(wide, { kind: 'workspace' });
+    if (!decided(out)) throw new Error('expected a decision');
+    const kinds = out.detail.findings.map((f) => f.kind);
+    expect(kinds).toContain('merged-not-delivered');
+    expect(kinds).not.toContain('worktree');
   });
 
   it('reports desks at the workspace scope and at neither narrower one', () => {

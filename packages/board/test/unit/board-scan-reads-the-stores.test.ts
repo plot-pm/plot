@@ -5,7 +5,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { PR_INDEX_VERSION } from '@plot-pm/domain/entities/pr-index';
-import { foreignPrIndexFile, hostFixture, prIndexFile } from '@plot-pm/domain/adapters';
+import { hostFixture, prIndexFile } from '@plot-pm/domain/adapters';
+import { foreignPrIndexFile } from '@plot-pm/domain/adapters/foreign-pr-index/foreign-pr-index-file';
 
 import type { BuildBoardOptions } from '../../src/server/board.ts';
 import { boardScanWalk } from '../../src/server/fleet.ts';

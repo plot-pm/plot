@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Board, Card, Fleet, SprintCard, StoryCard, TicketLaneGroups } from '../contract/schema.ts';
 import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
-import { AgentList } from './components/AgentList.tsx';
 import { BoardView } from './components/Board.tsx';
 import { Swimlanes } from './components/Swimlanes.tsx';
 import { SettingsView } from './components/SettingsView.tsx';
 import { readRegistration } from './lib/passkey-client.ts';
+import { ReleaseSection } from './components/ReleaseSection.tsx';
 import { PlanModal } from './components/PlanModal.tsx';
 import { SprintModal } from './components/SprintModal.tsx';
-import { boardTabOf, type BoardTab } from '@plot-pm/domain/rules/board-tab';
+import { BUILT_IN_BOARD_TABS, boardTabOf, boardTabPending, boardTabWaits, type BoardTab, type BuiltInBoardTab } from '@plot-pm/domain/rules/board-tab';
+import type { BoardExtensionListing } from '../contract/extension.ts';
+import { ExtensionTab } from './components/ExtensionTab.tsx';
 import { passkeySettings, type PasskeyRegistration } from '@plot-pm/domain/rules/passkey-settings';
 import { planLinkClick } from '@plot-pm/domain/rules/plan-link-click';
 import { revealsReleased } from '@plot-pm/domain/rules/workflow-phases';
@@ -21,7 +23,6 @@ import { StoriesTab } from './components/StoriesTab.tsx';
 import { StoryModal } from './components/StoryModal.tsx';
 import { boardLinksOf } from './lib/plan.ts';
 import { TicketHrefContext, type TicketHref } from './components/PlanTicketKeys.tsx';
-import { AmendReadingsContext, type AmendReadings } from './components/AmendControls.tsx';
 import { UnreachableOverlay } from './components/UnreachableOverlay.tsx';
 import { MultiSelect } from './components/ui/MultiSelect.tsx';
 import { listenForEvents, pollWhileShown } from './lib/event-listener.ts';
@@ -33,8 +34,8 @@ import {
   readerFrom,
   writeMineOnly,
   writeMineStrict,
-} from './lib/agent-rows/mine-filter.ts';
-import { planFileForSlug } from './lib/agent-rows/plan-level-row.tsx';
+} from './lib/mine-preference.ts';
+import { deliveryTab, shownExtensions } from './lib/tab-renderers.ts';
 import { archivedOn, boardPath, withArchived } from './lib/archived-toggle.ts';
 import { showOf, withShow } from './lib/show-toggle.ts';
 import {
@@ -193,19 +194,47 @@ const CLOSED_TIMEOUT_MS = 60_000;
  */
 type Tab = BoardTab;
 
+/** The labels of the built-in tabs. */
+const BUILT_IN_TAB_LABELS: Readonly<Record<BuiltInBoardTab, string>> = { discovery: 'Discovery', planning: 'Planning' };
+
+/** Replaces the URL's `?tab=` value without a history entry. */
+const writeTabRedirect = (redirect: Tab): void => {
+  const url = new URL(location.href);
+  url.searchParams.set('tab', redirect);
+  history.replaceState(null, '', url);
+};
+
 /**
  * Parse the tab from the URL. The decision is the domain's (`boardTabOf`); a
- * legacy value is replaced in the URL silently so existing bookmarks work.
+ * legacy value is replaced in the URL silently so existing bookmarks work. A
+ * value whose answer depends on the installed extensions (`boardTabWaits`)
+ * stays as it is until `/api/extensions` answers.
  */
-function parseTab(): Tab {
-  const { tab, redirect } = boardTabOf(new URLSearchParams(location.search).get('tab'));
-  if (redirect !== null) {
-    const url = new URL(location.href);
-    url.searchParams.set('tab', redirect);
-    history.replaceState(null, '', url);
-  }
+const parseTab = (): Tab => {
+  const param = new URLSearchParams(location.search).get('tab');
+  if (param !== null && boardTabWaits(param)) return param;
+  const { tab, redirect } = boardTabOf(param, []);
+  if (redirect !== null) writeTabRedirect(redirect);
   return tab;
-}
+};
+
+/**
+ * The installed board extensions as `/api/extensions` lists them, or `null`
+ * where the read fails or the answer holds no list: a failed read is unknown,
+ * not empty.
+ */
+const readExtensions = async (): Promise<BoardExtensionListing[] | null> => {
+  try {
+    // Bounded like the board and fleet polls: a read that never settles would
+    // hold the one-at-a-time guard and stop every later retry.
+    const res = await fetch(boardUrl('/api/extensions'), { signal: AbortSignal.timeout(POLL_TIMEOUT_MS) });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { extensions?: unknown };
+    return Array.isArray(body.extensions) ? (body.extensions as BoardExtensionListing[]) : null;
+  } catch {
+    return null;
+  }
+};
 
 /** The board's ticket card facts by ticket id, for the rows that offer *Create plan*. */
 const ticketFactsOf = (tickets: TicketLaneGroups | null | undefined): Map<string, CardFacts> => {
@@ -223,6 +252,21 @@ export function App() {
   const reader = useMemo(() => readerFrom(board?.server), [board?.server]);
   const [fleet, setFleet] = useState<Fleet | null>(null);
   const [tab, setTab] = useState<Tab>(parseTab);
+  // The installed board extensions; `null` until `/api/extensions` answers.
+  const [extensions, setExtensions] = useState<BoardExtensionListing[] | null>(null);
+  // The Delivery tab's renderer, registered by the Delivery extension's client
+  // module before the app first renders; `undefined` in a client built without it.
+  const delivery = deliveryTab();
+  // A tab that waited for the extension list resolves once the list is known.
+  useEffect(() => {
+    if (extensions === null || !boardTabWaits(tab)) return;
+    const answer = boardTabOf(
+      tab,
+      extensions.map((extension) => extension.id),
+    );
+    if (answer.redirect !== null) writeTabRedirect(answer.redirect);
+    if (answer.tab !== tab) setTab(answer.tab);
+  }, [extensions, tab]);
   // Swimlanes are a LAYOUT of the same board, not a third tab: the question is
   // still "where does this work stand", only grouped by story as well as phase.
   // Off by default — with one story, rows cost width and add nothing.
@@ -337,7 +381,7 @@ export function App() {
   // surface's default and `'0'` is a choice, and `mineMode` tells them apart.
   const [mineStrict, setMineStrict] = useState<string | undefined>(() => readMineStrict());
   useEffect(() => setMineStrict(readMineStrict()), [tab]);
-  const mode: MineMode = mineMode(reader, { mineOnly: mineOnly ? '1' : '0', strict: mineStrict }, tab);
+  const mode: MineMode = mineMode(reader, { mineOnly: mineOnly ? '1' : '0', strict: mineStrict }, tab === 'discovery' ? 'discovery' : tab === 'delivery' ? 'delivery' : 'planning');
   // The control writes the opposite of the effective mode, not the negation of
   // the stored key: on Discovery with no stored key the mode is already `mine`.
   const onMineStrict = () => {
@@ -390,6 +434,19 @@ export function App() {
   // to move, and what moves the row is a re-read of git — so re-reads are the
   // thing worth counting.
   const [pulse, setPulse] = useState(0);
+  // The extension list is read at mount, and again after each board poll
+  // until a read answers, so a board opened offline finds its tabs once it is
+  // back online. One read at a time.
+  const readingExtensions = useRef(false);
+  useEffect(() => {
+    if (extensions !== null || readingExtensions.current) return;
+    readingExtensions.current = true;
+    void readExtensions().then((list) => {
+      readingExtensions.current = false;
+      // A `delivery` entry with no Delivery renderer in this client is not a tab.
+      if (list !== null) setExtensions(shownExtensions(list, deliveryTab() !== undefined));
+    });
+  }, [extensions, pulse]);
   // How many Start work clicks are outstanding. Only used to decide the poll
   // rate: a live control deserves a live view, and only while it is live.
   const [starting, setStarting] = useState(0);
@@ -994,19 +1051,6 @@ export function App() {
   );
 
   /**
-   * The plan file of the board card whose `slug` is `slug`, or `''`.
-   *
-   * A plan-level row names a plan by slug and carries no file, so its plan link
-   * reads the file from the card. `''` before the board loads or where no card
-   * holds the slug: the row then renders the slug with no link.
-   */
-  const planFileForSlugOnBoard = useCallback(
-    (slug: string): string =>
-      board ? planFileForSlug(board.columns.flatMap((c) => c.cards), slug) : '',
-    [board],
-  );
-
-  /**
    * Open a fleet row's plan in the modal; report whether it did.
    *
    * A false answer lets the row's anchor navigate to the plain plan page, which
@@ -1141,10 +1185,6 @@ export function App() {
   const discoveryLinks = useMemo(() => (board ? boardLinksOf(board) : undefined), [board]);
   // Every plan link below links its ticket keys through the same lookup the cards use.
   const ticketHref = useMemo<TicketHref>(() => (key) => discoveryLinks?.ticketHref(key), [discoveryLinks]);
-  const amendReadings = useMemo<AmendReadings>(
-    () => ({ rows: fleet?.rows ?? [], roleRuns: fleet?.roleRuns ?? [], editHolds: board?.editHolds, unattended: board?.unattended === true }),
-    [fleet, board],
-  );
   /** Each ticket's card facts by id, for the agent rows' menus. */
   const ticketFacts = useMemo(() => ticketFactsOf(board?.tickets), [board?.tickets]);
 
@@ -1320,7 +1360,6 @@ export function App() {
 
   return (
     <TicketHrefContext.Provider value={ticketHref}>
-    <AmendReadingsContext.Provider value={amendReadings}>
     {/* The offline reason for every write control that reads no `*Info`
         object. A copy dims nothing, so no scrim blocks those controls. */}
     <WriteBlock.Provider value={offline ? OFFLINE_REASON : null}>
@@ -1369,11 +1408,10 @@ export function App() {
         */}
         {/* Tab order: Discovery · Planning · Delivery — strategy → artifacts → execution */}
         <nav className="mr-auto flex min-w-0 flex-wrap gap-1" aria-label="Views">
-          {([
-            ['discovery', 'Discovery'],
-            ['planning', 'Planning'],
-            ['delivery', 'Delivery'],
-          ] as const).map(([key, label]) => (
+          {[
+            ...BUILT_IN_BOARD_TABS.map((key) => [key, BUILT_IN_TAB_LABELS[key]] as const),
+            ...(extensions ?? []).map((extension) => [extension.id, extension.label] as const),
+          ].map(([key, label]) => (
             <button
               key={key}
               type="button"
@@ -1518,109 +1556,55 @@ export function App() {
           ) : (
             <p className="text-sm text-slate-500">Loading…</p>
           )
-        ) : tab === 'delivery' ? (
+        ) : boardTabPending(
+            tab,
+            extensions === null ? null : extensions.map((extension) => extension.id),
+          ) ? (
+          // Until the list answers, and for the one render before a redirect
+          // lands, a waiting tab shows no other tab's content.
+          <p className="text-sm text-slate-500">Loading…</p>
+        ) : tab === 'delivery' && delivery && !extensions?.some((extension) => extension.id === tab && extension.client) ? (
           fleet ? (
             // The poll rate is the client's own, and it is passed rather than
             // re-declared so the countdown cannot drift from the interval it
-            // counts toward. null when the tab is not open — and it always is
-            // here, which is why the hidden case is asserted at the component.
-            <AgentList
-              fleet={fleet}
-              ticketFacts={ticketFacts}
-              phaseMap={board?.phaseMap}
-              stories={board ? (board.storyLanes ?? []).filter((l) => l.lane === 'Draft' || l.lane === 'Active').flatMap((l) => l.stories) : []}
-              pollSeconds={FLEET_POLL_MS / 1000}
-              staleSeconds={fleetStaleSeconds}
-              onOpenPlan={onOpenPlanFile}
-              // The Start work button on an eligible row needs the same three
-              // things the cards give it. `cardForPlanFile` is the lookup the
-              // plan link already uses — a row is not a Card, and a plan with
-              // no card gets no button rather than a broken one. `pulse` counts
-              // BOARD refreshes, which is what moves a started row.
-              cardForPlanFile={cardForPlanFile}
-              planFileForSlug={planFileForSlugOnBoard}
-              // The board's own Planning cards — `AgentList` builds its plan
-              // index from these plus the fleet's draft plans, so every row
-              // naming a plan resolves through the same index a card's own
-              // `PlanLink` does.
-              cards={allCards}
-              dispatch={dispatchInfo}
-              // The other half of what a row can DO. Until now the Delivery tab
-              // was given only dispatch, so its menu could offer only `Start
-              // work` — and a Draft plan's row, whose one available act is
-              // approving, got a dead menu.
-              approve={approveInfo}
-              // The third act a row can offer, and the only one on this slice.
-              // It reaches the agent panel rather than the row menu: the
-              // control needs a text box for the answer, which a menu item has
-              // nowhere to put.
-              continueWith={continueInfo}
-              restartWith={restartInfo}
-              // The fourth act, and the only one belonging to a row that is not
-              // a branch. It reaches the ISSUE rows in WAITING ON YOU, which
-              // read it together with `fleet.issueAnswer` — this flag says the
-              // board can act, that one says the tracker can be asked, and an
-              // action needs both.
-              idea={ideaInfo}
-              story={storyInfo}
-              // The fifth act, and the only one belonging to a SLICE rather than
-              // a plan or a branch: Slice this plan sends an `unsliced-wave` to
-              // `/plot-reslice`. It shares the idea binding today, and reaches
-              // the slice rows in the review sections where a tangled slice lands.
-              reslice={resliceInfo}
-              // The sixth act, and the only one belonging to a plan on the
-              // OTHER end of the lifecycle: Deliver sends a fully-merged plan to
-              // `/plot-deliver`. It reaches the same PLAN rows Approve does, in
-              // the row menu, gated on the card's `deliverable` bit rather than
-              // on a Draft phase.
-              deliver={deliverInfo}
-              // The seventh act, and the complement of Dispatch on an approved
-              // plan: Implement prepares one slice via `/plot-implement`. It
-              // reaches the same PLAN rows Approve and Deliver do, in the row
-              // menu, gated on the card having eligible work.
-              implement={implementInfo}
-              // The eighth act, and the only one belonging to a BROKEN agent
-              // rather than a plan or branch: Drop removes a registry manifest.
-              // It reaches the agent rows in WAITING ON YOU.
-              drop={dropInfo}
-              pulse={pulse}
-              onStarting={onStarting}
-              // The agent panel's BRANCH and PLAN facts are destinations.
-              // `onOpenPlanFile` is already passed as `onOpenPlan`; this is the
-              // branch half, and the row it reveals wears the ring below.
-              onRevealBranch={revealBranch}
-              highlightBranch={highlightBranch}
-              revealNonce={revealNonce}
-              // WHO IS READING, for the "only my work" filter. It rides on the
-              // BOARD payload while the rows ride on the fleet, and the two are
-              // fetched separately — so this is `undefined` until the first board
-              // lands, which the filter reads as an unknown reader and hides
-              // nothing. A filter that emptied the view for one poll interval
-              // while the identity caught up would be the worse failure.
-              server={board?.server}
-              // THE REPOSITORY'S CI READING, same rule as `server` above: it
-              // rides on the BOARD payload, not the fleet, so this is
-              // `undefined` until the first board lands — which
-              // `defaultBranchStatus` reads as "no reading" and shows nothing,
-              // never a guessed green.
-              defaultBranch={board?.defaultBranch}
-              // THE BOARD'S OWN CHECKOUT, same rule as `defaultBranch` above:
-              // rides on the BOARD payload, undefined until the first board
-              // lands, which `checkoutHealthStatus` reads as "say nothing".
-              checkoutClean={board?.checkoutClean}
-              // THE BOARD'S OWN SPAWN CONTRACT, same rule as `checkoutClean`
-              // above: rides on the BOARD payload, undefined until the first
-              // board lands, which `spawnerStatus` reads as "unknown".
-              spawnContract={board?.spawnContract}
-              passkey={passkey}
-              lastRelease={board?.lastRelease ?? null}
-              releaseHold={board?.releaseHold}
-              mainRunBlocked={board?.mainRunBlocked}
-              prHolds={board?.prHolds}
-            />
+            // counts toward. Every action entry is the effective one, so a
+            // frozen page dims the Delivery tab's controls as it dims the cards'.
+            delivery.render({
+              fleet,
+              board,
+              ticketFacts,
+              pollSeconds: FLEET_POLL_MS / 1000,
+              staleSeconds: fleetStaleSeconds,
+              onOpenPlan: onOpenPlanFile,
+              cardForPlanFile,
+              cards: allCards,
+              dispatch: dispatchInfo,
+              approve: approveInfo,
+              continueWith: continueInfo,
+              restartWith: restartInfo,
+              idea: ideaInfo,
+              story: storyInfo,
+              reslice: resliceInfo,
+              deliver: deliverInfo,
+              implement: implementInfo,
+              drop: dropInfo,
+              pulse,
+              onStarting,
+              onRevealBranch: revealBranch,
+              highlightBranch,
+              revealNonce,
+              passkey,
+            })
           ) : (
             <p className="text-sm text-slate-500">Loading…</p>
           )
+        ) : tab !== 'planning' && extensions?.some((extension) => extension.id === tab) ? (
+          <ExtensionTab
+            key={tab}
+            listing={extensions.find((extension) => extension.id === tab)!}
+            board={board}
+            onOpenPlanFile={onOpenPlanFile}
+          />
         ) : error && !board ? (
           // DEGRADE, DO NOT HIDE — applied where it had not reached yet.
           //
@@ -1666,6 +1650,8 @@ export function App() {
                 one below.
               </p>
             )}
+          {/* The release, read from git and the host through its own route, never from the fleet payload. */}
+          <ReleaseSection passkey={passkey} />
           {lanes ? (
             <Swimlanes
               board={withEffectiveDispatch(planningBoard ?? board)}
@@ -1752,7 +1738,6 @@ export function App() {
       )}
     </div>
     </WriteBlock.Provider>
-    </AmendReadingsContext.Provider>
     </TicketHrefContext.Provider>
   );
 }

@@ -1,10 +1,8 @@
 import { deliver, refused, type DeliverBranchReading } from '@plot-pm/domain';
 import type { Host, PlanStore, Refs } from '@plot-pm/domain';
-import { carriedWorkOrCommits } from '@plot-pm/domain/rules/claim-only-slice';
 import { commitVerdict, isForeignCommit } from '@plot-pm/domain/rules/commit-evidence';
 import { crossRepoReferences, type CrossRepoReference } from '@plot-pm/domain/rules/cross-repo-reference';
-import { mergedRowByHead } from '@plot-pm/domain/rules/merged-row';
-import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
+import { reusedSliceBranches } from '@plot-pm/domain/rules/known-pr';
 
 /**
  * What the shell asks about, and the shape it gets back.
@@ -93,6 +91,40 @@ const branchesOf = (
   return [...seen.values()];
 };
 
+/**
+ * The directory that holds a plan file, as the plan file names it.
+ *
+ * @param planFile - the plan's path, relative to the repository root or absolute.
+ * @returns the path before the last `/`, or `.` where the path has none.
+ */
+const planDirOf = (planFile: string): string => {
+  const at = planFile.lastIndexOf('/');
+  return at < 0 ? '.' : planFile.slice(0, at);
+};
+
+/**
+ * Every plan in the directory that holds `planFile`, this plan included.
+ *
+ * Each path is built in the form `planFile` takes, so `reusedSliceBranches`
+ * names this plan by the same string the caller passed.
+ *
+ * @param planStore - the store that lists the directory and reads the plans.
+ * @param planFile - the plan's path, resolved in the configured plan directory.
+ * @returns the parsed plans, or null where the directory cannot be listed or a plan cannot be read.
+ */
+const plansBeside = async (
+  planStore: PlanStore,
+  planFile: string,
+): Promise<Parameters<typeof reusedSliceBranches>[0] | null> => {
+  const dir = planDirOf(planFile);
+  const names = await planStore.listDir(dir);
+  if (!names.ok) return null;
+  const files = names.value.filter((name) => name.endsWith('.md')).map((name) => (dir === '.' ? name : `${dir}/${name}`));
+  if (!files.includes(planFile)) files.push(planFile);
+  const records = await planStore.readPlans(files);
+  return records.ok ? records.value : null;
+};
+
 /** How one branch's merge state resolved. */
 type BranchMergeState = 'merged' | 'not-merged' | 'unknown';
 
@@ -144,42 +176,34 @@ const commitMergeState = async (
  *
  * A branch that names commits is decided by those commits. A branch with a
  * cross-repo reference is asked of the repository each reference names, through
- * `Host.prState`, and this repository's store is not read for it. A branch with
- * no reference is read from this repository's store first, and the host is
- * asked only for what the store could not answer.
- *
- * THE STORE NEVER SAYS NO. A branch with no row, a row that is not a terminal
- * `MERGED`, or no store at all all mean *ask the host* — never *not merged* —
- * which is `PrIndexStore`'s own contract and *A Decision Reads The Index* in
- * `CLAUDE.md`. Only a branch the store answers from a `MERGED` row costs no
- * host call; every other unreferenced branch asks `Host.prMerged`, ONE CALL PER BRANCH,
- * because that port is the question the domain already owns and a controller
- * may not spawn to answer it itself.
+ * `Host.prState`. A branch with no reference asks `Host.prMerged`, one call per
+ * branch, which reads the host's `mergedAt`.
  *
  * `unknown` is reported rather than folded into `not-merged` — the defect
  * `deliverabilityOf` exists to fix: silence from the host is not permission to
  * refuse a delivery as unmerged, it is a reason to refuse as `cannot-tell`.
  *
- * @param ports - the store to read for an unreferenced branch, and the host to ask for the rest.
- * @param connector - which connector's store to read (the host's own backend word).
+ * @param ports - the host to ask, and the refs that read a named commit.
+ * A branch in `reused` reads `unknown` where the host says
+ * `merged`: another plan's slice names the same branch, so a merged PR under
+ * that name does not tell which plan it carried (`branch-name-reused`).
+ *
  * @param branches - the plan's branch names.
+ * @param reused - the branches whose merged answer does not confirm this plan's slice.
  * @returns one state per branch, keyed by branch name.
  */
 const mergedBranches = async (
-  ports: { host: Host; prIndex: PrIndexStore; refs: Refs; defaultBranch?: string },
-  connector: string,
+  ports: { host: Host; refs: Refs; defaultBranch?: string },
   branches: readonly NamedBranch[],
+  reused: ReadonlySet<string> = new Set(),
 ): Promise<Map<string, BranchMerge>> => {
-  const read = await ports.prIndex.read(connector);
-  const held = read.ok ? read.value : null;
-
   const states = new Map<string, BranchMerge>();
   const set = (branch: string, state: BranchMergeState): void => {
     states.set(branch, { state, names: [branch] });
   };
   for (const { branch, commits, prRefs } of branches) {
     // A SLICE THAT NAMES COMMITS IS DECIDED BY THEM, and by nothing else. The
-    // PR store and the host answer for a PR that carried the work; this slice
+    // host answers for a PR that carried the work; this slice
     // was completed by a direct push, so a PR under its name, merged or not,
     // says nothing about it. A named commit the default branch lacks keeps the
     // slice open.
@@ -217,15 +241,9 @@ const mergedBranches = async (
       });
       continue;
     }
-    // A BRANCH WITH NO REFERENCE IS READ FROM THIS REPOSITORY'S STORE. A row
-    // there describes a PR of this repository, so it answers only for a branch
-    // whose PR lives here.
-    if (held !== null && mergedRowByHead(held, branch) !== undefined) {
-      set(branch, 'merged');
-      continue;
-    }
     const answer = await ports.host.prMerged(branch);
-    set(branch, answer.ok ? answer.value : 'unknown');
+    const state = answer.ok ? answer.value : 'unknown';
+    set(branch, state === 'merged' && reused.has(branch) ? 'unknown' : state);
   }
   return states;
 };
@@ -259,12 +277,10 @@ export interface DeliverabilityPorts {
   defaultBranch?: string;
   /** Reads the plan — which branches it names, and which it gave up. */
   planStore: PlanStore;
-  /** Answers whether the host merged a branch, for what the store cannot. */
+  /** Answers whether the host merged a branch. */
   host: Host;
-  /** Reads what a merge commit changed. */
+  /** Reads whether a named commit reached the default branch. */
   refs: Refs;
-  /** The checkout's record of what the host last said about its PRs. */
-  prIndex: PrIndexStore;
 }
 
 export const deliverabilityOf = async (
@@ -305,18 +321,29 @@ export const deliverabilityOf = async (
   // whose text cannot be read names none, and its branches ask `prMerged`.
   const text = await ports.planStore.readText(planFile);
   const named = branchesOf(plan, crossRepoReferences(text.ok && text.value !== null ? text.value : ''));
-  // THE CONNECTOR IS THE HOST'S OWN WORD, the same string `pr-index-lookup.ts`
-  // takes — `pr-index-file`'s store is kept one file per connector, and asking
-  // under the wrong name would read (or write) a different host's rows.
-  const backend = await ports.host.backend();
-  const connector = backend.ok ? backend.value : 'github';
   // A DEFERRED BRANCH IS NOT ASKED. It is silent by rule, so its merge state
   // decides nothing, and asking it could only spend a host call or turn an
   // `unknown` into a `cannot-tell` refusal for a branch delivery ignores.
+  // A BRANCH NAME ANOTHER PLAN'S SLICE ALSO NAMES DOES NOT CONFIRM. The other
+  // plans are the ones beside this plan file, which the caller resolved in the
+  // configured `Plan directory`; `PlanStore.listPlans` reads `docs/plans` only.
+  // A plan directory that cannot be listed or read refuses as `cannot-tell`.
+  const others = await plansBeside(ports.planStore, planFile);
+  if (others === null) {
+    return {
+      ...empty,
+      deliverable: false,
+      reason: 'cannot-tell',
+      refusal: `cannot read the plans in '${planDirOf(planFile)}' to tell whether another plan names a branch of '${planFile}' — refusing rather than guessing.`,
+    };
+  }
+  const reused = new Set(
+    reusedSliceBranches(others).filter((r) => r.plan === planFile).map((r) => r.branch),
+  );
   const merged = await mergedBranches(
-    { host: ports.host, prIndex: ports.prIndex, refs: ports.refs, defaultBranch: ports.defaultBranch },
-    connector,
+    { host: ports.host, refs: ports.refs, defaultBranch: ports.defaultBranch },
     named.filter((b) => !b.deferred),
+    reused,
   );
 
   // A HOST THAT COULD NOT ANSWER REFUSES AS `cannot-tell`, NEVER AS UNMERGED.
@@ -332,11 +359,15 @@ export const deliverabilityOf = async (
   if (unresolved.length > 0) {
     const confirmed = named.filter((b) => stateOf(b.branch) === 'merged').length;
     const names = unresolved.join(', ');
+    const held = named.filter((b) => stateOf(b.branch) === 'unknown' && reused.has(b.branch)).map((b) => b.branch);
+    const heldNote = held.length > 0
+      ? ` ${held.join(', ')} hold as branch-name-reused: a slice of another plan names the same branch, so its merged PR does not tell which plan it carried. Rename the branch in one of the plans.`
+      : '';
     return {
       ...empty,
       deliverable: false,
       reason: 'cannot-tell',
-      refusal: `cannot tell whether ${unresolved.length} branch(es) merged: ${names}. The host did not answer — try again rather than treating silence as unmerged. A slice that names a commit in another repository (\`owner/repo@sha\`) cannot be read from here: mark it deferred, or name a commit of this repository.`,
+      refusal: `cannot tell whether ${unresolved.length} branch(es) merged: ${names}. The host did not answer — try again rather than treating silence as unmerged. A slice that names a commit in another repository (\`owner/repo@sha\`) cannot be read from here: mark it deferred, or name a commit of this repository.${heldNote}`,
       merged: confirmed,
     };
   }
@@ -352,13 +383,9 @@ export const deliverabilityOf = async (
       }
       continue;
     }
-    // ASKED ONLY WHERE IT COULD REPORT. A deferred branch is silent by rule and
-    // an unmerged one refuses the delivery outright, so neither is worth a host
-    // call — which is what keeps this inside the per-branch budget delivery
-    // already spends.
-    const carriedWork = didMerge && !b.deferred
-      ? await carriedWorkOrCommits(ports, b.branch, b.commits)
-      : 'unknown';
+    // A merged branch that names a commit carried work; no other reading
+    // answers whether a merged PR carried any.
+    const carriedWork = didMerge && !b.deferred && b.commits.length > 0 ? true : 'unknown';
     branches.push({ branch: b.branch, deferred: b.deferred, merged: didMerge, carriedWork });
   }
 

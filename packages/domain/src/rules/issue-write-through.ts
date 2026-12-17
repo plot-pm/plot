@@ -1,5 +1,5 @@
-import type { IssueIndex, IssueIndexRow } from '../entities/issue-index.ts';
-import type { IssueWrite } from '../entities/issue-write.ts';
+import type { IssueIndex, IssueIndexRow } from '../entities/issue-rows.ts';
+import type { IssueWrite } from '../entities/issue-rows.ts';
 import { foldIssueRows } from './fold-issue-rows.ts';
 
 /** The `statusCategory` word that closes an issue, as {@link foldChangedIssueRows} reads it. */

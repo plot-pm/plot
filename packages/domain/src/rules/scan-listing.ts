@@ -1,6 +1,7 @@
 import type { PrListingCompleteness, PrListingRow } from '../ports/host.ts';
 import { sinceWatermark } from './known-pr.ts';
 import { refusalKind } from './refusal.ts';
+import { type ReportedListingRow, type CarriedPrStates, encodeListingKey } from './carried-states.ts';
 
 /** One GitHub PR row as the host's plain or rich `pr-list` JSON carries it. */
 export interface ScanListingRow {
@@ -130,18 +131,6 @@ export const parseScanListingRows = (stdout: string): ScanListingRow[] | null =>
 };
 
 /**
- * Encodes a branch name the way `plot-fleet-scan.sh`'s `cache_key` does:
- * `_` to `__`, then `/` to `_`.
- *
- * @param branch - the branch name.
- * @returns the encoded key, or null where the name is not a non-empty string.
- */
-export const encodeListingKey = (branch: unknown): string | null =>
-  typeof branch === 'string' && branch !== ''
-    ? branch.replace(/_/g, '__').replace(/\//g, '_')
-    : null;
-
-/**
  * Renders a listing into the shape `plot-fleet-scan.sh`'s `carried_listing`
  * reads: one `key<TAB>state<TAB>checks<TAB>draft` line per branch, `-` for an
  * absent checks or draft, then `.branches`, `.list-complete` where
@@ -167,28 +156,6 @@ export const renderScanListing = (rows: readonly ScanListingRow[], complete: boo
   lines.push('.list-arrived\t1\t-\t-\n');
   return lines.join('');
 };
-
-/** A rendered listing read back: each branch key's PR state, and whether the listing is whole. */
-export interface CarriedPrStates {
-  /** The PR state word per branch, keyed by {@link encodeListingKey}. */
-  states: ReadonlyMap<string, string>;
-  /** Whether the listing carried `.list-complete`. */
-  complete: boolean;
-  /** Every branch line the listing carried, with its checks and draft words as written. */
-  rows: readonly ReportedListingRow[];
-}
-
-/** One branch line of a listing the scan reports on stderr. */
-export interface ReportedListingRow {
-  /** The branch, encoded by {@link encodeListingKey}. */
-  key: string;
-  /** The PR state word. */
-  state: string;
-  /** The checks word, or `-` where the row carried none. */
-  checks: string;
-  /** The draft word, or `-` where the row carried none. */
-  draft: string;
-}
 
 /**
  * Reads a listing that {@link renderScanListing} wrote back into PR states,
@@ -442,3 +409,5 @@ export const foldPulseListing = (open: PulseListingCall, settled: PulseListingCa
       || (settledRows.length > 0 && settledRows.length < limit && openRows.length < limit));
   return { verdict: worst, listing: readCarriedPrStates(renderScanListing([...kept.values()], complete)!), said: '' };
 };
+
+export { type ReportedListingRow, type CarriedPrStates, encodeListingKey } from './carried-states.ts';

@@ -1,4 +1,5 @@
-import { ticketPlanRecordFile, ticketRecordFile } from '@plot-pm/domain/adapters';
+import { ticketPlanRecordFile } from '@plot-pm/domain/adapters';
+import { ticketRecordFile } from '@plot-pm/domain/adapters/ticket-record/ticket-record-file';
 import type { TicketPlanRecord } from '@plot-pm/domain/entities/ticket-plan-record';
 import type { TicketPlanRecordStore } from '@plot-pm/domain/ports/ticket-plan-record';
 import type { TicketRecordStore } from '@plot-pm/domain/ports/ticket-record';

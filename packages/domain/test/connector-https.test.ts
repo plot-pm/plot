@@ -6,7 +6,6 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { budgetFile } from '../src/adapters/budget/budget-file.ts';
 import {
   connectorHttps,
   headerNumber,
@@ -15,8 +14,6 @@ import {
   type ConnectorCall,
   type ConnectorReply,
 } from '../src/adapters/host/connector-https.ts';
-import { slotsFile } from '../src/adapters/slots/slots-file.ts';
-import { decodeEntry, type BudgetEntry } from '../src/entities/budget.ts';
 import type { LimitObservation } from '../src/ports/host.ts';
 
 const servers: net.Server[] = [];
@@ -66,27 +63,10 @@ const BITBUCKET = (url: string, over: Partial<ConnectorCall> = {}): ConnectorCal
   url: new URL(`${url}/2.0/repositories/ws/repo/pullrequests`),
   method: 'GET',
   headers: { Authorization: 'Basic Zml4dHVyZQ==' },
-  connector: 'bitbucket',
-  account: 'ws',
-  spend: (reply) => {
-    const limit = reply === null ? null : (headerNumber(reply.headers['x-ratelimit-limit']) ?? null);
-    return limit === null
-      ? { bucket: 'api', limit: 1000, remaining: null, resetAt: null, basis: 'predicted' }
-      : { bucket: 'api', limit, remaining: headerNumber(reply?.headers['x-ratelimit-remaining']), resetAt: null, basis: 'actual' };
-  },
   ...over,
 });
 
-const transport = (over: Parameters<typeof connectorHttps>[0] = {}) => {
-  const home = join(root, 'budget');
-  const budget = budgetFile({ home, env: { PLOT_CALLER: 'board' } });
-  const slots = slotsFile({ home, isAlive: () => true });
-  const entries = async (): Promise<BudgetEntry[]> => {
-    const lines = await budget.lines();
-    return lines.ok ? lines.value.map(decodeEntry).filter((e): e is BudgetEntry => e !== null) : [];
-  };
-  return { https: connectorHttps({ env: {}, budget, slots, pollMs: 20, ...over }), entries };
-};
+const transport = (over: Parameters<typeof connectorHttps>[0] = {}) => ({ https: connectorHttps({ env: {}, ...over }) });
 
 describe('one request through the shared transport', () => {
   it('sends the caller headers and JSON body, and parses a JSON reply', async () => {
@@ -95,7 +75,7 @@ describe('one request through the shared transport', () => {
       res.end('{"size":1}');
     });
     const { https } = transport();
-    const sent = await https.exchange(BITBUCKET(api.url, { method: 'POST', body: { a: 1 } }));
+    const sent = await https.send(BITBUCKET(api.url, { method: 'POST', body: { a: 1 } }));
     expect(sent).toMatchObject({ reply: { status: 200, body: { size: 1 } } });
     expect(api.seen[0]?.headers.authorization).toBe('Basic Zml4dHVyZQ==');
     expect(api.seen[0]?.headers['content-type']).toBe('application/json');
@@ -145,47 +125,6 @@ describe('one request through the shared transport', () => {
   });
 });
 
-describe('the ledger entry', () => {
-  it('carries the connector, account and bucket the caller named, basis predicted with no headers', async () => {
-    const api = await stub((_, res) => {
-      res.writeHead(200);
-      res.end('{}');
-    });
-    const { https, entries } = transport({ now: () => 1_788_000_000_000 });
-    await https.exchange(BITBUCKET(api.url));
-    expect(await entries()).toEqual([
-      {
-        key: { connector: 'bitbucket', account: 'ws', bucket: 'api' },
-        at: 1_788_000_000_000,
-        spent: 1,
-        limit: 1000,
-        remaining: null,
-        resetAt: null,
-        basis: 'predicted',
-        caller: 'board',
-        op: 'unknown',
-      },
-    ]);
-  });
-
-  it('records basis actual where the caller reads a window off the headers', async () => {
-    const api = await stub((_, res) => {
-      res.writeHead(200, { 'X-RateLimit-Limit': '1000', 'X-RateLimit-Remaining': '990' });
-      res.end('{}');
-    });
-    const { https, entries } = transport();
-    await https.exchange(BITBUCKET(api.url));
-    expect((await entries())[0]).toMatchObject({ limit: 1000, remaining: 990, basis: 'actual' });
-  });
-
-  it('charges a request that got no answer, with no reply to read', async () => {
-    const { https, entries } = transport();
-    const sent = await https.exchange(BITBUCKET('http://127.0.0.1:9'));
-    expect(sent).toMatchObject({ error: expect.any(String), timedOut: false });
-    expect(await entries()).toHaveLength(1);
-  });
-});
-
 describe('the request bound', () => {
   it('is 30 s by default', () => {
     expect(REQUEST_BOUND_MS).toBe(30_000);
@@ -196,47 +135,6 @@ describe('the request bound', () => {
     const api = await stub(() => undefined);
     const { https } = transport({ boundMs: 80 });
     expect(await https.send(BITBUCKET(api.url))).toEqual({ error: 'timeout', timedOut: true });
-  });
-});
-
-describe('host slots', () => {
-  it('holds no more requests in flight than the ledger bound for the connector and account', async () => {
-    let live = 0;
-    let peak = 0;
-    const api = await stub((_, res) => {
-      live += 1;
-      peak = Math.max(peak, live);
-      setTimeout(() => {
-        live -= 1;
-        res.writeHead(200, { 'X-RateLimit-Limit': '100', 'X-RateLimit-Remaining': '99' });
-        res.end('{}');
-      }, 30);
-    });
-    const { https } = transport();
-    await https.exchange(BITBUCKET(api.url));
-    peak = 0;
-    const calls = await Promise.all(Array.from({ length: 12 }, () => https.exchange(BITBUCKET(api.url))));
-    expect(calls.every((c) => 'reply' in c)).toBe(true);
-    expect(peak).toBeLessThan(12);
-  });
-
-  it('takes no slot where the ledger licenses no bound', async () => {
-    let live = 0;
-    let peak = 0;
-    const api = await stub((_, res) => {
-      live += 1;
-      peak = Math.max(peak, live);
-      setTimeout(() => {
-        live -= 1;
-        res.writeHead(200);
-        res.end('{}');
-      }, 30);
-    });
-    const { https } = transport();
-    const unknown = (): ConnectorCall =>
-      BITBUCKET(api.url, { connector: 'jira', account: 'unknown', spend: () => ({ bucket: 'api', limit: null, remaining: null, resetAt: null, basis: 'unknown' }) });
-    await Promise.all(Array.from({ length: 6 }, () => https.exchange(unknown())));
-    expect(peak).toBe(6);
   });
 });
 

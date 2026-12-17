@@ -1,7 +1,7 @@
 import type { ItemStatus, MoscowTier } from '../entities/sprint.ts';
 import { normalizeVersion } from '../entities/release.ts';
 import { keyFromText } from '../rules/sprint-release.ts';
-import { liveOnMerge } from '../rules/pulse-omits-plan.ts';
+import { liveOnMerge } from '../rules/counted-slices.ts';
 import {
   type Caller,
   type Outcome,

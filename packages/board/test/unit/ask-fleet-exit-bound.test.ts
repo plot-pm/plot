@@ -31,7 +31,8 @@ describe('plot-ask fleet as a process', () => {
     try {
       const bundle = path.join(dir, 'plot-ask.mjs');
       await build({
-        entryPoints: [path.join(here, '../../src/server/entry/main.ts')],
+        // The entry `build.ts` names for `plot-ask.mjs`.
+        entryPoints: [path.join(here, '../../src/server/fleet-ask.ts')],
         bundle: true,
         platform: 'node',
         format: 'esm',

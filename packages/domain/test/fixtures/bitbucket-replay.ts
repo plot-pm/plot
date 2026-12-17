@@ -1,13 +1,9 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { budgetFile } from '../../src/adapters/budget/budget-file.ts';
-import { bbLedgerFile } from '../../src/adapters/host/bb-ledger-file.ts';
 import { bitbucketApi, type BitbucketApi } from '../../src/adapters/host/bitbucket-api.ts';
-import { slotsFile } from '../../src/adapters/slots/slots-file.ts';
 import type { PrListingQuery } from '../../src/ports/host.ts';
 
 /** The base URL the recorded `next` links name. */
@@ -107,22 +103,17 @@ export const startBitbucketReplay = async (exchanges: readonly BitbucketExchange
 };
 
 /**
- * A client against a stub, with its own ledger, `bb` state and slot directory under a new
- * temp directory, and a fixture credential.
+ * A client against a stub with a fixture credential.
  *
  * @param base - the stub's base URL.
- * @returns the client and the call that removes its temp directory.
+ * @returns the client and a cleanup call, which has nothing left to remove.
  */
 export const bitbucketReplayClient = (base: string): { api: BitbucketApi; cleanup: () => void } => {
-  const home = mkdtempSync(join(tmpdir(), 'plot-bitbucket-replay-'));
   const api = bitbucketApi({
     origin: `git@bitbucket.org:${RECORDED_SLUG}.git`,
     env: { BITBUCKET_API_BASE: base, BB_EMAIL: 'fixture@example.test', BB_TOKEN: 'fixture' },
-    budget: budgetFile({ home }),
-    slots: slotsFile({ home, isAlive: () => true }),
-    ledger: bbLedgerFile({ env: { BB_STATE_DIR: join(home, 'bb') }, log: () => undefined }),
   });
-  return { api, cleanup: () => rmSync(home, { recursive: true, force: true }) };
+  return { api, cleanup: () => undefined };
 };
 
 /**

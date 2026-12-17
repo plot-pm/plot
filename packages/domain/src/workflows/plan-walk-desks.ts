@@ -1,8 +1,17 @@
 import { answered, failed, type PortResult } from '../port-result.ts';
-import type { AgentDesk, Agents } from '../ports/agents.ts';
-import type { ProcessReading, Processes } from '../ports/processes.ts';
+import type { AgentDesk, KnownDeskReadings, ProcessReading } from '../entities/desk-readings.ts';
 import type { Trees } from '../ports/trees.ts';
 import type { BranchStageReadings } from './plan-walk-branches.ts';
+
+/** The desk reader the desk stage asks: one desk's markers, question, pid and exit record. */
+export interface DeskAgentReader {
+  desk(worktree: string): Promise<PortResult<AgentDesk>>;
+}
+
+/** The process reader the desk stage asks: the worker state of one desk. */
+export interface DeskProcessReader {
+  workerState(worktree: string, hasPr: boolean, known?: KnownDeskReadings): Promise<PortResult<ProcessReading>>;
+}
 
 /** One branch with a worktree on this machine, and every reading about who works it. */
 export interface DeskReading {
@@ -10,9 +19,9 @@ export interface DeskReading {
   branch: string;
   /** The worktree's absolute path. */
   worktree: string;
-  /** The desk's markers, question, pid and exit record, from {@link Agents.desk}. */
+  /** The desk's markers, question, pid and exit record, from `DeskAgentReader.desk`. */
   desk: AgentDesk;
-  /** The process table's reading of the desk's worker, from {@link Processes.workerState}. */
+  /** The process table's reading of the desk's worker, from `DeskProcessReader.workerState`. */
   process: ProcessReading;
   /** Whether git holds an index lock on the worktree. */
   locked: boolean;
@@ -67,8 +76,8 @@ export interface DeskStageReadings {
  */
 export const readDeskReadings = async (
   trees: Trees,
-  agents: Agents,
-  processes: Processes,
+  agents: DeskAgentReader,
+  processes: DeskProcessReader,
   branches: BranchStageReadings,
 ): Promise<PortResult<DeskStageReadings>> => {
   const listing = await trees.list();

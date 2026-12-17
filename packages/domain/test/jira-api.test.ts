@@ -7,8 +7,6 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { budgetFile } from '../src/adapters/budget/budget-file.ts';
-import { slotsFile } from '../src/adapters/slots/slots-file.ts';
 import {
   JIRA_NO_BASE_URL,
   JIRA_NO_CREDENTIALS,
@@ -16,7 +14,6 @@ import {
   jiraBaseUrl,
   type JiraApiOptions,
 } from '../src/adapters/tracker/jira-api.ts';
-import { decodeEntry, type BudgetEntry } from '../src/entities/budget.ts';
 import type { LimitObservation } from '../src/ports/host.ts';
 
 /** One request the stub server saw. */
@@ -88,18 +85,10 @@ const checkouts = () => {
   return { main, worktree, common: join(main, '.git') };
 };
 
-/** The client under test, against a private ledger and slot directory. */
-const client = (env: Record<string, string | undefined>, over: Partial<JiraApiOptions> = {}) => {
-  const home = join(root, 'budget');
-  const budget = budgetFile({ home, env: { PLOT_CALLER: 'board' } });
-  const slots = slotsFile({ home, isAlive: () => true });
-  const api = jiraApi({ repoRoot: join(root, 'nowhere'), env, budget, slots, pollMs: 20, ...over });
-  const entries = async (): Promise<BudgetEntry[]> => {
-    const lines = await budget.lines();
-    return lines.ok ? lines.value.map(decodeEntry).filter((e): e is BudgetEntry => e !== null) : [];
-  };
-  return { api, entries };
-};
+/** The client under test. */
+const client = (env: Record<string, string | undefined>, over: Partial<JiraApiOptions> = {}) => ({
+  api: jiraApi({ repoRoot: join(root, 'nowhere'), env, ...over }),
+});
 
 const SEARCH = { method: 'GET' as const, path: '/rest/api/2/search/jql', query: { jql: 'project IN (A)', maxResults: '100' }, label: 'open issues' };
 const CREDS = { JIRA_EMAIL: 'someone@example.test', JIRA_API_TOKEN: 'tok-1' };
@@ -112,12 +101,11 @@ describe('the base URL', () => {
   });
 
   it('answers failed with the shell sentence and sends nothing where no base URL is configured', async () => {
-    const { api, entries } = client({ ...CREDS });
+    const { api } = client({ ...CREDS });
 
     const answer = await api.request(SEARCH);
 
     expect(answer.ok || answer.refusal).toEqual({ kind: 'failed', said: JIRA_NO_BASE_URL });
-    expect(await entries()).toEqual([]);
     expect(readFileSync(new URL('../../../skills/plot/scripts/plot-host.sh', import.meta.url), 'utf8')).toContain(JIRA_NO_BASE_URL);
   });
 
@@ -134,7 +122,7 @@ describe('the base URL', () => {
 describe('credentials', () => {
   it('answers failed with the shell sentence, never an empty list, where neither the environment nor a .env holds them', async () => {
     const jira = await stubJira(answering);
-    const { api, entries } = client({ PLOT_JIRA_BASE_URL: jira.url });
+    const { api } = client({ PLOT_JIRA_BASE_URL: jira.url });
 
     const answer = await api.request(SEARCH);
 
@@ -142,7 +130,6 @@ describe('credentials', () => {
     expect(answer.ok || answer.refusal).toEqual({ kind: 'failed', said: JIRA_NO_CREDENTIALS });
     expect(answer.ok || answer.reply).toBeNull();
     expect(jira.seen).toEqual([]);
-    expect(await entries()).toEqual([]);
     expect(api.credentialSource()).toBeNull();
     expect(api.account()).toBe('unknown');
     const shell = readFileSync(new URL('../../../skills/plot/scripts/plot-host.sh', import.meta.url), 'utf8');
@@ -202,13 +189,12 @@ describe('credentials', () => {
       }
       return json(res, 200, PAGE);
     });
-    const { api, entries } = client({ PLOT_JIRA_BASE_URL: jira.url, PLOT_GIT_COMMON_DIR: common }, { repoRoot: main });
+    const { api } = client({ PLOT_JIRA_BASE_URL: jira.url, PLOT_GIT_COMMON_DIR: common }, { repoRoot: main });
 
     const answer = await api.request(SEARCH);
 
     expect(answer.ok).toBe(true);
     expect(jira.seen.map((s) => s.auth)).toEqual([basic('main@example.test', 'old'), basic('main@example.test', 'new')]);
-    expect(await entries()).toHaveLength(2);
   });
 
   it('answers kind auth on a second 401, naming the source and the fix, after exactly two requests', async () => {
@@ -257,58 +243,6 @@ describe('credentials', () => {
   });
 });
 
-describe('the ledger', () => {
-  it('appends one entry per request: connector jira, bucket api, the hashed account and basis unknown', async () => {
-    const jira = await stubJira(answering);
-    const { api, entries } = client({ ...CREDS, PLOT_JIRA_BASE_URL: jira.url }, { now: () => 1_000 });
-
-    await api.request(SEARCH);
-
-    expect(await entries()).toEqual([
-      {
-        key: { connector: 'jira', account: hashed(CREDS.JIRA_EMAIL), bucket: 'api' },
-        at: 1_000,
-        spent: 1,
-        limit: null,
-        remaining: null,
-        resetAt: null,
-        basis: 'unknown',
-        caller: 'board',
-        op: 'open-issues',
-      },
-    ]);
-    expect(api.account()).toBe(hashed(CREDS.JIRA_EMAIL));
-    expect(JSON.stringify(await entries())).not.toContain('someone');
-  });
-
-  it('records basis actual where the answer carries rate-limit headers, with an ISO or epoch reset', async () => {
-    let n = 0;
-    const jira = await stubJira((_seen, res) => {
-      n += 1;
-      const reset = n === 1 ? '2026-11-11T08:00:00.000Z' : '1788003600';
-      json(res, 200, PAGE, { 'X-RateLimit-Limit': '350', 'X-RateLimit-Remaining': '349', 'X-RateLimit-Reset': reset });
-    });
-    const { api, entries } = client({ ...CREDS, PLOT_JIRA_BASE_URL: jira.url });
-
-    await api.request(SEARCH);
-    await api.request(SEARCH);
-
-    expect((await entries()).map((e) => [e.basis, e.limit, e.remaining, e.resetAt])).toEqual([
-      ['actual', 350, 349, Date.parse('2026-11-11T08:00:00.000Z')],
-      ['actual', 350, 349, 1788003600 * 1000],
-    ]);
-  });
-
-  it('reads no reset where the header is neither a date nor a number', async () => {
-    const jira = await stubJira((_seen, res) => json(res, 200, PAGE, { 'X-RateLimit-Limit': '10', 'X-RateLimit-Reset': 'soon' }));
-    const { api, entries } = client({ ...CREDS, PLOT_JIRA_BASE_URL: jira.url });
-
-    await api.request(SEARCH);
-
-    expect((await entries()).map((e) => [e.basis, e.limit, e.remaining, e.resetAt])).toEqual([['actual', 10, null, null]]);
-  });
-});
-
 describe('the answers', () => {
   it('reads a 429 with Retry-After: 30 as throttled with a 30 s wait, and reports it', async () => {
     const jira = await stubJira((_seen, res) => json(res, 429, { errorMessages: ['Rate limit exceeded'] }, { 'Retry-After': '30' }));
@@ -347,13 +281,12 @@ describe('the answers', () => {
 
   it('answers failed, naming the host, where no answer comes within the bound', async () => {
     const jira = await stubJira(() => undefined);
-    const { api, entries } = client({ ...CREDS, PLOT_JIRA_BASE_URL: jira.url }, { boundMs: 50 });
+    const { api } = client({ ...CREDS, PLOT_JIRA_BASE_URL: jira.url }, { boundMs: 50 });
 
     const answer = await api.request(SEARCH);
 
     expect(answer.ok || answer.refusal.kind).toBe('failed');
     expect(answer.ok || answer.refusal.said).toMatch(/^no answer from 127\.0\.0\.1:\d+ within 0\.05 s \(open issues\)$/);
-    expect(await entries()).toHaveLength(1);
   });
 
   it('answers failed with the transport error where the connection is refused', async () => {

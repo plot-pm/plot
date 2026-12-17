@@ -26,6 +26,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFailure } from './exec-failure.ts';
+import { noMergedPrGh } from './no-merged-pr-gh.ts';
 import { registryWatcher } from './registry-watcher.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -144,6 +145,7 @@ const runHop = (sb: { root: string; work: string }, agentPid: number | undefined
       timeout: 120000,
       env: {
         ...process.env,
+        ...noMergedPrGh(path.dirname(wt)),
         PLOT_BRANCH: 'feature/seam',
         PLOT_WORKTREE: wt,
         PLOT_SLUG: 'movedpid',

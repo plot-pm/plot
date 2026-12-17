@@ -3,21 +3,13 @@
 // entry. No process starts: the prompt is a function the test supplies.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { removeTree as rmTree } from '../rm-tree.ts';
-import {
-  agentDesk,
-  agentManifest,
-  agentsFixture,
-  buildFixture,
-  deskFixture,
-  deskFixtureCalls,
-  hostFixture,
-  refsFixture,
-  transcriptFixture,
-  treesFixture,
-  refusedSlicesFixture,
-  runLogFixture,
-  type RunLogFixture,
-} from '@plot-pm/domain/adapters';
+import { hostFixture, refsFixture, treesFixture } from '@plot-pm/domain/adapters';
+import { agentDesk, agentManifest, agentsFixture } from '@plot-pm/domain/adapters/agents/agents-fixture';
+import { buildFixture } from '@plot-pm/domain/adapters/build/build-fixture';
+import { deskFixture, deskFixtureCalls } from '@plot-pm/domain/adapters/desk/desk-fixture';
+import { transcriptFixture } from '@plot-pm/domain/adapters/transcript/transcript-fixture';
+import { refusedSlicesFixture } from '@plot-pm/domain/adapters/refused-slices/refused-slices-fixture';
+import { runLogFixture, type RunLogFixture } from '@plot-pm/domain/adapters/run-log/run-log-fixture';
 import type { BoundedRun, Pr, Trees } from '@plot-pm/domain';
 import { processesTable, type TableRead } from '@plot-pm/domain/adapters/processes/processes-table';
 import { runProcess } from '@plot-pm/domain/adapters/run-script';
@@ -1346,7 +1338,10 @@ describe('runWorkerLoop — after the prompt', () => {
       ...r.deps,
       ports: {
         ...r.ports,
-        host: { prState: async () => (prAsks++ === 0 ? { ok: true, value: open } : { ok: false, why: 'failed' }) } as WorkerLoopPorts['host'],
+        host: {
+          prState: async () => (prAsks++ === 0 ? { ok: true, value: open } : { ok: false, why: 'failed' }),
+          prMerged: async () => ({ ok: true, value: 'not-merged' }),
+        } as WorkerLoopPorts['host'],
         build: {
           ...r.ports.build,
           runForSha: async () => {

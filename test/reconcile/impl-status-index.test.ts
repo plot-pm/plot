@@ -1,27 +1,14 @@
-// Contract test for `plot-impl-status.sh` reading `PrIndexStore` before the host.
+// Contract test for `plot-impl-status.sh` asking the host, whatever the PR
+// index store holds.
 //
-// WHAT THIS PINS. The helper answers *did this plan's PRs merge?* and used to
-// answer it only by asking the host — one `pr-list --state merged` plus one
-// `pr-state` per branch. It now consults the PR index first and asks the host
-// only for what the store cannot answer.
+// The helper answers *did this plan's PRs merge?* through `plot-host.sh`: one
+// `pr-list --state merged` for un-annotated branches and one `pr-state` per
+// annotated PR. It reads no PR index. A store beside the checkout changes no
+// call and no answer, so every case here that writes a store also counts host
+// calls and reads the host's state.
 //
-// THE ASSERTION THAT MATTERS IS A CALL COUNT, NOT AN ANSWER. Every test here
-// that only checked the OUTPUT would pass against a reader that reads nothing:
-// the host fallback produces the same JSON, correctly, which is the whole point
-// of keeping it. Measured while writing this branch — the first draft narrowed
-// the store read on `result.outcome === 'answered'`, a field `PortResult` does
-// not carry, so the test was never true, every read fell through to `null`, and
-// the bundle answered `ask` for a store it had just parsed. Output-only tests
-// were green throughout. So the store-hit test counts `gh` invocations and
-// requires ZERO.
-//
-// THE OTHER DIRECTION IS EQUALLY PINNED. A store must never manufacture an
-// answer: an unreachable host with no store reports nothing rather than
-// "merged" or "not merged", and a store row the host contradicts loses.
-//
-// TESTS NEVER TOUCH THE OPERATOR'S OWN STORE. Every case sets
-// `PLOT_PR_INDEX_HOME` to a temp dir. Without it these would write fixture PRs
-// into `.git/.plot/state/index/`, which a live board reads and serves.
+// Tests never touch the operator's own store: every case sets
+// `PLOT_PR_INDEX_HOME` to a temp dir.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -33,7 +20,6 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..', '..');
 const implStatus = path.join(root, 'skills', 'plot', 'scripts', 'plot-impl-status.sh');
-const bundle = path.join(root, 'skills', 'plot', 'scripts', 'board', 'plot-pr-index-lookup.mjs');
 
 const ctx: string[] = [];
 after(() => { for (const t of ctx) fs.rmSync(t, { recursive: true, force: true }); });
@@ -162,11 +148,9 @@ function stubBb({ olderMerges = {} }: { olderMerges?: Record<string, number> } =
   // `bitbucket-cut-merged-list.test.ts` matches on `old-merge`, not
   // `feature/old-merge`.
   //
-  // `links.html.href` is required: `plot-jenkins-pr-checks.mjs`'s Bitbucket
-  // row fold reads `e.links.html.href` unconditionally (`p()`, state
-  // sub-command) and throws `TypeError` on an absent `links`, which
-  // `plot-host.sh` does not catch — the row this stub serves must carry a
-  // real Bitbucket PR's full shape, not only the fields a listing needs.
+  // The row this stub serves carries a real Bitbucket PR's full shape,
+  // `links.html.href` included, not only the fields a listing needs:
+  // `plot-bitbucket-reading.mjs state` folds the whole row.
   const prRow = (branch: string, number: number): BbPr => ({
     id: number,
     state: 'MERGED',
@@ -302,10 +286,11 @@ function statusOf(repo: string, { stub, storeHome, cwd = repo, host = 'github' }
 
 const byBranch = (j: ImplStatus): Record<string, ImplPr> => Object.fromEntries((j.prs || []).map((p) => [p.branch, p]));
 
-// THE CASE THE SLICE EXISTS FOR, and the only test here that could catch a
-// reader that reads nothing. Two annotated branches, both MERGED in the store:
-// the helper must answer from it and touch the host ZERO times.
-test('a fully merged plan is answered from the store with no host call', () => {
+const annotated = () => repoWithPlan([
+  '## Slices', '', '### Only (Branch: feature/one, PR: #447)', '', 'One.',
+].join('\n'));
+
+test('a fully merged store still asks the host for every annotated PR', () => {
   const repo = repoWithPlan([
     '## Slices', '',
     '### One (Branch: feature/one, PR: #447)', '',
@@ -317,29 +302,50 @@ test('a fully merged plan is answered from the store with no host call', () => {
   const store = storeWith([mergedRow(447, 'feature/one'), mergedRow(448, 'feature/two')]);
   const j = statusOf(repo, { stub, storeHome: store });
 
-  assert.deepEqual(
-    stub.calls(), [],
-    'a plan every one of whose PRs is MERGED in the store must not ask the host at all',
-  );
+  const views = stub.calls().filter((c) => c.includes('pr view'));
+  assert.ok(views.some((c) => c.includes('447')), 'PR 447 must be asked of the host');
+  assert.ok(views.some((c) => c.includes('448')), 'PR 448 must be asked of the host');
   const got = byBranch(j);
-  assert.equal(got['feature/one'].number, 447);
   assert.equal(got['feature/one'].state, 'MERGED');
-  assert.equal(got['feature/two'].number, 448);
   assert.equal(got['feature/two'].state, 'MERGED');
 });
 
-// An un-annotated branch resolves by HEAD, which the store can also answer —
-// the arm that replaces `pr-list --state merged` rather than `pr-state`.
-test('an un-annotated branch resolves from the store by head, with no host call', () => {
+test('a store MERGED row for a PR the host holds open reports the host\'s OPEN', () => {
+  const repo = annotated();
+  const stub = stubGh({ states: { 447: 'OPEN' } });
+  const store = storeWith([mergedRow(447, 'feature/one')]);
+  const j = statusOf(repo, { stub, storeHome: store });
+
+  assert.ok(stub.calls().some((c) => c.includes('pr view') && c.includes('447')), 'the host must be asked');
+  assert.equal(byBranch(j)['feature/one'].state, 'OPEN', "the host's answer wins over the store's row");
+});
+
+test('an un-annotated branch the store holds as merged is still asked by pr-list', () => {
   const repo = repoWithPlan([
     '## Slices', '', '### Only (Branch: feature/unannotated)', '', 'No PR written down.',
   ].join('\n'));
   const stub = stubGh({ mergedHeads: ['feature/unannotated'] });
-  const store = storeWith([mergedRow(901, 'feature/unannotated')]);
+  const store = storeWith([mergedRow(4711, 'feature/unannotated')]);
   const j = statusOf(repo, { stub, storeHome: store });
 
-  assert.deepEqual(stub.calls(), [], 'a head the store knows must not cost a pr-list');
-  assert.equal(byBranch(j)['feature/unannotated'].number, 901);
+  assert.ok(stub.calls().some((c) => c.includes('pr list')), 'the merged listing must be asked');
+  assert.equal(byBranch(j)['feature/unannotated'].number, 900, "the host's PR number, never the store's");
+});
+
+test('an unreachable host with a merged store answers nothing, never the store\'s state', () => {
+  const repo = annotated();
+  const stub = stubGh({ reachable: false });
+  const store = storeWith([mergedRow(447, 'feature/one')]);
+  const j = statusOf(repo, { stub, storeHome: store });
+
+  assert.deepEqual(j.prs, [], 'an unresolvable branch is reported by its absence from prs');
+  assert.equal(j.error, undefined, 'and not as an error that a caller might swallow');
+  assert.ok(stub.calls().length > 0, 'the host must genuinely have been asked');
+});
+
+test('the helper reads no PR index bundle', () => {
+  const text = fs.readFileSync(implStatus, 'utf8');
+  assert.ok(!text.includes('plot-pr-index-lookup'), 'plot-impl-status.sh must not call plot-pr-index-lookup.mjs');
 });
 
 // THE BUG THIS SLICE FIXES: on Bitbucket, the merged-PR LISTING pages at 50
@@ -381,155 +387,11 @@ test('bitbucket: a branch with no merged PR stays unresolved', () => {
   assert.deepEqual(j.prs, []);
 });
 
-// TRUSTING A NON-TERMINAL ROW IS THE DEFECT. An OPEN row can be stale in either
-// direction, so the host decides — and here the host says MERGED.
-test('a store row that is OPEN gives the host the last word', () => {
-  const repo = repoWithPlan([
-    '## Slices', '', '### Only (Branch: feature/one, PR: #447)', '', 'One.',
-  ].join('\n'));
-  const stub = stubGh();
-  const store = storeWith([
-    { ...mergedRow(447, 'feature/one'), state: 'OPEN' },
-  ]);
-  const j = statusOf(repo, { stub, storeHome: store });
-
-  assert.ok(stub.calls().length > 0, 'a non-terminal row must be re-asked, not trusted');
-  assert.equal(byBranch(j)['feature/one'].state, 'MERGED', "the host's answer wins");
-});
-
-// The mirror: a row the store calls MERGED is kept even though this stub would
-// have said CLOSED. That is the terminal licence, stated as a test rather than
-// only as a comment — a merged PR cannot revert.
-test('a MERGED row is trusted and the host is never asked to contradict it', () => {
-  const repo = repoWithPlan([
-    '## Slices', '', '### Only (Branch: feature/one, PR: #447)', '', 'One.',
-  ].join('\n'));
-  const stub = stubGh({ states: { 447: 'CLOSED' } });
-  const store = storeWith([mergedRow(447, 'feature/one')]);
-  const j = statusOf(repo, { stub, storeHome: store });
-
-  assert.deepEqual(stub.calls(), []);
-  assert.equal(byBranch(j)['feature/one'].state, 'MERGED');
-});
-
-// A DRAFT IS ASKED ABOUT WHATEVER ITS STATE SAYS. A draft PR is by definition
-// one still being changed, and the gate downstream reads `draft`.
-test('a draft row is re-asked rather than answered from', () => {
-  const repo = repoWithPlan([
-    '## Slices', '', '### Only (Branch: feature/one, PR: #447)', '', 'One.',
-  ].join('\n'));
-  const stub = stubGh();
-  const store = storeWith([{ ...mergedRow(447, 'feature/one'), draft: true }]);
-  statusOf(repo, { stub, storeHome: store });
-  assert.ok(stub.calls().length > 0, 'a draft row must not settle the question');
-});
-
-// ABSENCE STAYS ABSENCE. No store, and a host that cannot be reached: the
-// helper must report nothing rather than "merged" or "not merged". This is the
-// case a delivery gate reads, and an empty result invented here reads to it as
-// "this plan has no PRs" — the 2026-08-27 failure, in the other direction.
-test('an unreachable host with no store answers nothing, never an invented state', () => {
-  const repo = repoWithPlan([
-    '## Slices', '', '### Only (Branch: feature/one, PR: #447)', '', 'One.',
-  ].join('\n'));
-  const stub = stubGh({ reachable: false });
-  const j = statusOf(repo, { stub });
-
-  assert.deepEqual(j.prs, [], 'an unresolvable branch is reported by its ABSENCE from prs');
-  assert.equal(j.error, undefined, 'and not as an error that a caller might swallow');
-  assert.ok(stub.calls().length > 0, 'with no store it must genuinely have tried the host');
-});
-
-// A ROW MISSING FROM AN INCOMPLETE STORE IS NOT PROOF THAT NO PR EXISTS. The
-// `complete` latch exists for exactly this reader.
-test('a branch with no row falls back to the host', () => {
-  const repo = repoWithPlan([
-    '## Slices', '', '### Only (Branch: feature/one, PR: #447)', '', 'One.',
-  ].join('\n'));
-  const stub = stubGh();
-  const store = storeWith([mergedRow(999, 'feature/other')], { complete: false });
-  const j = statusOf(repo, { stub, storeHome: store });
-
-  assert.ok(stub.calls().length > 0, 'a missing row must ask, never answer "no PR"');
-  assert.equal(byBranch(j)['feature/one'].state, 'MERGED');
-});
-
-// A DECODER THAT THREW WOULD BREAK EVERY DELIVERY ON A STALE CHECKOUT. Measured
-// on this machine 2026-09-26: the live store read `v: 1` while the schema said
-// 2, because the running board was built from an older artifact. That is the
-// ordinary state of a checkout mid-upgrade, and it must cost one host call and
-// nothing else.
-const unreadableStores: [string, { storeHome?: undefined; raw?: string; v?: number }][] = [
-  ['a missing store', { storeHome: undefined }],
-  ['an unparseable store', { raw: 'not json at all' }],
-  ['an empty store', { raw: '' }],
-  ['a wrong-version store', { v: 1 }],
-];
-for (const [name, opts] of unreadableStores) {
-  test(`${name} gives exactly today's output`, () => {
-    const repo = repoWithPlan([
-      '## Slices', '', '### Only (Branch: feature/one, PR: #447)', '', 'One.',
-    ].join('\n'));
-    const stub = stubGh();
-    const storeHome = 'storeHome' in opts && opts.storeHome === undefined
-      ? undefined
-      : storeWith([mergedRow(447, 'feature/one')], opts);
-    const j = statusOf(repo, { stub, storeHome });
-
-    assert.ok(stub.calls().length > 0, `${name} must fall through to the host`);
-    assert.equal(byBranch(j)['feature/one'].state, 'MERGED');
-    assert.equal(byBranch(j)['feature/one'].number, 447);
-  });
-}
-
-// THE STORE IS FOUND FROM A LINKED WORKTREE. `prIndexFile()` resolves
-// `--git-common-dir`, never `--show-toplevel` — the latter answers the DESK,
-// and `plot-reap.sh` removes desks. A test run only in the main checkout cannot
-// tell the two apart, which is why this one runs from a `git worktree add`.
-test('a linked worktree reads the main checkout\'s store', () => {
-  const repo = repoWithPlan([
-    '## Slices', '', '### Only (Branch: feature/one, PR: #447)', '', 'One.',
-  ].join('\n'));
-  const desk = path.join(path.dirname(repo), 'desk');
-  git(repo, 'worktree', 'add', '-q', '--detach', desk);
-
-  // The store is written where the COMMON git dir would put it, and the helper
-  // is run from the desk. Resolving `--show-toplevel` there would look inside
-  // the desk and find nothing — which reads as "ask the host", so the assertion
-  // is again the CALL COUNT rather than the answer.
-  const commonDir = git(desk, 'rev-parse', '--git-common-dir').trim();
-  const storeHome = path.join(path.resolve(desk, commonDir), '.plot', 'state', 'index');
-  fs.mkdirSync(storeHome, { recursive: true });
-  fs.writeFileSync(path.join(storeHome, 'github.json'), JSON.stringify({
-    v: 10, connector: 'github', watermark: null, complete: true,
-    at: new Date().toISOString(), rows: [mergedRow(447, 'feature/one')],
-  }));
-
-  const stub = stubGh();
-  // PLOT_PR_INDEX_HOME is deliberately NOT set here: the point is that the
-  // adapter's own `--git-common-dir` resolution finds this file from the desk.
-  // It is DELETED rather than merely not added, because `owned-run.sh` exports
-  // one for the whole contract run and the spread would carry it in.
-  const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${stub.dir}:${process.env.PATH}`, PLOT_HOST: 'github' };
-  delete env.PLOT_PR_INDEX_HOME;
-  const j: ImplStatus = JSON.parse(execFileSync('bash', [implStatus, 'a-plan'], {
-    encoding: 'utf8',
-    cwd: desk,
-    env,
-  }));
-
-  assert.deepEqual(
-    stub.calls(), [],
-    'the desk must resolve the same store as the main checkout — --show-toplevel would not',
-  );
-  assert.equal(byBranch(j)['feature/one'].number, 447);
-});
-
 // A CROSS-REPO ANNOTATION NAMES ANOTHER REPOSITORY'S PR, and this store holds
 // only this checkout's. Answering `owner/repo#12` from here would report a
 // foreign PR as ours — and the number could collide with a local one, which is
 // how it would go unnoticed.
-test('a cross-repo annotation is never answered from this store', () => {
+test('a cross-repo annotation is asked of the host with its repo named', () => {
   const repo = repoWithPlan([
     '## Branches', '',
     '- `feature/elsewhere` — lives in another repo → other/repo#447',
@@ -545,53 +407,5 @@ test('a cross-repo annotation is never answered from this store', () => {
   assert.ok(
     stub.calls().some((c) => c.includes('-R other/repo')),
     'the cross-repo branch must be asked of the host, with its repo named',
-  );
-});
-
-// The bundle ships beside the script. A checkout whose artifact is missing must
-// degrade to today's behaviour rather than failing — an npm install, an unbuilt
-// tree or a node that will not run all produce this.
-test('the shipped bundle exists, and the helper works without it', () => {
-  assert.ok(fs.existsSync(bundle), 'plot-pr-index-lookup.mjs must be built and committed');
-
-  const repo = repoWithPlan([
-    '## Slices', '', '### Only (Branch: feature/one, PR: #447)', '', 'One.',
-  ].join('\n'));
-  const stub = stubGh();
-  const store = storeWith([mergedRow(447, 'feature/one')]);
-
-  // A `node` THAT WILL NOT RUN, rather than a PATH stripped of it. Stripping
-  // the PATH also removes `dirname`, `git` and everything else the helper
-  // needs, so it reproduces a broken machine rather than an unbuilt checkout —
-  // measured here first, and it failed at line 24 on `dirname` having proved
-  // nothing about the bundle. Shadowing `node` with a stub that exits non-zero
-  // is the narrow version of the same condition. The shim fails only for the
-  // index bundle: the helper reads its claim rows through the domain's
-  // `plot-slice-claims.mjs`, which still runs on the real `node`.
-  const shim = tmp('badnode');
-  fs.writeFileSync(
-    path.join(shim, 'node'),
-    `#!/usr/bin/env bash\ncase "$1" in *plot-pr-index-lookup.mjs) exit 127 ;; esac\nexec ${JSON.stringify(process.execPath)} "$@"\n`,
-  );
-  fs.chmodSync(path.join(shim, 'node'), 0o755);
-
-  const j: ImplStatus = JSON.parse(execFileSync('bash', [implStatus, 'a-plan'], {
-    encoding: 'utf8',
-    cwd: repo,
-    env: {
-      ...process.env,
-      PATH: `${shim}:${stub.dir}:${process.env.PATH}`,
-      PLOT_HOST: 'github',
-      PLOT_PR_INDEX_HOME: store,
-    },
-  }));
-
-  assert.equal(
-    byBranch(j)['feature/one'].state, 'MERGED',
-    'a bundle that cannot run must fall through to the host, not fail the helper',
-  );
-  assert.ok(
-    stub.calls().length > 0,
-    'and the host must genuinely have been asked — a store it could not read answers nothing',
   );
 });

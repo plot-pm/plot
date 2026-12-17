@@ -8,7 +8,7 @@ import {
   type TransitionResult,
 } from '../contract/index.ts';
 import { readConfig, type BuildBoardOptions } from './board.ts';
-import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.ts';
+import { isSameOrigin, readJsonBody, SLUG_RE } from './http.ts';
 import { APPROVE_SCRIPT } from './approve.ts';
 import { scriptsFor } from './board.ts';
 

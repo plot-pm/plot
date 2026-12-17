@@ -1,5 +1,5 @@
 import type { Checks } from '../entities/pr.ts';
-import { trustedReview, type ReviewReading } from './pr-index.ts';
+import { trustedReview, type ReviewReading } from './checked-review.ts';
 import { ciCounted } from './release-checks-counted.ts';
 import type { PasskeyRegistration } from './passkey-settings.ts';
 
@@ -17,6 +17,14 @@ export interface ReleasePrReading extends ReviewReading {
   ciChecks?: Checks;
   /** The commit `ciChecks` was computed for. */
   checksSha?: string;
+}
+
+/** Which checks the host and the configuration ask of the release PR. */
+export interface ReleaseApprovableAsks {
+  /** Whether a `Review app` is configured; `false` skips the review criterion. Absent reads as `true`. */
+  readonly review?: boolean;
+  /** Whether the host reports a CI-only rollup; `false` skips the CI criterion. Absent reads as `true`. */
+  readonly ci?: boolean;
 }
 
 /** The release PR's approval button. */
@@ -57,18 +65,24 @@ const reviewReason = (pr: ReleasePrReading, head: string): string | null => {
  *
  * @param pr - the release PR's reading, or `null` where the row carries none.
  * @param held - the server's registration answer, or `null` while it is unread or unreachable.
+ * @param asks - which criteria apply: `review: false` where no `Review app` is configured and `ci: false`
+ * where the host reports no CI-only rollup (Bitbucket, Jenkins). Absent applies both.
  * @returns `enabled` where the PR is open, has a `head` with CI counted and a trusted `success` review
  * on that head, and a passkey is registered. Otherwise `disabled` with the first unmet criterion, in this
  * order: no reading, not open, no head, CI, review, then {@link APPROVE_PENDING} where `held` is `null`
  * and {@link APPROVE_REGISTER_FIRST} where `registered` is false.
  */
-export const releaseApprovable = (pr: ReleasePrReading | null, held: PasskeyRegistration | null): ReleaseApprovable => {
+export const releaseApprovable = (
+  pr: ReleasePrReading | null,
+  held: PasskeyRegistration | null,
+  asks: ReleaseApprovableAsks = {},
+): ReleaseApprovable => {
   const no = (reason: string): ReleaseApprovable => ({ state: 'disabled', reason });
   if (pr === null) return no('The board has not read the release PR yet');
   if (!pr.open) return no('The release PR is not open');
   const head = pr.headSha;
   if (head === undefined) return no("The board has not read the release PR's head yet");
-  const unmet = ciReason(pr, head) ?? reviewReason(pr, head);
+  const unmet = (asks.ci === false ? null : ciReason(pr, head)) ?? (asks.review === false ? null : reviewReason(pr, head));
   if (unmet !== null) return no(unmet);
   if (held === null) return no(APPROVE_PENDING);
   if (!held.registered) return no(APPROVE_REGISTER_FIRST);

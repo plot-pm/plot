@@ -5,7 +5,7 @@ import { STORY_SLUG_PATTERN, StoryStatusSchema, storyIsLive } from '@plot-pm/dom
 import { agentLogPath } from './agent-log.ts';
 import { readCommittedStory, readConfig, type BuildBoardOptions, type CommittedStory } from './board.ts';
 import { markBoardRun, readRunState, startBoardRun } from './board-run.ts';
-import { isSameOrigin, readJsonBody } from './dispatch.ts';
+import { isSameOrigin, readJsonBody } from './http.ts';
 import { BODY_MAX, IDEA_COMMAND_KEY, IDEA_PROMPT_ENV, lastLines, prepareIdeaTree, usableCommand } from './idea.ts';
 
 /**

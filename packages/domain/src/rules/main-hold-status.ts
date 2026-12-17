@@ -2,9 +2,6 @@ import type { DefaultBranchReading } from '../entities/default-branch.ts';
 import { defaultBranchRed, holdsApply } from './default-branch.ts';
 import { repairMergeVerdict, type RepairMergeReading } from './repair-pr.ts';
 
-/** The commit-status context the default-branch hold is written under. */
-export const MAIN_HOLD_STATUS_CONTEXT = 'plot/main';
-
 /** How many hex characters of a commit a `plot/main` description names. */
 export const MAIN_HOLD_SHA_LENGTH = 9;
 
@@ -61,3 +58,5 @@ export const mainHoldStatus = (
   }
   return { state: 'failure', description: `${branch} is red on ${sha}; merge the repair PR first` };
 };
+
+export { MAIN_HOLD_STATUS_CONTEXT } from './checks-of.ts';

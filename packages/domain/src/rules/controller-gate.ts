@@ -13,6 +13,68 @@ import type { PrPersonHold } from './pr-hold-person.ts';
 export type ControllerAction = 'dispatch' | 'approve' | 'deliver' | 'release' | 'release-approve' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'route-decide' | 'ticket-plan-retry' | 'amend' | 'edit-hold' | 'edit-hold-lift';
 
 /**
+ * The hook entry that answers a controller action: `public` is `board/plot-gate.mjs`,
+ * `work` is `board/plot-work-gate.mjs`.
+ */
+export type ControllerEntry = 'public' | 'work';
+
+/** The actions the work entry answers: the fleet routes and the edit and release holds. */
+const WORK_ACTIONS: ReadonlySet<ControllerAction> = new Set<ControllerAction>([
+  'dispatch', 'restart', 'loose-delete', 'amend', 'route-decide', 'ticket-plan-retry',
+  'release-hold', 'release-hold-lift', 'edit-hold', 'edit-hold-lift',
+]);
+
+/**
+ * The entry that answers `action`. Each action has exactly one entry, so a
+ * command that names an action is refused or cleared by one hook only.
+ *
+ * @param action - the action a command runs.
+ * @returns `work` for the fleet routes and the edit and release holds, else `public`.
+ */
+export const actionEntry = (action: ControllerAction): ControllerEntry => (WORK_ACTIONS.has(action) ? 'work' : 'public');
+
+/** The actions {@link actionEntry} gives to the work entry. */
+export type WorkAction = 'dispatch' | 'restart' | 'loose-delete' | 'amend' | 'route-decide' | 'ticket-plan-retry' | 'release-hold' | 'release-hold-lift' | 'edit-hold' | 'edit-hold-lift';
+
+/**
+ * Whether the work entry answers `action`.
+ *
+ * @param action - the action a command runs.
+ * @returns true where {@link actionEntry} answers `work`.
+ */
+export const isWorkAction = (action: ControllerAction): action is WorkAction => WORK_ACTIONS.has(action);
+
+/** The actions refused with no receipt escape when a script or bundle names them. */
+export type NoReceiptAction = 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-finish' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'route-decide' | 'ticket-plan-retry' | 'amend' | 'edit-hold' | 'edit-hold-lift';
+
+const NO_RECEIPT_ACTIONS: ReadonlySet<ControllerAction> = new Set<NoReceiptAction>([
+  'loose-delete', 'needs-design', 'supersede', 'story-status', 'release-finish', 'release-hold', 'release-hold-lift',
+  'pr-hold', 'pr-hold-lift', 'route-decide', 'ticket-plan-retry', 'amend', 'edit-hold', 'edit-hold-lift',
+]);
+
+/**
+ * Whether `action` has no receipt escape when a script or bundle names it.
+ *
+ * @param action - the action a command runs.
+ * @returns `true` for a {@link NoReceiptAction}; such an action takes {@link finalControllerRefusal}.
+ */
+export const hasNoReceipt = (action: ControllerAction): action is NoReceiptAction => NO_RECEIPT_ACTIONS.has(action);
+
+const HTTP_FINAL_ACTIONS: ReadonlySet<ControllerAction> = new Set<ControllerAction>([
+  'release', 'restart', 'loose-delete', 'needs-design', 'supersede', 'story-status', 'release-finish', 'release-hold',
+  'release-hold-lift', 'pr-hold', 'pr-hold-lift', 'route-decide', 'ticket-plan-retry', 'amend', 'edit-hold', 'edit-hold-lift',
+]);
+
+/**
+ * Whether an HTTP POST to the board route of `action` is refused with no
+ * receipt escape.
+ *
+ * @param action - the action the route runs.
+ * @returns `true` for every gated route but `dispatch`, `approve`, `deliver` and `release-approve`.
+ */
+export const isFinalHttpAction = (action: ControllerAction): action is FinalAction => HTTP_FINAL_ACTIONS.has(action);
+
+/**
  * Blanks the body of every single-quoted heredoc (`<<'EOF'` or `<<-'EOF'`),
  * which is data. The line that opens the heredoc and the terminator line stay,
  * and every body character except a new line becomes a space, so line numbers
@@ -356,7 +418,13 @@ const mergeTarget = (words: readonly string[]): MergeTarget | null => {
 export const mergeTargets = (command: string): MergeTarget[] => mergesBy(command, mergeTarget);
 
 /** Quotes a path for a shell, leaving a plain one bare. */
-const shellQuote = (value: string): string => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`);
+/**
+ * One word quoted for a POSIX shell, bare where it holds only safe characters.
+ *
+ * @param value - the word.
+ * @returns the word as a shell reads it back.
+ */
+export const gateShellQuote = (value: string): string => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`);
 
 /** The request or command each action's button sends; `release-approve` has no route and names its bundle. */
 const ENDPOINT: Record<ControllerAction, string> = {
@@ -382,8 +450,16 @@ const ENDPOINT: Record<ControllerAction, string> = {
   'edit-hold-lift': 'POST /api/edit-hold-lift {"branch":"<branch>"}',
 };
 
+/**
+ * The request or command the board's button for `action` sends.
+ *
+ * @param action - the controller action.
+ * @returns the request line, or the bundle call for `release-approve`.
+ */
+export const controllerEndpoint = (action: ControllerAction): string => ENDPOINT[action];
+
 /** The release bundle with its arguments in the order `plot-deliver.mjs` parses them. */
-const RELEASE_BUNDLE = (scriptDir: string): string => `${shellQuote(`${scriptDir}/board/plot-deliver.mjs`)} --release <version> <slug>`;
+const RELEASE_BUNDLE = (scriptDir: string): string => `${gateShellQuote(`${scriptDir}/board/plot-deliver.mjs`)} --release <version> <slug>`;
 
 /** The request body of the spike mode of `approve`. */
 const SPIKE_ENDPOINT = 'POST /api/approve {"slug":"<slug>","spike":true}';
@@ -410,24 +486,27 @@ export const carriesSpikeFlag = (command: string): boolean =>
  * @param scriptDir - the absolute directory holding the plot scripts.
  * @param spike - whether the command line carries `--spike`; an `approve`
  *   refusal then names the request body that carries `"spike":true`.
+ * @param command - the lines naming a work action's board-free command, or
+ *   `null` for a public action.
  * @returns the text for stderr.
  */
-export const controllerRefusal = (action: Exclude<ControllerAction, 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-finish' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'route-decide' | 'ticket-plan-retry' | 'amend' | 'edit-hold' | 'edit-hold-lift'>, scriptDir: string, spike = false): string => {
+export const controllerRefusalText = (
+  action: Exclude<ControllerAction, NoReceiptAction>,
+  scriptDir: string,
+  spike: boolean,
+  command: readonly string[] | null,
+): string => {
   const owner = action === 'release' ? 'deliver' : action === 'restart' ? 'dispatch' : action;
   const named = action === 'release-approve' ? 'plot-ask.mjs release-approve' : `plot-${owner}.sh`;
   const lines = [`plot-controller-gate: ${named} is a controller-owned action.`, '', action === 'release' ? "  The board's Release button sends:" : '  Call the controller instead:'];
-  if (action === 'dispatch') {
-    lines.push(`      node ${shellQuote(`${scriptDir}/board/plot-dispatch-command.mjs`)} <slug>`);
-    lines.push(`    which runs with no board. With the board up, ${ENDPOINT[action]} is its button, and /plot-dispatch asks it.`);
+  if (command !== null) {
+    lines.push(...command);
   } else if (action === 'release-approve') {
-    lines.push(`      node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} release-approve <pr> <sha>`);
+    lines.push(`      node ${gateShellQuote(`${scriptDir}/board/plot-ask.mjs`)} release-approve <pr> <sha>`);
     lines.push('    which runs with no board and has no HTTP route.');
-  } else if (action === 'restart') {
-    lines.push(`      node ${shellQuote(`${scriptDir}/board/plot-restart-command.mjs`)} <branch>`);
-    lines.push(`    which runs with no board. With the board up, ${ENDPOINT[action]} is its button.`);
   } else if (action === 'approve' || action === 'deliver') {
     const args = action === 'approve' ? `${spike ? '--spike ' : ''}[--who <handle>] <slug>` : '<slug>';
-    lines.push(`      node ${shellQuote(`${scriptDir}/board/plot-${action}-command.mjs`)} ${args}`);
+    lines.push(`      node ${gateShellQuote(`${scriptDir}/board/plot-${action}-command.mjs`)} ${args}`);
     lines.push('    which runs with no board and refuses PLOT_UNATTENDED=1.');
     lines.push(`    With the board up, ${spike && action === 'approve' ? SPIKE_ENDPOINT : ENDPOINT[action]} is its button, and /plot-${action} asks it.`);
   } else {
@@ -439,7 +518,7 @@ export const controllerRefusal = (action: Exclude<ControllerAction, 'loose-delet
     action === 'release'
       ? '  From a shell, run these as TWO calls, in this order:'
       : '  Or, if you accept the bypass, run these as TWO calls, in this order:',
-    `      1. bash ${shellQuote(`${scriptDir}/plot-state-receipt.sh`)} --unowned-action ${action} ${action === 'restart' ? '<branch>' : '<slug>'} "<reason>"`,
+    `      1. bash ${gateShellQuote(`${scriptDir}/plot-state-receipt.sh`)} --unowned-action ${action} ${action === 'restart' ? '<branch>' : '<slug>'} "<reason>"`,
     action === 'release'
       ? `      2. node ${RELEASE_BUNDLE(scriptDir)}`
       : `      2. the ${action} command you meant`,
@@ -452,6 +531,21 @@ export const controllerRefusal = (action: Exclude<ControllerAction, 'loose-delet
   );
   return lines.join('\n');
 };
+
+/**
+ * The refusal for a public controller-owned action called with no controller
+ * receipt: {@link controllerRefusalText} with no work command.
+ *
+ * @param action - the public action the command runs.
+ * @param scriptDir - the absolute directory holding the plot scripts.
+ * @param spike - whether the command line carries `--spike`.
+ * @returns the text for stderr.
+ */
+export const controllerRefusal = (
+  action: Exclude<ControllerAction, NoReceiptAction | WorkAction>,
+  scriptDir: string,
+  spike = false,
+): string => controllerRefusalText(action, scriptDir, spike, null);
 
 /** Actions refused with no receipt escape: a release approval, and the HTTP routes whose board-free bundle is the master agent's route. */
 export type FinalAction = 'release-approve' | 'release' | 'release-finish' | 'restart' | 'loose-delete' | 'needs-design' | 'supersede' | 'story-status' | 'release-hold' | 'release-hold-lift' | 'pr-hold' | 'pr-hold-lift' | 'route-decide' | 'ticket-plan-retry' | 'amend' | 'edit-hold' | 'edit-hold-lift';
@@ -474,49 +568,49 @@ export type FinalAction = 'release-approve' | 'release' | 'release-finish' | 're
  * @param scriptDir - the absolute directory holding the plot scripts.
  * @returns the text for stderr.
  */
-export const finalControllerRefusal = (action: FinalAction, scriptDir: string): string => {
+export const finalControllerRefusal = (action: Exclude<FinalAction, WorkAction>, scriptDir: string): string => {
   if (action === 'release-approve') {
     return [
       'plot-controller-gate: plot-ask.mjs release-approve is a controller-owned action.',
       '',
       "  A release approval is a person decision. Use the board's Approve release button, which asks",
-      `      node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} release-approve <pr> <sha>`,
+      `      node ${gateShellQuote(`${scriptDir}/board/plot-ask.mjs`)} release-approve <pr> <sha>`,
       '    itself, once a person has clicked it. No receipt bypasses this refusal.',
     ].join('\n');
   }
   const bundle =
     action === 'release'
       ? `node ${RELEASE_BUNDLE(scriptDir)}`
-      : action === 'loose-delete'
-        ? `node ${shellQuote(`${scriptDir}/board/plot-loose-delete-command.mjs`)} <branch>`
-        : action === 'needs-design'
-          ? `node ${shellQuote(`${scriptDir}/board/plot-needs-design.mjs`)} <slug>`
-          : action === 'supersede'
-            ? `node ${shellQuote(`${scriptDir}/board/plot-supersede.mjs`)} --by <successor> <slug>`
-            : action === 'story-status'
-              ? `node ${shellQuote(`${scriptDir}/board/plot-story-status.mjs`)} <slug> <status>`
-              : action === 'release-finish'
-                ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} release-finish <version>`
-              : action === 'release-hold' || action === 'release-hold-lift'
-                ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} ${action} <sha>`
-              : action === 'pr-hold' || action === 'pr-hold-lift'
-                ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} ${action} <pr>`
-              : action === 'route-decide'
-                ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} route-decide <pr> <sha> accept|fixer`
-              : action === 'ticket-plan-retry'
-                ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} ticket-plan-retry <key>`
-              : action === 'edit-hold' || action === 'edit-hold-lift'
-                ? `node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} ${action} <branch>`
-              : action === 'amend'
-                ? `node ${shellQuote(`${scriptDir}/board/plot-amend-command.mjs`)} <branch> <instruction | ->`
-              : `node ${shellQuote(`${scriptDir}/board/plot-restart-command.mjs`)} <branch>`;
+      : action === 'needs-design'
+        ? `node ${gateShellQuote(`${scriptDir}/board/plot-needs-design.mjs`)} <slug>`
+        : action === 'supersede'
+          ? `node ${gateShellQuote(`${scriptDir}/board/plot-supersede.mjs`)} --by <successor> <slug>`
+          : action === 'story-status'
+            ? `node ${gateShellQuote(`${scriptDir}/board/plot-story-status.mjs`)} <slug> <status>`
+            : action === 'release-finish'
+              ? `node ${gateShellQuote(`${scriptDir}/board/plot-ask.mjs`)} release-finish <version>`
+              : `node ${gateShellQuote(`${scriptDir}/board/plot-ask.mjs`)} ${action} <pr>`;
+  return finalRefusalText(action, scriptDir, bundle);
+};
+
+/**
+ * The text of a final refusal once its bundle is named: for `release` the
+ * receipt and the bundle as two calls, for every other action the bundle as
+ * the master agent's own route.
+ *
+ * @param action - the action the command runs.
+ * @param scriptDir - the absolute directory holding the plot scripts.
+ * @param bundle - the board-free command that runs the action.
+ * @returns the text for stderr.
+ */
+export const finalRefusalText = (action: Exclude<FinalAction, 'release-approve'>, scriptDir: string, bundle: string): string => {
   if (action === 'release') {
     return [
       `plot-controller-gate: ${ENDPOINT[action]} is a controller-owned action.`,
       '',
       "  Use the board's button, which asks that route once a person has clicked it. No receipt bypasses",
       '  this refusal. From a shell, run these as TWO calls, in this order:',
-      `      1. bash ${shellQuote(`${scriptDir}/plot-state-receipt.sh`)} --unowned-action release <slug> "<reason>"`,
+      `      1. bash ${gateShellQuote(`${scriptDir}/plot-state-receipt.sh`)} --unowned-action release <slug> "<reason>"`,
       `      2. ${bundle}`,
       '    A chained `receipt && command` is refused.',
     ].join('\n');
@@ -547,7 +641,7 @@ export const unpinnedMergeRefusal = (scriptDir: string, program: MergeProgram): 
     'plot-controller-gate: a merge must be pinned to the head that was reviewed.',
     '',
     '  Merge through the controller, which re-asks the host and merges pinned to <sha> or refuses by name:',
-    `      node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} merge <pr> <sha>`,
+    `      node ${gateShellQuote(`${scriptDir}/board/plot-ask.mjs`)} merge <pr> <sha>`,
     `  Or add ${PIN_FLAG[program]} <sha> to the merge you meant.`,
     ...(program === 'gh'
       ? ['  gh speaks to one git host: a repository on another host has no --match-head-commit to add —', '    there, the merge runs through plot-host.sh pr-merge instead, pinned where its host allows it.']
@@ -570,7 +664,7 @@ export const prHoldMergeRefusal = (hold: Extract<PrPersonHold, { holds: true }>,
       : `plot-controller-gate: refused pr-hold-unreadable — the hold file of PR #${hold.pr} exists and does not read.`,
     '',
     "  Only a person's lift ends the hold: the board's Lift button, or",
-    `      node ${shellQuote(`${scriptDir}/board/plot-ask.mjs`)} pr-hold-lift ${hold.pr}`,
+    `      node ${gateShellQuote(`${scriptDir}/board/plot-ask.mjs`)} pr-hold-lift ${hold.pr}`,
     '',
   ].join('\n');
 

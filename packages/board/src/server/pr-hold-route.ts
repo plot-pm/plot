@@ -4,9 +4,9 @@ import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import type { PrHoldPorts } from '@plot-pm/domain/workflows/pr-hold';
 import type { BuildBoardOptions } from './board.ts';
-import { isSameOrigin, readJsonBody } from './dispatch.ts';
+import { isSameOrigin, readJsonBody } from './http.ts';
 import { appendPersonLine } from './entry/person-line.ts';
-import { holdWho } from './entry/release-hold.ts';
+import { holdWho } from './entry/hold-who.ts';
 import { prHoldAt, prHoldLiftAt, prHoldPortsFor, type PrHoldResult } from './entry/pr-hold.ts';
 
 /** What the two PR hold routes need of the server. */

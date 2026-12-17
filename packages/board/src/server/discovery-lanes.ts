@@ -5,7 +5,7 @@ import {
 import type { TicketLaneGroups as WireTicketLanes, TicketLaneRow as WireTicketRow } from '../contract/schema.ts';
 import type { Known, Ref } from '@plot-pm/domain/entities/card-facts';
 import { readConfigAsync, declaredPhaseMap, deriveStoryStatus, type BuildBoardOptions } from './board.ts';
-import { keptClosedRows, ensureCache, type TicketLaneData } from './fleet.ts';
+import { deliveryReadings, type TicketLaneData } from './delivery-readings.ts';
 
 /**
  * The last ticket lanes `discoveryLanes` computed successfully, by repo root and toggle state —
@@ -69,7 +69,7 @@ const withTicketFacts = (
  * Builds the Discovery tab's lane groups for `/api/board`.
  *
  * Groups `ticketLaneData`'s answer, read from the SAME cache `/api/fleet` reads, and with the
- * toggle on the rows `GET /api/issues/closed` kept ({@link keptClosedRows}) —
+ * toggle on the rows `GET /api/issues/closed` kept (`DeliveryReadings.keptClosedRows`) —
  * no tracker call of its own — lanes the tickets through `ticketLanes` and groups `board.stories`/`board.archivedStories` through
  * `storyLanes`. `archived` controls only whether archived-directory stories and
  * the open-ended Done tail are included; the cache read always happens, since
@@ -81,7 +81,7 @@ const withTicketFacts = (
  * reports `plansUnreadable: true` and serves {@link lastGoodTicketLanes} instead
  * of recomputing with a degraded reading.
  *
- * **`issueAnswer`, `issueAbsence` and `issueError` are read from `ensureCache(opts)` directly**,
+ * **`issueAnswer`, `issueAbsence` and `issueError` are read from `deliveryReadings().issueReading` directly**,
  * never from `ticketLaneData`'s return — that return is `null` whenever
  * `entry.issueSets === null`, which loses the `nobody`-source absence
  * sentence and the failure text along with the tickets. The three facts live on the cache entry
@@ -119,7 +119,7 @@ export const discoveryLanes = async (
     : ticketLanes(
       data.open,
       data.closed,
-      archived ? keptClosedRows(opts) : null,
+      archived ? deliveryReadings().keptClosedRows(opts) : null,
       {
         categoryStated: data.categoryStated,
         plans: data.plans,
@@ -131,7 +131,7 @@ export const discoveryLanes = async (
       Date.now(),
     );
   if (lanes !== null && !plansUnreadable) lastGoodTicketLanes.set(keptKey, lanes);
-  const { issueAnswer, issueAbsence, issueError } = ensureCache(opts);
+  const { issueAnswer, issueAbsence, issueError } = deliveryReadings().issueReading(opts);
   const liveStories = board.stories.map((s) => ({
     story: s,
     standing: deriveStoryStatus(s.declaredStatus, s.plans),

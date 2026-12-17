@@ -469,7 +469,6 @@ const runDeliver = async (
       planStore: store,
       host: ctx.host,
       refs: ctx.refs,
-      prIndex: ctx.prIndex,
       defaultBranch: main,
     } satisfies DeliverabilityPorts,
     args.slug,

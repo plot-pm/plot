@@ -2,17 +2,13 @@
 // own order, reading only what the place the pass is in calls for?
 import { afterEach, describe, it, expect } from 'vitest';
 import { removeTree as rmTree } from '../rm-tree.ts';
-import {
-  agentsFixture,
-  buildFixture,
-  deskFixture,
-  hostFixture,
-  processesShell,
-  refsFixture,
-  treesFixture,
-  refusedSlicesFixture,
-  runLogFixture,
-} from '@plot-pm/domain/adapters';
+import { hostFixture, refsFixture, treesFixture } from '@plot-pm/domain/adapters';
+import { agentsFixture } from '@plot-pm/domain/adapters/agents/agents-fixture';
+import { buildFixture } from '@plot-pm/domain/adapters/build/build-fixture';
+import { deskFixture } from '@plot-pm/domain/adapters/desk/desk-fixture';
+import { processesShell } from '@plot-pm/domain/adapters/processes/processes-shell';
+import { refusedSlicesFixture } from '@plot-pm/domain/adapters/refused-slices/refused-slices-fixture';
+import { runLogFixture } from '@plot-pm/domain/adapters/run-log/run-log-fixture';
 import { failed, type BoundedRun } from '@plot-pm/domain';
 import { prHoldPersonAt } from '@plot-pm/domain/adapters';
 import {
@@ -277,6 +273,62 @@ describe('readPass — ROW 4, take-up', () => {
     const clock = { since: null as number | null };
     const readings = await readPass(ports(), file, RUNNING_NONE, CONFIG, clock);
     expect(readings.deskBranch).toBe('');
+  });
+});
+
+describe('readPass — ROW 4, the merged-name reading', () => {
+  const countingHost = (answer: 'merged' | 'not-merged' | 'fail') => {
+    const calls: string[] = [];
+    const host = {
+      ...hostFixture(),
+      prMerged: async (branch: string) => {
+        calls.push(branch);
+        return answer === 'fail' ? failed('unaskable') : ({ ok: true, value: answer } as const);
+      },
+    };
+    return { host, calls };
+  };
+  const mergedRow = { number: 41, head: 'infra/x', state: 'MERGED', draft: false, checks: 'none', review: 'none', url: '' };
+
+  it('refuses from a settled index row with no host call', async () => {
+    const file = writeManifest({ session: 'sess-1', branch: 'infra/x', worktree: '/tmp/desk' });
+    const { host, calls } = countingHost('not-merged');
+    const readings = await readPass(ports({ host, indexRows: async () => [mergedRow] }), file, RUNNING_NONE, CONFIG, { since: null });
+    expect(readings.mergedName).toMatchObject({ kind: 'refused', reason: 'branch-merged-before', pr: 41 });
+    expect(calls).toEqual([]);
+  });
+
+  it('asks the host exactly once where the index holds no row', async () => {
+    const file = writeManifest({ session: 'sess-1', branch: 'infra/x', worktree: '/tmp/desk' });
+    const merged = countingHost('merged');
+    const refused = await readPass(ports({ host: merged.host, indexRows: async () => [] }), file, RUNNING_NONE, CONFIG, { since: null });
+    expect(refused.mergedName).toMatchObject({ kind: 'refused', reason: 'branch-merged-before' });
+    expect(merged.calls).toEqual(['infra/x']);
+    const fresh = countingHost('not-merged');
+    const free = await readPass(ports({ host: fresh.host }), file, RUNNING_NONE, CONFIG, { since: null });
+    expect(free.mergedName).toEqual({ kind: 'free' });
+    expect(fresh.calls).toEqual(['infra/x']);
+  });
+
+  it('reads unaskable where the host fails, and where the index read throws it still asks the host', async () => {
+    const file = writeManifest({ session: 'sess-1', branch: 'infra/x', worktree: '/tmp/desk' });
+    const { host, calls } = countingHost('fail');
+    const readings = await readPass(
+      ports({ host, indexRows: async () => Promise.reject(new Error('unreadable')) }),
+      file,
+      RUNNING_NONE,
+      CONFIG,
+      { since: null },
+    );
+    expect(readings.mergedName).toMatchObject({ kind: 'refused', reason: 'unaskable' });
+    expect(calls).toEqual(['infra/x']);
+  });
+
+  it('reads nothing of the name with no assignment', async () => {
+    const { host, calls } = countingHost('merged');
+    const readings = await readPass(ports({ host }), '/no/such/manifest.json', RUNNING_NONE, CONFIG, { since: null });
+    expect(readings.mergedName).toEqual({ kind: 'free' });
+    expect(calls).toEqual([]);
   });
 });
 

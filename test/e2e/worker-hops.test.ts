@@ -37,6 +37,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { makeSandbox, runScript, SCRIPTS, sh, isExecFailure } from './helpers.ts';
 import { registryWatcher } from '../reconcile/registry-watcher.ts';
+import { noMergedPrGh } from '../reconcile/no-merged-pr-gh.ts';
 
 const CONFIG = [
   '- **Plan directory:** docs/plans/',
@@ -173,6 +174,7 @@ function runLoop({ wt, manifest, branch, slug, scripts = SCRIPTS, timeout = 1200
       timeout,
       env: {
         ...process.env,
+        ...noMergedPrGh(path.dirname(wt)),
         PLOT_BRANCH: branch,
         PLOT_WORKTREE: wt,
         PLOT_SLUG: slug,

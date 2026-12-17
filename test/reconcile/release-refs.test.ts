@@ -369,3 +369,27 @@ test('re-running is a no-op rather than a failure', () => {
   assert.doesNotMatch(second, /FAILED/, `a second run must not fail:\n${second}`);
   assert.match(second, /no remote ref|already absent|released/);
 });
+
+test('a merged branch an Approved plan also names keeps its ref as branch-name-reused', () => {
+  // The delivered plan A merged `feature/reused`; the Approved plan B names the
+  // same branch in a slice. B's slice holds as `branch-name-reused`, so A's
+  // merged PR does not free the ref. After B renames its slice, A releases it.
+  const { tmp, repo } = makeRepo(wavedPlan([['Landed', 'feature/reused']]));
+  const later = path.join(repo, 'docs', 'plans', '2026-12-01-b-plan.md');
+  const approved = (branch: string) => `# B plan\n\n## Status\n\n- **Phase:** Approved\n- **Type:** feature\n\n## Waves\n\n### Again (Branch: ${branch})\n\nThe same name.\n`;
+  fs.writeFileSync(later, approved('feature/reused'));
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-qm', 'b plan');
+  pushBranch(repo, 'feature/reused');
+  const bin = stubGh(tmp, { 'feature/twice': [merged(201)] });
+  fs.writeFileSync(path.join(bin, 'gh'), fs.readFileSync(path.join(bin, 'gh'), 'utf8').replace('"feature/twice"', '"feature/reused"'));
+
+  const out = run(repo, bin, '--yes', 'a-plan');
+  assert.ok(remoteHas(repo, 'feature/reused'), `a reused name must keep its ref:\n${out}`);
+  assert.match(out.split('\n').find((l) => l.includes('feature/reused')) ?? '', /^keep .*branch-name-reused — docs\/plans\/2026-12-01-b-plan\.md/,
+    `the kept line names the hold and the holding plan:\n${out}`);
+
+  fs.writeFileSync(later, approved('feature/renamed'));
+  const after = run(repo, bin, '--yes', 'a-plan');
+  assert.ok(!remoteHas(repo, 'feature/reused'), `after the rename the merged ref goes:\n${after}`);
+});

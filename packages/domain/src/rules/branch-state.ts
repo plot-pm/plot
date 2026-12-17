@@ -177,6 +177,14 @@ export interface BranchReadings {
   realCommitsAhead: number;
   /** Every prerequisite the plan names, empty where it names none. */
   waits: readonly WaitsReading[];
+  /**
+   * Whether the branch name holds as `branch-name-reused`: another plan's
+   * slice names it too, and a merged PR exists on it (`reusedSliceBranches`).
+   * A merge on the name then describes the other plan's work, so the branch
+   * reads `unknown` where its own readings would answer `merged`. Absent or
+   * false holds nothing.
+   */
+  nameReused?: boolean;
 }
 
 /**
@@ -398,6 +406,8 @@ const ownState = (readings: BranchReadings): BranchState => {
  * 3. **The branch's own readings**, in the order {@link ownState} states: the
  *    ref before the merge subject, the claim count before the work count, the
  *    tip comparison before the host's answer.
+ *    A branch whose name holds as `branch-name-reused` reads `unknown` where
+ *    these answer `merged`.
  * 4. **A prerequisite's state beats `open` and `unknown`, and nothing else.**
  *    A branch carrying work, a claim or a merge keeps the state its work
  *    earned.
@@ -417,7 +427,10 @@ export const branchState = (readings: BranchReadings): BranchState => {
     return readings.foreignPr === 'unreadable' ? 'unknown' : 'foreign';
   }
 
-  const own = ownState(readings);
+  // A REUSED NAME HOLDS: its merge belongs to another plan's slice, so it
+  // proves nothing here and the branch reads as an absent reading.
+  const read = ownState(readings);
+  const own = readings.nameReused === true && read === 'merged' ? 'unknown' : read;
 
   if (readings.waits.length > 0 && REPLACEABLE_BY_PREREQUISITE.includes(own)) {
     const verdict = waitVerdict(readings.waits);

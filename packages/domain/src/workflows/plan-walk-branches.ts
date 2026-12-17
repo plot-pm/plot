@@ -12,17 +12,18 @@ import {
   type WaitsReading,
 } from '../rules/branch-state.ts';
 import { realCommits } from '../rules/empty-claim.ts';
-import { bbThrottleCause, type BbThrottleCause } from '../rules/bb-ledger.ts';
+import { bbThrottleCause, type BbThrottleCause } from '../rules/pr-status.ts';
 import { refusalKindOfWords } from '../rules/refusal.ts';
-import { encodeListingKey, type CarriedPrStates, type ReportedListingRow } from '../rules/scan-listing.ts';
+import { encodeListingKey, type CarriedPrStates, type ReportedListingRow } from '../rules/carried-states.ts';
 import { mergeDetectOf, mergedBySubject, type MergeDetect } from '../rules/merge-subject.ts';
 import { ownerOfRemote } from '../rules/remote-owner.ts';
 import type { Estate } from './plan-walk-estate.ts';
 import { planIsFinished } from '../rules/plan-names-branch.ts';
 import type { CrossRepoReference } from '../rules/cross-repo-reference.ts';
 import { foreignPrMemo, type ForeignPrMemo } from './plan-walk-cache.ts';
-import { indexSettlesBranch } from '../rules/known-pr.ts';
-import { foreignPrKey } from '../rules/foreign-pr-store.ts';
+import { BRANCH_NAME_REUSED, reusedSliceBranches } from '../rules/branch-reuse.ts';
+import { indexSettlesBranch } from '../rules/tip-settled.ts';
+import { foreignPrKey } from '../rules/cross-repo-reference.ts';
 import { staleReadingAt, type StoreReadTimes } from '../rules/stale-reading.ts';
 import { repoOfRemote, sliceForeignReference, sliceForeignRepo } from '../rules/slice-foreign-repo.ts';
 import { slicePrNumber } from '../rules/slice-pr-number.ts';
@@ -208,6 +209,14 @@ export interface BranchReading {
    * store's read time is missing or does not parse.
    */
   readingAge?: string;
+  /**
+   * `branch-name-reused` where another plan's slice names the same branch and
+   * a merged PR or a merge subject answers it (`reusedSliceBranches`): the
+   * branch's readings carry `nameReused`, so it reads `unknown` rather than
+   * `merged`. Absent where nothing holds the branch, and on a line that names
+   * commits, which its commits decide.
+   */
+  hold?: typeof BRANCH_NAME_REUSED;
 }
 
 /** What the branch stage reads: one entry per branch line of every live plan. */
@@ -527,6 +536,11 @@ export const readBranchReadings = async (
   };
 
   const live = estate.plans.filter((p) => !planIsFinished(p.record.phase));
+  // A NAME ANOTHER PLAN'S SLICE ALSO NAMES holds where a merge answers it: the
+  // merge may be the other plan's, so it settles nothing here.
+  const reused = new Set(
+    reusedSliceBranches(estate.plans.map((p) => p.record)).map((r) => `${r.plan}\t${r.branch}`),
+  );
   const sliceNames = namedSlices(
     estate.plans.map((p) => ({
       phase: p.record.phase,
@@ -647,10 +661,19 @@ export const readBranchReadings = async (
             break;
           }
         }
+        // A REUSED NAME HOLDS ON THE QUEUE'S EVIDENCE: a merged PR answer, or a
+        // merge subject that proves the refless branch. A line that names
+        // commits is decided by those commits alone, as delivery decides it, so
+        // a merge under the name holds nothing there.
+        const nameReused = reused.has(`${record.file}\t${line.branch}`)
+          && foreignRepo === null
+          && (line.commits ?? []).length === 0
+          && (pr === 'MERGED' || proven);
         branches.push({
           plan: record.file,
           branch: line.branch,
           readings: {
+            ...(nameReused ? { nameReused: true } : {}),
             deferredByPlan: line.deferred,
             foreignRepo,
             ...(foreignRepo !== null && (foreignAskable(line.branch) || foreignStored(line.branch)) ? { foreignPr: await foreignPrFor(line.branch) } : {}),
@@ -670,6 +693,7 @@ export const readBranchReadings = async (
           subjectPredatesPlan: predates,
           ...(input.loose === true ? { prDetail: detailOf(line.branch) } : {}),
           ...(readingAge === undefined ? {} : { readingAge }),
+          ...(nameReused ? { hold: BRANCH_NAME_REUSED } : {}),
         });
       }
     }

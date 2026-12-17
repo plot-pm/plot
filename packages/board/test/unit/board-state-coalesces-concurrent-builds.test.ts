@@ -39,7 +39,7 @@ vi.mock('../../src/server/board.ts', async (importOriginal) => {
   };
 });
 
-import { boardState, realEstateSource, type EstateSource } from '../../src/server/controllers/fleet-state.ts';
+import { boardState, type EstateSource } from '../../src/server/controllers/board-state.ts';
 import type { BuildBoardOptions } from '../../src/server/board.ts';
 
 const opts = { repoRoot: process.cwd(), scriptsDir: 'skills/plot/scripts' } as BuildBoardOptions;
@@ -79,7 +79,7 @@ describe('boardState concurrency', () => {
 
   it('never shares a build across a mock estate source', async () => {
     calls.count = 0;
-    const mock: EstateSource = { columns: (_opts, built) => built.columns, fleet: realEstateSource.fleet };
+    const mock: EstateSource = { columns: (_opts, built) => built.columns };
     await Promise.all([boardState({ opts, estate: mock }), boardState({ opts, estate: mock })]);
     assert.equal(calls.count, 2);
   });

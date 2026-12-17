@@ -251,23 +251,24 @@ test('bitbucket build statuses: a read that fails mid-walk reads broken and the 
   assert.equal(row.checksSha, '');
 });
 
-test('bitbucket build statuses: CI jenkins with an unreadable Jenkins reads statuses', () => {
+test('bitbucket build statuses: CI jenkins reads the host statuses and never asks Jenkins', () => {
   const stub = makeBbStub({ prs: [pr({ id: 1, sha: 'aaa111' })], statuses: { aaa111: [status('ci/build', 'FAILED')] } });
   makeUnreachableJen(stub.dir);
   const repo = makeRepo('- **CI:** jenkins\n- **Jenkins instance:** ci.test/webbloqs/continuous-build-multi\n');
   const out = run(['pr-list', '--rich'], { repo, stub });
   const row = rowAt(listRows(out), 'b1');
-  assert.match(out.stderr, /jenkins unreachable/);
+  assert.doesNotMatch(out.stderr, /jenkins/);
   assert.equal(row.checks, 'failing');
   assert.deepEqual(row.failing_checks, ['ci/build']);
   assert.equal(stub.statusCalls().length, 1);
 });
 
-test('bitbucket build statuses: CI jenkins with no instance still exits 3 on pr-list', () => {
-  const stub = makeBbStub({ prs: [pr({ id: 1, sha: 'aaa111' })] });
+test('bitbucket build statuses: CI jenkins with no instance reads the host statuses on pr-list', () => {
+  const stub = makeBbStub({ prs: [pr({ id: 1, sha: 'aaa111' })], statuses: { aaa111: [status('ci/build', 'SUCCESSFUL')] } });
   const out = run(['pr-list', '--rich'], { repo: makeRepo('- **CI:** jenkins\n'), stub });
-  assert.equal(out.code, 3, out.stderr);
-  assert.equal(stub.statusCalls().length, 0);
+  assert.equal(out.code, 0, out.stderr);
+  assert.equal(rowAt(listRows(out), 'b1').checks, 'green');
+  assert.equal(stub.statusCalls().length, 1);
 });
 
 test('bitbucket build statuses: pr-state --with-checks folds the head statuses', () => {

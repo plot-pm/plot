@@ -258,7 +258,7 @@ const distArtifact = path.join(here, 'dist/board-server.mjs');
 const shippedArtifact = path.join(here, '../../skills/plot/scripts/board/board-server.mjs');
 
 await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/index.ts')],
+  entryPoints: [path.join(here, 'src/server/fleet-board-server.ts')],
   bundle: true,
   platform: 'node',
   format: 'esm',
@@ -278,6 +278,20 @@ fs.mkdirSync(path.dirname(shippedArtifact), { recursive: true });
 fs.copyFileSync(distArtifact, shippedArtifact);
 fs.chmodSync(shippedArtifact, 0o755);
 
+// The in-repo Delivery extension as JavaScript, which the npm package's own
+// `board-extension.json` names: Node strips no types under `node_modules`, so
+// the installed package cannot load `src/extensions/delivery.ts`. The plugin
+// loads the `.ts` source through the repository root's `board-extension.json`.
+const deliveryExtensionArtifact = path.join(here, 'dist/extensions/delivery.mjs');
+await esbuild.build({
+  entryPoints: [path.join(here, 'src/extensions/delivery.ts')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+  outfile: deliveryExtensionArtifact,
+});
+
 // The master agent's entry point: the same controller, reached without HTTP.
 //
 // A SECOND artifact rather than a flag on the first. `src/server/index.ts`
@@ -292,7 +306,7 @@ const askArtifact = path.join(here, 'dist/plot-ask.mjs');
 const shippedAsk = path.join(here, '../../skills/plot/scripts/board/plot-ask.mjs');
 
 await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/main.ts')],
+  entryPoints: [path.join(here, 'src/server/fleet-ask.ts')],
   bundle: true,
   platform: 'node',
   format: 'esm',
@@ -1377,6 +1391,26 @@ await esbuild.build({
 fs.copyFileSync(jenkinsPrChecksArtifact, shippedJenkinsPrChecks);
 fs.chmodSync(shippedJenkinsPrChecks, 0o755);
 
+// The Bitbucket `pr-state`, `pr-review` and `pr-list --rich` folds, for
+// plot-host.sh. Reads stdin only and spawns nothing.
+const bitbucketReadingArtifact = path.join(here, 'dist/plot-bitbucket-reading.mjs');
+const shippedBitbucketReading = path.join(here, '../../skills/plot/scripts/board/plot-bitbucket-reading.mjs');
+
+await esbuild.build({
+  entryPoints: [path.join(here, 'src/server/entry/bitbucket-reading.ts')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+  outfile: bitbucketReadingArtifact,
+  minify: true,
+  legalComments: 'none',
+  banner: { js: '#!/usr/bin/env node' },
+});
+
+fs.copyFileSync(bitbucketReadingArtifact, shippedBitbucketReading);
+fs.chmodSync(shippedBitbucketReading, 0o755);
+
 // Whether a project's `Agent settings` file may reach a fleet agent, for
 // plot-agent-settings.sh.
 //
@@ -2299,6 +2333,28 @@ await esbuild.build({
 fs.copyFileSync(gateArtifact, shippedGate);
 fs.chmodSync(shippedGate, 0o755);
 
+// The second PreToolUse entry. `plot-work-gates.sh` launches it: the gates
+// that guard fleet work, and `role-deny` by name. It embeds `gate.ts` for the
+// shared runner, so `PLOT_EMBEDDED` keeps that module's launch guard off.
+const workGateArtifact = path.join(here, 'dist/plot-work-gate.mjs');
+const shippedWorkGate = path.join(here, '../../skills/plot/scripts/board/plot-work-gate.mjs');
+
+await esbuild.build({
+  entryPoints: [path.join(here, 'src/server/entry/work-gate.ts')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+  outfile: workGateArtifact,
+  minify: true,
+  legalComments: 'none',
+  banner: { js: '#!/usr/bin/env node' },
+  define: { PLOT_EMBEDDED: 'true' },
+});
+
+fs.copyFileSync(workGateArtifact, shippedWorkGate);
+fs.chmodSync(shippedWorkGate, 0o755);
+
 // Vendor Plot's plan-format helpers so the PUBLISHED npm package is standalone.
 // board-server.mjs shells out (bash) to plot-config.sh + plot-plan-meta.sh,
 // resolved at `resolve(dirname(artifact), '..')`. In the npm layout that is the
@@ -2448,6 +2504,7 @@ const claimAnswerKb = (fs.statSync(shippedClaimAnswer).size / 1024).toFixed(1);
 const pinnedDeleteKb = (fs.statSync(shippedPinnedDelete).size / 1024).toFixed(1);
 const reapKb = (fs.statSync(shippedReap).size / 1024).toFixed(1);
 const gateKb = (fs.statSync(shippedGate).size / 1024).toFixed(1);
+const workGateKb = (fs.statSync(shippedWorkGate).size / 1024).toFixed(1);
 const bitbucketMergeableKb = (fs.statSync(shippedBitbucketMergeable).size / 1024).toFixed(1);
 const planForBranchKb = (fs.statSync(shippedPlanForBranch).size / 1024).toFixed(1);
 const recordPrKb = (fs.statSync(shippedRecordPr).size / 1024).toFixed(1);
@@ -2506,6 +2563,7 @@ console.log(`Built plot-claim-answer.mjs (${claimAnswerKb} KB) → skills/plot/s
 console.log(`Built plot-pinned-delete.mjs (${pinnedDeleteKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-reap.mjs (${reapKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-gate.mjs (${gateKb} KB) → skills/plot/scripts/board/`);
+console.log(`Built plot-work-gate.mjs (${workGateKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-bitbucket-mergeable.mjs (${bitbucketMergeableKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-plan-for-branch.mjs (${planForBranchKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-record-pr.mjs (${recordPrKb} KB) → skills/plot/scripts/board/`);

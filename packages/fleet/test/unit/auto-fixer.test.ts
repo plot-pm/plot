@@ -15,7 +15,9 @@ import type { FixerAttempt, FixerAttemptsRecord, FixerInFlight } from '@plot-pm/
 import type { PidCheck } from '@plot-pm/domain/rules/role-run-alive';
 import type { ShaRun } from '@plot-pm/domain/entities/build';
 import { RUN_47238382825_ATTEMPT_1, RUN_47238382825_ATTEMPT_2 } from '../../../domain/test/fixtures/runner-failure-runs.ts';
-import { notifierFixture, runLogFile, runLogFixture } from '@plot-pm/domain/adapters';
+import { runLogFile } from '@plot-pm/domain/adapters';
+import { notifierFixture } from '@plot-pm/domain/adapters/notifier/notifier-fixture';
+import { runLogFixture } from '@plot-pm/domain/adapters/run-log/run-log-fixture';
 import { execFileSync } from 'node:child_process';
 import { treesGit } from '@plot-pm/domain/adapters';
 import { removeTree as rmTree } from '../rm-tree.ts';
@@ -1080,7 +1082,7 @@ describe('fixerTick bounds the fixer', () => {
     expect(runRequests[0]!.boundSeconds).toBe(FIXER_BOUND_SECONDS);
     expect(FIXER_BOUND_SECONDS).toBeGreaterThan(0);
     expect(runRequests[0]!.env.PLOT_ROLE_BRANCH).toBe('feature/x');
-    expect(runRequests[0]!.env.PLOT_ROLE_GATE).toContain('plot-gate.mjs');
+    expect(runRequests[0]!.env.PLOT_ROLE_GATE).toContain('plot-work-gate.mjs');
   });
 
   it('clears the mark of a run that reached the bound and logs the bound as the cause', async () => {

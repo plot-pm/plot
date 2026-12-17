@@ -7,14 +7,13 @@ import {
   gitPushCalls,
   gitWriteDirs,
   MAIN_CHECKOUT_WRITER_ENV,
-  mainCheckoutWriteRefusal,
   makesCommit,
   mutatesGitState,
   strandingResetRefusal,
   strandsTree,
   treeStrandingResetDirs,
 } from '../src/rules/main-checkout-write.ts';
-import { SPAWN_CONTRACT } from '../src/rules/spawn-contract.ts';
+import { SPAWN_CONTRACT, mainCheckoutWriteRefusal } from '../src/rules/spawn-contract.ts';
 
 describe('mutatesGitState', () => {
   it.each([

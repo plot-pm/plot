@@ -1,7 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { createPlanRefusal } from '../card-presentation.ts';
-import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
-import type { ScopeRowMenu } from '@plot-pm/domain/rules/scope-tickets';
 import { ACTION_TIMEOUT_MS } from '../bounded-fetch.ts';
 import {
   type AgentEntry,
@@ -9,18 +6,13 @@ import {
   type Card,
   type DispatchInfo,
   type IssueAnswer,
-  type IssueRow,
   isBrokenState,
 } from '../../../contract/schema.ts';
 import { offersReleaseClaim } from '@plot-pm/domain/rules/quiet';
 import { ReleaseClaimButton } from '../../components/ReleaseClaimButton.tsx';
 import { ApproveButton } from '../../components/ApproveButton.tsx';
 import { NeedsDesignButton } from '../../components/NeedsDesignButton.tsx';
-import { CreatePlanButton } from '../../components/CreatePlanButton.tsx';
-import {
-  CreateStoryButton,
-  refusalReason as storyRefusalReason,
-} from '../../components/CreateStoryButton.tsx';
+import { refusalReason as storyRefusalReason } from '../../components/CreateStoryButton.tsx';
 import { ResliceButton } from '../../components/ResliceButton.tsx';
 import { DeliverButton } from '../../components/DeliverButton.tsx';
 import { DropAgentButton } from '../../components/DropAgentButton.tsx';
@@ -35,10 +27,14 @@ import { isStartable, needsBrief } from './row-identity.ts';
 import { WorkerLogModal } from '../../components/WorkerLogModal.tsx';
 import { amendFactsOf, type AmendReadings } from '../../components/AmendControls.tsx';
 import { amendAction, editHoldAction, editHoldViewOf } from '@plot-pm/domain/rules/amend-action';
-import { rowMenuOf, type BranchMenuFacts, type FleetAgentMenuFacts, type RowMenuItem, type RowMenuView, type SliceLineMenuFacts, type SliceMenuFacts } from './delivery-view.ts';
+import { rowMenuOf, type BranchMenuFacts, type FleetAgentMenuFacts, type RowMenuItem, type SliceLineMenuFacts, type SliceMenuFacts } from './delivery-view.ts';
 import { DispatchLogModal } from '../../components/DispatchLogModal.tsx';
 import { ChangedFilesModal } from '../../components/ChangedFilesModal.tsx';
 import { boardUrl } from '../board-path.ts';
+import { ITEM_LINK, ItemMenu } from '../../components/ItemMenu.tsx';
+
+export { ITEM_LINK, ItemMenu } from '../../components/ItemMenu.tsx';
+export { IssueRowActions, ScopeTicketActions } from '../../components/TicketMenus.tsx';
 
 /**
  * Whether a row offers its worker's log.
@@ -227,98 +223,6 @@ export function runLinkLabel(row: Pick<AgentRow, 'pr' | 'stuck'>): string {
 export function storyRefusal(story: DispatchInfo, issueAnswer: IssueAnswer | null): string {
   return storyRefusalReason(story, issueAnswer);
 }
-
-/** The class an enabled item's link or button wears. */
-const ITEM_LINK = 'text-xs font-medium text-blue-600 hover:underline dark:text-blue-400';
-
-/**
- * Renders one row's `⋯` and its popup from a {@link RowMenuView} of kind `items`.
- *
- * The cell renders at a fixed width whether or not it holds a trigger, so the `⋯` sits at the same x on every row.
- * The trigger renders only where `view.trigger` is `'enabled'`, and it is never disabled. Each item renders as a
- * `menuitem` carrying `data-menu-item`: an enabled item renders `render(item)`, and a disabled item renders its label
- * with `aria-disabled` and its reason as `data-menu-reason` and as visible text.
- *
- * @param view - The menu `rowMenuOf` returned. Any other kind renders the empty cell.
- * @param trigger - The data attribute the trigger carries (its value is the attribute's value) and its accessible label.
- * @param render - The control for an enabled item, or `null` for a label alone.
- */
-export const ItemMenu = ({
-  view,
-  trigger,
-  render,
-}: {
-  view: RowMenuView;
-  trigger: { label: string } & Record<`data-${string}`, string>;
-  render: (item: RowMenuItem) => ReactNode;
-}) => {
-  const [open, setOpen] = useState(false);
-  const menu = useRef<HTMLDivElement>(null);
-  // Close on Escape and on a click outside the popup. The click listener runs on CAPTURE, so a panel an item
-  // opens has to be mounted by the row: this menu unmounts before a bubbled click from inside it fires.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    const onDown = (e: MouseEvent) => {
-      if (menu.current && e.target instanceof Node && menu.current.contains(e.target)) return;
-      setOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('click', onDown, true);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('click', onDown, true);
-    };
-  }, [open]);
-  const items = view.kind === 'items' && view.trigger === 'enabled' ? view.items : [];
-  const { label, ...attrs } = trigger;
-  return (
-    <div data-row-menu className="relative w-5 shrink-0 text-right" onClick={(e) => e.stopPropagation()}>
-      {items.length > 0 && (
-        <button
-          type="button"
-          {...attrs}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          aria-label={label}
-          title={label}
-          onClick={() => setOpen((v) => !v)}
-          className="-my-1 -mr-0.5 inline-flex h-6 w-6 items-center justify-center rounded text-xs leading-none text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-        >
-          ⋯
-        </button>
-      )}
-      {open && items.length > 0 && (
-        <div
-          role="menu"
-          ref={menu}
-          className="absolute right-0 z-10 mt-1 min-w-max max-w-[18rem] rounded-md border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
-        >
-          {items.map((item) => {
-            const control = item.enabled ? render(item) : null;
-            return item.enabled && control !== null ? (
-              <div key={item.action} role="menuitem" data-menu-item={item.action} className="px-2 py-1 text-left">
-                {control}
-              </div>
-            ) : (
-              <div
-                key={item.action}
-                role="menuitem"
-                aria-disabled="true"
-                data-menu-item={item.action}
-                data-menu-reason={item.reason ?? ''}
-                className="px-2 py-1 text-left text-xs text-slate-400 dark:text-slate-500"
-              >
-                <span className="font-medium">{item.label}</span>
-                {item.reason && <span className="block whitespace-normal text-[11px]">{item.reason}</span>}
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-};
 
 /**
  * Where a stuck row's actions used to live — and the note explaining why the
@@ -1016,96 +920,6 @@ export function PlanActions({
   };
   return <ItemMenu view={view} trigger={{ 'data-plan-actions': plan, label: `Actions for ${plan}` }} render={render} />;
 }
-
-/**
- * A ticket's actions, behind the SAME three-dot menu every other row wears.
- *
- * **The ticket kind, brought under the one grammar.** Until now the issue row
- * rendered `Create plan` inline while every branch and plan row put its actions
- * in `⋯` — the split `one-place-for-what-a-row-can-do` closed for the fleet
- * rows, reaching the one row it had not. The reader learns one place to look,
- * whatever the row is.
- *
- * Three items, the kind's own:
- *   - **Create plan** — the working action, `CreatePlanButton` verbatim, with
- *     its own refusals (a host that cannot be asked, a lookup that broke).
- *   - **Create story** — the working twin of *Create plan*, `CreateStoryButton`
- *     verbatim, with its own refusals (the binding, a host that cannot be asked)
- *     and the route's own for what only the repo knows: an unset `Story command`,
- *     or several declared story homes. It was offered-and-always-refused until
- *     2026-08-27, on a ground the skill it named contradicts.
- *   - **Open on host** — navigation to `issue.url`, no guard and no fetch, the
- *     same shape the fleet row's Open takes.
- *
- * The menu is ALWAYS present on a ticket: `Create story` and `Open` are there
- * whatever the binding, so a ticket row is never menuless — the motivating
- * defect, closed for this kind too.
- *
- * **It also frees the age column.** *Create plan* sat in the `1.25rem` menu
- * track — a slot sized for a glyph — so its text overflowed left across the
- * `2.5rem` age cell, and the issue rows read `1d`/`Create plan` overlapping. A
- * `⋯` fits the track it was given, and the menu floats absolutely over the grid
- * rather than in it, so the age beside it renders alone.
- */
-export function IssueRowActions(
-  { issue, idea, story, issueAnswer, facts }:
-  { issue: IssueRow; idea: DispatchInfo; story: DispatchInfo; issueAnswer: IssueAnswer | null; facts?: CardFacts },
-) {
-  const view = rowMenuOf({ kind: 'ticket', issue, idea, story, issueAnswer, facts });
-  const render = (item: RowMenuItem): ReactNode => {
-    switch (item.action) {
-      case 'create-plan':
-        return <CreatePlanButton issue={issue} idea={idea} issueAnswer={issueAnswer} factsRefusal={createPlanRefusal(facts)} />;
-      case 'create-story':
-        return <CreateStoryButton issue={issue} story={story} issueAnswer={issueAnswer} />;
-      case 'open-issue':
-        return (
-          <a href={boardUrl(issue.url)} target="_blank" rel="noreferrer" data-issue-open aria-label={`Open issue #${issue.number} on the host`} className={ITEM_LINK}>
-            {item.label}
-          </a>
-        );
-      default:
-        return null;
-    }
-  };
-  return (
-    <ItemMenu
-      view={view}
-      trigger={{ 'data-issue-actions': String(issue.number), label: `Actions for issue #${issue.number}` }}
-      render={render}
-    />
-  );
-}
-
-/**
- * The `⋯` menu of a Delivered by the sprint or Found during the sprint row.
- *
- * `rowMenuOf` decides each item from the `menu` arms `scopeTickets` answered; a
- * `tickets` arm renders the Tickets row's own button.
- */
-export const ScopeTicketActions = (
-  { ticketKey, issue, menu, idea, story, issueAnswer, facts }:
-  { ticketKey: string; issue: IssueRow | null; menu: ScopeRowMenu; idea: DispatchInfo; story: DispatchInfo; issueAnswer: IssueAnswer | null; facts?: CardFacts },
-) => {
-  const view = rowMenuOf({ kind: 'scope-ticket', issue, menu, idea, story, issueAnswer, facts });
-  const render = (item: RowMenuItem): ReactNode => {
-    switch (item.action) {
-      case 'create-plan':
-        return issue === null ? null : <CreatePlanButton issue={issue} idea={idea} issueAnswer={issueAnswer} factsRefusal={createPlanRefusal(facts)} />;
-      case 'create-story':
-        return issue === null ? null : <CreateStoryButton issue={issue} story={story} issueAnswer={issueAnswer} />;
-      case 'open-issue':
-        return (
-          <a href={boardUrl(menu.openOnHost.href)} target="_blank" rel="noreferrer" data-issue-open aria-label={`Open issue #${ticketKey} on the host`} className={ITEM_LINK}>
-            {item.label}
-          </a>
-        );
-      default:
-        return null;
-    }
-  };
-  return <ItemMenu view={view} trigger={{ 'data-scope-ticket-actions': ticketKey, label: `Actions for issue #${ticketKey}` }} render={render} />;
-};
 
 /**
  * The facts of a Fleet agent row's `⋯`, from its registry entry and its branch row.

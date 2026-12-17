@@ -19,7 +19,7 @@ import {
   type PlanRecord,
   type HeldSlice,
   type HandOverReading,
-} from '../src/index.ts';
+} from '../src/package-entry.ts';
 import { refsFixture } from '../src/adapters/refs/refs-fixture.ts';
 import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.ts';
 import { readSliceBase } from '../src/workflows/slice-base-reader.ts';
@@ -740,6 +740,12 @@ describe('a refusal is counted so a zero can be read', () => {
     expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(held.length);
   });
 
+  it('holds a reused name as branch-name-reused before merge-unknown, and a landed one stays already-merged', () => {
+    expect(whyNotReady(slice({ landed: 'unknown', nameReused: true }))).toBe('branch-name-reused');
+    expect(whyNotReady(slice({ nameReused: true }), true)).toBe('branch-name-reused');
+    expect(whyNotReady(slice({ landed: 'landed', nameReused: true }))).toBe('already-merged');
+  });
+
   it('names every hold `whyNotReady` can answer, so no reason goes uncounted', () => {
     // THE LIST AND THE RULE MUST NOT DRIFT. A hold `whyNotReady` returns and
     // `QUEUE_HOLDS` omits would be counted nowhere and reported as nothing —
@@ -747,6 +753,7 @@ describe('a refusal is counted so a zero can be read', () => {
     const answered = [
       whyNotReady(slice({ landed: 'landed' })),
       whyNotReady(slice({ landed: 'unknown' })),
+      whyNotReady(slice({ landed: 'unknown', nameReused: true })),
       whyNotReady(slice(), true),
       whyNotReady(slice({ assignedTo: 'agent-a' })),
       whyNotReady(slice({ waitsOn: ['feature/prereq'], waitHeld: 'unmerged' })),

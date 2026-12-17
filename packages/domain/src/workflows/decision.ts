@@ -6,7 +6,7 @@
  * reachable from a plain call with no repository, no host and no process.
  */
 
-import type { EndingActor, EndingReason, IdleInputs } from '../entities/ending.ts';
+import type { EndingActor, EndingReason, IdleInputs } from '../entities/ending-reason.ts';
 
 /**
  * Who is asking a workflow to act.

@@ -1,3 +1,4 @@
+import { ROLE_NAMES } from './adoption-roles.ts';
 /**
  * The command a declared role run issues, and the JSON definition it loads.
  *
@@ -10,9 +11,6 @@
  *
  * @concept role-command
  */
-
-/** The four declared roles. */
-export const ROLE_NAMES = ['reviewer', 'fixer', 'unblocker', 'main-repair'] as const;
 
 /** A declared role's name. */
 export type RoleName = (typeof ROLE_NAMES)[number];
@@ -163,3 +161,5 @@ export const roleAgentsJson = (name: RoleName, text: string): RoleAgentsJson => 
   if (prompt === '') return { read: 'refused', why: `the ${name} definition has no body to use as its prompt` };
   return { read: 'json', json: JSON.stringify({ [name]: { ...definition, prompt } }) };
 };
+
+export { ROLE_NAMES } from './adoption-roles.ts';

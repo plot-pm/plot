@@ -1,5 +1,5 @@
 import { bitbucketReview } from '../../rules/bitbucket-pr-reading.ts';
-import { MAIN_HOLD_STATUS_CONTEXT } from '../../rules/main-hold-status.ts';
+import { MAIN_HOLD_STATUS_CONTEXT } from '../../rules/checks-of.ts';
 import { rotateLookups, SHA_LOOKUPS_PER_PASS, type PrRowHead } from '../../rules/sha-lookups.ts';
 
 /** A Bitbucket commit build status, reduced to the fields the fold reads. */

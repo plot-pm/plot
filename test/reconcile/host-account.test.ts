@@ -1,8 +1,7 @@
 // `plot-host.sh account` — who is reading the board, at no request's cost.
 //
-// Wave 1 of docs/plans/2026-09-24-the-board-shows-me-only-my-work.md. The op
-// exposes the reading `budget_account` already makes and changes nothing it
-// returns to the budget callers. Each test names the implementation it catches.
+// Wave 1 of docs/plans/2026-09-24-the-board-shows-me-only-my-work.md. Each
+// test names the implementation it catches.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -115,24 +114,3 @@ test('account: PLOT_BUDGET_ACCOUNT overrides the reading on both backends', () =
   }
 });
 
-test('account: budget_account still answers its callers as before', () => {
-  // CATCHES a Bitbucket fix made inside the shared function. The budget key
-  // groups by workspace on purpose, and `unknown` is its honest group name.
-  const src = fs.readFileSync(adapter, 'utf8');
-  const fn = src.match(/^budget_account\(\) \{\n[\s\S]*?\n\}\n/m);
-  assert.ok(fn, 'budget_account is no longer defined in plot-host.sh');
-  const ask = (box: { root: any; ghConfig: any; bin?: string; called?: string; }, backend: string) =>
-    spawnSync('bash', ['-c', `${fn[0]}\nbudget_account ${backend}`], {
-      cwd: box.root,
-      encoding: 'utf8',
-      env: { ...process.env, GH_CONFIG_DIR: box.ghConfig, PLOT_BUDGET_ACCOUNT: '' },
-    }).stdout.trim();
-
-  const bitbucket = sandbox('git@bitbucket.org:someteam/repo.git');
-  assert.equal(ask(bitbucket, 'bitbucket'), 'someteam');
-
-  const github = sandbox('git@github.com:octo/repo.git');
-  assert.equal(ask(github, 'github'), 'unknown');
-  fs.writeFileSync(path.join(github.ghConfig, 'hosts.yml'), HOSTS_YML);
-  assert.equal(ask(github, 'github'), 'octo-reader');
-});

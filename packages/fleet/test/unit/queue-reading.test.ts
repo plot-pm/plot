@@ -1288,6 +1288,28 @@ describe('a merged index row settles a branch the listing does not name', () => 
     }));
     expect(asked).toEqual(['feature/two', 'ref:feature/two']);
   });
+
+  // A NAME ANOTHER PLAN'S SLICE ALSO NAMES: the merged row may be that plan's
+  // PR, so it settles nothing here and the slice holds, with no host call.
+  const released = (): PlanRecord =>
+    ({ ...(plan([['feature/one']], 'released') as unknown as object), file: 'docs/plans/2026-01-01-the-old-plan.md' }) as unknown as PlanRecord;
+
+  it('holds a slice whose name a finished plan used as branch-name-reused, not already-merged', async () => {
+    const asked: string[] = [];
+    const readings = await readQueue([], world([row(664, 'feature/one', 'MERGED')], {
+      plans: async () => [released(), plan([['feature/one'], ['feature/two']])],
+      queuedHasLanded: async (b) => (asked.push(b), 'landed'),
+    }));
+    expect(holds(readings)).toEqual([['feature/one', 'branch-name-reused'], ['feature/two', 'not-claimable']]);
+    expect(asked).toEqual([]);
+  });
+
+  it('settles the same merged row as before where only one plan names the branch', async () => {
+    const readings = await readQueue([], world([row(664, 'feature/one', 'MERGED')], {
+      plans: async () => [plan([['feature/one'], ['feature/two']])],
+    }));
+    expect(holds(readings)).toEqual([['feature/two', null]]);
+  });
 });
 
 /**

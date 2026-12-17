@@ -1,1 +1,0 @@
-../2026-12-11-verify-runs-the-installed-plot-in-an-adopting-repository.md

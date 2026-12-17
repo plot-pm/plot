@@ -180,6 +180,37 @@ describe('the restart of a branch whose work exists only on origin', () => {
     expect(fs.existsSync(desks)).toBe(false);
   });
 
+  it('refuses branch-merged-before where the host reports a merged PR, and cuts no desk', async () => {
+    const { repo, desks } = fixture('s');
+    const mergedPr = { prState: async () => ({ ok: true, value: { number: 4, state: 'MERGED', draft: false } }), prMerged: async () => ({ ok: true, value: 'merged' }) } as never;
+    const out = await restartFromOrigin(repo, mergedPr);
+    expect(out).toMatchObject({ kind: 'refused', reason: 'branch-merged-before' });
+    expect(out).toMatchObject({ detail: expect.stringContaining('#4') });
+    expect(fs.existsSync(desks)).toBe(false);
+  });
+
+  it('refuses branch-merged-before from a settled index row with no host call', async () => {
+    const { repo, desks } = fixture('s');
+    const calls: string[] = [];
+    const counting = {
+      prState: async () => (calls.push('prState'), { ok: true, value: null }),
+      prMerged: async () => (calls.push('prMerged'), { ok: true, value: 'not-merged' }),
+    } as never;
+    const row = { number: 41, head: branch, state: 'MERGED', draft: false, checks: 'none', review: 'none', url: '' };
+    const out = await restartBranch({
+      opts: { repoRoot: repo, scriptsDir: scriptDir },
+      pulse: pulseOf(branch),
+      branch,
+      caller: 'person',
+      readers: freshDesk,
+      monitors,
+      originDesk: (input) => deskFromOrigin({ ...input, host: counting, indexRows: async () => [row] }),
+    });
+    expect(out).toMatchObject({ kind: 'refused', reason: 'branch-merged-before', detail: expect.stringContaining('#41') });
+    expect(calls).toEqual([]);
+    expect(fs.existsSync(desks)).toBe(false);
+  });
+
   it('refuses pr-unanswerable where the host gives no answer, and cuts no desk', async () => {
     const { repo, desks } = fixture('s');
     const silent = { prState: async () => ({ ok: false, why: 'failed' }), prMerged: async () => ({ ok: true, value: 'unknown' }) } as never;

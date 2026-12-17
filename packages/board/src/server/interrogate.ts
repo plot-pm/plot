@@ -10,7 +10,7 @@ import { planSourceOf } from '@plot-pm/domain/rules/plan-source';
 import { hostFor, readConfig, readConfigAsync, refsFor, treesFor, type BuildBoardOptions } from './board.ts';
 import { choosePlanPr, unreadPrsLine, type UnreadPr } from './entry/open-prs.ts';
 import { markBoardRun, readRunState, startBoardRun, STOPPED_RECORD } from './board-run.ts';
-import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.ts';
+import { isSameOrigin, readJsonBody, SLUG_RE } from './http.ts';
 import { ideaAvailability, lastLines, usableCommand, type IdeaState } from './idea.ts';
 import { PlanMetaSchema } from '../contract/schema.ts';
 

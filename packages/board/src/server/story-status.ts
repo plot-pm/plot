@@ -1,6 +1,6 @@
 import http from 'node:http';
 import type { BuildBoardOptions } from './board.ts';
-import { isSameOrigin, readJsonBody } from './dispatch.ts';
+import { isSameOrigin, readJsonBody } from './http.ts';
 import { STORY_STATUS_SLUG } from '@plot-pm/domain/rules/story-status-edit';
 import {
   setStoryStatusAt,

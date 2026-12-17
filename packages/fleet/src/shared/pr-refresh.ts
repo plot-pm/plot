@@ -38,7 +38,8 @@ import {
   type PrIndexRow,
   type Reaction,
 } from '@plot-pm/domain';
-import { prIndexFile, slotsFile } from '@plot-pm/domain/adapters';
+import { prIndexFile } from '@plot-pm/domain/adapters';
+import { slotsFile } from '@plot-pm/domain/adapters/slots/slots-file';
 import type { Host, HostRefusal, PrListing, PrListingQuery } from '@plot-pm/domain/ports/host';
 import { openMemoAnswer, type OpenListingMemo } from '@plot-pm/domain/rules/open-listing-memo';
 import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';

@@ -12,7 +12,7 @@ import {
   type HeldSlice,
   type SpecRestartReadings,
   type SpecStartInput,
-} from '../src/index.ts';
+} from '../src/package-entry.ts';
 
 const SPEC_PLACEHOLDER = '_To be filled in during Design._';
 

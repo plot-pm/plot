@@ -4,7 +4,8 @@ import { readBriefSpent, removeBriefSpent, writeBriefSpent } from './brief-spent
 import { removeImplementBranchState } from './implement-run.ts';
 import { recordActionReceipt } from './action-receipt.ts';
 import type { FleetSettings } from './fleet-settings-store.ts';
-import { prIndexFile, refsGit, refusedSlicesFile, shellContext } from '@plot-pm/domain/adapters';
+import { prIndexFile, refsGit, shellContext } from '@plot-pm/domain/adapters';
+import { refusedSlicesFile } from '@plot-pm/domain/adapters/refused-slices/refused-slices-file';
 import {
   LIVE_STATES,
   isAnswered,

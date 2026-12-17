@@ -84,12 +84,13 @@ export interface ScriptFile {
 /** For each bundle basename, the basenames of the launchers that assign it, sorted. */
 export type LauncherMap = ReadonlyMap<string, readonly string[]>;
 
-/** A line that assigns a launcher's bundle: `bundle="$script_dir/board/<name>.mjs"` or the `$here` form. */
-const BUNDLE_ASSIGNMENT = /^[ \t]*bundle="\$(?:script_dir|here)\/board\/([A-Za-z0-9_.-]+\.mjs)"[ \t]*$/gm;
+/** A line that assigns a launcher's bundle: `bundle="$script_dir/board/<name>.mjs"`, the `$here` form, or a `${1:-<name>.mjs}` default. */
+const BUNDLE_ASSIGNMENT = /^[ \t]*bundle="\$(?:script_dir|here)\/board\/(?:\$\{1:-([A-Za-z0-9_.-]+\.mjs)\}|([A-Za-z0-9_.-]+\.mjs))"[ \t]*$/gm;
 
 /**
  * The launchers of each bundle: the shell files holding a line that assigns
- * `bundle="$script_dir/board/<name>.mjs"` or `bundle="$here/board/<name>.mjs"`.
+ * `bundle="$script_dir/board/<name>.mjs"` or `bundle="$here/board/<name>.mjs"`,
+ * where `<name>.mjs` may also be the default of `${1:-<name>.mjs}`.
  * A file with no such line, including one that names a bundle in a comment or
  * mid-script, launches nothing.
  *
@@ -100,7 +101,7 @@ export const launcherBundles = (scripts: readonly ScriptFile[]): Map<string, rea
   const found = new Map<string, Set<string>>();
   for (const script of scripts) {
     for (const match of script.text.matchAll(BUNDLE_ASSIGNMENT)) {
-      const bundle = match[1] as string;
+      const bundle = (match[1] ?? match[2]) as string;
       const launchers = found.get(bundle) ?? new Set<string>();
       launchers.add(basename(script.path));
       found.set(bundle, launchers);

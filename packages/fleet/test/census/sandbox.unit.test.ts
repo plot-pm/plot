@@ -118,7 +118,7 @@ describe('the census sandbox', () => {
     expect(codes).toEqual([0, 0, 0]);
   });
 
-  it('counts one stub-server request per in-process read, under the fixture GH_TOKEN', async () => {
+  it('counts one stub-server request per in-process read, under the fixture GH_TOKEN, and asks no account', async () => {
     const box = await sandbox({ host: 'github', desks: 0, openPrs: 1 });
     const api = githubApi({ origin: box.origin, env: box.env });
     const read = { method: 'POST' as const, path: '/graphql', body: { query: '{}' }, label: 'graphql' };
@@ -130,7 +130,7 @@ describe('the census sandbox', () => {
     expect((await api.request(read)).ok).toBe(true);
 
     expect(box.api?.count('/graphql')).toBe(2);
-    expect(box.api?.count('/user')).toBe(1);
+    expect(box.api?.count('/user')).toBe(0);
     expect(box.api?.requests().every((r) => r.authorization === `Bearer ${CENSUS_TOKEN}`)).toBe(true);
   });
 

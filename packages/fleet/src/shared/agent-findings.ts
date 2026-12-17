@@ -1,6 +1,8 @@
 // The AgentMonitor's findings, written by fleetd on every scan and by the
 // worker wrapper when no fleetd runs.
-import { agentsFs, deskFs, hostShell, refsGit, treesGit } from '@plot-pm/domain/adapters';
+import { hostShell, refsGit, treesGit } from '@plot-pm/domain/adapters';
+import { agentsFs } from '@plot-pm/domain/adapters/agents/agents-fs';
+import { deskFs } from '@plot-pm/domain/adapters/desk/desk-fs';
 import { fleetdHeartbeatIn } from '@plot-pm/domain/adapters/fleetd-heartbeat/fleetd-heartbeat-file';
 import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 import type { ShellContext } from '@plot-pm/domain/adapters/scripts';

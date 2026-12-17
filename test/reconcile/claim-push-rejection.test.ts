@@ -35,6 +35,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { record, signalOwn } from './own-process.ts';
 import { execFailure } from './exec-failure.ts';
+import { noMergedPrGh } from './no-merged-pr-gh.ts';
 
 // Ends a watcher and its children, then waits for the exit. `runOnce` blocks
 // the event loop, so `exit` can only be observed by awaiting here. The watcher
@@ -182,6 +183,7 @@ function runOnce(wt: string, manifest: string, extraEnv = {}) {
       timeout: 60000,
       env: {
         ...cleanEnv,
+        ...noMergedPrGh(path.dirname(wt)),
         PLOT_WORKTREE: wt,
         PLOT_MANIFEST_FILE: manifest,
         PLOT_WAIT_POLL_SECONDS: '1',

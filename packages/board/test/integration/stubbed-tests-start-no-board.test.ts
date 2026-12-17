@@ -599,7 +599,10 @@ describe('a browser test that stubs its own state starts no board', () => {
 // does not answer: the offline line with its age, every write control disabled with the reason, and the plan modal. It starts a real board.
 // 113 → 114 on 2026-12-14: `a-base-hold-disables-dispatch.browser.test.ts`, for a slice whose plan's `Base:` reads `base-unreadable`:
 // its Start work is disabled with the note as the reason. It serves its state through the catalogue and starts no board.
-const EXPECTED_FILES = 114;
+// 114 → 116 on 2026-12-15: `board-tabs.browser.test.ts`, for the board's tabs following the registered board extensions and the redirect of `?tab=delivery` and `?tab=agents` to Planning when no extension answers; it serves its state through the catalogue and starts no board. And `extension-outside-repo.test.ts`, for an extension in a plugin root outside the repository whose tab mounts and unmounts; it starts a real board.
+// 116 → 117 on 2026-12-16: `release-section.browser.test.ts`, for the Planning tab's Release section approving with a stubbed passkey and booking as released with fleetd absent, on a GitHub and a Bitbucket reading, and fitting at 375 px; it serves its state through the catalogue and starts no board.
+// 117 → 118 on 2026-12-17: `delivery-takeover-outside-repo.test.ts`, for an extension outside the repository with the id `delivery` and a client that takes over the in-repo Delivery tab; it starts a real board.
+const EXPECTED_FILES = 118;
 /**
  * 454 → 457 → 461 ON 2026-09-01, and both raises added tests to the CATALOGUE.
  *
@@ -1032,7 +1035,13 @@ const EXPECTED_FILES = 114;
 // 803 → 804 on 2026-12-12: the one `it(` added to `the-board-serves-under-a-path.browser.test.ts`: behind the stripping proxy, the page's manifest link resolves under the path, the manifest, the touch icon and every manifest icon load through it, and `start_url` and `scope` resolve to it. Added, not moved.
 // 804 → 810 on 2026-12-12: the six `it(` in the new `the-board-opens-offline.browser.test.ts` (112 → 113 files): online, no offline line and a write reaches the board; offline, the page opens from the copy with its age and every write control disabled with the reason; offline, a write goes to the network and fails; a plan read online shows from the copy, and a plan never read says offline; the copy opens under a path; and a second board on the same origin replaces the first board's copy. Added, not moved.
 // 810 → 811 on 2026-12-14: the one `it(` in the new `a-base-hold-disables-dispatch.browser.test.ts` (113 → 114 files): a slice whose plan's base reads `base-unreadable` shows Start work disabled with that note, and its sibling slice with no hold shows Start work enabled. Added, not moved.
-const EXPECTED_TESTS = 811;
+// 811 → 820 on 2026-12-15: the four `it(` in the new `board-tabs.browser.test.ts` and the five in the new `extension-outside-repo.test.ts` (114 → 116 files): three tabs with Delivery registered and two without; `?tab=delivery` and `?tab=agents` open Planning and rewrite the address when no extension answers; `?tab=agents` opens Delivery when it is registered; an extension outside the repository is listed, answers its route, serves its client module, and mounts its tab and runs its cleanup on leaving it. Added, not moved.
+// 820 → 823 on 2026-12-16: the two `it(` added to `board-tabs.browser.test.ts` and the one added to `the-board-opens-offline.browser.test.ts`: `?tab=delivery` stays in the address while `/api/extensions` does not answer and opens Delivery once a later read answers; a client module whose mount throws is named in its tab; offline, `?tab=delivery` opens Delivery from the extension list the service worker kept and keeps the tab in the address. Added, not moved.
+// 823 → 824 on 2026-12-16: the one `it(` added to `board-tabs.browser.test.ts`: a read of `/api/extensions` that never settles is given up, and a later read opens Delivery with `?tab=delivery` kept in the address. Added, not moved.
+// 824 → 826 on 2026-12-16: the two `it(` in the new `release-section.browser.test.ts` (116 → 117 files): the Release section approves with the passkey and books as released with fleetd absent, once per backend from one declaration; and every control stays inside the section at 375 px. Added, not moved.
+// 826 → 823 on 2026-12-16: the plan card no longer renders an enabled Start work, so the four `it(` in `button-claims.browser.test.ts` about its reassurance note become one asserting the card carries no Start work and no note, and the Start work spinner test in `spinner.browser.test.ts` goes, because its Approve sibling holds the same claim; the ref-latch test there moves from Start work to the armed Approve button. Removed with their subject, not moved.
+// 823 → 827 on 2026-12-17: the four `it(` in the new `delivery-takeover-outside-repo.test.ts` (117 → 118 files): the fixture lies outside the repository; the board lists one `delivery` extension, the outside one with its client; it serves that client under `/api/ext/delivery/`; and the page shows one Delivery tab that mounts it, which hears a message of `/api/events`, reads the board payload and opens a plan. Added, not moved.
+const EXPECTED_TESTS = 827;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an
@@ -1099,5 +1108,13 @@ const EXPECTED_TESTS = 811;
  * `/api/fleet-controls` that the real handler refuses as not an object — and by
  * the service worker, which the real server serves at `/sw.js` and the mock
  * does not.
+ *
+ * 7 → 8 on 2026-12-15: `extension-outside-repo`, by the board extension arm —
+ * the server imports an extension module from a plugin root outside the
+ * repository, answers its route and serves its client module.
+ *
+ * 8 → 9 on 2026-12-17: `delivery-takeover-outside-repo`, by the board extension
+ * arm — the server loads an outside extension with the id `delivery` in place
+ * of the in-repo one and serves its client module.
  */
-const EXPECTED_EXCEPTIONS = 7;
+const EXPECTED_EXCEPTIONS = 9;

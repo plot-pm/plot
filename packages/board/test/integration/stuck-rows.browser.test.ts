@@ -193,9 +193,13 @@ describe('a stuck branch says so in its row', () => {
     // A URL means the network-bound board: that test needs a binding, and the
     // mock has none. Every other caller takes the served state.
     if (opts.url) {
-      const ctx = await cat.browser.newContext(
-        opts.reducedMotion ? { reducedMotion: 'reduce' } : {},
-      );
+      // The board's service worker claims the page, and a request it makes
+      // passes no `route` stub: the fleet request, made once the extension list
+      // answers, would reach the real board. Blocking it keeps the stub in force.
+      const ctx = await cat.browser.newContext({
+        serviceWorkers: 'block',
+        ...(opts.reducedMotion ? { reducedMotion: 'reduce' as const } : {}),
+      });
       const real = await ctx.newPage();
       await real.route('**/api/fleet', (route) =>
         route.fulfill({ contentType: 'application/json', body: JSON.stringify(payload) }));

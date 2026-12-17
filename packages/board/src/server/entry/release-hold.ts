@@ -1,6 +1,6 @@
-import { userInfo } from 'node:os';
 import { failed } from '@plot-pm/domain';
-import { prIndexFile, refsRemoteGit, releaseHoldFile } from '@plot-pm/domain/adapters';
+import { prIndexFile, refsRemoteGit } from '@plot-pm/domain/adapters';
+import { releaseHoldFile } from '@plot-pm/domain/adapters/release-hold/release-hold-file';
 import { checksWaitMsOf } from '@plot-pm/domain/rules/default-branch';
 import type { Caller } from '@plot-pm/domain/workflows/decision';
 import type { ReleaseHoldPorts } from '@plot-pm/domain/workflows/release-hold';
@@ -8,23 +8,8 @@ import { readConfigAsync, type BuildBoardOptions } from '../board.ts';
 import { realEstate } from '../estate.ts';
 import { releaseHoldPersonIn, stateHomeFor } from '../state-home.ts';
 
+export { holdWho } from './hold-who.ts';
 export { releaseHoldAt, releaseHoldLiftAt, type ReleaseHoldResult } from '@plot-pm/domain/workflows/release-hold';
-
-/**
- * The person's name a hold records as `by`.
- *
- * @param who - the name the caller gave; empty or absent reads the login name.
- * @returns the name.
- */
-export const holdWho = (who: string | undefined): string => {
-  const given = who?.trim() ?? '';
-  if (given !== '') return given;
-  try {
-    return userInfo().username;
-  } catch {
-    return 'person';
-  }
-};
 
 /**
  * The ports `releaseHoldAt` and `releaseHoldLiftAt` take, over the real estate.

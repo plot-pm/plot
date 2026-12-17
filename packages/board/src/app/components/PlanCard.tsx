@@ -3,8 +3,6 @@ import { checksVerdict, planRoute, planStatusWord } from '@plot-pm/domain';
 import { linkTargetOf, type BoardLinks } from '../lib/plan.ts';
 import { presentCard, UNREADABLE_CARD, type CardBoard, type CardSections, type PresentedAction } from '../lib/card-presentation.ts';
 import { Card, type LinkFor } from './Card.tsx';
-import { DISPATCHED_WORD, StartWorkButton } from './StartWorkButton.tsx';
-import { useDispatchNotice } from '../lib/dispatch-notice.ts';
 import { ApproveButton } from './ApproveButton.tsx';
 import { InterrogateButton } from './InterrogateButton.tsx';
 import { DeliverButton } from './DeliverButton.tsx';
@@ -187,9 +185,6 @@ export function PlanCard({
   links,
   highlighted = false,
 }: PlanCardProps) {
-  // The dispatched confirmation outlives the Start work control: a refresh can
-  // disable or remove the control while the notice still shows.
-  const dispatched = useDispatchNotice(card.slug);
   // A card the payload carries no facts for cannot be worded; it shows its
   // title and says so, rather than taking the whole board down with it.
   if ((card as Partial<Card>).facts === undefined) {
@@ -260,8 +255,6 @@ export function PlanCard({
 
   const renderAction = (action: PresentedAction) => {
     switch (action.action) {
-      case 'start-work':
-        return dispatch ? <StartWorkButton card={card} dispatch={dispatch} pulse={pulse} onStarting={onStarting} /> : null;
       case 'approve':
       case 'confirm-slices':
         return approve
@@ -292,11 +285,6 @@ export function PlanCard({
       linkFor={linkFor}
       renderAction={renderAction}
       highlighted={highlighted}
-      message={dispatched && (
-        // Reassurance, not a verdict, and no log path: neutral slate, never a
-        // failure colour. The row's `Status` menu holds the dispatcher's log.
-        <span data-dispatched="" className="text-xs text-slate-500 dark:text-slate-400">{DISPATCHED_WORD}</span>
-      )}
     />
   );
 }

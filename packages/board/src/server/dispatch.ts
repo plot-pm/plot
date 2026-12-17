@@ -5,7 +5,8 @@ import { readConfig, scriptsFor } from './board.ts';
 import { readTail, type LogMissReason } from './worker-log.ts';
 import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.ts';
 import { localCapability } from './controllers/caller.ts';
-import { bodyBranch, dispatchHome, startReadingFromPulses, startDispatch } from '@plot-pm/fleet/shared/dispatch-command';
+import { bodyBranch, dispatchHome, namedBranchMergedName, startReadingFromPulses, startDispatch } from '@plot-pm/fleet/shared/dispatch-command';
+import type { MergedNameVerdict } from '@plot-pm/domain/rules/merged-name';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import type { DispatchReadingFor } from '@plot-pm/domain/rules/auto-dispatch';
 
@@ -66,92 +67,8 @@ export function dispatchAvailability(host: string): DispatchAvailability {
   return localCapability(host, 'starting work', 'the worktrees');
 }
 
-/** The variable that names further origins the board's own page may be served from. */
-export const ORIGINS_ENV = 'PLOT_BOARD_ORIGINS';
-
-/**
- * The origins `PLOT_BOARD_ORIGINS` declares, comma-separated.
- *
- * An entry counts only where it is an exact origin, `scheme://host[:port]`, as
- * `new URL(entry).origin` prints it: a path, a trailing slash or an unparsable
- * entry is dropped. The intended entry is a `tailscale serve` address such as
- * `https://machine.tailnet.ts.net`, where the board stays bound to loopback and
- * the tailnet decides who reaches it.
- */
-export const declaredOrigins = (env: NodeJS.ProcessEnv = process.env): string[] =>
-  (env[ORIGINS_ENV] ?? '')
-    .split(',')
-    .map((entry) => entry.trim())
-    .filter((entry) => {
-      try {
-        return entry !== '' && new URL(entry).origin === entry;
-      } catch {
-        return false;
-      }
-    });
-
-/**
- * Did this request come from the board's own page?
- *
- * Both headers are set by the browser and cannot be forged by page JavaScript,
- * which is exactly why they are worth checking and a token is not. Absent
- * headers pass: a non-browser caller (curl, a test) sends neither, and it was
- * never the browser's cross-site behaviour that this guards against.
- *
- * The page's origin is one of the three loopback origins on `port`, or an
- * origin `PLOT_BOARD_ORIGINS` declares (`declaredOrigins`).
- */
-export function isSameOrigin(
-  req: http.IncomingMessage,
-  port: number,
-  env: NodeJS.ProcessEnv = process.env,
-): boolean {
-  const site = req.headers['sec-fetch-site'];
-  if (typeof site === 'string' && site !== 'same-origin') return false;
-  const origin = req.headers.origin;
-  if (typeof origin === 'string') {
-    const allowed = [
-      `http://localhost:${port}`,
-      `http://127.0.0.1:${port}`,
-      `http://[::1]:${port}`,
-      ...declaredOrigins(env),
-    ];
-    if (!allowed.includes(origin)) return false;
-  }
-  return true;
-}
-
-/**
- * Read a JSON request body, bounded — this route takes one short field.
- *
- * Shared with `/api/approve` rather than copied. Both take the same one-field
- * body, and a second implementation would be a second place for the bound to be
- * forgotten.
- */
-export function readJsonBody(req: http.IncomingMessage, limit = 4096): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    let data = '';
-    req.on('data', (chunk) => {
-      data += chunk;
-      if (data.length > limit) {
-        reject(new Error('body too large'));
-        req.destroy();
-      }
-    });
-    req.on('end', () => {
-      try {
-        resolve(data ? JSON.parse(data) : {});
-      } catch {
-        reject(new Error('body is not JSON'));
-      }
-    });
-    req.on('error', reject);
-  });
-}
-
-/** A plan slug, as `plot-dispatch.sh` finds a plan file with it. */
-export { SLUG_RE } from '@plot-pm/fleet/shared/dispatch-command';
-import { SLUG_RE } from '@plot-pm/fleet/shared/dispatch-command';
+export { declaredOrigins, isSameOrigin, ORIGINS_ENV, readJsonBody, SLUG_RE } from './http.ts';
+import { isSameOrigin, readJsonBody, SLUG_RE } from './http.ts';
 
 /**
  * Where the script's own words go. Chosen BEFORE spawning and keyed by SLUG,
@@ -262,6 +179,8 @@ export interface DispatchDeps {
   config?: (opts: BuildBoardOptions, key: string, fallback: string) => string;
   /** What to do about starting a plan; `startReadingFromPulses` over the board's pulses where absent. */
   startReading?: (opts: BuildBoardOptions, slug: string, branch?: string) => DispatchReadingFor;
+  /** Asks whether a named branch may be claimed; `namedBranchMergedName` where absent. */
+  mergedName?: (context: { repoRoot: string; scriptDir: string }, branch: string) => Promise<MergedNameVerdict>;
 }
 
 /**
@@ -393,6 +312,8 @@ export async function handleDispatch(
   // prompt names it as `--branch`, as `/api/implement`'s does.
   const context = { repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir };
   const home = await dispatchHome(opts.refs ?? refsGit(context), context, slug, startReading(slug, named.branch));
+  const mergedName =
+    named.branch === undefined ? undefined : await (deps.mergedName ?? namedBranchMergedName)(context, named.branch);
   const started = startDispatch({
     opts: { ...opts, scripts: scriptsFor(opts) },
     slug,
@@ -400,6 +321,7 @@ export async function handleDispatch(
     readCfg,
     startReading,
     home,
+    mergedName,
   });
   if (started.kind === 'refused') {
     const { status, kind: _kind, ...refusal } = started;

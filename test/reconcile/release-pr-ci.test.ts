@@ -325,9 +325,9 @@ for (const [job, skip] of [
 // last step must fail unless each needed job ended `success`, or ended
 // `skipped` while the selection named it `false`.
 // `ci-selection-jobs.test.ts` runs that step under each result.
-test("ci.yml's validate needs the selection, gates, checks, both helper contract halves, board-integration and node-floor, and runs unless cancelled", () => {
+test("ci.yml's validate needs the selection, gates, checks, both helper contract halves, board-integration, node-floor and fleet, and runs unless cancelled", () => {
   const head = jobBlock(CI, 'validate').split('\n    steps:')[0];
-  assert.match(head, /^ {4}needs: \[select, gates, checks, helper-contracts-1, helper-contracts-2, board-integration, node-floor\]$/m);
+  assert.match(head, /^ {4}needs: \[select, gates, checks, helper-contracts-1, helper-contracts-2, board-integration, node-floor, fleet\]$/m);
   assert.match(head, /^ {4}if: \$\{\{ !cancelled\(\) \}\}$/m);
 });
 

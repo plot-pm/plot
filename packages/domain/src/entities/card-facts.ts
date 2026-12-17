@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ChecksSchema, MergeabilitySchema } from './pr.ts';
 import { SprintStateSchema } from './sprint.ts';
 import { StoryStatusSchema } from './story.ts';
-import { TokenCountsSchema } from './slice-spend.ts';
+import { TokenCountsSchema } from './token-counts.ts';
 import { PlanStatusSchema, PlanTypeSchema } from '../rules/phase.ts';
 import type { HostReach } from '../rules/branch-state.ts';
 import type { ShapeRefusal } from '../rules/shape-refusal.ts';

@@ -91,9 +91,13 @@ export const WRITE_ENDPOINTS = [
   'reslice', 'continue', 'idea', 'implement', 'fleet-controls',
 ] as const;
 
-/** The write endpoints this source references at all. */
+/**
+ * The write endpoints this source references at all. An endpoint name ends at
+ * a character that cannot continue it, so `/api/dispatch-log` does not count as
+ * a reference to `/api/dispatch`.
+ */
 export const writesReferenced = (code: string): string[] =>
-  WRITE_ENDPOINTS.filter((ep) => new RegExp(`/api/${ep}\\b`).test(code));
+  WRITE_ENDPOINTS.filter((ep) => new RegExp(`/api/${ep}(?![\\w-])`).test(code));
 
 /**
  * The endpoints this source intercepts — so no script runs behind them.
@@ -239,6 +243,18 @@ export const assertsServerPageAssembly = (code: string): boolean =>
   /waitForEvent\(\s*['"]page['"]\s*[,)]/.test(code)
   && /plan-titlebar|plan-back/.test(code);
 
+/**
+ * A board extension the SERVER loads: a plugin registry handed to the board
+ * through `PLOT_PLUGIN_ROOT`, and a path under `/api/ext/` read from it.
+ *
+ * The board imports the extension's module and mounts its routes in its own
+ * process, so a served state can list a tab and cannot answer its route or
+ * serve its client module. Both halves are required: a registry alone is how a
+ * test keeps the operator's installs out of a board, which needs no exception.
+ */
+export const loadsABoardExtension = (code: string): boolean =>
+  /\bPLOT_PLUGIN_ROOT\s*:/.test(code) && /\/api\/ext\//.test(code);
+
 export interface Entitlement {
   /** Named in the failure message, so a refusal says what would satisfy it. */
   readonly name: string;
@@ -270,6 +286,10 @@ export const ENTITLEMENTS: readonly Entitlement[] = [
   {
     name: "the server's own page assembly — a popup opened AND its page shell read",
     holds: assertsServerPageAssembly,
+  },
+  {
+    name: 'a board extension the server loads — a plugin registry handed to the board and an /api/ext/ path read',
+    holds: loadsABoardExtension,
   },
 ];
 

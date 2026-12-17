@@ -10,7 +10,10 @@ import {
   type ClaimReleasePrReading,
   type PortResult,
 } from '@plot-pm/domain';
-import { agentsFs, processesFiles, refsGit, hostShell, claimReleaseShell, prIndexFile } from '@plot-pm/domain/adapters';
+import { refsGit, hostShell, prIndexFile } from '@plot-pm/domain/adapters';
+import { agentsFs } from '@plot-pm/domain/adapters/agents/agents-fs';
+import { processesFiles } from '@plot-pm/domain/adapters/processes/processes-files';
+import { claimReleaseShell } from '@plot-pm/domain/adapters/claim-release/claim-release-shell';
 import { indexPrNumbers, type IndexedPrNumbers } from '@plot-pm/domain/rules/known-pr';
 import { prIndexRowsOf } from './walk-index.ts';
 

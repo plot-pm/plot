@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  actionEntry,
   controllerGateArm,
-  controllerRefusal,
-  finalControllerRefusal,
+  hasNoReceipt,
+  isFinalHttpAction,
+  type ControllerAction,
   type ControllerGateReadings,
   mayRunController,
   mergeCalls,
@@ -14,6 +16,7 @@ import {
   withoutMessageSinks,
   withoutQuotedHeredocs,
 } from '../src/rules/controller-gate.ts';
+import { controllerRefusal, finalControllerRefusal } from '../src/rules/controller-work-refusal.ts';
 import { controllerHttpAction, controllerInvocation } from '../src/rules/ci-suite.ts';
 import { prPersonHold } from '../src/rules/pr-hold-person.ts';
 import type { PrHoldReading } from '../src/entities/pr-hold-person.ts';
@@ -790,5 +793,28 @@ describe('controllerGateArm', () => {
 
   it('allows an unnamed call with no repository root', () => {
     expect(controllerGateArm({ ...base, named: false, unattended: true, underDesk: true, where: { rootOk: false, linked: false, rootHoldsMarker: false } })).toBe('allow');
+  });
+});
+
+describe('actionEntry', () => {
+  const PUBLIC: readonly ControllerAction[] = ['approve', 'deliver', 'release', 'release-approve', 'release-finish', 'needs-design', 'supersede', 'story-status', 'pr-hold', 'pr-hold-lift'];
+  const WORK: readonly ControllerAction[] = ['dispatch', 'restart', 'loose-delete', 'amend', 'route-decide', 'ticket-plan-retry', 'release-hold', 'release-hold-lift', 'edit-hold', 'edit-hold-lift'];
+
+  it.each(PUBLIC)('answers %s from the public entry', (action) => {
+    expect(actionEntry(action)).toBe('public');
+  });
+
+  it.each(WORK)('answers %s from the work entry', (action) => {
+    expect(actionEntry(action)).toBe('work');
+  });
+
+  it('gives no receipt escape to the final script actions, and one to the receipt actions', () => {
+    for (const action of ['dispatch', 'approve', 'deliver', 'release', 'release-approve', 'restart'] as const) expect(hasNoReceipt(action)).toBe(false);
+    for (const action of ['loose-delete', 'needs-design', 'amend', 'edit-hold', 'pr-hold'] as const) expect(hasNoReceipt(action)).toBe(true);
+  });
+
+  it('refuses every gated HTTP route but dispatch, approve, deliver and release-approve with no receipt escape', () => {
+    for (const action of ['dispatch', 'approve', 'deliver', 'release-approve'] as const) expect(isFinalHttpAction(action)).toBe(false);
+    for (const action of ['release', 'restart', 'story-status', 'ticket-plan-retry', 'edit-hold-lift'] as const) expect(isFinalHttpAction(action)).toBe(true);
   });
 });

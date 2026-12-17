@@ -7,7 +7,7 @@ import { foldVerification } from '@plot-pm/domain/rules/verification';
 import { ticketRecordOf } from '@plot-pm/domain/rules/sprint-ticket-record';
 import type { PlanStore } from '@plot-pm/domain';
 import { openRefutedIssues } from '../../src/server/entry/verify.ts';
-import { writeTicketRecords } from '../../src/server/entry/sprint-ticket-write.ts';
+import { writeTicketRecords } from '../../src/server/entry/ticket-records.ts';
 
 const sprintText = (state: string, member: string): string =>
   `- **State:** ${state}\n\n### Must Have\n\n${member}\n\n## Notes\n\n### Scope Changes\n\n- 2026-11-08: x\n`;

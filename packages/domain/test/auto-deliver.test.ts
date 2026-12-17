@@ -20,7 +20,7 @@ import {
   type FleetReading,
   answered,
   failed,
-} from '../src/index.ts';
+} from '../src/package-entry.ts';
 import { planRecord } from '../src/adapters/index.ts';
 import type { PlanRecord } from '../src/ports/plan-store.ts';
 import { assemblePlanWalk, planRow } from '../src/workflows/plan-walk-assembly.ts';

@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { writeTarget, type StateWriteTarget } from '../src/rules/write-target.ts';
 import { answered, failed, type PortResult } from '../src/port-result.ts';
+import { fleetLiveAt } from '../src/workflows/supervise.ts';
 import {
   commitsAhead,
   commitsBetween,
   deliveredPending,
-  fleetLiveAt,
   forwardSyncAt,
   openSyncPr,
   standingConflictAt,

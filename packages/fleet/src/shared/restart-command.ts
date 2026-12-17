@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { branchFromPulse, pulseBranchReading, type Caller, type ContinueRefusal, type FleetReading } from '@plot-pm/domain';
-import { hostShell, prIndexFile, processesFiles } from '@plot-pm/domain/adapters';
+import { hostShell, prIndexFile } from '@plot-pm/domain/adapters';
+import { processesFiles } from '@plot-pm/domain/adapters/processes/processes-files';
 import { indexMergedPr } from '@plot-pm/domain/rules/known-pr';
 import { editHeldOnBranch } from '@plot-pm/domain/rules/edit-hold';
 import type { ProcessReading } from '@plot-pm/domain/ports/processes';

@@ -25,7 +25,7 @@ import {
 } from '../src/rules/release-hold-person.ts';
 import { releaseHoldable, releaseStage, type ReleaseStage } from '../src/rules/release-prepare.ts';
 import type { RepairMergeReading } from '../src/rules/repair-pr.ts';
-import { autoReleaseHold } from '../src/rules/release-hold.ts';
+import { advanceReleaseHold, autoReleaseHold, releaseWaiting, RELEASE_HOLD_PASS_MS } from '../src/rules/release-hold.ts';
 import { mergeArm, type SlicePrNextReadings } from '../src/rules/slice-pr-next.ts';
 import { merge, mergeAt, type MergePorts, type MergeReadings } from '../src/workflows/merge.ts';
 import { releaseHoldAt, releaseHoldLiftAt, releaseHoldMessage, type ReleaseHoldPorts } from '../src/workflows/release-hold.ts';
@@ -690,6 +690,54 @@ describe('the lift names the head it ends (#4020)', () => {
     const matching = portsOver(m.store, [row4019(D)], { remoteSha: async (b) => { asked.push(b); return answered({ sha: C }); } });
     expect(await releaseHoldLiftAt(matching, D)).toMatchObject({ ok: true, head: D });
     expect(asked).toEqual([]);
+  });
+});
+
+describe('a lift of the person hold ends fleetd\'s hold on a later head (#4255)', () => {
+  const B = NEXT_HEAD;
+  const rows = [releaseRow({ headSha: B, checksSha: B })];
+  const autoB: ReleaseHoldRecord = {
+    v: 1, pr: 3719, head: B, since: new Date(T - 120_000).toISOString(), spentMs: 120_000, at: new Date(T - 5_000).toISOString(),
+  };
+  const memory = (initial: ReleaseHoldPersonRecord | null) => {
+    let held = initial;
+    const writes: ReleaseHoldPersonRecord[] = [];
+    const store: ReleaseHoldPersonStore = {
+      read: async () => answered(held),
+      write: async (record) => { held = record; writes.push(record); return answered(undefined); },
+    };
+    return { store, writes, current: () => held };
+  };
+  const portsOver = (store: ReleaseHoldPersonStore, over: Partial<ReleaseHoldPorts> = {}): ReleaseHoldPorts => ({
+    caller: 'person', who: 'jwloka', store,
+    rows: async () => answered(rows), defaultBranchName: async () => answered('main'),
+    auto: async () => answered(autoB), checksWaitMs: WAIT, now: () => T, ...over,
+  });
+
+  it('writes the lift for A, and releaseWaiting holds nothing before and after two passes on B', async () => {
+    const m = memory(hold({ head: RELEASE_HEAD, at: new Date(T - 60_000).toISOString() }));
+    expect(releaseWaiting({ rows, record: m.current(), auto: autoB }, 'main', T, WAIT)).toMatchObject({ holds: true, by: 'person' });
+    expect(await releaseHoldLiftAt(portsOver(m.store), RELEASE_HEAD)).toMatchObject({ ok: true, act: 'lift', pr: 3719, head: RELEASE_HEAD });
+    expect(m.writes).toEqual([{ v: 1, pr: 3719, act: 'lift', head: RELEASE_HEAD, at: HOLD_AT, by: 'jwloka' }]);
+    expect(releaseWaiting({ rows, record: m.current(), auto: autoB }, 'main', T + 1_000, WAIT)).toEqual({ holds: false });
+    let auto: ReleaseHoldRecord | null = autoB;
+    for (const now of [T + 5_000, T + 10_000]) {
+      const reading = {
+        mode: 'auto' as const, row: rows[0] ?? null, holdable: 'holdable' as const, autoReview: true,
+        reviewStart: 'ok' as const, person: m.current(), passMs: RELEASE_HOLD_PASS_MS,
+      };
+      const out = advanceReleaseHold(auto, reading, now, WAIT);
+      expect(out.holds).toBe(false);
+      auto = out.record;
+      expect(releaseWaiting({ rows, record: m.current(), auto }, 'main', now + 1, WAIT)).toEqual({ holds: false });
+    }
+    expect(auto).toMatchObject({ head: B, since: null, liftedAt: HOLD_AT });
+  });
+
+  it('refuses an unattended caller and writes nothing', async () => {
+    const m = memory(hold({ head: RELEASE_HEAD, at: new Date(T - 60_000).toISOString() }));
+    expect(await releaseHoldLiftAt(portsOver(m.store, { caller: 'unattended' }), RELEASE_HEAD)).toMatchObject({ ok: false, reason: 'unattended' });
+    expect(m.writes).toEqual([]);
   });
 });
 

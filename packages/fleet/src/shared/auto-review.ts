@@ -14,7 +14,9 @@ import {
   type ReviewPrNextReadings,
   type SlicePrStep,
 } from '@plot-pm/domain';
-import { agentsFs, defaultBranchFile, fixerAttemptsFile, prIndexFile, repairRecordFile, treesGit } from '@plot-pm/domain/adapters';
+import { defaultBranchFile, prIndexFile, repairRecordFile, treesGit } from '@plot-pm/domain/adapters';
+import { agentsFs } from '@plot-pm/domain/adapters/agents/agents-fs';
+import { fixerAttemptsFile } from '@plot-pm/domain/adapters/fixer-attempts/fixer-attempts-file';
 import { detachedNode } from '@plot-pm/domain/adapters/detached/detached-node';
 import {
   endReviewRun,

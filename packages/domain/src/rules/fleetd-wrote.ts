@@ -1,13 +1,7 @@
 import { ticketPlanRecordStem } from '../adapters/ticket-plan-record/ticket-plan-record-file.ts';
 import type { TicketPlanRecord } from '../entities/ticket-plan-record.ts';
 import type { PortResult } from '../port-result.ts';
-
-/**
- * Whether fleetd wrote a plan, read from its ticket's start record: `yes` for
- * a record, `no` for no record, `unread` for a record that does not decode or
- * a read that failed.
- */
-export type FleetdWrote = 'yes' | 'no' | 'unread';
+import { type FleetdWrote } from './approval-arm.ts';
 
 /** What `TicketPlanRecordStore.read` answers for one ticket. */
 export type TicketPlanRecordRead = PortResult<TicketPlanRecord | 'none' | 'unreadable'>;
@@ -61,3 +55,5 @@ export const fleetdWroteOver = (answers: readonly { readonly key: string; readon
   if (yes !== undefined) return { fleetdWrote: 'yes', ticket: yes.key };
   return { fleetdWrote: answers.some((answer) => answer.wrote === 'unread') ? 'unread' : 'no' };
 };
+
+export { type FleetdWrote } from './approval-arm.ts';

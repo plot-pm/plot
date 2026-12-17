@@ -5,7 +5,7 @@ import { MAIN_CHECKOUT_WRITER_ENV } from '@plot-pm/domain/rules/main-checkout-wr
 import { agentLogPath } from './agent-log.ts';
 import { readConfig, type BuildBoardOptions } from './board.ts';
 import { markBoardRun, readRunState, startBoardRun } from './board-run.ts';
-import { isSameOrigin, readJsonBody } from './dispatch.ts';
+import { isSameOrigin, readJsonBody } from './http.ts';
 import { usableCommand, readIssue, lastLines, BODY_MAX, type IssueDetail } from './idea.ts';
 import { localCapability } from './controllers/caller.ts';
 

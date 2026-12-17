@@ -1,8 +1,17 @@
 import { normalizeVersion } from '../entities/release.ts';
 import { itemsFrom } from '../entities/sprint.ts';
-import { planSlug } from './auto-dispatch.ts';
 import { groupChangesets, type ReleaseChangeset } from './release-prepare.ts';
 import { releasePr, releaseTag, type ReleasePrRow, type ReleaseTagPrRow } from './release-tag.ts';
+
+/**
+ * The plan slug `plot-dispatch.sh` will use to find the plan file — the basename
+ * with its `YYYY-MM-DD-` prefix and `.md` suffix stripped, the exact spelling
+ * the `/api/dispatch` route already sends and `deriveSlices` writes into a row's
+ * `plan`.
+ */
+export const planSlug = (file: string): string => {
+  return file.replace(/^.*\//, '').replace(/^\d{4}-\d{2}-\d{2}-/, '').replace(/\.md$/, '');
+};
 
 /** The MoSCoW tier a sprint file lists a plan under. */
 export type ScopeTier = 'must' | 'should' | 'could';

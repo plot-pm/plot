@@ -1,1 +1,0 @@
-../2026-12-12-bitbucket-review-writer-falls-back-to-operator.md

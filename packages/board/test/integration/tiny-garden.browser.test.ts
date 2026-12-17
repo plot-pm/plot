@@ -197,15 +197,12 @@ describe('tiny-garden: UI layer (real browser renders the shipped artifact)', ()
   // against the fixture, and this suite must create no worktree and push
   // nothing. The route contract is pinned in test/dispatch.test.ts with a stub.
 
-  it('Start work is a real <button>, never an anchor', async () => {
+  it('an approved plan card carries no Start work control: dispatch leaves with the Delivery tab', async () => {
     const page = await openBoard();
     try {
-      // It has no URL and must never be openable in a new tab, prefetched, or
-      // bookmarked — it is a state change, not a destination.
       const card = page.locator('article', { hasText: 'Fix the leaky soaker hose' });
-      const control = card.getByRole('button', { name: 'Start work' });
-      await control.waitFor({ timeout: 10_000 });
-      expect(await control.evaluate((el) => el.tagName)).toBe('BUTTON');
+      await card.waitFor({ timeout: 10_000 });
+      expect(await card.getByRole('button', { name: 'Start work' }).count()).toBe(0);
       expect(await card.getByRole('link', { name: 'Start work' }).count()).toBe(0);
     } finally {
       await page.close();
@@ -224,7 +221,7 @@ describe('tiny-garden: UI layer (real browser renders the shipped artifact)', ()
     }
   });
 
-  it('the approved-but-unstarted card (now in Development) is the one that gets it', async () => {
+  it('the approved-but-unstarted card (now in Development) carries no Start work in its primary slot', async () => {
     const page = await openBoard();
     try {
       // An approved plan nobody has begun renders under Development now — Design
@@ -233,10 +230,11 @@ describe('tiny-garden: UI layer (real browser renders the shipped artifact)', ()
       // which is exactly why moving the card between columns does not hide it
       // from the first-dispatch case it is most for.
       const card = page.locator('article', { hasText: 'Fix the leaky soaker hose' });
-      // Start work is the card's PRIMARY action: the Ready badge it replaced
-      // said the same thing, and the action row now says it by position.
+      // An enabled Start work renders nothing on the card: dispatch leaves with
+      // the Delivery tab, so the primary slot holds no Start work control.
+      await card.waitFor({ timeout: 10_000 });
       const primary = card.locator('[data-action-slot="primary"]');
-      await expect.poll(() => primary.getByRole('button', { name: /Start work/ }).count()).toBe(1);
+      expect(await primary.getByRole('button', { name: /Start work/ }).count()).toBe(0);
     } finally {
       await page.close();
     }

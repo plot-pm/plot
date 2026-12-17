@@ -10,6 +10,8 @@ import { editHoldFile, runLogFile } from '@plot-pm/domain/adapters';
 import { personOutcome } from '@plot-pm/domain/rules/person-outcome';
 import type { EditHoldAmendRecord, EditHoldPersonRecord } from '@plot-pm/domain/entities/edit-hold';
 
+// Registers the fleet subcommands the plot-ask bundle composes into `run`.
+import '../../src/server/fleet-ask-commands.ts';
 import { run } from '../../src/server/entry/main.ts';
 import { removeTree } from '../rm-tree.ts';
 import { gitStateHome } from '../state-home-root.ts';

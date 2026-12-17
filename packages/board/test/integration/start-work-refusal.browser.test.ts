@@ -224,38 +224,15 @@ describe('Start work refuses before the click when it cannot know', () => {
     }
   });
 
-  it('the outcome is still DERIVED — the button does not move the row', async () => {
-    // A plan with no waves gets no summary at all and is left to
-    // `plot-dispatch.sh` to judge, so this card's button still acts. What it
-    // must NOT do is advance the card itself: the row travels when the pulse
-    // re-reads git, and an optimistic update would make the board display
-    // something it does not know.
-    const page = await cat.open('a-board-that-can-act', {
-      viewport: VIEWPORT,
-      // THE SCENARIO'S OWN BOARD, unmodified: this test clicks the button and
-      // asserts the card DOES NOT MOVE, so the click has to be ALLOWED — the
-      // opposite of its three siblings. `a-board-that-can-act` already serves
-      // a startable leaky-hose card, which is this test's subject.
-    });
-    await page.route('**/api/dispatch', (route) =>
-      route.fulfill({
-        status: 202,
-        contentType: 'application/json',
-        body: JSON.stringify({ slug: 'fix-leaky-hose', log: 'stubbed' }),
-      }));
+  it('a startable card offers no Start work: dispatch leaves the card with the Delivery tab', async () => {
+    // The scenario's own board serves a startable leaky-hose card. The card
+    // drops its enabled Start work control; only a refused one still shows,
+    // disabled with its reason.
+    const page = await cat.open('a-board-that-can-act', { viewport: VIEWPORT });
     try {
       const card = cardFor(page, 'Fix the leaky soaker hose');
-      const button = card.getByRole('button', { name: 'Start work' });
-      await button.waitFor({ timeout: 10_000 });
-      const columnBefore = await card.locator('xpath=ancestor::section[1]').getAttribute('aria-label');
-
-      await button.click();
-      await card.getByRole('button', { name: /starting…/ }).waitFor({ timeout: 5_000 });
-
-      // The request has been answered 202. Nothing in git changed, so nothing
-      // on the board may change either.
-      const columnAfter = await card.locator('xpath=ancestor::section[1]').getAttribute('aria-label');
-      expect(columnAfter).toBe(columnBefore);
+      await card.waitFor({ timeout: 10_000 });
+      expect(await card.getByRole('button', { name: /Start work/ }).count()).toBe(0);
     } finally {
       await page.close();
     }

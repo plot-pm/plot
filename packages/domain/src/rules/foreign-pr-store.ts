@@ -4,16 +4,7 @@ import type { PlanRecord } from '../ports/plan-store.ts';
 import type { CrossRepoReference } from './cross-repo-reference.ts';
 import { planIsFinished } from './plan-names-branch.ts';
 import { sliceForeignReference } from './slice-foreign-repo.ts';
-
-/**
- * The key one foreign PR is held under, by the walk's memo and by the store:
- * `owner/repo#N` with the repository in lower case.
- *
- * @param reference - the PR's repository and number.
- * @returns the key.
- */
-export const foreignPrKey = (reference: CrossRepoReference): string =>
-  `${reference.repo.toLowerCase()}#${reference.number}`;
+import { foreignPrKey } from './cross-repo-reference.ts';
 
 /**
  * The foreign PRs the store holds as merged for one backend.
@@ -138,3 +129,5 @@ export const foldForeignPrs = (held: ForeignPrIndex | null, fold: ForeignPrFold)
   const sorted = [...rows.values()].sort((a, b) => foreignPrKey(a).localeCompare(foreignPrKey(b)));
   return { v: FOREIGN_PR_INDEX_VERSION, at: fold.at, rows: [...others, ...sorted] };
 };
+
+export { foreignPrKey } from './cross-repo-reference.ts';

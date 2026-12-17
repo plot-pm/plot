@@ -1,6 +1,11 @@
 import type { ShapeRoundRecord } from '../entities/shape-round-record.ts';
 import type { JurorReading } from './shape-reading.ts';
-import { TICKET_PLAN_START_GRACE_MS, type TicketPlanLiveness } from './ticket-plan-run.ts';
+
+/** How long a start record with no pid reads as a run in flight: 10 minutes. */
+export const TICKET_PLAN_START_GRACE_MS = 10 * 60 * 1000;
+
+/** What the process table says about a start record's pid. */
+export type TicketPlanLiveness = 'alive' | 'dead' | 'unknown';
 
 /** What the process table says about a shape-round record's pid. */
 export type ShapeRoundLiveness = TicketPlanLiveness;

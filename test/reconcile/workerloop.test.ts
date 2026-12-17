@@ -1919,7 +1919,7 @@ const checksFixture = (label: string, prompt: string|NodeJS.ArrayBufferView<Arra
   const dir = path.join(parent, 'scripts');
   fs.cpSync(scripts, dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'plot-host.sh'),
-    `#!/usr/bin/env bash\ncase "$1" in pr-state) touch ${JSON.stringify(path.join(parent, 'pr-asked'))}; printf '{"state":"OPEN"}\\n' ;; run-for-sha) f=${JSON.stringify(path.join(parent, 'runs'))}/"$3"; [ -f "$f" ] && cat "$f"; exit 0 ;; *) exit 1 ;; esac\n`,
+    `#!/usr/bin/env bash\ncase "$1" in pr-state) touch ${JSON.stringify(path.join(parent, 'pr-asked'))}; printf '{"state":"OPEN"}\\n' ;; pr-merged) echo not-merged ;; run-for-sha) f=${JSON.stringify(path.join(parent, 'runs'))}/"$3"; [ -f "$f" ] && cat "$f"; exit 0 ;; *) exit 1 ;; esac\n`,
     { mode: 0o755 });
   return { parent, t, script: path.join(dir, 'plot-worker-loop.sh') };
 };

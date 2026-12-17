@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { foreignPrIndexFile, prIndexFile } from '@plot-pm/domain/adapters';
+import { prIndexFile } from '@plot-pm/domain/adapters';
+import { foreignPrIndexFile } from '@plot-pm/domain/adapters/foreign-pr-index/foreign-pr-index-file';
 import { answered, failed } from '@plot-pm/domain';
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';

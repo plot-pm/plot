@@ -495,34 +495,6 @@ export const bbLimitReading = (
   return { connector, bucket: 'api', limit, remaining, resetAt, basis: 'predicted' };
 };
 
-/** Which limit a Bitbucket throttle hit. */
-export type BbThrottleCause = 'ceiling' | 'paused' | 'host';
-
-/**
- * Which limit a Bitbucket throttle hit, from `bb`'s fixed phrases.
- *
- * Reads the client's refusal words and `bb`'s stderr alike.
- *
- * @param said - the refusal's words.
- * @returns `ceiling` for this machine's hourly ceiling, `paused` for a pause
- *   after an earlier 429, `host` for everything else.
- */
-export const bbThrottleCause = (said: string): BbThrottleCause => {
-  if (/requests in the last hour from this machine; next request at/.test(said)) return 'ceiling';
-  if (/bb paused until \S+ after \S+ refused a request/.test(said)) return 'paused';
-  return 'host';
-};
-
-/**
- * The time of day a `bb` refusal names: the next request of a ceiling, or the
- * end of a pause.
- *
- * @param said - the refusal's words.
- * @returns `HH:MM:SSZ`, or null where the words name none.
- */
-export const bbThrottleTime = (said: string): string | null =>
-  /(?:next request at|bb paused until) (\d\d:\d\d:\d\dZ)/.exec(said)?.[1] ?? null;
-
 /**
  * The wait a `bb` refusal names in its `(in N s)`.
  *
@@ -533,3 +505,5 @@ export const bbRefusalWaitSeconds = (said: string): number | null => {
   const match = /\(in (\d+) s\)/.exec(said);
   return match === null ? null : Number(match[1]);
 };
+
+export { bbThrottleTime, bbThrottleCause, type BbThrottleCause } from './pr-status.ts';

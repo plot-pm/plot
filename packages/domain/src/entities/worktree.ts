@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { reapProblems } from '../rules/reapable.ts';
 
 /**
  * Where a worktree sits in its life.
@@ -100,52 +99,3 @@ export const holdsUnlandedWork = (tree: Worktree): boolean => !tree.clean;
  * @returns true when no agent owns it.
  */
 export const isOrphan = (tree: Worktree): boolean => tree.agentSession === null;
-
-/**
- * Every reason this worktree may not be reaped, given what was measured of it.
- *
- * A thin adapter over {@link reapProblems}, which owns the decision. This
- * shape reads the evidence off a {@link Worktree} and drops the details the
- * rule attaches; the rule itself is where a refusal is added or reordered,
- * because two implementations of *may this be removed* is the drift that
- * deletes somebody's work.
- *
- * @param tree - the worktree to judge.
- * @param evidence - what was measured: whether a worker process is alive,
- *   whether a `PLOT-BLOCKED` marker is present, whether any PR for the branch
- *   merged, and the repository's default branch.
- * @returns the refusals that apply, most urgent first; empty means reapable.
- */
-export const reapRefusals = (
-  tree: Worktree,
-  evidence: {
-    workerAlive: boolean;
-    blockedMarker: boolean;
-    hasMergedPr: boolean;
-    defaultBranch: string;
-  },
-): ReapRefusal[] =>
-  reapProblems({
-    branch: tree.branch,
-    defaultBranch: evidence.defaultBranch,
-    isMain: tree.isMain,
-    // The entity knows only that a worker is alive, not which pid; the rule
-    // takes the pid so a caller can name it, and a placeholder is the honest
-    // way to say "alive, identity not read here".
-    workerPid: evidence.workerAlive ? 'alive' : null,
-    dirtyPath: holdsUnlandedWork(tree) ? 'unlanded' : '',
-    blockedMarker: evidence.blockedMarker,
-    merge: evidence.hasMergedPr ? 'merged' : 'not-merged',
-  }).map((p) => p.refusal);
-
-/**
- * Whether a worktree may be removed.
- *
- * @param tree - the worktree to judge.
- * @param evidence - the same measurements `reapRefusals` reads.
- * @returns true when no refusal applies.
- */
-export const isReapable = (
-  tree: Worktree,
-  evidence: Parameters<typeof reapRefusals>[1],
-): boolean => reapRefusals(tree, evidence).length === 0;

@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { endedDeskPlacement, endingStopNote, freeWaitEnded, readEnding, restartOffered, type EndedDeskReadings, type EndingReading } from '../src/index.ts';
+import { endedDeskPlacement, endingStopNote, freeWaitEnded, readEnding, restartOffered, type EndedDeskReadings, type EndingReading } from '../src/package-entry.ts';
 import { agentLoop, type AgentLoopReadings } from '../src/workflows/agent-loop.ts';
 import { killedWorkerEnding } from '../src/rules/ending-action.ts';
 import { deskFs } from '../src/adapters/desk/desk-fs.ts';
@@ -18,7 +18,7 @@ afterAll(() => {
 /** A free loop whose wait reached `Worker bound`: `agentLoop` ROW 2. */
 const freeWaitRanOut: AgentLoopReadings = {
   assignedBranch: '', waitedSeconds: 28851, boundSeconds: 28800, registration: 'unset', claim: null,
-  takeUpRefused: null, takeUpCause: '', base: 'origin/main', cut: { verdict: 'ok', plotBase: 'main', declared: '', recorded: '' }, continuation: null, running: null, exit: null, startRetries: 0,
+  takeUpRefused: null, takeUpCause: '', base: 'origin/main', cut: { verdict: 'ok', plotBase: 'main', declared: '', recorded: '' }, mergedName: { kind: 'free' }, continuation: null, running: null, exit: null, startRetries: 0,
   maxStartRetries: 2, markerWritten: false, markerText: '', handBack: null, checksResumeId: '',
   handBackSummary: '', localChecks: null, sliceRuns: 0, sliceMaxRuns: 12, backgroundDropResumed: false,
   sliceCostUsd: null, sliceMaxSpendUsd: null, resetRefusals: [], deskBranch: '', pushed: false, prOpen: false,

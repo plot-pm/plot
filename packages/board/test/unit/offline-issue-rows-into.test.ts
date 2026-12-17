@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { issueIndexFile } from '@plot-pm/domain/adapters';
+import { issueIndexFile } from '@plot-pm/domain/adapters/issue-index/issue-index-file';
 import { ISSUE_INDEX_VERSION, type IssueIndex } from '@plot-pm/domain';
 import { rmTree } from '../helpers.ts';
 import { freshCacheEntry, installIssueIndex, refreshIssues } from '../../src/server/fleet.ts';

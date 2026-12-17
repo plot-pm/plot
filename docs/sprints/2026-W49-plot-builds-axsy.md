@@ -64,7 +64,7 @@ Plot has run its own repository alone for two sprints. The factory goal needs Pl
 - [x] [the-bundle-drift-line-says-what-to-do] The bundle-drift line says what to do (#3726) <!-- pr: #3881, branch: bug/the-bundle-drift-line-says-what-to-do -->
 
 ### Deferred
-- [ ] [the-bitbucket-client-sends-an-access-token] The Bitbucket client sends an access token (#3689) <!-- pr: #3699, branch: bug/the-bitbucket-client-sends-an-access-token -->
+- [x] [the-bitbucket-client-sends-an-access-token] The Bitbucket client sends an access token (#3689) <!-- pr: #3699, branch: bug/the-bitbucket-client-sends-an-access-token -->
 
 <!-- Items moved here during sprint when they won't make the timebox -->
 

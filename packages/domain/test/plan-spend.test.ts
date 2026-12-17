@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { encodeSliceSpend, type SliceSpendRun, type SliceSpendSeal } from '../src/entities/slice-spend.ts';
-import { planSpend, planSpendSummary } from '../src/rules/plan-spend.ts';
+import { planSpendSummary } from '../src/rules/plan-spend.ts';
+import { planSpend } from '../src/rules/slice-spend-record.ts';
 
 /**
  * ONE RECORD LINE, as the worker writes it at `seal_declaration`.

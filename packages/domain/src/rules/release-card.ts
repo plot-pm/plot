@@ -2,7 +2,7 @@ import { normalizeVersion } from '../entities/version.ts';
 import { resolvePerson, samePerson, type Person, type PersonDirectory } from '../entities/person.ts';
 import type { DeliveryInput, DeliveryReadings } from './delivery-placement.ts';
 import type { PasskeyRegistration } from './passkey-settings.ts';
-import { passkeyOriginReason } from './release-hold-person.ts';
+import { passkeyOriginReason } from './passkey-settings.ts';
 import { unsprintedPlans } from './release-plan-rows.ts';
 import { releaseApprovable, type ReleaseApprovable, type ReleasePrReading } from './release-approvable.ts';
 import { countSliceStatesOver, SLICE_STATES, type CountedSlice } from './slice-states.ts';

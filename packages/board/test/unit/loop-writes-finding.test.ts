@@ -4,15 +4,12 @@
 // assertion lives in the board: the fleet does not import the board. The other
 // write kinds are tested in packages/fleet/test/unit/loop-writes.test.ts.
 import { describe, it, expect } from 'vitest';
-import {
-  agentsFixture,
-  deskFixture,
-  deskFs,
-  refsFixture,
-  treesFixture,
-  refusedSlicesFixture,
-  runLogFixture,
-} from '@plot-pm/domain/adapters';
+import { refsFixture, treesFixture } from '@plot-pm/domain/adapters';
+import { agentsFixture } from '@plot-pm/domain/adapters/agents/agents-fixture';
+import { deskFixture } from '@plot-pm/domain/adapters/desk/desk-fixture';
+import { deskFs } from '@plot-pm/domain/adapters/desk/desk-fs';
+import { refusedSlicesFixture } from '@plot-pm/domain/adapters/refused-slices/refused-slices-fixture';
+import { runLogFixture } from '@plot-pm/domain/adapters/run-log/run-log-fixture';
 import type { BoundedRun } from '@plot-pm/domain';
 import fs from 'node:fs';
 import os from 'node:os';

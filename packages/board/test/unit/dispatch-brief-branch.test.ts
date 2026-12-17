@@ -77,6 +77,7 @@ describe('handleDispatch without an injected resolver', () => {
       end() { return this; },
     } as unknown as http.ServerResponse;
     await handleDispatch(req, res, { repoRoot, scriptsDir: SCRIPTS, host: 'localhost', port: 7777 }, {
+      mergedName: async () => ({ kind: 'free' }),
       config: (_o, key, fallback) =>
         key === IMPLEMENT_COMMAND_KEY ? `printf %s "$PLOT_BRIEF_BRANCH" > '${received}'; false` : fallback,
     });
@@ -106,6 +107,7 @@ describe('handleDispatch with a branch in the body', () => {
       end() { return this; },
     } as unknown as http.ServerResponse;
     await handleDispatch(req, res, { repoRoot, scriptsDir: SCRIPTS, host: 'localhost', port: 7777 }, {
+      mergedName: async () => ({ kind: 'free' }),
       config: (_o, key, fallback) =>
         key === IMPLEMENT_COMMAND_KEY ? `printf %s "$PLOT_BRIEF_BRANCH" > '${received}'; false` : fallback,
     });
@@ -139,6 +141,7 @@ describe('handleDispatch over a partial pulse', () => {
         end(chunk?: string) { body = chunk ?? ''; return this; },
       } as unknown as http.ServerResponse;
       await handleDispatch(req, res, { repoRoot, scriptsDir: SCRIPTS, host: 'localhost', port: 7777 }, {
+      mergedName: async () => ({ kind: 'free' }),
         config: (_o, key, fallback) =>
           key === IMPLEMENT_COMMAND_KEY ? `printf %s "$PLOT_BRIEF_BRANCH" > '${received}'; false` : fallback,
       });
