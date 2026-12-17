@@ -437,22 +437,14 @@ describe('the arms have a population in the real suite', () => {
       // approve.browser.test.ts, per the Survey's table: the one file in the
       // suite where a POST leaves the browser and lands in `Approve command`.
       //
-      // serves-while-it-dispatches.test.ts joined it on 2026-09-26. It POSTs
-      // `/api/dispatch` against a real server with a real `Implement command`
-      // and intercepts nothing, which is the entitlement exactly: the subject is
-      // whether the EVENT LOOP stays free while that child runs, and a mock has
-      // no loop to block. The dispatch it triggers reaches a stub implement in a
-      // temp repo and `plot-dispatch.sh` is never configured, so nothing is
-      // pushed — the entitlement is about the transport, not the blast radius.
-      //
       // the-board-serves-under-a-path.browser.test.ts joined it on 2026-12-06. It
-      // POSTs `/api/fleet-controls` through a proxy that strips the board's path
+      // POSTs `/api/approve` through a proxy that strips the board's path
       // and intercepts nothing: the subject is that a write under a path passes
       // the same-origin check, which only the real handler decides. Its body is
       // refused as not an object, so nothing is written.
       //
       // the-board-opens-offline.browser.test.ts joined it on 2026-12-12. It
-      // POSTs `/api/fleet-controls` with the board online and intercepts
+      // POSTs `/api/approve` with the board online and intercepts
       // nothing: the subject is that the service worker passes a write to the
       // network rather than answering it from the copy, which only a real
       // server and a real worker show. Its body is refused as not an object,
@@ -471,7 +463,6 @@ describe('the arms have a population in the real suite', () => {
           ));
       expect(holders.sort()).toEqual([
         'approve.browser.test.ts',
-        'serves-while-it-dispatches.test.ts',
         'the-board-opens-offline.browser.test.ts',
         'the-board-serves-under-a-path.browser.test.ts',
       ]);
