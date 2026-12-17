@@ -1,6 +1,6 @@
 # The Release section yields to an extension that owns release
 
-> The Planning tab shows a one-line pointer in place of its Release section where an installed board extension declares that it replaces the release view, and the section stops offering a hand merge for a release PR and says "nothing is owed" once.
+> The Planning tab shows a one-line pointer in place of its Release section where an installed board extension declares that it replaces the release view, and the section stops offering a hand merge for a release PR and states each absence once.
 
 ## Status
 
@@ -15,7 +15,7 @@
 
 - A board extension module can export `replaces: ["release"]`. Where an installed extension declares it, the Planning tab shows "Release: on the <label> tab" with a link to that tab in place of the Release section.
 - The Release section no longer shows a `plot-ask.mjs merge` command for the release PR, which that command refuses as `release-pr`.
-- The Release section says "nothing is owed" once, under Book as Released, where it said it twice.
+- The Release section says "nothing is owed" once, under Book as Released, and "no release PR is open" once, under Approve release, where it said each twice.
 
 <!-- Board impact: the extension contract (`packages/board/src/contract/extension.ts`) gains an optional module export, and `GET /api/extensions` lists it. No plan format, template, helper script or docs/plans layout changes. -->
 
@@ -26,7 +26,7 @@ Since the split of 2026-12-17, the Delivery tab lives in the private plot-factor
 The section also has two defects, seen on #4262 (release 3.1.0):
 
 - It shows "Merge by hand: `plot-ask.mjs merge 4262 <sha>`" and, under it, "plot-ask.mjs merge refuses a release PR as release-pr". The command it offers always refuses: `mergeAt` refuses a `changeset-release/` PR as `release-pr` (`packages/domain/src/workflows/merge.ts:386`), and `handMerge` does the same (`workflows/hand-merge.ts:120`). Every PR this section shows is a release PR.
-- Where no release owes a booking, the unbooked line prints `view.finish.reason` ("nothing is owed") and the Book as Released button's caption prints the same reason, so the text shows twice.
+- Where no release owes a booking, the unbooked line prints `view.finish.reason` ("nothing is owed") and the Book as Released button's caption prints the same reason, so the text shows twice. Where no release PR is open, the PR line prints `view.approve.reason` ("no release PR is open") and the Approve release caption prints the same reason, the same repeat.
 
 ## Design
 
@@ -53,10 +53,12 @@ The section also has two defects, seen on #4262 (release 3.1.0):
 
 **One "nothing is owed".** Where `unbooked` is `none`, the section renders no unbooked line: the disabled Book as Released button and its caption already say "nothing is owed". The `unread` and `unaskable` reasons keep the line, because each names a failed read the person needs to see beside the action it disables. The view states the choice as a fact, so a unit test asserts it: `ReleaseView.unbooked` keeps `{ state: 'none' }`, and the component renders the line for every other state.
 
+**One "no release PR is open".** Where `pr` is `none`, the section renders no PR line: the disabled Approve release button and its caption already say "no release PR is open". The `unread` and `unaskable` reasons keep the line, for the reason the unbooked line keeps them. `ReleaseView.pr` keeps `{ state: 'none' }`, and the component renders the line for every other state.
+
 **Tests.**
 
 - Domain unit tests for `releaseSectionShown`: `null`, an empty listing, a listing with no `replaces`, one owner, two owners (the first wins).
-- Domain unit tests for `releaseViewOf`: no `merge` key, and `unbooked` `none` with the finish reason `nothing is owed`.
+- Domain unit tests for `releaseViewOf`: no `merge` key, `unbooked` `none` with the finish reason `nothing is owed`, and `pr` `none` with the approve reason `no release PR is open`.
 - Board unit tests for the loader: an unknown name, a non-string entry and a non-array value are each dropped and logged, the extension still loads in each case, and a second owner is logged.
 - One stubbed browser test: with a listing that replaces `release`, the Planning tab shows the pointer and no `release-section`. `EXPECTED_FILES` and `EXPECTED_TESTS` in `packages/board/test/integration/stubbed-tests-start-no-board.test.ts` rise by one each, with a history comment line.
 
@@ -68,20 +70,20 @@ The section also has two defects, seen on #4262 (release 3.1.0):
 - Approve release with the passkey and its disabled reasons — `approveOf` in `packages/domain/src/rules/release-view.ts`, `releaseApprovable`, `passkeyOriginReason`.
 - Book as Released and its reasons, the held sprint's unfinished Must items included — `finishOf` and `finishReason` in `rules/release-view.ts`, `POST /api/release-finish`.
 - The unbooked line for `owed`, `unread` and `unaskable` — `unbookedFacts` and `UNBOOKED_REASON` in `rules/release-view.ts`.
+- The PR line for `open`, `unread` and `unaskable` — `prFacts` and `PR_REASON` in `rules/release-view.ts`.
 - An extension's tab listing and the Delivery takeover of #4282 — `shownExtensions` and `deliveryTab` in `packages/board/src/app/lib/tab-renderers.ts`, `ExtensionTab` in `App.tsx`.
 - An extension module with no `replaces`, or with a malformed one, loads and lists as before, and a module that fails to import is skipped and unlisted — `BoardExtensionModuleSchema`, `loadBoardExtensions` in `packages/board/src/server/extensions.ts`.
 - `plot-ask.mjs merge` keeps refusing a release PR as `release-pr` — `mergeAt` in `workflows/merge.ts`, `handMerge` in `workflows/hand-merge.ts`.
 
 ### Open Questions
 
-- [ ] `[question-no-pr-repeat]` Where no release PR is open, the PR line and the Approve release caption print the same reason ("no release PR is open"), the same repeat this plan fixes for "nothing is owed". Fold it into the fixes slice, or leave it? — *UX; found by the shape juror, round 3*
 - [ ] `[question-plot-factory-adopts]` plot-factory's Delivery extension adds `replaces: ["release"]` in its own repository, once the declaration slice ships in a Plot release. That change is plot-factory's, outside this plan.
 
 ## Slices
 
-### The section's two fixes
+### The section's fixes
 
-- `bug/the-release-section-drops-the-hand-merge-and-the-repeat` — drop `merge` from `releaseViewOf` and the "Merge by hand" block, and render no unbooked line where `unbooked` is `none` <!-- builds: ReleaseView without a merge action -->
+- `bug/the-release-section-drops-the-hand-merge-and-the-repeat` — drop `merge` from `releaseViewOf` and the "Merge by hand" block, render no unbooked line where `unbooked` is `none`, and no PR line where `pr` is `none` <!-- builds: ReleaseView without a merge action -->
 
 ### The extension declares what it replaces
 
