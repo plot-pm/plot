@@ -23,6 +23,7 @@
 - **Started:** 2026-12-16, Jan Wloka, `feature/the-board-shows-a-release-view`
 - **Started:** 2026-12-16, Jan Wloka, `infra/remove-the-delivery-tab`
 - **Started:** 2026-12-16, Jan Wloka, `infra/the-kept-board-leaves-the-board-group`
+- **Started:** 2026-12-17, Jan Wloka, `feature/a-tab-extension-takes-over-a-built-in-tab`
 
 ## Changelog
 
