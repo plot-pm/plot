@@ -601,7 +601,8 @@ describe('a browser test that stubs its own state starts no board', () => {
 // its Start work is disabled with the note as the reason. It serves its state through the catalogue and starts no board.
 // 114 → 116 on 2026-12-15: `board-tabs.browser.test.ts`, for the board's tabs following the registered board extensions and the redirect of `?tab=delivery` and `?tab=agents` to Planning when no extension answers; it serves its state through the catalogue and starts no board. And `extension-outside-repo.test.ts`, for an extension in a plugin root outside the repository whose tab mounts and unmounts; it starts a real board.
 // 116 → 117 on 2026-12-16: `release-section.browser.test.ts`, for the Planning tab's Release section approving with a stubbed passkey and booking as released with fleetd absent, on a GitHub and a Bitbucket reading, and fitting at 375 px; it serves its state through the catalogue and starts no board.
-const EXPECTED_FILES = 117;
+// 117 → 118 on 2026-12-17: `delivery-takeover-outside-repo.test.ts`, for an extension outside the repository with the id `delivery` and a client that takes over the in-repo Delivery tab; it starts a real board.
+const EXPECTED_FILES = 118;
 /**
  * 454 → 457 → 461 ON 2026-09-01, and both raises added tests to the CATALOGUE.
  *
@@ -1039,7 +1040,8 @@ const EXPECTED_FILES = 117;
 // 823 → 824 on 2026-12-16: the one `it(` added to `board-tabs.browser.test.ts`: a read of `/api/extensions` that never settles is given up, and a later read opens Delivery with `?tab=delivery` kept in the address. Added, not moved.
 // 824 → 826 on 2026-12-16: the two `it(` in the new `release-section.browser.test.ts` (116 → 117 files): the Release section approves with the passkey and books as released with fleetd absent, once per backend from one declaration; and every control stays inside the section at 375 px. Added, not moved.
 // 826 → 823 on 2026-12-16: the plan card no longer renders an enabled Start work, so the four `it(` in `button-claims.browser.test.ts` about its reassurance note become one asserting the card carries no Start work and no note, and the Start work spinner test in `spinner.browser.test.ts` goes, because its Approve sibling holds the same claim; the ref-latch test there moves from Start work to the armed Approve button. Removed with their subject, not moved.
-const EXPECTED_TESTS = 823;
+// 823 → 827 on 2026-12-17: the four `it(` in the new `delivery-takeover-outside-repo.test.ts` (117 → 118 files): the fixture lies outside the repository; the board lists one `delivery` extension, the outside one with its client; it serves that client under `/api/ext/delivery/`; and the page shows one Delivery tab that mounts it, which hears a message of `/api/events`, reads the board payload and opens a plan. Added, not moved.
+const EXPECTED_TESTS = 827;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an
@@ -1110,5 +1112,9 @@ const EXPECTED_TESTS = 823;
  * 7 → 8 on 2026-12-15: `extension-outside-repo`, by the board extension arm —
  * the server imports an extension module from a plugin root outside the
  * repository, answers its route and serves its client module.
+ *
+ * 8 → 9 on 2026-12-17: `delivery-takeover-outside-repo`, by the board extension
+ * arm — the server loads an outside extension with the id `delivery` in place
+ * of the in-repo one and serves its client module.
  */
-const EXPECTED_EXCEPTIONS = 8;
+const EXPECTED_EXCEPTIONS = 9;

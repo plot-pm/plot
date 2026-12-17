@@ -94,6 +94,12 @@ describe('an outside delivery extension with a client takes over the Delivery ta
     expect(JSON.parse(answer.body)).toEqual({ extensions: [{ id: 'delivery', label: 'Delivery', client: true }] });
   });
 
+  it('serves the outside client module under /api/ext/delivery/', async () => {
+    const answer = await fetchRaw(server!.port, '/api/ext/delivery/client.js');
+    expect(answer.status).toBe(200);
+    expect(answer.body).toBe(CLIENT);
+  });
+
   it('shows one Delivery tab that mounts the outside client, which hears the stream and opens a plan', async () => {
     const page = await browser!.newPage();
     try {
