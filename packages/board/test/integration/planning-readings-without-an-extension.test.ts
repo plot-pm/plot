@@ -107,7 +107,7 @@ describe('the planning readings of a board with no extension', () => {
 
   afterAll(() => {
     rmTree(repo);
-    fs.rmSync(scratch, { recursive: true, force: true });
+    rmTree(scratch);
   });
 
   it('answers the ticket lanes, the PR links and the closed issues', async () => {
