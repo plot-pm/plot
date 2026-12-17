@@ -280,6 +280,27 @@ test('a bundle-inputs.json listing a removed source is refused; a missing one pr
   assert.match(clean.out, /rule 4: no shipped bundle is built from a removed group's source/);
 }));
 
+test('with the board group removed, a kept file that imports AgentList again is refused', withFixture(({ work }) => {
+  const boardRemoved = (m: string) => m
+    .replace('group board present', 'group board removed')
+    .replace('glob packages/board/src/server/dispatch\n', 'glob packages/board/src/server/dispatch\nglob packages/board/src/app/components/AgentList\n');
+  write(work, { [MANIFEST]: boardRemoved(manifest()) });
+  git(work, 'rm', '-q', 'packages/board/src/server/dispatch.ts');
+  commit(work, 'remove the board group');
+  git(work, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
+  git(work, 'fetch', '-q', '--no-tags', 'origin', 'main:refs/remotes/origin/main');
+  const clean = run(work);
+  assert.equal(clean.status, 0, clean.out);
+  write(work, {
+    'packages/board/src/app/components/AgentList.tsx': 'export const AgentList = 1;\n',
+    'packages/board/src/app/App.tsx': "import { AgentList } from './components/AgentList.tsx';\nexport const app = AgentList;\n",
+  });
+  commit(work, 'add the agent list back');
+  const back = run(work);
+  assert.notEqual(back.status, 0, back.out);
+  assert.match(back.out, /packages\/board\/src\/app\/App\.tsx/);
+}));
+
 test('a manifest whose count differs from the table is refused', withFixture(({ work }) => {
   write(work, { [MANIFEST]: manifest({ scriptsCount: 3 }) });
   commit(work, 'miscount');
