@@ -167,8 +167,12 @@ cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 # liveness through `readWorkerReadings` and no longer names
 # `plot-worker-state.sh` (`desk-probes-in-domain`, slice Registry).
 #
+# LOWERED TO 20 ON 2026-12-17: `remove-the-delivery-tab` deletes the board
+# group of `public-plot-narrows-to-planning`, and one board source that named a
+# `plot-*.sh` literal outside `adapters/` leaves with it.
+#
 # `ROOTS` names every package with TypeScript source.
-ALLOWED=21
+ALLOWED=20
 
 ROOTS='packages/board/src packages/domain/src packages/fleet/src'
 
