@@ -18,8 +18,9 @@ const reading: ReleaseViewReading = {
 const render = (initial: ReleaseViewReading | null, key = passkey) =>
   renderToStaticMarkup(createElement(ReleaseSection, { passkey: key, initial }));
 
-/** The text a reader sees: the markup without its tags and so without the `title` attributes. */
-const textOf = (html: string): string => html.replace(/<[^>]*>/g, '\n');
+/** The text a reader sees: the markup without its closed (`hidden`) tooltips, its tags and their attributes. */
+const textOf = (html: string): string =>
+  html.replace(/<span[^>]*role="tooltip"[^>]*hidden=""[^>]*>[^<]*<\/span>/g, '').replace(/<[^>]*>/g, '\n');
 
 const count = (text: string, part: string): number => text.split(part).length - 1;
 
