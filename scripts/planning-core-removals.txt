@@ -556,3 +556,7 @@ keep packages/board/src/server/entry/pr-hold.ts
 keep packages/board/src/server/pr-hold-route.ts
 keep packages/board/src/server/pr-hold-view.ts
 keep packages/board/src/server/channel-events.ts
+# The board registers the readings Discovery and Planning show, and the mock
+# estate, from these kept files at start (review finding F6 on #4279).
+keep packages/board/src/server/planning-readings.ts
+keep packages/board/src/server/mock-estate.ts

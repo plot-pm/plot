@@ -9,7 +9,9 @@ import { planStoreFor, scriptsFor, primeAgentSettings, renderPlanPage, renderSto
 import { releaseViewReadingFor } from './release-view-reading.ts';
 import { probeAppKeysAtBoardStart } from './app-key-probe.ts';
 import { boardAnswer } from './controllers/board-answer.ts';
-import { estateFromEnv } from './estate.ts';
+import { estateFromEnv, registerMockEstate } from './estate.ts';
+import { mockEstate } from './mock-estate.ts';
+import { registerPlanningReadings } from './planning-readings.ts';
 import { bindNext, type BindListen } from './bind-chain.ts';
 import { agentLogDir, migrateAgentLogs, primeWorktreeRoot } from './agent-log.ts';
 import { handlePasskeyChallenge, handlePasskeyEnrol, handlePasskeyRegister, handlePasskeyState, handleReleaseApprove } from './passkey.ts';
@@ -168,6 +170,12 @@ const toLog = (parts: readonly unknown[]): void => {
 console.log = (...parts: unknown[]): void => toLog(parts);
 console.error = (...parts: unknown[]): void => toLog(parts);
 console.warn = (...parts: unknown[]): void => toLog(parts);
+
+// The readings Discovery and Planning show from the tracker, the PR index and
+// `origin`, and the mock estate, registered before the estate is chosen. A
+// later `registerDeliveryReadings` call replaces the readings.
+registerPlanningReadings();
+registerMockEstate(mockEstate);
 
 /**
  * The driven side this process serves, chosen ONCE at start.
