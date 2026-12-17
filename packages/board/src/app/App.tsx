@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Board, Card, Fleet, SprintCard, StoryCard } from '../contract/schema.ts';
+import type { Board, Card, SprintCard, StoryCard } from '../contract/schema.ts';
 import { BoardView } from './components/Board.tsx';
 import { Swimlanes } from './components/Swimlanes.tsx';
 import { SettingsView } from './components/SettingsView.tsx';
@@ -114,7 +114,7 @@ const STARTING_POLL_MS = FLEET_POLL_MS;
  * How long a poll waits before it counts as a failure.
  *
  * A poll MUST be bounded, and the reason is sharper here than for the doc
- * viewers. Everything below — `boardFailures`, `fleetFailures`, the overlay
+ * viewers. Everything below — `boardFailures`, the overlay
  * that tells the reader to restart `pnpm board` — increments inside a `catch`.
  * A fetch killed mid-response by a `node --watch` restart never rejects, so it
  * increments NOTHING: the apparatus built to announce a dead server is silenced
@@ -240,7 +240,6 @@ export function App() {
   // A stable identity, not a fresh object per render: `StoriesTab`'s own
   // `useMemo` keys on this prop, and a new object every render would defeat it.
   const reader = useMemo(() => readerFrom(board?.server), [board?.server]);
-  const [fleet, setFleet] = useState<Fleet | null>(null);
   const [tab, setTab] = useState<Tab>(parseTab);
   // The installed board extensions; `null` until `/api/extensions` answers.
   const [extensions, setExtensions] = useState<BoardExtensionListing[] | null>(null);
@@ -425,33 +424,21 @@ export function App() {
   // How many Start work clicks are outstanding. Only used to decide the poll
   // rate: a live control deserves a live view, and only while it is live.
   const [starting, setStarting] = useState(0);
-  // Consecutive failed polls, per endpoint. The pair the dimming reads.
-  //
-  // TWO counters rather than one, because the two endpoints are polled at
-  // different rates and only one tab polls the fleet at all: a shared counter
-  // would let the board's four-minute silence and the fleet's thirty-second
-  // one add up into a number describing neither. The tab in front decides
-  // which one is asked, below.
-  //
-  // Counting rather than timing is what makes the STATEMENT the same on both
-  // — see DIM_AFTER_FAILURES.
+  // Consecutive failed board polls, which the dimming reads. Counting rather
+  // than timing is what the statement rests on — see DIM_AFTER_FAILURES.
   const [boardFailures, setBoardFailures] = useState(0);
-  const [fleetFailures, setFleetFailures] = useState(0);
 
   // Whether a `/api/board` request has failed to reach the server at all —
-  // the BOARD's own signal, counted on the board's own cadence, and distinct
-  // from the fleet's failure counter for the reason `boardFailures`/`fleetFailures`
-  // are two counters rather than one: a board poll that has not answered YET
+  // distinct from `boardFailures`, because a board poll that has not answered YET
   // is not the same fact as a board poll that has FAILED, and only the
   // pending-click path below needs the latter without waiting for
   // `DIM_AFTER_FAILURES` consecutive misses.
   const [boardUnreachable, setBoardUnreachable] = useState(false);
 
-  // Whether the last `/api/board` and `/api/fleet` answers came from the
-  // service worker's copy. A copy is a fetch that succeeded, so the failure
-  // counters above never see it; these carry the stored time instead.
+  // Whether the last `/api/board` answer came from the service worker's copy.
+  // A copy is a fetch that succeeded, so the failure counter above never sees
+  // it; this carries the stored time instead.
   const [boardSource, setBoardSource] = useState<AnswerSource>(LIVE);
-  const [fleetSource, setFleetSource] = useState<AnswerSource>(LIVE);
 
   // Whether a `/api/board` request is outstanding, and whether a demand waits
   // for it to end (`requestLoad`, `finishLoad`). A ref rather than state:
@@ -515,7 +502,7 @@ export function App() {
       // this a 500 would creep the page toward an overlay that would then tell
       // the reader to restart something already running.
       setBoardFailures((n) => (reached ? 0 : n + 1));
-      // The FIRST failure is enough, same reasoning as `fleetFailures`:
+      // The FIRST failure is enough, because
       // what a false alarm costs here is a pending click that resolves to
       // navigation instead of waiting out `PENDING_PLAN_TIMEOUT_MS` for an
       // answer that was only ever a poll cycle away.
@@ -553,47 +540,6 @@ export function App() {
     setStarting((n) => Math.max(0, n + (active ? 1 : -1)));
   }, []);
 
-  const loadFleet = useCallback(async () => {
-    let reached = true;
-    try {
-      let res: Response;
-      try {
-        // Bounded, same reason as the board poll: a hung fetch would leave
-        // `fleetFailures` at zero and the page undimmed, which is the
-        // 2026-08-16 misdiagnosis this file's comments already describe.
-        res = await fetch(boardUrl('/api/fleet'), { signal: AbortSignal.timeout(POLL_TIMEOUT_MS) });
-      } catch (e) {
-        reached = false;
-        throw e;
-      }
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      // A Fleet carries its own `error` field (a failed scan, last pulse kept),
-      // so presence of the key is not the discriminator the board endpoint uses
-      // — `rows` is. A 500 body has no rows.
-      const data = (await res.json()) as Fleet | { error: string };
-      if (!('rows' in data)) throw new Error(data.error);
-      setFleet(data);
-      setFleetSource(answerSourceOf(res.headers));
-      // Recovery is automatic, and it has to be: with a first-failure threshold
-      // a single hiccup would otherwise strand the view in permanent distrust
-      // until someone reloaded. The polling never stopped, so the page can
-      // observe its own recovery — asking the reader to confirm one is ceremony.
-      setFleetFailures(0);
-    } catch {
-      // The fetch did not reach the server. Keep the last good fleet on screen
-      // — it is still the best information available, and blanking it would
-      // destroy what the reader came for — but stop vouching for it.
-      //
-      // The FIRST failure is enough. The two outcomes are not symmetric: what a
-      // false alarm costs is a banner that clears itself four seconds later,
-      // while a dead server that looks healthy costs a misdiagnosis. It cost
-      // one on 2026-08-16, when two screenshots of a frozen page were reported
-      // as regressions that did not exist on the live board.
-
-      setFleetFailures((n) => (reached ? 0 : n + 1));
-    }
-  }, []);
-
   // Load once, then poll — no manual refresh needed. The rate goes live while a
   // start is outstanding and drops back on its own. The poll runs only while the
   // page is visible; the listener's show-time refetch reloads on return.
@@ -610,42 +556,21 @@ export function App() {
   // here fires. A hidden page closes its stream and reopens it when visible.
   useEffect(() => listenForEvents({ refetch: () => void load() }), [load]);
 
-  // The fleet only polls while its tab is open and the page is visible: a
-  // background 4 s poll would cost the same as a foreground one and answer a
-  // question nobody is asking.
-  useEffect(() => {
-    if (tab !== 'delivery') return;
-    void loadFleet();
-    return pollWhileShown(document, () => void loadFleet(), FLEET_POLL_MS);
-  }, [tab, loadFleet]);
-
-  /**
-   * Failed polls for the endpoint the tab in front actually depends on.
-   *
-   * Per tab rather than combined, because the answer has to be about the data
-   * the reader is looking at. The Delivery tab is drawn from the fleet, and its
-   * board poll continues in the background — a board endpoint that recovered
-   * would otherwise silently clear an overlay over rows that are still frozen.
-   *
-   * Both endpoints are the SAME server, so in the case this is for — the
-   * process is gone — the two counts fail together. They are separated for the
-   * cases where they do not: a route that 500s while its neighbour is fine.
-   */
-  const failures = tab === 'delivery' ? fleetFailures : boardFailures;
+  const failures = boardFailures;
 
   /**
    * Dimmed: the server has not answered several times running.
    *
-   * `board`/`fleet` being non-null is part of it, and load-bearing. A tab whose
+   * `board` being non-null is part of it, and load-bearing. A tab whose
    * very FIRST poll fails has never had an answer, so it has no last payload to
    * dim and no silence to measure from — it shows "Loading…", which is a
    * different and true statement. Dimming an empty page would claim data it
    * never held, the same distinction the staleness banner already draws.
    */
-  const dimmed = failures >= DIM_AFTER_FAILURES && (tab === 'delivery' ? fleet : board) !== null;
+  const dimmed = failures >= DIM_AFTER_FAILURES && board !== null;
 
   /** The service worker's copy the page shows, or `null` where its answers are live. */
-  const offlineCopy = offlineCopyOf(boardSource, fleetSource, tab === 'delivery');
+  const offlineCopy = offlineCopyOf(boardSource, LIVE, false);
 
   /**
    * Why every write control is disabled, or `null` where none is: a copy
@@ -780,35 +705,6 @@ export function App() {
     : board?.deliver ?? { available: false, reason: '' };
 
 
-
-  /**
-   * Coming back to a hidden tab RE-CHECKS instead of counting.
-   *
-   * Browsers throttle timers in hidden tabs, so a minimised window would
-   * otherwise return holding a failure count assembled from however often it
-   * was allowed to wake — which is the same defect `App.tsx` already warns
-   * about for the staleness clock: "a board that has heard nothing for an hour
-   * has to say an hour, not 'as many seconds as the browser felt like waking
-   * me'." A count is worse than a duration here, because it cannot even be
-   * recomputed from the wall clock afterwards.
-   *
-   * So visibility returning issues a request. It either succeeds — and the
-   * count resets, and any overlay goes — or it fails, and the overlay is
-   * honest. Nobody should stare at a dim page for a server that came back two
-   * minutes ago.
-   *
-   * The listener's show-time refetch (`listenForEvents`) makes the one board
-   * request on the same `visibilitychange`, so this handler loads the fleet
-   * only.
-   */
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState !== 'visible') return;
-      if (tab === 'delivery') void loadFleet();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [loadFleet, tab]);
 
   const onLanes = (next: boolean) => {
     setLanes(next);
