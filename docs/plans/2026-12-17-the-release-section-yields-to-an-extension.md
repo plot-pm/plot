@@ -85,7 +85,7 @@ The section also has two defects, seen on #4262 (release 3.1.0):
 
 ### The section's fixes
 
-- `bug/the-release-section-drops-the-hand-merge-and-the-repeat` — drop `merge` from `releaseViewOf` and the "Merge by hand" block, render no unbooked line where `unbooked` is `none`, and no PR line where `pr` is `none` <!-- builds: ReleaseView without a merge action -->
+- `bug/the-release-section-drops-the-hand-merge-and-the-repeat` — drop `merge` from `releaseViewOf` and the "Merge by hand" block, render no unbooked line where `unbooked` is `none`, and no PR line where `pr` is `none` <!-- builds: ReleaseView without a merge action --> → #4285
 
 ### The extension declares what it replaces
 
