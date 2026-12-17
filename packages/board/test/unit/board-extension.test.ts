@@ -230,3 +230,49 @@ describe('board extension loader', () => {
     expect(lines).toEqual([expect.stringContaining("id 'release' is already loaded")]);
   });
 });
+
+describe('a same-id extension with a client takes over one without', () => {
+  const NO_CLIENT = "export const id = 'delivery';\nexport const label = 'Delivery';\n";
+  const WITH_CLIENT = "export const id = 'delivery';\nexport const label = 'Outside delivery';\nexport const client = 'client.mjs';\n";
+  const LATER = "export const id = 'later';\nexport const label = 'Later';\n";
+
+  it('replaces the loaded extension in place where it names no client and the new one names one', async () => {
+    const own = pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': NO_CLIENT });
+    const later = pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': LATER });
+    const outside = pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': WITH_CLIENT, 'client.mjs': CLIENT });
+    const { extensions, lines } = await load(registryOf([later, outside]), own);
+    expect(lines).toEqual([]);
+    expect(extensions.map((e) => [e.id, e.root])).toEqual([
+      ['delivery', outside],
+      ['later', later],
+    ]);
+    expect(extensionListing(extensions)).toEqual([
+      { id: 'delivery', label: 'Outside delivery', client: true },
+      { id: 'later', label: 'Later', client: false },
+    ]);
+  });
+
+  it('skips a same-id extension with no client and names it in the log', async () => {
+    const own = pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': NO_CLIENT });
+    const second = pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': NO_CLIENT });
+    const { extensions, lines } = await load(registryOf([second]), own);
+    expect(extensions.map((e) => e.root)).toEqual([own]);
+    expect(lines).toEqual([`[board] board extension skipped: ${path.join(second, 'board-extension.json')}: id 'delivery' is already loaded`]);
+  });
+
+  it('does not replace a loaded extension that already names a client', async () => {
+    const first = pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': WITH_CLIENT, 'client.mjs': CLIENT });
+    const second = pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': WITH_CLIENT, 'client.mjs': CLIENT });
+    const { extensions, lines } = await load(registryOf([second]), first);
+    expect(extensions.map((e) => e.root)).toEqual([first]);
+    expect(lines).toEqual([`[board] board extension skipped: ${path.join(second, 'board-extension.json')}: id 'delivery' is already loaded`]);
+  });
+
+  it('keeps a client-bearing extension loaded first when a no-client one follows', async () => {
+    const first = pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': WITH_CLIENT, 'client.mjs': CLIENT });
+    const second = pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': NO_CLIENT });
+    const { extensions, lines } = await load(registryOf([second]), first);
+    expect(extensions.map((e) => e.root)).toEqual([first]);
+    expect(lines).toEqual([expect.stringContaining("id 'delivery' is already loaded")]);
+  });
+});

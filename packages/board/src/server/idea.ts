@@ -14,7 +14,8 @@ import { ticketStoriesOf } from './story-facts.ts';
 import { markBoardRun, readRunState, startBoardRun } from './board-run.ts';
 import { isSameOrigin, readJsonBody } from './http.ts';
 import { localCapability } from './controllers/caller.ts';
-import { branchUrlBaseFor, planMetasAtDefault } from './fleet.ts';
+import { defaultPlanMetas } from './default-plans.ts';
+import { deliveryReadings } from './delivery-readings.ts';
 
 /**
  * Turning an issue into a plan — the row's one action, and the board's FOURTH
@@ -405,14 +406,14 @@ export function ideaStatus(opts: BuildBoardOptions, number: number): IdeaStatus 
 /**
  * The issue numbers every plan at `origin/<default>` — plus every open draft
  * plan — references, except a plan `planAnswersTicket` counts as answering
- * nothing (`rejected`, `superseded`), read through the same {@link planMetasAtDefault} every
+ * nothing (`rejected`, `superseded`), read through the same {@link defaultPlanMetas} every
  * other plan-naming caller reads.
  *
  * There `ticketPlansOf` filters a list on a timer; here it is a PRECONDITION
  * on a write. A second click on a row the board has not yet refreshed away
  * would otherwise start a second `/plot-idea` for an issue that already has a
  * plan — including one still in Draft or Design, not yet merged to the
- * default branch, which `planMetasAtDefault`'s draft-plan read now also
+ * default branch, which `defaultPlanMetas`'s draft-plan read now also
  * covers — and two plans answering one signal is worse than the row that
  * prompted them.
  *
@@ -424,7 +425,7 @@ export function ideaStatus(opts: BuildBoardOptions, number: number): IdeaStatus 
 export async function referencedIssues(
   opts: BuildBoardOptions,
 ): Promise<Set<number> | null> {
-  const metas = await planMetasAtDefault(opts);
+  const metas = await defaultPlanMetas(opts);
   if (metas === null) return null;
   const referenced = new Set<number>();
   for (const meta of metas) {
@@ -523,11 +524,11 @@ export const storiesOfIssue = async (
     defaultBranchOf(opts, refs),
     configFor(opts).config('Tracker', ''),
     readConfigAsync(opts, 'Ticket prefixes', ''),
-    planMetasAtDefault(opts),
+    defaultPlanMetas(opts),
   ]);
   if (metas === null) return { unknown: 'failed' };
   const issueContext: StoryIssueContext = {
-    issuePrefix: repoIssuePrefixOf(branchUrlBaseFor(opts)),
+    issuePrefix: repoIssuePrefixOf(deliveryReadings().branchUrlBase(opts)),
     jiraProjects: tracker.ok ? jiraProjectsOf(tracker.value, TRACKER_PROJECT_KEY_SCHEMES, ticketPrefixes) : [],
   };
   const ref = `origin/${defaultBranch}`;

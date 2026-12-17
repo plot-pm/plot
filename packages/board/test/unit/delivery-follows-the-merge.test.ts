@@ -3,10 +3,10 @@
 // about 4 minutes while `plot-ask.mjs deliverable` answered `deliverable: true`.
 // The controller reads no PR store; the host decides.
 //
-// The pulse is injected through a mock of `fleet.js`; the plan file is parsed by
+// The pulse is injected through a registered readings provider; the plan file is parsed by
 // the real `plot-plan-meta.sh`; the host is a fixture, so no test spawns
 // `plot-host.sh`. Every host double COUNTS its calls.
-import { afterEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -15,17 +15,18 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { hostFixture, planRecord, planStoreFixture } from '@plot-pm/domain/adapters';
 import type { Host, MergedAnswer } from '@plot-pm/domain';
+import { NO_DELIVERY_READINGS, registerDeliveryReadings } from '../../src/server/delivery-readings.ts';
 import type { DeliverabilityPorts } from '../../src/server/controllers/deliverability.ts';
 import { deliverability, handleDeliver } from '../../src/server/deliver.ts';
 import { rmTree } from '../helpers.ts';
 
-const pulse = vi.hoisted(() => ({ current: null as unknown }));
-vi.mock('../../src/server/fleet.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/server/fleet.ts')>()),
-  pulseFor: () => pulse.current,
-  pulseCompleteFor: () => true,
-  lastCompletePulseFor: () => pulse.current,
-}));
+const pulse = { current: null as unknown };
+registerDeliveryReadings({
+  ...NO_DELIVERY_READINGS,
+  pulse: () => pulse.current as ReturnType<typeof NO_DELIVERY_READINGS.pulse>,
+  pulseComplete: () => true,
+  lastCompletePulse: () => pulse.current as ReturnType<typeof NO_DELIVERY_READINGS.lastCompletePulse>,
+});
 
 const REAL_SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
 const SLUG = 'a-followed-plan';

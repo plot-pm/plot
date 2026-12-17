@@ -4,7 +4,7 @@ import type { LastFinish } from '@plot-pm/domain/entities/release-finish-record'
 import { unbookedReleaseRow } from '@plot-pm/domain/rules/delivery-row-form';
 import { finishReleaseVersion } from '../lib/release-finish.ts';
 import { blockedControl, WriteBlock } from '../lib/offline-copy.ts';
-import { MARKS_CELL, TUPLE_TRACKS } from './TupleRow.tsx';
+import { MARKS_CELL, TUPLE_TRACKS } from './LinkTuple.tsx';
 
 /**
  * The You › Unblock row of a merged release that still owes its bookings.

@@ -601,8 +601,8 @@ describe('a browser test that stubs its own state starts no board', () => {
 // its Start work is disabled with the note as the reason. It serves its state through the catalogue and starts no board.
 // 114 → 116 on 2026-12-15: `board-tabs.browser.test.ts`, for the board's tabs following the registered board extensions and the redirect of `?tab=delivery` and `?tab=agents` to Planning when no extension answers; it serves its state through the catalogue and starts no board. And `extension-outside-repo.test.ts`, for an extension in a plugin root outside the repository whose tab mounts and unmounts; it starts a real board.
 // 116 → 117 on 2026-12-16: `release-section.browser.test.ts`, for the Planning tab's Release section approving with a stubbed passkey and booking as released with fleetd absent, on a GitHub and a Bitbucket reading, and fitting at 375 px; it serves its state through the catalogue and starts no board.
-// 117 → 44 on 2026-12-16: `remove-the-delivery-tab` removes the Delivery extension, and 73 browser test files that drive only the Delivery tab leave with it. Removed, not moved.
-// 44 → 43 on 2026-12-16: `master-agent-branch.browser.test.ts` leaves too. Every one of its tests opened the agents tab, which now opens Planning, and the master agent row it asserted renders only in `DeliveryRows`. Removed, not moved.
+// 117 → 118 on 2026-12-17: `delivery-takeover-outside-repo.test.ts`, for an extension outside the repository with the id `delivery` and a client that takes over the in-repo Delivery tab; it starts a real board.
+// 118 → 43 on 2026-12-17: `remove-the-delivery-tab` removes the Delivery extension, and the 75 browser test files that drive only the Delivery or agents tab leave with it, among them `master-agent-branch`, `stuck-rows`, `button-claims`, `main-run-blocked` and `a-base-hold-disables-dispatch`. Removed, not moved.
 const EXPECTED_FILES = 43;
 /**
  * 454 → 457 → 461 ON 2026-09-01, and both raises added tests to the CATALOGUE.
@@ -1040,9 +1040,10 @@ const EXPECTED_FILES = 43;
 // 820 → 823 on 2026-12-16: the two `it(` added to `board-tabs.browser.test.ts` and the one added to `the-board-opens-offline.browser.test.ts`: `?tab=delivery` stays in the address while `/api/extensions` does not answer and opens Delivery once a later read answers; a client module whose mount throws is named in its tab; offline, `?tab=delivery` opens Delivery from the extension list the service worker kept and keeps the tab in the address. Added, not moved.
 // 823 → 824 on 2026-12-16: the one `it(` added to `board-tabs.browser.test.ts`: a read of `/api/extensions` that never settles is given up, and a later read opens Delivery with `?tab=delivery` kept in the address. Added, not moved.
 // 824 → 826 on 2026-12-16: the two `it(` in the new `release-section.browser.test.ts` (116 → 117 files): the Release section approves with the passkey and books as released with fleetd absent, once per backend from one declaration; and every control stays inside the section at 375 px. Added, not moved.
-// 826 → 252 on 2026-12-16: `remove-the-delivery-tab` removes the Delivery extension. 574 `it(` leave with it: every `it(` of the 73 deleted files, and the `it(` on the Delivery or agents tab in `mine-filter`, `mock-board`, `plan-link-click`, `plan-moves-through-sections`, `sprint-item-destination`, `the-board-fits-a-phone` and `unreachable-overlay`. Removed, not moved.
-// 252 → 245 on 2026-12-16: the six `it(` of `master-agent-branch.browser.test.ts`, and the spike-badge `it(` in `a-proven-tracer-card-says-so.browser.test.ts`, which opened the agents tab. Removed, not moved.
-const EXPECTED_TESTS = 245;
+// 826 → 823 on 2026-12-16: the plan card no longer renders an enabled Start work, so the four `it(` in `button-claims.browser.test.ts` about its reassurance note become one asserting the card carries no Start work and no note, and the Start work spinner test in `spinner.browser.test.ts` goes, because its Approve sibling holds the same claim; the ref-latch test there moves from Start work to the armed Approve button. Removed with their subject, not moved.
+// 823 → 827 on 2026-12-17: the four `it(` in the new `delivery-takeover-outside-repo.test.ts` (117 → 118 files): the fixture lies outside the repository; the board lists one `delivery` extension, the outside one with its client; it serves that client under `/api/ext/delivery/`; and the page shows one Delivery tab that mounts it, which hears a message of `/api/events`, reads the board payload and opens a plan. Added, not moved.
+// 827 → 231 on 2026-12-17: `remove-the-delivery-tab` removes the Delivery extension. 596 `it(` leave with it: every `it(` of the 75 deleted files, and the `it(` on the Delivery or agents tab in `mine-filter`, `mock-board`, `plan-link-click`, `plan-moves-through-sections`, `sprint-item-destination`, `the-board-fits-a-phone`, `unreachable-overlay` and `a-proven-tracer-card-says-so`. Removed, not moved.
+const EXPECTED_TESTS = 231;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an
@@ -1106,7 +1107,8 @@ const EXPECTED_TESTS = 245;
  * also reads `/api/events` through the proxy, which the mock does not serve.
  *
  * 6 → 7 on 2026-12-12: `the-board-opens-offline`, by the write arm — a POST to
- * `/api/fleet-controls` that the real handler refuses as not an object — and by
+ * `/api/approve` that the real handler refuses as not an object (until
+ * 2026-12-17, `/api/fleet-controls`, which left with the board group) — and by
  * the service worker, which the real server serves at `/sw.js` and the mock
  * does not.
  *
@@ -1114,6 +1116,10 @@ const EXPECTED_TESTS = 245;
  * the server imports an extension module from a plugin root outside the
  * repository, answers its route and serves its client module.
  *
- * 8 → 7 on 2026-12-16: `stuck-rows` leaves with the Delivery tab it drove.
+ * 8 → 9 on 2026-12-17: `delivery-takeover-outside-repo`, by the board extension
+ * arm — the server loads an outside extension with the id `delivery` in place
+ * of the in-repo one and serves its client module.
+ *
+ * 9 → 8 on 2026-12-17: `stuck-rows` leaves with the Delivery tab it drove.
  */
-const EXPECTED_EXCEPTIONS = 7;
+const EXPECTED_EXCEPTIONS = 8;

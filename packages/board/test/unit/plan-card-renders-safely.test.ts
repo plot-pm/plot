@@ -32,10 +32,19 @@ describe('PlanCard renders safely', () => {
   });
 
   it('keeps the row and the slot when the control renders', () => {
-    const ready = card({ slug: 'ready', title: 'Ready', phase: 'Development', started: false });
-    const html = render(ready, { dispatch: { available: true, reason: '' } });
+    const draft = card({ slug: 'draft', title: 'Draft', phase: 'Design' });
+    expect(draft.facts.next.primary).toMatchObject({ action: 'approve', enabled: true });
+    const html = render(draft, { approve: { available: true, reason: '' } });
     expect(html).toContain('data-card-row="next"');
     expect(html).toContain('data-action-slot="primary"');
+  });
+
+  it('renders no Start work control on an enabled start-work action: dispatch leaves with the Delivery tab', () => {
+    const ready = card({ slug: 'ready', title: 'Ready', phase: 'Development', started: false });
+    expect(ready.facts.next.primary).toMatchObject({ action: 'start-work', enabled: true });
+    const html = render(ready, { dispatch: { available: true, reason: '' } });
+    expect(html).not.toContain('Start work');
+    expect(html).not.toContain('data-dispatched');
   });
 
   it('leads the title row with the plan kind icon, named Plan', () => {

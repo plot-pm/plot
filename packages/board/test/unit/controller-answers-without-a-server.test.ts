@@ -35,7 +35,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-import { boardState, type FleetStateQuery } from '../../src/server/controllers/fleet-state.ts';
+import { boardState, type FleetStateQuery } from '../../src/server/controllers/board-state.ts';
 import { isLocalCaller, localCapability } from '../../src/server/controllers/caller.ts';
 import { rmTree } from '../helpers.ts';
 

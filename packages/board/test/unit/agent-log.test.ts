@@ -14,12 +14,10 @@ import {
   MIGRATION_MARKER,
 } from '../../src/server/agent-log.ts';
 import { deliverLogPath } from '../../src/server/deliver.ts';
-import { dispatchLogPath } from '../../src/server/dispatch.ts';
 import { implementLogPath } from '../../src/server/implement.ts';
 import { approveLogPath } from '../../src/server/approve.ts';
 import { ideaLogPath, ideaPromptPath } from '../../src/server/idea.ts';
 import { storyLogPath, storyPromptPath } from '../../src/server/story.ts';
-import { resliceLogPath } from '../../src/server/reslice.ts';
 import { rmTree } from '../helpers.ts';
 
 /**
@@ -103,7 +101,7 @@ describe('agentLogPath', () => {
   });
 });
 
-describe('the nine modules ask the resolver', () => {
+describe('the seven modules ask the resolver', () => {
   /**
    * Every helper against a literal expectation. If this table and the resolver
    * are wrong together, these still fail — that is the point of spelling the
@@ -111,10 +109,8 @@ describe('the nine modules ask the resolver', () => {
    */
   it.each([
     ['deliverLogPath', deliverLogPath(repoRoot, 'my-slug'), 'plot-deliver-my-slug.log'],
-    ['dispatchLogPath', dispatchLogPath(repoRoot, 'my-slug'), 'plot-dispatch-my-slug.log'],
     ['implementLogPath', implementLogPath(repoRoot, 'my-slug'), 'plot-implement-my-slug.log'],
     ['approveLogPath', approveLogPath(repoRoot, 'my-slug'), 'plot-approve-my-slug.log'],
-    ['resliceLogPath', resliceLogPath(repoRoot, 'my-slug'), 'plot-reslice-my-slug.log'],
     ['ideaLogPath', ideaLogPath(repoRoot, 333), 'plot-idea-issue-333.log'],
     ['ideaPromptPath', ideaPromptPath(repoRoot, 333), 'plot-idea-issue-333.prompt.md'],
     ['storyLogPath', storyLogPath(repoRoot, 333), 'plot-story-issue-333.log'],
@@ -188,12 +184,12 @@ describe('the configured worktree root', () => {
     rmTree(tmp);
   });
 
-  it('puts a dispatch log under the configured root', () => {
-    // The plan's first `Done when`: a dispatch in THIS repository writes its
+  it('puts an implement log under the configured root', () => {
+    // The plan's first `Done when`: a run in THIS repository writes its
     // log under `.worktrees/`.
     const repo = makeRepo('.worktrees');
-    expect(dispatchLogPath(repo, 'my-slug')).toBe(
-      path.join(repo, '.worktrees', 'plot-dispatch-my-slug.log'),
+    expect(implementLogPath(repo, 'my-slug')).toBe(
+      path.join(repo, '.worktrees', 'plot-implement-my-slug.log'),
     );
   });
 
@@ -273,7 +269,7 @@ describe('the configured worktree root', () => {
  */
 describe('isUnderAgentLogDir', () => {
   it('accepts the path the resolver itself produced', () => {
-    expect(isUnderAgentLogDir(repoRoot, dispatchLogPath(repoRoot, 'my-slug'))).toBe(true);
+    expect(isUnderAgentLogDir(repoRoot, implementLogPath(repoRoot, 'my-slug'))).toBe(true);
   });
 
   it('rejects a resolved path outside the root', () => {

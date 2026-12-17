@@ -350,3 +350,62 @@ test('an absent base ref fails rather than passing', withFixture(({ work }) => {
   assert.notEqual(r.status, 0, r.out);
   assert.match(r.out, /origin\/nope is absent/);
 }));
+
+const core = path.join(here, '..', '..', 'scripts', 'planning-core.ts');
+const repoRoot = path.join(here, '..', '..');
+
+const measure = (cwd: string, ...args: string[]) => {
+  const r = spawnSync(process.execPath, [core, 'measure', 'HEAD', ...args], { cwd, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  return r.stdout;
+};
+
+/** The `importers` lines of one group, as `<directory> <n>`. */
+const importersOf = (out: string, group: string): string[] =>
+  out.split('\n').filter((l) => l.startsWith(`importers\t${group}\t`)).map((l) => l.split('\t').slice(2).join(' '));
+
+test('measure prints no importers line for a group no kept file imports', withFixture(({ work }) => {
+  assert.deepEqual(importersOf(measure(work), 'board'), []);
+}));
+
+test('measure reports a kept component that imports a board-group component again, naming both', withFixture(({ work }) => {
+  write(work, {
+    [MANIFEST]: manifest().replace(
+      'glob packages/board/src/server/dispatch\n',
+      'glob packages/board/src/server/dispatch\nglob packages/board/src/app/components/TupleRow\n',
+    ),
+    'packages/board/src/app/components/TupleRow.tsx': 'export const LinkTupleView = 1;\n',
+    'packages/board/src/app/components/ReleaseGroup.tsx': "import { LinkTupleView } from './TupleRow.tsx';\nexport const g = LinkTupleView;\n",
+  });
+  commit(work, 'import the tuple row at its old path');
+  const out = measure(work, '--files');
+  assert.deepEqual(importersOf(out, 'board'), ['packages/board/src 1']);
+  assert.match(out, /packages\/board\/src\/app\/components\/ReleaseGroup\.tsx -> packages\/board\/src\/app\/components\/TupleRow\.tsx/);
+}));
+
+test('measure counts a CSS @import of a group stylesheet, and not a bundle named in a string', withFixture(({ work }) => {
+  write(work, {
+    [MANIFEST]: manifest().replace(
+      'glob packages/board/src/server/dispatch\n',
+      'glob packages/board/src/server/dispatch\nglob packages/board/src/app/styles/delivery.css\n',
+    ),
+    'packages/board/src/app/styles/delivery.css': '.a {}\n',
+    'packages/board/src/app/index.css': "@import './styles/delivery.css';\n",
+    'packages/board/src/contract/bundles.ts': "export const names = ['plot-dispatch.sh'];\n",
+  });
+  commit(work, 'import the delivery stylesheet');
+  const out = measure(work, '--files');
+  assert.deepEqual(importersOf(out, 'board'), ['packages/board/src 1']);
+  assert.match(out, /packages\/board\/src\/app\/index\.css -> packages\/board\/src\/app\/styles\/delivery\.css/);
+  assert.deepEqual(importersOf(out, 'runtime'), []);
+}));
+
+test('no kept file under packages/board/src imports a file of the board group', () => {
+  const out = measure(repoRoot, '--files');
+  const lines = out.split('\n');
+  const at = lines.findIndex((l) => l.startsWith('importers\tboard\tpackages/board/src\t'));
+  const rest = at < 0 ? [] : lines.slice(at + 1);
+  const end = rest.findIndex((l) => !l.startsWith('\t\t'));
+  const named = rest.slice(0, end < 0 ? undefined : end).map((l) => l.trim());
+  assert.equal(at, -1, `kept board files still import the board group:\n${named.join('\n')}`);
+});

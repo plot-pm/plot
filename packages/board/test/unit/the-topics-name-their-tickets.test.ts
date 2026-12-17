@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { removeTree } from '../rm-tree.ts';
-import type { TicketLaneData } from '../../src/server/fleet.ts';
+import type { TicketLaneData } from '../../src/server/delivery-readings.ts';
 
 /** The ticket lane data `ticketLaneData` answers, and the `topicSet` call count. */
 const seam = vi.hoisted(() => ({ data: null as TicketLaneData | null, topicCalls: 0 }));
@@ -23,14 +23,11 @@ vi.mock('@plot-pm/domain', async (importOriginal) => {
   };
 });
 
-vi.mock('../../src/server/fleet.ts', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../src/server/fleet.ts')>();
-  return { ...real, ticketLaneData: async () => seam.data };
-});
-
 import { boardAnswer } from '../../src/server/controllers/board-answer.ts';
-import { mockEstate } from '../../src/server/estate.ts';
-import { stopFleetRefresh } from '../../src/server/fleet.ts';
+import { NO_DELIVERY_READINGS, registerDeliveryReadings } from '../../src/server/delivery-readings.ts';
+import { realEstate } from '../../src/server/estate.ts';
+
+registerDeliveryReadings({ ...NO_DELIVERY_READINGS, ticketLaneData: async () => seam.data });
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REAL_SCRIPTS = path.resolve(HERE, '../../../../skills/plot/scripts');
@@ -42,6 +39,19 @@ const git = (cwd: string, ...args: string[]): void => {
 
 const STORY = (slug: string, title: string): string =>
   `---\ntitle: ${title}\nstatus: active\n---\n\n# ${title}\n\n## Objective\n\nThe ${title} objective.\n`;
+
+/** The real scripts, with a `plot-host.sh` that answers nothing, so no request reaches a git host. */
+const scriptsWithSilentHost = (): string => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-topic-tickets-scripts-'));
+  made.push(dir);
+  for (const name of fs.readdirSync(REAL_SCRIPTS)) {
+    if (name === 'plot-host.sh') continue;
+    fs.symlinkSync(path.join(REAL_SCRIPTS, name), path.join(dir, name));
+  }
+  fs.writeFileSync(path.join(dir, 'plot-host.sh'), '#!/usr/bin/env bash\nexit 0\n');
+  fs.chmodSync(path.join(dir, 'plot-host.sh'), 0o755);
+  return dir;
+};
 
 /** A repository whose `origin/main` holds three stories, two of them naming `merge-queue`. */
 const estate = () => {
@@ -64,7 +74,7 @@ const estate = () => {
   git(repo, 'commit', '-q', '-m', 'stories');
   git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   git(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
-  return { repoRoot: repo, scriptsDir: REAL_SCRIPTS };
+  return { repoRoot: repo, scriptsDir: scriptsWithSilentHost() };
 };
 
 const row = (number: string, title: string, closedAt?: string) => ({
@@ -90,7 +100,6 @@ const laneIds = (tickets: unknown): string[] =>
     .map((r: { id: string }) => r.id);
 
 afterEach(() => {
-  stopFleetRefresh();
   seam.data = null;
   seam.topicCalls = 0;
   for (const dir of made.splice(0)) removeTree(dir);
@@ -99,7 +108,8 @@ afterEach(() => {
 describe('the topics name their tickets', () => {
   it('names ticketKeys that equal the ticket lane row ids, from one topicSet call', async () => {
     seam.data = laneData();
-    const answer = await boardAnswer(estate(), mockEstate(), 'localhost', 7777, false);
+    const opts = estate();
+    const answer = await boardAnswer(opts, realEstate(opts), 'localhost', 7777, false);
 
     const ids = laneIds(answer.tickets);
     expect(ids.sort()).toEqual(['41', '42', '43']);
@@ -114,7 +124,8 @@ describe('the topics name their tickets', () => {
 
   it('builds the topics from the stories alone where no issue cache exists', async () => {
     seam.data = null;
-    const answer = await boardAnswer(estate(), mockEstate(), 'localhost', 7777, false);
+    const opts = estate();
+    const answer = await boardAnswer(opts, realEstate(opts), 'localhost', 7777, false);
 
     expect(answer.tickets).toBeNull();
     expect(answer.topics.flatMap((t) => t.ticketKeys)).toEqual([]);

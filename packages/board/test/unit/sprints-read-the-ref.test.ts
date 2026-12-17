@@ -1,15 +1,14 @@
-import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { liveFleetdHeartbeat, rmTree } from '../helpers.ts';
+import { rmTree } from '../helpers.ts';
 import { buildBoard } from '../../src/server/board.ts';
-import { activeSprints, buildFleet, sprintMembership, stopFleetRefresh } from '../../src/server/fleet.ts';
 
 // Issue #4230: a plan joined a sprint on `origin/main` while the checkout
-// lagged 2 commits, and `/api/board` and `/api/fleet` listed 7 members where
+// lagged 2 commits, and `/api/board` listed 7 members where
 // the ref held 8. The sprint is indexed as `plot-sprint-state.sh` writes it:
 // `docs/sprints/active/<slug>.md` is a mode-120000 link to `../<dated>.md`.
 // A fixture that wrote `active/` as regular files would pass without the fix.
@@ -17,7 +16,6 @@ import { activeSprints, buildFleet, sprintMembership, stopFleetRefresh } from '.
 const REAL_SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
 
 const temps: string[] = [];
-afterEach(() => stopFleetRefresh());
 afterAll(() => {
   for (const dir of temps.splice(0)) rmTree(dir);
 });
@@ -104,26 +102,5 @@ describe('sprints read origin/main through the active/ links', () => {
     const sprint = board.sprints.find((s) => s.slug === 'the-sprint');
     expect(sprint && slugsOf(sprint.members)).toEqual(SLUGS);
     expect(board.sprints.map((s) => s.slug)).toContain('local-only');
-  });
-
-  it('sprintMembership maps the eighth plan and activeSprints counts it, with the checkout unpulled', async () => {
-    const opts = lagging();
-    const membership = await sprintMembership(opts);
-    expect(membership.get('p8')).toBe('the-sprint');
-    const active = await activeSprints(opts, null, true);
-    expect(active.find((s) => s.slug === 'the-sprint')?.counts.total).toBe(8);
-  });
-
-  it("/api/fleet's sprints count the eighth member while the checkout lags", async () => {
-    const opts = lagging();
-    fs.mkdirSync(path.join(opts.repoRoot, '.plot/state'), { recursive: true });
-    fs.writeFileSync(path.join(opts.repoRoot, '.plot/state/last-pulse.json'), JSON.stringify({
-      version: 1, at: Date.now(),
-      pulse: { main: 'main', head: 'abc1234', read_ref: 'abc1234', local_head: 'abc1234', plans: [], summary: { plans: 0, waves: 0, branches: 0, claimed: 0, eligible: 0, blocked: 0, deferred: 0 } },
-      ages: [], branchUrlBase: '', approvedAt: [], ideaPlans: [],
-    }));
-    liveFleetdHeartbeat(opts.repoRoot);
-    const fleet = await buildFleet(opts);
-    expect(fleet.sprints.find((s) => s.slug === 'the-sprint')?.counts.total).toBe(8);
   });
 });

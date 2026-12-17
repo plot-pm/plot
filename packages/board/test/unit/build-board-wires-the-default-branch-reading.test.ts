@@ -5,11 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { answered, type Detached, type DefaultBranchReading, type DefaultBranchStore } from '@plot-pm/domain';
-import { readerLockFixture } from '@plot-pm/domain/adapters/reader-lock/reader-lock-fixture';
-
+import { answered, type DefaultBranchReading, type DefaultBranchStore } from '@plot-pm/domain';
+import type { PrRecord } from '@plot-pm/domain/rules/pr-maps';
 import { buildBoard } from '../../src/server/board.ts';
-import { prsByNumber, stopFleetRefresh, watchFleet } from '../../src/server/fleet.ts';
+import { NO_DELIVERY_READINGS, registerDeliveryReadings } from '../../src/server/delivery-readings.ts';
 import { type Card } from '../../src/contract/schema.ts';
 import { rmTree } from '../helpers.ts';
 
@@ -53,7 +52,7 @@ const restore = (name: string, value: string | undefined): void => {
 };
 
 afterEach(() => {
-  stopFleetRefresh();
+  registerDeliveryReadings(null);
   restore('PLOT_PR_INDEX_HOME', savedEnv.index);
   restore('PLOT_BUDGET_HOME', savedEnv.budget);
   restore('PLOT_REPO_ROOT', savedEnv.root);
@@ -66,26 +65,21 @@ const tmp = (prefix: string): string => {
   return dir;
 };
 
-/**
- * The real scripts directory with `plot-host.sh` replaced by one that answers
- * `pr-list` with a single open PR carrying `headSha` and `checksSha`. Everything else is a
- * symlink, so the board's plan reader still runs.
- */
-const scriptsWithHost = (): string => {
+/** The open PR the board's PR map answers for #42, carrying `headSha` and `checksSha`. */
+const PR_42: PrRecord = {
+  number: 42, head: 'feature/one', state: 'OPEN', draft: false,
+  checks: 'failing', mergeable: 'mergeable', review: '', url: 'https://example.invalid/42',
+  updatedAt: '2026-10-10T12:00:00Z', failing_checks: ['CI'], headSha: HEAD_SHA, checksSha: CHECKS_SHA,
+};
+
+/** The real scripts, with a `plot-host.sh` that answers nothing and reaches no host. */
+const scriptsWithSilentHost = (): string => {
   const dir = tmp('plot-board-wires-scripts-');
   for (const name of fs.readdirSync(REAL_SCRIPTS)) {
     if (name === 'plot-host.sh') continue;
     fs.symlinkSync(path.join(REAL_SCRIPTS, name), path.join(dir, name));
   }
-  const row = JSON.stringify({
-    number: 42, title: 'a pull request', state: 'OPEN', head: 'feature/one', draft: false,
-    checks: 'failing', mergeable: 'mergeable', review: '', url: 'https://example.invalid/42',
-    updatedAt: '2026-10-10T12:00:00Z', failing_checks: ['CI'], headSha: HEAD_SHA, checksSha: CHECKS_SHA,
-  });
-  fs.writeFileSync(
-    path.join(dir, 'plot-host.sh'),
-    `#!/usr/bin/env bash\nif [ "$1" = pr-list ]; then\n  printf '%s\\n' ${JSON.stringify(row)}\n  exit 0\nfi\nexit 0\n`,
-  );
+  fs.writeFileSync(path.join(dir, 'plot-host.sh'), '#!/usr/bin/env bash\nexit 0\n');
   fs.chmodSync(path.join(dir, 'plot-host.sh'), 0o755);
   return dir;
 };
@@ -102,16 +96,6 @@ const repoWithPlan = (): string => {
   return repoRoot;
 };
 
-const until = async <T>(read: () => T | null | undefined): Promise<T> => {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const value = read();
-    if (value !== null && value !== undefined) return value;
-    if (Date.now() > deadline) throw new Error('the PR map never landed');
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
-};
-
 describe('buildBoard wires the fixture default-branch store and the PR record into its output', () => {
   it('returns the store\'s reading as `defaultBranch` and a card PR\'s `headSha` and `checksSha`', async () => {
     const home = tmp('plot-board-wires-home-');
@@ -119,24 +103,16 @@ describe('buildBoard wires the fixture default-branch store and the PR record in
     process.env.PLOT_BUDGET_HOME = home;
     const repoRoot = repoWithPlan();
     process.env.PLOT_REPO_ROOT = repoRoot;
-    const opts = {
+    // The board reads its PR map from the registered Delivery readings.
+    registerDeliveryReadings({ ...NO_DELIVERY_READINGS, prsByNumber: () => new Map([[42, PR_42]]) });
+    const board = await buildBoard({
       repoRoot,
-      scriptsDir: scriptsWithHost(),
+      scriptsDir: scriptsWithSilentHost(),
       defaultBranchStore: {
         read: async () => answered(READING),
         write: async () => answered(undefined),
       } satisfies DefaultBranchStore,
-      // An attached page starts the PR reader; these keep it in memory.
-      readerLock: readerLockFixture(),
-      detached: { node: () => ({ pid: 1, exitCode: () => null }) } satisfies Detached,
-    };
-
-    // A plain build reads no PRs. An attached page starts the PR read, which
-    // returns before it lands.
-    await buildBoard(opts);
-    watchFleet(opts, 1);
-    await until(() => prsByNumber(opts)?.get(42));
-    const board = await buildBoard(opts);
+    });
 
     expect(board.defaultBranch).toEqual(READING);
     const card = board.columns.flatMap((c) => c.cards).find((c: Card) => c.slug === 'wired');
@@ -153,7 +129,7 @@ describe('buildBoard wires the fixture default-branch store and the PR record in
     process.env.PLOT_REPO_ROOT = repoRoot;
     const board = await buildBoard({
       repoRoot,
-      scriptsDir: scriptsWithHost(),
+      scriptsDir: scriptsWithSilentHost(),
       defaultBranchStore: {
         read: async () => answered(null),
         write: async () => answered(undefined),

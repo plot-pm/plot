@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { Board } from './schema.ts';
+
 /** The file a plugin root carries to add a board tab. */
 export const BOARD_EXTENSION_FILE = 'board-extension.json';
 
@@ -96,6 +98,28 @@ export interface BoardExtensionContext {
   readonly id: string;
   /** The base path of the extension's routes, `/api/ext/<id>/`. */
   readonly apiBase: string;
+  /**
+   * Calls `listener` at once with the board payload as last read, `null` before
+   * the first, and again with each new payload.
+   *
+   * @returns a function that stops the calls.
+   */
+  readonly onBoard: (listener: (board: Board | null) => void) => () => void;
+  /**
+   * Calls `listener` with the `data` of each message the board's own
+   * `GET /api/events` stream delivers. The board opens no second stream for it.
+   *
+   * @returns a function that stops the calls.
+   */
+  readonly onEvent: (listener: (data: string) => void) => () => void;
+  /**
+   * Opens a plan file in the board's plan modal, or remembers the request until
+   * the board's cards land.
+   *
+   * @returns whether the board opened the plan or will open it; `false` where
+   *   the board holds no card for it.
+   */
+  readonly openPlanFile: (planFile: string) => boolean;
 }
 
 /**

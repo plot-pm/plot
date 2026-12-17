@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { answered } from '@plot-pm/domain';
 
 import { buildBoard } from '../../src/server/board.ts';
-import { stopFleetRefresh } from '../../src/server/fleet.ts';
 import { rmTree } from '../helpers.ts';
 
 /**
@@ -31,7 +30,6 @@ const restore = (name: string, value: string | undefined): void => {
 };
 
 afterEach(() => {
-  stopFleetRefresh();
   restore('PLOT_PR_INDEX_HOME', savedEnv.index);
   restore('PLOT_BUDGET_HOME', savedEnv.budget);
   restore('PLOT_REPO_ROOT', savedEnv.root);

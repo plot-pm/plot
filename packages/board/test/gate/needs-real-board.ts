@@ -91,9 +91,13 @@ export const WRITE_ENDPOINTS = [
   'reslice', 'continue', 'idea', 'implement', 'fleet-controls',
 ] as const;
 
-/** The write endpoints this source references at all. */
+/**
+ * The write endpoints this source references at all. An endpoint name ends at
+ * a character that cannot continue it, so `/api/dispatch-log` does not count as
+ * a reference to `/api/dispatch`.
+ */
 export const writesReferenced = (code: string): string[] =>
-  WRITE_ENDPOINTS.filter((ep) => new RegExp(`/api/${ep}\\b`).test(code));
+  WRITE_ENDPOINTS.filter((ep) => new RegExp(`/api/${ep}(?![\\w-])`).test(code));
 
 /**
  * The endpoints this source intercepts — so no script runs behind them.
