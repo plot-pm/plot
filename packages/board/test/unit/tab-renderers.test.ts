@@ -19,6 +19,15 @@ describe('the Delivery tab shows only where a renderer is registered', () => {
     expect(boardTabOf('delivery', shown.map((e) => e.id))).toEqual({ tab: 'planning', redirect: 'planning' });
   });
 
+  it('keeps a delivery entry with a client where no Delivery renderer is registered', () => {
+    const outside: BoardExtensionListing[] = [{ id: 'delivery', label: 'Delivery', client: true }];
+    expect(shownExtensions(outside, false)).toEqual(outside);
+  });
+
+  it('drops a delivery entry with no client where no Delivery renderer is registered', () => {
+    expect(shownExtensions([{ id: 'delivery', label: 'Delivery', client: false }], false)).toEqual([]);
+  });
+
   it('answers null before the listing answers', () => {
     expect(shownExtensions(null, false)).toBeNull();
   });
