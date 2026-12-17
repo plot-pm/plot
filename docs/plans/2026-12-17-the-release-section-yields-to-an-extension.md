@@ -11,6 +11,7 @@
 - **Rounds:** 3
 - **Shape:** I — a small increment on the board extension contract and the Planning tab's view; nobody special
 - **Approved:** 2026-12-17, Jan Wloka, plan-PR #4284 merged
+- **Started:** 2026-12-17, Jan Wloka, `bug/the-release-section-drops-the-hand-merge-and-the-repeat`
 
 ## Changelog
 
