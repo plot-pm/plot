@@ -9,9 +9,8 @@ import { planStoreFor, scriptsFor, primeAgentSettings, renderPlanPage, renderSto
 import { releaseViewReadingFor } from './release-view-reading.ts';
 import { probeAppKeysAtBoardStart } from './app-key-probe.ts';
 import { boardAnswer } from './controllers/board-answer.ts';
-import { estateFromEnv, registerMockEstate } from './estate.ts';
-import { mockEstate } from './mock-estate.ts';
-import { registerPlanningReadings } from './planning-readings.ts';
+import { estateFromEnv } from './estate.ts';
+import { loadAndStartExtensions, registerBoardReadings } from './board-composition.ts';
 import { bindNext, type BindListen } from './bind-chain.ts';
 import { agentLogDir, migrateAgentLogs, primeWorktreeRoot } from './agent-log.ts';
 import { handlePasskeyChallenge, handlePasskeyEnrol, handlePasskeyRegister, handlePasskeyState, handleReleaseApprove } from './passkey.ts';
@@ -40,9 +39,7 @@ import { handleImplement, implementStatus } from './implement.ts';
 import { SLUG_RE } from './http.ts';
 import { activeParts, readIssuesClosed, type BuiltinServing } from './builtin-extensions.ts';
 import { startEventHub } from './channel-events.ts';
-import { extensionListing, extensionReadings, handleExtensionRequest, loadBoardExtensions, ownRootOf } from './extensions.ts';
-import { pluginRegistryFile } from '@plot-pm/domain/adapters/plugin-registry/plugin-registry-file';
-import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
+import { extensionListing, handleExtensionRequest } from './extensions.ts';
 import { logDir, processLog, truncateInherited } from '@plot-pm/fleet/shared/process-log';
 // Inlined at build time by esbuild's text loader — the artifact is a single
 // self-contained file, served from memory (no filesystem static serving, so no
@@ -172,10 +169,9 @@ console.error = (...parts: unknown[]): void => toLog(parts);
 console.warn = (...parts: unknown[]): void => toLog(parts);
 
 // The readings Discovery and Planning show from the tracker, the PR index and
-// `origin`, and the mock estate, registered before the estate is chosen. A
-// later `registerDeliveryReadings` call replaces the readings.
-registerPlanningReadings();
-registerMockEstate(mockEstate);
+// `origin`, and the mock estate, registered before the estate is chosen. The
+// extensions loaded below may replace the runtime readings.
+registerBoardReadings();
 
 /**
  * The driven side this process serves, chosen ONCE at start.
@@ -232,26 +228,13 @@ primeWorktreeRoot(opts.repoRoot, (key, fallback) =>
 void primeAgentSettings(scriptsFor(opts));
 
 /**
- * The board extensions, loaded once at start from the root that ships this
- * board ({@link ownRootOf}) and from every install the plugin registry names
- * for this repository. Both roots that ship the board carry the in-repo
- * Delivery extension.
+ * The board extensions, loaded and started once at start from the root that
+ * ships this board and from every install the plugin registry names for this
+ * repository. An extension that answers the agent runtime's readings (the
+ * pulse, the board inputs, the fleet state), through its `readings` export or
+ * its `start`, replaces the no-fleet answers registered above.
  */
-const mainRoot = ((): string => {
-  const home = stateHomeAtSync(opts.repoRoot);
-  return 'home' in home ? home.home : opts.repoRoot;
-})();
-const extensions = await loadBoardExtensions({
-  registry: pluginRegistryFile(),
-  repoRoot: mainRoot,
-  ownRoot: ownRootOf(here),
-  log: (line) => console.warn(line),
-});
-
-// An extension that answers the agent runtime's readings (the pulse, the board
-// inputs, the fleet state) replaces the no-fleet answers registered above.
-const runtimeReadings = extensionReadings(extensions);
-if (runtimeReadings !== null) registerPlanningReadings(runtimeReadings);
+const extensions = await loadAndStartExtensions(opts.repoRoot, here, (line) => console.warn(line));
 
 /**
  * The board's event stream, `GET /api/events`, served whatever extensions load.

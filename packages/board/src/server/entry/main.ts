@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { scriptsFor, primeAgentSettings, refsFor, hostFor, gateContractFor } from '../board.ts';
 import { estateFromEnv, realEstate } from '../estate.ts';
+import { loadAndStartExtensions, registerBoardReadings } from '../board-composition.ts';
 import { leaveBoardRunsToTheBoard } from '../board-run.ts';
 import { stateHomeReadOf } from '@plot-pm/domain';
 import { baseBranchIn, baseRepairIn, repairRecordIn, stateHomeFor } from '../state-home.ts';
@@ -520,6 +521,10 @@ export const run = async (
   // next pass.
   leaveBoardRunsToTheBoard(true);
 
+  // The readings and the mock estate the board server registers, so a question
+  // answers what `GET /api/board` answers, `PLOT_BOARD_MOCK=1` included.
+  registerBoardReadings();
+
   // A command a module registered: `fleet-ask-commands.ts` registers the
   // fleet's and the Delivery tab's commands ahead of this module.
   const registered = askCommandFor(argv[0]);
@@ -906,6 +911,10 @@ export const run = async (
   // other caller parse it as one JSON document, so the announcement goes to
   // stderr; on stdout it turned a `deliverable: true` into a refusal.
   await primeAgentSettings(scriptsFor(opts), process.env, (s) => console.error(s));
+
+  // The extensions the board loads, so their readings (the pulse, the fleet
+  // state) answer here as they answer there. Their log goes to stderr.
+  await loadAndStartExtensions(opts.repoRoot, here, (line) => console.error(line));
 
   const answer = await askOnce({
     ports: estate,

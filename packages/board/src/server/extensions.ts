@@ -10,11 +10,13 @@ import {
   BOARD_EXTENSION_FILE,
   BoardExtensionFileSchema,
   BoardExtensionModuleSchema,
+  ExtensionReadingsSchema,
   type BoardExtensionListing,
+  type BoardExtensionStart,
   type ExtensionRoute,
 } from '../contract/extension.ts';
 import { isSameOrigin, readJsonBody } from './http.ts';
-import type { RuntimeReadings } from './planning-readings.ts';
+import { registerPlanningReadings, type RuntimeReadings } from './planning-readings.ts';
 import { refuseIfGated } from './write-gate.ts';
 
 /** An extension the loader loaded. */
@@ -30,6 +32,8 @@ export interface LoadedExtension {
   readonly readings: RuntimeReadings | null;
   /** The board views the extension replaces, each one of {@link KNOWN_REPLACEABLE}. */
   readonly replaces: readonly string[];
+  /** The module's server `start` export, or `null` where it exports none. */
+  readonly start: BoardExtensionStart | null;
 }
 
 /** The board views an extension may replace. */
@@ -75,18 +79,22 @@ export interface ExtensionSources {
 /** How long one extension module may take to import before the loader skips it, in ms. */
 export const EXTENSION_IMPORT_MS = 10_000;
 
-/** Imports `href`, or rejects once `ms` pass without an answer. */
-const importWithin = async (href: string, ms: number): Promise<Record<string, unknown>> => {
+/** Answers `work`, or rejects with `late` once `ms` pass without an answer. */
+const within = async <T>(work: Promise<T>, ms: number, late: string): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expiry = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`its module did not load within ${ms} ms`)), ms);
+    timer = setTimeout(() => reject(new Error(late)), ms);
   });
   try {
-    return (await Promise.race([import(href), expiry])) as Record<string, unknown>;
+    return await Promise.race([work, expiry]);
   } finally {
     clearTimeout(timer);
   }
 };
+
+/** Imports `href`, or rejects once `ms` pass without an answer. */
+const importWithin = (href: string, ms: number): Promise<Record<string, unknown>> =>
+  within(import(href) as Promise<Record<string, unknown>>, ms, `its module did not load within ${ms} ms`);
 
 /**
  * The root that ships the running board, whose `board-extension.json` the
@@ -167,6 +175,7 @@ const loadRoot = async (root: string, importMs: number, log: (line: string) => v
       // The schema checks that each reading is a function; its signature is the extension's to keep.
       readings: parsed.readings === undefined ? null : (parsed.readings as RuntimeReadings),
       replaces: knownReplaces(parsed.id, parsed.replaces, log),
+      start: parsed.start ?? null,
     };
   } catch (err) {
     return `${file}: ${message(err)}`;
@@ -244,6 +253,46 @@ export const loadBoardExtensions = async (sources: ExtensionSources): Promise<Lo
 export const extensionReadings = (extensions: readonly LoadedExtension[]): RuntimeReadings | null => {
   const answering = extensions.flatMap((e) => (e.readings === null ? [] : [e.readings]));
   return answering.length === 0 ? null : Object.assign({}, ...answering);
+};
+
+/**
+ * Registers the loaded extensions' readings with the board, then calls each
+ * extension's server `start`, in load order, with a `registerReadings` bound to
+ * `register`.
+ *
+ * Each `registerReadings` call merges its readings over every reading held so
+ * far and registers the merge, so a later reading replaces an earlier one of
+ * the same name. A call whose readings do not match `ExtensionReadingsSchema`
+ * throws and registers nothing. A `start` that throws, rejects or takes longer
+ * than `ms` is named in `log`, and the next extension starts.
+ *
+ * @param register - the board's registry; {@link registerPlanningReadings} where absent.
+ */
+export const startBoardExtensions = async (
+  extensions: readonly LoadedExtension[],
+  log: (line: string) => void,
+  ms: number = EXTENSION_IMPORT_MS,
+  register: (readings: RuntimeReadings) => void = registerPlanningReadings,
+): Promise<void> => {
+  let held: RuntimeReadings = extensionReadings(extensions) ?? {};
+  if (Object.keys(held).length > 0) register(held);
+  for (const extension of extensions) {
+    if (extension.start === null) continue;
+    const registerReadings = (readings: unknown): void => {
+      // The schema checks that each reading is a function; its signature is the extension's to keep.
+      held = { ...held, ...(ExtensionReadingsSchema.parse(readings) as RuntimeReadings) };
+      register(held);
+    };
+    try {
+      await within(
+        Promise.resolve().then(() => extension.start!({ id: extension.id, registerReadings })),
+        ms,
+        `its start did not end within ${ms} ms`,
+      );
+    } catch (err) {
+      log(`[board] board extension '${extension.id}' start failed: ${message(err)}`);
+    }
+  }
 };
 
 /** The listing `GET /api/extensions` answers. */

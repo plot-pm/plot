@@ -75,6 +75,9 @@ export const ExtensionReadingsSchema = z
   >)
   .strict();
 
+/** The readings an extension answers, each optional; {@link ExtensionReadingsSchema} checks them. */
+export type ExtensionReadings = z.input<typeof ExtensionReadingsSchema>;
+
 /**
  * The extension module's exports: a tab id, its label, its server routes, its
  * client module as a path relative to the plugin root, and the readings it
@@ -91,6 +94,9 @@ export const ExtensionReadingsSchema = z
  * a malformed `replaces` never skips the extension: the loader drops a value
  * that is not a list, and each entry that is not a known view name, and logs
  * each drop.
+ *
+ * `start` optionally names a function the board calls once, after it loads
+ * every extension and before it serves, with a {@link BoardExtensionServerContext}.
  */
 export const BoardExtensionModuleSchema = z.object({
   id: z
@@ -102,6 +108,7 @@ export const BoardExtensionModuleSchema = z.object({
   client: insideRoot.optional(),
   readings: ExtensionReadingsSchema.optional(),
   replaces: z.unknown().optional(),
+  start: z.custom<BoardExtensionStart>(isFunction, 'must be a function').optional(),
 });
 export type BoardExtensionModule = z.input<typeof BoardExtensionModuleSchema>;
 
@@ -152,6 +159,32 @@ export interface BoardExtensionContext {
    */
   readonly openPlanFile: (planFile: string) => boolean;
 }
+
+/**
+ * What the board passes to a module's server `start`.
+ *
+ * An extension is bundled apart from the board, so a reading registry it
+ * imports is its own copy and not the board's. `registerReadings` is the
+ * board's own registry: readings registered through it replace the same
+ * readings of the module's `readings` export and of earlier calls, and a
+ * registered `pulse` replaces the board's host-direct merge answers.
+ */
+export interface BoardExtensionServerContext {
+  /** The extension's tab id. */
+  readonly id: string;
+  /**
+   * Registers `readings` with the board. Throws where a named reading is not a
+   * function or a name is not one of {@link EXTENSION_READINGS}.
+   */
+  readonly registerReadings: (readings: ExtensionReadings) => void;
+}
+
+/**
+ * A module's server `start` export. The board waits for a returned promise for
+ * at most the module import bound, and logs a throw or a rejection and serves
+ * on.
+ */
+export type BoardExtensionStart = (context: BoardExtensionServerContext) => void | Promise<void>;
 
 /**
  * A client module's export: renders the tab into `element`, and may return a
