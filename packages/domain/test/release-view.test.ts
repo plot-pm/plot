@@ -170,22 +170,19 @@ describe('releaseViewOf: the Book as Released action', () => {
   });
 });
 
-describe('releaseViewOf: the hand merge command', () => {
-  it('fills the open PR number and head into the command', () => {
-    expect(releaseViewOf(reading(), REGISTERED, LOCAL).merge.command).toBe(`plot-ask.mjs merge 42 ${HEAD}`);
+describe('releaseViewOf: the view of a release PR', () => {
+  it('offers no hand merge, which plot-ask.mjs merge refuses as release-pr', () => {
+    for (const read of [reading(), reading({ pr: 'none' }), reading({ pr: 'unaskable' }), null]) {
+      expect(releaseViewOf(read, REGISTERED, LOCAL)).not.toHaveProperty('merge');
+    }
   });
 
-  it('is disabled for a release PR, which plot-ask.mjs merge refuses as release-pr', () => {
-    const view = releaseViewOf(reading(), REGISTERED, LOCAL);
-    expect(view.merge.state).toBe('disabled');
-    expect(view.merge.reason).toContain('release-pr');
-  });
-
-  it('carries no command where no PR head was read', () => {
-    expect(releaseViewOf(reading({ pr: 'none' }), REGISTERED, LOCAL).merge).toMatchObject({ state: 'disabled', command: '', reason: 'no release PR is open' });
-    expect(releaseViewOf(reading({ pr: openPr({ headSha: undefined }) }), REGISTERED, LOCAL).merge).toMatchObject({
-      state: 'disabled', command: '', reason: "the board has not read the release PR's head yet",
-    });
+  it('carries the reason of an absent release PR and an absent booking on the disabled actions alone', () => {
+    const view = releaseViewOf(reading({ pr: 'none', unbooked: 'none' }), REGISTERED, LOCAL);
+    expect(view.pr).toEqual({ state: 'none' });
+    expect(view.approve).toMatchObject({ state: 'disabled', reason: 'no release PR is open' });
+    expect(view.unbooked).toEqual({ state: 'none' });
+    expect(view.finish).toMatchObject({ state: 'disabled', reason: 'nothing is owed' });
   });
 });
 

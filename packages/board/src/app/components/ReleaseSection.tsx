@@ -44,8 +44,9 @@ const ActionButton = ({ action, block, testId, onClick }: { action: ReleaseViewA
 };
 
 /**
- * The Planning tab's Release section: the open release PR, the unbooked release, and three actions —
- * approve with the passkey, Book as Released, and the hand merge command.
+ * The Planning tab's Release section: the open release PR, the unbooked release, and two actions —
+ * approve with the passkey and Book as Released. A fact that reads `none` has no line; the caption of
+ * the disabled action states it.
  *
  * Reads `GET /api/release-view` and no fleet payload. `releaseViewOf` decides every fact, label and
  * reason; the section only renders them. Every control always shows, and a disabled control is
@@ -106,42 +107,37 @@ export const ReleaseSection = ({ passkey, initial }: { passkey: PasskeyRegistrat
     >
       <h2 id="release-section-title" className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-100">Release</h2>
       <div className="flex min-w-0 flex-col gap-1 text-sm text-slate-700 dark:text-slate-300">
-        <p data-testid="release-section-pr" className="min-w-0 break-words">
-          {view.pr.state === 'open' ? (
-            <>
-              <a href={boardUrl(view.pr.url)} target="_blank" rel="noreferrer" className="font-medium underline">
-                #{view.pr.number}
-              </a>{' '}
-              <span className="break-all">{view.pr.branch}</span>
-              {view.pr.head !== '' && <> · <code>{view.pr.head}</code></>} · {view.pr.checks} · {view.pr.review}
-            </>
-          ) : (
-            view.approve.reason
-          )}
-        </p>
-        <p data-testid="release-section-unbooked" className="min-w-0 break-words">
-          {view.unbooked.state === 'owed' ? (
-            <>
-              {view.unbooked.status}
-              {view.unbooked.names !== '' && <> · {view.unbooked.names}</>}
-            </>
-          ) : (
-            view.finish.reason
-          )}
-        </p>
+        {view.pr.state !== 'none' && (
+          <p data-testid="release-section-pr" className="min-w-0 break-words">
+            {view.pr.state === 'open' ? (
+              <>
+                <a href={boardUrl(view.pr.url)} target="_blank" rel="noreferrer" className="font-medium underline">
+                  #{view.pr.number}
+                </a>{' '}
+                <span className="break-all">{view.pr.branch}</span>
+                {view.pr.head !== '' && <> · <code>{view.pr.head}</code></>} · {view.pr.checks} · {view.pr.review}
+              </>
+            ) : (
+              view.approve.reason
+            )}
+          </p>
+        )}
+        {view.unbooked.state !== 'none' && (
+          <p data-testid="release-section-unbooked" className="min-w-0 break-words">
+            {view.unbooked.state === 'owed' ? (
+              <>
+                {view.unbooked.status}
+                {view.unbooked.names !== '' && <> · {view.unbooked.names}</>}
+              </>
+            ) : (
+              view.finish.reason
+            )}
+          </p>
+        )}
       </div>
       <div className="mt-2 flex min-w-0 flex-wrap items-start gap-3">
         <ActionButton action={view.approve} block={block} testId="release-section-approve" onClick={approve} />
         <ActionButton action={view.finish} block={block} testId="release-section-finish" onClick={finish} />
-      </div>
-      <div className="mt-2 flex min-w-0 flex-col gap-1 text-xs text-slate-500 dark:text-slate-400">
-        <span>{view.merge.label}</span>
-        {view.merge.command !== '' && (
-          <code data-testid="release-section-merge-command" className="min-w-0 max-w-full break-all rounded bg-slate-100 px-1 py-0.5 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-            {view.merge.command}
-          </code>
-        )}
-        {view.merge.state === 'disabled' && <span data-testid="release-section-merge-reason" className="min-w-0 break-words">{view.merge.reason}</span>}
       </div>
       {message !== '' && <p data-testid="release-section-message" className="mt-2 min-w-0 break-words text-xs">{message}</p>}
     </section>
