@@ -84,7 +84,6 @@ const fixture = (key: string, over: Partial<StateSyncDeps> = {}, prs: unknown[] 
       },
     },
     record: stateSyncFile({ home: path.join(repo, '.git') }),
-    lock: { heartbeats: async () => ({ ok: true, value: [] }) },
     now: Date.now,
     tmpWorktree: () => path.join(root, `wt-${Date.now()}-${Math.random().toString(16).slice(2)}`),
     pushFrom: async (tree, pushRef) => {
@@ -218,23 +217,18 @@ describe('the sync pull request through the entry', () => {
     expect(g.commented).toEqual([5]);
   });
 
-  it('opens it from /plot-deliver with no fleet heartbeat and not with one', async () => {
+  it('opens nothing from /plot-deliver, which reads no fleet heartbeat', async () => {
     const f = fixture('plot/state');
     deliver(f);
-    expect((await prOnce(f.deps, 'command'))?.report).toMatchObject({ done: 'opened' });
+    const done = await prOnce(f.deps, 'command');
+    expect(done).toEqual({ report: { done: 'unknown', reason: 'fleet-unread' }, code: 1 });
+    expect(f.created).toEqual([]);
 
-    const g = fixture('plot/state', { lock: { heartbeats: async () => ({ ok: true, value: [{ name: 'fleetd', at: Date.now() }] }) } });
+    const g = fixture('plot/state', {}, [{ number: 5, head: 'plot/state', base: 'main', state: 'OPEN' }]);
     deliver(g);
-    expect((await prOnce(g.deps, 'command'))?.report).toEqual({ done: 'none', reason: 'fleet-owns-it', pr: null });
+    expect((await prOnce(g.deps, 'command'))?.report).toEqual({ done: 'unknown', reason: 'fleet-unread' });
     expect(g.created).toEqual([]);
-
-    const h = fixture('plot/state', { lock: { heartbeats: async () => ({ ok: true, value: [{ name: 'fleetd', at: Date.now() }] }) } }, [
-      { number: 5, head: 'plot/state', base: 'main', state: 'OPEN' },
-    ]);
-    deliver(h);
-    expect((await prOnce(h.deps, 'command'))?.report).toEqual({ done: 'none', reason: 'fleet-owns-it', pr: 5 });
-    expect(h.created).toEqual([]);
-    expect(h.commented).toEqual([]);
+    expect(g.commented).toEqual([]);
   });
 
   it('reads a state ref the default branch already holds as nothing to open', async () => {

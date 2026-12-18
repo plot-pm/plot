@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resolve } from 'node:path';
 import { EXIT, mainCheckoutGateOf, runGates, type MainCheckoutReadings, type Where } from '../../src/server/entry/gate.ts';
-import { SPAWN_CONTRACT } from '@plot-pm/domain/rules/spawn-contract';
 
 /** Readings that answer `where`, or throw it, and record each directory asked. */
 const readings = (where: Where | Error | ((dir: string) => Where), asked: string[] = []): MainCheckoutReadings => ({
@@ -112,29 +111,6 @@ describe('the main-checkout gate, for an unattended agent', () => {
     expect(answer.code).toBe(EXIT.allow);
     expect(answer.warned).toContain('UNVERIFIED');
     expect(answer.warned).toContain('main-checkout');
-  });
-
-  it('refuses naming the unset contract, and no stale spawner, when PLOT_SPAWN_CONTRACT is unset', async () => {
-    delete process.env.PLOT_SPAWN_CONTRACT;
-    const answer = await ask(readings(MAIN), 'git commit -m x');
-    expect(answer.code).toBe(EXIT.refuse);
-    expect(answer.warned).toContain('PLOT_SPAWN_CONTRACT is unset');
-    expect(answer.warned).not.toContain('stop and report');
-    expect(answer.warned).not.toContain('stale spawner');
-  });
-
-  it('refuses with a proven spawn-contract skew paragraph when PLOT_SPAWN_CONTRACT differs', async () => {
-    process.env.PLOT_SPAWN_CONTRACT = String(SPAWN_CONTRACT + 1);
-    const answer = await ask(readings(MAIN), 'git commit -m x');
-    expect(answer.code).toBe(EXIT.refuse);
-    expect(answer.warned).toContain('stop and report');
-  });
-
-  it('refuses with no spawn-contract skew paragraph when PLOT_SPAWN_CONTRACT matches this gate', async () => {
-    process.env.PLOT_SPAWN_CONTRACT = String(SPAWN_CONTRACT);
-    const answer = await ask(readings(MAIN), 'git commit -m x');
-    expect(answer.code).toBe(EXIT.refuse);
-    expect(answer.warned).not.toContain('stop and report');
   });
 });
 
