@@ -44,27 +44,32 @@ const workCommandLines = (action: ControllerAction, scriptDir: string): readonly
 export const controllerRefusal = (action: Exclude<ControllerAction, NoReceiptAction>, scriptDir: string, spike = false): string =>
   controllerRefusalText(action, scriptDir, spike, workCommandLines(action, scriptDir));
 
+/** The work actions whose board-free command public plot does not ship. */
+const UNSHIPPED_COMMANDS: readonly WorkAction[] = [
+  'release-hold',
+  'release-hold-lift',
+  'route-decide',
+  'ticket-plan-retry',
+  'edit-hold',
+  'edit-hold-lift',
+];
+
 /**
  * The board-free command of a work action refused with no receipt escape.
  *
  * @param action - the work action.
  * @param scriptDir - the absolute directory holding the plot scripts.
- * @returns the command line.
+ * @returns the command line, or, for an action whose command public plot does
+ *   not ship, a sentence that names the package providing the action as the route.
  */
 const workFinalBundle = (action: Extract<FinalAction, WorkAction>, scriptDir: string): string =>
-  action === 'loose-delete'
-    ? `node ${gateShellQuote(`${scriptDir}/board/plot-loose-delete-command.mjs`)} <branch>`
-    : action === 'release-hold' || action === 'release-hold-lift'
-      ? `node ${gateShellQuote(`${scriptDir}/board/plot-ask.mjs`)} ${action} <sha>`
-      : action === 'route-decide'
-        ? `node ${gateShellQuote(`${scriptDir}/board/plot-ask.mjs`)} route-decide <pr> <sha> accept|fixer`
-        : action === 'ticket-plan-retry'
-          ? `node ${gateShellQuote(`${scriptDir}/board/plot-ask.mjs`)} ticket-plan-retry <key>`
-          : action === 'edit-hold' || action === 'edit-hold-lift'
-            ? `node ${gateShellQuote(`${scriptDir}/board/plot-ask.mjs`)} ${action} <branch>`
-            : action === 'amend'
-              ? `node ${gateShellQuote(`${scriptDir}/board/plot-amend-command.mjs`)} <branch> <instruction | ->`
-              : `node ${gateShellQuote(`${scriptDir}/board/plot-restart-command.mjs`)} <branch>`;
+  UNSHIPPED_COMMANDS.includes(action)
+    ? `the board-free ${action} command of the package that provides the action`
+    : action === 'loose-delete'
+      ? `node ${gateShellQuote(`${scriptDir}/board/plot-loose-delete-command.mjs`)} <branch>`
+      : action === 'amend'
+        ? `node ${gateShellQuote(`${scriptDir}/board/plot-amend-command.mjs`)} <branch> <instruction | ->`
+        : `node ${gateShellQuote(`${scriptDir}/board/plot-restart-command.mjs`)} <branch>`;
 
 /**
  * The refusal for an action refused with no receipt escape, for the public and

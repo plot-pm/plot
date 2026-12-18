@@ -223,7 +223,7 @@ export const restartWorker = (
   if (readings.editHeld === true) {
     return no(
       'edit-held',
-      `plot-dispatch: an edit hold holds ${readings.branch} — a person or an amendment run is changing it. Lift the hold with plot-ask.mjs edit-hold-lift before a restart.`,
+      `plot-dispatch: an edit hold holds ${readings.branch} — a person or an amendment run is changing it. A person lifts the hold before a restart.`,
     );
   }
   if (readings.tree === null) {
