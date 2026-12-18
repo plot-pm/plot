@@ -281,9 +281,6 @@ for (const [job, skip] of [
   ['select', 0],
   ['corpus', 0],
   ['macos-shell-contract', 0],
-  ['census-head', 0],
-  ['census-base', 0],
-  ['census-compare', 0],
   ['helper-contracts-1', 0],
   ['helper-contracts-2', 0],
   ['board-integration', 0],
@@ -325,9 +322,9 @@ for (const [job, skip] of [
 // last step must fail unless each needed job ended `success`, or ended
 // `skipped` while the selection named it `false`.
 // `ci-selection-jobs.test.ts` runs that step under each result.
-test("ci.yml's validate needs the selection, gates, checks, both helper contract halves, board-integration, node-floor and fleet, and runs unless cancelled", () => {
+test("ci.yml's validate needs the selection, gates, checks, both helper contract halves, board-integration and node-floor, and runs unless cancelled", () => {
   const head = jobBlock(CI, 'validate').split('\n    steps:')[0];
-  assert.match(head, /^ {4}needs: \[select, gates, checks, helper-contracts-1, helper-contracts-2, board-integration, node-floor, fleet\]$/m);
+  assert.match(head, /^ {4}needs: \[select, gates, checks, helper-contracts-1, helper-contracts-2, board-integration, node-floor\]$/m);
   assert.match(head, /^ {4}if: \$\{\{ !cancelled\(\) \}\}$/m);
 });
 
@@ -452,14 +449,11 @@ test('every uses: in both workflows is still pinned to a full SHA', () => {
 });
 
 test('the set of actions used did not grow', () => {
-  // The dispatch adds none (`gh` is preinstalled). The two artifact actions
-  // carry the census halves' reports to `census-compare` (`ci-tiers.test.ts`
-  // holds their SHA pins).
+  // The dispatch adds none (`gh` is preinstalled). The pattern reads a
+  // `- uses:` line only, so a named step's action is not in the set.
   const expected = [
     'actions/checkout',
-    'actions/download-artifact',
     'actions/setup-node',
-    'actions/upload-artifact',
     'pnpm/action-setup',
   ];
   const used = new Set(

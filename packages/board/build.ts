@@ -1544,29 +1544,6 @@ for (const name of vendoredScripts) {
 
 const kb = (fs.statSync(shippedArtifact).size / 1024).toFixed(1);
 
-// Bundles a still-present caller runs: a shell script, ci.yml, a skill, or
-// the agent runtime that leaves with infra/remove-the-agent-runtime.
-
-// plot-ci-reuse.mjs — which CI jobs a pull request run reuses, for `ci.yml`'s
-// `select` job: `ciReuse` and `reuseDiff` through the narrow import path.
-const ciReuseArtifact = path.join(here, 'dist/plot-ci-reuse.mjs');
-const shippedCiReuse = path.join(here, '../../skills/plot/scripts/board/plot-ci-reuse.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/ci-reuse.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: ciReuseArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(ciReuseArtifact, shippedCiReuse);
-fs.chmodSync(shippedCiReuse, 0o755);
-
 const askKb = (fs.statSync(shippedAsk).size / 1024).toFixed(1);
 const oldLabelKb = (fs.statSync(shippedOldLabel).size / 1024).toFixed(1);
 const transitionKb = (fs.statSync(shippedTransition).size / 1024).toFixed(1);

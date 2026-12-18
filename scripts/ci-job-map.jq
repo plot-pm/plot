@@ -11,10 +11,7 @@
 # files as `corpus_tests`. Empty lists, or no field, leave both false with
 # empty test lists. Any other `.planOnly` value, or no field, maps as below
 # with `checks` true.
-# `ci.yml`'s `select` job reads it twice:
-# for this run's selection, and for the reuse diff against an earlier run.
-# `fleet` reads the changed paths rather than a suite: `## Plot Config`'s
-# `Local checks` names no `packages/fleet` check.
+# `ci.yml`'s `select` job reads it for this run's selection.
 def under($p): . == $p or startswith($p + "/");
 if .planOnly == true then
   (.planOnlyReaders.contracts // []) as $readers
@@ -24,8 +21,8 @@ if .planOnly == true then
     corpus_tests: ($corpus | map(sub("^packages/domain/"; "")) | join(" ")),
     contracts: ($readers | length > 0),
     contracts_tests: ($readers | join(" ")),
-    board: false, delivery: false, domain: false, fleet: false, e2e: false,
-    macos: false, census: false, node22: false, checks: false, widened_by: ""
+    board: false, delivery: false, domain: false, e2e: false,
+    macos: false, node22: false, checks: false, widened_by: ""
   }
 else
 ($changed | split("\n") | map(select(. != ""))) as $paths
@@ -36,7 +33,6 @@ else
 | ($wide | length > 0) as $all
 | any($suites[]; under("packages/domain")) as $domain
 | ($all or $domain or any($suites[]; under("packages/board"))) as $board
-| ($all or $domain or any($paths[]; under("packages/fleet"))) as $fleet
 | ($all or ($contracts | length > 0)) as $contract
 | {
     corpus: ($all or .corpus or (.corpusTests | length > 0)),
@@ -46,11 +42,9 @@ else
     board: $board,
     delivery: ($all or any($paths[]; under("packages/board/src/app") or under("packages/board/test/catalogue") or under("docs/superpowers/specs/2026-11-16-delivery-tab-mockups"))),
     domain: ($all or $domain),
-    fleet: $fleet,
-    e2e: ($all or $contract or $board or $domain or $fleet),
+    e2e: ($all or $contract or $board or $domain),
     macos: ($all or any($paths[]; endswith(".sh")) or any($contracts[]; test("^test/reconcile/[^/]*gate[^/]*[.]test[.](mjs|ts)$"))),
-    census: ($all or $board or $fleet or any($paths[]; under("skills/plot/scripts"))),
-    node22: ($all or any($paths[]; under("skills/plot/scripts") or . == "packages/board/build.ts" or . == "packages/fleet/build.ts" or . == ".github/workflows/ci.yml" or . == "test/reconcile/node-floor.test.ts" or . == "test/reconcile/node-floor-smoke.ts")),
+    node22: ($all or any($paths[]; under("skills/plot/scripts") or . == "packages/board/build.ts" or . == ".github/workflows/ci.yml" or . == "test/reconcile/node-floor.test.ts" or . == "test/reconcile/node-floor-smoke.ts")),
     checks: true,
     widened_by: ($wide | join(" "))
   }
