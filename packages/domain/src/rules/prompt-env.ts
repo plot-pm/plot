@@ -3,7 +3,6 @@
  * a `Worker command` that reaches it.
  */
 import { backgroundGateEnv } from './agent-run-env.ts';
-import { spawnContractEnv } from './spawn-contract.ts';
 
 /** The session a prompt resumes or starts; absent for a run that has none, such as the write probe. */
 export interface PromptSession {
@@ -40,8 +39,7 @@ export interface PromptEnvReadings {
  * environment, not from the loop.
  *
  * @param readings - what the loop holds for this prompt.
- * @returns the variables and their values, with {@link backgroundGateEnv} and
- *   {@link spawnContractEnv} included.
+ * @returns the variables and their values, with {@link backgroundGateEnv} included.
  */
 export const promptEnvOf = (readings: PromptEnvReadings): Readonly<Record<string, string>> => ({
   PLOT_BRANCH: readings.branch,
@@ -54,7 +52,6 @@ export const promptEnvOf = (readings: PromptEnvReadings): Readonly<Record<string
   ...(readings.amendmentHeading === undefined ? {} : { PLOT_AMENDMENT_HEADING: readings.amendmentHeading }),
   ...(readings.scriptDir ? { PLOT_SCRIPT_DIR: readings.scriptDir } : {}),
   ...backgroundGateEnv(),
-  ...spawnContractEnv(),
   ...(readings.agentSettings === '' ? {} : { PLOT_AGENT_SETTINGS: readings.agentSettings }),
 });
 

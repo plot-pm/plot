@@ -42,15 +42,11 @@ import { processObjects, type ObjectReaders } from './object-readers.ts';
 import { refFilesFs, type RefFiles } from './ref-files-fs.ts';
 import { parseTree } from '../../rules/git-tree.ts';
 import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
-import { agentsFs } from '../agents/agents-fs.ts';
 import { hostForReads } from '../host/process-host-reads.ts';
 import { planStoreRef } from '../plan-store/plan-store-ref.ts';
-import { processesFiles } from '../processes/processes-files.ts';
 import { scriptsShell } from '../scripts/scripts-shell.ts';
-import { treesGit } from '../trees/trees-git.ts';
 import { type ShellContext } from '../scripts.ts';
 import { readBranchConflicts, readBranchReadings } from '../../workflows/plan-walk-branches.ts';
-import { readDeskReadings } from '../../workflows/plan-walk-desks.ts';
 import { readEstate } from '../../workflows/plan-walk-estate.ts';
 import { assemblePlanWalk, fleetReading } from '../../workflows/plan-walk-assembly.ts';
 
@@ -445,7 +441,6 @@ const walkPulse = async (context: ShellContext, refs: Refs) => {
     const found = await refs.defaultBranch();
     mainBranch = found.ok && found.value !== '' ? found.value : 'main';
   }
-  const trees = treesGit(context);
   const short = async (ref: string): Promise<string> => {
     const sha = await runScript('git', ['rev-parse', '--short', ref], asText, { cwd: context.repoRoot });
     return sha.ok && sha.value.trim() !== '' ? sha.value.trim() : 'unknown';
@@ -458,9 +453,8 @@ const walkPulse = async (context: ShellContext, refs: Refs) => {
   });
   const host = hostForReads(context);
   const branches = estate.ok ? await readBranchReadings(refs, host, estate.value, { mainBranch, planDir, offline: true }) : estate;
-  const desks = branches.ok
-    ? await readDeskReadings(trees, agentsFs(context), processesFiles(context), branches.value)
-    : branches;
+  // The planning core reads no desk: the walk assembles with no desk reading on any branch.
+  const desks = branches.ok ? answered({ mainSha: branches.value.mainSha, desks: [] }) : branches;
   const assembled = assemblePlanWalk({ estate, branches: branches as never, desks: desks as never }, { slug: '', offer: false });
   if (!assembled.ok) {
     const stage = !estate.ok ? 'estate' : !branches.ok ? 'branches' : !desks.ok ? 'desks' : 'assembly';
