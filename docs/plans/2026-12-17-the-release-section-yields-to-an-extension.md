@@ -14,6 +14,7 @@
 - **Started:** 2026-12-17, Jan Wloka, `bug/the-release-section-drops-the-hand-merge-and-the-repeat`
 - **Started:** 2026-12-18, Jan Wloka, `feature/an-extension-declares-what-it-replaces`
 - **Delivered:** 2026-12-18
+- **Verified:** 2026-12-18, delivery 2026-12-18 at 5d1135c, judged at 5d1135c with tools at 5d1135c, 3 supported, 0 refuted
 
 ## Changelog
 
@@ -123,3 +124,9 @@ The section also has two defects, seen on #4262 (release 3.1.0):
   }
 }
 END-CHALLENGE-THE-PLAN-METADATA -->
+
+## Verification
+
+- Claim-1 supported — A board extension module can export `replaces: ["release"]`. Where an installed extension declares it, the Planning tab shows "Release: on the <label> tab" with a link to that tab in place of the Release section. — 3 of 3 (behaviour, changelog, deliverable)
+- Claim-2 supported — The Release section no longer shows a `plot-ask.mjs merge` command for the release PR, which that command refuses as `release-pr`. — 3 of 3 (behaviour, changelog, deliverable)
+- Claim-3 supported — The Release section says "nothing is owed" once, under Book as Released, and "no release PR is open" once, under Approve release, where it said each twice. — 3 of 3 (behaviour, changelog, deliverable)
