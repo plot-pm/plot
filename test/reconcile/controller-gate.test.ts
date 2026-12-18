@@ -48,18 +48,11 @@ function repo() {
 }
 
 /**
- * Fire both controller hooks exactly as Claude Code does — JSON on stdin, from
- * a cwd: `plot-controller-gate.sh` (the public half, in `board/plot-gate.mjs`)
- * and the work half, `work-controller` in `board/plot-work-gate.mjs`, which
- * `plot-work-gates.sh` reaches. A refusal of either is the refusal; stderr
- * carries both.
+ * Fire the controller hook exactly as Claude Code does — JSON on stdin, from
+ * a cwd: `plot-controller-gate.sh`, which runs `board/plot-gate.mjs`.
  */
-const fire = (scriptsDir: string, cwd: string, input: string, env: NodeJS.ProcessEnv = process.env) => {
-  const pub = spawnSync('bash', [path.join(scriptsDir, 'plot-controller-gate.sh')], { cwd, input, encoding: 'utf8', env });
-  const work = spawnSync(process.execPath, [path.join(scriptsDir, 'board', 'plot-work-gate.mjs'), 'work-controller'], { cwd, input, encoding: 'utf8', env });
-  const status = pub.status === 2 || work.status === 2 ? 2 : (pub.status || work.status);
-  return { status, stdout: `${pub.stdout}${work.stdout}`, stderr: `${pub.stderr}${work.stderr}` };
-};
+const fire = (scriptsDir: string, cwd: string, input: string, env: NodeJS.ProcessEnv = process.env) =>
+  spawnSync('bash', [path.join(scriptsDir, 'plot-controller-gate.sh')], { cwd, input, encoding: 'utf8', env });
 
 const run = (cwd: string, command: string) => fire(scripts, cwd, JSON.stringify({ tool_input: { command } }));
 
@@ -80,23 +73,7 @@ function spendReceipt(dir: string, script: string) {
   });
 }
 
-const DISPATCH = 'bash skills/plot/scripts/plot-dispatch.sh some-slug';
-const RESTART = 'bash skills/plot/scripts/plot-dispatch.sh --restart feature/x';
-
-test('controller gate: a direct plot-dispatch.sh call is refused and names the endpoint', () => {
-  const r = run(repo(), DISPATCH);
-  assert.equal(r.status, 2, `must block (stderr: ${r.stderr})`);
-  assert.match(r.stderr, /controller-owned action/);
-  assert.match(r.stderr, /POST \/api\/dispatch/, 'the refusal names the route to call instead');
-});
-
-test('controller gate: the dispatch refusal names the command bundle first, then the route, then the escape', () => {
-  const r = run(repo(), DISPATCH);
-  const bundle = r.stderr.indexOf('plot-dispatch-command.mjs');
-  assert.ok(bundle >= 0, `names the bundle (stderr: ${r.stderr})`);
-  assert.ok(bundle < r.stderr.indexOf('POST /api/dispatch'), 'the bundle comes before the HTTP route');
-  assert.ok(bundle < r.stderr.indexOf('--unowned-action'), 'the bundle comes before the escape');
-});
+const DISPATCH = 'bash skills/plot/scripts/plot-approve.sh some-slug';
 
 test('controller gate: the approve, deliver and release refusals name the endpoint, and only a board-free command as a bundle (#1458)', () => {
   // plot-approve.mjs and plot-deliver.mjs are refused by this gate with no
@@ -130,11 +107,9 @@ test('controller gate: every command a refusal prints is itself allowed (#1458)'
   const dir = repo();
   const printed = [];
   for (const [command, action] of [
-    [DISPATCH, 'dispatch'],
     ['bash skills/plot/scripts/plot-approve.sh some-slug', 'approve'],
     ['bash skills/plot/scripts/plot-deliver.sh some-slug', 'deliver'],
     ['bash skills/plot/scripts/plot-deliver.sh --release 1.2.3 some-slug', 'release'],
-    [RESTART, 'restart'],
   ]) {
     const r = run(dir, command);
     assert.equal(r.status, 2);
@@ -144,7 +119,7 @@ test('controller gate: every command a refusal prints is itself allowed (#1458)'
     const bundle = r.stderr.split('\n').map((l) => l.trim()).find((l) => /^node .*\.mjs/.test(l));
     if (bundle) assert.equal(run(dir, bundle.replace('<slug>', 'some-slug').replace('<branch>', 'feature/x')).status, 0, `the bundle line is allowed: ${bundle}`);
   }
-  assert.equal(printed.length, 5);
+  assert.equal(printed.length, 3);
 });
 
 test('controller gate: the two-call order works, and the chained form is refused', () => {
@@ -157,20 +132,14 @@ test('controller gate: the two-call order works, and the chained form is refused
   assert.equal(run(dir, 'bash skills/plot/scripts/plot-approve.sh some-slug').status, 0, 'call 2 clears');
 });
 
-test('controller gate: running the dispatch command bundle is not refused', () => {
-  const r = run(repo(), 'node skills/plot/scripts/board/plot-dispatch-command.mjs some-slug');
-  assert.equal(r.status, 0, `must allow (stderr: ${r.stderr})`);
-});
-
 test('controller gate: the refusal names the escape and says the reason is counted', () => {
   const r = run(repo(), DISPATCH);
-  assert.match(r.stderr, /--unowned-action dispatch/);
+  assert.match(r.stderr, /--unowned-action approve/);
   assert.match(r.stderr, /unowned-action-writes\.tsv/);
 });
 
-test('controller gate: all three gated scripts refuse, each naming its own endpoint', () => {
+test('controller gate: both gated scripts refuse, each naming its own endpoint', () => {
   for (const [script, action] of [
-    ['plot-dispatch.sh', 'dispatch'],
     ['plot-approve.sh', 'approve'],
     ['plot-deliver.sh', 'deliver'],
   ]) {
@@ -235,11 +204,6 @@ test('controller gate: plot-deliver-command.mjs passes the gate in a main checko
   assert.equal(r.status, 0, `must allow (stderr: ${r.stderr})`);
 });
 
-test('controller gate: plot-ask.mjs ticket-plan-retry passes the gate in a main checkout with no receipt', () => {
-  const r = run(repo(), 'node skills/plot/scripts/board/plot-ask.mjs ticket-plan-retry PROJ-12');
-  assert.equal(r.status, 0, `must allow (stderr: ${r.stderr})`);
-});
-
 // --- the gate test pair (an-in-session-approval-has-a-controller slice 2) ---
 //
 // `plot-deliver.sh --release` is a FOURTH action sharing a script `deliver`
@@ -291,18 +255,9 @@ test('controller gate: an approve receipt clears --who', () => {
   assert.equal(run(dir, APPROVE_WHO).status, 0);
 });
 
-test('controller gate: plot-dispatch.sh --release <branch> still clears with no receipt', () => {
-  // The ONLY --release that keeps its old exemption: plot-dispatch.sh's
-  // returns an abandoned claim to the queue and has no endpoint. Scoping the
-  // exemption to this script is what plot-deliver.sh --release needed to stop
-  // riding along on it.
-  const r = run(repo(), 'bash skills/plot/scripts/plot-dispatch.sh --release feature/x');
-  assert.equal(r.status, 0, `--release on plot-dispatch.sh still has no endpoint (stderr: ${r.stderr})`);
-});
-
 test('controller gate: a controller receipt clears the call', () => {
   const dir = repo();
-  recordReceipt(dir, 'plot-dispatch.sh', 'some-slug');
+  recordReceipt(dir, 'plot-approve.sh', 'some-slug');
   const r = run(dir, DISPATCH);
   assert.equal(r.status, 0, `must allow (stderr: ${r.stderr})`);
 });
@@ -311,22 +266,22 @@ test('controller gate: a retry after a FAILED run is allowed on the same receipt
   // The receipt is spent by the SCRIPT's exit 0, not by the gate. A run that
   // died partway leaves it in place, and re-running is the documented repair.
   const dir = repo();
-  recordReceipt(dir, 'plot-dispatch.sh', 'some-slug');
+  recordReceipt(dir, 'plot-approve.sh', 'some-slug');
   assert.equal(run(dir, DISPATCH).status, 0, 'first call clears');
   assert.equal(run(dir, DISPATCH).status, 0, 'the retry clears on the same receipt');
 });
 
 test('controller gate: a second run after a SUCCESSFUL one is refused', () => {
   const dir = repo();
-  recordReceipt(dir, 'plot-dispatch.sh', 'some-slug');
+  recordReceipt(dir, 'plot-approve.sh', 'some-slug');
   assert.equal(run(dir, DISPATCH).status, 0);
-  spendReceipt(dir, 'plot-dispatch.sh');   // what the script does on exit 0
+  spendReceipt(dir, 'plot-approve.sh');   // what the script does on exit 0
   assert.equal(run(dir, DISPATCH).status, 2, 'the licence covered one completed action');
 });
 
 test('controller gate: a receipt licenses only the script it names', () => {
   const dir = repo();
-  recordReceipt(dir, 'plot-dispatch.sh', 'some-slug');
+  recordReceipt(dir, 'plot-approve.sh', 'some-slug');
   assert.equal(run(dir, 'bash skills/plot/scripts/plot-deliver.sh some-slug').status, 2);
 });
 
@@ -364,57 +319,11 @@ test('controller gate: a read-only script is never gated', () => {
   }
 });
 
-test('controller gate: dispatch modes with no endpoint are not gated', () => {
-  // A refusal must name a route. `--stop`, `--start`,
-  // `--migrate` and `--release` have no endpoint, and `plot-fleetctl.sh --stop` calls
-  // `plot-dispatch.sh --stop` per agent — gating it would break the fleet's own
-  // orchestration to point at nothing.
-  const dir = repo();
-  for (const mode of ['--status', '--dry-run some-slug', '--stop feature/x',
-                      '--start 3', '--migrate',
-                      '--release feature/x']) {
-    assert.equal(run(dir, `bash skills/plot/scripts/plot-dispatch.sh ${mode}`).status, 0,
-      `--${mode} names no endpoint, so it is not gated`);
-  }
-});
-
-test('controller gate: a bare plot-dispatch.sh --restart is refused and names the restart controller', () => {
-  const r = run(repo(), RESTART);
-  assert.equal(r.status, 2, `--restart now has an endpoint (stderr: ${r.stderr})`);
-  assert.match(r.stderr, /plot-restart-command\.mjs <branch>/);
-  assert.match(r.stderr, /POST \/api\/restart/);
-});
-
-test('controller gate: a restart receipt clears --restart, and is spent by the script', () => {
-  const dir = repo();
-  recordReceipt(dir, 'restart', 'feature/x');
-  assert.equal(run(dir, RESTART).status, 0, 'the receipt clears it');
-  spendReceipt(dir, 'restart');
-  assert.equal(run(dir, RESTART).status, 2, 'a second --restart with the receipt spent is refused');
-});
-
-test('controller gate: a restart receipt does not clear a dispatch, nor a dispatch receipt a restart', () => {
-  const dir = repo();
-  recordReceipt(dir, 'restart', 'feature/x');
-  assert.equal(run(dir, DISPATCH).status, 2);
-  const other = repo();
-  recordReceipt(other, 'plot-dispatch.sh', 'some-slug');
-  assert.equal(run(other, RESTART).status, 2);
-});
-
 test('controller gate: git push is not gated', () => {
   assert.equal(run(repo(), 'git push origin HEAD:main').status, 0);
 });
 
 // --- an unpinned merge (#1483 L5) -------------------------------------------
-
-test('controller gate: gh pr merge without a head pin is refused, naming plot-ask.mjs merge', () => {
-  for (const cmd of ['gh pr merge 123 --squash', 'bash skills/plot/scripts/plot-host.sh pr-merge 123']) {
-    const r = run(repo(), cmd);
-    assert.equal(r.status, 2, `${cmd} must block (stderr: ${r.stderr})`);
-    assert.match(r.stderr, /plot-ask\.mjs merge <pr> <sha>/);
-  }
-});
 
 test('controller gate: the same merge pinned with its own program\'s flag is allowed', () => {
   const dir = repo();
@@ -422,62 +331,6 @@ test('controller gate: the same merge pinned with its own program\'s flag is all
     'gh pr merge 123 --squash --match-head-commit abc123',
     'bash skills/plot/scripts/plot-host.sh pr-merge 123 --match-head abc123',
   ]) assert.equal(run(dir, cmd).status, 0, `${cmd} is pinned`);
-});
-
-test('controller gate: the refusal names the pin flag of the program refused (M6)', () => {
-  const dir = repo();
-  const gh = run(dir, 'gh pr merge 123 --match-head abc123');
-  assert.equal(gh.status, 2, 'gh takes --match-head-commit, so --match-head pins nothing');
-  assert.match(gh.stderr, /add --match-head-commit <sha>/);
-  const host = run(dir, 'bash skills/plot/scripts/plot-host.sh pr-merge 123 --match-head-commit abc123');
-  assert.equal(host.status, 2, 'plot-host.sh takes --match-head');
-  assert.match(host.stderr, /add --match-head <sha>/);
-  assert.doesNotMatch(host.stderr, /--match-head-commit/);
-});
-
-test('controller gate: an unpinned plot-host.sh pr-merge is refused on bitbucket too (M6)', () => {
-  const dir = repo();
-  const cmd = 'bash skills/plot/scripts/plot-host.sh pr-merge 123';
-  const bb = fireWith({
-    cwd: dir, input: JSON.stringify({ tool_input: { command: cmd } }), encoding: 'utf8',
-    env: { ...process.env, PLOT_HOST: 'bitbucket' },
-  });
-  assert.equal(bb.status, 2, `bitbucket now pins via re-read (stderr: ${bb.stderr})`);
-  assert.match(bb.stderr, /add --match-head <sha>/);
-  const pinned = fireWith({
-    cwd: dir,
-    input: JSON.stringify({ tool_input: { command: 'bash skills/plot/scripts/plot-host.sh pr-merge 123 --match-head abc123' } }),
-    encoding: 'utf8',
-    env: { ...process.env, PLOT_HOST: 'bitbucket' },
-  });
-  assert.equal(pinned.status, 0, `a pinned bitbucket pr-merge is allowed (stderr: ${pinned.stderr})`);
-  const gh = fireWith({
-    cwd: dir, input: JSON.stringify({ tool_input: { command: 'gh pr merge 123' } }), encoding: 'utf8',
-    env: { ...process.env, PLOT_HOST: 'bitbucket' },
-  });
-  assert.equal(gh.status, 2, 'gh pr merge still pins with --match-head-commit');
-});
-
-test('controller gate: a commented pin and a command prefix do not hide an unpinned merge (LOW 7)', () => {
-  const dir = repo();
-  for (const cmd of ['gh pr merge 12 --squash # --match-head-commit abc', 'command gh pr merge 12', 'exec gh pr merge 12']) {
-    assert.equal(run(dir, cmd).status, 2, `${cmd} merges unpinned`);
-  }
-});
-
-test('controller gate: the merge command the refusal prints is allowed', () => {
-  const dir = repo();
-  const r = run(dir, 'gh pr merge 123 --squash');
-  const printed = r.stderr.split('\n').map((l) => l.trim()).find((l) => /^node .*plot-ask\.mjs merge/.test(l));
-  assert.ok(printed, `the refusal prints the controller command:\n${r.stderr}`);
-  assert.equal(run(dir, printed.replace('<pr>', '123').replace('<sha>', 'abc123')).status, 0);
-});
-
-test('controller gate: an unpinned merge inside a dispatch worktree is allowed', () => {
-  const dir = repo();
-  const desk = path.join(dir, '.worktrees', 'feature-x');
-  execSync(`git worktree add -q --detach "${desk}"`, { cwd: dir, stdio: 'pipe' });
-  assert.equal(run(desk, 'gh pr merge 123 --squash').status, 0, 'a desk is exempt');
 });
 
 test('controller gate: gh pr view and a merge named in a commit message are not merges', () => {
@@ -514,7 +367,7 @@ test('controller gate: a loop body that is not all readers keeps its word list (
 
 test('controller gate: a git -C read passes, and a git run option in a loop body is a run', () => {
   const dir = repo();
-  const read = run(dir, 'git -C . grep -n "A branch dispatch (--restart <branch>) starts a worker on any command." origin/main -- skills/plot/scripts/plot-dispatch.sh');
+  const read = run(dir, 'git -C . grep -n "A branch dispatch (--restart <branch>) starts a worker on any command." origin/main -- skills/plot/scripts/plot-approve.sh');
   assert.equal(read.status, 0, `a git -C read must pass (stderr: ${read.stderr})`);
   const loop = run(dir, 'for f in plot-deliver.sh; do git diff --ext-diff -- $f; done');
   assert.equal(loop.status, 2, `--ext-diff in a loop body must block (stderr: ${loop.stderr})`);
@@ -611,14 +464,14 @@ test('controller gate: unparseable hook JSON allows', () => {
 test('controller gate: the escape records its reason and clears the call', () => {
   const dir = repo();
   const r = spawnSync('bash',
-    [receipt, '--unowned-action', 'dispatch', 'some-slug', 'no board on this machine'],
+    [receipt, '--unowned-action', 'approve', 'some-slug', 'no board on this machine'],
     { cwd: dir, encoding: 'utf8' });
   assert.equal(r.status, 0, `the escape must succeed (stderr: ${r.stderr})`);
 
   const log = path.join(dir, '.plot', 'state', 'unowned-action-writes.tsv');
   assert.ok(existsSync(log), 'the escape is counted');
   const line = readFileSync(log, 'utf8').trim();
-  assert.match(line, /dispatch\tsome-slug\tno board on this machine/,
+  assert.match(line, /approve\tsome-slug\tno board on this machine/,
     'the reason is recorded, because an uncounted escape is an off switch');
 
   assert.equal(run(dir, DISPATCH).status, 0, 'and it clears the gate');
@@ -626,7 +479,7 @@ test('controller gate: the escape records its reason and clears the call', () =>
 
 test('controller gate: the escape refuses without a reason', () => {
   const dir = repo();
-  const r = spawnSync('bash', [receipt, '--unowned-action', 'dispatch', 'some-slug'],
+  const r = spawnSync('bash', [receipt, '--unowned-action', 'approve', 'some-slug'],
     { cwd: dir, encoding: 'utf8' });
   assert.equal(r.status, 2, 'the reason is required');
   assert.equal(existsSync(path.join(dir, '.plot', 'state', 'unowned-action-writes.tsv')), false);
@@ -655,8 +508,8 @@ test('controller gate: the path the board writes is the path the gate reads', ()
   // no-ops is a test that cannot fail. The board's own suite exercises the
   // function; this pins the one string the two spellings must share.
   const dir = repo();
-  recordReceipt(dir, 'plot-dispatch.sh', 'some-slug');
-  const written = path.join(dir, '.plot', 'state', 'action-receipts', 'dispatch');
+  recordReceipt(dir, 'plot-approve.sh', 'some-slug');
+  const written = path.join(dir, '.plot', 'state', 'action-receipts', 'approve');
   assert.ok(existsSync(written), 'the shell writer puts it here');
 
   const ts = readFileSync(
@@ -681,11 +534,11 @@ test('controller gate: the path the board writes is the path the gate reads', ()
 // have been blind to it. The corpus is the argument, so it is executable.
 // ---------------------------------------------------------------------------
 
-const D = 'skills/plot/scripts/plot-dispatch.sh';
+const D = 'skills/plot/scripts/plot-approve.sh';
 
 const INVOCATIONS = [
   ['a plain call', `${D} slug`],
-  ['a ./relative call', './plot-dispatch.sh slug'],
+  ['a ./relative call', './plot-approve.sh slug'],
   ['an absolute path', `/opt/plot/${D} slug`],
   ['bash <script>', `bash ${D} slug`],
   ["sh -c '<script>'", `sh -c '${D} slug'`],
@@ -827,14 +680,12 @@ test('controller gate: an unquoted heredoc feeding a command other than git comm
 const SINK_BYPASSES = [
   ['a $( ) in a -m value', `git commit -m "$(bash ${D} slug)"`],
   ['a backtick in a -m value', `git commit -m "\`bash ${D} slug\`"`],
-  ['a $( ) in a receipt reason', `bash skills/plot/scripts/plot-state-receipt.sh --unowned-action dispatch s "$(${D} x)"`],
-  ['an unpinned merge in a -m value', 'git commit -m "$(gh pr merge 12)"'],
+  ['a $( ) in a receipt reason', `bash skills/plot/scripts/plot-state-receipt.sh --unowned-action approve s "$(${D} x)"`],
   ['a heredoc fed to sh, piped into git commit -F -', ['sh <<EOF | git commit -F -', `bash ${D} slug`, 'EOF'].join('\n')],
   ['a heredoc fed to bash beside git commit -F -', ['bash <<A && git commit -F - <<B', `bash ${D} slug`, 'A', 'msg', 'B'].join('\n')],
   ['a here-string read as a heredoc tag', ['git commit -F - <<< "x"', `bash ${D} slug`].join('\n')],
   ['a << inside quotes read as a heredoc tag', ['echo "<<EOF" | git commit -F -', `bash ${D} slug`].join('\n')],
   ['an unterminated heredoc', ['git commit -F - <<EOF', `bash ${D} slug`].join('\n')],
-  ['an unpinned merge after an unterminated heredoc', ['git commit -F - <<EOF', 'gh pr merge 12'].join('\n')],
   ['the receipt name as an argument of bash -c', `bash -c '"\${@:4}"' plot-state-receipt.sh --unowned-action a b bash ${D} slug`],
   ["a here-string before the call, on main's line reader too", ["git log <<< 'x'", `bash ${D} slug`].join('\n')],
 ];
@@ -907,7 +758,7 @@ test('controller gate: ls, cat and git grep on a gated script are reads, not run
   // FIXED by this slice (#1245): the token loop refused these because it had
   // no concept of program position. `controllerInvocation` does.
   const dir = repo();
-  for (const cmd of [`ls ${D}`, `cat ${D}`, `git grep -l plot-dispatch.sh -- '*.sh'`]) {
+  for (const cmd of [`ls ${D}`, `cat ${D}`, `git grep -l plot-approve.sh -- '*.sh'`]) {
     assert.equal(run(dir, cmd).status, 0, `${cmd} is a read, not a run`);
   }
 });
@@ -935,7 +786,7 @@ function pluginCopy() {
   const dir = path.join(tmp, 'plugin cache', 'plot', '9.9.9', 'scripts');
   mkdirSync(path.join(dir, 'board'), { recursive: true });
   for (const f of [gate, receipt]) copyFileSync(f, path.join(dir, path.basename(f)));
-  for (const b of ['plot-gate.mjs', 'plot-work-gate.mjs']) copyFileSync(path.join(scripts, 'board', b), path.join(dir, 'board', b));
+  for (const b of ['plot-gate.mjs']) copyFileSync(path.join(scripts, 'board', b), path.join(dir, 'board', b));
   return dir;
 }
 
@@ -976,46 +827,12 @@ test('controller gate: the printed escape runs, from a path with a space, and is
   assert.match(after.at(-1) ?? '', /the board is not running/);
 });
 
-const REVIEW_WRITES = [
-  'plot-host.sh commit-status abc123 success plot/review',
-  'gh api repos/o/r/statuses/abc123 -f context=plot/review -f state=success',
-];
-const REVIEW_PASSES = ['node skills/plot/scripts/board/plot-review.mjs 42', 'plot-host.sh commit-status abc123 success ci/build'];
-
-test('controller gate: a hand-written plot/review status is refused from a linked worktree and from the main checkout', () => {
-  const dir = repo();
-  const desk = path.join(dir, '.worktrees', 'feature-review');
-  execSync(`git worktree add -q --detach "${desk}"`, { cwd: dir, stdio: 'pipe' });
-  for (const cwd of [dir, desk]) {
-    for (const command of REVIEW_WRITES) {
-      const r = run(cwd, command);
-      assert.equal(r.status, 2, `must block in ${cwd}: ${command} (stderr: ${r.stderr})`);
-      assert.match(r.stderr, /plot-review\.mjs/, 'the refusal names the route');
-    }
-    for (const command of REVIEW_PASSES) {
-      assert.equal(run(cwd, command).status, 0, `must pass in ${cwd}: ${command}`);
-    }
-  }
-});
-
-// --- loose-delete: an HTTP-only action with a board-free bundle and no receipt escape ---
-
-test('controller gate: a POST to /api/loose-delete is refused, names the bundle, and offers no receipt escape', () => {
-  const r = run(repo(), 'curl -X POST http://localhost:4000/api/loose-delete -d \'{"branch":"feature/x"}\'');
-  assert.equal(r.status, 2, `must block (stderr: ${r.stderr})`);
-  assert.match(r.stderr, /POST \/api\/loose-delete/);
-  assert.match(r.stderr, /plot-loose-delete-command\.mjs <branch>/);
-  assert.doesNotMatch(r.stderr, /unowned-action/, 'no receipt bypasses this refusal');
-});
-
 // --- needs-design and supersede: a person's moves; the HTTP route refuses an agent, the bundle refuses unattended ---
 
 const PERSON_ROUTES: [string, RegExp, string][] = [
   ['needs-design', /plot-needs-design\.mjs <slug>/, '{"slug":"p"}'],
   ['supersede', /plot-supersede\.mjs --by <successor> <slug>/, '{"slug":"p","by":"q"}'],
   ['story-status', /plot-story-status\.mjs <slug> <status>/, '{"slug":"p","status":"active"}'],
-  ['route-decide', /the board-free route-decide command of the package that provides the action/, '{"pr":7,"sha":"abc","decision":"accept"}'],
-  ['ticket-plan-retry', /the board-free ticket-plan-retry command of the package that provides the action/, '{"key":"PROJ-12"}'],
 ];
 
 for (const [route, bundle, body] of PERSON_ROUTES) {
@@ -1027,10 +844,6 @@ for (const [route, bundle, body] of PERSON_ROUTES) {
     assert.doesNotMatch(r.stderr, /unowned-action/, 'no receipt bypasses this refusal');
   });
 }
-
-test('controller gate: a GET on /api/loose-delete is a read and is allowed', () => {
-  assert.equal(run(repo(), 'curl http://localhost:4000/api/loose-delete').status, 0);
-});
 
 test('controller gate: a quoted separator in a read does not split it, and a real one still does (no receipt)', () => {
   const dir = repo();

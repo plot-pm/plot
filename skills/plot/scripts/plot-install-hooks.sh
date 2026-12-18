@@ -168,10 +168,9 @@ if [ -f "$settings" ]; then
 fi
 has_entry() { printf '%s\n' "$existing_bash_hooks" | grep -qF "$1"; }
 
-# THE ONE-HOOK FORM. hooks.json names two entry launchers: `plot-gates.sh` runs
-# the gates `board/plot-gate.mjs --list` names, and `plot-work-gates.sh` the
-# gates `board/plot-work-gate.mjs --list` names — the launcher name with
-# `gates.sh` read as `gate.mjs`. Each entry runs ONLY the gates it lists: every
+# THE ONE-HOOK FORM. hooks.json names one entry launcher: `plot-gates.sh` runs
+# the gates `board/plot-gate.mjs --list` names — the launcher name with
+# `gates.sh` read as `gate.mjs`. An entry runs ONLY the gates it lists: every
 # other gate still needs its own entry. `vias` holds `<gate> <launcher>` lines,
 # and a `- <launcher>` line for a launcher whose bundle is missing or lists
 # nothing. `unlisted` names those launchers, which both modes below report
@@ -259,7 +258,7 @@ if [ "$verify_only" = 1 ]; then
   # and read its exit as a verdict. Exit 2 is a refusal. An exit of 128 or more is a
   # gate a signal ended before it answered, which one probe cannot tell apart
   # from a crash; the caller probes again. A single such exit proves nothing:
-  # CI run 38028514435 (2026-10-10) SIGKILLed plot-brief-name-gate.sh from
+  # CI run 38028514435 (2026-10-10) SIGKILLed a gate launcher from
   # outside a probe that took 399 ms, and reading that as "permitted" reported a
   # working gate as missing.
   drive_gate() { # $1=gate path $2=cwd $3=command → 0 refused, 1 permitted, 3 exited 128 or more (raw code in $scratch/rc.$$)
@@ -291,8 +290,7 @@ if [ "$verify_only" = 1 ]; then
     drive_gate "$1" "$d" "git commit -m x"
   }
 
-  # $1 names a controller action the gate owns: `approve` for the public
-  # controller gate, `dispatch` for the work one.
+  # $1 names a controller action the gate owns: `approve`.
   probe_controller_gate() { # $1=action $2=gate path → 0 refused, 1 permitted, 2 unprobeable, 3 ended by a signal
     local d
     d="$(new_scratch_repo)" || return 2
@@ -300,17 +298,6 @@ if [ "$verify_only" = 1 ]; then
     # exits 0. The directory is part of the condition, not a nicety.
     mkdir -p "$d/.plot/state" || return 2
     drive_gate "$2" "$d" "bash skills/plot/scripts/plot-$1.sh a-slug"
-  }
-
-  probe_brief_name_gate() { # $1=gate path → 0 refused, 1 permitted, 2 unprobeable, 3 ended by a signal
-    local d
-    d="$(new_scratch_repo)" || return 2
-    # A staged add under the flattened name no reader computes. No remote and
-    # no branch is needed: the gate reads the name's shape, not membership.
-    mkdir -p "$d/.plot/briefs" || return 2
-    printf '# Brief\n' > "$d/.plot/briefs/feature-verify.md" || return 2
-    git -C "$d" add -A >/dev/null 2>&1 || return 2
-    drive_gate "$1" "$d" "git commit -m x"
   }
 
   probe_bundle_commit_gate() { # $1=gate path → 0 refused, 1 permitted, 2 unprobeable, 3 ended by a signal
@@ -338,8 +325,6 @@ if [ "$verify_only" = 1 ]; then
     case "$1" in
       plot-state-gate.sh) printf 'probe_state_gate\n' ;;
       plot-controller-gate.sh) printf 'probe_controller_gate approve\n' ;;
-      plot-work-controller-gate.sh) printf 'probe_controller_gate dispatch\n' ;;
-      plot-brief-name-gate.sh) printf 'probe_brief_name_gate\n' ;;
       plot-bundle-commit-gate.sh) printf 'probe_bundle_commit_gate\n' ;;
     esac
   }

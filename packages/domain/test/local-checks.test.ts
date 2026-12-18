@@ -460,7 +460,6 @@ describe('launcherBundles', () => {
 
   it('maps a bundle to every launcher that assigns it', () => {
     expect(launcherBundles(shippedScripts()).get('plot-gate.mjs')).toEqual(GATE_LAUNCHERS);
-    expect(launcherBundles(shippedScripts()).get('plot-work-gate.mjs')).toEqual(['plot-brief-name-gate.sh']);
   });
 
   it('reads a ${1:-<name>.mjs} default as the bundle it assigns', () => {
@@ -485,7 +484,7 @@ describe('launcherBundles', () => {
     for (const name of ['plot-dispatch.sh', 'plot-reconcile-scan.sh', 'plot-host.sh', 'plot-fleetctl.sh', 'plot-desk-root.sh']) {
       expect(launchers.has(name), name).toBe(false);
     }
-    expect(launchers.size).toBe(22);
+    expect(launchers.size).toBe(21);
   });
 
   it('maps the plugin-artifact bundle to the board probe', () => {

@@ -363,7 +363,7 @@ test('it never reports the helper README as a finding', () => {
   // assertion would then hold with the exclusion deleted. Verified by running
   // this test against the script with the exclusion removed: these three fail
   // and `plot-host.sh` passes.
-  for (const name of ['plot-brief-name-gate.sh', 'plot-desk-dirt.sh', 'plot-install-prompt.sh']) {
+  for (const name of ['plot-context.sh', 'plot-desk-dirt.sh', 'plot-install-prompt.sh']) {
     const got = run(repoRoot, name);
     assert.equal(got.status, 0, `the search never refuses:\n${got.stderr}`);
     assert.doesNotMatch(got.stdout, /scripts\/README\.md/,

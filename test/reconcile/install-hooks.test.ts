@@ -291,22 +291,18 @@ test('the registered command resolves from the project root', () => {
 const gateScripts = [
   'plot-state-gate.sh',
   'plot-controller-gate.sh',
-  'plot-brief-name-gate.sh',
   'plot-bundle-commit-gate.sh',
   'plot-gates.sh',
-  'plot-work-gates.sh',
   'plot-phase-gate.sh',
   'plot-tmp.sh',
   'plot-state-receipt.sh',
   'plot-config.sh',
 ];
 
-// Stubs of `board/plot-gate.mjs` and `board/plot-work-gate.mjs` beside a
-// vendored `plot-gates.sh`: the public stub lists `bundle-commit`, `state`,
-// `controller` and `phase`, the work stub lists `brief-name`,
-// `work-controller` and `brief-push`, and both refuse (exit 2) every run, so a
-// fixture that places the launchers proves the gates they list the way the
-// real bundles would.
+// A stub of `board/plot-gate.mjs` beside a vendored `plot-gates.sh`: it lists
+// `bundle-commit`, `state`, `controller` and `phase`, and refuses (exit 2)
+// every run, so a fixture that places the launcher proves the gates it lists
+// the way the real bundle would.
 const placeGateBundle = (scriptsDir: string) => {
   const boardDir = path.join(scriptsDir, 'board');
   mkdirSync(boardDir, { recursive: true });
@@ -314,7 +310,6 @@ const placeGateBundle = (scriptsDir: string) => {
 process.exit(2);
 `;
   writeFileSync(path.join(boardDir, 'plot-gate.mjs'), stub(['bundle-commit', 'state', 'controller', 'phase']));
-  writeFileSync(path.join(boardDir, 'plot-work-gate.mjs'), stub(['brief-name', 'work-controller', 'brief-push']));
 };
 
 function repoWithGates(opts?: { vendored?: boolean }) {
@@ -344,7 +339,7 @@ test('--verify on an uninstalled repository reports unverified, never installed'
   // Named per gate, because "unverified" without the gate is not actionable.
   // plot-gates.sh itself never appears literally: --verify expands it into the
   // gates board/plot-gate.mjs lists, here just bundle-commit.
-  for (const g of shippedGates.filter((n: string) => !/^plot-(work-)?gates\.sh$/.test(n)).concat('plot-bundle-commit-gate.sh', 'plot-state-gate.sh')) {
+  for (const g of shippedGates.filter((n: string) => !/^plot-gates\.sh$/.test(n)).concat('plot-bundle-commit-gate.sh', 'plot-state-gate.sh')) {
     assert.match(out, new RegExp(g.replace('.', '\\.')));
   }
 });
@@ -359,11 +354,8 @@ test('--verify proves a gate by its refusal, not by the file being written', () 
   // the gate that had never fired on any machine. Exit 2 is the contract; the
   // word here is this script's own report of it.
   assert.match(out, /verified\s+plot-controller-gate\.sh/);
-  // Needs no remote: a staged misnamed brief is a self-contained condition.
-  assert.match(out, /verified\s+plot-brief-name-gate\.sh/);
-  // The work entry is a second hook: its controller gate is proved through
-  // plot-work-gates.sh with a work action, apart from the public one.
-  assert.match(out, /verified\s+plot-work-controller-gate\.sh/);
+  // hooks.json names one entry, so no work gate is probed.
+  assert.doesNotMatch(out, /plot-(brief-name|brief-push|work-controller)-gate\.sh/);
 });
 
 test('--verify distinguishes a gate that cannot be proved from one that failed', () => {
@@ -579,7 +571,6 @@ test('--verify reads a written entry whose script does not exist as missing, nam
   const scripts = path.join(consumer, 'skills', 'plot', 'scripts');
   const launchers: [string, string[]][] = [
     ['plot-gates.sh', ['bundle-commit', 'state', 'controller', 'phase']],
-    ['plot-work-gates.sh', ['brief-name', 'work-controller', 'brief-push']],
   ];
   for (const [launcher, gates] of launchers) {
     const written = path.join(scripts, launcher).replace(/^\/private/, '');
@@ -618,7 +609,7 @@ test('--verify reads a copied plugin as unverified even where installed_plugins.
 test('--verify reads a recorded plugin install with no written entry as unprobed', () => {
   const { consumer, installer: inst, env } = splitInstall({ siblingGates: true, entries: 'none', installed: ['/nowhere/other/1.0.0', 'self'] });
   const { code, out } = runAt(consumer, inst, ['--verify'], env);
-  for (const g of ['bundle-commit', 'brief-name', 'state', 'controller', 'phase', 'work-controller', 'brief-push']) {
+  for (const g of ['bundle-commit', 'state', 'controller', 'phase']) {
     assert.match(out, new RegExp(`unprobed\\s+plot-${g}-gate\\.sh — registered by the plugin's hooks/hooks\\.json, which a settings\\.json probe cannot prove`));
   }
   // Nothing was proved, so the verdict stays `unverified`: unprobed is never a pass.
@@ -727,16 +718,17 @@ const vendoredInstall = () => {
   return { consumer: dir, installer: path.join(dir, 'skills', 'plot', 'scripts', 'plot-install-hooks.sh') };
 };
 
-// A stub gate bundle that lists only `brief-name`, logs each run, then ends by
-// `signal` on the runs `diesOn` lists (1-based), and refuses (exit 2) on every
-// other run. The brief-name gate is reached through `plot-work-gates.sh`, so the
-// stub replaces the bundle `plot-work-gates.sh` launches.
+// A stub gate bundle that lists `controller` and `phase`, logs each run, then
+// ends by `signal` on the runs `diesOn` lists (1-based), and refuses (exit 2)
+// on every other run. Only the controller gate has a prober, so each logged
+// run is a controller probe. The stub replaces the bundle `plot-gates.sh`
+// launches.
 const signalStub = (inst: string, signal: string, diesOn: number[], permitsOn: number[] = []) => {
-  const log = path.join(path.dirname(inst), 'brief-name-gate.runs');
+  const log = path.join(path.dirname(inst), 'controller-gate.runs');
   writeFileSync(
-    path.join(path.dirname(inst), 'board', 'plot-work-gate.mjs'),
+    path.join(path.dirname(inst), 'board', 'plot-gate.mjs'),
     `import { appendFileSync, readFileSync } from 'node:fs';
-if (process.argv.includes('--list')) { console.log('brief-name'); process.exit(0); }
+if (process.argv.includes('--list')) { console.log('controller'); console.log('phase'); process.exit(0); }
 appendFileSync(${JSON.stringify(log)}, process.cwd() + '\\n');
 const n = readFileSync(${JSON.stringify(log)}, 'utf8').trim().split('\\n').length;
 if (${JSON.stringify(diesOn)}.includes(n)) process.kill(process.pid, ${JSON.stringify('SIG' + signal)});
@@ -752,7 +744,7 @@ process.exit(2);
 };
 
 test('--verify reads a gate a signal ended once, then refused, as verified', () => {
-  // CI run 38028514435 SIGKILLed plot-brief-name-gate.sh mid-probe from outside,
+  // CI run 38028514435 SIGKILLed a gate launcher mid-probe from outside,
   // and exit 137 read as "it permitted". One signal is an unknown: the probe
   // runs again, and the second answer is the verdict.
   const { consumer, installer: inst } = vendoredInstall();
@@ -760,8 +752,8 @@ test('--verify reads a gate a signal ended once, then refused, as verified', () 
 
   const { code, out } = runAt(consumer, inst, ['--verify']);
   assert.equal(runs(), 2, `a signal-ended probe runs exactly once more (out: ${out})`);
-  assert.match(out, /verified\s+plot-brief-name-gate\.sh — refused a guarded write/);
-  assert.doesNotMatch(out, /unverified\s+plot-brief-name-gate\.sh/);
+  assert.match(out, /verified\s+plot-controller-gate\.sh — refused a guarded write/);
+  assert.doesNotMatch(out, /unverified\s+plot-controller-gate\.sh/);
   assert.equal(code, 0, `one signal is not a failure (out: ${out})`);
   assert.match(out, /^verified — \d+ gate\(s\) refused a guarded write; 1 could not be proved here/m);
 });
@@ -783,21 +775,21 @@ test('--verify reads a gate a signal ended once, then permitted, as unverified',
 
   const { code, out } = runAt(consumer, inst, ['--verify']);
   assert.equal(runs(), 2, `a signal-ended probe runs exactly once more (out: ${out})`);
-  assert.match(out, /unverified\s+plot-brief-name-gate\.sh — did NOT refuse a guarded write/);
+  assert.match(out, /unverified\s+plot-controller-gate\.sh — did NOT refuse a guarded write/);
   assert.equal(code, 3, `a permitting gate fails --verify (out: ${out})`);
 });
 
 test('--verify names the exit code of a gate that exits 255 itself, without claiming a signal', () => {
   const { consumer, installer: inst } = vendoredInstall();
   writeFileSync(
-    path.join(path.dirname(inst), 'board', 'plot-work-gate.mjs'),
-    `if (process.argv.includes('--list')) { console.log('brief-name'); process.exit(0); }
+    path.join(path.dirname(inst), 'board', 'plot-gate.mjs'),
+    `if (process.argv.includes('--list')) { console.log('controller'); console.log('phase'); process.exit(0); }
 process.exit(255);
 `,
   );
 
   const { out } = runAt(consumer, inst, ['--verify']);
-  assert.match(out, /unverified\s+plot-brief-name-gate\.sh — exited 255 twice \(128 or more\)/);
+  assert.match(out, /unverified\s+plot-controller-gate\.sh — exited 255 twice \(128 or more\)/);
   assert.doesNotMatch(out, /a signal ended/);
 });
 
@@ -810,7 +802,7 @@ for (const [signal, rc] of [['SEGV', 139], ['ABRT', 134], ['KILL', 137]] satisfi
 
     const { code, out } = runAt(consumer, inst, ['--verify']);
     assert.equal(runs(), 2, `the probe runs twice and no more (out: ${out})`);
-    assert.match(out, /unverified\s+plot-brief-name-gate\.sh — exited \d+ twice \(128 or more\)/);
+    assert.match(out, /unverified\s+plot-controller-gate\.sh — exited \d+ twice \(128 or more\)/);
     assert.match(out, new RegExp(`exited ${rc} twice`));
     assert.doesNotMatch(out, /^verified/m, `a crashing gate never reads as verified (out: ${out})`);
     assert.equal(code, 3, `a gate a signal ends twice fails --verify (out: ${out})`);
