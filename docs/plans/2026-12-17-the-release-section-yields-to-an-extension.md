@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Review:** pr
 - **Impl:** own branches
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-17, Jan Wloka, plan-PR #4284 merged
 - **Started:** 2026-12-17, Jan Wloka, `bug/the-release-section-drops-the-hand-merge-and-the-repeat`
 - **Started:** 2026-12-18, Jan Wloka, `feature/an-extension-declares-what-it-replaces`
+- **Delivered:** 2026-12-18
 
 ## Changelog
 
