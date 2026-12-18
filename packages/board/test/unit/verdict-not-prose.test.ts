@@ -30,8 +30,8 @@ const SRC = path.resolve(here, '../../src');
 
 /**
  * Comments are stripped before matching, for the reason `no-network.test.ts`
- * records: this file's own subject is discussed at length in `schema.ts` and
- * `fleet.ts` prose, precisely to record why the prose must not be matched. A
+ * records: this file's own subject is discussed at length in `schema.ts`
+ * prose, precisely to record why the prose must not be matched. A
  * check that fired on the explanation would push the next author to delete the
  * reasoning in order to go green.
  */
@@ -107,10 +107,8 @@ describe('the verdict is read as a field, never matched as prose', () => {
   it('has the field it replaced the prose with', () => {
     // The positive half, and it is not ceremony: every assertion above passes
     // against a board that deleted the feature outright. `verdict` must be on
-    // the contract, typed by the SLICE's own enum, and written onto the row.
+    // the contract, typed by the SLICE's own enum.
     const schema = sources.find((s) => s.file === DECLARING_FILE)!;
     expect(schema.code).toMatch(/verdict:\s*SliceVerdictSchema\.nullable\(\)\.default\(null\)/);
-    const fleet = sources.find((s) => s.file === path.join('server', 'fleet.ts'))!;
-    expect(fleet.code).toMatch(/verdict,/);
   });
 });

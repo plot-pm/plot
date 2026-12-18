@@ -78,8 +78,36 @@ glob skills/plot/scripts/board/plot-standing
 glob skills/plot/scripts/board/plot-start-command
 glob skills/plot/scripts/board/plot-task
 glob skills/plot/scripts/board/plot-verdicts
+# The work gate stays until infra/remove-the-agent-runtime: packages/fleet
+# starts role agents with it as PLOT_ROLE_GATE (decided by jwloka, 2026-12-17).
+add packages/board/src/server/entry/work-gate.ts
+add skills/plot/scripts/board/plot-work-gate.mjs
+add skills/plot/scripts/plot-work-gates.sh
+# The entry sources of the bundles a kept script, ci.yml, a skill or the
+# agent runtime still runs stay until infra/remove-the-agent-runtime
+# (Amendment 4945af15eee0, 2026-12-18).
+add packages/board/src/server/entry/agent-settings.ts
+add packages/board/src/server/entry/agent-state.ts
+add packages/board/src/server/entry/brief-book.ts
+add packages/board/src/server/entry/ci-reuse.ts
+add packages/board/src/server/entry/claim-answer.ts
+add packages/board/src/server/entry/delta-core.ts
+add packages/board/src/server/entry/empty-claim.ts
+add packages/board/src/server/entry/fleetctl-start.ts
+add packages/board/src/server/entry/given-up.ts
+add packages/board/src/server/entry/movable.ts
+add packages/board/src/server/entry/pinned-delete.ts
+add packages/board/src/server/entry/pulse-log.ts
+add packages/board/src/server/entry/reap.ts
+add packages/board/src/server/entry/record-ref.ts
+add packages/board/src/server/entry/record-repo.ts
+add packages/board/src/server/entry/review.ts
+add packages/board/src/server/entry/review-bypass.ts
+add packages/board/src/server/entry/scan-walk.ts
+add packages/board/src/server/entry/start-command.ts
+add packages/board/src/server/entry/task.ts
 
-group board present
+group board removed
 row 29 `packages/board/src/app/components/`
 glob packages/board/src/app/components/AgentList
 glob packages/board/src/app/components/AgentPanelFacts
@@ -192,9 +220,6 @@ glob packages/board/src/server/entry/start-command
 glob packages/board/src/server/entry/task
 glob packages/board/src/server/entry/ticket-plan-retry
 glob packages/board/src/server/entry/verdicts
-add packages/board/src/server/entry/work-gate.ts
-add skills/plot/scripts/board/plot-work-gate.mjs
-add skills/plot/scripts/plot-work-gates.sh
 add packages/board/src/app/lib/agent-rows/delivery-client.tsx
 add packages/board/src/app/lib/agent-rows/delivery-tab.tsx
 add packages/board/src/server/fleet-ask-commands.ts
@@ -553,3 +578,8 @@ keep packages/domain/src/workflows/pr-hold.ts
 keep packages/board/src/server/entry/pr-hold.ts
 keep packages/board/src/server/pr-hold-route.ts
 keep packages/board/src/server/pr-hold-view.ts
+keep packages/board/src/server/channel-events.ts
+# The board registers the readings Discovery and Planning show, and the mock
+# estate, from these kept files at start (review finding F6 on #4279).
+keep packages/board/src/server/planning-readings.ts
+keep packages/board/src/server/mock-estate.ts

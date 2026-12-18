@@ -58,9 +58,30 @@ const ExtensionRouteSchema = z.object({
  */
 const RESERVED_IDS = ['discovery', 'planning', 'stories', 'plans', 'board', 'agents'];
 
+/** The readings an extension may answer for the board, each a function the board calls. */
+export const EXTENSION_READINGS = ['pulse', 'pulseComplete', 'lastCompletePulse', 'boardInputs', 'fleetState'] as const;
+
+const readingFunction = z.custom<(...args: never[]) => unknown>(isFunction, 'must be a function').optional();
+
 /**
- * The extension module's exports: a tab id, its label, its server routes, and
- * its client module as a path relative to the plugin root.
+ * An extension's `readings` export: the agent runtime's pulse, board inputs
+ * and fleet state. The board checks only that each one named is a function;
+ * the signatures are those of the board's `DeliveryReadings`.
+ */
+export const ExtensionReadingsSchema = z
+  .object(Object.fromEntries(EXTENSION_READINGS.map((name) => [name, readingFunction])) as Record<
+    (typeof EXTENSION_READINGS)[number],
+    typeof readingFunction
+  >)
+  .strict();
+
+/** The readings an extension answers, each optional; {@link ExtensionReadingsSchema} checks them. */
+export type ExtensionReadings = z.input<typeof ExtensionReadingsSchema>;
+
+/**
+ * The extension module's exports: a tab id, its label, its server routes, its
+ * client module as a path relative to the plugin root, and the readings it
+ * answers for the board.
  *
  * An extension with no `client` renders nothing of its own; the board's
  * in-repo Delivery extension is the one that relies on this.
@@ -73,6 +94,9 @@ const RESERVED_IDS = ['discovery', 'planning', 'stories', 'plans', 'board', 'age
  * a malformed `replaces` never skips the extension: the loader drops a value
  * that is not a list, and each entry that is not a known view name, and logs
  * each drop.
+ *
+ * `start` optionally names a function the board calls once, after it loads
+ * every extension and before it serves, with a {@link BoardExtensionServerContext}.
  */
 export const BoardExtensionModuleSchema = z.object({
   id: z
@@ -82,7 +106,9 @@ export const BoardExtensionModuleSchema = z.object({
   label: z.string().trim().min(1),
   routes: z.array(ExtensionRouteSchema).default([]),
   client: insideRoot.optional(),
+  readings: ExtensionReadingsSchema.optional(),
   replaces: z.unknown().optional(),
+  start: z.custom<BoardExtensionStart>(isFunction, 'must be a function').optional(),
 });
 export type BoardExtensionModule = z.input<typeof BoardExtensionModuleSchema>;
 
@@ -133,6 +159,32 @@ export interface BoardExtensionContext {
    */
   readonly openPlanFile: (planFile: string) => boolean;
 }
+
+/**
+ * What the board passes to a module's server `start`.
+ *
+ * An extension is bundled apart from the board, so a reading registry it
+ * imports is its own copy and not the board's. `registerReadings` is the
+ * board's own registry: readings registered through it replace the same
+ * readings of the module's `readings` export and of earlier calls, and a
+ * registered `pulse` replaces the board's host-direct merge answers.
+ */
+export interface BoardExtensionServerContext {
+  /** The extension's tab id. */
+  readonly id: string;
+  /**
+   * Registers `readings` with the board. Throws where a named reading is not a
+   * function or a name is not one of {@link EXTENSION_READINGS}.
+   */
+  readonly registerReadings: (readings: ExtensionReadings) => void;
+}
+
+/**
+ * A module's server `start` export. The board waits for a returned promise for
+ * at most the module import bound, and logs a throw or a rejection and serves
+ * on.
+ */
+export type BoardExtensionStart = (context: BoardExtensionServerContext) => void | Promise<void>;
 
 /**
  * A client module's export: renders the tab into `element`, and may return a

@@ -61,17 +61,12 @@ const SERVER = path.resolve(here, '../../src/server');
 /**
  * WHERE A READ REQUEST ENTERS THE PROGRAM.
  *
- * Read off `src/server/index.ts` (`/api/board`) and `src/server/fleet-routes.ts`
- * (`/api/fleet`), and each one is a call the handler makes directly:
- *
- * | route | call |
- * |---|---|
- * | `/api/board` | `await boardAnswer(opts, estate, host, port, archived)` |
- * | `/api/fleet` | `await fleetState({ opts, estate })` |
+ * Read off `src/server/index.ts` (`/api/board`), the call the handler makes
+ * directly is `await boardAnswer(opts, estate, host, port, archived)`.
  *
  * `boardAnswer` is the controller the handler calls; it calls `boardState`,
- * `serverInfo` and the availability flags. `boardState`, `fleetState` and
- * `serverInfo` stay listed so the walk still starts at each of them.
+ * `serverInfo` and the availability flags. `boardState` and `serverInfo` stay
+ * listed so the walk still starts at each of them.
  *
  * Their resolution is asserted below. An entry point that no longer exists would
  * shrink the walk to nothing and take the gate with it, silently.
@@ -79,7 +74,6 @@ const SERVER = path.resolve(here, '../../src/server');
 const ENTRIES: readonly EntryPoint[] = [
   { file: path.join(SERVER, 'controllers/board-answer.ts'), fn: 'boardAnswer' },
   { file: path.join(SERVER, 'controllers/board-state.ts'), fn: 'boardState' },
-  { file: path.join(SERVER, 'controllers/fleet-state.ts'), fn: 'fleetState' },
   { file: path.join(SERVER, 'server-info.ts'), fn: 'serverInfo' },
 ];
 
@@ -113,7 +107,7 @@ describe('a read route spawns nothing', () => {
       prefix.unresolved.map((e) => `${path.basename(e.file)}:${e.fn}`),
       'a read route\'s entry point no longer resolves — the walk starts nowhere, '
       + 'so every assertion in this file would pass without checking anything. '
-      + 'Repoint ENTRIES at what `/api/board` and `/api/fleet` call now',
+      + 'Repoint ENTRIES at what `/api/board` calls now',
     ).toEqual([]);
   });
 

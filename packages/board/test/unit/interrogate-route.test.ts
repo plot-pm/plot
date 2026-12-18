@@ -4,7 +4,7 @@
 //
 // Every refusal is asserted on state the handler writes before it answers.
 // Every test that starts a run waits for it to record its end before cleanup.
-import { afterEach, describe, it, vi } from 'vitest';
+import { afterEach, describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -28,7 +28,6 @@ import {
 } from '../../src/server/interrogate.ts';
 import { agentLogPath } from '../../src/server/agent-log.ts';
 import { boardRunsSettled, endHeldRuns } from '../../src/server/board-run.ts';
-import { lastModel, settled, useFakeClaude } from './fake-claude.ts';
 import { rmTree } from '../helpers.ts';
 import { hostFixture } from '@plot-pm/domain/adapters';
 import type { Pr } from '@plot-pm/domain';
@@ -37,6 +36,17 @@ import { signalRecorded } from '../../../../test/reconcile/own-process.ts';
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
 const SLUG = 'the-card-asks-the-jury';
 const PLAN_NAME = `2026-09-26-${SLUG}.md`;
+
+/** Polls `read` until it leaves `running` and `unknown`, for at most 20 s, and answers the last status read. */
+const settled = async <T extends { state: string }>(read: () => T): Promise<T> => {
+  const deadline = Date.now() + 20_000;
+  let status = read();
+  while ((status.state === 'running' || status.state === 'unknown') && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 50));
+    status = read();
+  }
+  return status;
+};
 
 const made: string[] = [];
 afterEach(async () => {
@@ -446,34 +456,6 @@ describe('the read-back', () => {
     } finally {
       impostor.kill('SIGKILL');
     }
-  });
-});
-
-describe('the panel on the SDK runner', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it('runs on the model its fragment names, and reads a panel that exists as done', async () => {
-    const dir = repo();
-    draftPlan(dir);
-    fs.writeFileSync(path.join(dir, 'panel.md'), '# panel\n', 'utf8');
-    const argvLog = useFakeClaude(path.dirname(dir), { written: 'panel.md', summary: 'the panel sat' });
-    const got = await post({ repoRoot: dir, command: 'claude -p --model haiku', runner: 'sdk' });
-    assert.equal(got.status, 202);
-    const status = await settled(() => interrogateStatus({ repoRoot: dir, scriptsDir: SCRIPTS }, SLUG));
-    assert.equal(status.state, 'done', status.message);
-    assert.equal(lastModel(argvLog), 'haiku');
-  });
-
-  it('reads a panel path that does not exist as failed', async () => {
-    const dir = repo();
-    draftPlan(dir);
-    useFakeClaude(path.dirname(dir), { written: 'panel.md', summary: '' });
-    await post({ repoRoot: dir, command: 'claude -p', runner: 'sdk' });
-    const status = await settled(() => interrogateStatus({ repoRoot: dir, scriptsDir: SCRIPTS }, SLUG));
-    assert.equal(status.state, 'failed');
-    assert.match(status.message, /written path does not exist: 'panel.md'/);
   });
 });
 

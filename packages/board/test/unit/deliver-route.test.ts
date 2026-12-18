@@ -15,7 +15,7 @@
 // its resolvability, so one test runs `deliverability` against real plan files
 // to pin those. The merged/deliverable refusals are then asserted with the
 // verdict injected, which keeps them raceless and independent of a pulse.
-import { afterEach, describe, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, it, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -35,13 +35,42 @@ import {
   type DeliverDeps,
   type DeliverRefusal,
 } from '../../src/server/deliver.ts';
-// Registers the Delivery readings the kept board code asks for.
-import '../../src/server/fleet-readings.ts';
-import { deliverStatus } from '../../src/server/deliver.ts';
+import {
+  NO_DELIVERY_READINGS,
+  registerDeliveryReadings,
+} from '../../src/server/delivery-readings.ts';
+import { FleetReadingSchema, type FleetReading } from '../../src/contract/schema.ts';
 import { rmTree } from '../helpers.ts';
-import { lastModel, settled, useFakeClaude } from './fake-claude.ts';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
+
+/**
+ * The pulse a test seeded at `.plot/state/last-pulse.json`, parsed through
+ * `FleetReadingSchema`, or null where none reads.
+ */
+const seededPulse = (repoRoot: string): FleetReading | null => {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(repoRoot, '.plot', 'state', 'last-pulse.json'), 'utf8')) as { pulse?: unknown };
+    const parsed = FleetReadingSchema.safeParse(raw.pulse);
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+};
+
+// `deliverability` reads its pulse from the registered Delivery readings. This
+// file registers a provider that answers the seeded pulse as a finished scan's.
+beforeAll(() => {
+  registerDeliveryReadings({
+    ...NO_DELIVERY_READINGS,
+    pulse: (o) => seededPulse(o.repoRoot),
+    pulseComplete: (o) => seededPulse(o.repoRoot) !== null,
+    lastCompletePulse: (o) => seededPulse(o.repoRoot),
+  });
+});
+afterAll(() => {
+  registerDeliveryReadings(null);
+});
 
 const made: string[] = [];
 afterEach(() => {
@@ -637,35 +666,5 @@ describe('the Deliver control reads a confirmed landing, not a merge subject', (
       (await deliverability({ repoRoot: dir, scriptsDir: SCRIPTS }, SLUG)).verdict,
       'deliverable',
     );
-  });
-});
-
-describe('on the SDK runner, a refused delivery is not a done one', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it('records done as done, on the model the fragment names', async () => {
-    const dir = repo();
-    mergedPlan(dir);
-    const argvLog = useFakeClaude(path.dirname(dir), { outcome: 'done', summary: 'delivered' });
-    const got = await post({ repoRoot: dir, command: 'claude -p --model haiku', runner: 'sdk' });
-    assert.equal(got.status, 202);
-    const status = await settled(() => deliverStatus({ repoRoot: dir, scriptsDir: SCRIPTS }, SLUG));
-    assert.equal(status.state, 'done', status.message);
-    assert.equal(lastModel(argvLog), 'haiku');
-  });
-
-  it('records refused as failed, with the summary as its message', async () => {
-    const dir = repo();
-    mergedPlan(dir);
-    const before = fs.readFileSync(path.join(dir, 'docs/plans', `2026-08-21-${SLUG}.md`), 'utf8');
-    useFakeClaude(path.dirname(dir), { outcome: 'refused', summary: 'feature/one has no merged PR' });
-    const got = await post({ repoRoot: dir, command: 'claude -p', runner: 'sdk' });
-    assert.equal(got.status, 202);
-    const status = await settled(() => deliverStatus({ repoRoot: dir, scriptsDir: SCRIPTS }, SLUG));
-    assert.equal(status.state, 'failed');
-    assert.match(status.message, /the deliver run refused: feature\/one has no merged PR/);
-    assert.equal(fs.readFileSync(path.join(dir, 'docs/plans', `2026-08-21-${SLUG}.md`), 'utf8'), before);
   });
 });

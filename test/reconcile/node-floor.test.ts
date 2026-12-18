@@ -125,7 +125,9 @@ test('the smoke excludes exactly the worker and fleet starts and the plot-fleetc
   assert.deepEqual([...EXCLUDED], ['plot-worker-start.mjs', 'plot-fleetctl-start.mjs', 'plot-fleetd.mjs', 'plot-fleetctl.sh']);
   const shipped = BOARD_ARTIFACT_PATHS.map((p) => path.basename(p));
   for (const name of EXCLUDED) {
-    if (name.endsWith('.mjs')) assert.ok(shipped.includes(name), `${name} is no shipped bundle; the exclusion is stale`);
+    // A frozen bundle the board build no longer makes stays excluded while its copy ships.
+    if (name.endsWith('.mjs'))
+      assert.ok(shipped.includes(name) || fs.existsSync(path.join(scripts, 'board', name)), `${name} is no shipped bundle; the exclusion is stale`);
     else assert.ok(fs.existsSync(path.join(scripts, name)), `${name} is no shipped script; the exclusion is stale`);
   }
 });

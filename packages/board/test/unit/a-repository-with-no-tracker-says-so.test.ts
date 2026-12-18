@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { deliveryHeader, scopeTickets, type DeliveryHeaderInput } from '@plot-pm/domain';
-import { DeliveryHeader } from '../../src/app/components/DeliveryHeader.tsx';
+import { scopeTickets } from '@plot-pm/domain';
 import { ScopeTicketGroups } from '../../src/app/components/ScopeTicketGroups.tsx';
 import type { PlanTicketRow } from '../../src/contract/schema.ts';
 import { TicketsSectionView, type TicketsSectionViewProps } from '../../src/app/components/TicketsSection.tsx';
@@ -53,49 +52,6 @@ describe('the Tickets section of a repository with no tracker', () => {
     expect(html).toContain('data-empty-kind="unread"');
     expect(html).toContain('The tracker gave no answer.');
     expect(html).not.toContain('No tracker.');
-  });
-});
-
-describe('the You group of a repository with no tracker', () => {
-  const input = (tickets: DeliveryHeaderInput['you']['counts'][number]): DeliveryHeaderInput => ({
-    you: {
-      counts: [
-        { key: 'blocks-delivery', count: 0 }, { key: 'input-to-the-fleet', count: 0 },
-        { key: 'unblock', count: 0 }, tickets,
-      ],
-      ages: [], releases: [], ticketNote: null,
-    },
-    work: { groups: [], ages: [] },
-    unplaced: [],
-    agents: [],
-    supervisor: { state: 'up', label: 'fleet running', shown: false },
-    switches: { dispatch: true, review: false, verify: false, design: false },
-    parallelAgents: 1,
-    machine: null,
-    hostAnswer: 'answered',
-  });
-  const you = (tickets: DeliveryHeaderInput['you']['counts'][number]): string => {
-    const html = renderToStaticMarkup(createElement(DeliveryHeader, {
-      header: deliveryHeader(input(tickets)), release: createElement('p', null, 'release'), onJump: () => {},
-    }));
-    const start = html.indexOf('data-header-group="you"');
-    return html.slice(start, html.indexOf('data-header-group=', start + 1));
-  };
-
-  it('reads "no tracker", clear, with no triage link', () => {
-    const html = you({ key: 'tickets', count: 0, absent: 'no-tracker' });
-    expect(html).toContain('data-header-tickets="no-tracker"');
-    expect(html).toContain('no tracker');
-    expect(html).not.toContain('data-header-triage');
-    expect(html).not.toMatch(/unread|not read/);
-    expect(html).toContain('data-header-clear');
-  });
-
-  it('keeps the unread words and the triage link for a tracker that gave no count', () => {
-    const html = you({ key: 'tickets', count: null });
-    expect(html).toContain('data-header-tickets="unread"');
-    expect(html).toContain('tickets unread');
-    expect(html).toContain('data-header-triage');
   });
 });
 

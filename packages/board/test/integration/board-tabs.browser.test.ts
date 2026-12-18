@@ -5,8 +5,8 @@ import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
 
 /**
  * The board draws Discovery and Planning, then one tab per extension
- * `/api/extensions` lists. With the in-repo Delivery extension registered it
- * shows three tabs; with none it shows two, and `?tab=delivery` and
+ * `/api/extensions` lists. With an extension `delivery` and its client listed it shows three
+ * tabs; with none, as this repository ships, it shows two, and `?tab=delivery` and
  * `?tab=agents` open Planning and rewrite the URL to `?tab=planning`. A list
  * that does not answer is unknown, not empty: the tab stays in the URL until a
  * later read answers, and a read that never settles is given up and retried.
@@ -15,6 +15,16 @@ import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
  */
 
 const NO_EXTENSIONS = { '**/api/extensions': (route: Route) => route.fulfill({ json: { extensions: [] } }) };
+// The board ships no Delivery renderer, so a listed `delivery` tab shows only with its own client.
+const DELIVERY_LISTING = { extensions: [{ id: 'delivery', label: 'Delivery', client: true }] };
+const DELIVERY_CLIENT = {
+  '**/api/ext/delivery/client.js': (route: Route) =>
+    route.fulfill({ contentType: 'text/javascript', body: 'export const mount = (el) => { el.textContent = "outside delivery"; };\n' }),
+};
+const A_DELIVERY_EXTENSION = {
+  '**/api/extensions': (route: Route) => route.fulfill({ json: DELIVERY_LISTING }),
+  ...DELIVERY_CLIENT,
+};
 
 const tabLabels = async (page: Page): Promise<string[]> => {
   const nav = page.getByRole('navigation', { name: 'Views' });
@@ -33,8 +43,8 @@ describe('the board tabs follow the listed extensions (real browser, served stat
     await cat?.close();
   });
 
-  it('shows Discovery, Planning and Delivery with the Delivery extension registered', async () => {
-    const page = await cat.open('an-empty-estate');
+  it('shows Discovery, Planning and Delivery with an extension delivery listed with its client', async () => {
+    const page = await cat.open('an-empty-estate', { route: A_DELIVERY_EXTENSION });
     try {
       await page.getByRole('button', { name: 'Delivery' }).waitFor({ timeout: 10_000 });
       expect(await tabLabels(page)).toEqual(['Discovery', 'Planning', 'Delivery']);
@@ -43,7 +53,7 @@ describe('the board tabs follow the listed extensions (real browser, served stat
     }
   });
 
-  it('shows Discovery and Planning only with no extension registered', async () => {
+  it('shows Discovery and Planning only with no extension registered, and Planning holds the Release section', async () => {
     let answered = 0;
     const page = await cat.open('an-empty-estate', {
       route: {
@@ -58,6 +68,7 @@ describe('the board tabs follow the listed extensions (real browser, served stat
       // The list arrived; a render that would add a tab follows within a frame.
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       expect(await tabLabels(page)).toEqual(['Discovery', 'Planning']);
+      await page.locator('[data-testid="release-section"]').waitFor({ timeout: 10_000 });
     } finally {
       await page.close();
     }
@@ -82,7 +93,8 @@ describe('the board tabs follow the listed extensions (real browser, served stat
       tab: 'delivery',
       route: {
         '**/api/extensions': (route: Route) =>
-          refuse ? route.abort('internetdisconnected') : route.fulfill({ json: { extensions: [{ id: 'delivery', label: 'Delivery', client: false }] } }),
+          refuse ? route.abort('internetdisconnected') : route.fulfill({ json: DELIVERY_LISTING }),
+        ...DELIVERY_CLIENT,
       },
     });
     try {
@@ -106,8 +118,9 @@ describe('the board tabs follow the listed extensions (real browser, served stat
           asked += 1;
           // The first read hangs, as after a dropped connection; every later read answers.
           if (asked === 1) return new Promise<void>(() => undefined);
-          return route.fulfill({ json: { extensions: [{ id: 'delivery', label: 'Delivery', client: false }] } });
+          return route.fulfill({ json: DELIVERY_LISTING });
         },
+        ...DELIVERY_CLIENT,
       },
     });
     try {
@@ -139,8 +152,8 @@ describe('the board tabs follow the listed extensions (real browser, served stat
     }
   });
 
-  it('opens Delivery for ?tab=agents with the Delivery extension registered', async () => {
-    const page = await cat.open('an-empty-estate', { tab: 'agents' });
+  it('opens Delivery for ?tab=agents with an extension delivery listed', async () => {
+    const page = await cat.open('an-empty-estate', { tab: 'agents', route: A_DELIVERY_EXTENSION });
     try {
       await page.waitForURL((url) => url.searchParams.get('tab') === 'delivery', { timeout: 10_000 });
       const current = page.getByRole('navigation', { name: 'Views' }).locator('[aria-current="page"]');

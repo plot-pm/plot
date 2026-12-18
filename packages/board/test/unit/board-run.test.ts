@@ -1,11 +1,7 @@
-// A board role's run through the `agentRun` port: one run per role through the
-// SDK path against the stand-in `claude`, the command runner's environment and
-// bound, and the state file after the board stops.
-//
-// The SDK runs are real `query()` calls whose `claude` is
-// `test/fixtures/fake-claude/claude`, put first on PATH. It logs the argv it
-// was started with and the prompt it received, and hands back
-// `FAKE_CLAUDE_OUTPUT`.
+// A board role's run through the `agentRun` port: the command runner's
+// environment and bound, the refusal of a role on the SDK runner in a process
+// that registered no SDK connector, and the state file after the board stops.
+
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,7 +10,6 @@ import path from 'node:path';
 import { spawn as spawnProcess, spawnSync } from 'node:child_process';
 
 import { useSdkConnector, type BuildBoardOptions } from '../../src/server/board.ts';
-import { boardSdkConnector } from '../../src/server/sdk-runner.ts';
 import {
   boardRunsSettled,
   endHeldRuns,
@@ -31,7 +26,6 @@ import { rmTree } from '../helpers.ts';
 import { signalRecorded } from '../../../../test/reconcile/own-process.ts';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
-const FAKE_CLAUDE_DIR = path.resolve(__dirname, '../fixtures/fake-claude');
 
 const made: string[] = [];
 let dir: string;
@@ -42,11 +36,8 @@ beforeEach(() => {
   fs.mkdirSync(path.join(dir, 'docs/plans'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'home'));
   vi.stubEnv('HOME', path.join(dir, 'home'));
-  vi.stubEnv('PATH', `${FAKE_CLAUDE_DIR}:${process.env.PATH ?? ''}`);
   vi.stubEnv('PLOT_AGENT_SETTINGS', '');
-  vi.stubEnv('FAKE_CLAUDE_LOG', path.join(dir, 'argv.log'));
-  vi.stubEnv('FAKE_CLAUDE_PROMPT_LOG', path.join(dir, 'prompt.log'));
-  useSdkConnector(boardSdkConnector);
+  useSdkConnector(undefined);
 });
 
 afterEach(async () => {
@@ -84,7 +75,7 @@ const ran = async (spec: {
     fragmentKey: 'Role command',
     readCfg: config({
       'Role command': spec.fragment,
-      'Agent runner': spec.runner ?? 'sdk',
+      'Agent runner': spec.runner ?? 'command',
       'Agent models': spec.agentModels ?? '',
     }),
     tree: spec.tree ?? dir,
@@ -97,89 +88,6 @@ const ran = async (spec: {
   await boardRunsSettled();
   return { state: fs.readFileSync(statePath, 'utf8'), log: fs.readFileSync(logFile, 'utf8') };
 };
-
-const argvOfLastStart = (): string[] => {
-  const lines = fs.readFileSync(path.join(dir, 'argv.log'), 'utf8').trim().split('\n');
-  return (JSON.parse(lines[lines.length - 1]!) as { argv: string[] }).argv;
-};
-
-const lastPrompt = (): string => {
-  const lines = fs.readFileSync(path.join(dir, 'prompt.log'), 'utf8').trim().split('\n');
-  return JSON.parse(lines[lines.length - 1]!) as string;
-};
-
-const modelOf = (argv: string[]): string | undefined => {
-  const at = argv.indexOf('--model');
-  return at >= 0 ? argv[at + 1] : argv.find((a) => a.startsWith('--model='))?.slice('--model='.length);
-};
-
-describe('one run per role through the SDK path', () => {
-  const written = ['idea', 'reslice', 'story', 'brief', 'implement', 'interrogate'];
-  const outcome = ['approve', 'deliver', 'auto-deliver'];
-
-  for (const role of written) {
-    it(`${role}: hands back the written path, on its fragment's model, with its own protocol`, async () => {
-      fs.writeFileSync(path.join(dir, 'docs/plans/made.md'), '# made\n', 'utf8');
-      vi.stubEnv('FAKE_CLAUDE_OUTPUT', JSON.stringify({ written: 'docs/plans/made.md', summary: `${role} wrote it` }));
-      const got = await ran({ role, fragment: 'claude -p --model haiku' });
-      assert.equal(got.state, '0', got.log);
-      assert.equal(modelOf(argvOfLastStart()), 'haiku');
-      assert.ok(!lastPrompt().includes('next: pushed'), 'a board role is told the worker protocol');
-      assert.ok(lastPrompt().includes('{ written, summary }'));
-    });
-  }
-
-  for (const role of outcome) {
-    it(`${role}: hands back done as 0 and refused as 1 with the summary`, async () => {
-      vi.stubEnv('FAKE_CLAUDE_OUTPUT', JSON.stringify({ outcome: 'done', summary: 'delivered' }));
-      const done = await ran({ role, fragment: 'claude -p --model haiku' });
-      assert.equal(done.state, '0', done.log);
-      assert.ok(lastPrompt().includes('{ outcome, summary }'));
-      assert.ok(!lastPrompt().includes('next: pushed'));
-
-      vi.stubEnv('FAKE_CLAUDE_OUTPUT', JSON.stringify({ outcome: 'refused', summary: 'a branch is not merged' }));
-      const refused = await ran({ role, fragment: 'claude -p --model haiku' });
-      assert.equal(refused.state, '1');
-      assert.match(refused.log, new RegExp(`the ${role} run refused: a branch is not merged`));
-    });
-  }
-});
-
-describe('the model a board role runs on', () => {
-  it('is the fragment --model with no Agent models entry, and the entry where one names the role', async () => {
-    fs.writeFileSync(path.join(dir, 'docs/plans/made.md'), '# made\n', 'utf8');
-    vi.stubEnv('FAKE_CLAUDE_OUTPUT', JSON.stringify({ written: 'docs/plans/made.md', summary: '' }));
-    await ran({ role: 'idea', fragment: 'claude -p --model sonnet' });
-    assert.equal(modelOf(argvOfLastStart()), 'sonnet');
-    await ran({ role: 'idea', fragment: 'claude -p --model sonnet', agentModels: 'idea = opus' });
-    assert.equal(modelOf(argvOfLastStart()), 'opus');
-  });
-});
-
-describe('a written path the route cannot trust is a failed run', () => {
-  for (const [written, reason] of [
-    ['docs/plans/missing.md', /written path does not exist: 'docs\/plans\/missing.md'/],
-    ['../../etc/passwd', /written path was refused: .*resolves outside the repository/],
-    ['/etc/passwd', /written path was refused: .*resolves outside the repository/],
-    ['', /ended with no written hand-back|ended with no hand-back/],
-  ] as const) {
-    it(`refuses '${written}'`, async () => {
-      vi.stubEnv('FAKE_CLAUDE_OUTPUT', JSON.stringify({ written, summary: '' }));
-      const got = await ran({ role: 'idea', fragment: 'claude -p' });
-      assert.equal(got.state, '1');
-      assert.match(got.log, reason);
-    });
-  }
-
-  it('resolves the path against the tree the role ran in, not the repository root', async () => {
-    const tree = path.join(dir, 'idea-tree');
-    fs.mkdirSync(path.join(tree, 'docs/plans'), { recursive: true });
-    fs.writeFileSync(path.join(tree, 'docs/plans/in-tree.md'), '# in tree\n', 'utf8');
-    vi.stubEnv('FAKE_CLAUDE_OUTPUT', JSON.stringify({ written: 'docs/plans/in-tree.md', summary: '' }));
-    assert.equal((await ran({ role: 'idea', fragment: 'claude -p', tree })).state, '0');
-    assert.equal(fs.existsSync(path.join(dir, 'docs/plans/in-tree.md')), false);
-  });
-});
 
 describe('the command runner', () => {
   it('runs a board role with the background gate set', async () => {
@@ -207,8 +115,7 @@ describe('the command runner', () => {
 
 describe('a process without the SDK connector', () => {
   it('refuses a role on the SDK runner, naming why', async () => {
-    useSdkConnector(undefined);
-    const got = await ran({ role: 'brief', fragment: 'claude -p' });
+    const got = await ran({ role: 'brief', runner: 'sdk', fragment: 'claude -p' });
     assert.equal(got.state, '1');
     assert.match(got.log, /does not carry the SDK runner/);
   });

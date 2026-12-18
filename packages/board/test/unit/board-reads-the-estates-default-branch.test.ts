@@ -8,11 +8,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { DefaultBranchReading } from '@plot-pm/domain';
 import { defaultBranchFile } from '@plot-pm/domain/adapters';
 
-import { boardState } from '../../src/server/controllers/fleet-state.ts';
+import { boardState } from '../../src/server/controllers/board-state.ts';
 import { askOnce } from '../../src/server/entry/ask.ts';
 import { boardQueryFor, realEstate } from '../../src/server/estate.ts';
-import { mockEstate } from '../../src/server/mock-fleet.ts';
-import { stopFleetRefresh } from '../../src/server/fleet.ts';
 import { removeTree } from '../rm-tree.ts';
 import { gitStateHome } from '../state-home-root.ts';
 
@@ -20,8 +18,8 @@ import { gitStateHome } from '../state-home-root.ts';
  * THE BOARD READS THE DEFAULT-BRANCH READING FROM THE ESTATE THE PROCESS CHOSE
  * (#1476 L1).
  *
- * A repository holds a RED reading in `.plot/state/default-branch.json`. A
- * real estate shows it; the mock estate's null fixture hides it. Both entry
+ * A repository holds a RED reading in `.plot/state/default-branch.json`, and a
+ * real estate shows it. Both entry
  * points that answer the board are asserted: `boardQueryFor` (which
  * `GET /api/board` calls) and `askOnce` (which `plot-ask.mjs board` calls).
  */
@@ -53,7 +51,6 @@ const restore = (name: string, value: string | undefined): void => {
 };
 
 afterEach(() => {
-  stopFleetRefresh();
   restore('PLOT_PR_INDEX_HOME', savedEnv.index);
   restore('PLOT_BUDGET_HOME', savedEnv.budget);
   restore('PLOT_REPO_ROOT', savedEnv.root);
@@ -103,24 +100,11 @@ describe('the board reads the default-branch reading from its estate', () => {
     expect(board.defaultBranch).toEqual(RED);
   });
 
-  it('the mock estate\'s null fixture hides the red reading on file (boardQueryFor)', async () => {
-    const opts = await repoWithRedReading();
-    const board = await boardState(boardQueryFor(opts, mockEstate()));
-    expect(board.defaultBranch).toBeUndefined();
-  });
-
   it('a real estate shows the red reading on file (askOnce board)', async () => {
     const opts = await repoWithRedReading();
     const estate = realEstate(opts);
     const answer = await askOnce({ question: 'board', opts, ports: estate, estate: estate.source });
     expect((answer.value as { defaultBranch?: unknown }).defaultBranch).toEqual(RED);
-  });
-
-  it('the mock estate\'s null fixture hides the red reading on file (askOnce board)', async () => {
-    const opts = await repoWithRedReading();
-    const estate = mockEstate();
-    const answer = await askOnce({ question: 'board', opts, ports: estate, estate: estate.source });
-    expect((answer.value as { defaultBranch?: unknown }).defaultBranch).toBeUndefined();
   });
 
   it('`GET /api/board` asks through boardAnswer and boardQueryFor with the estate the server chose', () => {

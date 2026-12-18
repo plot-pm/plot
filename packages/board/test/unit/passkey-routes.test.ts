@@ -8,12 +8,10 @@ import path from 'node:path';
 import type http from 'node:http';
 import { Readable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FleetReading } from '@plot-pm/domain';
 import { actionReceiptPath } from '../../src/server/action-receipt.ts';
 import { challengeStore } from '../../src/server/passkey-challenges.ts';
 import { handMergePortsFor } from '../../src/server/entry/hand-merge-ports.ts';
 import { handlePasskeyChallenge, handlePasskeyEnrol, handlePasskeyRegister, handlePasskeyState, handleReleaseApprove, type PasskeyDeps, type ReleaseApproveLift } from '../../src/server/passkey.ts';
-import { handleRestart } from '../../src/server/restart.ts';
 import { passkeyFile, passkeyPath } from '@plot-pm/domain/adapters/passkey/passkey-file';
 
 // Wraps the real merge ports so a test can assert that no merge port was built.
@@ -518,42 +516,5 @@ describe('the passkey routes', () => {
     } finally {
       rmSync(old, { recursive: true, force: true });
     }
-  });
-
-  describe('POST /api/restart', () => {
-    // A desk with an empty config: a person caller reaches `no-worker-command`
-    // and an unattended one refuses `unattended`, so nothing is ever started.
-    let desk: string;
-    let pulse: FleetReading;
-    const readers = { merged: async () => null, pr: async () => ({ reachedReview: false as const, number: 0, state: '' }), worker: async () => 'running' as never };
-    const deskDeps = () => ({ pulse: () => pulse, readers, config: (() => '') as never });
-    beforeEach(() => {
-      desk = mkdtempSync(path.join(tmpdir(), 'passkey-desk-'));
-      pulse = {
-        main: 'main',
-        plans: [{ file: 'p.md', slices: [{ name: 's', branches: [{ branch: 'feature/desk', local_worktree: desk, worker: 'running', worker_pid: '' }] }] }],
-      } as unknown as FleetReading;
-    });
-    afterEach(() => rmSync(desk, { recursive: true, force: true }));
-
-    it('reads person for a verified assertion on a board started under PLOT_UNATTENDED=1', async () => {
-      process.env.PLOT_UNATTENDED = '1';
-      const bare = response();
-      await handleRestart(request({ branch: 'feature/desk' }), bare.res, opts as never, deskDeps());
-      expect(bare.out.body.reason).toBe('unattended');
-
-      const challenge = await challengeFor({ action: 'restart', branch: 'feature/desk' });
-      const proved = response();
-      await handleRestart(request({ branch: 'feature/desk', assertion: signed(challenge) }), proved.res, opts as never, { ...deskDeps(), passkey: deps });
-      // Past the caller check; the empty config then stops the start itself.
-      expect(proved.out.body.reason).toBe('no-worker-command');
-    });
-
-    it('refuses an assertion bound to another branch', async () => {
-      const challenge = await challengeFor({ action: 'restart', branch: 'feature/other' });
-      const { res, out } = response();
-      await handleRestart(request({ branch: 'feature/desk', assertion: signed(challenge) }), res, opts as never, { ...deskDeps(), passkey: deps });
-      expect(out).toMatchObject({ status: 403, body: { reason: 'challenge-expired' } });
-    });
   });
 });

@@ -1,4 +1,4 @@
-import type { Finding, StateHomeAnswer } from '@plot-pm/domain';
+import type { Finding, Landed, StateHomeAnswer } from '@plot-pm/domain';
 import type { SnapshotLink } from '@plot-pm/domain/rules/snapshot-link';
 import type { HeldSnapshot } from '@plot-pm/domain/rules/snapshot-sync';
 import { createHash } from 'node:crypto';
@@ -123,7 +123,7 @@ import { detachedNode } from '@plot-pm/domain/adapters/detached/detached-node';
 import { processProbeSystem } from '@plot-pm/domain/adapters/process-probe/process-probe-system';
 import { planFactsOf, type CardFields, type PlanFactsExtras } from './plan-facts.ts';
 import { storyFactsOf, ticketStoriesOf, type StoryFactsContext } from './story-facts.ts';
-import { deliveryReadings } from './delivery-readings.ts';
+import { deliveryReadings, pulseRegistered } from './delivery-readings.ts';
 import { storyTopicInput, type TopicStory } from '@plot-pm/domain';
 import { recordCommitMemo, type RecordCommitMemo } from './record-commit-memo.ts';
 import { defaultBranchIn, mainRunBlockingIn, stateHomeFor } from './state-home.ts';
@@ -1662,12 +1662,13 @@ export function planStatus(
   meta: PlanMeta,
   pulse: FleetReading | null,
   complete: boolean,
+  hostLanded?: Landed,
 ): PlanStatus {
   return decidePlanStatus({
     phase: meta.phase,
     review: meta.review,
     started: meta.started_raw.length > 0,
-    landed: allSlicesMerged(meta, pulse, complete),
+    landed: hostLanded ?? allSlicesMerged(meta, pulse, complete),
     anyClaimed: anyBranchClaimed(meta, pulse),
     tracer: meta.tracer,
   });
@@ -3312,6 +3313,18 @@ async function buildBoardOver(
   const spawnContract = await spawnContractReadingFor(opts);
 
 
+  // WITH NO PULSE REGISTERED THE HOST DECIDES, as it does for `deliverability`:
+  // an approved plan's landing is asked of the host, so its card can offer
+  // Deliver. A registered pulse is read below and the host is not asked. A plan
+  // that names no non-deferred branch is not asked: no slice of it can merge.
+  const hostLandings = pulseRegistered(delivery)
+    ? new Map<string, Landed>()
+    : await delivery.hostLanded(
+        opts,
+        metas
+          .filter((m) => m.phase.toLowerCase() === 'approved' && m.slices.some((s) => s.branches.some((b) => !b.deferred)))
+          .map((m) => ({ slug: planSlug(m.file), file: m.file })),
+      );
   for (const meta of metas) {
     // A plan's identity is its canonical path, never wherever it was staged for
     // parsing. Restored here, BEFORE anything is derived from it, so the slug
@@ -3346,7 +3359,7 @@ async function buildBoardOver(
     // PER PLAN BECAUSE THE RULE IS PER PLAN: a last-complete pulse may judge
     // one plan and not its neighbour, which gained a slice after that scan.
     const judging = chooseDeliveryPulse(meta, pulse, pulseComplete, lastComplete);
-    const status = planStatus(meta, judging, judging !== null);
+    const status = planStatus(meta, judging, judging !== null, hostLandings.get(meta.file));
     // Only the `deliverable` status feeds the Testing bump: a `proven` tracer plan
     // offers Deliver through `controls.deliver` and stays in Design.
     const phase = phaseOfPlan(phaseMap, { state: meta.phase, deliverable: status === 'deliverable', tracer: meta.tracer });

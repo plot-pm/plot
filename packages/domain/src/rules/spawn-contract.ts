@@ -293,7 +293,6 @@ export const SPAWN_CONTRACT_SHAPE: readonly SpawnContractVariableShape[] = [
     name: 'PLOT_MAIN_CHECKOUT_WRITER',
     setters: [
       'packages/board/src/server/deliver.ts',
-      'packages/board/src/server/reslice.ts',
       'packages/board/src/server/story.ts',
       'packages/fleet/src/shared/auto-deliver.ts',
       'packages/fleet/src/shared/brief-ask.ts',
@@ -315,7 +314,6 @@ export const SPAWN_CONTRACT_SHAPE: readonly SpawnContractVariableShape[] = [
       'packages/board/src/server/idea.ts',
       'packages/board/src/server/interrogate.ts',
       'packages/board/src/server/release.ts',
-      'packages/board/src/server/reslice.ts',
       'packages/board/src/server/story-plan.ts',
       'packages/board/src/server/story.ts',
       'packages/fleet/src/shared/auto-admit.ts',

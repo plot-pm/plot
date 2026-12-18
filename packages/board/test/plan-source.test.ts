@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { startServer, fetchBoard, fetchRaw, rmTree, SCRIPTS_DIR, type RunningServer } from './helpers.ts';
+import { startServer, fetchBoard, fetchRaw, rmTree, type RunningServer } from './helpers.ts';
 import type { Board } from '../src/contract/schema.ts';
 
 const RUN = (cwd: string) => (...args: readonly string[]) =>
@@ -256,11 +256,8 @@ describe('the board reads the ref, not the checkout', () => {
     }
   });
 
-  it('is deliverable on a stale checkout once every wave has merged', async () => {
-    // ITEM 2 — the Deliver refusal is the report this branch came from, so it
-    // is the assertion rather than only the phase behind it.
-    //
-    // Measured 2026-08-27: `a-closed-sprint-says-what-it-achieved`, both waves
+  it('builds the card from the ref\'s plan on a stale checkout', async () => {
+    // ITEM 2. Measured 2026-08-27: `a-closed-sprint-says-what-it-achieved`, both waves
     // merged (#457, #463), refused with "plan has a branch that is not merged".
     // The board's checkout was 8 commits behind and had never seen the commit
     // annotating the second wave. `git merge --ff-only` and nothing else fixed
@@ -304,53 +301,7 @@ The first wave.
       inTree: { '2026-08-21-closed-sprint.md': onlyFirstWave },
     });
     pushToRef(fx, 'docs/plans/2026-08-21-closed-sprint.md', bothWaves);
-    // A pulse in which BOTH waves' branches have merged. The plan the checkout
-    // holds names only one of them, so a board reading the checkout sees a wave
-    // it cannot match and withholds `deliverable` — the refusal, reproduced.
-    const bridge = path.join(fx.board, '.plot/state/last-pulse.json');
-    fs.mkdirSync(path.dirname(bridge), { recursive: true });
-    const wave = (name: string, br: string) => ({
-      name,
-      verdict: 'complete',
-      branches: [{ branch: br, state: 'merged', deferred: false, claimed: '' }],
-    });
-    fs.writeFileSync(
-      bridge,
-      JSON.stringify({
-        version: 1,
-        at: Date.now(),
-        pulse: {
-          main: 'main',
-          head: 'main',
-          plans: [
-            {
-              file: '2026-08-21-closed-sprint.md',
-              phase: 'approved',
-              waves: [wave('Reached', 'feature/wave-one'), wave('Reported', 'feature/wave-two')],
-            },
-          ],
-          summary: { plans: 1, waves: 2, branches: 2, claimed: 0, eligible: 0, blocked: 0, deferred: 0 },
-        },
-        ages: [],
-        branchUrlBase: '',
-        approvedAt: [],
-        ideaPlans: [],
-      }),
-      'utf8',
-    );
-    // The scan must not run, or it would overwrite the planted pulse with the
-    // truth about a scratch repo that has no such branches.
-    const scanDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-plan-source-scan-'));
-    for (const name of fs.readdirSync(SCRIPTS_DIR)) {
-      if (name === 'plot-fleet-scan.sh') continue;
-      fs.symlinkSync(path.join(SCRIPTS_DIR, name), path.join(scanDir, name));
-    }
-    fs.writeFileSync(
-      path.join(scanDir, 'plot-fleet-scan.sh'),
-      '#!/usr/bin/env bash\necho "scan is broken on purpose" >&2\nexit 3\n',
-      { mode: 0o755 },
-    );
-    const server = await startServer(fx.board, { PLOT_SCRIPTS_DIR: scanDir });
+    const server = await startServer(fx.board);
     try {
       const onDisk = fs.readFileSync(
         path.join(fx.board, 'docs/plans/2026-08-21-closed-sprint.md'), 'utf8',
@@ -359,23 +310,17 @@ The first wave.
       const board = await fetchBoard(server.port);
       const card = cardFor(board, 'closed-sprint');
       assert.ok(card, 'the plan must reach the board');
-      // The card must be built from the REF's two-wave plan. Asserted on the
-      // waves and the PRs, not on `deliverable` alone: a board reading the
-      // checkout sees ONE wave, that wave has merged, and it therefore reports
-      // `deliverable: true` as well — the right answer reached from the wrong
-      // plan, which would leave this test green while the defect stood.
+      // The card must be built from the REF's two-wave plan: a board reading
+      // the checkout sees ONE wave and one PR.
       assert.equal(card.sliceSummary.slices, 2, 'both slices must be seen — the checkout knows only one');
       assert.deepEqual(
         card.prs.map((pr: { number: any; }) => pr.number),
         [457, 463],
         'the second wave\'s PR is the commit the checkout never saw',
       );
-      assert.equal(card.status, 'deliverable', 'every wave merged → deliverable');
-      assert.equal(card.deliverable, true, 'the Deliver control must be offered');
       assert.equal(card.notPushed, undefined, 'the ref carries this plan');
     } finally {
       await server.kill();
-      rmTree(scanDir);
       rmTree(fx.tmp);
     }
   });

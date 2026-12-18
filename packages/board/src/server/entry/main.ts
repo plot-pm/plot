@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { scriptsFor, primeAgentSettings, refsFor, hostFor, gateContractFor } from '../board.ts';
 import { estateFromEnv, realEstate } from '../estate.ts';
+import { loadAndStartExtensions, registerBoardReadings } from '../board-composition.ts';
 import { leaveBoardRunsToTheBoard } from '../board-run.ts';
 import { stateHomeReadOf } from '@plot-pm/domain';
 import { baseBranchIn, baseRepairIn, repairRecordIn, stateHomeFor } from '../state-home.ts';
@@ -96,9 +97,10 @@ import { answered, failed, type PortResult } from '@plot-pm/domain';
  * **A module can register more commands** through `registerAskCommand`
  * (`ask-commands.ts`). The bundle entry imports such a module ahead of this
  * one, and `run` dispatches a registered command before every command below.
- * `fleet-ask-commands.ts` registers `release-claim`, `release-hold`,
+ * This bundle registers none: `release-claim`, `release-hold`,
  * `release-hold-lift`, `route-decide`, `ticket-plan-retry`, `edit-hold` and
- * `edit-hold-lift`.
+ * `edit-hold-lift` write records only the agent runtime reads, and the package
+ * that provides the runtime provides them.
  *
  * **`spike` answers one line of words, not JSON.** It reads a plan through the
  * plan store and answers `licensedSpike` over that one record: `licensed <branch> <date>`
@@ -519,6 +521,10 @@ export const run = async (
   // next pass.
   leaveBoardRunsToTheBoard(true);
 
+  // The readings and the mock estate the board server registers, so a question
+  // answers what `GET /api/board` answers, `PLOT_BOARD_MOCK=1` included.
+  registerBoardReadings();
+
   // A command a module registered: `fleet-ask-commands.ts` registers the
   // fleet's and the Delivery tab's commands ahead of this module.
   const registered = askCommandFor(argv[0]);
@@ -868,7 +874,7 @@ export const run = async (
   const question = questionFrom(argv);
   if (!question) {
     process.stderr.write(
-      'usage: plot-ask.mjs <board|fleet> | deliverable <slug> <plan-file> | release-claim <branch> | merge <pr> <sha> | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse [--report] | ref-refusal | spawner [pid] [--lines] | spawner --from-board [--lines] | desk-states <desk>... | desk-quiet <desk>... | plangate --slug <slug> --default-branch <main> | metrics [--weeks N]\n',
+      'usage: plot-ask.mjs <board|fleet> | deliverable <slug> <plan-file> | merge <pr> <sha> | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse [--report] | ref-refusal | spawner [pid] [--lines] | spawner --from-board [--lines] | desk-states <desk>... | desk-quiet <desk>... | plangate --slug <slug> --default-branch <main> | metrics [--weeks N]\n',
     );
     return 2;
   }
@@ -905,6 +911,10 @@ export const run = async (
   // other caller parse it as one JSON document, so the announcement goes to
   // stderr; on stdout it turned a `deliverable: true` into a refusal.
   await primeAgentSettings(scriptsFor(opts), process.env, (s) => console.error(s));
+
+  // The extensions the board loads, so their readings (the pulse, the fleet
+  // state) answer here as they answer there. Their log goes to stderr.
+  await loadAndStartExtensions(opts.repoRoot, here, (line) => console.error(line));
 
   const answer = await askOnce({
     ports: estate,

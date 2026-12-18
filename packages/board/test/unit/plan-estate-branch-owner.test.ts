@@ -4,11 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parsePersonDirectory } from '@plot-pm/domain';
 import { buildBoard, planEstate } from '../../src/server/board.ts';
-import { rowsFromPulse } from '../../src/server/fleet.ts';
-import type { FleetReading } from '../../src/contract/schema.ts';
-import { rowsForReader, readerFrom } from '../../src/app/lib/agent-rows/mine-filter.ts';
 import { rmTree } from '../helpers.ts';
 
 // THE CASE #2389 REPORTS: a Draft plan that exists only on its `idea/` branch,
@@ -92,39 +88,5 @@ describe('planEstate reads owner fields from a plan that exists only on a branch
     const cards = board.columns.flatMap((column) => column.cards).filter((card) => card.slug === 'branch-only');
     expect(cards).toHaveLength(1);
     expect(cards[0]!.author).toBe('Max Albrecht');
-  });
-
-  it('hides the plan\'s no-PR row from a reader the assignee does not name', async () => {
-    const repoRoot = fixture();
-    const { fieldsBySlug } = await planEstate({ repoRoot, scriptsDir: SCRIPTS_DIR }, null, true);
-    const pulse: FleetReading = {
-      main: 'main',
-      head: 'abc1234',
-      plans: [{
-        file: '2026-10-17-branch-only.md',
-        slices: [{
-          name: 'Only',
-          verdict: 'blocked',
-          branches: [{
-            branch: 'bug/branch-only', state: 'none', deferred: false,
-            claimed: '', local_dirty: false, local_worktree: '',
-          }],
-        }],
-      }],
-      summary: { plans: 1, waves: 1, branches: 1, claimed: 0, eligible: 0, blocked: 1, deferred: 0 },
-    } as FleetReading;
-    const rows = rowsFromPulse(
-      pulse, new Map(), 'plot', 30,
-      /* prs */ null, /* urlBase */ '', /* approvedAt */ null, /* now */ Date.now(),
-      /* ideaPlans */ null, /* versions */ null, /* runs */ null, /* questions */ null,
-      /* prsByHeadMap */ null, /* repoRoot */ '', /* sprintOf */ null, /* unmerged */ null,
-      /* supervision */ undefined, /* tipAt */ null, /* prAt */ null, /* phaseMap */ undefined,
-      /* approvedSpikes */ null, fieldsBySlug,
-    ).filter((r) => r.branch === 'bug/branch-only');
-    expect(rows).toHaveLength(1);
-    expect(rows[0].assignee).toBe('Christian Kehl');
-    const directory = parsePersonDirectory('jwloka = Jan Wloka; ckehl = Christian Kehl');
-    expect(rowsForReader(rows, readerFrom({ hostUser: 'jwloka', people: directory }), 'mine-and-unknown')).toHaveLength(0);
-    expect(rowsForReader(rows, readerFrom({ hostUser: 'ckehl', people: directory }), 'mine-and-unknown')).toHaveLength(1);
   });
 });

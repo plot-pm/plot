@@ -12,6 +12,9 @@ export type CensusRow =
 /**
  * The rows of `docs/plans/2026-11-08-process-census-gate.md`, in its order,
  * with S7 from `docs/plans/2026-11-09-board-api-starts-nothing.md` after S3,
+ * and S9 from `docs/plans/2026-12-15-public-plot-narrows-to-planning.md` after S7:
+ * S7 holds where an extension answers the board inputs, and S9 measures the
+ * poll of the public board, which answers them from no snapshot,
  * then P5 from `docs/plans/2026-11-09-github-reads-in-process.md`,
  * then P6 from `docs/plans/2026-11-09-liveness-token.md`, which retires P1,
  * then D1 from `docs/plans/2026-11-09-node-worker-wrapper.md`,
@@ -53,6 +56,17 @@ export const CENSUS_ROWS = {
     target: 'zero',
     greenBy: { plan: 'board-api-starts-nothing', slice: 'Census zero' },
     green: true,
+  },
+  S9: {
+    id: 'S9',
+    claim: 'an idle board with one visible page that polls GET /api/board every 30 s, fleetd running, and no extension answering the board inputs',
+    unit: 'execve per minute',
+    target: 'measured',
+    // Measured 2026-12-18 on CI: 6, three `git` starts per poll and two polls
+    // in the window. The merge base that added the row recorded 0, because its
+    // board served the inputs from fleetd's snapshot; the plus admits that step
+    // and a third poll in the window.
+    tolerance: { ratio: 0.1, plus: 10 },
   },
   S4: {
     id: 'S4',

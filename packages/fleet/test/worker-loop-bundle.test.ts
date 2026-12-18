@@ -123,24 +123,16 @@ describe('a group stop ends the loop and claude', () => {
   });
 });
 
-describe('the SDK is in plot-worker-loop.mjs and board-server.mjs, and no other bundle', () => {
+describe('the SDK is in plot-worker-loop.mjs, and no other bundle', () => {
   const marker = 'spawnClaudeCodeProcess';
   const bundles = fs.readdirSync(SHIPPED).filter((name) => name.endsWith('.mjs'));
-  // board-server.mjs joined the worker loop here: a board role on
-  // `Agent runner: sdk` starts from the board's own process. The SDK connector
-  // reaches board.ts only through `sdk-runner.ts`, which `index.ts` imports and
-  // no other entry does, so `plot-ask.mjs` and the rest start no SDK run and
-  // carry none of it.
-  const carriers = ['plot-worker-loop.mjs', 'board-server.mjs'];
+  // board-server.mjs carried it while the board started roles through
+  // `sdk-runner.ts`; `remove-the-delivery-tab` removed that source, so the
+  // worker loop is the one carrier again.
+  const carriers = ['plot-worker-loop.mjs'];
 
   it('plot-worker-loop.mjs carries it, without a platform binary package', () => {
     const text = fs.readFileSync(path.join(SHIPPED, 'plot-worker-loop.mjs'), 'utf8');
-    assert.ok(text.includes(marker));
-    assert.ok(!/claude-agent-sdk-(darwin|linux|win32)/.test(text));
-  });
-
-  it('board-server.mjs carries it too, without a platform binary package', () => {
-    const text = fs.readFileSync(path.join(SHIPPED, 'board-server.mjs'), 'utf8');
     assert.ok(text.includes(marker));
     assert.ok(!/claude-agent-sdk-(darwin|linux|win32)/.test(text));
   });

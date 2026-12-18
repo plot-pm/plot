@@ -47,9 +47,9 @@ afterEach(() => {
 });
 
 describe('the census rows', () => {
-  it('holds every row of the plan but the retired P1, D1 of the worker wrapper plan, S7 of the board API plan, P5 of the GitHub reads plan, P6 of the liveness token plan and P7, P8, P9 and S8 of the triggers plan and P10 and P11 of the connectors plan', () => {
-    expect(Object.keys(CENSUS_ROWS).filter((id) => id !== 'D1' && id !== 'S7' && id !== 'P5' && id !== 'P6' && id !== 'P7' && id !== 'P8' && id !== 'P9' && id !== 'P10' && id !== 'P11' && id !== 'P12' && id !== 'S8').sort()).toEqual([...planRows().keys()].sort());
-    expect(Object.keys(CENSUS_ROWS).sort()).toEqual(['D1', 'P10', 'P11', 'P12', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8']);
+  it('holds every row of the plan but the retired P1, D1 of the worker wrapper plan, S7 of the board API plan, S9 of the public planning plan, P5 of the GitHub reads plan, P6 of the liveness token plan and P7, P8, P9 and S8 of the triggers plan and P10 and P11 of the connectors plan', () => {
+    expect(Object.keys(CENSUS_ROWS).filter((id) => id !== 'D1' && id !== 'S7' && id !== 'S9' && id !== 'P5' && id !== 'P6' && id !== 'P7' && id !== 'P8' && id !== 'P9' && id !== 'P10' && id !== 'P11' && id !== 'P12' && id !== 'S8').sort()).toEqual([...planRows().keys()].sort());
+    expect(Object.keys(CENSUS_ROWS).sort()).toEqual(['D1', 'P10', 'P11', 'P12', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9']);
     expect(readFileSync(WRAPPER_PLAN, 'utf8')).toContain(`\`D1: ${CENSUS_ROWS.D1.claim}\``);
   });
 
@@ -113,6 +113,12 @@ describe('the census rows', () => {
     expect(plan).toContain(`S7 reads: "${CENSUS_ROWS.S7.claim}"`);
     expect(CENSUS_ROWS.S7).toMatchObject({ target: 'zero', unit: 'execve per minute', greenBy: { plan: 'board-api-starts-nothing', slice: 'Census zero' }, green: true });
     expect(rowTitle(CENSUS_ROWS.S7)).toMatch(/turned green by plan board-api-starts-nothing, slice Census zero/);
+  });
+
+  it('holds S9 as the poll of the public board, a measured row per minute held within 10 % + 10', () => {
+    expect(CENSUS_ROWS.S9).toMatchObject({ target: 'measured', unit: 'execve per minute', tolerance: { ratio: 0.1, plus: 10 } });
+    expect(CENSUS_ROWS.S9.claim).toBe(`${CENSUS_ROWS.S7.claim.replace(', and fleetd running, starts nothing', '')}, fleetd running, and no extension answering the board inputs`);
+    expect(rowTitle(CENSUS_ROWS.S9)).toMatch(/measured, held within 10 % \+ 10/);
   });
 
   it('keeps S3 as board-reads-the-channel turned it green, and its window sends no GET /api/board', () => {

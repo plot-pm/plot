@@ -16,7 +16,7 @@ import {
 } from './board.ts';
 import { markBoardRun, readRunState, startBoardRun } from './board-run.ts';
 import { recordActionReceipt } from './action-receipt.ts';
-import { deliveryReadings } from './delivery-readings.ts';
+import { deliveryReadings, pulseRegistered } from './delivery-readings.ts';
 import { isSameOrigin, readJsonBody, SLUG_RE } from './http.ts';
 import { bodyBranch } from '@plot-pm/fleet/shared/dispatch-command';
 import { planSlug } from '@plot-pm/domain/rules/auto-dispatch';
@@ -421,7 +421,12 @@ export async function deliverability(
   // the re-gate behind it would refuse: `/plot-deliver` asks the host, where a
   // throttled answer counts as not merged. The wave gate still reads the
   // subject and still opens the next slice.
-  const pulseLanding = deliveryLanding(meta, judging, judging !== null);
+  //
+  // WITH NO PULSE REGISTERED THE HOST DECIDES. The board registers no pulse
+  // unless an extension supplies one, and a null pulse reads `scan-incomplete`.
+  // The pulse side then reads `not-merged`, so the route asks the host for each
+  // slice and `confirmedLanding` maps every host answer.
+  const pulseLanding = pulseRegistered(delivery) ? deliveryLanding(meta, judging, judging !== null) : 'not-merged';
   // THE PULSE STAYS THE FIRST READING: a landed pulse costs no host call. Only
   // where it refuses on a merge does the route ask `deliverabilityOf`, which
   // asks the host, so a delivery follows the merge

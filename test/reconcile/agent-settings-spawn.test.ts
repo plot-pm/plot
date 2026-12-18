@@ -53,10 +53,9 @@ const source = (file: string) =>
     'utf8',
   );
 
-/** The ten board-role sites; each starts its agent through `startBoardRun`. */
+/** The nine board-role sites; each starts its agent through `startBoardRun`. */
 const SITES = [
   'idea',
-  'reslice',
   'deliver',
   'story',
   'brief-ask',
@@ -83,15 +82,6 @@ test('the command adapter merges this process environment under the request env'
   assert.ok(
     text.includes('{ ...process.env, ...options.env }'),
     'boundedRunProcess must spread process.env under the request env, or every command role loses PLOT_AGENT_SETTINGS',
-  );
-});
-
-test('the SDK connector inherits this process environment and reads the settings file', () => {
-  const text = source('sdk-runner');
-  assert.ok(text.includes('Object.entries(process.env)'), 'sdk-runner.ts must inherit process.env');
-  assert.ok(
-    text.includes('process.env.PLOT_AGENT_SETTINGS'),
-    'sdk-runner.ts must read PLOT_AGENT_SETTINGS, or an SDK role starts with the operator plugins',
   );
 });
 

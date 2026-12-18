@@ -48,9 +48,9 @@ describe('the page addresses the board through its base', () => {
   const assigns = sites(/\blocation\.assign\(/g);
 
   it('reads the population it gates, so an empty read cannot pass', () => {
-    expect(sources.length).toBeGreaterThan(100);
+    expect(sources.length).toBeGreaterThan(70);
     expect(apiLiterals.length).toBeGreaterThan(30);
-    expect(jsxHrefs.length).toBeGreaterThan(20);
+    expect(jsxHrefs.length).toBeGreaterThan(10);
     expect(htmlHrefs.length).toBeGreaterThan(0);
     expect(assigns.length).toBeGreaterThan(0);
   });

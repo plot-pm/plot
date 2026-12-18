@@ -92,14 +92,3 @@ describe('the opener of a ticket', () => {
     expect(Object.keys(JSON.parse(readFileSync(stateFile, 'utf8')))).toEqual(['issues']);
   });
 });
-
-describe('the ticket mark', () => {
-  it('shows for a recorded ticket and stays absent for a ticket with no record', async () => {
-    const { ticketMarkFor } = await import('../../src/app/lib/agent-rows/delivery-readings.ts');
-    const { recordOpenedTicket } = await import('@plot-pm/domain/rules/sprint-ticket-record');
-    const { content } = recordOpenedTicket(sprintText('Active', '- [ ] [p] P'), '2026-11-10', '3301', 'feature/x');
-    expect(ticketMarkFor([content], '3301')).toBe('opened by sprint');
-    expect(ticketMarkFor([content], '330')).toBeNull();
-    expect(ticketMarkFor([], '3301')).toBeNull();
-  });
-});

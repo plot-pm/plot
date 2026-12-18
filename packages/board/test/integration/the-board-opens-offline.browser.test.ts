@@ -127,9 +127,9 @@ describe('the board opens offline', () => {
       expect(await page.locator('[data-offline-line]').count()).toBe(0);
       expect(await page.locator('[data-action-reason]', { hasText: OFFLINE_REASON }).count()).toBe(0);
       expect(await page.getByRole('button', { name: 'Approve', exact: true }).first().getAttribute('aria-disabled')).toBeNull();
-      const write = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/api/fleet-controls'));
+      const write = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/api/approve'));
       const status = await page.evaluate(async () => {
-        const res = await fetch('api/fleet-controls', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '"not an object"' });
+        const res = await fetch('api/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '"not an object"' });
         return res.status;
       });
       expect(status).toBe(400);
@@ -180,7 +180,7 @@ describe('the board opens offline', () => {
     }
   }, 120_000);
 
-  it('opens ?tab=delivery offline on the Delivery tab from the kept extension list, and keeps the tab in the URL', async () => {
+  it('opens ?tab=delivery offline on the Planning tab from the kept extension list, and rewrites the URL', async () => {
     const context = await browser.newContext();
     try {
       const page = await openAndKeep(context, root);
@@ -200,8 +200,8 @@ describe('the board opens offline', () => {
       await context.setOffline(true);
       await page.goto(`${root}?tab=delivery`);
       const current = page.getByRole('navigation', { name: 'Views' }).locator('[aria-current="page"]');
-      await expect.poll(() => current.textContent(), { timeout: 30_000 }).toBe('Delivery');
-      expect(new URL(page.url()).searchParams.get('tab')).toBe('delivery');
+      await expect.poll(() => current.textContent(), { timeout: 30_000 }).toBe('Planning');
+      expect(new URL(page.url()).searchParams.get('tab')).toBe('planning');
     } finally {
       await context.close();
     }
@@ -214,7 +214,7 @@ describe('the board opens offline', () => {
       await context.setOffline(true);
       const answer = await page.evaluate(async () => {
         try {
-          const res = await fetch('api/fleet-controls', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+          const res = await fetch('api/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
           return `answered ${res.status}`;
         } catch (error) {
           return (error as Error).name;

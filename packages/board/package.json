@@ -22,8 +22,6 @@
   },
   "files": [
     "dist/board-server.mjs",
-    "dist/extensions/delivery.mjs",
-    "board-extension.json",
     "plot-agent-manifest.sh",
     "plot-approve.sh",
     "plot-budget.sh",

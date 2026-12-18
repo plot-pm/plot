@@ -1014,8 +1014,8 @@ const PERSON_ROUTES: [string, RegExp, string][] = [
   ['needs-design', /plot-needs-design\.mjs <slug>/, '{"slug":"p"}'],
   ['supersede', /plot-supersede\.mjs --by <successor> <slug>/, '{"slug":"p","by":"q"}'],
   ['story-status', /plot-story-status\.mjs <slug> <status>/, '{"slug":"p","status":"active"}'],
-  ['route-decide', /plot-ask\.mjs['"]? route-decide <pr> <sha> accept\|fixer/, '{"pr":7,"sha":"abc","decision":"accept"}'],
-  ['ticket-plan-retry', /plot-ask\.mjs['"]? ticket-plan-retry <key>/, '{"key":"PROJ-12"}'],
+  ['route-decide', /the board-free route-decide command of the package that provides the action/, '{"pr":7,"sha":"abc","decision":"accept"}'],
+  ['ticket-plan-retry', /the board-free ticket-plan-retry command of the package that provides the action/, '{"key":"PROJ-12"}'],
 ];
 
 for (const [route, bundle, body] of PERSON_ROUTES) {

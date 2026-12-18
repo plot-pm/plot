@@ -28,7 +28,7 @@ import { compareField, describingAs, type Disagreement } from './compare.ts';
  * Today's side is what `refresh` runs when it scans for itself: `scanOnce`
  * (pulse, ages, tip times, branch links, approval dates, idea plans), and the
  * board's own git reads for release versions, unmerged and claim-only
- * branches, re-run here as `fleet.ts` runs them, and `workerQuestions`. The
+ * branches, re-run here, and `workerQuestions`. The
  * snapshot side is the same `scanOnce` with fleetd's `record` hook, carried
  * through a JSON round trip and `RepoSnapshotSchema`, as the channel carries
  * it. Fixtures are the census sandboxes, with a release branch, a claim-only
@@ -48,15 +48,15 @@ const run = (box: Sandbox, args: string[]): string =>
   execFileSync('git', args, { cwd: box.repo, env: box.env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 /**
- * `releaseVersions` in `packages/board/src/server/fleet.ts`, as it reads: `readReleaseVersions`
- * over an uncached `refsGit`, where the snapshot reads through the scan's cached refs.
+ * The board's release-version reading: `readReleaseVersions` over an uncached
+ * `refsGit`, where the snapshot reads through the scan's cached refs.
  */
 const boardReleaseVersions = async (box: Sandbox): Promise<Map<string, string>> => {
   const read = await readReleaseVersions(refsGit({ repoRoot: box.repo, scriptDir: box.scriptsDir }));
   return new Map(read.ok ? Object.entries(read.value) : []);
 };
 
-/** `unmergedBranches` in `packages/board/src/server/fleet.ts`, as it reads. */
+/** The board's unmerged-branch reading: `git branch -r --no-merged` against main. */
 const boardUnmerged = (box: Sandbox, main: string): Set<string> => {
   const found = new Set<string>();
   for (const line of run(box, ['branch', '-r', '--no-merged', `origin/${main}`, '--format=%(refname:short)']).split('\n')) {
@@ -68,7 +68,7 @@ const boardUnmerged = (box: Sandbox, main: string): Set<string> => {
   return found;
 };
 
-/** `claimOnlyBranches` in `packages/board/src/server/fleet.ts`, as it reads. */
+/** The board's claim-only-branch reading: unmerged branches whose tip is a `plot: claim` commit. */
 const boardClaimOnly = async (box: Sandbox, main: string, unmerged: ReadonlySet<string>): Promise<Set<string>> => {
   const found = new Set<string>();
   const refs = refsGit({ repoRoot: box.repo, scriptDir: box.scriptsDir });
@@ -288,27 +288,18 @@ const FIELD_SOURCES: Readonly<Record<string, Source>> = {
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 
-/** Every `entry.<field> =` in `refresh`, and every field of the `ScanState` `scanOnce` writes into the entry. */
-const writtenByRefresh = (): string[] => {
-  const fleet = readFileSync(join(repoRoot, 'packages/board/src/server/fleet.ts'), 'utf8');
-  const start = fleet.indexOf('export async function refresh(');
-  const end = fleet.indexOf('export function freshCacheEntry', start);
-  const body = fleet.slice(start, end);
+/** Every field of the `ScanState` `scanOnce` writes into the cache entry. */
+const writtenByScan = (): string[] => {
   const scan = readFileSync(join(repoRoot, 'packages/fleet/src/shared/fleet-scan.ts'), 'utf8');
   const state = scan.slice(scan.indexOf('export interface ScanState'), scan.indexOf('\n}\n', scan.indexOf('export interface ScanState')));
-  return [
-    ...new Set([
-      ...[...body.matchAll(/entry\.([A-Za-z]+) = /g)].map((m) => m[1]!),
-      ...[...state.matchAll(/^ {2}([A-Za-z]+)\??:/gm)].map((m) => m[1]!),
-    ]),
-  ].sort();
+  return [...new Set([...state.matchAll(/^ {2}([A-Za-z]+)\??:/gm)].map((m) => m[1]!))].sort();
 };
 
-describe('every cache field refresh writes has a source', () => {
+describe('every cache field the scan writes has a source', () => {
   it('names a snapshot key, board state or a declared gap for each field', () => {
-    const written = writtenByRefresh();
-    expect(written.length).toBeGreaterThan(20);
-    expect(written.filter((field) => FIELD_SOURCES[field] === undefined), 'fields refresh writes with no source').toEqual([]);
+    const written = writtenByScan();
+    expect(written.length).toBeGreaterThan(10);
+    expect(written.filter((field) => FIELD_SOURCES[field] === undefined), 'fields the scan writes with no source').toEqual([]);
   });
 
   it('names only real reading keys', () => {
