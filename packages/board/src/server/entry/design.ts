@@ -1,4 +1,4 @@
-// THROUGH THE NARROW PATHS, as `verify.ts` does, so the bundle carries the
+// THROUGH THE NARROW PATHS, so the bundle carries the
 // adapters and rules this command uses and no more.
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { refsRemoteGit } from '@plot-pm/domain/adapters/refs/refs-remote-git';
@@ -14,11 +14,11 @@ import type { CommitSubject } from '@plot-pm/domain/ports/refs';
 import {
   designBranch,
   designRunGoing,
+  pidAlive,
   readDesignState,
   readDesignStatus,
   designStatusLines,
-} from '@plot-pm/fleet/shared/auto-design';
-import { pidAlive } from '@plot-pm/fleet/shared/fleet-run';
+} from '../design-state.ts';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -41,7 +41,7 @@ import type { Printer } from './ladder.ts';
  * pass to fold. It never writes `auto-design-in-flight.json` itself — one
  * writer, fleetd, owns that file.
  *
- * `status` prints the same block `/plot-fleet --status` prints.
+ * `status` prints the spec-run status block.
  *
  * Exit 0 on a `start` or `pr-opened` mark and on `status`; 1 on every refusal.
  */

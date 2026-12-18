@@ -114,17 +114,4 @@ describe('ITEM 7: the board writes no lifecycle transition', () => {
         .test(wouldOffend),
     ).toBe(true);
   });
-
-  it('the auto-deliverer calls the script and never a phase write of its own', () => {
-    const src = fs.readFileSync(path.join(srcDir, '../../fleet/src/shared/auto-deliver.ts'), 'utf8');
-    // It names the script Plot ships…
-    expect(src).toContain('plot-deliver.sh');
-    // …and the reaper, rather than re-deriving merge state from ancestry. A
-    // merged PR reports `state: CLOSED` and squash-merge leaves a branch
-    // permanently ahead of main, so `plot-reap.sh` reading `mergedAt` is the
-    // only thing that gets this right — this module must call it, not copy it.
-    expect(src).toContain('plot-reap.sh');
-    // …and writes no plan file itself.
-    expect(code(src)).not.toMatch(/writeFileSync\([^)]*plan/i);
-  });
 });

@@ -743,7 +743,7 @@ export {
   useSdkConnector,
   type AgentRunChoice,
   type SdkConnector,
-} from '@plot-pm/fleet/shared/agent-run-for';
+} from './role-run-for.ts';
 
 /**
  * Resolve `repoRoot` through symlinks. Plan files are reported as real paths, so

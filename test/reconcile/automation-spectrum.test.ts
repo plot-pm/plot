@@ -169,11 +169,17 @@ const keysInCells = (names: string[]) =>
 const occursInCode = (key: string) =>
   tsSources.some(({ text }) => text.includes(key)) || shellSources.some(({ text }) => text.includes(key));
 
+// Keys the page still names whose only reader left with the agent runtime
+// (infra/remove-the-agent-runtime). docs/docs-describe-the-planning-core
+// rewrites the page; each entry must stay absent from the code.
+const LEFT_WITH_THE_RUNTIME = ['--start-agents'];
+
 test('every key in the Switch and spend-cap columns occurs in the code', () => {
   const keys = keysInCells(['Switch', 'Agent run and spend cap']);
   assert.ok(keys.length >= 20, `only ${keys.length} keys read from the table: ${keys.join(', ')}`);
-  const missing = keys.filter((key) => !occursInCode(key));
+  const missing = keys.filter((key) => !occursInCode(key) && !LEFT_WITH_THE_RUNTIME.includes(key));
   assert.deepEqual(missing, [], `keys on the page that no source in packages/*/src or skills/plot/scripts names`);
+  assert.deepEqual(LEFT_WITH_THE_RUNTIME.filter(occursInCode), [], 'a key LEFT_WITH_THE_RUNTIME names is read again');
 });
 
 // ---------------------------------------------------------------------------
@@ -245,7 +251,6 @@ const EXCLUDED_KEYS: Record<string, { page?: string; header?: string }> = {
   'Delivered index': { page: PAGE_REASON_LAYOUT },
   'Host rate limit': { page: 'a budget of host requests; it moves no station between a person and the fleet' },
   'Jenkins instance': { page: 'names the Jenkins instance that `CI: jenkins` reads; it moves no station' },
-  'Launched pid bound': { page: 'how long fleetd trusts a launched pid as alive; it moves no station between a person and the fleet' },
   'Main branch': { page: PAGE_REASON_LAYOUT },
   People: { page: 'maps handles to names for the board; it moves no station' },
   'Plan directory': { page: PAGE_REASON_LAYOUT },
@@ -268,9 +273,9 @@ const configHeader = () => {
   return lines.slice(0, end).join('\n');
 };
 
-test('the key reader finds the keys the plan names as read through constants and lists', () => {
+test('the key reader finds keys the board reads', () => {
   const { keys } = keysReadByCode();
-  for (const key of ['Release hold', 'Auto-dispatch', 'Notify command', 'Worker bound', 'Slice max tokens', 'Agent runner', 'Agent max spend', 'Plan directory', 'Review required since']) {
+  for (const key of ['Auto-admit', 'Plan directory']) {
     assert.ok(keys.includes(key), `the key reader misses "${key}"; it found ${keys.length} keys`);
   }
 });
@@ -309,11 +314,6 @@ const sourceValue = (rel: string, pattern: RegExp) => {
   return m[1];
 };
 
-const SETTINGS = 'packages/fleet/src/shared/fleet-settings-store.ts';
-const LOOP = 'packages/fleet/src/server/entry/worker-loop.ts';
-const MERGE = 'packages/fleet/src/shared/auto-merge.ts';
-const FLEETD = 'packages/fleet/src/server/entry/registryd-main.ts';
-const offOf = (value: string) => (value === 'false' || value === '' ? 'off' : value);
 
 // Each default: the source value, the value the page documents, and the cell
 // that documents it.
@@ -321,18 +321,6 @@ type DocumentedDefault = { what: string; value: () => string; doc: string; text:
   & ({ row: number; section?: undefined } | { section: string; row?: undefined });
 
 const DEFAULTS: DocumentedDefault[] = [
-  { what: 'Auto-dispatch', value: () => offOf(sourceValue(SETTINGS, /const AUTO_DISPATCH_DEFAULT = (\w+);/)), doc: 'off', row: 3, text: '`Auto-dispatch` off' },
-  { what: 'Parallel agents', value: () => sourceValue(SETTINGS, /const PARALLEL_AGENTS_DEFAULT = (\d+);/), doc: '3', row: 3, text: '`Parallel agents` 3' },
-  { what: 'Machine override', value: () => offOf(sourceValue(SETTINGS, /const MACHINE_OVERRIDE_DEFAULT = (\w+);/)), doc: 'off', row: 3, text: '`Machine override` off' },
-  { what: 'Auto-review', value: () => offOf(sourceValue(SETTINGS, /readConfigAsync\(opts, AUTO_REVIEW_SWITCH_KEY, '([^']*)'\)/)), doc: 'off', row: 6, text: '`Auto-review` off' },
-  { what: 'Auto-verify', value: () => offOf(sourceValue(SETTINGS, /readConfigAsync\(opts, AUTO_VERIFY_SWITCH_KEY, '([^']*)'\)/)), doc: 'off', row: 11, text: '`Auto-verify` off' },
-  { what: 'Auto-design', value: () => offOf(sourceValue(SETTINGS, /readConfigAsync\(opts, AUTO_DESIGN_SWITCH_KEY, '([^']*)'\)/)), doc: 'off', row: 0, text: '`Auto-design` off' },
-  { what: 'Worker bound in the worker loop', value: () => sourceValue(LOOP, /configKey\(worktree, 'Worker bound'\), (\d+)\)/), doc: '28800', row: 4, text: '`Worker bound` 28800' },
-  { what: 'Correction budget in the worker loop', value: () => sourceValue(LOOP, /configKey\(worktree, 'Correction budget'\), (\d+)\)/), doc: '2', row: 4, text: '`Correction budget` 2' },
-  { what: 'Checks wait in the worker loop', value: () => sourceValue(LOOP, /configKey\(worktree, 'Checks wait'\), (\d+)\)/), doc: '1800', section: 'Defaults on which readers disagree', text: '1800 seconds in the worker loop' },
-  { what: 'Checks wait in fleetd', value: () => sourceValue(MERGE, /readConfig\(opts, 'Checks wait', '(\d+)'\)/), doc: '3600', section: 'Defaults on which readers disagree', text: '3600 seconds in fleetd' },
-  { what: 'Release hold', value: () => sourceValue(MERGE, /readConfig\(opts, RELEASE_HOLD_KEY, '(\w+)'\)/), doc: 'off', row: 12, text: '`Release hold` absent reads as `off`' },
-  { what: 'Main repair bound', value: () => sourceValue(FLEETD, /'Main repair bound', '(\d+)'\)/), doc: '3600', row: 9, text: '`Main repair bound` 3600' },
   { what: 'Slice max runs', value: () => sourceValue('packages/domain/src/rules/run-limit.ts', /DEFAULT_SLICE_MAX_RUNS = (\d+);/), doc: '12', row: 4, text: '`Slice max runs` (12 runs per slice' },
   { what: 'FIXER_ATTEMPTS_BUDGET', value: () => sourceValue('packages/domain/src/rules/attempt-budget.ts', /FIXER_ATTEMPTS_BUDGET = (\d+);/), doc: '2', row: 7, text: '`FIXER_ATTEMPTS_BUDGET` = 2' },
 ];

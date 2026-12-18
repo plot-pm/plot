@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { EXIT, GATES, commandOf, pathOf, runGates, type Gate } from '../../src/server/entry/gate.ts';
-import { GATES as WORK_GATES, NAME_ONLY_GATES } from '../../src/server/entry/work-gate.ts';
 
 /**
  * The dispatch of `plot-gate.mjs`: which gates run for a command, how their
@@ -63,29 +62,10 @@ describe('the gate table', () => {
     expect(await run([...GATES], 'all', '')).toEqual({ code: EXIT.allow, warned: [] });
   });
 
-  it('registers brief-name, work-controller and brief-push in the work entry, and an empty command still allows', async () => {
-    expect(WORK_GATES.map((g) => g.name)).toEqual(['brief-name', 'work-controller', 'brief-push']);
-    expect(await run([...WORK_GATES], 'all', '')).toEqual({ code: EXIT.allow, warned: [] });
-  });
-
-  it('answers each gate name from exactly one entry', () => {
-    const publicNames = GATES.map((g) => g.name);
-    const workNames = [...WORK_GATES, ...NAME_ONLY_GATES].map((g) => g.name);
-    expect(publicNames.filter((n) => workNames.includes(n))).toEqual([]);
-  });
-
-  it('keeps role-deny out of both --all tables — reachable only by name, through the work entry', () => {
-    expect(GATES.map((g) => g.name)).not.toContain('role-deny');
-    expect(WORK_GATES.map((g) => g.name)).not.toContain('role-deny');
-    expect(NAME_ONLY_GATES.map((g) => g.name)).toEqual(['role-deny']);
-  });
-
   it('does not let --all apply role-deny to a pinned merge the controller gates allow', async () => {
-    for (const table of [GATES, WORK_GATES]) {
-      const { code, warned } = await run([...table], 'all', 'gh pr merge 42 --match-head-commit deadbeef');
-      expect(code).toBe(EXIT.allow);
-      expect(warned).toEqual([]);
-    }
+    const { code, warned } = await run([...GATES], 'all', 'gh pr merge 42 --match-head-commit deadbeef');
+    expect(code).toBe(EXIT.allow);
+    expect(warned).toEqual([]);
   });
 });
 

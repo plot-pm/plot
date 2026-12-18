@@ -1,9 +1,9 @@
-// A declared `State branch` must survive every path that deletes a ref.
+// A declared `State branch` gets no deletion command from the reconcile scan.
 //
 // The state branch is merged into the default branch by the sync and is often a
-// squash-merged or contained ref, which is the exact shape each sweep deletes.
-// Each test declares the key, makes the state branch look finished to the path
-// under test, and asserts the ref is still there afterwards.
+// squash-merged or contained ref, which is the shape a sweep deletes. The test
+// declares the key, makes the state branch look finished, and asserts the scan
+// proposes no deletion for it.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -15,10 +15,7 @@ import { restPullsAsPrList } from './rest-pulls-shim.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
-const reap = path.join(scripts, 'plot-reap.sh');
-const releaseRefs = path.join(scripts, 'plot-release-refs.sh');
 const reconcileScan = path.join(scripts, 'plot-reconcile-scan.sh');
-const dispatch = path.join(scripts, 'plot-dispatch.sh');
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
@@ -83,48 +80,6 @@ const envWith = (bin: string) => {
   return env;
 };
 
-const localHas = (repo: string, branch: string) => {
-  try { git(repo, 'show-ref', '-q', '--verify', `refs/heads/${branch}`); return true; } catch { return false; }
-};
-const remoteHas = (repo: string, branch: string) => git(repo, 'ls-remote', '--heads', 'origin', branch).trim() !== '';
-
-const PLAN_NAMING_STATE = `# A plan
-
-## Status
-
-- **Phase:** Delivered
-- **Type:** feature
-- **Delivered:** 2026-11-08
-
-## Waves
-
-### Records (Branch: ${STATE}, PR: #7)
-
-A wave naming the state branch.
-
-### Control (Branch: feature/control, PR: #7)
-
-A merged slice branch, so the run proves it reads this plan at all.
-`;
-
-test('plot-release-refs keeps the state branch even when a delivered plan names it and its PR merged', () => {
-  const { tmp, repo } = makeRepo(PLAN_NAMING_STATE);
-  git(repo, 'branch', 'feature/control');
-  git(repo, 'push', '-q', 'origin', 'feature/control');
-  const out = execFileSync('bash', [releaseRefs, '--yes', 'a-plan'],
-    { encoding: 'utf8', cwd: repo, env: envWith(stubGh(tmp)) });
-  assert.ok(!remoteHas(repo, 'feature/control'), `the control branch should be released, so the plan was read:\n${out}`);
-  assert.ok(remoteHas(repo, STATE), `the state branch lost its remote ref:\n${out}`);
-});
-
-test('plot-reap keeps a local state branch the host reports merged', () => {
-  const { tmp, repo } = makeRepo('# A plan\n');
-  const env = envWith(stubGh(tmp));
-  execFileSync('bash', [reap, '--dry-run'], { encoding: 'utf8', cwd: repo, env });
-  const out = execFileSync('bash', [reap, '--yes'], { encoding: 'utf8', cwd: repo, env });
-  assert.ok(localHas(repo, STATE), `plot-reap deleted the local state branch:\n${out}`);
-});
-
 test('plot-reconcile-scan lists no deletion candidate for the state branch', () => {
   const { tmp, repo } = makeRepo('# A plan\n');
   git(repo, 'merge', '-q', '--no-edit', STATE);
@@ -134,12 +89,3 @@ test('plot-reconcile-scan lists no deletion candidate for the state branch', () 
   assert.doesNotMatch(out, /git branch -D plot\/state/, `the scan proposes deleting the local state branch:\n${out}`);
 });
 
-test('plot-dispatch deletes only its own plot/start- booking branch', () => {
-  // The dispatch script's local deletions are `git branch -D "$bookbr"`, and
-  // bookbr is always `plot/start-<slug>`.
-  const body = fs.readFileSync(dispatch, 'utf8');
-  const sites = body.split('\n').filter((l) => /git branch -D/.test(l));
-  assert.ok(sites.length > 0);
-  for (const line of sites) assert.match(line, /"\$bookbr"/, `an unexpected branch deletion: ${line}`);
-  assert.match(body, /bookbr="plot\/start-/);
-});

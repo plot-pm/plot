@@ -115,11 +115,11 @@ test('init: reads the existing convention before proposing one', () => {
     'the proposal must follow what the repo already does');
 });
 
-test('init: never moves existing worktrees — that is --migrate', () => {
+test('init: never moves existing worktrees — a person does', () => {
   assert.match(skill, /Never move existing worktrees/,
-    'adoption is additive; relocating is a different command');
-  assert.match(skill, /--migrate/,
-    'the skill must name where relocation belongs');
+    'adoption is additive; relocating is not its job');
+  assert.match(skill, /Moving existing worktrees is\s+a person's job/,
+    'the skill must name who relocates');
 });
 
 test('init: a decline writes neither half', () => {
@@ -153,15 +153,6 @@ test('init: leaves .git/info/exclude to plot-dispatch', () => {
     'the guardrail must keep the desk rule with dispatch');
   assert.match(skill, /invisible to a worktree cut from an\nolder branch/,
     'the skill must say why that rule is per-clone');
-});
-
-test('init: the desk exclusion is still written by plot-dispatch.sh', () => {
-  // The other half of the same claim, asserted against the script that owns it
-  // so this test fails if the rule is ever quietly moved into adoption.
-  const dispatch = fs.readFileSync(
-    path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-dispatch.sh'), 'utf8');
-  assert.match(dispatch, /info\/exclude/,
-    'plot-dispatch.sh must still own the desk-level exclusion');
 });
 
 // ── The default this proposal changes ───────────────────────────────────────

@@ -40,7 +40,7 @@ import { SLUG_RE } from './http.ts';
 import { activeParts, readIssuesClosed, type BuiltinServing } from './builtin-extensions.ts';
 import { startEventHub } from './channel-events.ts';
 import { extensionListing, handleExtensionRequest } from './extensions.ts';
-import { logDir, processLog, truncateInherited } from '@plot-pm/fleet/shared/process-log';
+import { logDir, processLog, truncateInherited } from './process-log.ts';
 // Inlined at build time by esbuild's text loader — the artifact is a single
 // self-contained file, served from memory (no filesystem static serving, so no
 // path-traversal surface).

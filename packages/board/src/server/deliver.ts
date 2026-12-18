@@ -18,7 +18,7 @@ import { markBoardRun, readRunState, startBoardRun } from './board-run.ts';
 import { recordActionReceipt } from './action-receipt.ts';
 import { deliveryReadings, pulseRegistered } from './delivery-readings.ts';
 import { isSameOrigin, readJsonBody, SLUG_RE } from './http.ts';
-import { bodyBranch } from '@plot-pm/fleet/shared/dispatch-command';
+import { bodyBranch } from './dispatch-reading.ts';
 import { planSlug } from '@plot-pm/domain/rules/auto-dispatch';
 import { PlanMetaSchema } from '../contract/schema.ts';
 import {
@@ -103,8 +103,8 @@ export function deliverPromptPath(repoRoot: string, slug: string): string {
 }
 
 /** Where the command's own words go — the neighbourhood `idea` established. */
-export { deliverLogPath } from '@plot-pm/fleet/shared/action-log';
-import { deliverLogPath } from '@plot-pm/fleet/shared/action-log';
+export { deliverLogPath } from './action-log.ts';
+import { deliverLogPath } from './action-log.ts';
 
 /** Where the outcome is recorded, so a later GET can read it back. */
 function deliverStatePath(repoRoot: string, slug: string): string {

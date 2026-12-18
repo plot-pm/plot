@@ -1,7 +1,8 @@
-// Contract test for the `State branch` read path of plot-dispatch.sh: where a
-// key is declared the plan's records are read from the state ref united with
-// origin/<default>, the state ref winning per path; with no key, or with a
-// state ref the clone does not hold, origin/<default> alone answers.
+// Contract test for the `State branch` read path of plot-reconcile-scan.sh:
+// where a key is declared the plan's records are read from the state ref
+// united with origin/<default>, the state ref winning per path; with no key,
+// or with a state ref the clone does not hold, origin/<default> alone answers.
+// Once the key is removed, section 26 names the records still on the state ref.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -12,7 +13,7 @@ import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
-const dispatch = path.join(scripts, 'plot-dispatch.sh');
+const scanScript = path.join(scripts, 'plot-reconcile-scan.sh');
 const recordRef = path.join(scripts, 'board', 'plot-record-ref.mjs');
 
 delete process.env.PLOT_REPO_ROOT;
@@ -74,45 +75,11 @@ function publishState(repo: string, phase: string) {
   git(repo, 'fetch', '-q', 'origin');
 }
 
-const dry = (repo: string) =>
-  spawnSync('bash', [dispatch, '--dry-run', '--offline', 'fan'], { encoding: 'utf8', cwd: repo });
-
 before(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-state-read-'));
 });
 after(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
-});
-
-test('state-branch read: a plan only the state ref holds is dispatched', () => {
-  const repo = sandbox('only-state', { mainPhase: null, stateKey: 'plot/state' });
-  publishState(repo, 'Approved');
-  const out = dry(repo);
-  assert.equal(out.status, 0, out.stderr + out.stdout);
-  assert.match(out.stdout, /feature\/one/);
-});
-
-test('state-branch read: the state ref wins where a path is on both refs', () => {
-  const repo = sandbox('both', { mainPhase: 'Draft', stateKey: 'plot/state' });
-  publishState(repo, 'Approved');
-  const out = dry(repo);
-  assert.equal(out.status, 0, out.stderr + out.stdout);
-  assert.match(out.stdout, /feature\/one/);
-});
-
-test('state-branch read: a declared key with no state ref in the clone reads origin/main alone', () => {
-  const repo = sandbox('absent', { mainPhase: 'Approved', stateKey: 'plot/state' });
-  const out = dry(repo);
-  assert.equal(out.status, 0, out.stderr + out.stdout);
-  assert.match(out.stdout, /feature\/one/);
-});
-
-test('state-branch read: with no key a state ref is never read', () => {
-  const repo = sandbox('nokey', { mainPhase: null, stateKey: '' });
-  publishState(repo, 'Approved');
-  const out = dry(repo);
-  assert.notEqual(out.status, 0, 'a plan only the state ref holds must stay invisible with no key');
-  assert.doesNotMatch(out.stdout, /feature\/one/);
 });
 
 test('state-branch read: the ref bundle names the state ref for a path it holds, and origin/main otherwise', () => {
@@ -134,7 +101,7 @@ test('state-branch read: reconcile reports a plot/state ahead of main once the k
   // A record main does not hold: equal trees count as synced (recordsAhead), so
   // a state commit with main's content strands nothing and reports nothing.
   publishState(repo, 'Delivered');
-  const scan = spawnSync('bash', [path.join(scripts, 'plot-reconcile-scan.sh'), '--offline'], { encoding: 'utf8', cwd: repo });
+  const scan = spawnSync('bash', [scanScript, '--offline'], { encoding: 'utf8', cwd: repo });
   assert.equal(scan.status, 0, scan.stderr + scan.stdout);
   assert.match(scan.stdout, /== Removed State branch key ==/);
   assert.match(scan.stdout, /plot\/state is 1 ahead of main/);
@@ -144,7 +111,29 @@ test('state-branch read: reconcile reports a plot/state ahead of main once the k
 test('state-branch read: reconcile stays silent with the key declared', () => {
   const repo = sandbox('kept-key', { mainPhase: 'Approved', stateKey: 'plot/state' });
   publishState(repo, 'Approved');
-  const scan = spawnSync('bash', [path.join(scripts, 'plot-reconcile-scan.sh'), '--offline'], { encoding: 'utf8', cwd: repo });
+  const scan = spawnSync('bash', [scanScript, '--offline'], { encoding: 'utf8', cwd: repo });
   assert.equal(scan.status, 0, scan.stderr + scan.stdout);
   assert.doesNotMatch(scan.stdout, /Removed State branch key/);
+});
+
+/** Section 2 of a scan of a plan whose branch merged, with `plot/state` holding `Delivered`. */
+const section2 = (name: string, stateKey: string) => {
+  const repo = sandbox(name, { mainPhase: 'Approved', stateKey });
+  publishState(repo, 'Delivered');
+  git(repo, 'push', '-q', 'origin', 'main:feature/one');
+  git(repo, 'fetch', '-q', 'origin');
+  const scan = spawnSync('bash', [scanScript, '--offline'], { encoding: 'utf8', cwd: repo });
+  assert.equal(scan.status, 0, scan.stderr + scan.stdout);
+  return scan.stdout.slice(scan.stdout.indexOf('== 2.'), scan.stdout.indexOf('== 3.'));
+};
+
+test('state-branch read: with the key declared, section 2 reads the phase the state ref holds', () => {
+  const section = section2('declared-phase', 'plot/state');
+  assert.doesNotMatch(section, /2026-01-01-fan\.md/,
+    `a plan the state ref records as Delivered is not merged-not-delivered:\n${section}`);
+});
+
+test('state-branch read: with no key, section 2 reads origin/main and names the plan', () => {
+  const section = section2('undeclared-phase', '');
+  assert.match(section, /2026-01-01-fan\.md — impl branch merged/, section);
 });

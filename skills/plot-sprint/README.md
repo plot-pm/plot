@@ -21,8 +21,6 @@ Helper scripts live with the hub, in `skills/plot/scripts/`:
 | `plot-sprint-candidates.sh` | Create step 4 — every unfinished plan with its title, story and changelog, so the goal can be read against them. Collects; ranks nothing |
 | `plot-sprint-release.sh` | Close step 2b and `/plot-release` — the sprint's `Release:` target and per-item states |
 
-> **Automated runner:** `ralph-sprint.sh` and the `/ralph-plot-sprint` iteration skill have moved to [`skills/ralph-plot-sprint/`](../ralph-plot-sprint/). Install from there.
-
 ## Tier
 
 Reusable/publishable. Project-agnostic — works with any repo that adopts Plot conventions.

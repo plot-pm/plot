@@ -13,7 +13,7 @@ import { refsFixture } from '../src/adapters/refs/refs-fixture.ts';
 // `Trees.changedUnder` and `Refs.lastCommitTouching` against a real
 // repository, and their fixtures.
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'skills', 'plot', 'scripts');
-const BUNDLE = 'skills/plot/scripts/board/plot-worker-loop.mjs';
+const BUNDLE = 'skills/plot/scripts/board/plot-ask.mjs';
 
 const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 

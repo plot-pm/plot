@@ -44,10 +44,6 @@
 #                       The same key bounds a free agent's wait for work,
 #                       which then ends `free-wait-expired`, and the automatic
 #                       verify and design runs, which read `0` as the default.
-#   Temp sweep after    hours before `plot-reap.sh --sweep-temp` removes an
-#                       owned `$TMPDIR/plot-*` entry or a dead pid's budget
-#                       memo that a SIGKILL left behind. Default 24; a value
-#                       that is not a whole number is refused by the sweep.
 #   Agent registry     the directory the dispatcher writes agent manifests to,
 #                       read by the board's registry. Default `.plot/agents`
 #                       (repo-relative, gitignored, hence per-worktree). A board

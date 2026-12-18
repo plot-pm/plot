@@ -1,4 +1,4 @@
-// The adoption guide and the `plot-fleet` sample point a reader at the
+// The adoption guide points a reader at the
 // installed plugin, `~/.claude/plugins/cache/<marketplace>/plot/<version>/`.
 // `~/.claude/plugins/marketplaces/<marketplace>/` is the marketplace's git
 // checkout and can carry unreleased commits, so a `marketplaces/` path may
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-const DOCS = ['docs/adoption-guide.md', 'skills/plot-fleet/SKILL.md'];
+const DOCS = ['docs/adoption-guide.md'];
 
 /** The sentences of a text, split at a full stop followed by white space, and at blank lines. */
 const sentencesOf = (text: string) => text.split(/(?<=\.)\s+|\n\s*\n/);

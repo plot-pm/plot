@@ -18,7 +18,6 @@ Plot replaces issue trackers with git-native planning: markdown plan files on br
 | `plot-sprint/SKILL.md` | Sprint: time-boxed coordination with MoSCoW priorities (5 subcommands) |
 | `plot/scripts/plot-pr-state.sh` | Helper: query plan PR state (draft/ready/merged/closed) |
 | `plot/scripts/plot-impl-status.sh` | Helper: query all impl PR states for a slug from plan on main |
-| `plot/scripts/plot-review-status.sh` | Helper: check review freshness for sprint items |
 | `plot/scripts/plot-sprint-candidates.sh` | Helper: every unfinished plan with its title, story and changelog, for the goal-driven sprint proposal |
 | `plot/scripts/plot-sprint-release.sh` | Helper: a sprint's `Release:` target and per-item states, for the release gate |
 | `plot/scripts/plot-update-board.sh` | Helper: update GitHub Projects board status for a PR |

@@ -66,8 +66,8 @@
 #   7. Uncut slices           — a `### ` wave heading carrying MORE THAN ONE
 #                                 branch line. A wave holds exactly one branch
 #                                 (MANIFESTO.md); one holding several is a shape
-#                                 /plot-reslice can repair. ACTIONABLE BUT
-#                                 NON-BLOCKING — someone runs /plot-reslice, so
+#                                 a person repairs by hand. ACTIONABLE BUT
+#                                 NON-BLOCKING — a person splits it, so
 #                                 it sits before index drift, and it is kept out
 #                                 of the `attention` count for the same reason
 #                                 index drift is: nothing is blocked by a shape
@@ -749,14 +749,6 @@ claim_age_days() { # $1=branch → integer days
   echo $(( (now - when) / 86400 ))
 }
 
-# Branches the plans gave up, one `branch<TAB>plan<TAB>date` row each, from
-# `branchGivenUpBy` (the reaper's rule) through `board/plot-given-up.mjs`: once
-# per reconcile pass. Absent is not false — no bundle, no node, no plans or a
-# failing bundle leave it empty, and every branch keeps its other classification.
-GIVEN_UP=$(printf '%s\n' "$plan_json" | node "$script_dir/board/plot-given-up.mjs" "$ACTIVE_DIR" 2>/dev/null) || GIVEN_UP=""
-# $1=branch → "kept by <plan file> (deferred <date>)" when the plans gave it up, else nothing
-given_up_row() { printf '%s\n' "$GIVEN_UP" | awk -F'\t' -v b="$1" '$1 == b { n = split($2, p, "/"); print "kept by " p[n] " (deferred " $3 ")"; exit }'; }
-
 # Is this branch an ANCESTOR of some open PR's head — work in flight on a
 # stack, rather than work nobody picked up? Echoes the PR number of the first
 # such PR, or nothing. Asking only "is it the head" (the test above) misses
@@ -890,7 +882,6 @@ n_drift=0; n_mnd=0; n_stale=0; n_att=0; n_conc=0; n_claims=0; n_unrel=0
 n_unsliced=0; n_prose=0; n_unplanned_members=0; n_sprint_unset=0; n_sprint_mismatch=0
 n_stale_tally=0; n_idx=0; n_double=0
 n_rounds_drift=0; n_sprint_idx=0; n_sprint_ship=0; n_stated=0; n_unclaimed=0; n_merged_refs=0
-n_review_bypass=0
 n_no_changeset=0
 
 # ---------------------------------------------------------------------------
@@ -1211,7 +1202,7 @@ echo
 echo "== 3. Stale branches =="
 stale_out=""
 claims_out=""
-contained_out=""; kept_out=""
+contained_out=""
 
 # Count how many branches are ahead of main — the number we would have reported
 # if PR state were available. Only counted when suppressing; otherwise derived
@@ -1254,22 +1245,16 @@ while IFS= read -r b; do
   # falls into "ahead of main → orphan", which is doubly wrong — it is not
   # ahead, and "orphan" hides that a worker may be alive there.
   if is_empty_claim "$b"; then
-    if [ -n "$(given_up_row "$b")" ]; then
-      claims_out+="  origin/$b — abandoned claim (plan says deferred/moved) → deletion candidate\n"
-      claims_out+="    fix: git push origin --delete $b\n"
+    age_d=$(claim_age_days "$b")
+    if [ "$CLAIM_STALE_H" -gt 0 ] && [ $((age_d * 24)) -ge "$CLAIM_STALE_H" ]; then
+      # Stale is EVIDENCE, not permission: still no deletion command, because
+      # a slow worker and a dead one look identical and one of them is doing
+      # real work. The age lets a human decide; the tool must not.
+      claims_out+="  origin/$b — still claimed, no commits, ${age_d}d old → stale, needs judgment\n"
     else
-      age_d=$(claim_age_days "$b")
-      if [ "$CLAIM_STALE_H" -gt 0 ] && [ $((age_d * 24)) -ge "$CLAIM_STALE_H" ]; then
-        # Stale is EVIDENCE, not permission: still no deletion command, because
-        # a slow worker and a dead one look identical and one of them is doing
-        # real work. The age lets a human decide; the tool must not.
-        claims_out+="  origin/$b — still claimed, no commits, ${age_d}d old → stale, needs judgment\n"
-        claims_out+="    inspect: plot-dispatch.sh --status   # is its worker alive?\n"
-      else
-        claims_out+="  origin/$b — still claimed, no commits → needs judgment (worker thinking, or dead)\n"
-        claims_out+="    inspect: git log -1 --format='claimed %cr' origin/$b\n"
-      fi
+      claims_out+="  origin/$b — still claimed, no commits → needs judgment (worker thinking, or dead)\n"
     fi
+    claims_out+="    inspect: git log -1 --format='claimed %cr' origin/$b\n"
     n_claims=$((n_claims + 1)); continue
   fi
   if [ "$is_merged" = 1 ]; then
@@ -1321,7 +1306,6 @@ while IFS= read -r b; do
       # `merged_pr_heads` lines shaped exactly `<pr_number> <branch>`.
       merged_pr_heads=$(printf '%s\n%s %s\n' "$merged_pr_heads" "$pr_num" "$b" | grep .); n_stale=$((n_stale + 1)); continue
     fi
-    gu=$(given_up_row "$b"); [ -z "$gu" ] || { kept_out+="  origin/$b — $gu → not stale\n"; continue; }
     stale_out+="  origin/$b — ahead of $MAIN, no open PR → orphan (needs judgment)\n"
     stale_out+="    inspect: git log --oneline origin/$MAIN..origin/$b\n"
   fi
@@ -1345,7 +1329,7 @@ else
   # Printed rather than silent: the section stays honest about what it examined
   # and rejected. A scan that quietly drops findings is what this plan was
   # written to fix — "silence reads as health".
-  printf '%b' "${contained_out:+\n  -- contained in an open PR (work in flight, not stale) --\n$contained_out}${kept_out:+\n  -- kept by a deferred or moved slice (a plan keeps this ref; not stale) --\n$kept_out}"
+  printf '%b' "${contained_out:+\n  -- contained in an open PR (work in flight, not stale) --\n$contained_out}"
 fi
 echo
 
@@ -1456,10 +1440,10 @@ echo
 # 7. Uncut slices
 #
 # A wave holds exactly one branch (MANIFESTO.md): a `### ` heading carrying MORE
-# THAN ONE branch line is a shape /plot-reslice can repair. This section reports
+# THAN ONE branch line is a shape a person repairs. This section reports
 # every such heading — its plan file, its heading, and its branch count — and
 # repairs nothing. That is Manifesto Principle 3's split: this collects,
-# /plot-reslice and a person conclude.
+# a person concludes.
 #
 # IT DOES NOT GATE, and that is load-bearing, not a preference. /plot-deliver's
 # delivery-landed gate and the /plot hygiene line both read `attention=` from
@@ -1469,7 +1453,7 @@ echo
 # its own footer counter (`unsliced_waves=`) exactly as index drift carries
 # `index_drift=`, and stays out of `attention`.
 #
-# PLACEMENT: it is actionable (someone runs /plot-reslice) where index drift is
+# PLACEMENT: it is actionable (a person splits it) where index drift is
 # pure convenience, so it sits BEFORE index drift. What puts it outside the
 # delivery gate is the `== blocking sections end ==` marker above, not its
 # number — this section has been 7 since index drift moved to 9 and then 10,
@@ -1482,14 +1466,14 @@ echo
 # exact defect. A file with no `Phase:` is not a plan (phase == NONE) and is
 # skipped, the same rule section 1 applies. A `complete`/`released` wave is
 # history and still counts: hiding it would be lying about the estate, and
-# /plot-reslice declines the waves it should — that is a constraint on the
+# a person declines the waves they should — that is a constraint on the
 # REPAIR, not on the REPORT.
 #
 # A CHAIN (each branch waiting for the one before it) is a SEQUENCE, not an
 # uncut heading — `isChainedHeading` (`@plot-pm/domain/rules/slice-chain`),
 # asked per heading through `board/plot-slice-chain.mjs` rather than
 # duplicated in jq (docs/shell-and-domain.md: once per reconcile pass).
-echo "== 7. Uncut slices (a slice holds one branch — candidate /plot-reslice) =="
+echo "== 7. Uncut slices (a slice holds one branch — split it by hand) =="
 unsliced_out=""
 if [ -n "$plan_json" ] && [ -f "$script_dir/board/plot-slice-chain.mjs" ] && command -v node >/dev/null 2>&1; then
     # One `node` start for the whole reconcile run, not one per wave
@@ -1505,11 +1489,11 @@ if [ -n "$plan_json" ] && [ -f "$script_dir/board/plot-slice-chain.mjs" ] && com
       [ "$verdict" = "chained" ] && continue
       base=$(basename "$f"); slug=$(echo "$base" | sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}-//')
       # An unnamed wave (branches before any `### `) has no heading to
-      # name; say so rather than print an empty token. /plot-reslice is the
+      # name; say so rather than print an empty token. A person's split is the
       # repair, and it needs a human to name the slices and argue their
       # order — so the verb is `reslice:`, not `fix:`: a person
       # must decide, exactly as the index-drift section's is `optional:`.
-      unsliced_out+="  $base — wave '${wname:-(unnamed wave)}' carries $wcount branch lines (a wave holds one)\n    reslice: /plot-reslice ${slug%.md}\n"
+      unsliced_out+="  $base — wave '${wname:-(unnamed wave)}' carries $wcount branch lines (a wave holds one)\n    reslice: split ${slug%.md} into one slice per branch\n"
       n_unsliced=$((n_unsliced + 1))
     done < <(paste -d "$US" \
       <(printf '%s\n' "$plan_json" | jq -r "$_uc_sel"'| [$f, .name, (.branches | length | tostring)] | join("'"$US"'")') \
@@ -2587,29 +2571,6 @@ else
 fi
 echo
 
-# ---------------------------------------------------------------------------
-# 20a. Review bypass
-#
-# A PR merged after `Review required since` with no passing `plot/review` and
-# no `review-bypass:` comment. Evidence for a person to read, never a gate.
-#
-# THE RULE IS THE DOMAIN'S. `board/plot-review-bypass.mjs` lists the merged PRs
-# and reads each one's `plot/review` status and comments through the Host port,
-# then asks `reviewBypasses`. This section holds no condition: it prints the
-# bundle's answer and counts its `  PR #` lines. A PR whose read failed is named
-# by the bundle as unread and is never counted as clean; with no
-# `Review required since` key the bundle says so and reports nothing.
-echo "== 20a. Review bypass (a merge with no passing plot/review and no bypass note — a person decides) =="
-review_bypass_bundle="$script_dir/board/plot-review-bypass.mjs"
-if [ -f "$review_bypass_bundle" ] && command -v node >/dev/null 2>&1; then
-  review_bypass_out=$(node "$review_bypass_bundle" --since "$(bash "$script_dir/plot-config.sh" get 'Review required since' '')" --limit "$MERGED_PR_LIMIT")
-  printf '%s\n' "$review_bypass_out"
-  n_review_bypass=$(printf '%s\n' "$review_bypass_out" | grep -c '^  PR #')
-else
-  echo "  (not evaluated — board/plot-review-bypass.mjs or node is missing)"
-fi
-echo
-
 echo "== 21. Desks (a worktree the fleet left behind — a person decides) =="
 # THE READINGS ARE TAKEN HERE AND THE VERDICT IS THE RULE'S. This section
 # collects what is measurable about every worktree and asks
@@ -2674,8 +2635,8 @@ else
     d_marker=false
     ls "$dwt"/PLOT-BLOCKED* >/dev/null 2>&1 && d_marker=true
     d_clean=true
-    # The paths the reaper counts, through the reaper's own helper: a desk
-    # `plot-reap.sh` removes must not read here as `uncommitted-changes`.
+    # The paths `plot-desk-dirt.sh` counts: the one reading every desk reader
+    # shares.
     [ -n "$(desk_dirt "$dwt" | head -1)" ] && d_clean=false
     d_main=false
     [ "$dshort" = "$MAIN" ] && d_main=true
@@ -3289,13 +3250,7 @@ echo
 # ---------------------------------------------------------------------------
 # 25. Temp paths and ledger locks a killed process left behind.
 #
-# THREE COUNTS, EACH ITS OWN FOOTER KEY. `temp_sweepable=` is what
-# `plot-reap.sh --sweep-temp` would remove — asked of the reaper in its dry-run
-# form, so the scan and the sweep cannot disagree about the rule. On a machine
-# with no supervisor running `--sweep-temp`, this is the only place the backlog
-# shows.
-#
-# `legacy_tmp_caches=` counts the fleet-scan host-state caches that releases
+# TWO COUNTS, EACH ITS OWN FOOTER KEY. `legacy_tmp_caches=` counts the fleet-scan host-state caches that releases
 # before `plot-tmp.sh` left as template-less `tmp.*` directories — one per scan,
 # about 955 files each. A `tmp.*` directory counts only when it holds one of the
 # four files the scan wrote there. IT PRINTS NO REMOVAL COMMAND: `tmp.*` is
@@ -3309,11 +3264,7 @@ echo
 # REPORTS AND NEVER GATES. Below `== blocking sections end ==`, out of
 # `attention=`.
 echo "== 25. Temp paths and ledger locks a killed process left behind (a person decides) =="
-n_temp_sweepable=0; n_legacy_tmp=0; n_broken_locks=0
-temp_summary=$(bash "$script_dir/plot-reap.sh" --sweep-temp --dry-run 2>/dev/null | grep '^temp-summary:' | tail -1)
-case "$temp_summary" in
-  *" swept="*) n_temp_sweepable=$(printf '%s' "$temp_summary" | sed -E 's/.* swept=([0-9]+).*/\1/') ;;
-esac
+n_legacy_tmp=0; n_broken_locks=0
 legacy_root="${TMPDIR:-/tmp}"
 if [ -d "$legacy_root" ]; then
   while IFS= read -r legacy_dir; do
@@ -3326,17 +3277,13 @@ if [ -d "$legacy_root" ]; then
 fi
 broken_file="${PLOT_BUDGET_HOME:-${HOME:-}/.plot/state}/budget-lock-broken.tsv"
 [ -f "$broken_file" ] && n_broken_locks=$(wc -l < "$broken_file" | tr -d ' ')
-if [ "$n_temp_sweepable" -gt 0 ]; then
-  echo "  $n_temp_sweepable temp entr(ies) past the sweep's age bound — see: plot-reap.sh --sweep-temp"
-  echo "    remove: plot-reap.sh --sweep-temp --yes"
-fi
 if [ "$n_legacy_tmp" -gt 0 ]; then
   echo "  $n_legacy_tmp fleet-scan cache(s) from an earlier release, left as tmp.* directories"
   echo "    decide: a person removes these by exact path; no sweep matches tmp.*"
 fi
 [ "$n_broken_locks" -gt 0 ] && echo "  $n_broken_locks stale budget-ledger lock(s) broken — see: $broken_file"
-if [ "$n_temp_sweepable" -eq 0 ] && [ "$n_legacy_tmp" -eq 0 ] && [ "$n_broken_locks" -eq 0 ]; then
-  echo "  (none — nothing past the sweep's bound, no legacy cache, no broken lock)"
+if [ "$n_legacy_tmp" -eq 0 ] && [ "$n_broken_locks" -eq 0 ]; then
+  echo "  (none — no legacy cache, no broken lock)"
 fi
 echo
 
@@ -3488,5 +3435,5 @@ node "$script_dir/board/plot-released-labels.mjs" --section "$do_pr"
 [ -n "$STATE_KEY" ] || node "$script_dir/board/plot-record-ref.mjs" --removed-key "" "$MAIN" 2>/dev/null
 
 echo "Sweep complete. This report is advisory — nothing was changed."
-echo "summary: drift=$n_drift merged_not_delivered=$n_mnd stale=$n_stale claims=$n_claims attention=$n_att concurrent=$n_conc unreleased_delivered=$n_unrel uncut_slices=$n_unsliced prose_slice_names=$n_prose unplanned_members=$n_unplanned_members sprint_unset=$n_sprint_unset sprint_mismatch=$n_sprint_mismatch stale_tally=$n_stale_tally index_drift=$n_idx double_claims=$n_double rounds_drift=$n_rounds_drift sprint_index_drift=$n_sprint_idx sprint_shipped=$n_sprint_ship stated_waits=$n_stated unclaimed_work=$n_unclaimed merged_refs=$n_merged_refs review_bypass=$n_review_bypass desks=$n_desks no_changeset=$n_no_changeset open_issues=$n_open_issues issue_unread=$n_issue_unread unread_headings=$n_unread unread_waits=$n_unread_waits unread_heading_items=$n_unread_heading_items unread_branch_items=$n_unread_branch_items temp_sweepable=$n_temp_sweepable legacy_tmp_caches=$n_legacy_tmp broken_locks=$n_broken_locks pr_source=$PR_SOURCE main=$MAIN"
+echo "summary: drift=$n_drift merged_not_delivered=$n_mnd stale=$n_stale claims=$n_claims attention=$n_att concurrent=$n_conc unreleased_delivered=$n_unrel uncut_slices=$n_unsliced prose_slice_names=$n_prose unplanned_members=$n_unplanned_members sprint_unset=$n_sprint_unset sprint_mismatch=$n_sprint_mismatch stale_tally=$n_stale_tally index_drift=$n_idx double_claims=$n_double rounds_drift=$n_rounds_drift sprint_index_drift=$n_sprint_idx sprint_shipped=$n_sprint_ship stated_waits=$n_stated unclaimed_work=$n_unclaimed merged_refs=$n_merged_refs desks=$n_desks no_changeset=$n_no_changeset open_issues=$n_open_issues issue_unread=$n_issue_unread unread_headings=$n_unread unread_waits=$n_unread_waits unread_heading_items=$n_unread_heading_items unread_branch_items=$n_unread_branch_items legacy_tmp_caches=$n_legacy_tmp broken_locks=$n_broken_locks pr_source=$PR_SOURCE main=$MAIN"
 exit 0

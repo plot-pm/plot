@@ -73,14 +73,6 @@
     "../packages/domain/corpus/record-jira-issue-reads.ts",
     "../packages/domain/scripts/coverage-of-changed.ts",
     "../packages/domain/test/fixtures/bounded-run-group-standin.ts",
-    "../packages/domain/test/fixtures/bounded-run-prompt.ts",
-    "../packages/fleet/build.ts",
-    "../packages/fleet/test/census/board-host.ts",
-    "../packages/fleet/test/census/census-gate.ts",
-    "../packages/fleet/test/entry-module-graph.test.ts",
-    "../packages/fleet/test/fixtures/sdk-standin.ts",
-    "../packages/fleet/test/rm-tree.ts",
-    "../packages/fleet/test/worker-loop-bundle.test.ts",
-    "../packages/fleet/test/worker-loop-restart.test.ts"
+    "../packages/domain/test/fixtures/bounded-run-prompt.ts"
   ]
 }

@@ -2,12 +2,12 @@
 //
 // #933, filed from a real approval that silently did nothing: the plan carried
 // BOTH front matter and a `## Status` block, `/plot-approve` wrote
-// `State: Approved` into the block, reported all seven steps clean, and
-// `plot-fleet-scan.sh` went on answering `Wave 1 - unapproved, eligible=0`.
-// Editing the two front-matter lines by hand made it `eligible=1` immediately.
+// `State: Approved` into the block, reported all seven steps clean, and the
+// fleet scan went on answering `Wave 1 - unapproved, eligible=0`. Editing the
+// two front-matter lines by hand made it `eligible=1` immediately.
 //
 // THE WRITER AND THE READER ARE BOTH REAL, AND NOTHING HERE RE-IMPLEMENTS
-// EITHER. `plot-approve.sh` performs the approval and `plot-fleet-scan.sh`
+// EITHER. `plot-approve.sh` performs the approval and `plot-plan-meta.sh`
 // answers the question, exactly as `deliver-phase-takes-effect.test.ts` does
 // and for its stated reason: a test that copies the rule passes while the
 // scripts stay broken. The plan's own words for this clause are `perform the
@@ -34,7 +34,7 @@ import { git, makeApproveSandbox, pushPlanHead } from './approve-sandbox.ts';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const approve = path.join(SCRIPTS, 'plot-approve.sh');
-const scan = path.join(SCRIPTS, 'plot-fleet-scan.sh');
+const meta = path.join(SCRIPTS, 'plot-plan-meta.sh');
 
 let stubDir: string, statePath: string;
 
@@ -46,7 +46,7 @@ let stubDir: string, statePath: string;
  * at the start and disagree the moment the approval lands — which is the whole
  * defect.
  *
- * @param branch the one branch the plan names, so the scan has a wave to judge.
+ * @param branch the one branch the plan names, so the plan has a slice.
  */
 const bothShapesPlan = (branch: string) => `---
 status: Draft
@@ -126,17 +126,12 @@ if (argv[0] === 'pr' && argv[1] === 'view') {
 after(() => fs.rmSync(stubDir, { recursive: true, force: true }));
 
 /**
- * Approve a plan for real, then ask the scan what it sees.
- *
- * The scan runs OFFLINE: it derives waves from git refs and plan files, and the
- * host question it would otherwise ask is about PR state, which this test does
- * not vary. Keeping it offline makes the assertion about the phase and nothing
- * else.
+ * Approve a plan for real, then ask the parser what the default branch holds.
  *
  * @param planBody the whole plan file, so each test states its own shape.
- * @returns the approval output and the scan's JSON before and after it.
+ * @returns the approval output and the parsed phase before and after it.
  */
-const approveThenScan = (planBody: string) => {
+const approveThenParse = (planBody: string) => {
   const rel = 'docs/plans/2026-09-17-two-records.md';
   const { tmp, repo } = makeApproveSandbox({
     prefix: 'plot-approve-effect-',
@@ -152,10 +147,13 @@ const approveThenScan = (planBody: string) => {
     const headSha = pushPlanHead({ tmp, repo, planRel: rel, branch: 'idea/two-records' });
     fs.writeFileSync(statePath, JSON.stringify({ number: 42, state: 'OPEN', draft: false, headSha }));
     const env = { ...process.env, PATH: `${stubDir}:${process.env.PATH}`, PLOT_HOST: 'github' };
-    const runScan = () => JSON.parse(execFileSync('bash', [scan, '--json', '--offline'],
-      { cwd: repo, encoding: 'utf8', env }));
+    const parsedPhase = (text: string) => {
+      const file = path.join(tmp, 'plan.md');
+      fs.writeFileSync(file, text);
+      return (JSON.parse(execFileSync('bash', [meta, file], { encoding: 'utf8', env })) as { phase: string }).phase;
+    };
 
-    const before = runScan();
+    const before = parsedPhase(planBody);
 
     let out = '';
     let code = 0;
@@ -170,38 +168,26 @@ const approveThenScan = (planBody: string) => {
 
     git(repo, 'fetch', '-q', 'origin', 'main');
     const onMain = git(repo, 'show', `origin/main:${rel}`);
-    return { out, code, before, after: runScan(), onMain };
+    return { out, code, before, after: parsedPhase(onMain), onMain };
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 };
 
-/** The scan's verdict for the plan's one wave, whatever shape the payload takes. */
-type ScanWave = { verdict: string };
-type ScanJson = { plans?: Array<{ waves?: ScanWave[] }> };
-
-const waveOf = (scanJson: ScanJson) => {
-  const plan = (scanJson.plans ?? [])[0];
-  assert.ok(plan, `the scan reported no plan:\n${JSON.stringify(scanJson, null, 2)}`);
-  const wave = (plan.waves ?? [])[0];
-  assert.ok(wave, `the plan reported no wave:\n${JSON.stringify(plan, null, 2)}`);
-  return wave;
-};
-
-test('an approval on a two-record plan is visible to the scan', () => {
+test('an approval on a two-record plan is visible to the parser', () => {
   // THE CLAUSE THAT PROVES THE FIX. Against the old precedence this run wrote
   // `State: Approved`, reported every step clean, and left the scan answering
   // `unapproved, eligible=0` — the parser read the front matter no transition
   // had touched.
-  const r = approveThenScan(bothShapesPlan('bug/two-records-work'));
+  const r = approveThenParse(bothShapesPlan('bug/two-records-work'));
 
   assert.equal(r.code, 0, `the approval should succeed:\n${r.out}`);
 
   // The precondition that makes the assertion mean anything: the plan was NOT
-  // eligible beforehand, so a scan that answered `eligible=1` for some other
+  // approved beforehand, so a parser that answered `approved` for some other
   // reason would fail here rather than pass silently.
-  assert.notEqual(waveOf(r.before).verdict, 'eligible',
-    'a Draft plan must not be eligible — otherwise this proves nothing');
+  assert.notEqual(r.before, 'approved',
+    'a Draft plan must not read approved — otherwise this proves nothing');
 
   // #2439: THE WRITER NOW FLIPS BOTH FIELDS, so the two formats agree rather
   // than merely letting the parser's block-first precedence paper over a
@@ -211,16 +197,16 @@ test('an approval on a two-record plan is visible to the scan', () => {
   assert.match(r.onMain, /^status: Approved$/m, 'the front matter should be flipped alongside the block');
 
   // AND AN INDEPENDENT READER SEES IT.
-  assert.equal(waveOf(r.after).verdict, 'eligible',
-    'the scan cannot see the approval — the parser is reading a field nobody writes');
+  assert.equal(r.after, 'approved',
+    'the parser cannot see the approval — it is reading a field nobody writes');
 });
 
 test('an approval on a one-record plan is visible exactly as before', () => {
   // The no-regression half, covering every plan in this repository: one record,
   // in the block, writer and parser agreeing all along.
-  const r = approveThenScan(statusOnlyPlan('bug/one-record-work'));
+  const r = approveThenParse(statusOnlyPlan('bug/one-record-work'));
 
   assert.equal(r.code, 0, `the approval should succeed:\n${r.out}`);
-  assert.notEqual(waveOf(r.before).verdict, 'eligible');
-  assert.equal(waveOf(r.after).verdict, 'eligible');
+  assert.notEqual(r.before, 'approved');
+  assert.equal(r.after, 'approved');
 });

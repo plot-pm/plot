@@ -12,26 +12,6 @@ import nodeFs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pruneStaleVendoredHelpers } from './vendored-helpers.ts';
-import {
-  buildFleetBundles,
-  fleetdArtifact,
-  workerLoopArtifact,
-  fleetSizeArtifact,
-  fleetCapArtifact,
-  fleetControlsArtifact,
-  promptArtifact,
-  dispatchCommandArtifact,
-  continueCommandArtifact,
-  restartCommandArtifact,
-  amendCommandArtifact,
-  looseDeleteCommandArtifact,
-  restartStoppedCommandArtifact,
-  deskLoopArtifact,
-  prReaderArtifact,
-  workerWrapperArtifact,
-  workerStartArtifact,
-} from '../fleet/build.ts';
-
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
 
@@ -42,8 +22,8 @@ const repoRoot = path.resolve(here, '../..');
 // shipped path. `writeBundleInputs` joins the two after the last build into
 // `dist/bundle-inputs.json`, which the test selection in
 // `packages/domain/src/rules/local-checks.ts` reads: a changed path selects the
-// tests naming every bundle that holds it. A bundle this file only copies, such
-// as a fleet artifact, has no build here and gets no row.
+// tests naming every bundle that holds it. A bundle this file only copies has no
+// build here and gets no row.
 const builtInputs = new Map<string, string[]>();
 const copiedFrom = new Map<string, string>();
 const repoRelative = (file: string) => path.relative(repoRoot, file).split(path.sep).join('/');
@@ -92,16 +72,6 @@ if (!fs.existsSync(clientHtml)) {
   console.error('Missing dist/client/index.html — run `pnpm run build:client` first.');
   process.exit(1);
 }
-
-// `@plot-pm/fleet` builds these bundles among others: `plot-fleetd.mjs`,
-// `plot-worker-loop.mjs`, `plot-fleet-size.mjs`, `plot-prompt.mjs`,
-// `plot-dispatch-command.mjs`, `plot-continue-command.mjs`,
-// `plot-restart-command.mjs`, `plot-amend-command.mjs`, `plot-desk-loop.mjs`
-// and `plot-pr-reader.mjs`. This
-// file keeps their `shipped*` declarations, because the gates and
-// `bundles.generated.ts` derive the generated set from this file alone, and
-// copies each bundle from `packages/fleet/dist/` to its shipped path.
-await buildFleetBundles();
 
 // The prose the generated module carries, held apart from the loop that fills
 // it so the explanation a reader meets in `bundles.generated.ts` is readable
@@ -213,8 +183,8 @@ const generatedBundles = path.join(here, 'src/contract/bundles.generated.ts');
   // THE ENTRY EACH BUNDLE IS BUILT FROM, read from the same text. An esbuild
   // call names its entry source and an `outfile` variable; a copy names that
   // variable and a shipped binding; the binding names the shipped path. A
-  // shipped bundle this build only copies, such as a fleet artifact, has no
-  // esbuild call here and gets no pair. The selection in
+  // shipped bundle this build only copies has no esbuild call here and gets
+  // no pair. The selection in
   // `packages/domain/src/rules/local-checks.ts` reads the pairs, so a change to
   // an entry source selects the tests that name its bundle.
   const shippedBy = new Map(
@@ -400,82 +370,6 @@ await esbuild.build({
 fs.copyFileSync(transitionArtifact, shippedTransition);
 fs.chmodSync(shippedTransition, 0o755);
 
-// Which prompt an agent runs, reachable from the loop that launches it.
-//
-// A SIXTH artifact, for the reason the third, fourth and fifth ones give:
-// plot-ask.mjs answers by RUNNING plot-fleet-scan.sh, so a worker loop asking
-// it which prompt to source would start a whole scan on its launch path.
-//
-// Vendored beside plot-worker-loop.sh, which resolves it from its own
-// $script_dir. The loop is shipped in the published npm package, where
-// `packages/` does not exist, so an inline import of the domain source would
-// resolve only in the plot checkout — and every worker elsewhere would take the
-// fallback prompt without anything saying it had.
-const shippedPrompt = path.join(here, '../../skills/plot/scripts/board/plot-prompt.mjs');
-
-fs.copyFileSync(promptArtifact, shippedPrompt);
-fs.chmodSync(shippedPrompt, 0o755);
-
-// The master agent's `dispatch` and `continue` controllers, callable with no
-// board running. They hold what `POST /api/dispatch` and `POST /api/continue`
-// decide, and the routes call the same code. Neither name is in the controller
-// gate's GATED set: these are the callers that gate admits.
-const shippedDispatchCommand = path.join(here, '../../skills/plot/scripts/board/plot-dispatch-command.mjs');
-const shippedContinueCommand = path.join(here, '../../skills/plot/scripts/board/plot-continue-command.mjs');
-const shippedRestartCommand = path.join(here, '../../skills/plot/scripts/board/plot-restart-command.mjs');
-const shippedAmendCommand = path.join(here, '../../skills/plot/scripts/board/plot-amend-command.mjs');
-const shippedLooseDeleteCommand = path.join(here, '../../skills/plot/scripts/board/plot-loose-delete-command.mjs');
-const shippedRestartStoppedCommand = path.join(
-  here,
-  '../../skills/plot/scripts/board/plot-restart-stopped-command.mjs',
-);
-
-fs.copyFileSync(dispatchCommandArtifact, shippedDispatchCommand);
-fs.chmodSync(shippedDispatchCommand, 0o755);
-fs.copyFileSync(continueCommandArtifact, shippedContinueCommand);
-fs.chmodSync(shippedContinueCommand, 0o755);
-fs.copyFileSync(restartCommandArtifact, shippedRestartCommand);
-fs.chmodSync(shippedRestartCommand, 0o755);
-fs.copyFileSync(amendCommandArtifact, shippedAmendCommand);
-fs.chmodSync(shippedAmendCommand, 0o755);
-fs.copyFileSync(looseDeleteCommandArtifact, shippedLooseDeleteCommand);
-fs.chmodSync(shippedLooseDeleteCommand, 0o755);
-fs.copyFileSync(restartStoppedCommandArtifact, shippedRestartStoppedCommand);
-fs.chmodSync(shippedRestartStoppedCommand, 0o755);
-
-// Whether a desk holds a live loop: `deskLoopAlive` over the desk's three
-// recorded pids, and `deskWaitsFree`. `plot-dispatch.sh` asks it once per
-// `--start`, `--stop` and `--restart`; the fleet scan's per-desk reading stays
-// in `plot-worker-state.sh` and a corpus test holds the pair.
-const shippedDeskLoop = path.join(here, '../../skills/plot/scripts/board/plot-desk-loop.mjs');
-
-fs.copyFileSync(deskLoopArtifact, shippedDeskLoop);
-fs.chmodSync(shippedDeskLoop, 0o755);
-
-// The shared PR reader, one per machine per repository+connector, started by
-// whichever board first reads `electReader` as `elect` with no live `fleetd`
-// heartbeat. Vendored beside the board rather than given a verb on
-// plot-ask.mjs: the board starts it through the `Detached` port directly, with
-// no fleet scan and no HTTP round trip.
-const shippedPrReader = path.join(here, '../../skills/plot/scripts/board/plot-pr-reader.mjs');
-
-fs.copyFileSync(prReaderArtifact, shippedPrReader);
-fs.chmodSync(shippedPrReader, 0o755);
-
-// The wrapper one agent launch runs under. It writes the desk's pid, exit and
-// WorkerMonitor records, and is started detached, so it is vendored beside the
-// scripts that launch agents rather than reached through plot-ask.mjs.
-const shippedWorkerWrapper = path.join(here, '../../skills/plot/scripts/board/plot-worker-wrapper.mjs');
-
-fs.copyFileSync(workerWrapperArtifact, shippedWorkerWrapper);
-fs.chmodSync(shippedWorkerWrapper, 0o755);
-
-// The detached start of that wrapper, which `start_worker` calls once per launch.
-const shippedWorkerStart = path.join(here, '../../skills/plot/scripts/board/plot-worker-start.mjs');
-
-fs.copyFileSync(workerStartArtifact, shippedWorkerStart);
-fs.chmodSync(shippedWorkerStart, 0o755);
-
 // The panel's commitment gate, for the skill that runs the panel.
 //
 // AN EIGHTH artifact, for the reason the third through seventh give:
@@ -567,31 +461,9 @@ await esbuild.build({
 fs.copyFileSync(planStateArtifact, shippedPlanState);
 fs.chmodSync(shippedPlanState, 0o755);
 
-// A pinned verification run: prepare, claims, fold and record.
-//
-// Its own artifact for the reason the issue-status one is: it spawns git, pnpm
-// and plot-host.sh, which plot-transition.mjs does not.
-const verifyArtifact = path.join(here, 'dist/plot-verify.mjs');
-const shippedVerify = path.join(here, '../../skills/plot/scripts/board/plot-verify.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/verify.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: verifyArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(verifyArtifact, shippedVerify);
-fs.chmodSync(shippedVerify, 0o755);
-
 // A person's spec-run control: restart, status.
 //
-// Its own artifact for the same reason verify's is: it spawns git and
+// Its own artifact because it spawns git and
 // plot-host.sh.
 const designArtifact = path.join(here, 'dist/plot-design.mjs');
 const shippedDesign = path.join(here, '../../skills/plot/scripts/board/plot-design.mjs');
@@ -610,28 +482,6 @@ await esbuild.build({
 
 fs.copyFileSync(designArtifact, shippedDesign);
 fs.chmodSync(shippedDesign, 0o755);
-
-// The supervisor: `plot-fleetd`, one per repository.
-//
-// AN EIGHTH artifact rather than a flag on the board's, and the reason is
-// lifetime rather than size. `index.ts` binds a port at import time, so a
-// daemon flag on it would mean a supervisor that also serves a web page —
-// two processes with different owners (launchd/systemd keeps this one alive,
-// nothing keeps the board alive), different failure modes and different
-// cadences, sharing one exit.
-const shippedFleetd = path.join(here, '../../skills/plot/scripts/board/plot-fleetd.mjs');
-
-// The agent's own loop: `plot-worker-loop.mjs`, one process for an agent's
-// whole life. The launcher at the top of `plot-worker-loop.sh` `exec`s this
-// bundle unconditionally — there is no shell loop body left to fall back to.
-// See `entry/worker-loop.ts` for what it decides and what it does not.
-// It carries the Agent SDK; `packages/fleet/build.ts` says why.
-const shippedWorkerLoop = path.join(here, '../../skills/plot/scripts/board/plot-worker-loop.mjs');
-
-fs.copyFileSync(fleetdArtifact, shippedFleetd);
-fs.chmodSync(shippedFleetd, 0o755);
-fs.copyFileSync(workerLoopArtifact, shippedWorkerLoop);
-fs.chmodSync(shippedWorkerLoop, 0o755);
 
 // Did this branch's work land, reachable from the four scripts that gate on it.
 //
@@ -857,39 +707,6 @@ await esbuild.build({
 
 fs.copyFileSync(stateBranchArtifact, shippedStateBranch);
 fs.chmodSync(shippedStateBranch, 0o755);
-
-// How many agents to start, for plot-dispatch.sh --start.
-//
-// ONCE PER DISPATCH, which docs/shell-and-domain.md puts on the calling side: a
-// person or a supervisor runs --start and waits for it, so node's 34 ms start is
-// free.
-//
-// A BUNDLE BECAUSE A SOURCE IMPORT CANNOT REACH A PLUGIN INSTALL. --start
-// imported rules/fleet-size.ts and entities/machine.ts as file:// sources. Node
-// 24 strips types, so the TypeScript was never the obstacle — the SECOND import
-// is: machine.ts opens with `import { z } from 'zod'`, which an install with no
-// node_modules cannot resolve. So this carries both rules, zod bundled in; a
-// bundle of fleetSize alone would import cleanly and still fail, because
-// headroomFor is the half that reaches zod.
-const shippedFleetSize = path.join(here, '../../skills/plot/scripts/board/plot-fleet-size.mjs');
-
-fs.copyFileSync(fleetSizeArtifact, shippedFleetSize);
-fs.chmodSync(shippedFleetSize, 0o755);
-
-// The parallel-agents cap raise, for plot-dispatch.sh after a dispatch that
-// exceeded the cap. It writes through the fleet settings store, so the cap
-// raise keeps every switch the file holds and logs its write as `dispatch`.
-const shippedFleetCap = path.join(here, '../../skills/plot/scripts/board/plot-fleet-cap.mjs');
-
-fs.copyFileSync(fleetCapArtifact, shippedFleetCap);
-fs.chmodSync(shippedFleetCap, 0o755);
-
-// The controls line for plot-fleetctl.sh --start, --restart and --status, read
-// through the fleet settings store so the shell holds no second reader.
-const shippedFleetControls = path.join(here, '../../skills/plot/scripts/board/plot-fleet-controls.mjs');
-
-fs.copyFileSync(fleetControlsArtifact, shippedFleetControls);
-fs.chmodSync(shippedFleetControls, 0o755);
 
 // The sprint lifecycle's write, for /plot-sprint's start, commit and close.
 //
@@ -1422,30 +1239,48 @@ await esbuild.build({
 
 fs.copyFileSync(stateSyncArtifact, shippedStateSync);
 fs.chmodSync(shippedStateSync, 0o755);
-// The write probe: one `-p` run of the project's prompt file in a scratch
-// desk, reachable from `plot-fleetctl.sh --start` and from `registryd-main.ts`
-// before `--once` hands a slice to an agent. Reads no plan and writes no ref —
-// `writeProbeShell` cuts and removes its own scratch directory.
-const writeProbeArtifact = path.join(here, 'dist/plot-write-probe.mjs');
-const shippedWriteProbe = path.join(here, '../../skills/plot/scripts/board/plot-write-probe.mjs');
+
+// `real_commits` in plot-desk-dirt.sh asks this bundle how many commits of a
+// range are real work rather than empty claim markers. ONE LINE, for the
+// bundle-set derivation's reason above.
+const emptyClaimArtifact = path.join(here, 'dist/plot-empty-claim.mjs');
+const shippedEmptyClaim = path.join(here, '../../skills/plot/scripts/board/plot-empty-claim.mjs');
 
 await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/write-probe.ts')],
+  entryPoints: [path.join(here, 'src/server/entry/empty-claim.ts')],
   bundle: true,
   platform: 'node',
   format: 'esm',
   target: 'node22',
-  outfile: writeProbeArtifact,
+  outfile: emptyClaimArtifact,
   minify: true,
   legalComments: 'none',
   banner: { js: '#!/usr/bin/env node' },
-  // It imports the fleet's prompt entry for its resolver, whose own run block
-  // would otherwise match this bundle's argv[1].
-  define: { PLOT_EMBEDDED: 'true' },
 });
 
-fs.copyFileSync(writeProbeArtifact, shippedWriteProbe);
-fs.chmodSync(shippedWriteProbe, 0o755);
+fs.copyFileSync(emptyClaimArtifact, shippedEmptyClaim);
+fs.chmodSync(shippedEmptyClaim, 0o755);
+
+// The ref a plan path's records are read at, for
+// `plot-reconcile-scan.sh`: the declared `State branch` where it holds the
+// path, else `origin/<default>`. Asked only where a key is declared.
+const recordRefArtifact = path.join(here, 'dist/plot-record-ref.mjs');
+const shippedRecordRef = path.join(here, '../../skills/plot/scripts/board/plot-record-ref.mjs');
+
+await esbuild.build({
+  entryPoints: [path.join(here, 'src/server/entry/record-ref.ts')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+  outfile: recordRefArtifact,
+  minify: true,
+  legalComments: 'none',
+  banner: { js: '#!/usr/bin/env node' },
+});
+
+fs.copyFileSync(recordRefArtifact, shippedRecordRef);
+fs.chmodSync(shippedRecordRef, 0o755);
 
 // `plot-deliver.sh`'s mechanical half — the ranking's confirmed first
 // operator-command script (the-shell-shrinks-into-the-domain, slice 4). Not a
@@ -1678,28 +1513,6 @@ await esbuild.build({
 fs.copyFileSync(gateArtifact, shippedGate);
 fs.chmodSync(shippedGate, 0o755);
 
-// The second PreToolUse entry. `plot-work-gates.sh` launches it: the gates
-// that guard fleet work, and `role-deny` by name. It embeds `gate.ts` for the
-// shared runner, so `PLOT_EMBEDDED` keeps that module's launch guard off.
-const workGateArtifact = path.join(here, 'dist/plot-work-gate.mjs');
-const shippedWorkGate = path.join(here, '../../skills/plot/scripts/board/plot-work-gate.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/work-gate.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: workGateArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-  define: { PLOT_EMBEDDED: 'true' },
-});
-
-fs.copyFileSync(workGateArtifact, shippedWorkGate);
-fs.chmodSync(shippedWorkGate, 0o755);
-
 // Vendor Plot's plan-format helpers so the PUBLISHED npm package is standalone.
 // board-server.mjs shells out (bash) to plot-config.sh + plot-plan-meta.sh,
 // resolved at `resolve(dirname(artifact), '..')`. In the npm layout that is the
@@ -1717,14 +1530,6 @@ fs.chmodSync(shippedWorkGate, 0o755);
 // derives this from the server sources and fails on any difference.
 const vendoredScripts = [
   'plot-approve.sh',
-  // Sourced BY plot-host.sh as a `$here` sibling — the same shape as
-  // `plot-pr-merged.sh` below, and the same failure. Missing, the source
-  // prints one line to stderr and every budget function is then undefined:
-  // `graphql_budget_spent` calls `budget_rate`, so in the npm layout every
-  // `pr-state` would route on a `command not found`. The gate that derives this
-  // list from the server's own spawns cannot see a SOURCED file, so it is
-  // listed by hand and this comment says why.
-  'plot-budget.sh',
   'plot-config.sh',
   // Sourced BY plot-dispatch.sh, plot-fleet-scan.sh and plot-reconcile-scan.sh
   // as a `$script_dir` sibling — three files already on this list, and the same
@@ -1736,8 +1541,6 @@ const vendoredScripts = [
   // and this comment says why.
   'plot-default-branch.sh',
   'plot-deliver.sh',
-  'plot-dispatch.sh',
-  'plot-fleet-scan.sh',
   'plot-host.sh',
   'plot-plan-meta.sh',
   // Sourced BY plot-reap.sh, plot-release-refs.sh and plot-dispatch.sh as a
@@ -1749,9 +1552,6 @@ const vendoredScripts = [
   // the server's own spawns cannot see a SOURCED file, so it is listed by hand
   // and this comment says why, exactly as `plot-budget.sh` above does.
   'plot-pr-merged.sh',
-  'plot-reap.sh',
-  'plot-release-refs.sh',
-  'plot-worker-state.sh',
   // Sourced BY plot-approve.sh, plot-deliver.sh and plot-dispatch.sh as a
   // `$script_dir` sibling — they spend their controller receipt through it on
   // their own exit 0. Missing, all three ABORT: the source line is
@@ -1760,13 +1560,6 @@ const vendoredScripts = [
   // the monitors are — the server never spawns it, so no gate derived from the
   // server's own spawns can see it.
   'plot-state-receipt.sh',
-  // Sourced BY plot-dispatch.sh and plot-worker-loop.sh as a `$script_dir`
-  // sibling: it holds `clear_manifest_branch`, the one writer of a manifest's
-  // empty `branch`. Missing, the source prints one line to stderr and
-  // `plot-dispatch.sh --release` then calls an undefined function, so no
-  // abandoned claim can be released in the npm layout. Listed by hand for the
-  // reason every sourced file above is.
-  'plot-agent-manifest.sh',
   // Sourced BY plot-approve.sh, plot-deliver.sh, plot-dispatch.sh,
   // plot-fleet-scan.sh and plot-host.sh as a `$script_dir` sibling: it creates
   // their temp paths and owns their EXIT, INT and TERM traps. Missing, the
@@ -1781,13 +1574,6 @@ const vendoredScripts = [
   // resolve" refusal. Listed by hand for the reason every
   // sourced file above is.
   'plot-desk-root.sh',
-  // Sourced BY plot-reap.sh's own entry (`reap.ts`, `trees-git.ts`'s
-  // `dirtyPathsWithStatus`) as a `$script_dir` sibling: it holds `desk_dirt`,
-  // the reaper's own uncommitted-paths reading, status code kept. Missing,
-  // the source prints one line to stderr and `desk_dirt` is then undefined,
-  // so the refusal this reading drives sees every desk as clean. Listed by
-  // hand for the reason every sourced file above is.
-  'plot-desk-dirt.sh',
 ];
 for (const removed of pruneStaleVendoredHelpers(here, vendoredScripts)) {
   console.log(`Removed stale vendored helper ${removed}`);
@@ -1801,391 +1587,9 @@ for (const name of vendoredScripts) {
 
 const kb = (fs.statSync(shippedArtifact).size / 1024).toFixed(1);
 
-// Bundles a still-present caller runs: a shell script, ci.yml, a skill, or
-// the agent runtime that leaves with infra/remove-the-agent-runtime.
-
-// ONE LINE, like every declaration above it. The bundle-set derivation at the
-// top of this file matches `shipped<Name> = path.join(…'../../<path>')`, and a
-// line-wrapped form does not: measured while writing this, the wrapped version
-// built the artifact and left it out of `bundles.generated.ts` — the drift the
-// derivation exists to end, reproduced by a newline.
-const agentSettingsArtifact = path.join(here, 'dist/plot-agent-settings.mjs');
-const shippedAgentSettings = path.join(here, '../../skills/plot/scripts/board/plot-agent-settings.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/agent-settings.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: agentSettingsArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(agentSettingsArtifact, shippedAgentSettings);
-fs.chmodSync(shippedAgentSettings, 0o755);
-
-// ONE LINE, because the bundle-set derivation at the top of this file matches
-// `shipped<Name> = path.join(...)` with `[^)]*` — which does not cross a
-// newline. Wrapped for width, this binding was invisible to it and the artifact
-// shipped outside the set that three readers check.
-const agentStateArtifact = path.join(here, 'dist/plot-agent-state.mjs');
-const shippedAgentState = path.join(here, '../../skills/plot/scripts/board/plot-agent-state.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/agent-state.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: agentStateArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(agentStateArtifact, shippedAgentState);
-fs.chmodSync(shippedAgentState, 0o755);
-
-// `plot-brief-book.sh`'s mechanical half: writes a branch's hand-off brief
-// and its plan's `Started:` record in one disposable worktree cut from
-// `origin/<default>`, commits, pushes and removes the worktree — the main
-// checkout is never opened. `plot-brief-book.sh` is a launcher over this.
-const briefBookArtifact = path.join(here, 'dist/plot-brief-book.mjs');
-const shippedBriefBook = path.join(here, '../../skills/plot/scripts/board/plot-brief-book.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/brief-book.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: briefBookArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(briefBookArtifact, shippedBriefBook);
-fs.chmodSync(shippedBriefBook, 0o755);
-
-// plot-ci-reuse.mjs — which CI jobs a pull request run reuses, for `ci.yml`'s
-// `select` job: `ciReuse` and `reuseDiff` through the narrow import path.
-const ciReuseArtifact = path.join(here, 'dist/plot-ci-reuse.mjs');
-const shippedCiReuse = path.join(here, '../../skills/plot/scripts/board/plot-ci-reuse.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/ci-reuse.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: ciReuseArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(ciReuseArtifact, shippedCiReuse);
-fs.chmodSync(shippedCiReuse, 0o755);
-
-// plot-claim-answer.mjs — what a branch's ref and its live holders say about a
-// claim on it, for `plot-dispatch.sh --release`'s live-holder refusal and
-// `plot-worker-loop.sh`'s rejected-push path. Reads stdin, spawns nothing and
-// opens nothing.
-const claimAnswerArtifact = path.join(here, 'dist/plot-claim-answer.mjs');
-const shippedClaimAnswer = path.join(here, '../../skills/plot/scripts/board/plot-claim-answer.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/claim-answer.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: claimAnswerArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(claimAnswerArtifact, shippedClaimAnswer);
-fs.chmodSync(shippedClaimAnswer, 0o755);
-
-// ONE LINE, for the bundle-set derivation's reason above.
-const emptyClaimArtifact = path.join(here, 'dist/plot-empty-claim.mjs');
-const shippedEmptyClaim = path.join(here, '../../skills/plot/scripts/board/plot-empty-claim.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/empty-claim.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: emptyClaimArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(emptyClaimArtifact, shippedEmptyClaim);
-fs.chmodSync(shippedEmptyClaim, 0o755);
-
-// The shared `--start`/`--restart` arm's harness and init-system probes, and
-// `--restart`'s plan, reload command and report, reachable from plot-fleetctl.sh.
-const fleetctlStartArtifact = path.join(here, 'dist/plot-fleetctl-start.mjs');
-const shippedFleetctlStart = path.join(here, '../../skills/plot/scripts/board/plot-fleetctl-start.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/fleetctl-start.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: fleetctlStartArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(fleetctlStartArtifact, shippedFleetctlStart);
-fs.chmodSync(shippedFleetctlStart, 0o755);
-
-// Section 3 of plot-reconcile-scan.sh asks this bundle which branches the
-// plans gave up. It holds no copy of the decision — it answers through
-// branchGivenUpBy, the rule the reaper asks.
-const givenUpArtifact = path.join(here, 'dist/plot-given-up.mjs');
-const shippedGivenUp = path.join(here, '../../skills/plot/scripts/board/plot-given-up.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/given-up.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: givenUpArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(givenUpArtifact, shippedGivenUp);
-fs.chmodSync(shippedGivenUp, 0o755);
-
-// The move refusals, reachable from the migration that needs them.
-//
-// A FOURTH artifact, for the reason the third one gives: plot-ask.mjs answers
-// by RUNNING plot-fleet-scan.sh, so a dispatcher asking it would be an artifact
-// calling a script that calls the dispatcher.
-//
-// A BUNDLE rather than plot-reap.sh's inline heredoc, and the difference is the
-// npm layout. The reaper imports packages/domain/src/rules/reapable.ts through
-// a path derived from its own checkout; plot-dispatch.sh is vendored into the
-// published package, where `packages/` does not exist, so that shape would make
-// every migration report "the rule could not be asked" and keep every worktree.
-const movableArtifact = path.join(here, 'dist/plot-movable.mjs');
-const shippedMovable = path.join(here, '../../skills/plot/scripts/board/plot-movable.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/movable.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: movableArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(movableArtifact, shippedMovable);
-fs.chmodSync(shippedMovable, 0o755);
-
-// plot-pinned-delete.mjs — pins a remote branch's tip at
-// `refs/plot/reaped/<branch>/<sha>`, then deletes the remote branch with a
-// lease on that tip, for `plot-dispatch.sh --release`. A launcher over
-// `PinnedTips` and `Trees.deleteRemoteBranch`, with no decision of its own.
-const pinnedDeleteArtifact = path.join(here, 'dist/plot-pinned-delete.mjs');
-const shippedPinnedDelete = path.join(here, '../../skills/plot/scripts/board/plot-pinned-delete.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/pinned-delete.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: pinnedDeleteArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(pinnedDeleteArtifact, shippedPinnedDelete);
-fs.chmodSync(shippedPinnedDelete, 0o755);
-
-// The estate sweep's mechanical half — same reason as plot-deliver.mjs above:
-// `plot-reap.sh` gathered its readings and asked `rules/reapable.ts` through a
-// path derived from its own checkout, which resolves only inside the plot
-// checkout and not the published npm layout. `plot-reap.sh` keeps its name as
-// a launcher, because the skills, hooks and tests below name its `.sh` path.
-const reapArtifact = path.join(here, 'dist/plot-reap.mjs');
-const shippedReap = path.join(here, '../../skills/plot/scripts/board/plot-reap.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/reap.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: reapArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(reapArtifact, shippedReap);
-fs.chmodSync(shippedReap, 0o755);
-
-// The ref a plan path's records are read at, for `plot-dispatch.sh` and
-// `plot-reconcile-scan.sh`: the declared `State branch` where it holds the
-// path, else `origin/<default>`. Asked only where a key is declared.
-const recordRefArtifact = path.join(here, 'dist/plot-record-ref.mjs');
-const shippedRecordRef = path.join(here, '../../skills/plot/scripts/board/plot-record-ref.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/record-ref.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: recordRefArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(recordRefArtifact, shippedRecordRef);
-fs.chmodSync(shippedRecordRef, 0o755);
-
-// Section 20a of plot-reconcile-scan.sh asks this bundle which merged PRs
-// carry no passing plot/review. It reaches the host through the Host port and
-// decides through reviewBypasses.
-const reviewBypassArtifact = path.join(here, 'dist/plot-review-bypass.mjs');
-const shippedReviewBypass = path.join(here, '../../skills/plot/scripts/board/plot-review-bypass.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/review-bypass.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: reviewBypassArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(reviewBypassArtifact, shippedReviewBypass);
-fs.chmodSync(shippedReviewBypass, 0o755);
-
-// A pull request's review, run as `node board/plot-review.mjs`.
-//
-// Its own artifact for the reason the verify one is: it spawns git and
-// plot-host.sh, and it runs an agent through the AgentRun port.
-const reviewArtifact = path.join(here, 'dist/plot-review.mjs');
-const shippedReview = path.join(here, '../../skills/plot/scripts/board/plot-review.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/review.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: reviewArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(reviewArtifact, shippedReview);
-fs.chmodSync(shippedReview, 0o755);
-
-// The plan walk for `plot-fleet-scan.sh` under `PLOT_SCAN_WALK=domain`: the
-// estate, branch, desk and assembly stages run in process and print one caller
-// mode's answer.
-const scanWalkArtifact = path.join(here, 'dist/plot-scan-walk.mjs');
-const shippedScanWalk = path.join(here, '../../skills/plot/scripts/board/plot-scan-walk.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/scan-walk.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: scanWalkArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(scanWalkArtifact, shippedScanWalk);
-fs.chmodSync(shippedScanWalk, 0o755);
-
-// ONE LINE, for the bundle-set derivation's reason above.
-const startCommandArtifact = path.join(here, 'dist/plot-start-command.mjs');
-const shippedStartCommand = path.join(here, '../../skills/plot/scripts/board/plot-start-command.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/start-command.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: startCommandArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-  // It imports the fleet's prompt entry for its charter reader, whose own run
-  // block would otherwise match this bundle's argv[1].
-  define: { PLOT_EMBEDDED: 'true' },
-});
-
-fs.copyFileSync(startCommandArtifact, shippedStartCommand);
-fs.chmodSync(shippedStartCommand, 0o755);
-
-// The task state, reachable from the classifier that answers it.
-//
-// A SEVENTH artifact, for the reason the third, fourth, fifth and sixth ones
-// give: plot-ask.mjs answers by RUNNING plot-fleet-scan.sh, and that scan
-// SOURCES plot-worker-state.sh — so the classifier asking it would be a script
-// calling an artifact that calls the script.
-//
-// It is also once per branch on the 5 s pulse path, so the import cost is paid
-// per branch; this entry pulls in one rule and no schema.
-const taskArtifact = path.join(here, 'dist/plot-task.mjs');
-const shippedTask = path.join(here, '../../skills/plot/scripts/board/plot-task.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/task.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: taskArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(taskArtifact, shippedTask);
-fs.chmodSync(shippedTask, 0o755);
-
 const askKb = (fs.statSync(shippedAsk).size / 1024).toFixed(1);
 const oldLabelKb = (fs.statSync(shippedOldLabel).size / 1024).toFixed(1);
 const transitionKb = (fs.statSync(shippedTransition).size / 1024).toFixed(1);
-const promptKb = (fs.statSync(shippedPrompt).size / 1024).toFixed(1);
-const fleetdKb = (fs.statSync(shippedFleetd).size / 1024).toFixed(1);
 const landedKb = (fs.statSync(shippedLanded).size / 1024).toFixed(1);
 const standingKb = (fs.statSync(shippedStanding).size / 1024).toFixed(1);
 const branchStateKb = (fs.statSync(shippedBranchState).size / 1024).toFixed(1);
@@ -2193,7 +1597,6 @@ const sprintScoreKb = (fs.statSync(shippedSprintScore).size / 1024).toFixed(1);
 const proposeStackKb = (fs.statSync(shippedProposeStack).size / 1024).toFixed(1);
 const stateBranchKb = (fs.statSync(shippedStateBranch).size / 1024).toFixed(1);
 const sprintTransitionKb = (fs.statSync(shippedSprintTransition).size / 1024).toFixed(1);
-const fleetSizeKb = (fs.statSync(shippedFleetSize).size / 1024).toFixed(1);
 const releaseGateKb = (fs.statSync(shippedReleaseGate).size / 1024).toFixed(1);
 const sprintReleaseGateKb = (fs.statSync(shippedSprintReleaseGate).size / 1024).toFixed(1);
 const planUndeliverKb = (fs.statSync(shippedPlanUndeliver).size / 1024).toFixed(1);
@@ -2204,7 +1607,6 @@ const deskRootKb = (fs.statSync(shippedDeskRoot).size / 1024).toFixed(1);
 const issueSourceKb = (fs.statSync(shippedIssueSource).size / 1024).toFixed(1);
 const issueStatusKb = (fs.statSync(shippedIssueStatus).size / 1024).toFixed(1);
 const planStateKb = (fs.statSync(shippedPlanState).size / 1024).toFixed(1);
-const verifyKb = (fs.statSync(shippedVerify).size / 1024).toFixed(1);
 const promptExitKb = (fs.statSync(shippedPromptExit).size / 1024).toFixed(1);
 const localChecksKb = (fs.statSync(shippedLocalChecks).size / 1024).toFixed(1);
 const deliverKb = (fs.statSync(shippedDeliver).size / 1024).toFixed(1);
@@ -2215,29 +1617,16 @@ const supersedeKb = (fs.statSync(shippedSupersede).size / 1024).toFixed(1);
 const storyStatusKb = (fs.statSync(shippedStoryStatus).size / 1024).toFixed(1);
 const sprintMemberKb = (fs.statSync(shippedSprintMember).size / 1024).toFixed(1);
 const gateKb = (fs.statSync(shippedGate).size / 1024).toFixed(1);
-const workGateKb = (fs.statSync(shippedWorkGate).size / 1024).toFixed(1);
 const planForBranchKb = (fs.statSync(shippedPlanForBranch).size / 1024).toFixed(1);
 const recordPrKb = (fs.statSync(shippedRecordPr).size / 1024).toFixed(1);
 const stateCutKb = (fs.statSync(shippedStateCut).size / 1024).toFixed(1);
 const stateSyncKb = (fs.statSync(shippedStateSync).size / 1024).toFixed(1);
-const writeProbeKb = (fs.statSync(shippedWriteProbe).size / 1024).toFixed(1);
-const agentSettingsKb = (fs.statSync(shippedAgentSettings).size / 1024).toFixed(1);
-const agentStateKb = (fs.statSync(shippedAgentState).size / 1024).toFixed(1);
-const briefBookKb = (fs.statSync(shippedBriefBook).size / 1024).toFixed(1);
-const claimAnswerKb = (fs.statSync(shippedClaimAnswer).size / 1024).toFixed(1);
 const emptyClaimKb = (fs.statSync(shippedEmptyClaim).size / 1024).toFixed(1);
-const movableKb = (fs.statSync(shippedMovable).size / 1024).toFixed(1);
-const pinnedDeleteKb = (fs.statSync(shippedPinnedDelete).size / 1024).toFixed(1);
-const reapKb = (fs.statSync(shippedReap).size / 1024).toFixed(1);
 const recordRefKb = (fs.statSync(shippedRecordRef).size / 1024).toFixed(1);
-const startCommandKb = (fs.statSync(shippedStartCommand).size / 1024).toFixed(1);
-const taskKb = (fs.statSync(shippedTask).size / 1024).toFixed(1);
 console.log(`Built board-server.mjs (${kb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-ask.mjs (${askKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-old-label.mjs (${oldLabelKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-transition.mjs (${transitionKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-prompt.mjs (${promptKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-fleetd.mjs (${fleetdKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-landed.mjs (${landedKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-standing.mjs (${standingKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-branch-state.mjs (${branchStateKb} KB) → skills/plot/scripts/board/`);
@@ -2245,7 +1634,6 @@ console.log(`Built plot-sprint-score.mjs (${sprintScoreKb} KB) → skills/plot/s
 console.log(`Built plot-propose-stack.mjs (${proposeStackKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-state-branch.mjs (${stateBranchKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-sprint-transition.mjs (${sprintTransitionKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-fleet-size.mjs (${fleetSizeKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-release-gate.mjs (${releaseGateKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-sprint-release-gate.mjs (${sprintReleaseGateKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-plan-undeliver.mjs (${planUndeliverKb} KB) → skills/plot/scripts/board/`);
@@ -2256,7 +1644,6 @@ console.log(`Built plot-desk-root.mjs (${deskRootKb} KB) → skills/plot/scripts
 console.log(`Built plot-issue-source.mjs (${issueSourceKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-issue-status.mjs (${issueStatusKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-plan-state.mjs (${planStateKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-verify.mjs (${verifyKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-prompt-exit.mjs (${promptExitKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-local-checks.mjs (${localChecksKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-deliver.mjs (${deliverKb} KB) → skills/plot/scripts/board/`);
@@ -2267,23 +1654,12 @@ console.log(`Built plot-supersede.mjs (${supersedeKb} KB) → skills/plot/script
 console.log(`Built plot-story-status.mjs (${storyStatusKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-sprint-member.mjs (${sprintMemberKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-gate.mjs (${gateKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-work-gate.mjs (${workGateKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-plan-for-branch.mjs (${planForBranchKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-record-pr.mjs (${recordPrKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-state-cut.mjs (${stateCutKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-state-sync.mjs (${stateSyncKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-write-probe.mjs (${writeProbeKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-agent-settings.mjs (${agentSettingsKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-agent-state.mjs (${agentStateKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-brief-book.mjs (${briefBookKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-claim-answer.mjs (${claimAnswerKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-empty-claim.mjs (${emptyClaimKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-movable.mjs (${movableKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-pinned-delete.mjs (${pinnedDeleteKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-reap.mjs (${reapKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-record-ref.mjs (${recordRefKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-start-command.mjs (${startCommandKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-task.mjs (${taskKb} KB) → skills/plot/scripts/board/`);
 console.log(`Vendored ${vendoredScripts.join(', ')} → package root (npm standalone)`);
 
 writeBundleInputs();

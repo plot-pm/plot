@@ -9,8 +9,7 @@
 // mover: plot-push-main.sh never touches the main checkout...". The rest
 // read the candidate's own source text and assert on it directly — "scratch
 // writer: no plot-*.sh under skills/plot/scripts/ writes a scratch file",
-// "HEAD mover: ladder.ts's commitAndPush retry shape...", "HEAD mover:
-// plot-dispatch.sh's Started-record booking...", and "HEAD mover:
+// "HEAD mover: ladder.ts's commitAndPush retry shape...", and "HEAD mover:
 // plot-open-pr.sh never writes to the plan file...". The ladder.ts test
 // names its external proof in its own comment: packages/board/test/unit/ladder-real-repo.test.ts
 // already runs that retry loop against a real repository and worktree.
@@ -185,20 +184,6 @@ test('HEAD mover: ladder.ts\'s commitAndPush retry shape (resetBranch) targets o
   const text = fs.readFileSync(ladderPath, 'utf8');
   assert.match(text, /resetBranch\(tmpwt, bookbr,/, 'resetBranch must be called with the temporary worktree, not the repo root');
   assert.doesNotMatch(text, /resetBranch\(ctx\.repoRoot/, 'resetBranch must never target the main checkout');
-});
-
-test('HEAD mover: plot-dispatch.sh\'s Started-record booking resets/commits only in its own disposable worktree', () => {
-  const dispatchPath = path.join(scripts, 'plot-dispatch.sh');
-  const text = fs.readFileSync(dispatchPath, 'utf8');
-  // write_started_record creates `$wt_root/.plot-start-$slug.$$` and commits
-  // with `git -C "$tmpwt"` — never `git -C "$repo_root"` or a bare `git reset`
-  // against the checkout's own HEAD. Confirms the plan's Open Question #2
-  // candidate "the bookkeeping branch in plot-dispatch.sh (around :3369)" is
-  // scoped to a separate worktree by construction.
-  const fn = text.slice(text.indexOf('write_started_record() {'), text.indexOf('\n}\n', text.indexOf('write_started_record() {')));
-  assert.match(fn, /tmpwt="\$wt_root\/\.plot-start-\$slug\.\$\$"/, 'the booking worktree must be a path distinct from the repo root');
-  assert.doesNotMatch(fn, /git reset/, 'write_started_record must never reset a branch in place');
-  assert.match(fn, /git -C "\$tmpwt"/, 'commits must run against the booking worktree, not the main checkout');
 });
 
 test('HEAD mover: plot-open-pr.sh never writes to the plan file or resets any branch — it only asks plot-host.sh to open a PR', () => {

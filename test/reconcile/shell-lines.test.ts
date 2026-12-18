@@ -240,7 +240,7 @@ test('the gate passes on this repository and says its count or its revert path',
   const out = run(repo, ['pr']);
   assert.equal(out.status, 0, out.out);
   // A branch that exactly reverses one commit passes on the gate's revert path, which prints no count.
-  assert.match(out.out, /\d{5} lines now|reverses [0-9a-f]+ exactly, which passes/);
+  assert.match(out.out, /\d+ lines now|reverses [0-9a-f]+ exactly, which passes/);
 });
 
 /** Writes `text` as the whole content of `file`, so a case controls the exact shape of each line. */

@@ -41,9 +41,7 @@ import { prPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
 
 /**
  * The `node` entry point `plot-gates.sh` launches: one PreToolUse hook that
- * answers every public Plot gate for a Bash call. The work entry, `work-gate.ts`
- * behind `plot-work-gates.sh`, answers the gates that guard fleet work, and
- * imports its shared parts from here.
+ * answers every public Plot gate for a Bash call.
  *
  * ```
  * echo '{"tool_input":{"command":"git commit -m x"}}' | plot-gate.mjs --all
@@ -921,8 +919,7 @@ const unreadableWordRefusal = (word: string): string =>
  * that runs a public controller action (`approve`, `deliver`, `release`,
  * `release-approve`, `release-finish`, `needs-design`, `supersede`,
  * `story-status`, `pr-hold`, `pr-hold-lift`; {@link actionEntry}) without the
- * controller's receipt, and a merge of a PR that a person's hold holds. The
- * work entry, `work-gate.ts`, answers every other action and the merge pin.
+ * controller's receipt, and a merge of a PR that a person's hold holds.
  *
  * `ask` runs in order: the single-quoted heredoc blank, then the
  * message-sink blank ({@link withoutMessageSinks} — a `git commit
@@ -1158,7 +1155,7 @@ export const run = async (argv: readonly string[]): Promise<number> => {
 
 // Only when RUN, never when imported. `pathToFileURL` over the realpath, for
 // the reason `deliver.ts` records: `/tmp` is a symlink on macOS. A bundle that
-// embeds this module (the work entry) defines `PLOT_EMBEDDED`, because there
+// embeds this module defines `PLOT_EMBEDDED`, because there
 // every module's `import.meta.url` is the bundle's own.
 declare const PLOT_EMBEDDED: boolean | undefined;
 if (typeof PLOT_EMBEDDED === 'undefined' && process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {

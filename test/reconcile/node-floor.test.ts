@@ -121,15 +121,8 @@ test('no launcher keeps the node 20 refusal', () => {
   assert.deepEqual(old.map((b) => b.at), []);
 });
 
-test('the smoke excludes exactly the worker and fleet starts and the plot-fleetctl.sh path', () => {
-  assert.deepEqual([...EXCLUDED], ['plot-worker-start.mjs', 'plot-fleetctl-start.mjs', 'plot-fleetd.mjs', 'plot-fleetctl.sh']);
-  const shipped = BOARD_ARTIFACT_PATHS.map((p) => path.basename(p));
-  for (const name of EXCLUDED) {
-    // A frozen bundle the board build no longer makes stays excluded while its copy ships.
-    if (name.endsWith('.mjs'))
-      assert.ok(shipped.includes(name) || fs.existsSync(path.join(scripts, 'board', name)), `${name} is no shipped bundle; the exclusion is stale`);
-    else assert.ok(fs.existsSync(path.join(scripts, name)), `${name} is no shipped script; the exclusion is stale`);
-  }
+test('the smoke excludes nothing, because no shipped bundle reads the .nvmrc pin', () => {
+  assert.deepEqual([...EXCLUDED], []);
 });
 
 test('a start bundle is excluded by name, so a new one fails here rather than in the smoke', () => {
@@ -161,7 +154,6 @@ test('a load failure fails, an exit runs, and a bundle alive at the bound loaded
   fs.writeFileSync(path.join(dir, 'plot-usage.mjs'), "console.error('usage: plot-usage <slug>'); process.exit(2);\n");
   fs.writeFileSync(path.join(dir, 'plot-missing-api.mjs'), "import fs from 'node:fs';\nfs.apiNoNodeHas();\n");
   fs.writeFileSync(path.join(dir, 'plot-serves.mjs'), 'setInterval(() => {}, 1000);\n');
-  fs.writeFileSync(path.join(dir, 'plot-fleetd.mjs'), "throw new TypeError('an excluded bundle never runs');\n");
   const runs = await smoke(dir, 1500);
   assert.deepEqual(
     runs.map((r) => [r.bundle, r.verdict]),

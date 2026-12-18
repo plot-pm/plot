@@ -308,8 +308,6 @@ The `review_sha` annotation enables skip-if-unchanged review:
 3. If different → new commits, needs re-review
 4. If status is `merged` → never needs review
 
-Use `../plot/scripts/plot-review-status.sh <sprint-slug>` to get review freshness for all sprint items as JSON.
-
 Leave Start/End dates as placeholders — the user fills them during the Planning phase.
 
 #### The Release Target (optional)

@@ -82,11 +82,11 @@ template is the fallback. It is a complete template, not a fragment — keep its
 structural fields in sync with the shipped one.
 
 **Optional — override the worker prompt template.** `Worker prompt template`
-does the same for `.plot/worker-prompt.sh`, the file `plot-worker-loop.sh`
+does the same for `.plot/worker-prompt.sh`, the file an agent's loop
 sources on every prompt of every agent. `/plot-init` writes it once through
 `scripts/plot-install-prompt.sh`, which never overwrites an existing file, and
 nothing reads the template again after adoption — the loop always sources
-`.plot/worker-prompt.sh` itself. A desk's loop sources the main checkout's copy, and reads a declared agent's charter from the main checkout too; it falls back to the desk's own copy, with one log line, only where git cannot name the main checkout. Set the key when a project wants different
+`.plot/worker-prompt.sh` itself. Set the key when a project wants different
 starting wording for the prompts it generates.
 
 ## Model Guidance
@@ -270,8 +270,6 @@ pnpm board   # serves http://localhost:<Board port>, default 7777
 
 The port is the `Board port` key in `## Plot Config` (read from `CLAUDE.md`, else `AGENTS.md`). A second checkout on one machine declares its own port there once, and `/plot-board` binds it. Plot's own `pnpm board` script reads the key too; a project whose `Board command` is a script of its own passes the key's value to the server as `PORT`, so the restart command the board shows binds the declared port. `/plot-board --port N` and `PORT=N pnpm board` override the key for one run.
 
-`/plot-fleet`'s supervisor label follows the same shape: `PLOT_FLEET_LABEL` when set, else the `Fleet label` config key, else `com.plot-pm.fleetd`. A second checkout declares its own `Fleet label` once instead of exporting the variable for every `--start`/`--status`/`--stop`. See `skills/plot/units/README.md`.
-
 The board renders the declared phases as columns, from the project's plans, and offers **multi-select sprint and story filters** (URL state: `?sprint=a,b` and `?story=c,d`; the two intersect). It reads plans through `plot-plan-meta.sh` — the same plan-format contract the rest of Plot uses — so canonical and front-matter plans both render, and directory locations come from `## Plot Config` (`Plan directory`, `Sprint directory`, `Story directory`). It is a read-only, local-only tool with no external dependencies at runtime.
 
 The board is a TypeScript package, `@plot-pm/board` (`packages/board`, vite + react + shadcn + zod). The plugin ships a single prebuilt artifact, `scripts/board/board-server.mjs`, so `pnpm board` works with no install step; the source is only needed to rebuild it (`pnpm build:board`). Because it is a built binary rather than a skill step, it has no row in the Model Guidance table — but keeping it working is part of the [Definition of Done](../../docs/definition-of-done.md).
@@ -319,7 +317,6 @@ A repository that takes changes on the default branch directly ends a slice as c
 A commit is 7 or more lowercase hex digits. Both slice dialects read the arrow from the line that carries the branch name, and `plot-plan-meta.sh` reports it as `waves[].branches[].commits`.
 
 - **Done means every named commit is on the default branch.** `/plot-deliver` fetches the default branch and asks git whether each commit is reachable from `origin/<default>`. A commit that is not there keeps the slice open. The commits decide the slice: a PR under the same branch name neither completes it nor blocks it.
-- **Slice eligibility reads the same commits.** `plot-fleet-scan.sh` reads a slice as merged once its commits are on `origin/<default>`, so the next slice in heading order can open. Unlike a PR, the scan treats this as evidence for the slice gate only; it never starts a delivery by itself.
 - **A commit in another repository cannot be read.** Plot has no host operation that answers reachability in a foreign repository, so a slice that names only `owner/repo@abc1234` stays open and `/plot-deliver` says why. Mark it `<!-- deferred: <reason> -->`, or name a commit of this repository.
 - **A PR slice is unchanged.** `→ #N` and `→ owner/repo#N` work as before, and one plan may mix both kinds.
 
@@ -341,15 +338,13 @@ The backticked branch keeps the same claim-line shape every slice uses, read ide
 
 **A foreign branch with no `→ owner/repo#N` reference is checked against this repository's host.** `deliverabilityOf` asks this repository's PR index by branch name and then `prMerged(branch)` for every backticked branch that carries no reference, the same as for a same-repo branch, and `plot-impl-status.sh` asks this repository's `pr-list --branch`. An arrow with no `#N` gives no reference, so a line with such an arrow reads the same as a line with no arrow. Add `→ owner/repo#N` as soon as the foreign PR opens. This is the same discipline every same-repo slice follows: push the first real commit, open the PR, append `→ #N`.
 
-**The pulse reads an arrowed foreign slice from its own repository's host.** The fleet scan asks that host once per scan for the PR `→ owner/repo#N` names. The slice reads `merged` where that PR merged, so it can complete and the slice below it can open; `foreign` where the PR is open or closed, or where the line has no arrow; and `unknown` where that host cannot answer. The fleet never claims or dispatches a foreign slice, in any of these states.
-
 **`owner/repo@branch` is not a form.** `@` already names a commit in another repository (above); a second meaning for `@` would make that line ambiguous.
 
 ### Plans from a planning repository
 
 **`Plan source` names a local clone of a separate planning repository.** A code repository declares it in its own `## Plot Config`: `- **Plan source:** ~/work/acme-plans`. The value is a path — absolute, starting with `~/`, or relative to the repository root — and never an `owner/repo`. With no `Plan source` key, plans come from this repository and nothing in this section applies.
 
-**The fleet runs in the code repository.** The desk, the claim, the CI run, the pull request, the review and the merge live in the code repository's git and host. Only the plan read and the record writes cross into the planning clone: fleetd fetches the clone's default branch and reads plans at its `origin/<default>`, through the clone's own `Plan directory`, indexes and `Branch prefixes`.
+**The work runs in the code repository.** The branch, the CI run, the pull request, the review and the merge live in the code repository's git and host. Only the plan read and the record writes cross into the planning clone: Plot fetches the clone's default branch and reads plans at its `origin/<default>`, through the clone's own `Plan directory`, indexes and `Branch prefixes`.
 
 **A line is native in the code repository where it names that repository.** Its `owner/repo:` prefix or its `owner/repo#N` reference must name the code repository. A line that places no repository belongs to the planning repository and is never started from the code repository. So the same line is foreign in the planning repository and native in the code repository it names:
 
@@ -357,13 +352,13 @@ The backticked branch keeps the same claim-line shape every slice uses, read ide
 - `feature/login` — acme/portal: the login form → acme/portal#42
 ```
 
-In `acme/plans` this line is foreign; in `acme/portal`, with `Plan source` pointing at a clone of `acme/plans`, the fleet claims and dispatches it.
+In `acme/plans` this line is foreign; in `acme/portal`, with `Plan source` pointing at a clone of `acme/plans`, it is a slice of the code repository.
 
 **Records land in the planning clone.** The `Started:` record, the brief and the `→ owner/repo#N` reference are written into the plan file in the planning clone and pushed to its default branch, or to its `State branch` where it declares one. Nothing is recorded in the code repository. The reference is always the long form (`→ acme/portal#42`), because a short `#N` in the planning repository names a pull request of the planning repository.
 
-**Delivery stays an action of the planning repository.** Once every slice has merged, as the code repository's host answers through `mergedAt`, the fleet runs `plot-deliver.sh` in the planning clone, so the `State:` line carries that script's receipt there. A slice in a third repository whose pull request is still open keeps the plan out of delivery.
+**Delivery stays an action of the planning repository.** Once every slice has merged, as the code repository's host answers through `mergedAt`, the delivery changes the `State:` line in the planning clone, and that line carries `plot-deliver.sh`'s receipt there. A slice in a third repository whose pull request is still open keeps the plan out of delivery.
 
-**A clone that does not answer refuses by name.** The fleet scan reads no plans and names one of these reasons (`rules/planning-clone.ts`):
+**A clone that does not answer refuses by name.** The board reads no plans and names one of these reasons (`rules/planning-clone.ts`):
 
 - `clone-unreadable` — the path holds no git repository that answers.
 - `no-origin` — the clone has no `origin`, or its URL names no `owner/repo`.
@@ -374,7 +369,7 @@ In `acme/plans` this line is foreign; in `acme/portal`, with `Plan source` point
 - `same-repository` — the clone is this repository.
 - `two-homes` — this repository still holds an unfinished plan of its own.
 
-An unreadable clone reads as *not known*, never as *this repository*: the fleet claims, delivers and records nothing.
+An unreadable clone reads as *not known*, never as *this repository*: Plot delivers and records nothing.
 
 ## Troubleshooting
 
@@ -463,7 +458,7 @@ When the conversation context indicates automation, append a fenced JSON block a
 ### Detection
 
 Automation mode is active when any of these are true:
-- Words like "automation", "machine-readable", "ralph" appear in conversation context
+- Words like "automation" or "machine-readable" appear in conversation context
 - `Output format: json` is set in the project's `## Plot Config`
 
 ### Schema
@@ -562,7 +557,7 @@ Shared helpers (use these instead of hand-parsing):
 # summary: drift=0 merged_not_delivered=0 stale=0 claims=0 attention=0 concurrent=0 unreleased_delivered=0 unsliced_waves=0 prose_wave_names=0 index_drift=0 pr_source=off main=main
 ```
 
-`--offline` is deliberate here: it skips both the `git fetch` **and** the git-host `pr list` network call, so `/plot` stays instant and never blocks on the network or spends API quota (the full `/plot-reconcile` still does the precise, host-backed sweep). The trade-off is a looser `stale` count — offline it can't see which branches still have an open PR, so `pr_source=off` and stale-branch counts are advisory only; the hygiene line still points at `/plot-reconcile` for the authoritative report. (Prefix with `timeout 10` where available as a belt-and-braces guard.) If `drift`, `merged_not_delivered`, `stale`, or `attention` is non-zero, feed the counts into the Status Summary's hygiene line (step 4); `concurrent`, `unsliced_waves`, `prose_wave_names` and `index_drift` are informational and never count. `unsliced_waves` is the count of slice headings carrying more than one branch — a shape `/plot-reslice` can repair; `prose_wave_names` is the count of slice names too long to be a label — a plan rename; and `index_drift` is the convenience-index gap — since the phase grouping is derived from plan content, nothing depends on a symlink. All three are non-blocking, so none is a hygiene finding and none may appear in the line. If the scan is missing, fails, or times out, skip silently — the hygiene line is ambient awareness, never a blocker.
+`--offline` is deliberate here: it skips both the `git fetch` **and** the git-host `pr list` network call, so `/plot` stays instant and never blocks on the network or spends API quota (the full `/plot-reconcile` still does the precise, host-backed sweep). The trade-off is a looser `stale` count — offline it can't see which branches still have an open PR, so `pr_source=off` and stale-branch counts are advisory only; the hygiene line still points at `/plot-reconcile` for the authoritative report. (Prefix with `timeout 10` where available as a belt-and-braces guard.) If `drift`, `merged_not_delivered`, `stale`, or `attention` is non-zero, feed the counts into the Status Summary's hygiene line (step 4); `concurrent`, `unsliced_waves`, `prose_wave_names` and `index_drift` are informational and never count. `unsliced_waves` is the count of slice headings carrying more than one branch — a shape a person repairs by splitting the heading into one slice per branch; `prose_wave_names` is the count of slice names too long to be a label — a plan rename; and `index_drift` is the convenience-index gap — since the phase grouping is derived from plan content, nothing depends on a symlink. All three are non-blocking, so none is a hygiene finding and none may appear in the line. If the scan is missing, fails, or times out, skip silently — the hygiene line is ambient awareness, never a blocker.
 
 ### 2. Detect Current Context
 

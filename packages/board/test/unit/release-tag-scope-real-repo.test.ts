@@ -10,7 +10,7 @@ import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import type { Host } from '@plot-pm/domain';
-import { tagEstate, throwingHost, V110_BOOKED } from '../../../fleet/test/release-tag-estate.ts';
+import { tagEstate, throwingHost, V110_BOOKED } from '../release-tag-estate.ts';
 import { finishReleaseVersion, type FinishContext } from '../../src/server/entry/release-finish.ts';
 import { readUnbooked } from '../../src/server/entry/release-unbooked.ts';
 import { ownUnbookedRead } from '../../src/server/release-unbooked-reading.ts';

@@ -109,7 +109,7 @@ the user corrects rather than composes:
 > `idea/ feature/ bug/ docs/ infra/`, Definition of Done = those three gates,
 > tracker `jira` (from `QUACDS` in 38 of 80 subjects), CI `jenkins` (from the
 > `Jenkinsfile`), git host `github`, worktree root `.worktrees` (with the
-> matching `.gitignore` line), worker command `PLOT_UNATTENDED=1 plot-worker-loop.sh`.
+> matching `.gitignore` line).
 
 Then ask only what the probe **could not** answer:
 
@@ -129,10 +129,7 @@ Then ask only what the probe **could not** answer:
   like it might have one elsewhere (e.g. a Jira URL in the hub doc).
 - **What is canonical** — only when `existing_systems` shows other planning
   systems. Ask which stays authoritative; **never propose moving files.**
-- **The worktree root** — where `/plot-dispatch` puts a dispatched agent's
-  desk. Propose `.worktrees` and say that the `.gitignore` line comes with it.
-  Confirm both together: they are one decision, and the config key without the
-  ignore rule is the defect this proposal exists to prevent.
+- **The worktree root** — where the desks sit, one git worktree for each branch in work. Propose `.worktrees` and say that the `.gitignore` line comes with it. Confirm both together: they are one decision, and the config key without the ignore rule is the defect this proposal exists to prevent.
 
   **A repository with its own convention keeps it.** Read what is already
   there before proposing:
@@ -145,7 +142,7 @@ Then ask only what the probe **could not** answer:
   siblings, or under a directory of their own — say how many were found and
   where, and propose **that** location rather than `.worktrees`. The ignore
   line then follows whatever the repo chose. Moving existing worktrees is
-  `/plot-dispatch --migrate`'s job on a person's say, never adoption's.
+  a person's job, never adoption's.
 
   **The absent-key default is `.worktrees` too.** With no key, the desk root
   is `<repo>/.worktrees` — `deskRoot`'s answer, which every script and the
@@ -404,7 +401,7 @@ Pass `--key` only where the Plot Config already carries one. **Do not read a res
 
 **`plot/` is never added to `Branch prefixes`.** The state branch is not a work branch, and a prefix entry would make Plot list it as one.
 
-**A repository with no restriction and no key runs exactly as before.** The fleet is not required for any of this.
+**A repository with no restriction and no key runs exactly as before.**
 
 > **Unattended (`PLOT_UNATTENDED=1`):** propose nothing, write no key and run no question tool. A state branch changes where every later lifecycle write lands:
 > `PLOT-UNASKED: Which branch takes lifecycle writes — the default branch is protected? — refused — no State branch key written; add 'State branch: plot/state' to Plot Config to route them to plot/state`
@@ -526,13 +523,13 @@ the field is the silent misconfiguration `/plot-init` refuses everywhere else.
 - **Plan source:** ~/work/acme-plans
 ```
 
-The path is absolute, starts with `~/`, or is relative to this repository's root. With the key, fleetd fetches the clone's default branch on each scan beat and reads plans at the clone's `origin/<default>`, through the clone's own `Plan directory`, indexes and `Branch prefixes`. It never reads the clone's working tree. A slice line is started here only where its `owner/repo:` prefix or an `owner/repo#N` arrow names this repository. A line that names no repository belongs to the planning repository and is never started here.
+The path is absolute, starts with `~/`, or is relative to this repository's root. With the key, Plot fetches the clone's default branch and reads plans at the clone's `origin/<default>`, through the clone's own `Plan directory`, indexes and `Branch prefixes`. It never reads the clone's working tree. A slice line is started here only where its `owner/repo:` prefix or an `owner/repo#N` arrow names this repository. A line that names no repository belongs to the planning repository and is never started here.
 
-The scan reads no plans and names the reason where the clone does not answer: a missing path, a clone with no origin, a failed fetch, a clone of this repository (`same-repository`), or an unfinished plan still in this repository's own plan directory (`two-homes`). Move or finish this repository's own plans before you add the key.
+The board reads no plans and names the reason where the clone does not answer: a missing path, a clone with no origin, a failed fetch, a clone of this repository (`same-repository`), or an unfinished plan still in this repository's own plan directory (`two-homes`). Move or finish this repository's own plans before you add the key.
 
-The fleet writes the slice's records into the clone: the `Started:` record, the brief and the long `→ owner/repo#N` reference go into the plan file there and are pushed to the clone's default branch, or to its `State branch` where it declares one. Delivery stays an action of the planning repository: once every slice has merged, the fleet runs `plot-deliver.sh` in the clone. This repository's board lists the plan source's plans, and each card names the planning repository. The refusals and the native rule are in the hub skill's [Plans from a planning repository](../plot/SKILL.md#plans-from-a-planning-repository).
+The slice's records land in the clone: the `Started:` record, the brief and the long `→ owner/repo#N` reference go into the plan file there and are pushed to the clone's default branch, or to its `State branch` where it declares one. Delivery stays an action of the planning repository: once every slice has merged, the delivery changes the `State:` line in the clone. This repository's board lists the plan source's plans, and each card names the planning repository. The refusals and the native rule are in the hub skill's [Plans from a planning repository](../plot/SKILL.md#plans-from-a-planning-repository).
 
-Three cases stay out: a plan source on another machine or reached only through the host API, two plan sources in one fleet, and a repository that holds its own unfinished plans and a plan source at once (`two-homes`).
+Three cases stay out: a plan source on another machine or reached only through the host API, two plan sources in one repository, and a repository that holds its own unfinished plans and a plan source at once (`two-homes`).
 
 Do not ask about anything the probe answered confidently. A user who is asked
 to confirm their own git host learns that the tool is not paying attention.
@@ -634,14 +631,14 @@ it is written only on the confirmation step 2 already took, and only appended
 to.
 
 **Do not print it for the user to paste.** A configured root with no ignore
-rule turns every dispatched desk into untracked files in `git status`, and the
+rule turns every desk into untracked files in `git status`, and the
 operator's next `git add -A` stages a whole checkout. Leaving the line to a
 human is the most likely way to arrive at that.
 
 **The desk's own exclusion is separate and is not written here.**
-`plot-dispatch.sh` adds its marker to `.git/info/exclude` inside each desk,
+A desk's marker belongs in `.git/info/exclude` inside that desk,
 because a rule living in branch content is invisible to a worktree cut from an
-older branch. That one is per-clone and belongs to dispatch; this line is the
+older branch. That one is per-clone and belongs to the desk; this line is the
 repository's.
 
 **Skeleton**, each empty index anchored with `.gitkeep` (git does not track
@@ -666,19 +663,11 @@ than by hand:
 ```
 
 It writes the shipped template where no file exists and **never overwrites
-one**. The file is what `plot-worker-loop.sh` sources on every prompt of every
+one**. The file is what an agent's loop sources on every prompt of every
 agent, and until 2026-09-05 Plot shipped no template for it at all — every
 adopting project wrote it from a comment inside the loop, and this repo's own
 copy hardcoded `--session-id` until three agents failed their second slices
 simultaneously.
-
-**The `Worker command` is written with it: `PLOT_UNATTENDED=1 plot-worker-loop.sh`.**
-`composeAdoption` writes the key, and the pair is what lets `/plot-dispatch
---start` start agents on a fresh adoption: the loop runs this prompt file once
-per slice. The value is the loop's bare name, because a plugin path carries a
-version and an absolute path carries a machine; `plot-dispatch.sh` puts its own
-directory first on `PATH` when it launches the command. The harness call stays
-in the prompt file, and Plot names no harness in the key.
 
 **The `Implement command` is not written, and the report names it.** The board's Write brief and Start work run `/plot-implement <slug>` through this key, and with no key both actions refuse and name it. The key starts no automatic pass. Its value is an agent command that runs one prompt, the prompt appended as its last argument, so it names a harness, and Plot ships no harness-neutral command for one prompt. Tell the operator to declare it in `## Plot Config` with their own harness's one-prompt command. A repository that already declares it keeps its value.
 
@@ -738,7 +727,6 @@ justify**, and say what triggered the offer:
 | Repo has `docs/sessionlogs/` (or a session-wrap tool is in use) | A `## Session Wrap Up` section in the hub | Session-scoped tools write the log; Plot only supplies the plot-shaped facts |
 | Repo has a plan directory with plans in it | `/plot-board-setup` — a local Kanban view of those plans | The board is first-class and gated in the Definition of Done, but nothing else in adoption mentions it |
 | Repo dispatches agents (a `Worktree root` key, or `.plot/agents/`) | The `post-commit` commit record | Several writers to one plan estate is where a commit silently reverts a file it never edited; the record is what makes the next one diagnosable |
-| `git_host: github` | Point at the `Merger app` setup in [docs/review-status-rollout.md](../../docs/review-status-rollout.md) | Without a declared `Merger app`, a fleet merge on GitHub holds rather than running as the signed-in `gh` identity's bypass. Neither the App nor the key is created here — that is a person-step |
 | **Plot is being adopted at all** | **Plot's gates as `PreToolUse` hooks** | `hooks/hooks.json` is `${CLAUDE_PLUGIN_ROOT}`-relative, so any install that is not the plugin gets no gates and nothing says so |
 
 **The commit record**, when offered, is installed by the script and never by
@@ -895,8 +883,7 @@ Then orient (Principle 11): what exists now, what falls out next, and why.
 >
 > Deferred to you: <anything the user must add by hand>.
 
-**Then name the two long-lived processes.** Plot runs a board and a supervisor,
-each started by its own command. Read which prerequisite is missing:
+**Then name the board.** Plot runs a local board, started by its own command. Read which prerequisite is missing:
 
 ```bash
 ../plot/scripts/plot-board-probe.sh
@@ -910,15 +897,13 @@ the sentence after the dash, never whether there is a line:
 >
 > ```
 > /plot-board --start   — the local board; <prerequisite>
-> /plot-fleet --start   — supervises the agents you dispatch; <prerequisite>
 > ```
 >
 > `/plot-board-setup` adopts the board properly — it verifies that it serves.
 
 Fill `<prerequisite>` from `artifact_source`: on `none`, *needs
 `@plot-pm/board` — `pnpm build:board` in a checkout, or install the package*;
-otherwise *ready, from the <source> artifact*. Both commands read the same
-package, so both lines carry the same answer.
+otherwise *ready, from the <source> artifact*.
 
 **On Bitbucket, report `bb.auth` from the same probe run.** Read it from the answer that gave `artifact_source`; make no second `bb` call. On `failed`, name the login and do not run it:
 
@@ -926,10 +911,7 @@ package, so both lines carry the same answer.
 
 **Never run `bb auth login`.** A login opens a browser tab for the operator, and `/plot-init` has no reason to spend one. On `unknown`, say that the sign-in could not be read; never report it as signed in. On `ok`, print nothing. Off Bitbucket, print no `bb` line.
 
-**Name both commands whether or not the artifact is present.** `/plot-init`
-runs in repositories that have neither, and offering only what works there says
-nothing at all — which is how the supervisor came to be invisible. A missing
-prerequisite is a fact a reader can act on; silence is not.
+**Name the command whether or not the artifact is present.** `/plot-init` runs in repositories that have no artifact, and offering only what works there says nothing at all. A missing prerequisite is a fact a reader can act on; silence is not.
 
 ## Guardrails
 
@@ -951,9 +933,7 @@ prerequisite is a fact a reader can act on; silence is not.
   add and where, then continue.
 - **Never invent a Definition of Done.** The probe finds candidates; only a
   human knows which gate a merge.
-- **Never drop `/plot-board --start` or `/plot-fleet --start` from the summary
-  because the artifact is absent.** The probe fills in what each command needs;
-  it does not decide whether the command is mentioned.
+- **Never drop `/plot-board --start` from the summary because the artifact is absent.** The probe fills in what the command needs; it does not decide whether the command is mentioned.
 - **Never claim a detected value is certain.** Everything from the probe is a
   proposal.
 - **Never propose `Tracker` or `CI` without the evidence behind it.** A bare
@@ -995,10 +975,8 @@ prerequisite is a fact a reader can act on; silence is not.
   both, and a key on its own is what turns a desk into untracked work in the
   repository root.
 - **Never move existing worktrees.** A repo with its own convention keeps it
-  and the ignore line follows it; relocating is `/plot-dispatch --migrate`'s
-  job, on a person's say.
-- **Never touch a desk's `.git/info/exclude`.** That rule is per-clone and
-  belongs to `plot-dispatch.sh`; adoption writes the repository's line only.
+  and the ignore line follows it; relocating is a person's job.
+- **Never touch a desk's `.git/info/exclude`.** That rule is per-clone and belongs to the desk; adoption writes the repository's line only.
 
 ## Common Mistakes
 
@@ -1013,11 +991,11 @@ prerequisite is a fact a reader can act on; silence is not.
 | Rewriting an existing `.plot/worker-prompt.sh` to match the template | Destroys instructions the project wrote for its own agents | Report what the script said and offer the one line |
 | Installing the `post-commit` record because adoption ran | A git hook changes every contributor's machine, and nothing in the probe asked for it | Offer it on the dispatch signal, and let the operator answer |
 | Treating `stale` or `present` as a failed adoption | An adoption stops over a file that runs correctly today | Both are reports; step 3 continues |
-| Writing `Worktree root` and printing the ignore line to paste | Every dispatched desk becomes untracked work; the next `git add -A` stages a whole checkout | Adoption writes both, on one confirmation |
+| Writing `Worktree root` and printing the ignore line to paste | Every desk becomes untracked work; the next `git add -A` stages a whole checkout | Adoption writes both, on one confirmation |
 | Proposing `.worktrees` to a repo whose worktrees already live elsewhere | Adoption relocates a working arrangement nobody asked it to touch | Read `git worktree list` first; propose what is there |
 | Rewriting `.gitignore` rather than appending | Silently drops rules the team depends on | Append a block; create the file only when absent |
 | Writing an ignore line for an absolute worktree root | The line matches nothing — the desks are outside the repository | Say no rule is needed and write none |
-| Naming the board and the supervisor only where the artifact is present | The two processes a user must start stay invisible in exactly the fresh repository this command runs in | Print both lines always; the probe writes the prerequisite, not the line |
+| Naming the board only where the artifact is present | The process a user must start stays invisible in exactly the fresh repository this command runs in | Print the line always; the probe writes the prerequisite, not the line |
 | Leaving `Tracker` at the default when a prefix recurs | The team gets `trackerNone`, which answers `unaskable` on every issue operation and reads the same as having no tracker | Propose `Tracker: jira` from the measured prefix, with its count |
 | Proposing `Tracker: jira` as a bare word | A reader cannot tell a measurement from a guess, so the whole proposal loses trust | Print the evidence: `jira (QUACDS in 38 of 80 subjects)` |
 | Asking which tracker when the prefix already recurs | Interrogates the user about something the probe read | Propose from the signal; ask only for the base URL |

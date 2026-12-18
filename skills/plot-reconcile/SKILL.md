@@ -84,7 +84,7 @@ It reads `origin/*` refs, the configured plan directory and the repository's wor
 
 1. **Phase↔symlink drift** — a plan whose phase disagrees with which index dir (`active/` vs `delivered/`) its symlink lives in. The `Delivered` + still-in-`active/` case is the classic half-delivery failure mode. A plan linked in BOTH directories is drift too: the phase names which link is stale.
 2. **Merged-but-not-delivered** — a plan still `Approved` whose impl branch (resolved from the `## Slices` `→ #NNN` links) is already merged to the main branch. Candidate `/plot-deliver`.
-3. **Stale branches** — remote branches under a configured prefix with no open PR: merged into the main branch → deletion candidates; ahead of it → orphans needing judgment, unless the branch is *contained in an open PR* or *kept by a deferred or moved slice* (see below). The main branch and `release/*` are never listed.
+3. **Stale branches** — remote branches under a configured prefix with no open PR: merged into the main branch → deletion candidates; ahead of it → orphans needing judgment, unless the branch is *contained in an open PR* (see below). The main branch and `release/*` are never listed.
 ### Contained in an open PR (inside section 3)
 
 A branch that is an **ancestor of some open PR's head** is work in flight on a
@@ -111,39 +111,16 @@ Containment is only asked for *unmerged* branches. A merged branch is an
 ancestor of the main branch, and therefore of every open PR branched from it —
 asking earlier would swallow the whole deletion-candidate class.
 
-### Kept by a deferred slice (inside section 3)
-
-A branch that carries work, has no open PR and was given up by the plans is not an orphan: a plan keeps the ref on purpose. The scan lists it under `-- kept by a deferred or moved slice (a plan keeps this ref; not stale) --` as `origin/<branch> — kept by <plan file> (deferred <date>) → not stale`, prints no `fix:` command and does not count it in `stale=`. The date is the leading `YYYY-MM-DD` of the annotation's reason, or `undated`.
-
-The rule is `branchGivenUpBy` in `packages/domain/src/rules/branch-given-up.ts`, the one `plot-reap.sh` asks, reached through `board/plot-given-up.mjs` once per scan. A plan that marks the branch `deferred:` or `moved:` gives it up unless a plan in the Active index also names it without the marker. Delivered and released plans count.
-
-The check sits last in the unmerged arm. An open PR, an empty claim, a merge, containment in an open PR and the Bitbucket merge ask each decide first, so a merged deferred branch stays a deletion candidate. Where the bundle or `node` is missing, the answer is empty and every branch keeps its other classification.
-
 ### Claims (inside section 3)
 
-A branch whose only commits beyond main are **empty `plot: claim …` markers**
-is a claim: a dispatcher pushed it to take that work. Two very different situations leave that
-identical artifact, and git cannot tell them apart:
+A branch whose only commits beyond main are **empty `plot: claim …` markers** is a claim: somebody pushed it to take that work. A worker that is still thinking and a worker that is dead leave the same artifact, and git cannot tell them apart. So every claim is reported as **needs judgment**, with no deletion command. The scan prints `inspect: git log -1 --format='claimed %cr' origin/<branch>` for each claim, and marks a claim older than `Claim stale after` hours as `stale, needs judgment` with its age in days. A deferred or moved slice does not change the report.
 
-| Plan says | Meaning | Report |
-|---|---|---|
-| `deferred:` / `moved:` on that branch, in any plan under the plan directory (a live line in an Active-index plan overrides it) | the worker gave it up deliberately | **abandoned claim** — deletion candidate, with the command |
-| a bare `claimed:`, or nothing | the worker may be thinking, or may be dead | **needs judgment** — no deletion command offered |
-
-Reading the plan annotation here is the one deliberate exception to "git is the
-truth, the annotation is only a reflection". It is safe because this gate
-decides *cleanup*, not *work*: a wrong annotation costs at most a missed
-cleanup, never lost or duplicated work.
-
-**Never offer to delete a claim that was not explicitly given up.** A worker
-that is simply slow looks exactly like a dead one, and deleting its branch
-destroys work in progress. Check `/plot-pulse` and the worker's log
-(`../plot-wt-*/.plot-worker.log`) before deciding.
+**Never offer to delete a claim.** A worker that is simply slow looks exactly like a dead one, and deleting its branch destroys work in progress. Ask the person who claimed the branch before deciding.
 
 4. **Concurrent-delivery check** — each active plan's impl branch shown as ahead/behind `origin/<main>`, so a parallel session's delivery is visible before you act on the same plan.
 5. **Needs attention** — malformed or non-conforming plans: an unrecognized phase value, a front-matter `status:`/`phase:` disagreement, or a **dangling index symlink** (a link in `active/`/`delivered/` whose target no longer exists). Skip-and-warn — never a crash, never silent.
 6. **Delivered but already released** — a `Delivered` plan whose merge commit is already inside a release tag. Candidate `/plot-release`.
-7. **Uncut slices** — a `### ` slice heading carrying more than one branch line. A slice holds one branch; one holding several is a shape `/plot-reslice` can repair. Actionable but non-blocking; see below.
+7. **Uncut slices** — a `### ` slice heading carrying more than one branch line. A slice holds one branch; the repair is a person splitting the heading into one slice per branch in the plan. Actionable but non-blocking; see below.
 8. **Prose slice names** — a `### ` slice heading written as a sentence, not a label. A sentence-length name paints over the cells beside it on the board; the fix is to rename the heading in the plan. Actionable but non-blocking; see below.
 9. **Index drift (convenience)** — a plan with no symlink in either index, or a `.md` file in the plan directory carrying no `State:` field at all. Nothing depends on either; see below.
 10. **Desks** — a worktree the fleet left behind. It is the one section that decides nothing itself: the scan takes the readings and asks `board/plot-reconcile.mjs`, which asks the domain's `reap()`, so the five refusals have one home. A finished desk is reported with its `git worktree remove`; a desk holding uncommitted work, a `PLOT-BLOCKED` marker, or sitting on the default branch is reported as **needing a person** and offered no command; a desk somebody is working at is not reported at all.
@@ -152,18 +129,7 @@ destroys work in progress. Check `/plot-pulse` and the worker's log
 
 ### Why an unlinked plan is not a defect (and what still is)
 
-The index directories used to be the query path: `plot-fleet-scan.sh` globbed
-`active/`, so a plan with no symlink was genuinely unreachable — invisible to
-every unscoped pulse, absent from the board, undispatchable. Calling it
-*orphaned* and counting it as attention was accurate.
-
-Since the phase grouping became derived from plan content, the same plan is
-visible everywhere that decides anything. The symlinks now buy human browsing
-and stable slug-named paths, so a missing one is a **convenience** finding: it
-is printed with an `optional:` command in section 9 and deliberately kept out
-of `attention=`, because that count gates `/plot-deliver`'s delivery-landed
-check and the `/plot` hygiene line, and a cosmetic gap must not hold up a
-delivery.
+The phase grouping derives from plan content, so a plan with no symlink is visible everywhere that decides anything. The symlinks buy human browsing and stable slug-named paths, so a missing one is a **convenience** finding: it is printed with an `optional:` command in section 9 and deliberately kept out of `attention=`, because that count gates `/plot-deliver`'s delivery-landed check and the `/plot` hygiene line, and a cosmetic gap must not hold up a delivery.
 
 Two things kept their severity, and both stay in section 5:
 
@@ -174,13 +140,7 @@ Two things kept their severity, and both stay in section 5:
 - **An unrecognized phase value.** The file *declared* a phase; the parser did
   not recognise it. That is a plan with a bad field.
 
-**A file with no `State:` field is not a plan** — the same rule
-`plot-fleet-scan.sh` applies, so the two consumers of one directory give one
-answer. `plot-plan-meta.sh` is the format contract; "is this a plan" is its
-call, and a sweep answering differently would be a second implementation free
-to drift. Such a file is still listed in section 9 (`not a plan (decision log /
-note?)`) — a phase-less file in the plan directory is worth a glance — but it
-no longer claims to be a broken plan.
+**A file with no `State:` field is not a plan.** `plot-plan-meta.sh` is the format contract; "is this a plan" is its call, and a sweep answering differently would be a second implementation free to drift. Such a file is still listed in section 9 (`not a plan (decision log / note?)`) — a phase-less file in the plan directory is worth a glance — and it is not reported as a broken plan.
 
 Plan files are parsed by the shared `plot-plan-meta.sh` parser, which understands both the canonical `## Status` body format (`- **State:** …`) and YAML front matter (`status:`/`phase:`). Do not re-derive this list by hand; the script is the source of truth for *what the state is*. Your job is *what to do about it*.
 
@@ -189,11 +149,11 @@ Plan files are parsed by the shared `plot-plan-meta.sh` parser, which understand
 **Summary footer.** The report's final line is machine-countable — consumers that only need counts (the `/plot` hygiene line, the Automation Output below) read it instead of parsing section bodies:
 
 ```
-summary: drift=1 merged_not_delivered=1 stale=3 claims=0 attention=0 concurrent=1 unreleased_delivered=0 uncut_slices=1 prose_slice_names=0 index_drift=2 open_issues=1 unread_headings=0 unread_waits=0 unread_heading_items=0 unread_branch_items=0 temp_sweepable=0 legacy_tmp_caches=0 broken_locks=0 pr_source=gh main=main
+summary: drift=1 merged_not_delivered=1 stale=3 claims=0 attention=0 concurrent=1 unreleased_delivered=0 uncut_slices=1 prose_slice_names=0 index_drift=2 open_issues=1 unread_headings=0 unread_waits=0 unread_heading_items=0 unread_branch_items=0 legacy_tmp_caches=0 broken_locks=0 pr_source=gh main=main
 ```
 
 `uncut_slices` is the count from section 7 — slices carrying more than one
-branch, a shape `/plot-reslice` can repair. It is actionable but **non-blocking**
+branch, a shape a person repairs in the plan. It is actionable but **non-blocking**
 and kept out of `attention=` for the same reason `index_drift` is: an uncut
 slice is a shape to fix, not a branch that cannot move.
 
@@ -209,7 +169,7 @@ Section 24b reports the opposite direction: a heading-shape list item naming a b
 
 `unread_waits` is the count from section 24a — a `<!-- waits: … -->` marker on a branch line whose value the parser could not read as a branch, read from the parser field `unread_waits`. A typo or a syntax example written on the branch's own line reaches here; the same marker written as prose on a line with no branch claim stays silent, since reporting that would fire on every plan that documents the annotation. Non-blocking: the slice carries one fewer prerequisite than intended, not a broken plan, and the repair is to fix the value.
 
-`temp_sweepable`, `legacy_tmp_caches` and `broken_locks` are the three counts from section 25, the temp paths and ledger locks a killed process left behind. `temp_sweepable` is what `plot-reap.sh --sweep-temp --yes` would remove: `$TMPDIR/plot-*` entries and dead-pid budget memos older than `Temp sweep after` hours (default 24). `legacy_tmp_caches` counts fleet-scan caches that releases before `plot-tmp.sh` left as `tmp.*` directories; the scan prints no removal command for them, because `tmp.*` is every template-less `mktemp` on the machine, and a person removes each by its exact path. `broken_locks` is the line count of `budget-lock-broken.tsv`; an absent file is zero. All three are non-blocking.
+`legacy_tmp_caches` and `broken_locks` are the two counts from section 25, the temp paths and ledger locks a killed process left behind. `legacy_tmp_caches` counts fleet-scan caches that releases before `plot-tmp.sh` left as `tmp.*` directories; the scan prints no removal command for them, because `tmp.*` is every template-less `mktemp` on the machine, and a person removes each by its exact path. `broken_locks` is the line count of `budget-lock-broken.tsv`; an absent file is zero. Both are non-blocking.
 
 `index_drift` is the convenience count from section 9. It is reported so the
 gap is visible, and it must never be read as a blocker: `attention=0` with
@@ -245,11 +205,10 @@ For each finding, decide whether to run the printed command. The scan never runs
 - **Merged-but-not-delivered:** run `/plot-deliver <slug>` — but first `git fetch` and check section 4's counts; a parallel session may already be delivering it.
 - **Stale branches:** confirm the branch is truly done (no open PR, work landed) before `git push origin --delete`. Orphans (ahead of the main branch) need a real look — `git log` them first; they may be unfinished work, not trash.
 - **Needs attention → dangling symlink:** `readlink` it first. If the plan was renamed, repoint the link; if the plan is gone, `git rm` the link. Never guess — a link is the only remaining record of what the plan was called.
-- **Uncut slices (section 7):** a slice heading carrying more than one branch. Run the printed `/plot-reslice <slug>` only when someone decides to slice it — the order is a human judgment `/plot-reslice` asks for. Non-blocking: never present it alongside drift as comparable work, and a `complete` slice listed here is history `/plot-reslice` will decline.
+- **Uncut slices (section 7):** a slice heading carrying more than one branch. The scan prints a `reslice:` line naming the plan. Split the heading into one slice per branch only when a person decides to slice it, because the slice order is a human judgment. Non-blocking: never present it alongside drift as comparable work, and leave a slice whose branches all merged as history.
 - **Prose slice names (section 8):** a slice heading written as a sentence, not a label. The fix is a human editing the plan — shorten the heading to a label; the full name stays on hover on the board. Non-blocking: never present it alongside drift as comparable work.
 - **Index drift (section 9):** optional, always. Run the printed `ln -s` only if someone wants the browsing path back. A phase-less file listed here is pre-plot history or a note — leave it (no backfill) unless you are deliberately adopting it into the plot lifecycle. Never propose "fixing" all of section 9.
 - **Double-claimed branches (section 12):** two plans listing one branch. There is no command to run — deciding which plan OWNS the branch is the judgment, and the other plan should cite it in prose rather than list it. Read both plans before proposing either side; the branch itself is usually fine, and the fault is in the bookkeeping. Non-blocking: never present it alongside drift as comparable work.
-- **Removed State branch key (section 26):** `plot/state` is ahead of the default branch while no `State branch` key is declared, so every reader skips its records. Fix in the printed order: merge the sync PR, then remove the key. Never delete `plot/state` first. Non-blocking for drift, blocking for the records it strands.
 
 Batch the fixes you choose into one commit, then re-run the scan to confirm the sections you acted on are clear.
 
@@ -260,9 +219,9 @@ You produce **text only** — a short summary of what the scan found and which f
 ## What you must NOT do
 
 - **Do not let the command mutate anything on its own.** The scan is read-only by construction; keep it that way. Symlink moves, phase flips, and branch deletions happen only when the human runs a printed command (or explicitly tells you to run a batch).
-- **Do not flag a phase-less file as a broken plan.** It never claimed to be one — `plot-fleet-scan.sh` applies the same rule. It appears in section 9 for visibility; report the count and move on.
+- **Do not flag a phase-less file as a broken plan.** It never claimed to be one. It appears in section 9 for visibility; report the count and move on.
 - **Do not report index drift as something to fix.** Section 9 findings block nothing. Presenting `index_drift=3` alongside `drift=3` as comparable work is the misreading this split exists to prevent.
-- **Do not report an uncut slice or a prose slice name as a blocker.** Sections 7 and 8 findings block nothing either; `/plot-reslice` and a plan rename are the repairs, and both are human judgments. Presenting `uncut_slices=3` or `prose_slice_names=3` alongside `drift=3` as comparable work is the same misreading.
+- **Do not report an uncut slice or a prose slice name as a blocker.** Sections 7 and 8 findings block nothing either; splitting the slice and renaming the heading are the repairs, and both are human judgments. Presenting `uncut_slices=3` or `prose_slice_names=3` alongside `drift=3` as comparable work is the same misreading.
 - **Do not report a double claim as a blocker, and do not resolve one yourself.** Section 12 findings block nothing, and which plan owns a contested branch is not a fact the scan holds — it is a decision about what the two plans MEAN. Present the collision and both claimants; let a person choose.
 - **Do not delete a branch the scan degraded on.** If no git-host CLI was available, the "no open PR" signal is unverified — confirm before any deletion.
 - **Do not re-derive the state by hand.** Trust the scan for *what is*; spend your judgment on *what to do*.
@@ -291,7 +250,6 @@ When the conversation context indicates automation (see `/plot` for detection ru
     "prose_slice_names": 0,
     "unread_headings": 0,
     "unread_waits": 0,
-    "temp_sweepable": 0,
     "legacy_tmp_caches": 0,
     "broken_locks": 0,
     "index_drift": 0
@@ -302,4 +260,4 @@ When the conversation context indicates automation (see `/plot` for detection ru
 }
 ```
 
-`pr_source` is `gh`, `bb`, `degraded` (no git-host CLI), or `off` (PR enumeration deliberately skipped via `--no-pr`/`--offline`). Sections 4, 7, 8 and 9 are informational — divergence counts, uncut-slice shapes, prose slice names, and browsing gaps, not defects — so they report under `info`, not `findings`. `uncut_slices`, `prose_slice_names` and `index_drift` belong there for the same reason they are kept out of `attention=`: an uncut slice is a shape `/plot-reslice` can repair, a prose slice name is a plan rename, and nothing depends on a symlink since the phase grouping became derived. `unread_branch_items` (section 24c) belongs under `findings`, not `info`, for the opposite reason — unlike every other `unread_*` count, it gates `/plot-deliver` and must never be presented as informational. Fill every count from the scan's `summary:` footer line — do not re-count section bodies.
+`pr_source` is `gh`, `bb`, `degraded` (no git-host CLI), or `off` (PR enumeration deliberately skipped via `--no-pr`/`--offline`). Sections 4, 7, 8 and 9 are informational — divergence counts, uncut-slice shapes, prose slice names, and browsing gaps, not defects — so they report under `info`, not `findings`. `uncut_slices`, `prose_slice_names` and `index_drift` belong there for the same reason they are kept out of `attention=`: an uncut slice is a shape a person splits in the plan, a prose slice name is a plan rename, and nothing depends on a symlink since the phase grouping became derived. `unread_branch_items` (section 24c) belongs under `findings`, not `info`, for the opposite reason — unlike every other `unread_*` count, it gates `/plot-deliver` and must never be presented as informational. Fill every count from the scan's `summary:` footer line — do not re-count section bodies.

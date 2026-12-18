@@ -16,7 +16,6 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const helper = path.join(scripts, 'plot-desk-root.sh');
-const reap = path.join(scripts, 'plot-reap.sh');
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
@@ -156,23 +155,6 @@ test('exclude: a root outside the repository writes no line', () => {
   assert.equal(r.status, 0, r.stderr);
   const now = fs.existsSync(exclude) ? fs.readFileSync(exclude, 'utf8') : '';
   assert.equal(now, before);
-});
-
-test('reaper: run from inside a desk with no key, it reads the MAIN checkout\'s .worktrees', () => {
-  // A tree under the desk root that neither recognition test places is
-  // reported for a person. The reaper only names it when it resolved the main
-  // checkout's root: from `<desk>/.worktrees` it would sit outside and be silent.
-  const { repo } = makeRepo('reapdesk');
-  git(repo, 'worktree', 'add', '-q', '-b', 'feature/here', path.join(repo, '.worktrees', 'feature-here'), 'origin/main');
-  git(repo, 'worktree', 'add', '-q', '-b', 'feature/stray', path.join(repo, '.worktrees', 'stray-tree'), 'origin/main');
-  const r = spawnSync('bash', [reap, '--dry-run'], {
-    cwd: path.join(repo, '.worktrees', 'feature-here'),
-    encoding: 'utf8',
-    env: { ...process.env, PLOT_UNATTENDED: '1' },
-  });
-  const out = r.stdout + r.stderr;
-  assert.match(out, /unknown\s+feature\/stray/, out);
-  assert.match(out, /under \.worktrees\/, no worker pid and no recognised name/, out);
 });
 
 /**

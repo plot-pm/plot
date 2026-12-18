@@ -54,7 +54,7 @@ Your first plan:
 /plot-deliver   check it landed →  every branch merged, plan delivered
 ```
 
-Optional, and worth it once several branches are in flight: `/plot-board-setup` adopts a local board that shows what is waiting on you, and `/plot-board --start` runs it. `/plot-fleet --start` brings up the supervisor and the agents it hands work to — a separate process from the board, with its own command.
+Optional, and worth it once several branches are in flight: `/plot-board-setup` adopts a local board that shows what is waiting on you, and `/plot-board --start` runs it.
 
 [From install to the first autonomous run](docs/adoption-guide.md) lists every step in the order a person performs them.
 
@@ -77,7 +77,6 @@ Four states and an optional fifth, Design. Each transition is recorded in the pl
      ▼
  Approved ──────────  /plot-implement  branches, worktrees, briefs
      │
-     │                /plot-dispatch · /plot-pulse · /plot-merge-queue
      │                agents work; you or the fleet land what comes back
      │
      ├─ /plot-deliver  every branch merged
@@ -108,16 +107,6 @@ Plot answers both without adding a database.
 **No database is the feature, not the omission.** Orchestrators usually need one because their tickets have no home. Plot's plans *are* the work table and its branches *are* the claims — so there is no second store to fall out of sync with git, and no state that survives being wrong. A killed dispatcher or a dead worker costs nothing: the next read re-derives the truth.
 
 ### The fleet commands, and the failure each one removes
-
-**`/plot-pulse` — a dead agent and a slow one look identical from outside.** Re-reads git every run and reports which waves are complete, eligible or blocked, and which branches are claimed. It also surfaces a blocker that only exists once work is parallel — *approved, and nobody has taken it* — which no ticket board has a column for. Read-only.
-
-**`/plot-fleet` — a supervisor nobody starts supervises nothing.** Starts, stops and reports on `plot-fleetd` and the agents that run on this machine. It probes before it acts and refuses rather than repairs, and `--stop` orchestrates the one existing stop rule per branch rather than adding a laxer second one. Processes, not slices — the estate is `/plot-pulse`'s question.
-
-**`/plot-dispatch` — fanning out is a decision, not a mechanical step.** Gives each eligible branch its own worktree and a detached worker, each claimed by ref push. Deliberately a command you run rather than something on a timer, because four agents mean four pull requests somebody has to read — unless you switch on `Auto-dispatch`, which is off by default.
-
-**`/plot-merge-queue` — every branch merges into `main` cleanly on its own, and two of them still break each other.** Names the safe order and flags which branches collide with one ahead of them. That failure is invisible to per-branch CI by construction: each branch is tested against `main`, never against its siblings.
-
-**`/plot-reslice` — a wave holding several branches cannot be claimed atomically.** The claim is a push to *one* branch, so a wave with three has no single thing to win. Proposes one wave per branch in an argued order; a person confirms before anything is rewritten.
 
 **`/plot-reconcile` — derived state is honest, but the estate still drifts.** A read-only sweep for phase/index disagreement, merged-but-undelivered work and stale branches. Prints the remediating commands; you decide what to run.
 
@@ -188,13 +177,7 @@ The keys cover plan and sprint directories, branch prefixes, git host and CI, th
 | [plot-reconcile](skills/plot-reconcile/) | Read-only hygiene sweep — plan/branch drift with remediating commands |
 | [plot-release](skills/plot-release/) | Cut a versioned release from delivered plans |
 | [plot-sprint](skills/plot-sprint/) | Time-boxed sprint coordination with MoSCoW prioritization |
-| [plot-dispatch](skills/plot-dispatch/) | Fan out a plan — one worktree and one worker per eligible branch |
-| [plot-pulse](skills/plot-pulse/) | Fleet pulse — which waves are eligible, which branches are claimed |
-| [plot-fleet](skills/plot-fleet/) | Fleet control — `--start`, `--stop`, `--status` over the supervisor and the agents it runs |
-| [plot-merge-queue](skills/plot-merge-queue/) | Safe merge order with collision prediction |
-| [plot-reslice](skills/plot-reslice/) | Slice a multi-branch wave into one wave per branch |
 | [plot-panel](skills/plot-panel/) | Question one plan with N lenses at once — verdict files, a commitment gate, a moderator |
-| [ralph-plot-sprint](skills/ralph-plot-sprint/) | Automated sprint runner (extension) |
 
 ### Companions
 
@@ -231,7 +214,6 @@ Long-running work spanning several plans. Stories carry the intent and the decis
 | [plot-gates](docs/stories/archived/plot-gates/STORY-plot-gates.md) | done, archived 2026-10-29 | Rules that do not enforce themselves — converting Plot's stated requirements into checkable ones |
 | [plot-planning-model](docs/stories/archived/plot-planning-model/STORY-plot-planning-model.md) | done, archived 2026-10-29 | How Plot cuts work into pieces — stories, plans, waves, sprints and what each one answers |
 | [plot-in-a-customer-team](docs/stories/archived/plot-in-a-customer-team/STORY-plot-in-a-customer-team.md) | done, archived 2026-10-29 | The board sees one repository — a four-repo customer estate, and what it could not show |
-| [plot-agent-identity](docs/stories/archived/plot-agent-identity/STORY-plot-agent-identity.md) | done, archived 2026-09-15 | An agent is someone, not something running — agent specs in git, and capacity that knows one kind of agent from another |
 | [the-master-agent-holds-the-fleet](docs/stories/the-master-agent-holds-the-fleet/STORY-the-master-agent-holds-the-fleet.md) | done, archived 2026-10-29 | What a supervising agent has to know — headroom, worker liveness, what changed, and a board it does not compete with |
 | [the-domain-knows-what-plot-knows](docs/stories/archived/the-domain-knows-what-plot-knows/STORY-the-domain-knows-what-plot-knows.md) | done, archived 2026-09-15 | Every element a domain concept with a lifecycle a test enforces — 21 state enums, one transitions rule |
 | [plot-plan-economics](docs/stories/archived/plot-plan-economics/STORY-plot-plan-economics.md) | done, archived 2026-10-29 | What a plan costs, and what the approval was worth — measured cost against the value a human's interrogation records |

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Launcher. The public PreToolUse gates are answered by `board/plot-gate.mjs`,
 # one `node` start for every gate — see its header. The first argument names
-# another bundle under `board/`, which `plot-work-gates.sh` passes. This
+# another bundle under `board/` and defaults to `plot-gate.mjs`. This
 # resolves the bundle, passes the hook JSON on stdin and the exit code through,
 # and decides nothing. A missing
 # bundle, or no `node` on PATH, ALLOWS the call and says so: exiting 2 here

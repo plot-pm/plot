@@ -21,7 +21,7 @@ import { askOnce, askOncePerEstate, newMemory, type Question } from './ask.ts';
 import { handMergeAt, nameRepairPrAt, type HandMergeResult } from './merge.ts';
 import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import { appendPersonLine } from './person-line.ts';
-import { readPlanLines } from '@plot-pm/fleet/shared/plan-lines';
+import { readPlanLines } from '../plan-lines.ts';
 import { releaseApproveAt } from './release-approve.ts';
 import { holdWho } from './hold-who.ts';
 import { prHoldAt, prHoldLiftAt, prHoldPortsFor } from './pr-hold.ts';
@@ -35,10 +35,8 @@ import { licensedSpike } from '@plot-pm/domain/rules/spike';
 import { shapeDrift, type ShapeChange } from '@plot-pm/domain/rules/shape-drift';
 import { shapeReadingFrom } from './shape-reading-from.ts';
 import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
-import { deskLiveness, resolveManifestDirAsync } from '@plot-pm/fleet/shared/registry';
-import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
-import { prIndexRowsOf } from '@plot-pm/fleet/shared/walk-index';
-import { BRANCH_NAME_REUSED, indexMergedPr, mergedSliceWord, planDateOf, reusedSliceBranches } from '@plot-pm/domain/rules/known-pr';
+import { prIndexRowsOf } from '../pr-index-rows.ts';
+import { BRANCH_NAME_REUSED, indexMergedPr, planDateOf, reusedSliceBranches } from '@plot-pm/domain/rules/known-pr';
 import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
 import { firstRefRefusal } from '@plot-pm/domain/rules/reapable';
 import { answered, failed, type PortResult } from '@plot-pm/domain';
@@ -58,8 +56,6 @@ import { answered, failed, type PortResult } from '@plot-pm/domain';
  * node skills/plot/scripts/board/plot-ask.mjs pr-hold-lift <pr> [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs spike <slug> [<plan-file>]
  * node skills/plot/scripts/board/plot-ask.mjs spawner [pid] [--lines]
- * node skills/plot/scripts/board/plot-ask.mjs desk-states <desk>...   (a third field names a merged branch)
- * node skills/plot/scripts/board/plot-ask.mjs desk-quiet <desk>...
  * node skills/plot/scripts/board/plot-ask.mjs metrics [--weeks N]
  * <GET /api/board body> | node skills/plot/scripts/board/plot-ask.mjs spawner --from-board [--lines]
  * <plan-meta JSON> | node skills/plot/scripts/board/plot-ask.mjs plangate --slug <slug> --default-branch <main> [--source <text>] [--ref-resolved] [--allow-local]
@@ -422,29 +418,6 @@ export const indexMergedAt = async (host: Host, repoRoot: string): Promise<strin
   const held = await prIndexFile({ cwd: repoRoot }).read(backend.value);
   if (!held.ok || held.value === null) return null;
   return held.value.rows.flatMap((row) => (row.state === 'MERGED' && row.mergedAt !== undefined ? [row.mergedAt] : []));
-};
-
-/**
- * The merged word of each desk's branch, read from the PR index and never from the host.
- *
- * @param desks - the desk paths, in order.
- * @param branchOf - reads a desk's checked-out branch.
- * @param rows - reads the PR index's rows; empty where no store is held or it cannot be read.
- * @returns one word per desk, in order: {@link mergedSliceWord} where {@link indexMergedPr}
- *   settles the desk's branch, `''` for a detached desk, an unread branch and every branch the index does not settle.
- */
-export const deskMergedWords = async (
-  desks: readonly string[],
-  branchOf: (desk: string) => Promise<PortResult<string>>,
-  rows: () => Promise<readonly PrIndexRow[]>,
-): Promise<string[]> => {
-  if (desks.length === 0) return [];
-  const held = await rows();
-  const branches = await Promise.all(desks.map(branchOf));
-  return branches.map((branch) => {
-    const pr = branch.ok ? indexMergedPr(held, branch.value) : null;
-    return pr === null ? '' : mergedSliceWord(pr);
-  });
 };
 
 /**
@@ -813,47 +786,6 @@ export const run = async (
     return 0;
   }
 
-  if (argv[0] === 'desk-states') {
-    // The board's state of each desk, for `plot-fleetctl.sh --status` to print
-    // beside the shell's own: one line `<desk>\t<state>` per argument, in
-    // order, `unknown` for every desk where the batch could not be read. A
-    // third field `merged (PR #N)` follows where the PR index settles the
-    // desk's branch as merged.
-    const desks = argv.slice(1);
-    const { opts } = contextFrom(here);
-    const manifestDir = await resolveManifestDirAsync(opts.repoRoot, { scriptsDir: opts.scriptsDir });
-    const log = (line: string): void => {
-      process.stderr.write(`${line}\n`);
-    };
-    const states = await deskLiveness(opts.repoRoot, opts.scriptsDir, manifestDir, log)(desks);
-    const trees = treesGit({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir });
-    const merged = await deskMergedWords(
-      desks,
-      (desk) => trees.currentBranch(desk),
-      prIndexRowsOf(hostFor(opts), prIndexFile({ cwd: opts.repoRoot })),
-    );
-    for (const [i, desk] of desks.entries()) {
-      const word = merged[i] ?? '';
-      write(`${desk}\t${states.length === desks.length ? states[i] : 'unknown'}${word === '' ? '' : `\t${word}`}\n`);
-    }
-    return 0;
-  }
-
-  if (argv[0] === 'desk-quiet') {
-    // Seconds since each desk's newest live signal, for `plot-fleetctl.sh
-    // --status`: one line `<desk>\t<seconds>` per argument, in order, and an
-    // empty second field where the rule answers `null` or the read fails.
-    const { opts } = contextFrom(here);
-    const trees = treesGit({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir });
-    const desks = argv.slice(1);
-    const readings = await Promise.all(desks.map((desk) => trees.logQuietSeconds?.(desk)));
-    for (const [i, desk] of desks.entries()) {
-      const reading = readings[i];
-      write(`${desk}\t${reading?.ok && reading.value !== null ? reading.value : ''}\n`);
-    }
-    return 0;
-  }
-
   if (argv[0] === 'plangate') {
     // The dispatch phase and `Impl:` gate, read from the plan-meta record on
     // stdin. Exit 0 lets the fan-out go on; 1 prints the rule's detail and the
@@ -873,7 +805,7 @@ export const run = async (
   const question = questionFrom(argv);
   if (!question) {
     process.stderr.write(
-      'usage: plot-ask.mjs <board|fleet (only where an extension registered fleet state)> | deliverable <slug> <plan-file> | merge <pr> <sha> | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse [--report] | ref-refusal | spawner [pid] [--lines] | spawner --from-board [--lines] | desk-states <desk>... | desk-quiet <desk>... | plangate --slug <slug> --default-branch <main> | metrics [--weeks N]\n',
+      'usage: plot-ask.mjs <board|fleet (only where an extension registered fleet state)> | deliverable <slug> <plan-file> | merge <pr> <sha> | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse [--report] | ref-refusal | spawner [pid] [--lines] | spawner --from-board [--lines] | plangate --slug <slug> --default-branch <main> | metrics [--weeks N]\n',
     );
     return 2;
   }

@@ -12,7 +12,7 @@
 
 plan docs/plans/2026-12-15-public-plot-narrows-to-planning.md
 
-group runtime present
+group runtime removed
 row 316 `packages/fleet/**`
 glob packages/fleet/**
 row 17 `skills/plot/scripts/*.sh`
@@ -92,14 +92,12 @@ add packages/board/src/server/entry/brief-book.ts
 add packages/board/src/server/entry/ci-reuse.ts
 add packages/board/src/server/entry/claim-answer.ts
 add packages/board/src/server/entry/delta-core.ts
-add packages/board/src/server/entry/empty-claim.ts
 add packages/board/src/server/entry/fleetctl-start.ts
 add packages/board/src/server/entry/given-up.ts
 add packages/board/src/server/entry/movable.ts
 add packages/board/src/server/entry/pinned-delete.ts
 add packages/board/src/server/entry/pulse-log.ts
 add packages/board/src/server/entry/reap.ts
-add packages/board/src/server/entry/record-ref.ts
 add packages/board/src/server/entry/record-repo.ts
 add packages/board/src/server/entry/review.ts
 add packages/board/src/server/entry/review-bypass.ts
@@ -548,6 +546,7 @@ keep packages/domain/src/rules/listing-page.ts
 keep packages/domain/src/entities/limit.ts
 keep skills/plot/scripts/board/plot-listing-walk.mjs
 keep skills/plot/scripts/board/plot-listing-pages.mjs
+keep skills/plot/scripts/plot-review-writer.ts
 keep packages/board/src/server/entry/listing-walk.ts
 keep packages/board/src/server/entry/listing-pages.ts
 keep packages/domain/src/ports/trees.ts
@@ -570,6 +569,12 @@ keep packages/board/src/server/entry/slice-claims.ts
 keep packages/board/src/server/entry/landed.ts
 keep packages/board/src/server/entry/standing.ts
 keep packages/board/src/server/entry/propose-stack.ts
+keep skills/plot/scripts/plot-desk-dirt.sh
+keep skills/plot/scripts/plot-release-refs.sh
+keep skills/plot/scripts/board/plot-empty-claim.mjs
+keep skills/plot/scripts/board/plot-record-ref.mjs
+keep packages/board/src/server/entry/empty-claim.ts
+keep packages/board/src/server/entry/record-ref.ts
 keep packages/domain/src/rules/pr-hold-person.ts
 keep packages/domain/src/entities/pr-hold-person.ts
 keep packages/domain/src/ports/pr-hold-person.ts

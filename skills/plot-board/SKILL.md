@@ -23,11 +23,7 @@ started it was an adoption command's flag. Adoption happens once; starting the
 board happens every day. **This command is its door: start it, stop it, ask
 whether it is answering.**
 
-**It answers about processes, not about work.** Does a board answer, on which
-port, since when, and for which checkout — machine facts, with pids. What the
-*estate* holds is [`/plot-pulse`](../plot-pulse/)'s question, and the split is
-the same one that separates [`/plot-fleet`](../plot-fleet/) from the pulse: one
-command is about what runs here, the other about what the plans say.
+**It answers about processes, not about work.** Does a board answer, on which port, since when, and for which checkout — machine facts, with pids. What the plans hold is the board page's answer and [`/plot-reconcile`](../plot-reconcile/)'s report, never this command's.
 
 **The starting logic moved here whole.** `/plot-board-setup --start` resolved
 the artifact through `plot-board-probe.sh`, refused when there was none, and
@@ -48,20 +44,9 @@ teaches the wrong command.
 | `--wait S` | With `--stop`: seconds to wait before escalating to KILL (default 10). |
 | `--dry-run` | With `--start`: report the artifact, port and command. Starts nothing. |
 
-## Two processes, two commands, no edge between them
+## One process tree
 
-`DESIGN-process.md` §1 settles this: **fleet control and the board are
-independent systems that share a machine.** Either runs without the other,
-neither is a component of the other, and the two process trees share no edge.
-
-**So this command touches the supervisor nowhere**, and `/plot-fleet` touches
-the board nowhere. A repository with no supervisor still shows a board — an
-estate with no agents on it, which is the truth. A repository with no board
-still dispatches, supervises and delivers.
-
-**The board's cost is fixed at two processes** however large the fleet (§3), so
-nothing here scales with N and nothing here needs a count. Only fleet control
-has a multiplier.
+**The board's cost is fixed at two processes**: `node --watch` and the server it supervises. The board reads plans from git and asks the git host for PR and CI state while it runs. No other resident process is needed, and a repository with no board still approves, delivers and releases.
 
 ## Model Guidance
 
@@ -142,9 +127,7 @@ why. The script warns and starts from the root.
 asks the port who is listening. It stops only when the two describe the same
 process tree.
 
-**Neither fact is sufficient alone.** A pidfile outlives its process — which is
-why `plot-worker-state.sh` never reads one without `ps` beside it, and a
-recycled pid is the worse half of that. And the port alone finds whichever board
+**Neither fact is sufficient alone.** A pidfile outlives its process, so a pid read from one needs `ps` beside it, and a recycled pid is the worse half of that. And the port alone finds whichever board
 answers, which on a machine running several is not necessarily this
 repository's.
 
@@ -208,11 +191,11 @@ In every row, the same-origin check refuses a write request from a browser page 
 
 ### Write routes
 
-A write route is a `POST` route in the `WRITE_ROUTES` table of `packages/board/src/server/index.ts`. Its routes include ones that approve, supersede and deliver plans, move plans and stories between phases, create ideas, stories and plans, start, continue and restart agents on this machine, claim and release branches, delete a loose branch, drop a registry entry, change the fleet settings, record, approve, hold and finish a release, and register a passkey. Three checks apply to the caller.
+A write route is a `POST` route in the `WRITE_ROUTES` table of `packages/board/src/server/index.ts`. Its routes include ones that approve, supersede, implement and deliver plans, move plans and stories between phases, create ideas, stories and plans, start a plan interrogation, record, approve and finish a release, hold a PR and lift the hold, and register a passkey. Three checks apply to the caller.
 
 1. **The write gate.** The board compares `HOST` with `localhost`, `127.0.0.1` and `::1`. For any other value, it answers every write route with HTTP 403. The gate reads the configured address, not the address of the caller. Read routes (`GET`) have no gate, and the board checks neither `Host` nor `Origin` on them.
 2. **The same-origin check.** Every write handler runs it. It refuses a request whose `Sec-Fetch-Site` header is anything other than `same-origin`. It refuses a request whose `Origin` header is not an accepted origin (see `PLOT_BOARD_ORIGINS`). **A request with neither header passes.** A browser sets these headers on its own requests, and page JavaScript cannot change them. A client that is not a browser, such as `curl`, sends neither header and passes.
-3. **The passkey.** `POST /api/release-approve` requires a verified passkey assertion and answers `person-unproven` without one. `POST /api/release` and `POST /api/restart` verify an assertion when the request carries one. Without one, the `PLOT_UNATTENDED` setting of the board process applies. No other write route takes an assertion. The passkey routes are described in [Release approval](#release-approval).
+3. **The passkey.** `POST /api/release-approve` requires a verified passkey assertion and answers `person-unproven` without one. `POST /api/release` verifies an assertion when the request carries one. Without one, the `PLOT_UNATTENDED` setting of the board process applies. No other write route takes an assertion. The passkey routes are described in [Release approval](#release-approval).
 
 ### Remote access
 
@@ -246,7 +229,7 @@ A board installs as an app from the browser. The steps below need no change on t
 - An app named after the served repository: the basename of the board's repository root, or `Plot board` where the root yields none.
 - An app that opens without browser chrome: no address bar and no tabs. Confirmed on an iPhone (Safari, Add to Home Screen, trial of 2026-12-05). Not confirmed on Android or on a Mac.
 - `start_url` and `scope` of `./`, so the app opens the board at the address it was installed from.
-- An offline copy. The board's service worker asks the network first and answers from its copy only when the board's machine cannot be reached. The copy holds four reads and nothing else: the page, the last `/api/board` answer, the last `/api/fleet` answer, and each plan page that was opened while the board could be reached. Offline, the page shows the line "Offline: showing the board as read <age> ago", where `<age>` is `<n> s`, `<n> min`, `<n> h` or `<n> d`, and every write control is disabled with the reason "offline — the board's machine cannot be reached, and nothing is written while offline". A plan page from the copy shows "Offline: showing this plan as read <age> ago". A plan page that was not opened before shows "Offline: the board's machine cannot be reached, and this plan was not read while it could be." A log view, live updates (`/api/events`), every `POST` and every passkey route need the network, so offline a log does not open and the board does not update. A plan page opens offline in Chromium; in Safari it opens offline only where the browser's worker sees the frame's request, which is not confirmed on a device.
+- An offline copy. The board's service worker asks the network first and answers from its copy only when the board's machine cannot be reached. The copy holds three reads and nothing else: the page, the last `/api/board` answer, and each plan page that was opened while the board could be reached. Offline, the page shows the line "Offline: showing the board as read <age> ago", where `<age>` is `<n> s`, `<n> min`, `<n> h` or `<n> d`, and every write control is disabled with the reason "offline — the board's machine cannot be reached, and nothing is written while offline". A plan page from the copy shows "Offline: showing this plan as read <age> ago". A plan page that was not opened before shows "Offline: the board's machine cannot be reached, and this plan was not read while it could be." A log view, live updates (`/api/events`), every `POST` and every passkey route need the network, so offline a log does not open and the board does not update. A plan page opens offline in Chromium; in Safari it opens offline only where the browser's worker sees the frame's request, which is not confirmed on a device.
 - Updates with no reinstall. A reachable board always serves its own page first, so the app shows the board's current version. A board whose repository changed on the same origin drops the copy of the old repository.
 
 ### Steps per platform
@@ -314,16 +297,13 @@ The board shows `Records: N ahead of <default> · sync PR: none|#N` where a `Sta
 - **Never stop a board this repository did not start.** It may be another
   worktree's. A `Board port` key gives this checkout its own board instead,
   and `--port N` does the same for one run.
-- **This command never touches the supervisor**, and `/plot-fleet` never touches
-  the board. Neither may become a dependency of the other.
-- **This command answers no estate question.** Which slices are eligible and
-  which branches are claimed is `/plot-pulse`'s.
+- **This command answers no estate question.** The board page and `/plot-reconcile` report what the plans hold.
 
 ## Common Mistakes
 
 | Mistake | Effect | Prevention |
 |---------|--------|------------|
-| Running `/plot-board` for an estate report | Answers about processes, not plans | That is `/plot-pulse` |
+| Running `/plot-board` for an estate report | Answers about processes, not plans | Open the board, or run `/plot-reconcile` |
 | Reading `--start`'s exit 0 as *your board is up* | A different installation's board holds the port | `--start` fetches `/api/board` and names the checkout it serves |
 | Stopping a board by port alone | Ends whichever board answered, possibly another checkout's | Two facts must agree; `--stop` refuses otherwise |
 | `pkill -f board-server` | Kills every board on the machine | Measured on 2026-09-04; never do this |

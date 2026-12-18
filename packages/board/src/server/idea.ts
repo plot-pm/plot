@@ -170,8 +170,8 @@ export function ideaAvailability(host: string): { available: boolean; reason: st
  * A pure function of the string so the route and the test agree by
  * construction rather than by both remembering the sentinel.
  */
-export { usableCommand } from '@plot-pm/fleet/shared/usable-command';
-import { usableCommand } from '@plot-pm/fleet/shared/usable-command';
+export { usableCommand } from './usable-command.ts';
+import { usableCommand } from './usable-command.ts';
 
 /** Read the configured command, or "" — the one place that key is looked up. */
 export function ideaCommand(opts: BuildBoardOptions): string {

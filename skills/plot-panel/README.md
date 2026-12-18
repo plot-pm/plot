@@ -33,7 +33,7 @@ Verified by mutation rather than by inspection: replacing the missing-line branc
 
 ## `panel` and `juror`, never `verdict`
 
-`packages/domain/src/rules/verdict.ts` already exists. Its verdict is a **slice's wave eligibility** — `complete` / `empty` / `unapproved` / `eligible` / `blocked` — shipped as `plot-verdicts.mjs` and rendered by the board. It has no relationship to a juror's position.
+`packages/domain/src/rules/verdict.ts` already exists. Its verdict is a **slice's wave eligibility** — `complete` / `empty` / `unapproved` / `eligible` / `blocked` — rendered by the board. It has no relationship to a juror's position.
 
 The collision is in the name only and it is a hazard in both directions: a new `verdicts.ts`, or a new `plot-verdict*.mjs`, would be read by the next person as the eligibility rule. The plan's prose says "verdict file" and that is fine; the identifiers say `juror` so they survive a `git grep`.
 
@@ -60,7 +60,7 @@ One more shape is refused for a reason worth stating: the label is matched **at 
 
 ## Why an eighth bundle
 
-`plot-ask.mjs` answers `board` and `fleet` by **running** `plot-fleet-scan.sh` — 18.3 s. A skill asking it whether one juror committed would start a whole fleet scan to read one file. `plot-panel.mjs` reads stdin, spawns nothing and opens nothing.
+`plot-ask.mjs` answers `board` by **running** a full scan of the estate — 18.3 s. A skill asking it whether one juror committed would start that whole scan to read one file. `plot-panel.mjs` reads stdin, spawns nothing and opens nothing.
 
 **3.0 KB**, through the narrow import path (`@plot-pm/domain/rules/panel`). The root import measured 334 KB on 2026-09-03; the schema-carrying bundles in this directory are 320 KB.
 
@@ -70,7 +70,7 @@ One more shape is refused for a reason worth stating: the label is matched **at 
 
 ## Verdict files are tracked
 
-`.gitignore:30` ignores `.plot/state/` and tracks the rest of `.plot/`. So the path decides whether a panel's reasoning survives its worktree: a desk is transient and `plot-reap.sh` removes it.
+`.gitignore:30` ignores `.plot/state/` and tracks the rest of `.plot/`. So the path decides whether a panel's reasoning survives its worktree: a desk is transient and is removed once its work lands.
 
 The plan parks this as an Open Question and leans toward a panel directory beside the plan. **`.plot/panels/<subject>/` is the answer, stated rather than arrived at by picking a path.** The reason is the measurement this repo keeps re-recording: an observation that exists only in one agent's context dies with it. A panel's moderation is an artifact a person reads a week later.
 

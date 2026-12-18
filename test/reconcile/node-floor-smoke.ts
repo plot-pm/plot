@@ -19,9 +19,10 @@
 // lacks. This smoke runs the code a bundle runs with no input, and no more:
 // an API on a path that needs input stays unchecked.
 //
-// `EXCLUDED` names the four starts that refuse every major but `.nvmrc`'s
-// (`rules/node-pin.ts`, `plot-fleetctl.sh`). `node-floor.test.ts` holds the
-// list, so a new start bundle fails there and is not skipped here.
+// `EXCLUDED` names the starts that refuse every major but `.nvmrc`'s
+// (`rules/node-pin.ts`). No shipped bundle does, so it is empty.
+// `node-floor.test.ts` holds the list, so a new start bundle fails there and
+// is not skipped here.
 //
 // It prints one line per bundle and a count line, and exits 1 where a bundle
 // failed or the directory holds no bundle.
@@ -32,7 +33,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** The bundles and the shell path the smoke never runs: each refuses Node 22 by the `.nvmrc` pin. */
-export const EXCLUDED = ['plot-worker-start.mjs', 'plot-fleetctl-start.mjs', 'plot-fleetd.mjs', 'plot-fleetctl.sh'] as const;
+export const EXCLUDED: readonly string[] = [];
 
 /** A stderr line that names a load failure rather than an answer. */
 export const LOAD_FAILURE =

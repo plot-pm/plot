@@ -11,13 +11,7 @@ Design spec: `docs/superpowers/specs/2026-08-18-plot-board-setup-design.md`
 [`/plot-board --start`](../plot-board/), which also gained `--stop` and
 `--status` — the verbs a resident process needs and this command never had.
 
-**Removed, not aliased.** A flag that still works teaches the wrong command,
-which is the same argument slice 1 of
-`docs/plans/2026-09-05-a-process-is-started-by-its-own-command.md` settled when
-`/plot-fleet` took its name from the pulse. `DESIGN-process.md` §5 is the reason
-there is a command at all: a resident process must answer *who starts it and how
-does a person stop it*, and until then the board's answer was an adoption
-command's flag.
+**Removed, not aliased.** A flag that still works teaches the wrong command (`docs/plans/2026-09-05-a-process-is-started-by-its-own-command.md`). `DESIGN-process.md` §5 is the reason there is a command at all: a resident process must answer *who starts it and how does a person stop it*, and until then the board's answer was an adoption command's flag.
 
 **The behaviour moved whole** — the probe, the `artifact_source: none` refusal,
 the `cwd_is_root` warning, and the `/api/board` fetch that proves a board came
