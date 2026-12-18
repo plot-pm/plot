@@ -31,18 +31,11 @@ between. Starting is therefore its own step, with its own check.
 ready — propose it per smart defaults), plus the optional flags
 `--brief-only`, `--branch <name>` and `--at <sha>`.
 
-**`--brief-only`** runs step 1 (locate), step 2 (preflight), step 4
-(brief) and step 5 (`Started:`), and **skips step 3 entirely**: no
-checkout, no `git push -u`, no worktree, and no
-`plot-fleet-scan.sh --next`. It is what the board's dispatch and
-Implement routes ask for (`composeImplementPrompt`), because under the
-registry model the claim belongs to the agent that takes the slice up,
-not to the step that prepares it. Without the flag, step 3 runs as
-before.
+**`--brief-only`** runs step 1 (locate), step 2 (preflight), step 4 (brief) and step 5 (`Started:`), and **skips step 3 entirely**: no checkout, no `git push -u` of the slice branch, and no work branch. It is what the board's Implement route asks for (`composeImplementPrompt`), because the run prepares the slice and nobody works on a branch that the run pushes. The person who implements the slice creates and pushes the branch in their own session or worktree. Without the flag, step 3 runs.
 
-**`--branch <name>`** names the integration branch the plan lives on, such as `sprint/<sprint>`. The board's Implement route adds it where only `origin/<name>` holds the plan file and `origin/<default branch>` does not (`originPlanHome`). With it, step 1 reads the plan from `origin/<name>` (`git fetch origin <name>`, then `git show origin/<name>:<plan file>`), and step 4 passes `--branch <name>` to `plot-brief-book.mjs`.
+**`--branch <name>`** names the integration branch the plan lives on, such as `sprint/<sprint>`. The board's Implement route adds it where only `origin/<name>` holds the plan file and `origin/<default branch>` does not (`originPlanHome`). With it, step 1 reads the plan from `origin/<name>` (`git fetch origin <name>`, then `git show origin/<name>:<plan file>`), and step 4 cuts its booking worktree from `origin/<name>` and pushes to `<name>`.
 
-**`--at <sha>`** names the commit to read the plan from. fleetd's brief ask adds it with the sha of `origin/<default branch>` that its dispatch gate read, because the ask runs in the main checkout, whose working tree can hold an older plan text than that commit. With it, step 1 runs `git cat-file -e <sha>` first and stops where the commit is missing: "Commit `<sha>` is not in this clone — run `git fetch origin` and retry." Then step 1 reads the plan with `git show <sha>:<plan file>` and runs its phase test on that text, never on the working tree. Steps 2 to 6 are unchanged.
+**`--at <sha>`** names the commit to read the plan from. A caller adds it where the run works in a checkout whose working tree can hold an older plan text than that commit. With it, step 1 runs `git cat-file -e <sha>` first and stops where the commit is missing: "Commit `<sha>` is not in this clone — run `git fetch origin` and retry." Then step 1 reads the plan with `git show <sha>:<plan file>` and runs its phase test on that text, never on the working tree. Steps 2 to 6 are unchanged.
 
 ## Model Guidance
 
@@ -50,9 +43,9 @@ before.
 |-------|-----------|-------|
 | 1. Locate Plan | Small | plot-plan-meta.sh lookup; under `--at <sha>`, `git cat-file -e` and `git show <sha>:<plan file>` give the text the phase test reads; the Design spike exception is one call, `plot-ask.mjs spike <slug>`, branched on its exit code (0 licensed, 1 unlicensed, 2 unaskable) |
 | 2. Staleness Preflight | Mid–Frontier | Comparing plan assumptions against repo drift is judgment; shape drift is one call, `plot-ask.mjs shape-drift <slug>`, branched on its first word and exit code (0 `clean`, `drift` or `no-reading`, 2 unaskable) |
-| 3. Branch Setup | Small | Git commands per recorded answers; `plot-fleet-scan.sh --next` picks the branch and the ref push claims it — no judgment needed. **`--brief-only` skips this step**: no checkout, no claim push, no worktree |
-| 4. Hand-off Brief | Frontier | Interpretation, not extraction: naming which alternatives a plan rejected and which assertions a naive implementation would pass without is judgment. Smaller tiers fill the header fields and the plan's own `Done when`, then say which sections they could not write. **Under `--brief-only`, writing the already-composed text to a scratch file and booking it is Small** — the judgment is in composing the brief, not in the one call that lands it |
-| 5. Record Started | Small | One Status line + commit; optional board status is a single shell command. **Under `--brief-only`, this is one call, not a commit** — step 4's `plot-brief-book.mjs` already books the `Started:` record, so nothing here writes again |
+| 3. Branch Setup | Small | Git commands per recorded answers; the first eligible slice in heading order is a reading of the plan and `plot-host.sh pr-merged`, and the ref push claims it — no judgment needed. **`--brief-only` skips this step**: no checkout and no claim push |
+| 4. Hand-off Brief | Frontier | Interpretation, not extraction: naming which alternatives a plan rejected and which assertions a naive implementation would pass without is judgment. Smaller tiers fill the header fields and the plan's own `Done when`, then say which sections they could not write. **Under `--brief-only`, booking the composed brief is Small** — the disposable worktree, the presence checks, the commit and the push are git commands; the judgment is in composing the brief |
+| 5. Record Started | Small | One Status line + commit; optional board status is a single shell command. **Under `--brief-only`, step 4's booking commit already holds the `Started:` line**, so nothing here writes again |
 | 6. Summary | Small | Orientation template |
 
 > **User interaction:** Use `AskUserQuestion` (Claude Code) / `ask_question` (Cursor).
@@ -125,46 +118,13 @@ Verdict, per the guidance principle (name the signal, advise):
 
 ### 3. Branch Setup — per the plan's recorded answers
 
-**`--brief-only` skips this whole step.** Go straight to step 4. Create no
-branch, push no ref, cut no worktree, and do not run
-`plot-fleet-scan.sh --next`. Which branch the brief names comes from the
-plan's `## Slices` section — the first slice in heading order whose every
-earlier slice has merged and whose `waits:` prerequisites have landed,
-read without claiming it. When `PLOT_BRIEF_BRANCH` is set, the brief names
-that branch instead of resolving one. The supervisor hands the slice to a free agent,
-and that agent pushes the claim when it takes the slice up.
+**`--brief-only` skips this whole step.** Go straight to step 4. Create no branch and push no slice branch. The brief names the branch from the plan's `## Slices` section: the first slice in heading order whose every earlier slice has merged and whose `waits:` prerequisites have landed, read without claiming it. When `PLOT_BRIEF_BRANCH` is set, the brief names that branch instead of resolving one. The person who implements the slice creates and pushes the branch.
 
-A claim this step pushes is worked by nobody: `claimedBranches` reads
-every remote branch as claimed, the queue drops the slice, and the agent
-later handed it finds its own ref already there and logs
-`REGISTRY LOCK VIOLATION`. Measured 2026-10-01, three slices sat with no
-worker until a person released their refs.
+A branch this step pushes holds the slice with nobody working on it: every remote branch reads as a claim. The `brief-push` gate refuses that push for a `--brief-only` run.
 
-`/api/implement` runs this skill's agent directly in the operator's main
-checkout, with no worktree of its own. **Under `--brief-only`, steps 4 and 5
-never write to that checkout at all** — see step 4's booking entry point,
-which books both the brief and the `Started:` record in a disposable
-worktree cut from `origin/<default>` and never opens the main checkout.
-`startImplement` restores whatever branch the checkout was on before the
-run once the run ends, as a backstop for a run that deviates from this
-step — not licence to check out a branch under `--brief-only`, and not the
-mechanism either step relies on to keep the checkout clean. A run that ends
-while an implement run for another plan holds the checkout leaves it where
-it is; a brief run or a detached board run never restores the checkout, so
-it does not count. A run that started while another run held the checkout
-restores the default branch instead of its starting branch. The run appends one
-`checkout:` line to its log that names the branch it found and what it did. Three runs on
-2026-10-26 wrote the brief and the `Started:` line directly into the main
-checkout and left byte-identical leftovers there that made
-`git merge --ff-only origin/main` refuse — the restore does not undo a
-write to tracked content it was never built to touch, and it removes
-nothing. The booking entry point exists so this failure mode has no path
-left to occur, not so it has something to recover from afterward.
+`/api/implement` runs this skill's agent directly in the operator's main checkout, with no worktree of its own. **Under `--brief-only`, steps 4 and 5 never write to that checkout**: step 4 books the brief and the `Started:` record in a disposable worktree cut from `origin/<default branch>`, or from `origin/<name>` with `--branch <name>`. `startImplement` restores the branch the checkout was on before the run once the run ends, as a backstop for a run that deviates from this step — not licence to check out a branch under `--brief-only`, and not the mechanism either step relies on to keep the checkout clean. A run that ends while an implement run for another plan holds the checkout leaves it where it is; a brief run or a detached board run never restores the checkout, so it does not count. A run that started while another run held the checkout restores the default branch instead of its starting branch. The run appends one `checkout:` line to its log that names the branch it found and what it did. The board also logs every path the run added to the main checkout and did not commit or remove. Three runs on 2026-10-26 wrote the brief and the `Started:` line directly into the main checkout and left byte-identical leftovers there that made `git merge --ff-only origin/main` refuse — the restore does not undo a write to tracked content, and it removes nothing.
 
-**Without the flag, this step runs as before.** A person who runs
-`/plot-implement` by hand is about to work the branch, so the claim is
-legitimate — and **that claim belongs to the session that pushed it. A
-supervisor never works it**; releasing it is `plot-dispatch.sh --release`.
+**Without the flag, this step runs.** A person who runs `/plot-implement` by hand is about to work the branch, so the claim is legitimate, and it belongs to the session that pushed it.
 
 Read the plan's `Impl:` answer (field `impl` from plot-plan-meta.sh).
 Never re-decide it; if it's missing (pre-Plot-2 plan), ask the two
@@ -185,22 +145,9 @@ ceremony questions now and record the answers first.
   arrive here with branches but no `Started:` records) — check it out,
   record `Started:` if missing, and re-orient as a resume.
 
-  **Which branch, and claiming it.** When the plan lists its branches
-  as slices (`### ` subheadings under `## Slices`), do not pick by
-  hand — ask:
+  **Which branch, and claiming it.** When the plan lists its branches as slices (`### ` subheadings under `## Slices`), take the first slice in heading order that is eligible. A slice is eligible when it has not merged itself, every non-deferred slice **above** it has merged, and every branch its `waits:` line names has landed. Ask the host whether a slice merged: `../plot/scripts/plot-host.sh pr-merged <branch>` prints `merged`, `not-merged` or `unknown`. Read `unknown` as not eligible, and never read ancestry for it. Where no slice is eligible, stop: there is nothing to start, which is a normal state and not an error.
 
-  ```bash
-  BRANCH=$(../plot/scripts/plot-fleet-scan.sh --next <slug>) || {
-    echo "Nothing claimable: every eligible branch is taken, or the next
-    slice is blocked on unmerged work. Run /plot-pulse to see why."; exit 0
-  }
-  ```
-
-  Heading order is the order rule: a slice becomes eligible only once
-  every non-deferred slice **above** it is merged and every branch its
-  `waits:` line names has landed, so this never hands you work that builds
-  on an unproven seam. Two slices of one plan never run at once. Exit 1 means "nothing to start" — a normal state, not
-  an error.
+  Heading order is the order rule, so this never hands you work that builds on an unproven seam. Two slices of one plan never run at once.
 
   Then **claim the branch before doing any work**:
 
@@ -211,8 +158,8 @@ ceremony questions now and record the answers first.
 
   The push is the claim, and it is the whole locking mechanism: pushing a
   ref that already exists is rejected, so two sessions racing for the same
-  branch cannot both win. The loser takes the rejection, asks `--next`
-  again, and moves on. There is no lock manager and none is wanted.
+  branch cannot both win. The loser takes the rejection, reads the next
+  eligible slice, and moves on. There is no lock manager and none is wanted.
 
   **Claim first, work second.** Claiming after an hour of work means two
   agents duplicate that hour before discovering the collision.
@@ -232,7 +179,7 @@ ceremony questions now and record the answers first.
 
   Eligible slices of different plans may run in concurrent sessions,
   each claiming its own branch; within one plan, one slice is eligible at
-  a time. Check the fleet any time with `/plot-pulse`.
+  a time.
 - **`same-branch`** — the plan already rides the work branch; just check
   it out (or confirm you're on it). No new branches.
 - **`other-repo`** — no branches here. The hand-off brief (step 4) is the
@@ -254,33 +201,32 @@ session's scrollback dies with that session; an agent that is resumed,
 replaced or restarted reads the file instead of asking a human to
 reconstruct it.
 
-**Under `--brief-only`, book it through the entry point — this is the
-primary path, not a fallback.** Write the brief's text to a scratch file
-*outside* the repository (e.g. `mktemp`, or a path under the OS temp
-directory — never a path under the checkout, which this step must not
-write into), then call:
+**Under `--brief-only`, book the brief and step 5's `Started:` record in one commit, in a disposable worktree.** Never write into the checkout the run works in. Compose the brief first. Then book it:
 
 ```bash
-node ../plot/scripts/board/plot-brief-book.mjs [--branch <name>] <slug> <branch> <scratch-brief-file>
+DEFAULT_BRANCH=$(../plot/scripts/plot-host.sh default-branch)
+TARGET=${NAME:-$DEFAULT_BRANCH}       # NAME: the --branch <name> value, if any
+git fetch origin "$TARGET"            # immediately before this commit
+WT=$(mktemp -d)
+git worktree add -q --detach "$WT" "origin/$TARGET"
 ```
 
-**Pass `--branch <name>` when the plan lives on an integration branch.** A sprint plan merged into `sprint/<sprint>` is absent from `origin/<default branch>` until the sprint merges, and the call refuses `no plan in docs/plans/ names branch` there. With `--branch sprint/<sprint>`, the call cuts its worktree from `origin/sprint/<sprint>` and books on that branch. Where `$ARGUMENTS` carries `--branch <name>`, pass that name. Otherwise read the plan's location from where its file exists: on `origin/<name>` and not on `origin/<default branch>`.
+**Pass `--branch <name>` when the plan lives on an integration branch.** A sprint plan merged into `sprint/<sprint>` is absent from `origin/<default branch>` until the sprint merges. With `--branch sprint/<sprint>`, cut the worktree from `origin/sprint/<sprint>` and push to that branch. Where `$ARGUMENTS` carries `--branch <name>`, use that name. Otherwise read the plan's location from where its file exists: on `origin/<name>` and not on `origin/<default branch>`.
 
-This books both the brief **and** step 5's `Started:` record in one call,
-in one disposable worktree cut from a freshly fetched `origin/<default
-branch>`, or from `origin/<name>` with `--branch`: write, commit, push,
-remove the worktree. The main checkout is
-never opened, so running this under a stale or dirty operator checkout
-changes nothing about its outcome — `git status --porcelain`, `HEAD` and
-the checked-out branch on that checkout are exactly as this call found
-them, whether it succeeds or refuses. A brief already on `origin/<default
-branch>` for this slug is success, not failure: the call writes no second
-commit and says so. Treat step 5 below as already done once this call
-succeeds under `--brief-only` — it has nothing left to write.
+In the worktree:
+
+1. Find the plan file in the plan directory whose `## Slices` section names `<branch>`. Where no plan names it, remove the worktree and stop with "no plan names branch `<branch>` on `origin/<target>`".
+2. Check whether `origin/<target>` already holds a brief at `.plot/briefs/<branch-suffix>.md`. Where it does, do not write the brief again.
+3. Check whether the plan's `## Status` already holds a `Started:` line that names `` `<branch>` ``. Where it does not, add the `Started:` line that step 5 shows to `## Status`, with today's date and `<who>` from `git config user.name`. Where the plan has no `## Status` section, remove the worktree and stop: there is nowhere to record the start.
+4. Where neither check wrote a file, both are already on `origin/<target>`. Write no second commit, remove the worktree, and report success.
+5. Otherwise stage the written files and commit them: `git -C "$WT" commit -m "plot: book the brief and plan start for <slug>"`.
+6. Push with a named refspec: `git -C "$WT" push origin "HEAD:$TARGET"`.
+7. Remove the worktree: `git worktree remove "$WT"`.
+
+The main checkout is never opened, so a stale or dirty operator checkout changes nothing about the outcome: `git status --porcelain`, `HEAD` and the checked-out branch on that checkout stay as the run found them, whether the booking succeeds or stops. A brief already on `origin/<target>` for this slice is success, not failure. Treat step 5 below as already done once this booking succeeds under `--brief-only`.
 
 **Without `--brief-only`,** write and commit the brief directly in the
-checkout you are already working in (the branch from step 3), the same as
-before:
+checkout you are already working in (the branch from step 3):
 
 **Fetch `origin/<default branch>` immediately before this commit, not only
 back at step 2.** Step 2's staleness preflight is about the *plan's*
@@ -302,23 +248,7 @@ followed six minutes later because nothing had fetched first). Finding
 the brief already there is success, not failure — stop, and let step 5
 proceed on the existing commit.
 
-**A rejected push is recovered by re-cutting in a disposable worktree,
-never by a `git reset`.** If `HEAD` was stale, the push after this commit
-is rejected (non-fast-forward) rather than silently stranding anything —
-but the recovery still matters: re-fetch `origin/<default branch>`, then
-redo the commit in a fresh disposable worktree cut from the new tip
-(`git worktree add -q -B <throwaway-branch> <path> "origin/$DEFAULT_BRANCH"`,
-write and commit the brief there, push, then remove the worktree and the
-throwaway branch) — the same shape `plot-dispatch.sh`'s
-`write_started_record` already uses to book a `Started:` record, and the
-same shape `plot-brief-book.mjs` above runs on every call rather than only
-on a retry. **Never** recover with a `git reset` that moves `HEAD`
-without `--hard`, `--keep` or `--merge`, `--soft` included: it leaves the
-working tree behind `HEAD`, so a later commit in that checkout records the
-reversal of every commit the reset skipped past. The main-checkout gate
-refuses that reset outright, and allows `git reset -- <path>` to unstage
-a file; the point here is to never need the
-refusal, by recovering a way that was always going to work.
+**A rejected push is recovered by re-cutting in a disposable worktree, never by a `git reset`.** If `HEAD` was stale, the push after this commit is rejected (non-fast-forward) rather than silently stranding anything. Re-fetch `origin/<default branch>`, then redo the commit in a fresh disposable worktree cut from the new tip: `git worktree add -q --detach "$WT" "origin/$DEFAULT_BRANCH"`, write and commit the brief there, push with `git -C "$WT" push origin "HEAD:$DEFAULT_BRANCH"`, then remove the worktree. It is the same shape the `--brief-only` booking above runs on every call. Under `--brief-only`, a rejected push follows the same recovery: remove the worktree, re-fetch, and run the booking again from step 1. **Never** recover with a `git reset` that moves `HEAD` without `--hard`, `--keep` or `--merge`, `--soft` included: it leaves the working tree behind `HEAD`, so a later commit in that checkout records the reversal of every commit the reset skipped past. The main-checkout gate refuses that reset outright, and allows `git reset -- <path>` to unstage a file; the point here is to never need the refusal, by recovering a way that was always going to work.
 
 **The brief is interpretation, not extraction.** A summary of the plan is
 worth nothing to a reader who can open the plan. What the brief adds is
@@ -449,10 +379,7 @@ Implementation-side skills must not re-ask what the brief answers (e.g.
 
 ### 5. Record Started
 
-**Under `--brief-only`, this step is already done.** Step 4's
-`plot-brief-book.mjs` call books the `Started:` record in the same commit
-as the brief — one call, not a commit of your own. Nothing here writes
-again; go straight to step 6.
+**Under `--brief-only`, this step is already done.** Step 4's booking commit holds the `Started:` record beside the brief. Nothing here writes again; go straight to step 6.
 
 **Without `--brief-only`,** add one line to the plan's `## Status` per
 started branch:
@@ -500,10 +427,6 @@ e.g.:
 > to the implementing session — when its PR(s) merge, `/plot-deliver
 > <slug>` closes the loop.
 
-Under `--brief-only`, say that nothing was claimed and name who acts next
-— e.g.:
+Under `--brief-only`, say that nothing was claimed and name who acts next — e.g.:
 
-> Brief written for `feature/<slug>` and `Started:` recorded. No branch,
-> no claim and no worktree: the supervisor hands this slice to a free
-> agent, which claims the branch when it takes it up. Watch it on the
-> board, or `/plot-pulse` for the slice.
+> Brief written for `feature/<slug>` and `Started:` recorded. No branch and no claim: the person who implements the slice creates `feature/<slug>` from `origin/<default branch>` in their own session or worktree, pushes it, and works from the brief. When its PR merges, `/plot-deliver <slug>` closes the loop.

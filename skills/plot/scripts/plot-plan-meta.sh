@@ -158,8 +158,8 @@
 #                  one block of code — a field line would need two spellings,
 #                  and the template writes the list dialect.
 #                  `<!-- agent: reviewer -->` names which KIND of agent this
-#                  slice needs, reported as `waves[].branches[].agent` and read
-#                  by plot-dispatch.sh where `--agent` is absent. OPTIONAL, and
+#                  slice needs, reported as `waves[].branches[].agent` for a
+#                  caller that picks an agent charter. OPTIONAL, and
 #                  the key is ABSENT where none was written, never "" — dispatch
 #                  reads presence, so a blank would send it looking for a charter
 #                  called "". The value runs to the closing marker, as `builds:`
@@ -1163,7 +1163,7 @@ function item_repo(s,   r) {
 # This matched a backticked branch name ANYWHERE on a line, so a plan that
 # merely CITED another plan branch under `## Branches` claimed it. Measured on
 # the board 2026-08-23: two branches rendered twice, in two sections, wearing
-# `claimed twice` — and /plot-dispatch would have fanned out a branch the plan
+# `claimed twice` — and a dispatch would have fanned out a branch the plan
 # does not own. Both second claims were dependency citations, written exactly as
 # a `## Branches` section should write them.
 #

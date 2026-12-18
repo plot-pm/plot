@@ -200,7 +200,7 @@ never rewritten.
 
 **The alternative was printing it for a human to paste, and that is the
 defect.** `Worktree root: .worktrees` with no ignore rule turns every
-dispatched desk into untracked files in `git status`, and the operator's next
+desk into untracked files in `git status`, and the operator's next
 `git add -A` stages a whole checkout. A line left to a person is a line that
 does not get added — so the key and its ignore rule are confirmed together and
 written together, and neither is written alone.
@@ -213,17 +213,9 @@ repository got the layout without being told and without the rule.
 line**, and adoption writes both today. The novelty here is the file, not the
 size of the write.
 
-## The absent-key default is not the proposal
+## The absent-key default
 
-With no `Worktree root` key, `plot-dispatch.sh` uses the repository's **parent**
-with a `plot-wt-` prefix — desks scattered beside the checkout, mixed with
-unrelated repositories. A relative value resolves inside the repo and the
-prefix is dropped, because the directory already says what those checkouts are.
-
-So proposing `.worktrees` **changes** where desks go. That is the reason to
-propose it rather than leave the default implicit, and the reason the ignore
-line is needed at all: the legacy default puts nothing inside the repository,
-and the proposed layout puts a whole checkout there.
+With no `Worktree root` key, `deskRoot` answers `<repo>/.worktrees`, the same location adoption proposes. A relative value resolves inside the repository and desks carry no prefix. Writing the key states the location in the config a person reads, and the ignore line comes with it.
 
 ## A repo with its own convention keeps it
 
@@ -238,12 +230,11 @@ contract has other callers, and interpreting *where do this repo's worktrees
 live* into a proposal is judgment rather than collection — Manifesto Principle
 3, the same argument that keeps the ticket prefix out of `plot-board-probe.sh`.
 
-**Relocating is never adoption's.** `/plot-dispatch --migrate` moves existing
-worktrees on a person's say; adoption is additive and moves nothing.
+**Relocating is never adoption's.** A person moves existing worktrees; adoption is additive and moves nothing.
 
 ## The desk's own exclusion is a different rule
 
-`plot-dispatch.sh` writes a marker into each desk's `.git/info/exclude`. That
+A desk's marker lives in that desk's `.git/info/exclude`. That
 is per-clone on purpose: a rule living in branch content is invisible to a
 worktree cut from an older branch, and an untracked file there reads as
 unlanded work.
@@ -278,7 +269,7 @@ asserted is the **instruction**, in the same way `test/reconcile/hooks.test.ts`
 asserts what a hook file declares. It checks that the skill proposes the key
 with its ignore line as one decision, that it reads the existing convention
 before proposing, that it forbids printing the line to paste, and that it
-leaves `.git/info/exclude` to dispatch. A decline writes neither half, which is
+leaves `.git/info/exclude` to the desk. A decline writes neither half, which is
 step 2's existing confirmation gate rather than a new mechanism. Since
 2026-09-09 its assertions sit where each property lives — the default in
 `DEFAULT_WORKTREE_ROOT`, the append in the performer's `>>`, the absolute-root

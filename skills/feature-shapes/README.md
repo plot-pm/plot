@@ -24,7 +24,6 @@ Reusable / Publishable — project-agnostic. CC0, like the rest of Plot.
 ## Relation to Other Skills
 
 - `tracer-bullets` — the first slice of an A plan is a tracer bullet. This skill refers to it and does not restate it.
-- `/plot-reslice` — repairs a slice heading that holds several branches.
 - An H plan, or a plan that needs two shapes, is split into separate plans; no skill does that for the author.
 
 ## Testing

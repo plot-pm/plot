@@ -967,7 +967,7 @@ before(() => {
 - **Delivered index:** plans/delivered/
 `);
 
-  // A plan with a FIVE-branch wave — the shape /plot-reslice repairs. It must be
+  // A plan with a FIVE-branch wave — the shape a person splits by hand. It must be
   // reported ONCE, with its file, its heading, and count 5, never five times.
   // The plan also carries a second, one-branch wave that must NOT be reported —
   // proving the count is per-heading, not per-plan.
@@ -1043,7 +1043,7 @@ before(() => {
 `);
 
   // A COMPLETE (delivered) plan with a multi-branch wave. It is history, but the
-  // report still counts it — hiding it would lie about the estate; /plot-reslice
+  // report still counts it — hiding it would lie about the estate; a person's split
   // declines it, which is a constraint on the repair, not on the report.
   w('plans/2026-02-05-shipped.md', `# Shipped
 
@@ -1123,7 +1123,7 @@ test('scan: section 7 reports a 5-branch wave once, with its file, heading and c
   // The one-branch Tracer wave in the same plan must not appear.
   assert.doesNotMatch(uwSections['7'], /wave 'Tracer'/);
   // And the actionable command a person runs — reslice:, not fix:.
-  assert.match(uwSections['7'], /reslice: \/plot-reslice tangled/);
+  assert.match(uwSections['7'], /reslice: split tangled into one slice per branch/);
 });
 
 test('scan: section 7 is silent for a plan whose waves each hold one branch', () => {
@@ -1145,7 +1145,7 @@ test('scan: section 7 skips a phase-less file — a decision log is not a plan',
 
 test('scan: section 7 still counts a complete (delivered) multi-branch wave', () => {
   // A complete wave is history and still counts here — hiding it would lie about
-  // the estate. /plot-reslice declines it; that is on the repair, not the report.
+  // the estate. A person declines it; that is on the repair, not the report.
   const hits = uwSections['7'].split('\n')
     .filter((l: string) => l.includes('2026-02-05-shipped.md') && l.includes('carries'));
   assert.equal(hits.length, 1, `expected one shipped finding, got:\n${hits.join('\n')}`);

@@ -90,9 +90,8 @@
 # a file outside it. One root and one trap pair is the smaller idiom here, and
 # it is the same idiom.
 #
-# A SIGKILL of the wrapper skips the trap and leaves one `plot-run.*` directory.
-# That is why the root carries the `plot-` prefix: `plot-reap.sh --sweep-temp`
-# removes it after `Temp sweep after` hours.
+# A SIGKILL of the wrapper skips the trap and leaves one `plot-run.*` directory,
+# named with the `plot-` prefix so that a person can find and remove it.
 set -u
 
 [ "$#" -gt 0 ] || { echo "usage: owned-run.sh <command> [args...]" >&2; exit 2; }

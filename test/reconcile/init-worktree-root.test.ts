@@ -115,11 +115,11 @@ test('init: reads the existing convention before proposing one', () => {
     'the proposal must follow what the repo already does');
 });
 
-test('init: never moves existing worktrees — that is --migrate', () => {
+test('init: never moves existing worktrees — a person does', () => {
   assert.match(skill, /Never move existing worktrees/,
-    'adoption is additive; relocating is a different command');
-  assert.match(skill, /--migrate/,
-    'the skill must name where relocation belongs');
+    'adoption is additive; relocating is not its job');
+  assert.match(skill, /Moving existing worktrees is\s+a person's job/,
+    'the skill must name who relocates');
 });
 
 test('init: a decline writes neither half', () => {

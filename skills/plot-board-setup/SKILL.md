@@ -92,7 +92,7 @@ collect and report, skills interpret and adapt). The probe's contract has other
 callers, so it must not be asked to carry a ticket prefix it never had.
 
 `plot-board-probe.sh` reports the Node version and the major `.nvmrc` pins,
-the `git --version` output (fleetd and the board server refuse a git older
+the `git --version` output (the board server refuses a git older
 than 2.42 at start, so report a version below it as the stop),
 whether the CWD is the repo root, where a board artifact lives, whether a
 `## Plot Config` exists, how many plan files there are, the CI signals present
@@ -121,11 +121,7 @@ be recomputed** — a threshold written in two places is the second answer this
 seam removes. A missing bundle names its repair (`pnpm build:board`), and since
 all fifteen are tracked in git it can only be missing from a broken install.
 
-**If `node.supported` is false, stop and say which two numbers disagree.** This
-is the check the command did not make: `plot-fleetctl.sh` refuses to write a
-unit under a `node` that is not the pinned major, and board setup ran under
-anything at all. Report the major found and the major pinned; the repair is
-`nvm use`, not a change to Plot.
+**If `node.supported` is false, stop and say which two numbers disagree.** Report the major found and the major pinned; the repair is `nvm use`, not a change to Plot.
 
 > A `node.supported` of **`null`** is *cannot verify*, never *fine*. It means
 > no `node` on `PATH`, or a repository pinning no major. Say which, and carry
@@ -195,7 +191,7 @@ Pass `--key` only where Plot Config carries one. The output is one JSON object, 
 
 **The delete-restriction offer is an offer and never an action.** Name the host's own setting — a branch protection or ruleset for `plot/state` with *Allow deletions* off on GitHub, a branch restriction of kind `delete` on Bitbucket — and say a person adds it. Setup runs no write against the host.
 
-**`plot/` is never added to `Branch prefixes`**, and a repository with no restriction and no key runs exactly as before. The fleet is not required.
+**`plot/` is never added to `Branch prefixes`**, and a repository with no restriction and no key runs exactly as before.
 
 > **Unattended (`PLOT_UNATTENDED=1`):** propose nothing, append no key and run no question tool:
 > `PLOT-UNASKED: Which branch takes lifecycle writes — the default branch is protected? — refused — no State branch key appended; add 'State branch: plot/state' to Plot Config to route them to plot/state`
@@ -385,9 +381,7 @@ Ask only what the merged probes could not answer:
   **Where the tracker is `jira`, say where the credential goes.** Jira needs
   `JIRA_EMAIL` and `JIRA_API_TOKEN`; Plot reads them from the environment, and
   where **neither** is set it reads them from the repository root's `.env` and
-  says on stderr that it did. Name the file, because "export it in your shell"
-  does not reach the board — a long-lived process inherits no interactive shell,
-  which is why `plot-fleetctl.sh` bakes an environment into its unit.
+  says on stderr that it did. Name the file, because an export in one shell does not reach a board that another shell started.
 
   > The `.env` holds a live credential, so confirm `.gitignore` excludes it
   > before writing one. Plot's own `.gitignore` carries the entry; an adopting
@@ -445,21 +439,15 @@ Ask only what the merged probes could not answer:
   > fresh multibranch job is legitimate: it names a path, and the reading stops
   > there.
 
-- **The worktree root** — where `/plot-dispatch` puts its worktrees. Propose
-  `.worktrees` when the repo has none configured and `.gitignore` can carry it;
-  the default is the repo's PARENT, which scatters `plot-wt-*` directories
-  beside the checkout and mixes them with unrelated repos.
+- **The worktree root** — where Plot puts the worktrees it creates, such as a delivery's booking worktree. Propose `.worktrees` when the repo has none configured and `.gitignore` can carry it; the default is the repo's PARENT, which puts those worktrees beside the checkout and mixes them with unrelated repos.
 
-  **Propose, do not assume.** A repo whose worktrees already live beside it has
-  a working arrangement, and moving them is `--migrate`'s job on a person's say
-  — not setup's. Where `plot-wt-*` siblings already exist, say how many were
-  found and that they stay put unless migrated.
+  **Propose, do not assume.** A repo whose worktrees already live beside it has a working arrangement, and moving them is a person's decision — not setup's. Where sibling worktrees already exist, say how many were found and that they stay where they are.
 
   > **Unattended (`PLOT_UNATTENDED=1`):** write no `Worktree root` key. The
   > default is documented and harmless, and a key written unasked would relocate
   > every future worktree on a repo nobody was consulted about. Disclose:
   >
-  > `PLOT-UNASKED: gather worktrees under .worktrees? — default — no Worktree root key written; dispatch keeps using the repo's parent`
+  > `PLOT-UNASKED: gather worktrees under .worktrees? — default — no Worktree root key written; Plot keeps using the repo's parent`
 
 - **Alias or project script** — a shared repo may prefer a `package.json`
   script. **Default when unasked: print an alias and write nothing**, because an
@@ -666,32 +654,7 @@ State what landed, how to start the board (`/plot-board --start`), and every
 remediation command still outstanding. If anything reads `unknown`, say which check could not be
 completed rather than presenting a clean bill of health.
 
-**Name the supervisor too.** The board shows what the fleet is doing; the
-supervisor is what keeps it doing it, and it is a separate process with a
-separate command. Adoption is where a user hears about it — measured
-2026-09-06, this skill named it zero times, so an adopter learned the board and
-never learned that nothing was supervising the agents they dispatch:
-
-> ```
-> /plot-board --start   — the board you just verified
-> /plot-fleet --start   — supervises the agents you dispatch; same package
-> ```
->
-> `/plot-fleet --start` also needs launchd or systemd, and reports what it
-> cannot find rather than starting half a fleet.
-
-**Print the line whether or not the supervisor can run here.** Step 1's probe
-resolved the artifact both processes read; say which prerequisite is missing
-and let the user go and get it. The two are independent systems that share a
-machine — neither is a component of the other, and a board that serves says
-nothing about whether a supervisor is loaded.
-
-**On GitHub, name the `Merger app` key too.** A supervised fleet that dispatches
-to GitHub merges nothing on its own until that key is declared — the merge arm
-holds every row rather than running as the signed-in `gh` identity's ruleset
-bypass. Point at the setup steps in
-[docs/review-status-rollout.md](../../docs/review-status-rollout.md); this
-command creates no App and writes no key.
+**On GitHub, name the `Merger app` key too.** A merge through `plot-host.sh pr-merge` runs as that App where the key is declared, and as the signed-in `gh` identity where it is not. Point at the setup steps in [docs/review-status-rollout.md](../../docs/review-status-rollout.md); this command creates no App and writes no key.
 
 ## Failure modes
 
@@ -717,4 +680,3 @@ command creates no App and writes no key.
 | Zero cards, zero plans | Not an error — an empty project |
 | Verify fails once, then passes | A cold start, not a broken board; report which run you are quoting |
 | Asked to start the board | That is `/plot-board --start`; this command adopts and verifies |
-| No init system for the supervisor | Name `/plot-fleet --start` anyway and say what it needs; the board is unaffected |

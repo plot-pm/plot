@@ -81,7 +81,7 @@ Which tool applies where:
 | Finding | Repair |
 |---|---|
 | The plan has shape H, or needs two shapes | Split into separate plans, each with its own shape |
-| One slice heading holds several branches | `/plot-reslice` |
+| One slice heading holds several branches | Split the heading into one slice per branch |
 | A later slice depends on a V groundwork slice | No defect: the groundwork slice sits above the others in the order. It is a defect only when the groundwork slice carries no value of its own |
 | The first slice of an A plan | `tracer-bullets` |
 

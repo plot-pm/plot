@@ -66,8 +66,8 @@
 #   7. Uncut slices           — a `### ` wave heading carrying MORE THAN ONE
 #                                 branch line. A wave holds exactly one branch
 #                                 (MANIFESTO.md); one holding several is a shape
-#                                 /plot-reslice can repair. ACTIONABLE BUT
-#                                 NON-BLOCKING — someone runs /plot-reslice, so
+#                                 a person repairs by hand. ACTIONABLE BUT
+#                                 NON-BLOCKING — a person splits it, so
 #                                 it sits before index drift, and it is kept out
 #                                 of the `attention` count for the same reason
 #                                 index drift is: nothing is blocked by a shape
@@ -1203,7 +1203,7 @@ echo
 echo "== 3. Stale branches =="
 stale_out=""
 claims_out=""
-contained_out=""; kept_out=""
+contained_out=""
 
 # Count how many branches are ahead of main — the number we would have reported
 # if PR state were available. Only counted when suppressing; otherwise derived
@@ -1330,7 +1330,7 @@ else
   # Printed rather than silent: the section stays honest about what it examined
   # and rejected. A scan that quietly drops findings is what this plan was
   # written to fix — "silence reads as health".
-  printf '%b' "${contained_out:+\n  -- contained in an open PR (work in flight, not stale) --\n$contained_out}${kept_out:+\n  -- kept by a deferred or moved slice (a plan keeps this ref; not stale) --\n$kept_out}"
+  printf '%b' "${contained_out:+\n  -- contained in an open PR (work in flight, not stale) --\n$contained_out}"
 fi
 echo
 
@@ -1441,10 +1441,10 @@ echo
 # 7. Uncut slices
 #
 # A wave holds exactly one branch (MANIFESTO.md): a `### ` heading carrying MORE
-# THAN ONE branch line is a shape /plot-reslice can repair. This section reports
+# THAN ONE branch line is a shape a person repairs. This section reports
 # every such heading — its plan file, its heading, and its branch count — and
 # repairs nothing. That is Manifesto Principle 3's split: this collects,
-# /plot-reslice and a person conclude.
+# a person concludes.
 #
 # IT DOES NOT GATE, and that is load-bearing, not a preference. /plot-deliver's
 # delivery-landed gate and the /plot hygiene line both read `attention=` from
@@ -1454,7 +1454,7 @@ echo
 # its own footer counter (`unsliced_waves=`) exactly as index drift carries
 # `index_drift=`, and stays out of `attention`.
 #
-# PLACEMENT: it is actionable (someone runs /plot-reslice) where index drift is
+# PLACEMENT: it is actionable (a person splits it) where index drift is
 # pure convenience, so it sits BEFORE index drift. What puts it outside the
 # delivery gate is the `== blocking sections end ==` marker above, not its
 # number — this section has been 7 since index drift moved to 9 and then 10,
@@ -1467,14 +1467,14 @@ echo
 # exact defect. A file with no `Phase:` is not a plan (phase == NONE) and is
 # skipped, the same rule section 1 applies. A `complete`/`released` wave is
 # history and still counts: hiding it would be lying about the estate, and
-# /plot-reslice declines the waves it should — that is a constraint on the
+# a person declines the waves they should — that is a constraint on the
 # REPAIR, not on the REPORT.
 #
 # A CHAIN (each branch waiting for the one before it) is a SEQUENCE, not an
 # uncut heading — `isChainedHeading` (`@plot-pm/domain/rules/slice-chain`),
 # asked per heading through `board/plot-slice-chain.mjs` rather than
 # duplicated in jq (docs/shell-and-domain.md: once per reconcile pass).
-echo "== 7. Uncut slices (a slice holds one branch — candidate /plot-reslice) =="
+echo "== 7. Uncut slices (a slice holds one branch — split it by hand) =="
 unsliced_out=""
 if [ -n "$plan_json" ] && [ -f "$script_dir/board/plot-slice-chain.mjs" ] && command -v node >/dev/null 2>&1; then
     # One `node` start for the whole reconcile run, not one per wave
@@ -1490,11 +1490,11 @@ if [ -n "$plan_json" ] && [ -f "$script_dir/board/plot-slice-chain.mjs" ] && com
       [ "$verdict" = "chained" ] && continue
       base=$(basename "$f"); slug=$(echo "$base" | sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}-//')
       # An unnamed wave (branches before any `### `) has no heading to
-      # name; say so rather than print an empty token. /plot-reslice is the
+      # name; say so rather than print an empty token. A person's split is the
       # repair, and it needs a human to name the slices and argue their
       # order — so the verb is `reslice:`, not `fix:`: a person
       # must decide, exactly as the index-drift section's is `optional:`.
-      unsliced_out+="  $base — wave '${wname:-(unnamed wave)}' carries $wcount branch lines (a wave holds one)\n    reslice: /plot-reslice ${slug%.md}\n"
+      unsliced_out+="  $base — wave '${wname:-(unnamed wave)}' carries $wcount branch lines (a wave holds one)\n    reslice: split ${slug%.md} into one slice per branch\n"
       n_unsliced=$((n_unsliced + 1))
     done < <(paste -d "$US" \
       <(printf '%s\n' "$plan_json" | jq -r "$_uc_sel"'| [$f, .name, (.branches | length | tostring)] | join("'"$US"'")') \

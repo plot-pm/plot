@@ -8,10 +8,7 @@ Plan: `docs/plans/2026-09-05-a-process-is-started-by-its-own-command.md`.
 
 ## Where the starting logic came from
 
-`/plot-board-setup --start` — removed in the same commit that added this
-command, **not aliased**. A flag that still works teaches the wrong command, and
-that argument is the one slice 1 settled when `/plot-fleet` took its name from
-the pulse.
+`/plot-board-setup --start` — removed in the same commit that added this command, **not aliased**. A flag that still works teaches the wrong command.
 
 The behaviour moved whole: resolve the artifact through `plot-board-probe.sh`,
 refuse on `artifact_source: none`, warn when `cwd_is_root` is false, start from
@@ -40,10 +37,7 @@ script, `--stop` cannot reach a `kill` without both facts agreeing.
 
 ## The two-fact rule, and why neither fact alone
 
-**A pidfile outlives its process.** `plot-worker-state.sh` never reads one
-without `ps` beside it, and the reason generalises: a stale pidfile names a
-process that is gone or — worse — one whose pid has since been recycled onto
-something unrelated. Acting on it alone can end an arbitrary process.
+**A pidfile outlives its process.** A stale pidfile names a process that is gone or — worse — one whose pid has since been recycled onto something unrelated. Acting on it alone can end an arbitrary process.
 
 **The port finds whichever board answers.** Several worktrees run boards side by
 side; that is normal and the server supports it by reporting `already running`
@@ -89,10 +83,7 @@ that loop took 10.6 s for a single pass.** With a frontier loop around it, a
 killed before it printed its first line. The rewritten walk — one `ps`, one
 `awk` — takes **0.055 s**, and a full `--stop` takes 0.95 s.
 
-This is not a micro-optimisation filed under tidiness. **A fleet host is exactly
-the machine with a process table that size**, so the slow form fails hardest on
-the machine the command exists for, and it fails as a hang rather than as an
-error.
+This is not a micro-optimisation filed under tidiness. **A busy development machine has a process table that size**, so the slow form fails hardest on the machine the command exists for, and it fails as a hang rather than as an error.
 
 **The snapshot matters as much as the speed.** One `ps` reading means the walk
 happens over a table that cannot move under it; asking per pid would let a child
@@ -145,12 +136,7 @@ into a reported failure on a loaded machine.
 
 ## What this command is not
 
-- **Not fleet control.** That is [`/plot-fleet`](../plot-fleet/). `DESIGN-process.md`
-  §1: the two systems share a machine and no process-tree edge, so neither may
-  become a dependency of the other. This script never reads `plot-fleetd`,
-  never asks launchd anything, and never calls `plot-fleetctl.sh`.
-- **Not an estate report.** `/plot-pulse` answers what the plans hold; nothing
-  here derives a wave state.
+- **Not an estate report.** The board page and `/plot-reconcile` answer what the plans hold; nothing here reads a plan.
 - **Not adoption.** `/plot-board-setup` writes the config and verifies the
   prerequisites, once per repository.
 
@@ -163,7 +149,7 @@ Two routes reach a loopback board from another machine:
 - **`tailscale serve`** proxies a tailnet address to the loopback port, and `PLOT_BOARD_ORIGINS` names the served origin (for example `https://machine.tailnet.ts.net`) so that the write endpoints admit the page's requests. This route trusts the tailnet's access rules: every device and user that the rules let reach the machine can write.
 - **An SSH tunnel**, `ssh -L <port>:localhost:<port> <machine>`, forwards a local port to the board, and the browser opens `http://localhost:<port>`. This route trusts the SSH account: whoever can log in as that account can write.
 
-**`tailscale funnel` must not front the board.** It publishes the address to the internet, and a request through it reaches the loopback port like any other proxied request, so anyone who finds the URL can claim branches, approve plans and start agents.
+**`tailscale funnel` must not front the board.** It publishes the address to the internet, and a request through it reaches the loopback port like any other proxied request, so anyone who finds the URL can approve, deliver and release plans.
 
 ## A passkey from another machine
 
@@ -183,15 +169,9 @@ The code works once, for the one origin it names. The enrol route answers only a
 
 ## Where the pidfile lives, and why there
 
-`.plot/state/board.pid` — machine-local and gitignored, for the same reason
-`.plot/agents/` and `.plot-worker.pid` are. A pid names a process on one laptop;
-a checked-in one would tell another clone that its board is running, and in the
-worst case name a pid that matches some unrelated process there.
+`.plot/state/board.pid` — machine-local and gitignored. A pid names a process on one laptop; a checked-in one would tell another clone that its board is running, and in the worst case name a pid that matches some unrelated process there.
 
-The log goes to `.plot/logs/board.log`, added to `.gitignore` in this branch.
-Untracked and unignored is the worst of both: it shows up in `git status`, and a
-`git add -A` in a worker's worktree carries a console log into the repo — the
-failure `.gitignore` already records for `.plot-worker.log`.
+The log goes to `.plot/logs/board.log`, which `.gitignore` excludes. Untracked and unignored is the worst of both: it shows up in `git status`, and a `git add -A` carries a console log into the repo.
 
 ## Environment and access
 
@@ -239,9 +219,7 @@ measurements above.
   third fact (the tree's own command line) or an explicit `--force` that names
   the pid — both of which are a change to the stop rule and belong in their own
   slice with their own argument about what a name-based stop may destroy.
-- **`--stop` signals the tree as read at one instant.** The board spawns a
-  transient `plot-fleet-scan.sh` per refresh, so a scan started between the walk
-  and the signal survives its parent. It is transient and exits on its own, and
+- **`--stop` signals the tree as read at one instant.** The board spawns transient helper processes during a refresh, so a helper started between the walk and the signal survives its parent. It is transient and exits on its own, and
   the stop re-asks the port rather than trusting the signal, which is the check
   that decides success.
 - **Two boards serving the *same* checkout are not distinguishable by
