@@ -186,7 +186,7 @@ The compiler's list on `0d43a2b00` with the corrected move set deleted. Each ent
 
 ### Remove the autonomous rules
 
-- `infra/remove-the-autonomous-rules` — removes the domain group: rules, workflows (`merge.ts` included), ports, entities, transitions and adapters in the set, and the fleet-reading schemas of `entities/fleet.ts`; the gate turns absolute <!-- builds: removal of the domain group; entities/fleet.ts with the plan, slice, branch and verdict schemas only; check-planning-core.sh with every group removed and both counts at zero --> <!-- tests: fails first. check-planning-core.sh: every set glob matches zero tracked files outside the kept list and a fixture that adds one is refused outright (fails before: 211 rule files). The domain coverage gate holds for the remaining rules; the purity and spawn-ratchet steps in ci.yml pass with their allowed counts lowered to what remains -->
+- `infra/remove-the-autonomous-rules` — removes the domain group: rules, workflows (`merge.ts` included), ports, entities, transitions and adapters in the set, and the fleet-reading schemas of `entities/fleet.ts`; the gate turns absolute <!-- builds: removal of the domain group; entities/fleet.ts with the plan, slice, branch and verdict schemas only; check-planning-core.sh with every group removed and both counts at zero --> <!-- tests: fails first. check-planning-core.sh: every set glob matches zero tracked files outside the kept list and a fixture that adds one is refused outright (fails before: 211 rule files). The domain coverage gate holds for the remaining rules; the purity and spawn-ratchet steps in ci.yml pass with their allowed counts lowered to what remains --> → #4297
 
 ### Docs describe the planning core
 
