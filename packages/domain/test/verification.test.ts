@@ -1,11 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { performDecision } from '../src/adapters/performer/perform-fs.ts';
 import { recordCommitOf } from '../src/adapters/refs/refs-git.ts';
 import { claimsOf, renderClaims } from '../src/rules/claims.ts';
 import { fencedLines } from '../src/rules/fences.ts';
@@ -259,22 +257,6 @@ describe('recordCommitOf', () => {
   it('reads a plan\'s real `- **Design:** ...` status line, the shape a bare `/^Design:/m` regex never matches', () => {
     const designLog = ['@@def12340', '+- **Design:** 2026-10-16, Jan Wloka, plan-PR #1862 merged'].join('\n');
     expect(recordCommitOf(designLog, 'Design')).toBe('def12340');
-  });
-});
-
-describe('the plan-section write', () => {
-  it('lands in the file and reports it once', () => {
-    const root = mkdtempSync(join(tmpdir(), 'plan-section-'));
-    try {
-      writeFileSync(join(root, 'p.md'), PLAN);
-      const decision = { writes: [{ kind: 'plan-section', file: 'p.md', heading: 'Verification', body: '- a\n' }] };
-      const report = performDecision({ root }, decision as never);
-      expect(report.written).toEqual(['p.md']);
-      expect(readFileSync(join(root, 'p.md'), 'utf8')).toContain('## Verification');
-      expect(performDecision({ root }, decision as never).written).toEqual([]);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
   });
 });
 

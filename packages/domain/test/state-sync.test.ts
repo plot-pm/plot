@@ -16,8 +16,9 @@ import {
   type ForwardSyncReading,
   type SyncPrReading,
 } from '../src/rules/state-sync.ts';
-import { briefPath } from '../src/rules/brief-path.ts';
-import { HOLD_FILE } from '../src/rules/hold-clear.ts';
+import { BRIEFS_DIR, HOLD_FILE } from '../src/rules/state-sync.ts';
+
+const briefPath = (branch: string): string => `${BRIEFS_DIR}/${branch.slice(branch.lastIndexOf('/') + 1)}.md`;
 
 const target = (key: string): StateWriteTarget => {
   const t = writeTarget(key, 'main');

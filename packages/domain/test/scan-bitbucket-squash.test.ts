@@ -6,7 +6,6 @@ import { refsFixture } from '../src/adapters/refs/refs-fixture.ts';
 import { FleetReadingSchema } from '../src/entities/fleet.ts';
 import { answered, isAnswered } from '../src/port-result.ts';
 import type { Host } from '../src/ports/host.ts';
-import { readCarriedPrStates } from '../src/rules/scan-listing.ts';
 import { assemblePlanWalk, fleetReading } from '../src/workflows/plan-walk-assembly.ts';
 import { readBranchReadings } from '../src/workflows/plan-walk-branches.ts';
 import type { Estate } from '../src/workflows/plan-walk-estate.ts';
@@ -44,7 +43,7 @@ describe('a Bitbucket slice squash-merged with its ref deleted', () => {
     });
     const squashed = { number: 7, repo: '', head: 'bug/a', base: 'main', state: 'MERGED', mergedAt: '2026-12-01T10:00:00Z', mergeCommit: 'sq1', draft: false, mergeable: 'unknown', review: 'none', checks: 'none', failingChecks: [], url: '', author: '' } as never;
     const host: Host = hostFixture({ backend: 'bitbucket', prs: [squashed] });
-    const listing = readCarriedPrStates('.list-complete\t1\t-\t-\n.list-arrived\t1\t-\t-\n')!;
+    const listing = { states: new Map<string, string>(), complete: true, rows: [] };
     const stage = await readBranchReadings(refs, host, estate, { mainBranch: 'main', planDir: 'docs/plans/', askAbsent: true, prs: { kind: 'listed', listing } });
     if (!isAnswered(stage)) throw new Error('readBranchReadings should answer');
     const assembled = assemblePlanWalk(

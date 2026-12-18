@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { pinnedTipsFile } from '@plot-pm/domain/adapters/pinned-tips/pinned-tips-file';
+import { gitTipPin } from '../../src/server/entry/ladder.ts';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import { restart, type Context } from '../../src/server/entry/design.ts';
 
@@ -77,7 +77,7 @@ describe('design.ts restart: an unreadable plan refuses, and every delete pins t
       prMerged: async () => ({ ok: true, value: 'not-merged' as const }),
     },
     trees: treesGit({ repoRoot: repo, scriptDir: repo }),
-    pinnedTips: pinnedTipsFile({ cwd: repo, home: path.join(root, 'state') }),
+    pinnedTips: gitTipPin(repo),
   });
 
   it('refuses plan-unreadable where the spec ref cannot be listed, and the branch stays on origin', async () => {

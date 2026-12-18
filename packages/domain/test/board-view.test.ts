@@ -2,15 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { HOST_BRANCH_URL_SCHEMES } from '../src/adapters/host/host-branch-urls.ts';
 import { FleetReadingSchema } from '../src/entities/fleet.ts';
-import type { PlanEntry, RepoSnapshot } from '../src/entities/snapshot.ts';
+import type { PlanEntry } from '../src/entities/plan-readings.ts';
 import type { WalkValue } from '../src/entities/view-readings.ts';
 import { answered } from '../src/port-result.ts';
 import { assemblePlanWalk, fleetReading } from '../src/workflows/plan-walk-assembly.ts';
-import { approvalDateOf, branchAgesOf, fleetViewFrom, registryViewFrom, snapshotViewNote, unreadViewFields, walkValueOf, type WalkHeader } from '../src/workflows/board-view.ts';
+import { approvalDateOf, branchAgesOf, fleetViewFrom, type ViewReadings, registryViewFrom, snapshotViewNote, unreadViewFields, walkValueOf, type WalkHeader } from '../src/workflows/board-view.ts';
 import type { BranchStageReadings } from '../src/workflows/plan-walk-branches.ts';
 import type { DeskStageReadings } from '../src/workflows/plan-walk-desks.ts';
 import type { Estate } from '../src/workflows/plan-walk-estate.ts';
-import { fullSnapshot, plansOf } from './fixtures/snapshot.ts';
 
 const MAIN = 'a'.repeat(40);
 const TIP = 'b'.repeat(40);
@@ -126,12 +125,20 @@ const walked = () => {
 
 const read = <T>(value: T, readAt = 5_000) => ({ state: 'read' as const, readAt, value });
 
-const snapshotOf = (walk: WalkValue = walkValueOf(estate, branchStage, deskStage, conflicts, header)): RepoSnapshot => {
-  const base = fullSnapshot();
+type Snapshot = { readings: { -readonly [K in keyof ViewReadings['readings']]: ViewReadings['readings'][K] } };
+
+const plansOf = (records: readonly PlanEntry[], ref = 'origin/main') => ({
+  ref,
+  resolved: 'a'.repeat(40),
+  records,
+  authors: { state: 'read' as const, value: {} },
+  delivered: { state: 'read' as const, value: {} },
+});
+
+const snapshotOf = (walk: WalkValue = walkValueOf(estate, branchStage, deskStage, conflicts, header)): Snapshot => {
   return {
-    generation: 3,
     readings: {
-      ...base.readings,
+      desks: read([{ path: '/repo', branch: 'main', detached: false, isMain: true, clean: true, agentSession: null, prunable: false, head: 'a'.repeat(40) }]),
       plans: read(plansOf([record()])),
       deskFiles: read({ [WORKTREE]: { question: '', markers: [], pid: '42', exit: null } }),
       workers: read({ [WORKTREE]: { state: 'running' as const, pid: '42', exitCode: '', activity: 'working' as const } }),
@@ -156,7 +163,7 @@ describe('fleetViewFrom', () => {
 
   it('survives the channel: a JSON round trip changes no field of the view', () => {
     const direct = fleetViewFrom(snapshotOf(), 2_000_000, HOST_BRANCH_URL_SCHEMES);
-    const carried = fleetViewFrom(JSON.parse(JSON.stringify(snapshotOf())) as RepoSnapshot, 2_000_000, HOST_BRANCH_URL_SCHEMES);
+    const carried = fleetViewFrom(JSON.parse(JSON.stringify(snapshotOf())) as ViewReadings, 2_000_000, HOST_BRANCH_URL_SCHEMES);
     expect(carried).toEqual(direct);
   });
 

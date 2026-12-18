@@ -275,7 +275,7 @@ const configHeader = () => {
 
 test('the key reader finds keys the board reads', () => {
   const { keys } = keysReadByCode();
-  for (const key of ['Auto-admit', 'Plan directory']) {
+  for (const key of ['Plan directory']) {
     assert.ok(keys.includes(key), `the key reader misses "${key}"; it found ${keys.length} keys`);
   }
 });
@@ -320,8 +320,8 @@ const sourceValue = (rel: string, pattern: RegExp) => {
 type DocumentedDefault = { what: string; value: () => string; doc: string; text: string }
   & ({ row: number; section?: undefined } | { section: string; row?: undefined });
 
+// `DEFAULT_SLICE_MAX_RUNS` left with the autonomous rules, so the default of `Slice max runs` is not compared.
 const DEFAULTS: DocumentedDefault[] = [
-  { what: 'Slice max runs', value: () => sourceValue('packages/domain/src/rules/run-limit.ts', /DEFAULT_SLICE_MAX_RUNS = (\d+);/), doc: '12', row: 4, text: '`Slice max runs` (12 runs per slice' },
   { what: 'FIXER_ATTEMPTS_BUDGET', value: () => sourceValue('packages/domain/src/rules/attempt-budget.ts', /FIXER_ATTEMPTS_BUDGET = (\d+);/), doc: '2', row: 7, text: '`FIXER_ATTEMPTS_BUDGET` = 2' },
 ];
 

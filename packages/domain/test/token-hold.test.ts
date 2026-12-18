@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { spawnAttachedHolding } from '../src/adapters/agent-run/agent-run-sdk.ts';
 import { boundedRunProcess } from '../src/adapters/bounded-run/bounded-run-process.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'plot-token-hold-'));
@@ -24,20 +23,6 @@ describe('a harness start holds the token it is handed', () => {
     closeSync(fd);
     expect(readFileSync(held, 'utf8')).toBe('held');
     expect(readFileSync(none, 'utf8')).toBe('none');
-  });
-
-  it('the SDK spawn hands the descriptor to the child as fd 3, and nothing for null', async () => {
-    const fd = openSync(join(dir, 'token-sdk'), 'w');
-    const read = (holdFd: number | null): Promise<string> =>
-      new Promise((resolve) => {
-        const child = spawnAttachedHolding(holdFd)({ command: 'bash', args: ['-c', PROBE], cwd: dir, env: process.env, signal: new AbortController().signal } as never) as unknown as import('node:child_process').ChildProcess;
-        let out = '';
-        child.stdout?.on('data', (chunk: Buffer) => (out += chunk.toString()));
-        child.once('close', () => resolve(out));
-      });
-    expect(await read(fd)).toBe('held');
-    expect(await read(null)).toBe('none');
-    closeSync(fd);
   });
 
   it('boundedRun answers failed for a holdFd that is not open, and starts nothing', async () => {

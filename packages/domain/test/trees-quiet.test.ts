@@ -42,37 +42,6 @@ afterAll(() => {
 
 const trees = () => treesGit({ repoRoot: desk, scriptDir });
 
-describe('treesGit().quietSeconds', () => {
-  it('answers null for an empty path and for a path that is not a directory', async () => {
-    expect(await trees().quietSeconds('')).toEqual({ ok: true, value: null });
-    expect(await trees().quietSeconds(path.join(root, 'nothing-here'))).toEqual({ ok: true, value: null });
-  });
-
-  it('reads the age of the last commit on a clean tree', async () => {
-    const answer = await trees().quietSeconds(desk);
-    expect(answer.ok && answer.value !== null && answer.value >= 0).toBe(true);
-  });
-
-  it('reads a freshly edited file, a nested one and a rename as recent', async () => {
-    fs.mkdirSync(path.join(desk, 'sub'), { recursive: true });
-    fs.writeFileSync(path.join(desk, 'sub', 'new.txt'), 'x\n');
-    fs.writeFileSync(path.join(desk, 'a.txt'), 'two\n');
-    git(desk, ['mv', 'a.txt', 'b.txt']);
-    const answer = await trees().quietSeconds(desk);
-    expect(answer.ok && answer.value !== null && answer.value <= 5).toBe(true);
-    git(desk, ['mv', 'b.txt', 'a.txt']);
-    git(desk, ['checkout', '--', 'a.txt']);
-    fs.rmSync(path.join(desk, 'sub'), { recursive: true, force: true });
-  });
-
-  it('skips a deleted path, whose mtime cannot be read', async () => {
-    fs.rmSync(path.join(desk, 'a.txt'));
-    const answer = await trees().quietSeconds(desk);
-    expect(answer.ok && answer.value !== null).toBe(true);
-    git(desk, ['checkout', '--', 'a.txt']);
-  });
-});
-
 describe('treesGit().hasCommits', () => {
   it('is unanswerable for an empty path and for a path that is not a directory', async () => {
     expect(await trees().hasCommits('')).toEqual({ ok: true, value: 'unanswerable' });
@@ -244,14 +213,8 @@ describe('treesGit().mergeConflict', () => {
   });
 });
 
-describe('treesFixture quiet and commits', () => {
-  const fixture = treesFixture({ quiet: { '/a': 12, '/b': null }, commits: { '/a': 'yes' } });
-
-  it('answers the table and reads an absent path as nothing to read', async () => {
-    expect(await fixture.quietSeconds('/a')).toEqual({ ok: true, value: 12 });
-    expect(await fixture.quietSeconds('/b')).toEqual({ ok: true, value: null });
-    expect(await fixture.quietSeconds('/c')).toEqual({ ok: true, value: null });
-  });
+describe('treesFixture commits', () => {
+  const fixture = treesFixture({ commits: { '/a': 'yes' } });
 
   it('answers unanswerable for a path the table does not name', async () => {
     expect(await fixture.hasCommits('/a')).toEqual({ ok: true, value: 'yes' });

@@ -2,9 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { exportedPullRequest, githubPrListing } from '../src/adapters/host/github-pr-listing.ts';
 import { githubApi } from '../src/adapters/host/github-api.ts';
-import type { PrListing, PrListingQuery } from '../src/ports/host.ts';
+import type { PrListingQuery } from '../src/ports/host.ts';
 import { refusalKind } from '../src/rules/refusal.ts';
-import { foldScanListing, scanListingRowsOf, type ScanListingAnswer } from '../src/rules/scan-listing.ts';
 import { readListingFixtures, replayClient, startGithubReplay, type GithubReplay, type ReplayOverride } from './fixtures/github-replay.ts';
 
 const fixtures = new Map(readListingFixtures().map((f) => [f.name, f]));
@@ -39,21 +38,13 @@ const page = (from: number, count: number, hasNextPage: boolean) => ({
 
 const SECONDARY = 'You have exceeded a secondary rate limit. Please wait a few minutes before you try again.';
 
-/** The scan's reading of one listing, as `fleet-scan.ts`'s `askPrListing` reads it. */
-const scanAnswer = (listing: PrListing, query: PrListingQuery): ScanListingAnswer => {
-  if (listing.answer === 'failed' || listing.answer === 'unaskable') return { verdict: 'failed', rows: [], complete: 'possibly-truncated' };
-  return { verdict: listing.answer === 'partial' ? 'partial' : 'ok', rows: scanListingRowsOf(listing.rows) ?? [], complete: listing.complete[query.state] ?? 'possibly-truncated' };
-};
-
 describe('a truncated page is never whole', () => {
-  it('a page that returns exactly limit rows answers possibly-truncated, and foldScanListing refuses it', async () => {
+  it('a page that returns exactly limit rows answers possibly-truncated', async () => {
     const query = fixtures.get('open-rich-at-limit')?.query as PrListingQuery;
     const { listing } = await listingOver('open-rich-at-limit');
     const answered = await listing.prListing(query);
     expect(answered.rows).toHaveLength(5);
     expect(answered.complete).toEqual({ open: 'possibly-truncated' });
-    const rest = scanAnswer(await (await listingOver('open-rich-empty')).listing.prListing({ state: 'open', limit: 50, rich: true }), query);
-    expect(foldScanListing(null, scanAnswer(answered, query), rest)).toEqual({ ok: false, refusal: 'no-whole-page-claim' });
   });
 
   it('a listing asked with no limit claims nothing', async () => {
@@ -135,21 +126,6 @@ describe('a walk refused mid-way is never whole', () => {
     );
     await listing.prListing({ state: 'merged', limit: 5, since: '2026-11-01T00:00:00Z' });
     expect((replay.sent[1] as { variables: { type: string } }).variables.type).toBe('ISSUE');
-  });
-});
-
-describe('an absent carried OPEN row still refuses the fold', () => {
-  it('a carried OPEN row absent from both in-process answers refuses as open-row-vanished', async () => {
-    const recorded = fixtures.get('since-all-rich-open');
-    const query = recorded?.query as PrListingQuery;
-    const answered = await (await listingOver('since-all-rich-open')).listing.prListing(query);
-    const openRows = answered.rows.filter((row) => row.state === 'OPEN');
-    const openAnswer = { verdict: 'ok' as const, rows: scanListingRowsOf(openRows) ?? [], complete: answered.complete.open };
-    const restAnswer = { verdict: 'ok' as const, rows: scanListingRowsOf(answered.rows.filter((row) => row.state !== 'OPEN')) ?? [], complete: answered.complete.all };
-    const carried = { rows: [{ head: 'feature/gone', state: 'OPEN', updatedAt: '2026-10-20T00:00:00Z' }], complete: true, fullReadAt: 0 };
-    expect(foldScanListing(carried, openAnswer, restAnswer)).toEqual({ ok: false, refusal: 'open-row-vanished' });
-    const kept = { ...carried, rows: [{ ...carried.rows[0], head: String(openRows[0]?.head) }] };
-    expect(foldScanListing(kept, openAnswer, restAnswer).ok).toBe(true);
   });
 });
 

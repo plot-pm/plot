@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   actionEntry,
   controllerGateArm,
+  controllerRefusal,
+  finalControllerRefusal,
   hasNoReceipt,
   isFinalHttpAction,
   type ControllerAction,
@@ -16,7 +18,6 @@ import {
   withoutMessageSinks,
   withoutQuotedHeredocs,
 } from '../src/rules/controller-gate.ts';
-import { controllerRefusal, finalControllerRefusal } from '../src/rules/controller-work-refusal.ts';
 import { controllerHttpAction, controllerInvocation } from '../src/rules/ci-suite.ts';
 import { prPersonHold } from '../src/rules/pr-hold-person.ts';
 import type { PrHoldReading } from '../src/entities/pr-hold-person.ts';
@@ -433,13 +434,6 @@ describe('finalControllerRefusal', () => {
     expect(bundle).not.toContain('Call the controller instead:\n      POST /api/release');
   });
 
-  it('names the board button and the restart bundle for restart, with no receipt bypass', () => {
-    const text = finalControllerRefusal('restart', dir);
-    expect(text).toContain('POST /api/restart');
-    expect(text).toContain(`node ${dir}/board/plot-restart-command.mjs <branch>`);
-    expect(text).not.toContain('plot-state-receipt.sh');
-  });
-
   it('names the board button and the needs-design bundle for needs-design, with no receipt bypass', () => {
     const text = finalControllerRefusal('needs-design', dir);
     expect(text).toContain('POST /api/needs-design');
@@ -461,67 +455,11 @@ describe('finalControllerRefusal', () => {
     expect(text).not.toContain('plot-state-receipt.sh');
   });
 
-  it('names the board button and the loose-delete bundle for loose-delete, with no receipt bypass', () => {
-    const text = finalControllerRefusal('loose-delete', dir);
-    expect(text).toContain('POST /api/loose-delete');
-    expect(text).toContain(`node ${dir}/board/plot-loose-delete-command.mjs <branch>`);
-    expect(text).not.toContain('plot-state-receipt.sh');
-    expect(text).not.toContain('plot-restart-command');
-  });
-
-  it.each(['release-hold', 'release-hold-lift'] as const)('names no board button and no plot-ask %s, with no receipt bypass', (action) => {
-    const text = finalControllerRefusal(action, dir);
-    expect(text).toContain(`POST /api/${action} {"sha"`);
-    expect(text).toContain(`the board-free ${action} command`);
-    expect(text).toContain('This board does not serve this route');
-    expect(text).not.toContain("board's button");
-    expect(text).not.toContain('plot-ask.mjs');
-    expect(text).not.toContain('plot-state-receipt.sh');
-  });
-
   it.each(['pr-hold', 'pr-hold-lift'] as const)('names the board button and plot-ask %s, with no receipt bypass', (action) => {
     const text = finalControllerRefusal(action, dir);
     expect(text).toContain(`POST /api/${action} {"pr"`);
     expect(text).toContain(`node ${dir}/board/plot-ask.mjs ${action} <pr>`);
     expect(text).not.toContain('plot-state-receipt.sh');
-  });
-
-  it('names no board button and no plot-ask route-decide, with no receipt bypass', () => {
-    const text = finalControllerRefusal('route-decide', dir);
-    expect(text).toContain('POST /api/route-decide');
-    expect(text).toContain('the board-free route-decide command');
-    expect(text).toContain('This board does not serve this route');
-    expect(text).not.toContain("board's button");
-    expect(text).not.toContain('plot-ask.mjs');
-    expect(text).not.toContain('plot-state-receipt.sh');
-  });
-
-  it('names no board button and no plot-ask ticket-plan-retry, with no receipt bypass', () => {
-    const text = finalControllerRefusal('ticket-plan-retry', dir);
-    expect(text).toContain('POST /api/ticket-plan-retry {"key"');
-    expect(text).toContain('the board-free ticket-plan-retry command');
-    expect(text).toContain('This board does not serve this route');
-    expect(text).not.toContain("board's button");
-    expect(text).not.toContain('plot-ask.mjs');
-    expect(text).not.toContain('plot-state-receipt.sh');
-  });
-
-  it.each(['edit-hold', 'edit-hold-lift'] as const)('names no board button and no plot-ask %s, with no receipt bypass', (action) => {
-    const text = finalControllerRefusal(action, dir);
-    expect(text).toContain(`POST /api/${action} {"branch"`);
-    expect(text).toContain(`the board-free ${action} command`);
-    expect(text).toContain('This board does not serve this route');
-    expect(text).not.toContain("board's button");
-    expect(text).not.toContain('plot-ask.mjs');
-    expect(text).not.toContain('plot-state-receipt.sh');
-  });
-
-  it('names the board button and plot-amend-command for amend, with no receipt bypass', () => {
-    const text = finalControllerRefusal('amend', dir);
-    expect(text).toContain('POST /api/amend {"branch"');
-    expect(text).toContain(`node ${dir}/board/plot-amend-command.mjs <branch> <instruction | ->`);
-    expect(text).not.toContain('plot-state-receipt.sh');
-    expect(text).not.toContain('plot-restart-command');
   });
 
   it('names the board button and the release-finish bundle for release-finish, with no receipt bypass', () => {
@@ -699,16 +637,11 @@ describe('the refusal texts', () => {
   });
 
   it('no controller refusal says where the board is not running', () => {
-    for (const action of ['dispatch', 'approve', 'deliver', 'release', 'restart', 'release-approve'] as const) {
+    for (const action of ['approve', 'deliver', 'release', 'release-approve'] as const) {
       const text = controllerRefusal(action, dir);
       expect(text).not.toContain('board is not running');
       expect(text).toContain(action === 'release' ? 'From a shell, run these as TWO calls' : 'Or, if you accept the bypass');
     }
-  });
-
-  it('names the bundle for dispatch and restart, and the branch for restart', () => {
-    expect(controllerRefusal('dispatch', dir)).toContain(`node ${dir}/board/plot-dispatch-command.mjs <slug>`);
-    expect(controllerRefusal('restart', dir)).toContain(`node ${dir}/board/plot-restart-command.mjs <branch>`);
   });
 
   it('names plot-ask.mjs for release-approve, which has no script and no route', () => {

@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { bitbucketPrListing } from '../src/adapters/host/bitbucket-pr-listing.ts';
-import { emptySnapshot, PrIndexRowSchema } from '../src/package-entry.ts';
+import { PrIndexRowSchema } from '../src/entities/pr-row.ts';
 import type { PrListing } from '../src/ports/host.ts';
-import { recordReading } from '../src/rules/snapshot-record.ts';
 import {
   bitbucketReplayClient,
   startBitbucketReplay,
@@ -194,9 +193,6 @@ describe('the index row', () => {
     return read.rows.map((row) => PrIndexRowSchema.parse(Object.fromEntries(Object.entries(row).filter(([key]) => known.has(key)))));
   };
 
-  const recorded = (rows: unknown[]) => recordReading(emptySnapshot(), 'prs', { state: 'read', readAt: 1, value: rows as never }).snapshot;
-  const changedBy = (before: unknown[], after: unknown[]) => recordReading(recorded(before), 'prs', { state: 'read', readAt: 2, value: after as never }).changed;
-
   const cases: [string, Record<string, unknown>, Record<string, unknown>?][] = [
     ['number', { id: 8 }],
     ['head', { source: { branch: { name: 'feature/other' }, commit: { hash: SHA('a') } } }],
@@ -210,20 +206,13 @@ describe('the index row', () => {
   ];
 
   for (const [field, over] of cases) {
-    it(`reports a change to ${field} alone as changed: ['prs']`, async () => {
+    it(`reads a change to ${field} as a changed row field`, async () => {
       const before = await rowsOf([pr(7)]);
       const after = await rowsOf([pr(7, over)]);
       const moved = Object.keys(after[0] ?? {}).filter((key) => JSON.stringify((after[0] as Record<string, unknown>)[key]) !== JSON.stringify((before[0] as Record<string, unknown>)[key]));
       expect(moved, field).toContain(field);
-      expect(changedBy(before, after)).toEqual(['prs']);
     });
   }
-
-  it('reports no change for the same read twice', async () => {
-    const before = await rowsOf([pr(7)]);
-    const after = await rowsOf([pr(7)]);
-    expect(changedBy(before, after)).toEqual([]);
-  });
 
   it('sets the standing answers Bitbucket gives for what it cannot say', async () => {
     const [row] = await rowsOf([pr(7, { state: 'MERGED' })]);

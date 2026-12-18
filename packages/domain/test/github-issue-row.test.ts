@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { githubIssueRow } from '../src/rules/github-issue-row.ts';
-import { runsForShaOf } from '../src/rules/runs-for-sha.ts';
 
 describe('githubIssueRow projects an exported issue as the issue-list arm prints it', () => {
   it('an open read takes the asked state, and carries no closedAt, labels, updatedAt or type', () => {
@@ -38,26 +37,5 @@ describe('githubIssueRow projects an exported issue as the issue-list arm prints
     const none = githubIssueRow({ number: 5, title: 'T', milestone: { title: null }, issueType: { name: false } }, 'open');
     expect(none.releases).toEqual([]);
     expect(none).not.toHaveProperty('type');
-  });
-});
-
-describe('runsForShaOf picks every run for one commit, newest first', () => {
-  const run = (headSha: string, conclusion: string | null, workflowName?: string | null) => ({
-    headSha, conclusion, status: 'completed', startedAt: 's', url: `u-${headSha}`, databaseId: 1, ...(workflowName === undefined ? {} : { workflowName }),
-  });
-
-  it('keeps the listing order and drops a run for any other commit', () => {
-    expect(runsForShaOf([run('a', 'success', 'CI'), run('b', 'failure', 'CI'), run('a', 'failure', 'Board')], 'a')).toEqual([
-      { sha: 'a', workflow: 'CI', status: 'completed', conclusion: 'success', url: 'u-a', startedAt: 's' },
-      { sha: 'a', workflow: 'Board', status: 'completed', conclusion: 'failure', url: 'u-a', startedAt: 's' },
-    ]);
-  });
-
-  it('reads an empty or null conclusion as null, and a missing workflow name as empty', () => {
-    expect(runsForShaOf([run('a', ''), run('a', null, null)], 'a').map((one) => [one.conclusion, one.workflow])).toEqual([[null, ''], [null, '']]);
-  });
-
-  it('answers [] where no run names the commit', () => {
-    expect(runsForShaOf([run('b', 'success')], 'a')).toEqual([]);
   });
 });

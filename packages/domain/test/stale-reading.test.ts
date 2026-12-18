@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { FOREIGN_PR_INDEX_VERSION, type ForeignPrIndex } from '../src/entities/foreign-pr-index.ts';
-import { foreignStoreReadTimes, readingAgeLabel, staleReadingAt } from '../src/rules/stale-reading.ts';
+import { foreignStoreReadTimes, readingAgeLabel, staleReadingAt, type ForeignStoreRows } from '../src/rules/stale-reading.ts';
 
 describe('staleReadingAt', () => {
   it('answers the read time only where the host was asked and refused', () => {
@@ -31,9 +30,7 @@ describe('readingAgeLabel', () => {
 });
 
 describe('foreignStoreReadTimes', () => {
-  const store: ForeignPrIndex = {
-    v: FOREIGN_PR_INDEX_VERSION,
-    at: '2026-11-28T12:00:00Z',
+  const store: ForeignStoreRows = {
     rows: [
       { backend: 'bitbucket', repo: 'ws/portal', number: 31, at: '2026-11-27T08:30:00Z' },
       { backend: 'github', repo: 'acme/other', number: 4, at: '2026-11-26T08:30:00Z' },

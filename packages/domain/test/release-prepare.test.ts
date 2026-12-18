@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PrIndexRow } from '../src/entities/pr-index.ts';
+import type { PrIndexRow } from '../src/entities/pr-row.ts';
 import type { Sprint } from '../src/entities/sprint.ts';
 import { workflowOfCheck } from '../src/rules/default-branch.ts';
 import type { FileChange } from '../src/ports/refs.ts';
-import type { RunLogLine } from '../src/ports/run-log.ts';
+import type { RunLogLine } from '../src/entities/run-log-line.ts';
 import {
   encodeNotifyOutcome,
   groupChangesets,

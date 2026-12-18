@@ -8,7 +8,6 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { fixedAnswers, givenGitDirs, withFixedEnv, type ProcessRunner } from '../src/adapters/git-dirs/git-dirs.ts';
 import { hostShell } from '../src/adapters/host/host-shell.ts';
 import { scriptsShell } from '../src/adapters/scripts/scripts-shell.ts';
-import { readerLockIndexDir } from '../src/adapters/reader-lock/reader-lock-file.ts';
 import { refsGit } from '../src/adapters/refs/refs-git.ts';
 import { runProcess, type ScriptRun } from '../src/adapters/run-script.ts';
 
@@ -240,19 +239,6 @@ describe('the adapters read through the held answers', () => {
     expect(second).toEqual(first);
     expect(first.ok).toBe(true);
     expect(calls).toHaveLength(2);
-  });
-
-  it('readerLockFile: two instances in one checkout start git rev-parse once and name the same directory', async () => {
-    const repo = gitRepo();
-    const { run, calls } = countingRunner();
-    const answers = fixedAnswers(run);
-
-    const first = await readerLockIndexDir({ cwd: repo, answers, env: {} });
-    const second = await readerLockIndexDir({ cwd: repo, answers, env: {} });
-
-    expect(first).not.toBeNull();
-    expect(second).toBe(first);
-    expect(calls).toEqual([['git', 'rev-parse', '--git-common-dir']]);
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PrIndexRow } from '../src/entities/pr-index.ts';
+import type { PrIndexRow } from '../src/entities/pr-row.ts';
 import { mapsOfRows, prOutranks, prRecordOf, type PrRecord } from '../src/rules/pr-maps.ts';
 
 const row = (over: Partial<PrIndexRow>): PrIndexRow => ({

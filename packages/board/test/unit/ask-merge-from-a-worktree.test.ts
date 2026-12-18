@@ -7,27 +7,20 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { answered } from '@plot-pm/domain';
-import { prHoldPersonFile, repairRecordFile } from '@plot-pm/domain/adapters';
-import { REPAIR_RECORD_VERSION, type RepairRecord } from '@plot-pm/domain/entities/repair-record';
+import { prHoldPersonFile } from '@plot-pm/domain/adapters';
 
-import type { HandMergePorts, NameRepairPrPorts } from '../../src/server/entry/merge.ts';
+import type { HandMergePorts } from '../../src/server/entry/merge.ts';
 import { removeTree } from '../rm-tree.ts';
 import { gitStateHome } from '../state-home-root.ts';
 
 /**
- * `plot-ask.mjs merge` and `plot-ask.mjs repair-pr` RUN FROM A LINKED WORKTREE
- * read the state files under the main checkout, where fleetd writes them. Both
- * workflows are replaced, so nothing reaches a host: the test captures the
+ * `plot-ask.mjs merge` RUN FROM A LINKED WORKTREE reads the state files under
+ * the main checkout. The workflow is replaced, so nothing reaches a host: the test captures the
  * ports the entry builds and reads through them.
  */
 
-const named: NameRepairPrPorts[] = [];
 const merged: HandMergePorts[] = [];
 vi.mock('../../src/server/entry/merge.ts', () => ({
-  nameRepairPrAt: vi.fn(async (ports: NameRepairPrPorts) => {
-    named.push(ports);
-    return { named: false, reason: 'pr-not-open', detail: 'stubbed' };
-  }),
   handMergeAt: vi.fn(async (ports: HandMergePorts) => {
     merged.push(ports);
     return { merged: false, reason: 'host-refused', detail: 'stubbed' };
@@ -39,19 +32,6 @@ const { run } = await import('../../src/server/entry/main.ts');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REAL_SCRIPTS = path.resolve(HERE, '../../../../skills/plot/scripts');
 const SHA = 'a'.repeat(40);
-
-const RECORD: RepairRecord = {
-  v: REPAIR_RECORD_VERSION,
-  branch: 'main',
-  state: 'idle',
-  lastGreenSha: 'a'.repeat(40),
-  firstRedSha: 'c'.repeat(40),
-  redSince: '2026-11-21T07:00:00Z',
-  candidates: [],
-  rerun: 'none',
-  preRevertRerun: 'none',
-  at: '2026-11-21T07:00:00Z',
-};
 
 const HOLD = { v: 1, pr: 7, act: 'hold', at: '2026-11-21T07:00:00Z', by: 'jwloka', reason: 'demo' } as const;
 
@@ -67,7 +47,6 @@ const restore = (name: string, value: string | undefined): void => {
 };
 
 afterEach(() => {
-  named.splice(0);
   merged.splice(0);
   restore('PLOT_REPO_ROOT', savedEnv.root);
   restore('PLOT_SCRIPTS_DIR', savedEnv.scripts);
@@ -75,7 +54,7 @@ afterEach(() => {
   for (const dir of made.splice(0)) removeTree(dir);
 });
 
-/** A main checkout holding a repair record and a person's hold, and a linked worktree with no state of its own. */
+/** A main checkout holding a person's hold, and a linked worktree with no state of its own. */
 const deskOverMain = async (): Promise<string> => {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-ask-desk-')));
   made.push(base);
@@ -85,7 +64,6 @@ const deskOverMain = async (): Promise<string> => {
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', 'one'], { cwd: main, stdio: 'ignore' });
   const desk = path.join(main, '.worktrees', 'desk');
   execFileSync('git', ['worktree', 'add', '-q', '-b', 'slice', desk], { cwd: main, stdio: 'ignore' });
-  expect((await repairRecordFile(home).write(RECORD)).ok).toBe(true);
   expect((await prHoldPersonFile(home).write(HOLD)).ok).toBe(true);
   expect(fs.existsSync(path.join(desk, '.plot', 'state'))).toBe(false);
   process.env.PLOT_REPO_ROOT = desk;
@@ -100,13 +78,5 @@ describe('plot-ask run from a linked worktree', () => {
     expect(await run(['merge', '7', SHA], HERE, vi.fn())).toBe(1);
     expect(merged).toHaveLength(1);
     expect(await merged[0]!.prHold.read(7)).toEqual(answered({ kind: 'record', record: HOLD }));
-  });
-
-  it('repair-pr reads the main checkout\'s repair record', async () => {
-    await deskOverMain();
-    await run(['repair-pr', '2942'], HERE, vi.fn());
-    expect(named).toHaveLength(1);
-    expect(await named[0]!.repair.read()).toEqual(answered(RECORD));
-    expect(named[0]!.stateHome).toBe('read');
   });
 });

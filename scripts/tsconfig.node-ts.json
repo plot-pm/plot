@@ -65,7 +65,6 @@
     "../packages/board/test/worker-log.test.ts",
     "../packages/board/test/write-gate.test.ts",
     "../packages/board/vendored-helpers.ts",
-    "../packages/domain/corpus/record-bb-ledger.ts",
     "../packages/domain/corpus/record-bitbucket-pr-listing.ts",
     "../packages/domain/corpus/record-github-issues-runs.ts",
     "../packages/domain/corpus/record-github-pr-listing.ts",

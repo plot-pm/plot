@@ -6,7 +6,7 @@ import {
   stateFailureMode,
   reading,
   readingAge,
-} from '../src/package-entry.ts';
+} from '../src/entities/identity.ts';
 
 /**
  * The two vocabularies DESIGN-review.md names, which no single spec carried.

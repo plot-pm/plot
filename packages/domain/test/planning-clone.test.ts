@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PlanRecord } from '../src/ports/plan-store.ts';
 import { planningCloneSentence, planningCloneVerdict, type PlanningCloneFacts } from '../src/rules/planning-clone.ts';
-import { namedForeignReferences } from '../src/rules/foreign-pr-store.ts';
-import { planQueue } from '../src/rules/queue.ts';
 import { sliceForeignReference, sliceForeignRepo } from '../src/rules/slice-foreign-repo.ts';
 
 const CODE = 'acme/code';
@@ -92,57 +89,5 @@ describe('sliceForeignRepo — a line read from a planning clone', () => {
 
   it('reads a line that places no repository as native where no home is given', () => {
     expect(sliceForeignRepo('- `feature/x` — ship it', CODE)).toBeNull();
-  });
-});
-
-describe('planQueue — the plans of a planning clone', () => {
-  const plan = (lines: Array<[string, string]>): PlanRecord =>
-    ({
-      file: 'docs/plans/2026-12-01-a-plan.md',
-      phase: 'approved',
-      slices: [{ branches: lines.map(([branch, line]) => ({ branch, line, deferred: false, waitsOn: [] })) }],
-    }) as unknown as PlanRecord;
-
-  const queued = (thisRepo: string, homeRepo?: string) =>
-    planQueue(
-      plan([
-        ['feature/native', '- `feature/native` — acme/code: ship it'],
-        ['feature/unplaced', '- `feature/unplaced` — ship it'],
-        ['feature/other', '- `feature/other` — acme/other: ship it'],
-      ]),
-      new Set<string>(),
-      new Set<string>(),
-      true,
-      '',
-      thisRepo,
-      homeRepo,
-    ).map((q) => q.branch);
-
-  it('queues only the line that names this repository', () => {
-    expect(queued(CODE, PLANS)).toEqual(['feature/native']);
-  });
-
-  it('queues the unplaced line where the plan is this repository’s own', () => {
-    expect(queued(CODE)).toEqual(['feature/native', 'feature/unplaced']);
-  });
-
-  it('queues for another code repository only the line naming it, never the unplaced one', () => {
-    expect(queued('acme/other', PLANS)).toEqual(['feature/other']);
-  });
-
-  it('reads a branch with no line as the planning repository where a home is given, and as native where none is', () => {
-    const lineless = (homeRepo?: string) =>
-      planQueue(plan([['feature/bare', undefined as unknown as string]]), new Set<string>(), new Set<string>(), true, '', CODE, homeRepo)
-        .map((q) => q.branch);
-    expect(lineless(PLANS)).toEqual([]);
-    expect(lineless()).toEqual(['feature/bare']);
-  });
-});
-
-describe('namedForeignReferences — a short arrow in a planning clone', () => {
-  it('names the planning repository’s PR', () => {
-    const plans = [{ phase: 'approved', slices: [{ branches: [{ branch: 'feature/x', line: '- `feature/x` — ship it → #12', waitsOn: [] }] }] }];
-    expect(namedForeignReferences(plans as never, CODE, PLANS)).toEqual([{ repo: PLANS, number: 12 }]);
-    expect(namedForeignReferences(plans as never, CODE)).toEqual([]);
   });
 });

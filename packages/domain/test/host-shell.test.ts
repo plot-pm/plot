@@ -8,7 +8,7 @@ import { afterAll, afterEach, describe, it, expect, vi } from 'vitest';
 
 import { EXIT_PARTIAL } from '../src/adapters/host-exit.ts';
 import { hostShell, refusalKindOfExit } from '../src/adapters/host/host-shell.ts';
-import { merge } from '../src/workflows/merge.ts';
+import { handMerge } from '../src/workflows/hand-merge.ts';
 import type { ShellContext } from '../src/adapters/scripts.ts';
 
 /** This repository's own `skills/plot/scripts`, for the cases that run the real script. */
@@ -1114,7 +1114,6 @@ describe('prState reads mergeability through the real script', () => {
   describe('the head branch reaches the merge controller (#3058)', () => {
     const HEAD = 'a'.repeat(40);
     const LAST_GREEN = '6a321aee0df2'.padEnd(40, '0');
-    const RED = 'f'.repeat(40);
     const readPr = async (headRefName: string, statusCheckRollup: readonly object[] = [{ conclusion: 'SUCCESS' }]) => {
       const answer = await hostShell(
         githubWhoseGhSays({
@@ -1125,45 +1124,28 @@ describe('prState reads mergeability through the real script', () => {
       if (!answer.ok || answer.value === null) throw new Error('the stubbed host answered no PR');
       return answer.value;
     };
-    const mergeOnRed = async (headRefName: string, statusCheckRollup?: readonly object[]) => {
-      const out = merge(
+    const mergeWith = async (headRefName: string, statusCheckRollup?: readonly object[]) => {
+      const out = handMerge(
         {
           caller: 'person',
-          conversation: { prAuthor: 'author', rows: [] },
           prHold: { kind: 'absent' },
           pr: await readPr(headRefName, statusCheckRollup),
-          defaultBranch: {
-            v: 1, branch: 'main', headSha: RED, head: 'red', headSince: '2026-11-03T00:00:00Z',
-            settled: { sha: RED, state: 'red' }, failingRuns: [], askedAt: '2026-11-03T00:00:00Z', at: '2026-11-03T00:00:00Z',
-          },
-          defaultBranchTip: RED,
-          review: { sha: HEAD, state: 'success', description: '', time: '', bypass: false },
-          repair: {
-            record: {
-              v: 1, branch: 'main', state: 'idle', lastGreenSha: LAST_GREEN, firstRedSha: RED, redSince: '2026-11-03T00:00:00Z',
-              candidates: [], rerun: 'none', preRevertRerun: 'none', repairPr: 3057, at: '2026-11-03T00:00:00Z',
-            },
-            episode: 'open',
-            redRuns: 'red',
-          },
+          defaultBranch: { sha: LAST_GREEN, checks: 'green' },
+          reviewWriter: '',
         },
-        { pr: 3057, sha: HEAD, now: Date.parse('2026-11-03T00:10:00Z'), checksWaitMs: 3_600_000, minHexLen: 7 },
+        { pr: 3057, sha: HEAD, minHexLen: 7 },
       );
-      return out.outcome === 'refused' ? out.reason : out.outcome;
+      return out.merge ? 'merge' : out.reason;
     };
 
-    it('admits the repair PR from the episode branch on a red default branch', async () => {
-      expect(await mergeOnRed('bug/main-repair-6a321aee0df2')).toBe('decided');
-    });
-
-    it('reads a failing plot/main as no check of the PR, so the repair PR still merges', async () => {
+    it('reads a failing plot/main as no check of the PR, so the PR still merges', async () => {
       const rollup = [{ conclusion: 'SUCCESS', name: 'validate' }, { context: 'plot/main', state: 'FAILURE' }];
       expect(await readPr('bug/main-repair-6a321aee0df2', rollup)).toMatchObject({ checks: 'green', ciChecks: 'green', failingChecks: [] });
-      expect(await mergeOnRed('bug/main-repair-6a321aee0df2', rollup)).toBe('decided');
+      expect(await mergeWith('bug/main-repair-6a321aee0df2', rollup)).toBe('merge');
     });
 
     it('refuses a changeset-release head as release-pr', async () => {
-      expect(await mergeOnRed('changeset-release/main')).toBe('release-pr');
+      expect(await mergeWith('changeset-release/main')).toBe('release-pr');
     });
   });
 
