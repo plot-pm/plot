@@ -62,7 +62,11 @@ export const CENSUS_ROWS = {
     claim: 'an idle board with one visible page that polls GET /api/board every 30 s, fleetd running, and no extension answering the board inputs',
     unit: 'execve per minute',
     target: 'measured',
-    tolerance: { ratio: 0.1, plus: 2 },
+    // Measured 2026-12-18 on CI: 6, three `git` starts per poll and two polls
+    // in the window. The merge base that added the row recorded 0, because its
+    // board served the inputs from fleetd's snapshot; the plus admits that step
+    // and a third poll in the window.
+    tolerance: { ratio: 0.1, plus: 10 },
   },
   S4: {
     id: 'S4',

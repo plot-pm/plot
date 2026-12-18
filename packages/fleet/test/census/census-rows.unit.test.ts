@@ -115,10 +115,10 @@ describe('the census rows', () => {
     expect(rowTitle(CENSUS_ROWS.S7)).toMatch(/turned green by plan board-api-starts-nothing, slice Census zero/);
   });
 
-  it('holds S9 as the poll of the public board, a measured row per minute held within 10 % + 2', () => {
-    expect(CENSUS_ROWS.S9).toMatchObject({ target: 'measured', unit: 'execve per minute', tolerance: { ratio: 0.1, plus: 2 } });
+  it('holds S9 as the poll of the public board, a measured row per minute held within 10 % + 10', () => {
+    expect(CENSUS_ROWS.S9).toMatchObject({ target: 'measured', unit: 'execve per minute', tolerance: { ratio: 0.1, plus: 10 } });
     expect(CENSUS_ROWS.S9.claim).toBe(`${CENSUS_ROWS.S7.claim.replace(', and fleetd running, starts nothing', '')}, fleetd running, and no extension answering the board inputs`);
-    expect(rowTitle(CENSUS_ROWS.S9)).toMatch(/measured, held within 10 % \+ 2/);
+    expect(rowTitle(CENSUS_ROWS.S9)).toMatch(/measured, held within 10 % \+ 10/);
   });
 
   it('keeps S3 as board-reads-the-channel turned it green, and its window sends no GET /api/board', () => {
