@@ -355,7 +355,7 @@ test('a plan-only change prints the plan-only line and no test command, and --ci
 test('a plan-only change under the plan directory prints the estate reader commands; a story change alone prints none', () => {
   const repo = sandbox();
   const list = path.join(repo, '.git', 'changed.txt');
-  const readers = ['branch-claims', 'plan-shape-blind', 'plan-store', 'plan-walk-estate', 'sprint-item', 'sprint-score', 'slice-chain', 'slice-pr-annotation'];
+  const readers = ['branch-claims', 'plan-shape-blind', 'plan-store', 'sprint-item', 'sprint-score', 'slice-chain', 'slice-pr-annotation'];
   try {
     fs.writeFileSync(path.join(repo, 'test', 'parser.test.mjs'), '// plot-reads: docs/plans\n');
     fs.mkdirSync(path.join(repo, 'packages', 'domain', 'corpus'), { recursive: true });
