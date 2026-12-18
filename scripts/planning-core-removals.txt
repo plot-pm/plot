@@ -83,6 +83,29 @@ glob skills/plot/scripts/board/plot-verdicts
 add packages/board/src/server/entry/work-gate.ts
 add skills/plot/scripts/board/plot-work-gate.mjs
 add skills/plot/scripts/plot-work-gates.sh
+# The entry sources of the bundles a kept script, ci.yml, a skill or the
+# agent runtime still runs stay until infra/remove-the-agent-runtime
+# (Amendment 4945af15eee0, 2026-12-18).
+add packages/board/src/server/entry/agent-settings.ts
+add packages/board/src/server/entry/agent-state.ts
+add packages/board/src/server/entry/brief-book.ts
+add packages/board/src/server/entry/ci-reuse.ts
+add packages/board/src/server/entry/claim-answer.ts
+add packages/board/src/server/entry/delta-core.ts
+add packages/board/src/server/entry/empty-claim.ts
+add packages/board/src/server/entry/fleetctl-start.ts
+add packages/board/src/server/entry/given-up.ts
+add packages/board/src/server/entry/movable.ts
+add packages/board/src/server/entry/pinned-delete.ts
+add packages/board/src/server/entry/pulse-log.ts
+add packages/board/src/server/entry/reap.ts
+add packages/board/src/server/entry/record-ref.ts
+add packages/board/src/server/entry/record-repo.ts
+add packages/board/src/server/entry/review.ts
+add packages/board/src/server/entry/review-bypass.ts
+add packages/board/src/server/entry/scan-walk.ts
+add packages/board/src/server/entry/start-command.ts
+add packages/board/src/server/entry/task.ts
 
 group board removed
 row 29 `packages/board/src/app/components/`
