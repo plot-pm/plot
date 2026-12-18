@@ -55,17 +55,28 @@ const UNSHIPPED_COMMANDS: readonly WorkAction[] = [
 ];
 
 /**
+ * The refusal for a work action whose route and command this repository does
+ * not ship.
+ *
+ * @param action - the work action.
+ * @returns the text for stderr.
+ */
+const unservedRefusal = (action: Extract<FinalAction, WorkAction>): string =>
+  [
+    `plot-controller-gate: ${controllerEndpoint(action)} is a controller-owned action.`,
+    '',
+    `  This board does not serve this route. The tool that runs the agents provides the board-free ${action} command. No receipt bypasses this refusal.`,
+  ].join('\n');
+
+/**
  * The board-free command of a work action refused with no receipt escape.
  *
  * @param action - the work action.
  * @param scriptDir - the absolute directory holding the plot scripts.
- * @returns the command line, or, for an action whose command public plot does
- *   not ship, a sentence that names the package providing the action as the route.
+ * @returns the command line.
  */
 const workFinalBundle = (action: Extract<FinalAction, WorkAction>, scriptDir: string): string =>
-  UNSHIPPED_COMMANDS.includes(action)
-    ? `the board-free ${action} command of the package that provides the action`
-    : action === 'loose-delete'
+  action === 'loose-delete'
       ? `node ${gateShellQuote(`${scriptDir}/board/plot-loose-delete-command.mjs`)} <branch>`
       : action === 'amend'
         ? `node ${gateShellQuote(`${scriptDir}/board/plot-amend-command.mjs`)} <branch> <instruction | ->`
@@ -80,4 +91,8 @@ const workFinalBundle = (action: Extract<FinalAction, WorkAction>, scriptDir: st
  * @returns the text for stderr.
  */
 export const finalControllerRefusal = (action: FinalAction, scriptDir: string): string =>
-  isWorkAction(action) ? finalRefusalText(action, scriptDir, workFinalBundle(action, scriptDir)) : publicFinalRefusal(action, scriptDir);
+  isWorkAction(action)
+    ? UNSHIPPED_COMMANDS.includes(action)
+      ? unservedRefusal(action)
+      : finalRefusalText(action, scriptDir, workFinalBundle(action, scriptDir))
+    : publicFinalRefusal(action, scriptDir);
