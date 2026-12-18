@@ -25,6 +25,7 @@
 - **Started:** 2026-12-16, Jan Wloka, `infra/the-kept-board-leaves-the-board-group`
 - **Started:** 2026-12-17, Jan Wloka, `feature/a-tab-extension-takes-over-a-built-in-tab`
 - **Started:** 2026-12-18, Jan Wloka, `infra/remove-the-agent-runtime`
+- **Started:** 2026-12-18, Jan Wloka, `infra/remove-the-autonomous-rules`
 
 ## Changelog
 
