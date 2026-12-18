@@ -50,7 +50,6 @@
 1 6.8 deliver-record-outside-comments.test.ts
 2 6.5 host-pr-review.test.ts
 1 6.2 sprintrelease.test.ts
-2 6.0 desk-lifecycle.test.ts
 2 5.8 bundle-commit-gate.test.ts
 1 5.5 shell-lines.test.ts
 1 5.4 design-restart.test.ts

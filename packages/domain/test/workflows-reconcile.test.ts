@@ -178,6 +178,12 @@ describe('reconcile — what blocks a delivery', () => {
     expect(out.detail.findings).toEqual([]);
     expect(out.detail.blocking).toBe(0);
   });
+
+  it('clears a sprint scope whose sprint has no stale tally and no shipped release', () => {
+    const out = reconcile(estate(), { kind: 'sprint', slug: 'a-sprint' });
+    if (!decided(out)) throw new Error('expected a decision');
+    expect(out.detail.findings).toEqual([]);
+  });
 });
 
 

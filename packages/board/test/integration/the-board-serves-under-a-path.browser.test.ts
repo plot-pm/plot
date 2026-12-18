@@ -1,4 +1,4 @@
-// @needs-real-board: the board under a path it does not know — its event stream, which the catalogue's mock does not serve, and the plan page with its `plan-back` link, which the server assembles and which is read in a popup here
+// @needs-real-board: the board under a path it does not know — the plan page with its `plan-back` link, which the server assembles and which is read in a popup here
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -124,13 +124,9 @@ describe('a board under a path a proxy strips', () => {
     const asked: string[] = [];
     page.on('request', (request) => asked.push(new URL(request.url()).pathname));
     try {
-      const stream = page.waitForResponse((r) => new URL(r.url()).pathname === `${PREFIX}/api/events`, { timeout: 60_000 });
       await page.goto(`${proxy.origin}${PREFIX}`);
       await page.getByText('Deal with the zucchini glut').waitFor({ timeout: 60_000 });
       expect(page.url()).toBe(base);
-      const events = await stream;
-      expect(events.status()).toBe(200);
-      expect(events.headers()['content-type']).toContain('text/event-stream');
       expect(asked).toContain(`${PREFIX}/api/board`);
       expect(asked).toContain(`${PREFIX}/api/passkey`);
       expect(asked.filter((p) => p !== PREFIX && !p.startsWith(`${PREFIX}/`))).toEqual([]);
@@ -243,11 +239,9 @@ describe('a board under a path a proxy strips', () => {
     const asked: string[] = [];
     page.on('request', (request) => asked.push(new URL(request.url()).pathname));
     try {
-      const stream = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/events', { timeout: 60_000 });
       await page.goto(root);
       await page.getByText('Deal with the zucchini glut').waitFor({ timeout: 60_000 });
       expect(page.url()).toBe(root);
-      expect((await stream).status()).toBe(200);
       expect(asked).toContain('/api/board');
       expect(asked).toContain('/api/passkey');
       expect(await page.locator(`a[href="${PLAN_PATH}"]`).count()).toBeGreaterThan(0);
@@ -275,15 +269,6 @@ describe('a board under a path a proxy strips', () => {
   }, 60_000);
 });
 
-/** Replaces `EventSource` with one that records the address it was opened at. */
-const RECORDING_EVENT_SOURCE = `
-  window.__sources = [];
-  window.EventSource = class {
-    constructor(url) { this.url = url; this.onmessage = null; this.onerror = null; window.__sources.push(this); }
-    close() {}
-  };
-`;
-
 describe('two boards behind one origin', () => {
   let proxy: StrippingProxy;
   let first: MockBoard;
@@ -305,21 +290,26 @@ describe('two boards behind one origin', () => {
     await proxy?.close();
   });
 
-  it('opens one stream for each board, each under its own path', async () => {
-    // One context: the two pages share the origin's Web Locks and channels.
+  it('asks each board for its board under its own path', async () => {
     const context = await browser.newContext();
     try {
-      await context.addInitScript(RECORDING_EVENT_SOURCE);
-      const opened = async (page: Page): Promise<string[]> =>
-        page.evaluate(() => (window as unknown as { __sources: { url: string }[] }).__sources.map((s) => s.url));
+      const asked = (page: Page): string[] => {
+        const paths: string[] = [];
+        page.on('request', (request) => paths.push(new URL(request.url()).pathname));
+        return paths;
+      };
       const a = await context.newPage();
+      const askedA = asked(a);
       await a.goto(`${proxy.origin}/boards/a/`);
       await a.locator('article').first().waitFor({ timeout: 15_000 });
       const b = await context.newPage();
+      const askedB = asked(b);
       await b.goto(`${proxy.origin}/boards/b/`);
       await b.locator('article').first().waitFor({ timeout: 15_000 });
-      await expect.poll(() => opened(a), { message: 'board a opens its own stream' }).toEqual(['/boards/a/api/events']);
-      await expect.poll(() => opened(b), { message: 'board b opens its own stream' }).toEqual(['/boards/b/api/events']);
+      expect(askedA).toContain('/boards/a/api/board');
+      expect(askedA.filter((p) => p.startsWith('/boards/b/'))).toEqual([]);
+      expect(askedB).toContain('/boards/b/api/board');
+      expect(askedB.filter((p) => p.startsWith('/boards/a/'))).toEqual([]);
     } finally {
       await context.close();
     }

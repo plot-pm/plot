@@ -537,26 +537,20 @@ test('approve: refuses a closed PR and a missing PR', () => {
 
 // --- the holds --------------------------------------------------------------
 
-test('approve: clears the hold for EACH branch the plan names, and no others', () => {
-  // Keyed by BRANCH, not by slug: plot-phase-gate.sh:121 matches $1 == b
-  // against the branch name. Approving one piece of work must not release
-  // someone else's gate.
-  makeRepo(PLAN(), {
-    '.plot/hold': [
-      'feature/alpha review pending',
-      'feature/beta review pending',
-      'feature/unrelated someone else is reviewing this',
-      '',
-    ].join('\n'),
-  });
+test('approve: leaves every .plot/hold entry as it is', () => {
+  // Approval no longer clears holds: the file on main is the one makeRepo wrote.
+  const before = [
+    'feature/alpha review pending',
+    'feature/beta review pending',
+    'feature/unrelated someone else is reviewing this',
+    '',
+  ].join('\n');
+  makeRepo(PLAN(), { '.plot/hold': before });
   const { out } = run(['approve-me']);
-  assert.match(out, /summary: .*holds=2/, `two entries must go:\n${out}`);
+  assert.match(out, /summary: .*holds=kept/, out);
 
   refreshMain();
-  const hold = git(repo, 'show', 'origin/main:.plot/hold');
-  assert.doesNotMatch(hold, /feature\/alpha/);
-  assert.doesNotMatch(hold, /feature\/beta/);
-  assert.match(hold, /feature\/unrelated/, `an unrelated gate must survive:\n${hold}`);
+  assert.equal(git(repo, 'show', 'origin/main:.plot/hold'), before);
 });
 
 test('approve: a missing .plot/hold is not a failure', () => {
@@ -939,7 +933,7 @@ const spikeHold = () => ({
   '.plot/hold': ['feature/alpha review pending', 'feature/beta review pending', ''].join('\n'),
 });
 
-test('approve: --spike merges the draft plan PR pinned to its head, records the spike and clears only its hold', () => {
+test('approve: --spike merges the draft plan PR pinned to its head, records the spike and leaves the holds', () => {
   makeRepo(SPIKE_FIRST, spikeHold());
   const head = pushPlanHead('docs/plans/2026-08-17-approve-me.md', 'spike-head-1');
   setHostState({ number: 42, state: 'OPEN', draft: true, headSha: head });
@@ -958,9 +952,7 @@ test('approve: --spike merges the draft plan PR pinned to its head, records the 
   assert.doesNotMatch(plan, /- \*\*Approved:\*\* \d/, 'no whole-plan approval may be recorded');
   assert.equal(git(repo, 'log', '-1', '--format=%s', 'origin/main').trim(), 'plot: approve spike of approve-me');
 
-  const hold = git(repo, 'show', 'origin/main:.plot/hold');
-  assert.doesNotMatch(hold, /feature\/alpha/, `the spike hold must go:\n${hold}`);
-  assert.match(hold, /feature\/beta/, `every other hold must stay:\n${hold}`);
+  assert.equal(git(repo, 'show', 'origin/main:.plot/hold'), spikeHold()['.plot/hold'], 'every hold must stay');
 
   const receipts = spikeReceipts();
   assert.equal(receipts.length, 1, 'one receipt under the spike key');

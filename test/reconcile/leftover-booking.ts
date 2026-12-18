@@ -46,7 +46,7 @@ export const plantLeftover = (main: string, prefix: string, pid: number, branch:
 };
 
 /**
- * Asserts the leftover is gone and its tip is pinned with a `reaped.tsv` row.
+ * Asserts the leftover is gone and its tip is pinned.
  *
  * @param main - the main checkout.
  * @param branch - the booking branch.
@@ -58,8 +58,6 @@ export const assertCleared = (main: string, branch: string, planted: { leftover:
   assert.doesNotMatch(git(main, 'worktree', 'list', '--porcelain'), new RegExp(planted.leftover.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   const ref = `refs/plot/reaped/${branch}/${planted.tip}`;
   assert.equal(git(main, 'rev-parse', '--verify', '-q', ref).trim(), planted.tip, `${ref} must hold the leftover's tip`);
-  const tsv = fs.readFileSync(path.join(main, '.git', '.plot', 'state', 'reaped.tsv'), 'utf8');
-  assert.match(tsv, new RegExp(`^${ref}\\t${planted.tip}\\t`, 'm'), 'reaped.tsv must carry the pin row');
   assert.match(output, new RegExp(`removed a leftover booking worktree .*\\(pid \\d+ is gone\\); its tip is pinned at ${ref}`));
 };
 

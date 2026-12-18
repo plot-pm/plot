@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   actionEntry,
+  controllerEndpoint,
   controllerGateArm,
+  controllerRefusalText,
   controllerRefusal,
   finalControllerRefusal,
   hasNoReceipt,
   isFinalHttpAction,
+  isWorkAction,
   type ControllerAction,
   type ControllerGateReadings,
   mayRunController,
@@ -761,5 +764,34 @@ describe('actionEntry', () => {
   it('refuses every gated HTTP route but dispatch, approve, deliver and release-approve with no receipt escape', () => {
     for (const action of ['dispatch', 'approve', 'deliver', 'release-approve'] as const) expect(isFinalHttpAction(action)).toBe(false);
     for (const action of ['release', 'restart', 'story-status', 'ticket-plan-retry', 'edit-hold-lift'] as const) expect(isFinalHttpAction(action)).toBe(true);
+  });
+});
+
+describe('the work actions', () => {
+  const dir = '/plugins/plot/skills/plot/scripts';
+
+  it('names the work actions and no public one', () => {
+    for (const action of ['dispatch', 'restart', 'loose-delete', 'amend'] as const) expect(isWorkAction(action)).toBe(true);
+    for (const action of ['approve', 'deliver', 'release', 'pr-hold'] as const) expect(isWorkAction(action)).toBe(false);
+  });
+
+  it("names each action's button request", () => {
+    expect(controllerEndpoint('restart')).toBe('POST /api/restart {"branch":"<branch>"}');
+    expect(controllerEndpoint('release-approve')).toBe('plot-ask.mjs release-approve <pr> <sha>');
+  });
+
+  it('prints the work command it is given, and the branch as the receipt subject for restart', () => {
+    const text = controllerRefusalText('restart', dir, false, ['      the restart command']);
+    expect(text).toContain('plot-controller-gate: plot-dispatch.sh is a controller-owned action.');
+    expect(text).toContain('      the restart command');
+    expect(text).toContain('--unowned-action restart <branch> "<reason>"');
+    expect(text).not.toContain('POST /api/restart');
+  });
+
+  it('names the slug as the receipt subject for dispatch with no work command', () => {
+    const text = controllerRefusalText('dispatch', dir, false, null);
+    expect(text).toContain('      POST /api/dispatch {"slug":"<slug>"}');
+    expect(text).toContain('/plot-dispatch asks it');
+    expect(text).toContain('--unowned-action dispatch <slug> "<reason>"');
   });
 });
