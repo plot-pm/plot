@@ -90,7 +90,7 @@ The section also has two defects, seen on #4262 (release 3.1.0):
 
 ### The extension declares what it replaces
 
-- `feature/an-extension-declares-what-it-replaces` — `replaces` on the extension module and the listing, `releaseSectionShown`, and the Planning tab's pointer in place of the section <!-- builds: releaseSectionShown, the rule that hides the Release section -->
+- `feature/an-extension-declares-what-it-replaces` — `replaces` on the extension module and the listing, `releaseSectionShown`, and the Planning tab's pointer in place of the section <!-- builds: releaseSectionShown, the rule that hides the Release section --> → #4286
 
 ## Notes
 
