@@ -351,8 +351,38 @@ export const HOST_LANDED_MS = 60_000;
 /** Asks the host whether every non-deferred slice of one plan merged. */
 const askHostLanded = async (ports: DeliverabilityPorts, plan: HostLandedPlan): Promise<Landed> => {
   const answer = await deliverabilityOf(ports, plan.slug, plan.file);
-  if (answer.deliverable) return 'merged';
+  if (answer.deliverable && answer.merged > 0) return 'merged';
   return answer.reason === 'cannot-tell' ? 'unknown' : 'not-merged';
+};
+
+/**
+ * The ports with the plan directory's listing and parse shared across one reading.
+ *
+ * `deliverabilityOf` reads every plan beside the one it asks about, so each
+ * plan asked in one board build reads the same directory; this reads it once.
+ *
+ * @param ports - the ports of one repository.
+ * @returns the same ports, whose `listDir` and `readPlans` answer each argument once.
+ */
+const sharedPlanReads = (ports: DeliverabilityPorts): DeliverabilityPorts => {
+  const listed = new Map<string, ReturnType<DeliverabilityPorts['planStore']['listDir']>>();
+  const parsed = new Map<string, ReturnType<DeliverabilityPorts['planStore']['readPlans']>>();
+  const store = ports.planStore;
+  const planStore: DeliverabilityPorts['planStore'] = {
+    ...store,
+    listDir: (dir: string) => {
+      const held = listed.get(dir) ?? store.listDir(dir);
+      listed.set(dir, held);
+      return held;
+    },
+    readPlans: (files: readonly string[]) => {
+      const key = files.join('\0');
+      const held = parsed.get(key) ?? store.readPlans(files);
+      parsed.set(key, held);
+      return held;
+    },
+  };
+  return { ...ports, planStore };
 };
 
 /**
@@ -367,13 +397,15 @@ export const hostLandedOver = (portsOf: (opts: BuildBoardOptions) => Deliverabil
   const answers = new Map<string, { at: number; landed: Promise<Landed> }>();
   return async (opts, plans) => {
     const now = Date.now();
+    let shared: DeliverabilityPorts | null = null;
+    const ports = (): DeliverabilityPorts => (shared ??= sharedPlanReads(portsOf(opts)));
     const landed = await Promise.all(
       plans.map(async (plan): Promise<[string, Landed]> => {
         const key = `${opts.repoRoot}\0${plan.file}`;
         const held = answers.get(key);
         const entry = held !== undefined && now - held.at < HOST_LANDED_MS
           ? held
-          : { at: now, landed: askHostLanded(portsOf(opts), plan).catch((): Landed => 'unknown') };
+          : { at: now, landed: askHostLanded(ports(), plan).catch((): Landed => 'unknown') };
         answers.set(key, entry);
         return [plan.file, await entry.landed];
       }),

@@ -3315,12 +3315,15 @@ async function buildBoardOver(
 
   // WITH NO PULSE REGISTERED THE HOST DECIDES, as it does for `deliverability`:
   // an approved plan's landing is asked of the host, so its card can offer
-  // Deliver. A registered pulse is read below and the host is not asked.
+  // Deliver. A registered pulse is read below and the host is not asked. A plan
+  // that names no non-deferred branch is not asked: no slice of it can merge.
   const hostLandings = pulseRegistered(delivery)
     ? new Map<string, Landed>()
     : await delivery.hostLanded(
         opts,
-        metas.filter((m) => m.phase.toLowerCase() === 'approved').map((m) => ({ slug: planSlug(m.file), file: m.file })),
+        metas
+          .filter((m) => m.phase.toLowerCase() === 'approved' && m.slices.some((s) => s.branches.some((b) => !b.deferred)))
+          .map((m) => ({ slug: planSlug(m.file), file: m.file })),
       );
   for (const meta of metas) {
     // A plan's identity is its canonical path, never wherever it was staged for

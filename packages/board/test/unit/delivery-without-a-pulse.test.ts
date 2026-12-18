@@ -47,7 +47,7 @@ const landedPulse = (): FleetReading => ({
   summary: { plans: 1, waves: 1, branches: 1, claimed: 0, eligible: 0, blocked: 0, deferred: 0 },
 }) as unknown as FleetReading;
 
-const world = () => {
+const world = (slices: readonly string[] = ['## Slices', '', '### One', '', `- \`${BRANCH}\` — a branch`, '']) => {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-no-pulse-'));
   temps.push(parent);
   const repoRoot = path.join(parent, 'repo');
@@ -55,7 +55,7 @@ const world = () => {
   const file = path.join(repoRoot, 'docs/plans', FILE);
   fs.writeFileSync(file, [
     '# A plan with no pulse', '', '## Status', '', '- **State:** Approved', '- **Type:** bug', '',
-    '## Slices', '', '### One', '', `- \`${BRANCH}\` — a branch`, '', '## Changelog', '', '- a plan', '',
+    ...slices, '## Changelog', '', '- a plan', '',
   ].join('\n'), 'utf8');
   execFileSync('git', ['init', '--quiet'], { cwd: repoRoot });
   return { repoRoot, scriptsDir: REAL_SCRIPTS, file };
@@ -69,11 +69,11 @@ const countingHost = (answer: MergedAnswer, asked: string[]): Host => ({
   },
 }) as Host;
 
-const portsOf = (file: string, host: Host): DeliverabilityPorts => ({
+const portsOf = (file: string, host: Host, branches = [BRANCH]): DeliverabilityPorts => ({
   planStore: planStoreFixture({
     plans: [planRecord({
       file,
-      slices: [{ name: 'One', branches: [{ branch: BRANCH, deferred: false, deferredReason: '', claimed: '', waitsOn: [] }] }],
+      slices: branches.length === 0 ? [] : [{ name: 'One', branches: branches.map((branch) => ({ branch, deferred: false, deferredReason: '', claimed: '', waitsOn: [] })) }],
     })],
   }),
   host,
@@ -162,6 +162,17 @@ describe('a plan card with no pulse registered', () => {
     const card = await cardOf(w, withHost(w, 'not-merged', []));
     expect(card.deliverable).toBeUndefined();
     expect(card.status).toBe('approved');
+  });
+
+  it('offers no Deliver for a plan that names no branch, and asks the host nothing', async () => {
+    const w = world([]);
+    const asked: string[] = [];
+    const ports = portsOf(path.relative(w.repoRoot, w.file), countingHost('merged', asked), []);
+    let built = 0;
+    const card = await cardOf(w, { ...NO_DELIVERY_READINGS, hostLanded: hostLandedOver(() => { built += 1; return ports; }) });
+    expect(card.deliverable).toBeUndefined();
+    expect(card.status).toBe('approved');
+    expect(built).toBe(0);
   });
 
   it('reads a registered pulse and asks the host nothing', async () => {
