@@ -175,8 +175,12 @@ cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 # `packages/fleet`, and the five sites in it that named a `plot-*.sh`
 # literal outside `adapters/` leave with it.
 #
+# LOWERED TO 14 ON 2026-12-18: `remove-the-autonomous-rules` deletes the domain
+# group of `public-plot-narrows-to-planning`, and `rules/role-gate.ts`, whose
+# `callsCommitStatus` named `'plot-host.sh'`, leaves with it.
+#
 # `ROOTS` names every package with TypeScript source.
-ALLOWED=15
+ALLOWED=14
 
 ROOTS='packages/board/src packages/domain/src'
 
