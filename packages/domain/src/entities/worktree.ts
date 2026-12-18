@@ -1,23 +1,6 @@
 import { z } from 'zod';
 
 /**
- * Where a worktree sits in its life.
- *
- * `created`   `git worktree add` ran; no worker yet.
- * `occupied`  an agent's process is alive in it.
- * `finished`  the worker exited; the tree may still hold work.
- * `reapable`  every refusal passes.
- * `gone`      removed — the branch and its refs survive.
- */
-// plot-state: lifecycle worktree — created, occupied, finished, reapable,
-//                                  gone. transitions/worktree.ts holds the
-//                                  legal moves and the asymmetry that licenses
-//                                  removal: a checkout is re-creatable and a
-//                                  ref is not.
-export const WorktreeStateSchema = z.enum(['created', 'occupied', 'finished', 'reapable', 'gone']);
-export type WorktreeState = z.infer<typeof WorktreeStateSchema>;
-
-/**
  * Why a worktree may not be removed.
  *
  * Each is a measurement rather than a judgement, and each asks about the agent
