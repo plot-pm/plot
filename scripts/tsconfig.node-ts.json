@@ -29,7 +29,6 @@
     "./**/*.ts",
     "../test/**/*.ts",
     "../skills/plot/scripts/*.ts",
-    "../mods/plot-follow/bin/*.ts",
     "../packages/board/build.ts",
     "../packages/board/test/agent-panel.test.ts",
     "../packages/board/test/approve-in-session.test.ts",

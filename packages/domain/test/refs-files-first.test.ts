@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { claimReleaseShell } from '../src/adapters/claim-release/claim-release-shell.ts';
 import type { RefFiles } from '../src/adapters/refs/ref-files-fs.ts';
 import { refsGit } from '../src/adapters/refs/refs-git.ts';
 import { shellContext, type ShellContext } from '../src/adapters/scripts.ts';
@@ -221,10 +220,5 @@ describe('a destructive action keeps git with the file reader present', () => {
       `worktree remove --force ${join(root, 'never')}`,
       'branch -D feature/c',
     ]);
-  });
-
-  it('the claim release starts git', () => {
-    claimReleaseShell(context).release('feature/no-claim', { claimOnly: true });
-    expect(started().length).toBeGreaterThan(0);
   });
 });

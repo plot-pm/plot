@@ -701,18 +701,15 @@ describe('ESTATE_CORPUS_READERS', () => {
     .filter((name) => name.endsWith('.corpus.test.ts'))
     .map((name) => `packages/domain/corpus/${name}`);
   const ESTATE_READS = /\b(?:readEstatePlanMeta|listPlanFiles|listSprintSlugs|readSprintRelease)\b[^;]*from '\.\/production\.ts'/s;
-  // The plan `a-plan-only-pr-keeps-the-estate-readers` leaves these two out
-  // of the reader set, although each imports an estate reader.
-  const LEFT_OUT = [
-    'packages/domain/corpus/plan-walk-readings.corpus.test.ts',
-    'packages/domain/corpus/sprint-item-fixture.corpus.test.ts',
-  ];
+  // The plan `a-plan-only-pr-keeps-the-estate-readers` leaves this one out
+  // of the reader set, although it imports an estate reader.
+  const LEFT_OUT = ['packages/domain/corpus/sprint-item-fixture.corpus.test.ts'];
 
   it('names a corpus test file in each entry', () => {
     for (const entry of ESTATE_CORPUS_READERS) expect(corpusTests, entry).toContain(entry);
   });
 
-  it('holds every corpus test that imports an estate reader, except the two the plan leaves out', () => {
+  it('holds every corpus test that imports an estate reader, except the one the plan leaves out', () => {
     for (const file of LEFT_OUT) expect(corpusTests, file).toContain(file);
     const readers = corpusTests.filter((file) => {
       const text = readFileSync(path.join(REPO, file), 'utf8');
