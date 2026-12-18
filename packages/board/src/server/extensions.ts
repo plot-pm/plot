@@ -28,7 +28,32 @@ export interface LoadedExtension {
   readonly root: string;
   /** The runtime readings the extension answers, or `null` where it exports none. */
   readonly readings: RuntimeReadings | null;
+  /** The board views the extension replaces, each one of {@link KNOWN_REPLACEABLE}. */
+  readonly replaces: readonly string[];
 }
+
+/** The board views an extension may replace. */
+export const KNOWN_REPLACEABLE: readonly string[] = ['release'];
+
+/**
+ * The known view names of a module's `replaces` export.
+ *
+ * @returns each entry that is a string in {@link KNOWN_REPLACEABLE}, matched
+ *   exactly; an empty list for an absent value. Logs a value that is not an
+ *   array, and each entry it drops.
+ */
+export const knownReplaces = (id: string, value: unknown, log: (line: string) => void): string[] => {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) {
+    log(`[board] board extension '${id}' replaces is not a list; ignored`);
+    return [];
+  }
+  return value.filter((entry: unknown): entry is string => {
+    if (typeof entry === 'string' && KNOWN_REPLACEABLE.includes(entry)) return true;
+    log(`[board] board extension '${id}' replaces unknown view '${String(entry)}'; ignored`);
+    return false;
+  });
+};
 
 /** What the loader reads. */
 export interface ExtensionSources {
@@ -120,7 +145,7 @@ const message = (err: unknown): string => {
  * @returns the extension, `null` where the root carries no `board-extension.json`,
  *   or a string naming why the file or its module was skipped.
  */
-const loadRoot = async (root: string, importMs: number): Promise<LoadedExtension | null | string> => {
+const loadRoot = async (root: string, importMs: number, log: (line: string) => void): Promise<LoadedExtension | null | string> => {
   const file = path.join(root, BOARD_EXTENSION_FILE);
   let text: string;
   try {
@@ -141,6 +166,7 @@ const loadRoot = async (root: string, importMs: number): Promise<LoadedExtension
       root,
       // The schema checks that each reading is a function; its signature is the extension's to keep.
       readings: parsed.readings === undefined ? null : (parsed.readings as RuntimeReadings),
+      replaces: knownReplaces(parsed.id, parsed.replaces, log),
     };
   } catch (err) {
     return `${file}: ${message(err)}`;
@@ -164,7 +190,10 @@ export const takesOver = (held: LoadedExtension, next: LoadedExtension): boolean
  * match the contract, and a module whose import takes longer than `importMs`
  * are each named in the log and skipped. A second extension with an id already
  * loaded replaces the loaded one at its position where {@link takesOver}
- * answers true, and is otherwise named in the log and skipped.
+ * answers true, and is otherwise named in the log and skipped. A `replaces`
+ * export keeps its known view names ({@link knownReplaces}) and never skips
+ * the extension; a second loaded extension replacing the same view is named
+ * in the log, and the first owns the view.
  *
  * @returns the loaded extensions, in root order.
  */
@@ -180,7 +209,7 @@ export const loadBoardExtensions = async (sources: ExtensionSources): Promise<Lo
   });
   const loaded: LoadedExtension[] = [];
   for (const root of roots) {
-    const answer = await loadRoot(root, sources.importMs ?? EXTENSION_IMPORT_MS);
+    const answer = await loadRoot(root, sources.importMs ?? EXTENSION_IMPORT_MS, sources.log);
     if (answer === null) continue;
     if (typeof answer === 'string') {
       sources.log(`[board] board extension skipped: ${answer}`);
@@ -196,6 +225,12 @@ export const loadBoardExtensions = async (sources: ExtensionSources): Promise<Lo
       continue;
     }
     sources.log(`[board] board extension skipped: ${path.join(root, BOARD_EXTENSION_FILE)}: id '${answer.id}' is already loaded`);
+  }
+  for (const view of KNOWN_REPLACEABLE) {
+    const owners = loaded.filter((e) => e.replaces.includes(view));
+    for (const other of owners.slice(1)) {
+      sources.log(`[board] board extension '${other.id}' also replaces '${view}'; '${owners[0]!.id}' owns it`);
+    }
   }
   return loaded;
 };
@@ -213,7 +248,7 @@ export const extensionReadings = (extensions: readonly LoadedExtension[]): Runti
 
 /** The listing `GET /api/extensions` answers. */
 export const extensionListing = (extensions: readonly LoadedExtension[]): BoardExtensionListing[] =>
-  extensions.map((e) => ({ id: e.id, label: e.label, client: e.clientPath !== null }));
+  extensions.map((e) => ({ id: e.id, label: e.label, client: e.clientPath !== null, replaces: [...e.replaces] }));
 
 /** The prefix every extension path lies under. */
 export const EXTENSION_PREFIX = '/api/ext/';

@@ -240,6 +240,7 @@ export * from './rules/ticket-plan-retry-action.ts';
 export * from './rules/edit-hold.ts';
 export * from './rules/amend-target.ts';
 export * from './rules/amend-action.ts';
+export * from './rules/release-section-shown.ts';
 export * from './rules/desk-dead.ts';
 export * from './rules/review-run.ts';
 export * from './rules/merge-identity.ts';

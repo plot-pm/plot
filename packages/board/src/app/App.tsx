@@ -5,6 +5,7 @@ import { Swimlanes } from './components/Swimlanes.tsx';
 import { SettingsView } from './components/SettingsView.tsx';
 import { readRegistration } from './lib/passkey-client.ts';
 import { ReleaseSection } from './components/ReleaseSection.tsx';
+import { releaseSectionShown } from '@plot-pm/domain/rules/release-section-shown';
 import { PlanModal } from './components/PlanModal.tsx';
 import { SprintModal } from './components/SprintModal.tsx';
 import { BUILT_IN_BOARD_TABS, boardTabOf, boardTabPending, boardTabWaits, type BoardTab, type BuiltInBoardTab } from '@plot-pm/domain/rules/board-tab';
@@ -714,6 +715,8 @@ export function App() {
     history.replaceState(null, '', url);
   };
 
+  const releaseShown = releaseSectionShown(extensions);
+
   const onTab = (next: Tab) => {
     setTab(next);
     const url = new URL(location.href);
@@ -1329,8 +1332,23 @@ export function App() {
                 one below.
               </p>
             )}
-          {/* The release, read from git and the host through its own route, never from the fleet payload. */}
-          <ReleaseSection passkey={passkey} />
+          {/* The release, read from git and the host through its own route, never from the fleet payload,
+              unless a shown extension replaces it: then one line points to that extension's tab. */}
+          {releaseShown.show === 'section' ? (
+            <ReleaseSection passkey={passkey} />
+          ) : (
+            <p data-testid="release-pointer" className="mb-4 min-w-0 max-w-full text-sm text-slate-700 dark:text-slate-300">
+              Release: on the{' '}
+              <button
+                type="button"
+                onClick={() => onTab(releaseShown.id)}
+                className="font-medium text-sky-700 underline hover:text-sky-900 dark:text-sky-400 dark:hover:text-sky-300"
+              >
+                {releaseShown.label}
+              </button>{' '}
+              tab
+            </p>
+          )}
           {lanes ? (
             <Swimlanes
               board={withEffectiveDispatch(planningBoard ?? board)}

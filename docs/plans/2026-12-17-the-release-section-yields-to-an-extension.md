@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Review:** pr
 - **Impl:** own branches
@@ -12,6 +12,8 @@
 - **Shape:** I — a small increment on the board extension contract and the Planning tab's view; nobody special
 - **Approved:** 2026-12-17, Jan Wloka, plan-PR #4284 merged
 - **Started:** 2026-12-17, Jan Wloka, `bug/the-release-section-drops-the-hand-merge-and-the-repeat`
+- **Started:** 2026-12-18, Jan Wloka, `feature/an-extension-declares-what-it-replaces`
+- **Delivered:** 2026-12-18
 
 ## Changelog
 
@@ -89,7 +91,7 @@ The section also has two defects, seen on #4262 (release 3.1.0):
 
 ### The extension declares what it replaces
 
-- `feature/an-extension-declares-what-it-replaces` — `replaces` on the extension module and the listing, `releaseSectionShown`, and the Planning tab's pointer in place of the section <!-- builds: releaseSectionShown, the rule that hides the Release section -->
+- `feature/an-extension-declares-what-it-replaces` — `replaces` on the extension module and the listing, `releaseSectionShown`, and the Planning tab's pointer in place of the section <!-- builds: releaseSectionShown, the rule that hides the Release section --> → #4286
 
 ## Notes
 
