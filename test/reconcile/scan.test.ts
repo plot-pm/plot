@@ -3628,7 +3628,7 @@ test('scan: section 20 names a merged ref no plan claims', () => {
     'and names the deletion a person may run');
 });
 
-test('scan: section 20 names the deletion of a delivered plan\'s merged ref', () => {
+test('scan: section 20 routes a delivered plan\'s merged ref to the ref sweep', () => {
   // Already licensed for exactly this ref, and plan-scoped. The finding says so
   // rather than proposing a bare `git push --delete`.
   const line = mrSections['20'].split('\n').filter((l: string) => l.includes('feature/sweepable') || l.includes('shipped'));
@@ -3636,8 +3636,10 @@ test('scan: section 20 names the deletion of a delivered plan\'s merged ref', ()
     `a delivered plan's merged ref must be named:\n${mrSections['20']}`);
   assert.match(mrSections['20'], /2026-01-01-shipped\.md \(delivered\)/,
     `the claiming plan and its phase are the finding:\n${line.join('\n')}`);
-  assert.match(mrSections['20'], /git push origin --delete feature\/sweepable/,
-    'and the deletion is what it names');
+  assert.match(mrSections['20'], /plot-release-refs\.sh shipped --yes/,
+    'and the plan-scoped tool is what it names');
+  assert.doesNotMatch(mrSections['20'], /git push origin --delete feature\/sweepable/,
+    'and no raw deletion of the ref');
 });
 
 test('scan: section 20 sends a live plan to its delivery, not to the ref deletion', () => {

@@ -143,6 +143,8 @@ test('desk: section 21 reads a correction as no unlanded work', () => {
     // every desk reads as carrying `?? .plot-worker.pid`.
     fs.writeFileSync(path.join(r, '.gitignore'), '.plot-worker.pid\n.worktrees/\n');
     fs.mkdirSync(path.join(r, 'plans'), { recursive: true });
+    fs.mkdirSync(path.join(r, 'tiny-garden', '.plot', 'state'), { recursive: true });
+    fs.writeFileSync(path.join(r, 'tiny-garden', '.plot', 'state', 'pulse.json'), '{}\n');
     git(r, 'add', '-A');
     git(r, 'commit', '-qm', 'config');
     git(r, 'push', '-q', 'origin', 'main');
@@ -155,6 +157,10 @@ test('desk: section 21 reads a correction as no unlanded work', () => {
     };
     desk('free-corrected', ['PLOT-CORRECTION.md']);
     desk('free-dirty', ['PLOT-CORRECTION.md', 'work.txt']);
+    // `plot-desk-dirt.sh` excuses runtime files by name and never by prefix,
+    // and it excuses the board suites' fixture pulse under `tiny-garden/`.
+    desk('free-unnamed-runtime', ['.plot-worker.other']);
+    desk('free-fixture-pulse', ['tiny-garden/.plot/state/pulse.json']);
 
     const scanOut = execFileSync('bash', [scan, '--offline'], { encoding: 'utf8', cwd: r });
     const section = scanOut.slice(scanOut.indexOf('== 21.'), scanOut.indexOf('== 22.'));
@@ -168,6 +174,11 @@ test('desk: section 21 reads a correction as no unlanded work', () => {
     // Section 21 now reports `rules/desk-lifecycle.ts`'s state rather than the
     // raw refusal word — `holding-work`, whose exit is a person.
     assert.match(findingFor('free-dirty'), /holding-work/, section);
+
+    // `desk_dirt` answers what `plot-desk-dirt.sh` answers: a runtime file it
+    // does not name holds the desk, and the fixture pulse does not.
+    assert.match(findingFor('free-unnamed-runtime'), /holding-work/, section);
+    assert.match(findingFor('free-fixture-pulse'), /finished/, section);
   } finally {
     fs.rmSync(own, { recursive: true, force: true });
   }

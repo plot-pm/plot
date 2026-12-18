@@ -1239,6 +1239,49 @@ await esbuild.build({
 
 fs.copyFileSync(stateSyncArtifact, shippedStateSync);
 fs.chmodSync(shippedStateSync, 0o755);
+
+// `real_commits` in plot-desk-dirt.sh asks this bundle how many commits of a
+// range are real work rather than empty claim markers. ONE LINE, for the
+// bundle-set derivation's reason above.
+const emptyClaimArtifact = path.join(here, 'dist/plot-empty-claim.mjs');
+const shippedEmptyClaim = path.join(here, '../../skills/plot/scripts/board/plot-empty-claim.mjs');
+
+await esbuild.build({
+  entryPoints: [path.join(here, 'src/server/entry/empty-claim.ts')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+  outfile: emptyClaimArtifact,
+  minify: true,
+  legalComments: 'none',
+  banner: { js: '#!/usr/bin/env node' },
+});
+
+fs.copyFileSync(emptyClaimArtifact, shippedEmptyClaim);
+fs.chmodSync(shippedEmptyClaim, 0o755);
+
+// The ref a plan path's records are read at, for
+// `plot-reconcile-scan.sh`: the declared `State branch` where it holds the
+// path, else `origin/<default>`. Asked only where a key is declared.
+const recordRefArtifact = path.join(here, 'dist/plot-record-ref.mjs');
+const shippedRecordRef = path.join(here, '../../skills/plot/scripts/board/plot-record-ref.mjs');
+
+await esbuild.build({
+  entryPoints: [path.join(here, 'src/server/entry/record-ref.ts')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+  outfile: recordRefArtifact,
+  minify: true,
+  legalComments: 'none',
+  banner: { js: '#!/usr/bin/env node' },
+});
+
+fs.copyFileSync(recordRefArtifact, shippedRecordRef);
+fs.chmodSync(shippedRecordRef, 0o755);
+
 // `plot-deliver.sh`'s mechanical half — the ranking's confirmed first
 // operator-command script (the-shell-shrinks-into-the-domain, slice 4). Not a
 // readings-in/decision-out bundle like the others above: this one creates the
@@ -1578,6 +1621,8 @@ const planForBranchKb = (fs.statSync(shippedPlanForBranch).size / 1024).toFixed(
 const recordPrKb = (fs.statSync(shippedRecordPr).size / 1024).toFixed(1);
 const stateCutKb = (fs.statSync(shippedStateCut).size / 1024).toFixed(1);
 const stateSyncKb = (fs.statSync(shippedStateSync).size / 1024).toFixed(1);
+const emptyClaimKb = (fs.statSync(shippedEmptyClaim).size / 1024).toFixed(1);
+const recordRefKb = (fs.statSync(shippedRecordRef).size / 1024).toFixed(1);
 console.log(`Built board-server.mjs (${kb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-ask.mjs (${askKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-old-label.mjs (${oldLabelKb} KB) → skills/plot/scripts/board/`);
@@ -1613,6 +1658,8 @@ console.log(`Built plot-plan-for-branch.mjs (${planForBranchKb} KB) → skills/p
 console.log(`Built plot-record-pr.mjs (${recordPrKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-state-cut.mjs (${stateCutKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-state-sync.mjs (${stateSyncKb} KB) → skills/plot/scripts/board/`);
+console.log(`Built plot-empty-claim.mjs (${emptyClaimKb} KB) → skills/plot/scripts/board/`);
+console.log(`Built plot-record-ref.mjs (${recordRefKb} KB) → skills/plot/scripts/board/`);
 console.log(`Vendored ${vendoredScripts.join(', ')} → package root (npm standalone)`);
 
 writeBundleInputs();

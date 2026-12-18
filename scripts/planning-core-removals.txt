@@ -92,14 +92,12 @@ add packages/board/src/server/entry/brief-book.ts
 add packages/board/src/server/entry/ci-reuse.ts
 add packages/board/src/server/entry/claim-answer.ts
 add packages/board/src/server/entry/delta-core.ts
-add packages/board/src/server/entry/empty-claim.ts
 add packages/board/src/server/entry/fleetctl-start.ts
 add packages/board/src/server/entry/given-up.ts
 add packages/board/src/server/entry/movable.ts
 add packages/board/src/server/entry/pinned-delete.ts
 add packages/board/src/server/entry/pulse-log.ts
 add packages/board/src/server/entry/reap.ts
-add packages/board/src/server/entry/record-ref.ts
 add packages/board/src/server/entry/record-repo.ts
 add packages/board/src/server/entry/review.ts
 add packages/board/src/server/entry/review-bypass.ts
@@ -571,6 +569,12 @@ keep packages/board/src/server/entry/slice-claims.ts
 keep packages/board/src/server/entry/landed.ts
 keep packages/board/src/server/entry/standing.ts
 keep packages/board/src/server/entry/propose-stack.ts
+keep skills/plot/scripts/plot-desk-dirt.sh
+keep skills/plot/scripts/plot-release-refs.sh
+keep skills/plot/scripts/board/plot-empty-claim.mjs
+keep skills/plot/scripts/board/plot-record-ref.mjs
+keep packages/board/src/server/entry/empty-claim.ts
+keep packages/board/src/server/entry/record-ref.ts
 keep packages/domain/src/rules/pr-hold-person.ts
 keep packages/domain/src/entities/pr-hold-person.ts
 keep packages/domain/src/ports/pr-hold-person.ts

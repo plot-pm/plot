@@ -398,10 +398,8 @@ fi
 # Measured 2026-09-04, that is exactly the state the estate reached twice.
 # shellcheck source=plot-default-branch.sh
 . "$script_dir/plot-default-branch.sh"
-# A desk's uncommitted changes, less the files the agent runtime writes at its root.
-desk_dirt() { git -C "$1" status --porcelain 2>/dev/null | grep -vE '^\?\? (PLOT-CORRECTION\.md|\.plot-worker\..*)$' || true; }
-# The commits in range $2 beyond the empty `plot: claim` markers: every commit not so titled, plus every so-titled commit that changes a file.
-real_commits() { local a b; a=$(git -C "$1" rev-list --count --invert-grep --grep='^plot: claim ' "$2" -- 2>/dev/null) && b=$(git -C "$1" rev-list --count --grep='^plot: claim ' "$2" -- . 2>/dev/null) && echo $((a + b)) || echo unknown; }
+# shellcheck source=plot-desk-dirt.sh
+. "$script_dir/plot-desk-dirt.sh"
 MAIN=$(cfg "Main branch")
 [ -n "$MAIN" ] || MAIN=$(default_branch)
 
@@ -1140,7 +1138,8 @@ branch_merged() { # $1=branch → 0 when its work landed
 # working tree's phase stands — never manufacturing the opposite false
 # positive by treating "cannot confirm Approved" as "confirmed Delivered".
 # $1=path (working-tree-relative) → normalized phase, or empty if unreadable
-rec_ref() { printf 'origin/%s' "$MAIN"; }
+STATE_KEY=$(cfg "State branch" "")
+rec_ref() { [ -n "$STATE_KEY" ] && node "$script_dir/board/plot-record-ref.mjs" "$STATE_KEY" "$MAIN" "$1" 2>/dev/null || printf 'origin/%s' "$MAIN"; }
 phase_at_main_ref() { plot_tmpfile blob mnd-ref && git show "$(rec_ref "$1"):$1" >"$blob" 2>/dev/null && "$script_dir/plot-plan-meta.sh" "$blob" --prefixes "$PREFIX_RE" 2>/dev/null | jq -r '.phase' 2>/dev/null; }
 
 mnd_out=""
@@ -2460,10 +2459,12 @@ echo
 # still here* have different actions, and one counter answering both is one a
 # reader must re-derive the split from.
 #
-# NO TOOL SWEEPS MERGED REFS: a sweep over every merged ref on the estate would
-# destroy unlanded work belonging to plans nobody delivered. So a merged branch
-# whose plan was never delivered, or which no plan names at all, is reached by
-# nothing but this finding. Nine accumulated.
+# `plot-release-refs.sh` IS THE RIGHT TOOL AND IT IS PLAN-SCOPED, deliberately:
+# a sweep over every merged ref on the estate would satisfy "a delivered plan's
+# merged branches lose their refs" and destroy unlanded work belonging to plans
+# nobody delivered. That argument holds and this section does not touch it —
+# but it means a merged branch whose plan was never delivered, or which no plan
+# names at all, is reached by nothing. Nine accumulated.
 #
 # THE SCAN IS THE RIGHT PLACE BECAUSE IT REPORTS AND NEVER DELETES. The
 # blast-radius argument that keeps the ref sweep plan-scoped does not apply to
@@ -2485,8 +2486,8 @@ echo
 # section, the count stays 0, and the reason is stated.
 #
 # IT NAMES WHETHER A PLAN CLAIMS IT, because that decides who acts:
-#   * a DELIVERED or RELEASED plan claims it → the plan is finished with the
-#     ref, so the finding names its deletion;
+#   * a DELIVERED or RELEASED plan claims it → `plot-release-refs.sh <slug>`
+#     is the tool, plan-scoped and already licensed for exactly this ref;
 #   * a LIVE plan claims it → the plan has not been delivered yet, so the
 #     delivery is the next step and the ref sweep follows from it;
 #   * NO plan names it → the case that has no owner, and the finding's real
@@ -2538,8 +2539,9 @@ else
     if [ -z "$claim_row" ]; then
       merged_ref_out+="  origin/$b — PR #$pr_num merged, ref still here; no plan names it\n"
       merged_ref_out+="    inspect: git diff --stat origin/$MAIN...origin/$b\n"
-      # THE ONE CASE WITH NO OWNER: there is no plan, so a person deletes the
-      # ref or writes the plan that would have claimed it.
+      # THE ONE CASE WITH NO OWNER. `plot-release-refs.sh` is plan-scoped and
+      # there is no plan, so a person deletes the ref or writes the plan that
+      # would have claimed it.
       merged_ref_out+="    decide: delete the ref (git push origin --delete $b), or write the plan that claims it\n"
     else
       claim_file=$(printf '%s' "$claim_row" | awk -F"$US" '{ print $2 }')
@@ -2550,7 +2552,7 @@ else
       merged_ref_out+="  origin/$b — PR #$pr_num merged, ref still here; claimed by $claim_base ($claim_phase)\n"
       case "$claim_phase" in
         delivered|released)
-          merged_ref_out+="    fix: git push origin --delete $b\n" ;;
+          merged_ref_out+="    fix: skills/plot/scripts/plot-release-refs.sh $claim_slug --yes\n" ;;
         *)
           # The plan is still live, so its own delivery is the next step and the
           # ref sweep follows from it. Naming the sweep here would propose
@@ -2633,6 +2635,8 @@ else
     d_marker=false
     ls "$dwt"/PLOT-BLOCKED* >/dev/null 2>&1 && d_marker=true
     d_clean=true
+    # The paths `plot-desk-dirt.sh` counts: the one reading every desk reader
+    # shares.
     [ -n "$(desk_dirt "$dwt" | head -1)" ] && d_clean=false
     d_main=false
     [ "$dshort" = "$MAIN" ] && d_main=true
@@ -2661,7 +2665,8 @@ else
 
     # markerRecordsWork — does the desk hold anything besides its marker: a
     # dirty path that is not the `PLOT-BLOCKED*` file itself, or a
-    # file-changing commit. A bare `?? PLOT-BLOCKED.md` line is filtered
+    # file-changing commit. `desk_dirt` does not exclude the marker (only
+    # `PLOT-CORRECTION.md`), so a bare `?? PLOT-BLOCKED.md` line is filtered
     # here rather than read as "the desk is dirty".
     d_markerrecordswork=false
     if [ "$d_filechanging" != 0 ] || [ -n "$(desk_dirt "$dwt" | grep -v 'PLOT-BLOCKED' | head -1)" ]; then
@@ -2732,8 +2737,8 @@ echo "== 22. Merged without a changeset (a merge that shipped code and no releas
 # absent, by which time the tag is cut and cannot be moved.
 #
 # IT ASKS THE MERGE COMMIT, NEVER THE BRANCH REF. The first draft read
-# `<base>...<head>`, which needs the branch to still exist — and merged refs
-# are deleted. Measured 2026-09-11:
+# `<base>...<head>`, which needs the branch to still exist — and
+# `plot-release-refs.sh` deletes merged refs by design. Measured 2026-09-11:
 # THREE remote branches survive on this repository against hundreds of merges,
 # so a branch-keyed check answers *no changeset* for almost everything, for the
 # wrong reason. A merge commit's two parents hold the whole answer.
@@ -3425,6 +3430,9 @@ if [ "$PR_SOURCE" = off ] && [ "$n_unrel_unchecked" -gt 0 ]; then
   printf '  note: release state not resolved for %s delivered plan(s) (pr_source=off) —\n        a delivered plan cannot be checked against a released version\n        without asking the host. Re-run without --offline/--no-pr.\n' "$n_unrel_unchecked"
 fi
 node "$script_dir/board/plot-released-labels.mjs" --section "$do_pr"
+
+# 26. A removed State branch key: records on plot/state that no reader sees.
+[ -n "$STATE_KEY" ] || node "$script_dir/board/plot-record-ref.mjs" --removed-key "" "$MAIN" 2>/dev/null
 
 echo "Sweep complete. This report is advisory — nothing was changed."
 echo "summary: drift=$n_drift merged_not_delivered=$n_mnd stale=$n_stale claims=$n_claims attention=$n_att concurrent=$n_conc unreleased_delivered=$n_unrel uncut_slices=$n_unsliced prose_slice_names=$n_prose unplanned_members=$n_unplanned_members sprint_unset=$n_sprint_unset sprint_mismatch=$n_sprint_mismatch stale_tally=$n_stale_tally index_drift=$n_idx double_claims=$n_double rounds_drift=$n_rounds_drift sprint_index_drift=$n_sprint_idx sprint_shipped=$n_sprint_ship stated_waits=$n_stated unclaimed_work=$n_unclaimed merged_refs=$n_merged_refs desks=$n_desks no_changeset=$n_no_changeset open_issues=$n_open_issues issue_unread=$n_issue_unread unread_headings=$n_unread unread_waits=$n_unread_waits unread_heading_items=$n_unread_heading_items unread_branch_items=$n_unread_branch_items legacy_tmp_caches=$n_legacy_tmp broken_locks=$n_broken_locks pr_source=$PR_SOURCE main=$MAIN"
