@@ -1,4 +1,4 @@
-import type { FleetReading, IssueAnswer, IssueIndexRow, PersonDirectory, TicketPlan, TicketSource } from '@plot-pm/domain';
+import type { FleetReading, IssueAnswer, Landed, IssueIndexRow, PersonDirectory, TicketPlan, TicketSource } from '@plot-pm/domain';
 import type { ReleaseHoldView } from '@plot-pm/domain/entities/release-hold-person';
 import type { EditHold } from '@plot-pm/domain/rules/edit-hold';
 import type { PrRecord } from '@plot-pm/domain/rules/pr-maps';
@@ -87,6 +87,19 @@ export interface DeliveryReadings {
   availability(host: string): DeliveryAvailability;
   /** The fleet's row-shaped view of the estate, from the query's source where it answers one. */
   fleetState(query: FleetStateQuery): Promise<Fleet>;
+  /**
+   * Whether every non-deferred slice of each plan merged, as the host answers
+   * it, keyed by plan file. The board reads it only where no pulse is
+   * registered; a plan the map does not name reads `unknown`.
+   */
+  hostLanded(opts: BuildBoardOptions, plans: readonly HostLandedPlan[]): Promise<ReadonlyMap<string, Landed>>;
+}
+
+/** A plan whose slices {@link DeliveryReadings.hostLanded} asks the host about. */
+export interface HostLandedPlan {
+  readonly slug: string;
+  /** The plan file, as the card's plan meta names it. */
+  readonly file: string;
 }
 
 /** The readings of a board with no fleet. `fleetState` throws, because no row can be read. */
@@ -113,6 +126,7 @@ export const NO_DELIVERY_READINGS: DeliveryReadings = {
   fleetState: async () => {
     throw new Error('no fleet: this process registered no Delivery readings');
   },
+  hostLanded: async () => new Map(),
 };
 
 let registered: DeliveryReadings | null = null;

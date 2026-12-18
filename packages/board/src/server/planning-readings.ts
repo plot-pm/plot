@@ -1,4 +1,4 @@
-import type { Issue, IssueAnswer, IssueIndex, IssueIndexRow, TicketPlan } from '@plot-pm/domain';
+import type { Issue, IssueAnswer, IssueIndex, IssueIndexRow, Landed, TicketPlan } from '@plot-pm/domain';
 import { fleetdHeartbeatIn, trackerForIssues, HOST_ISSUE_LISTERS, TICKET_SOURCES, TRACKER_LISTERS } from '@plot-pm/domain/adapters';
 import { HOST_BRANCH_URL_SCHEMES } from '@plot-pm/domain/adapters/host/host-branch-urls';
 import { issueIndexFile } from '@plot-pm/domain/adapters/issue-index/issue-index-file';
@@ -14,7 +14,15 @@ import { issueKey, type PlanMeta } from '../contract/schema.ts';
 import { planSlug, scriptsFor, type BuildBoardOptions } from './board.ts';
 import { defaultPlanMetas } from './default-plans.ts';
 import { registerIssuesClosedReader, type IssuesClosedAnswer } from './builtin-extensions.ts';
-import { NO_DELIVERY_READINGS, registerDeliveryReadings, type DeliveryReadings, type IssueReading, type TicketLaneData } from './delivery-readings.ts';
+import { deliverabilityOf, type DeliverabilityPorts } from './controllers/deliverability.ts';
+import {
+  NO_DELIVERY_READINGS,
+  registerDeliveryReadings,
+  type DeliveryReadings,
+  type HostLandedPlan,
+  type IssueReading,
+  type TicketLaneData,
+} from './delivery-readings.ts';
 import { realEstate } from './estate.ts';
 import { people } from './server-info.ts';
 import { stateHomeFor } from './state-home.ts';
@@ -337,6 +345,49 @@ const issueUrlBase = (opts: BuildBoardOptions, declaredTracker: string | null): 
   return source.ask === 'git-host' ? `${repo}issues/` : '';
 };
 
+/** How long one plan's host answer serves the card before the host is asked again, in milliseconds. */
+export const HOST_LANDED_MS = 60_000;
+
+/** Asks the host whether every non-deferred slice of one plan merged. */
+const askHostLanded = async (ports: DeliverabilityPorts, plan: HostLandedPlan): Promise<Landed> => {
+  const answer = await deliverabilityOf(ports, plan.slug, plan.file);
+  if (answer.deliverable) return 'merged';
+  return answer.reason === 'cannot-tell' ? 'unknown' : 'not-merged';
+};
+
+/**
+ * The reading of each plan's landing as the host answers it, for a board with no pulse.
+ *
+ * One plan's answer serves for {@link HOST_LANDED_MS}; an ask that throws reads `unknown`.
+ *
+ * @param portsOf - the plan store, host and refs `deliverabilityOf` asks for a repository.
+ * @returns the reading: each plan's landing, keyed by plan file.
+ */
+export const hostLandedOver = (portsOf: (opts: BuildBoardOptions) => DeliverabilityPorts): DeliveryReadings['hostLanded'] => {
+  const answers = new Map<string, { at: number; landed: Promise<Landed> }>();
+  return async (opts, plans) => {
+    const now = Date.now();
+    const landed = await Promise.all(
+      plans.map(async (plan): Promise<[string, Landed]> => {
+        const key = `${opts.repoRoot}\0${plan.file}`;
+        const held = answers.get(key);
+        const entry = held !== undefined && now - held.at < HOST_LANDED_MS
+          ? held
+          : { at: now, landed: askHostLanded(portsOf(opts), plan).catch((): Landed => 'unknown') };
+        answers.set(key, entry);
+        return [plan.file, await entry.landed];
+      }),
+    );
+    return new Map(landed);
+  };
+};
+
+/** The host-landed reading over this repository's own estate. */
+const hostLanded = hostLandedOver((opts) => {
+  const estate = realEstate(opts);
+  return { planStore: estate.planStore, host: estate.host, refs: estate.refs };
+});
+
 /** The readings only the agent runtime answers, which an extension may supply. */
 export type RuntimeReadings = Partial<
   Pick<DeliveryReadings, 'pulse' | 'pulseComplete' | 'lastCompletePulse' | 'boardInputs' | 'fleetState'>
@@ -361,6 +412,7 @@ export const registerPlanningReadings = (runtime: RuntimeReadings = {}): void =>
     ticketLaneData,
     keptClosedRows: (opts) => closedAnswers.get(`${opts.repoRoot}\0${opts.scriptsDir}`)?.rows ?? null,
     issueReading: (opts) => entryFor(opts).reading,
+    hostLanded,
   });
   registerIssuesClosedReader(issuesClosedReading);
 };

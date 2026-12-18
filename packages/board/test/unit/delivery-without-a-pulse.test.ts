@@ -6,6 +6,9 @@
 //
 // The plan file is parsed by the real `plot-plan-meta.sh`; the host is a
 // fixture that counts its calls, so no test spawns `plot-host.sh`.
+//
+// The card's Deliver control follows the same answer: with no pulse, an
+// approved plan's card asks the host through the `hostLanded` reading.
 import { afterEach, describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -17,7 +20,9 @@ import { hostFixture, planRecord, planStoreFixture } from '@plot-pm/domain/adapt
 import type { FleetReading, Host, MergedAnswer } from '@plot-pm/domain';
 import type { DeliverabilityPorts } from '../../src/server/controllers/deliverability.ts';
 import { deliverability, handleDeliver } from '../../src/server/deliver.ts';
-import { registerPlanningReadings } from '../../src/server/planning-readings.ts';
+import { registerPlanningReadings, hostLandedOver } from '../../src/server/planning-readings.ts';
+import { buildBoard } from '../../src/server/board.ts';
+import { NO_DELIVERY_READINGS, registerDeliveryReadings, type DeliveryReadings } from '../../src/server/delivery-readings.ts';
 import { rmTree } from '../helpers.ts';
 
 const REAL_SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
@@ -126,6 +131,44 @@ describe('a delivery with no pulse registered', () => {
     const asked: string[] = [];
     const answer = await deliverability(w, SLUG, undefined, portsOf(w.file, countingHost('not-merged', asked)));
     expect(answer.verdict).toBe('deliverable');
+    expect(asked).toEqual([]);
+  });
+});
+
+describe('a plan card with no pulse registered', () => {
+  const cardOf = async (w: ReturnType<typeof world>, readings: DeliveryReadings) => {
+    registerDeliveryReadings(readings);
+    const board = await buildBoard({ repoRoot: w.repoRoot, scriptsDir: w.scriptsDir });
+    const card = board.columns.flatMap((c) => c.cards).find((c) => c.slug === SLUG);
+    expect(card).toBeDefined();
+    return card!;
+  };
+  const withHost = (w: ReturnType<typeof world>, answer: MergedAnswer, asked: string[]): DeliveryReadings => ({
+    ...NO_DELIVERY_READINGS,
+    hostLanded: hostLandedOver(() => portsOf(path.relative(w.repoRoot, w.file), countingHost(answer, asked))),
+  });
+
+  it('offers Deliver where the host reports every slice merged', async () => {
+    const w = world();
+    const asked: string[] = [];
+    const card = await cardOf(w, withHost(w, 'merged', asked));
+    expect(card.deliverable).toBe(true);
+    expect(card.status).toBe('deliverable');
+    expect(asked).toEqual([BRANCH]);
+  });
+
+  it('offers no Deliver where the host reports a slice open', async () => {
+    const w = world();
+    const card = await cardOf(w, withHost(w, 'not-merged', []));
+    expect(card.deliverable).toBeUndefined();
+    expect(card.status).toBe('approved');
+  });
+
+  it('reads a registered pulse and asks the host nothing', async () => {
+    const w = world();
+    const asked: string[] = [];
+    const card = await cardOf(w, { ...withHost(w, 'not-merged', asked), pulse: landedPulse, pulseComplete: () => true, lastCompletePulse: landedPulse });
+    expect(card.deliverable).toBe(true);
     expect(asked).toEqual([]);
   });
 });
