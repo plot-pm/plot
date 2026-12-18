@@ -548,6 +548,7 @@ keep packages/domain/src/rules/listing-page.ts
 keep packages/domain/src/entities/limit.ts
 keep skills/plot/scripts/board/plot-listing-walk.mjs
 keep skills/plot/scripts/board/plot-listing-pages.mjs
+keep skills/plot/scripts/plot-review-writer.ts
 keep packages/board/src/server/entry/listing-walk.ts
 keep packages/board/src/server/entry/listing-pages.ts
 keep packages/domain/src/ports/trees.ts
