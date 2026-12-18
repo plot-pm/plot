@@ -46,7 +46,7 @@ import { answered, failed, type PortResult } from '@plot-pm/domain';
  *
  * ```
  * node skills/plot/scripts/board/plot-ask.mjs board
- * node skills/plot/scripts/board/plot-ask.mjs fleet
+ * node skills/plot/scripts/board/plot-ask.mjs fleet   (only where an extension registered fleet state)
  * node skills/plot/scripts/board/plot-ask.mjs deliverable <slug> <plan-file>
  * node skills/plot/scripts/board/plot-ask.mjs merge <pr> <sha>
  * node skills/plot/scripts/board/plot-ask.mjs release-approve <pr> <sha>
@@ -498,8 +498,7 @@ export const run = async (
   // answers what `GET /api/board` answers, `PLOT_BOARD_MOCK=1` included.
   registerBoardReadings();
 
-  // A command a module registered: `fleet-ask-commands.ts` registers the
-  // fleet's and the Delivery tab's commands ahead of this module.
+  // A command an extension module registered. This bundle registers none.
   const registered = askCommandFor(argv[0]);
   if (registered !== undefined) return registered(argv, here, write);
 
@@ -806,7 +805,7 @@ export const run = async (
   const question = questionFrom(argv);
   if (!question) {
     process.stderr.write(
-      'usage: plot-ask.mjs <board|fleet> | deliverable <slug> <plan-file> | merge <pr> <sha> | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse [--report] | ref-refusal | spawner [pid] [--lines] | spawner --from-board [--lines] | plangate --slug <slug> --default-branch <main> | metrics [--weeks N]\n',
+      'usage: plot-ask.mjs <board|fleet (only where an extension registered fleet state)> | deliverable <slug> <plan-file> | merge <pr> <sha> | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse [--report] | ref-refusal | spawner [pid] [--lines] | spawner --from-board [--lines] | plangate --slug <slug> --default-branch <main> | metrics [--weeks N]\n',
     );
     return 2;
   }
@@ -848,6 +847,8 @@ export const run = async (
   // state) answer here as they answer there. Their log goes to stderr.
   await loadAndStartExtensions(opts.repoRoot, here, (line) => console.error(line));
 
+  // `fleet` throws where no extension registered fleet state; the refusal
+  // replaces the unhandled rejection.
   const answer = await askOnce({
     ports: estate,
     question,
@@ -856,7 +857,14 @@ export const run = async (
     planDir,
     slug: argv[1],
     planFile: argv[2],
+  }).catch((err: unknown) => {
+    if (question !== 'fleet') throw err;
+    return null;
   });
+  if (answer === null) {
+    write('unaskable no-fleet-readings\n');
+    return 2;
+  }
   write(`${JSON.stringify(answer.value)}\n`);
   return 0;
 };

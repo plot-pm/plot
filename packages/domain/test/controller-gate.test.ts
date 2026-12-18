@@ -469,10 +469,12 @@ describe('finalControllerRefusal', () => {
     expect(text).not.toContain('plot-restart-command');
   });
 
-  it.each(['release-hold', 'release-hold-lift'] as const)('names the board button and no plot-ask %s, with no receipt bypass', (action) => {
+  it.each(['release-hold', 'release-hold-lift'] as const)('names no board button and no plot-ask %s, with no receipt bypass', (action) => {
     const text = finalControllerRefusal(action, dir);
     expect(text).toContain(`POST /api/${action} {"sha"`);
-    expect(text).toContain(`the board-free ${action} command of the package that provides the action`);
+    expect(text).toContain(`the board-free ${action} command`);
+    expect(text).toContain('This board does not serve this route');
+    expect(text).not.toContain("board's button");
     expect(text).not.toContain('plot-ask.mjs');
     expect(text).not.toContain('plot-state-receipt.sh');
   });
@@ -484,26 +486,32 @@ describe('finalControllerRefusal', () => {
     expect(text).not.toContain('plot-state-receipt.sh');
   });
 
-  it('names the board button and no plot-ask route-decide, with no receipt bypass', () => {
+  it('names no board button and no plot-ask route-decide, with no receipt bypass', () => {
     const text = finalControllerRefusal('route-decide', dir);
     expect(text).toContain('POST /api/route-decide');
-    expect(text).toContain('the board-free route-decide command of the package that provides the action');
+    expect(text).toContain('the board-free route-decide command');
+    expect(text).toContain('This board does not serve this route');
+    expect(text).not.toContain("board's button");
     expect(text).not.toContain('plot-ask.mjs');
     expect(text).not.toContain('plot-state-receipt.sh');
   });
 
-  it('names the board button and no plot-ask ticket-plan-retry, with no receipt bypass', () => {
+  it('names no board button and no plot-ask ticket-plan-retry, with no receipt bypass', () => {
     const text = finalControllerRefusal('ticket-plan-retry', dir);
     expect(text).toContain('POST /api/ticket-plan-retry {"key"');
-    expect(text).toContain('the board-free ticket-plan-retry command of the package that provides the action');
+    expect(text).toContain('the board-free ticket-plan-retry command');
+    expect(text).toContain('This board does not serve this route');
+    expect(text).not.toContain("board's button");
     expect(text).not.toContain('plot-ask.mjs');
     expect(text).not.toContain('plot-state-receipt.sh');
   });
 
-  it.each(['edit-hold', 'edit-hold-lift'] as const)('names the board button and no plot-ask %s, with no receipt bypass', (action) => {
+  it.each(['edit-hold', 'edit-hold-lift'] as const)('names no board button and no plot-ask %s, with no receipt bypass', (action) => {
     const text = finalControllerRefusal(action, dir);
     expect(text).toContain(`POST /api/${action} {"branch"`);
-    expect(text).toContain(`the board-free ${action} command of the package that provides the action`);
+    expect(text).toContain(`the board-free ${action} command`);
+    expect(text).toContain('This board does not serve this route');
+    expect(text).not.toContain("board's button");
     expect(text).not.toContain('plot-ask.mjs');
     expect(text).not.toContain('plot-state-receipt.sh');
   });
