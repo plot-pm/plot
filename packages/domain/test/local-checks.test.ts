@@ -625,11 +625,10 @@ describe('ciSelection.planOnlyReaders', () => {
     } satisfies SelectionReadings);
     return { planOnly: selection.planOnly, ...selection.planOnlyReaders };
   };
-  const NINE = [
+  const EIGHT = [
     'branch-claims',
     'plan-shape-blind',
     'plan-store',
-    'plan-walk-estate',
     'plan-phase',
     'sprint-item',
     'sprint-score',
@@ -637,12 +636,12 @@ describe('ciSelection.planOnlyReaders', () => {
     'slice-pr-annotation',
   ].map((name) => `packages/domain/corpus/${name}.corpus.test.ts`);
 
-  it('names the parser and the nine corpus readers for a plan file alone', () => {
-    expect(readers(['docs/plans/x.md'])).toEqual({ planOnly: true, contracts: [PARSER], corpus: NINE });
+  it('names the parser and the eight corpus readers for a plan file alone', () => {
+    expect(readers(['docs/plans/x.md'])).toEqual({ planOnly: true, contracts: [PARSER], corpus: EIGHT });
   });
 
-  it('names the nine corpus readers for a sprint file alone, and no contract test, since none marks the sprint directory', () => {
-    expect(readers(['docs/sprints/s.md'])).toEqual({ planOnly: true, contracts: [], corpus: NINE });
+  it('names the eight corpus readers for a sprint file alone, and no contract test, since none marks the sprint directory', () => {
+    expect(readers(['docs/sprints/s.md'])).toEqual({ planOnly: true, contracts: [], corpus: EIGHT });
   });
 
   it('names no reader for a story or panel file alone', () => {
@@ -651,7 +650,7 @@ describe('ciSelection.planOnlyReaders', () => {
   });
 
   it('names the readers of the plan path beside a story file', () => {
-    expect(readers(['docs/plans/x.md', 'docs/stories/s.md'])).toEqual({ planOnly: true, contracts: [PARSER], corpus: NINE });
+    expect(readers(['docs/plans/x.md', 'docs/stories/s.md'])).toEqual({ planOnly: true, contracts: [PARSER], corpus: EIGHT });
   });
 
   it('names no reader for a change that is not plan-only', () => {
