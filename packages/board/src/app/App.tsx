@@ -25,7 +25,7 @@ import { boardLinksOf } from './lib/plan.ts';
 import { TicketHrefContext, type TicketHref } from './components/PlanTicketKeys.tsx';
 import { UnreachableOverlay } from './components/UnreachableOverlay.tsx';
 import { MultiSelect } from './components/ui/MultiSelect.tsx';
-import { listenForEvents, pollWhileShown } from './lib/event-listener.ts';
+import { pollWhileShown } from './lib/event-listener.ts';
 import { synthesizedSprintMembers } from './lib/sprint.ts';
 import {
   boardForReader,
@@ -172,8 +172,8 @@ const PENDING_PLAN_TIMEOUT_MS = 30_000;
  * before the next 30 s poll.
  *
  * This bound alone does NOT keep at most one board request live: the 4 s
- * starting-poll (`STARTING_POLL_MS`) and a channel-triggered refetch
- * (`listenForEvents`) can both fire well inside 12 s. What keeps the overlap
+ * starting-poll (`STARTING_POLL_MS`) and a user-triggered reload can both
+ * fire well inside 12 s. What keeps the overlap
  * from happening is `boardLoadGate` below: while a request is outstanding,
  * `load()` drops a poll, and records a demand that then runs once after the
  * request ends, so a second request never races the first.
@@ -543,7 +543,7 @@ export function App() {
 
   // Load once, then poll — no manual refresh needed. The rate goes live while a
   // start is outstanding and drops back on its own. The poll runs only while the
-  // page is visible; the listener's show-time refetch reloads on return.
+  // page is visible, and a page that shows again polls once on return.
   useEffect(() => {
     void load();
   }, [load, starting]);
@@ -551,11 +551,6 @@ export function App() {
     () => pollWhileShown(document, () => void load('poll'), starting > 0 ? STARTING_POLL_MS : POLL_MS),
     [load, starting],
   );
-
-  // The channel's push: a change refetches the board, at most once per window.
-  // The poll above stays — with no channel the stream stays silent and nothing
-  // here fires. A hidden page closes its stream and reopens it when visible.
-  useEffect(() => listenForEvents({ refetch: () => void load() }), [load]);
 
   const failures = boardFailures;
 

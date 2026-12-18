@@ -9,13 +9,40 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readlinkSync, realpathSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import type { PinnedTips, Processes, Refs, Scripts, Trees } from '@plot-pm/domain';
+import type { PortResult, Refs, Scripts, Trees } from '@plot-pm/domain';
+import type { Processes } from '@plot-pm/domain/ports/processes';
 import { bookingLeftovers, staleBookingTree } from '@plot-pm/domain/rules/stale-booking';
 import { cutRef, writeTarget, type StateWriteTarget } from '@plot-pm/domain/rules/write-target';
 import type { IndexSymlinkPlacement } from '@plot-pm/domain/rules/index-symlink';
 
 /** Prints to stdout, matching the scripts' unprefixed `step:`/`summary:` lines. */
 export type Printer = (s: string) => void;
+
+/** Pins a branch tip under `refs/plot/reaped/<branch>/<sha>`, so a removed branch can be restored by name. */
+export interface TipPin {
+  /**
+   * @param branch - the branch whose tip is pinned.
+   * @param sha - the tip.
+   * @returns the pin ref, or `failed` where the branch or sha is empty or `git update-ref` fails.
+   */
+  pin: (branch: string, sha: string) => Promise<PortResult<string>>;
+}
+
+/**
+ * The {@link TipPin} that writes the pin ref with `git update-ref` in `cwd`.
+ *
+ * @param cwd - the repository the ref is written in.
+ * @returns the pin.
+ */
+export const gitTipPin = (cwd: string): TipPin => ({
+  pin: async (branch, sha) => {
+    if (branch === '' || sha === '') return { ok: false, why: 'failed' };
+    const ref = `refs/plot/reaped/${branch}/${sha}`;
+    const { runProcess } = await import('@plot-pm/domain/adapters/run-script');
+    const write = await runProcess('git', ['update-ref', ref, sha], { cwd });
+    return write.code === 0 ? { ok: true, value: ref } : { ok: false, why: 'failed' };
+  },
+});
 
 /**
  * Takes or releases the default-branch push lock for one holder.
@@ -47,8 +74,8 @@ export interface LadderContext {
   processes?: Pick<Processes, 'isAlive'>;
   /** Resolves a leftover booking branch's tip; `refsGit` where absent. */
   refs?: Pick<Refs, 'resolve'>;
-  /** Pins a leftover booking branch's tip before its removal; `pinnedTipsFile` where absent. */
-  pinnedTips?: PinnedTips;
+  /** Pins a leftover booking branch's tip before its removal; {@link gitTipPin} where absent. */
+  pinnedTips?: TipPin;
 }
 
 /** The maintainer's number (issue #1737): five attempts in total before `commitAndPush` gives up. */
@@ -283,7 +310,7 @@ const asListed = (tmpwt: string): string => {
  *
  * Reads `Trees.list()` and `Processes.isAlive` per candidate pid, and asks
  * `staleBookingTree` which path to remove. It resolves `refs/heads/<bookbr>`
- * and pins it through `PinnedTips.pin` first; a tip that does not resolve or a
+ * and pins it through `TipPin.pin` first; a tip that does not resolve or a
  * pin that does not land removes nothing. It then runs `Trees.removeOnly` and
  * `Trees.deleteBranch`, reads `Trees.list()` again, and prints the removal
  * line only where no worktree holds `bookbr` any more. A failed list, or a
@@ -330,8 +357,7 @@ export const clearStaleBooking = async (
   const refs = ctx.refs ?? refsGit(shellContext(ctx.repoRoot));
   const tip = await refs.resolve(`refs/heads/${bookbr}`);
   if (!tip.ok) return kept;
-  const { pinnedTipsFile } = await import('@plot-pm/domain/adapters/pinned-tips/pinned-tips-file');
-  const pinnedTips = ctx.pinnedTips ?? pinnedTipsFile({ cwd: ctx.repoRoot });
+  const pinnedTips = ctx.pinnedTips ?? gitTipPin(ctx.repoRoot);
   const pinned = await pinnedTips.pin(bookbr, tip.value);
   if (!pinned.ok) return kept;
 

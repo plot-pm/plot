@@ -1,6 +1,7 @@
 import { basename } from 'node:path';
 
-import { planSlug, type ReleaseChangeset, type ReleaseUnbookedReadings } from '@plot-pm/domain';
+import type { ReleaseChangeset, ReleaseUnbookedReadings } from '@plot-pm/domain';
+import { planSlug } from '@plot-pm/domain/rules/release-scope';
 import {
   releaseScopeSprintOf,
   type ReleaseScopeSprint,

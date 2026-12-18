@@ -1,11 +1,8 @@
 import http from 'node:http';
-import { runLogFile } from '@plot-pm/domain/adapters';
-import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import type { PrHoldPorts } from '@plot-pm/domain/workflows/pr-hold';
 import type { BuildBoardOptions } from './board.ts';
 import { isSameOrigin, readJsonBody } from './http.ts';
-import { appendPersonLine } from './entry/person-line.ts';
 import { holdWho } from './entry/hold-who.ts';
 import { prHoldAt, prHoldLiftAt, prHoldPortsFor, type PrHoldResult } from './entry/pr-hold.ts';
 
@@ -16,8 +13,6 @@ export interface PrHoldOptions extends BuildBoardOptions {
   ports?: PrHoldPorts;
   /** The environment the caller is read from; `process.env` where absent. */
   env?: NodeJS.ProcessEnv;
-  /** The run log a landed hold or lift appends its `person` line to; the repository's own where absent. */
-  runLog?: RunLog;
 }
 
 /**
@@ -54,12 +49,6 @@ const routeFor = (act: (ports: PrHoldPorts, pr: number, reason: string) => Promi
       ? prHoldPortsFor(opts, caller, holdWho(typeof who === 'string' ? who : undefined))
       : { ...opts.ports, caller };
     const result = await act(ports, pr, (reason ?? '').trim());
-    if (result.ok && result.act === 'hold') {
-      await appendPersonLine(opts.runLog ?? runLogFile({ cwd: opts.repoRoot }), { act: 'pr-hold', detail: `#${result.pr}`, pr: String(result.pr) });
-    }
-    if (result.ok && result.act === 'lift') {
-      await appendPersonLine(opts.runLog ?? runLogFile({ cwd: opts.repoRoot }), { act: 'pr-hold-lift', detail: `#${result.pr}`, pr: String(result.pr) });
-    }
     json(result.ok ? 200 : prHoldStatus(result.reason), result);
   };
 
@@ -69,8 +58,7 @@ const routeFor = (act: (ports: PrHoldPorts, pr: number, reason: string) => Promi
  * Runs `prHoldAt` in this process and answers 200 with the record's fields, or
  * the refusal with the status from {@link prHoldStatus}. Answers 403 for a
  * cross-origin request, and 400 for a `pr` that is not a positive integer or a
- * `reason` that is not a string. A landed hold appends one `person` line,
- * `pr-hold: #<pr>`, to the run log; a failed append leaves the answer unchanged.
+ * `reason` that is not a string.
  */
 export const handlePrHold = routeFor((ports, pr, reason) => prHoldAt(ports, pr, reason));
 
@@ -78,8 +66,6 @@ export const handlePrHold = routeFor((ports, pr, reason) => prHoldAt(ports, pr, 
  * Handles `POST /api/pr-hold-lift {"pr":<n>}`.
  *
  * Runs `prHoldLiftAt` in this process; answers as {@link handlePrHold}.
- * A landed lift appends one `person` line, `pr-hold-lift: #<pr>`, to the run
- * log; a failed append leaves the answer unchanged.
  * `reason` is ignored.
  */
 export const handlePrHoldLift = routeFor((ports, pr) => prHoldLiftAt(ports, pr));

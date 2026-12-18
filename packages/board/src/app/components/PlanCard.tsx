@@ -1,5 +1,6 @@
 import type { Card as PlanCardData, DispatchInfo, StoryCard } from '../../contract/schema.ts';
-import { checksVerdict, planRoute, planStatusWord } from '@plot-pm/domain';
+import { planRoute } from '@plot-pm/domain/rules/plan-reference';
+import { planStatusWord } from '@plot-pm/domain/rules/plan-status-word';
 import { linkTargetOf, type BoardLinks } from '../lib/plan.ts';
 import { presentCard, UNREADABLE_CARD, type CardBoard, type CardSections, type PresentedAction } from '../lib/card-presentation.ts';
 import { Card, type LinkFor } from './Card.tsx';
@@ -20,6 +21,39 @@ const PHASE_ACCENT: Record<string, string> = {
   Development: 'border-l-green-500',
   Testing: 'border-l-violet-500',
   Released: 'border-l-orange-500',
+};
+
+/** The PR fields that {@link checksDetail} reads. */
+type ChecksReadings = Pick<PlanCardData['prs'][number], 'checks' | 'mergeable' | 'checksSha' | 'checksLookup'>;
+
+/** The commit the checks ran against, or the sentence for a reading with no commit. */
+const checksShaSuffix = (checksSha: string | undefined): string =>
+  checksSha === undefined || checksSha === ''
+    ? ' No commit is recorded for these checks.'
+    : ` @${checksSha.slice(0, 7)}`;
+
+/**
+ * The sentence a PR link's title carries for its checks.
+ *
+ * @param readings - the PR's checks, mergeability, check commit and lookup word.
+ * @returns one sentence per checks state; `unknown` says the board could not ask, never that the PR has no checks.
+ */
+const checksDetail = (readings: ChecksReadings): string => {
+  if (readings.checks === 'green') return 'Every check on this pull request concluded successfully.';
+  if (readings.checks === 'failing') {
+    return 'A check on this pull request failed, or one is waiting for a person to approve the run.' + checksShaSuffix(readings.checksSha);
+  }
+  if (readings.checks === 'pending') {
+    return 'A check on this pull request is queued or running. A machine is the blocker.' + checksShaSuffix(readings.checksSha);
+  }
+  if (readings.checks === 'unknown') {
+    return readings.checksLookup === 'skipped'
+      ? 'This pass did not look up this pull request’s checks — it will be asked on a later pass. This is not the same fact as the host having no opinion.'
+      : 'The board could not find out what this pull request’s checks say, so no build state was ever established. This is not the same fact as the pull request having no checks.';
+  }
+  return readings.mergeable === 'conflicting'
+    ? 'This pull request has no checks because the branch does not merge cleanly, so the host started no run. Rebase it and the checks will follow.'
+    : 'This pull request has no checks. No workflow ran against it, and the host was able to say so.';
 };
 
 /**
@@ -242,9 +276,9 @@ export function PlanCard({
       if (ref.kind !== 'slice' || aspect === 'build') return { href: target.href, external: true };
       const pr = card.prs.find((one) => one.number === ref.pr && one.url === target.href);
       // The hover keeps the build's whole sentence (the commit it ran against,
-      // a skipped lookup), from the same domain rule the rows read.
+      // a skipped lookup).
       const title = pr
-        ? checksVerdict({ checks: pr.checks, mergeable: pr.mergeable, checksSha: pr.checksSha, checksLookup: pr.checksLookup }).detail
+        ? checksDetail({ checks: pr.checks, mergeable: pr.mergeable, checksSha: pr.checksSha, checksLookup: pr.checksLookup })
         : undefined;
       return { href: target.href, external: true, title };
     }

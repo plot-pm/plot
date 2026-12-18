@@ -114,9 +114,6 @@ const keyFor = (opts: BuildBoardOptions): string =>
     tagFor(opts.trees),
     tagFor(opts.planStore),
     tagFor(opts.hostAdapter),
-    tagFor(opts.buildAdapter),
-    tagFor(opts.spendRecord),
-    tagFor(opts.defaultBranchStore),
   ].join(' ');
 
 /**

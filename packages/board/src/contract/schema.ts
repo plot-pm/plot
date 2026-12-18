@@ -10,19 +10,15 @@ import {
   FleetReadingSchema,
   MonitorNameSchema,
   BOARD_PHASES,
-  BRIEF_WRITER_STATES,
   SprintStateSchema,
   ChecksSchema,
   MergeabilitySchema,
-  DefaultBranchReadingSchema,
-  ReleaseHoldViewSchema,
   CardControlsSchema,
-  HeadroomSchema,
   RELEASE_BRANCH,
   type Phase,
   type SprintState,
 } from '@plot-pm/domain';
-import { MainRunBlockedReadingSchema } from '@plot-pm/domain/entities/main-run-blocking';
+import { ReleaseHoldViewSchema } from '@plot-pm/domain/entities/held-release';
 import { AgentStateSchema, AgentIdentitySchema, type AgentState, type AgentIdentity } from './agent-wire.ts';
 import { CardFactsSchema, knownSchema, PlanStateSchema, RefSchema } from '@plot-pm/domain/entities/card-facts';
 
@@ -1623,24 +1619,10 @@ export const BoardSchema = z.object({
    */
   topics: z.array(TopicSchema).default([]),
   /**
-   * The default branch's CI reading, from fleetd's own file.
-   *
-   * `.optional()`, never `.default()`: absent means *no reading has been taken
-   * yet, or the store could not be read* — not "the branch is green." A reader
-   * that defaulted this would report a healthy branch it never checked.
-   */
-  defaultBranch: DefaultBranchReadingSchema.optional(),
-  /**
    * The person hold of a release, from the person hold file and the PR index.
    * `.optional()`: absent means a read failed or no index exists, never "no hold".
    */
   releaseHold: ReleaseHoldViewSchema.optional(),
-  /**
-   * The run of another commit main's head waits behind, as `mainRunBlocked`
-   * derives it from `.plot/state/main-run-blocking.json` on each build.
-   * `.optional()`: absent means no file, an unread file, or no run named.
-   */
-  mainRunBlocked: MainRunBlockedReadingSchema.optional(),
   /**
    * The person holds of the open PRs, read per request from
    * `.plot/state/pr-hold/<pr>.json` for each OPEN row of the PR index. One
@@ -2116,13 +2098,6 @@ export type WaitingOn = z.infer<typeof WaitingOnSchema>;
  */
 export const BriefStateSchema = z.enum(['present', 'missing', 'unknown']);
 export type BriefState = z.infer<typeof BriefStateSchema>;
-
-/**
- * What a branch's brief writer is doing — see `briefWriter` and
- * `briefWriterState` in `@plot-pm/domain`.
- */
-export const BriefWriterStateSchema = z.enum(BRIEF_WRITER_STATES);
-export type BriefWriterStateValue = z.infer<typeof BriefWriterStateSchema>;
 
 /**
  * The note for a branch an earlier slice is holding back — without the name.
@@ -3298,33 +3273,6 @@ export const AgentRowSchema = z.object({
    * `undefined` in the renderer rather than this default.
    */
   briefFailed: z.string().nullable().default(null),
-  /**
-   * What this row's brief writer is doing — `writing`, `failed`, `asked`, or
-   * `none`. See `briefWriterState` in `@plot-pm/domain`.
-   *
-   * **AN AGE CANNOT SAY A WRITER IS STILL AT IT, OR THAT IT IS DONE** — the gap
-   * `briefAskedAt` leaves open, and `#1417` reports: the fleet carried only an
-   * age while a writer worked, and an age never ends. `writing` is read from
-   * the writer's own process for THIS branch (`readRunState`, pid-checked),
-   * reversing #905's refusal for this one reading alone — `briefAskedAt` and
-   * `briefFailed` keep their exact existing meaning.
-   *
-   * **`writing` HOLDS ONLY WHILE THE BRIEF IS STILL ABSENT.** A brief that
-   * landed ends the question even for a pid still alive this instant — the
-   * row's `startability` leaving `needs-brief` forces `none`, never `writing`,
-   * whatever the process says.
-   *
-   * **A BRANCHLESS RUN NEVER READS `writing`.** A run given no branch marks
-   * every brief-less sibling under the existing `asked` reading, as it did
-   * before this field existed — widening `writing` to match would put the
-   * indicator back on every sibling.
-   *
-   * **`'none'` IS THE DEFAULT AND MAKES NO CLAIM**, the same rule `briefAskedAt`
-   * and `briefFailed` follow: a pulse from a server predating this field
-   * validates to `'none'` and renders exactly as the board did before this
-   * field existed.
-   */
-  briefWriter: BriefWriterStateSchema.default('none'),
   /**
    * fleetd's spent record for this branch: how many brief runs ended without a
    * brief, and the repository-relative log of the last one. Present while
@@ -4695,17 +4643,6 @@ export const RoleRunSchema = z.object({
 });
 export type RoleRunPayload = z.infer<typeof RoleRunSchema>;
 
-/** One bucket of the host's budget as the record last read it. */
-export const MachineBudgetSchema = z.object({
-  bucket: z.string(),
-  limit: z.number().nullable(),
-  remaining: z.number().nullable(),
-  resetAt: z.number().nullable(),
-  /** How the reading was come by; `predicted` reads as an estimate. Optional so an older server still parses. */
-  basis: z.enum(['actual', 'predicted', 'unknown']).optional(),
-});
-export type MachineBudget = z.infer<typeof MachineBudgetSchema>;
-
 /**
  * One `/api/fleet` plan index entry: the plan's file, the tracker issues its
  * `Issue:` field names, and the plan facts the counted slices read.
@@ -4725,16 +4662,6 @@ export const FleetPlanEntrySchema = z.object({
   slices: z.array(z.string()).optional(),
 });
 export type FleetPlanEntry = z.infer<typeof FleetPlanEntrySchema>;
-
-/** What the Machine line reads: the headroom verdict, its context, and the host budget. */
-export const FleetMachineSchema = z.object({
-  headroom: HeadroomSchema,
-  /** The 1-minute load average, or null where unmeasured. */
-  load1: z.number().nullable(),
-  cores: z.number().nullable(),
-  host: z.object({ connector: z.string(), buckets: z.array(MachineBudgetSchema) }).nullable(),
-});
-export type FleetMachine = z.infer<typeof FleetMachineSchema>;
 
 export const FleetShape = z.object({
   generatedAt: z.string(),
@@ -5012,15 +4939,6 @@ export const FleetShape = z.object({
    * measured.
    */
   prSlotsHeld: z.number().nullable().default(null),
-  /**
-   * The machine the fleet runs on and the host's remaining budget, for the Delivery tab's Machine line.
-   *
-   * `headroom` is the spawn-cost verdict and the only input to the line's dot; `load1` and `cores` are context. The
-   * board measures at most once per 60 s per process and serves the last reading to every poll. `host` carries the
-   * connector's own name and the record's reading per bucket, and is null where no connector is named or the record
-   * is unread. Null on an older server and before the first measurement; the client then reads `unmeasured`.
-   */
-  machine: FleetMachineSchema.nullable().default(null),
   /**
    * Open tracker issues no plan references, for WAITING ON YOU.
    *

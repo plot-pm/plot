@@ -4,7 +4,7 @@ import { passkeyFile } from '@plot-pm/domain/adapters/passkey/passkey-file';
 import { COSE_ES256, LOCAL_RP_ID, type PasskeyCredential } from '@plot-pm/domain/entities/passkey';
 import type { Passkey, PasskeyAssertion } from '@plot-pm/domain/ports/passkey';
 import { enrolmentFromLocal, passkeyOrigins, passkeySiteOf, type PasskeySite } from '@plot-pm/domain/rules/passkey-origin';
-import { passkeyOriginReason } from '@plot-pm/domain/rules/release-hold-person';
+import { passkeyOriginReason } from '@plot-pm/domain/rules/passkey-settings';
 import { callerOf, type Caller } from '@plot-pm/domain/workflows/decision';
 import { agentLogPath } from './agent-log.ts';
 import { recordActionReceipt } from './action-receipt.ts';

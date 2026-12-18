@@ -1,44 +1,30 @@
-import { readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { readdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { scriptsFor, primeAgentSettings, refsFor, hostFor, gateContractFor } from '../board.ts';
-import { estateFromEnv, realEstate } from '../estate.ts';
+import { scriptsFor, primeAgentSettings, refsFor, hostFor } from '../board.ts';
+import { estateFromEnv } from '../estate.ts';
 import { loadAndStartExtensions, registerBoardReadings } from '../board-composition.ts';
 import { leaveBoardRunsToTheBoard } from '../board-run.ts';
-import { stateHomeReadOf } from '@plot-pm/domain';
-import { baseBranchIn, baseRepairIn, repairRecordIn, stateHomeFor } from '../state-home.ts';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
-import { CALLER_ENV, fleetdStartFile, prIndexFile, readFleetdHeartbeatSync, runLogFile } from '@plot-pm/domain/adapters';
-import { deliveryMetrics, deliveryMetricsLines, lastIsoWeeks, planTransitionsOf, type PlanTransitions } from '@plot-pm/domain/rules/delivery-metrics';
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { Refs } from '@plot-pm/domain/ports/refs';
-import { hostTransportStatusLine } from '@plot-pm/domain/rules/host-transport';
-import { trackerTransportStatusLine } from '@plot-pm/domain/rules/tracker-transport';
-import { spawnerStatus, spawnerStatusText, spawnerStatusLines, bundleDriftDetected, bundleDriftText } from '@plot-pm/domain/rules/spawn-contract';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import { askOnce, askOncePerEstate, newMemory, type Question } from './ask.ts';
-import { handMergeAt, nameRepairPrAt, type HandMergeResult } from './merge.ts';
-import type { RunLog } from '@plot-pm/domain/ports/run-log';
-import { appendPersonLine } from './person-line.ts';
-import { readPlanLines } from '../plan-lines.ts';
+import { handMergeAt } from './merge.ts';
 import { releaseApproveAt } from './release-approve.ts';
 import { holdWho } from './hold-who.ts';
 import { prHoldAt, prHoldLiftAt, prHoldPortsFor } from './pr-hold.ts';
-import { appendHoldLine, askCommandFor, contextFrom, holdFlags } from './ask-commands.ts';
+import { askCommandFor, contextFrom, holdFlags } from './ask-commands.ts';
 import { handMergePortsFor } from './hand-merge-ports.ts';
 import { finishContextFor, versionFinishContextFor } from './release-finish-ports.ts';
 import { finishExitCode, finishRelease, finishReleaseVersion, releaseVersionArg } from './release-finish.ts';
 import { recordActionReceipt } from '../action-receipt.ts';
-import { planGateAnswer, planGateAskFrom } from './plangate.ts';
 import { licensedSpike } from '@plot-pm/domain/rules/spike';
 import { shapeDrift, type ShapeChange } from '@plot-pm/domain/rules/shape-drift';
 import { shapeReadingFrom } from './shape-reading-from.ts';
 import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
-import { prIndexRowsOf } from '../pr-index-rows.ts';
-import { BRANCH_NAME_REUSED, indexMergedPr, planDateOf, reusedSliceBranches } from '@plot-pm/domain/rules/known-pr';
-import type { PrIndexRow } from '@plot-pm/domain/entities/pr-index';
-import { firstRefRefusal } from '@plot-pm/domain/rules/reapable';
+import { BRANCH_NAME_REUSED, planDateOf, reusedSliceBranches } from '@plot-pm/domain/rules/branch-reuse';
 import { answered, failed, type PortResult } from '@plot-pm/domain';
 
 /**
@@ -51,14 +37,11 @@ import { answered, failed, type PortResult } from '@plot-pm/domain';
  * node skills/plot/scripts/board/plot-ask.mjs merge <pr> <sha>
  * node skills/plot/scripts/board/plot-ask.mjs release-approve <pr> <sha>
  * node skills/plot/scripts/board/plot-ask.mjs release-finish <version>
- * node skills/plot/scripts/board/plot-ask.mjs repair-pr <pr>
  * node skills/plot/scripts/board/plot-ask.mjs pr-hold <pr> [--reason <text>] [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs pr-hold-lift <pr> [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs spike <slug> [<plan-file>]
- * node skills/plot/scripts/board/plot-ask.mjs spawner [pid] [--lines]
- * node skills/plot/scripts/board/plot-ask.mjs metrics [--weeks N]
- * <GET /api/board body> | node skills/plot/scripts/board/plot-ask.mjs spawner --from-board [--lines]
- * <plan-meta JSON> | node skills/plot/scripts/board/plot-ask.mjs plangate --slug <slug> --default-branch <main> [--source <text>] [--ref-resolved] [--allow-local]
+ * node skills/plot/scripts/board/plot-ask.mjs shape-drift <slug>
+ * node skills/plot/scripts/board/plot-ask.mjs branch-reuse [--report]
  * ```
  *
  * **A SECOND artifact rather than a flag on the board's.** `index.ts` binds a
@@ -72,23 +55,11 @@ import { answered, failed, type PortResult } from '@plot-pm/domain';
  * when the PR merged and 1 when a rule or the host refused, the reason being in
  * the line. {@link handMergeAt} is the workflow's caller.
  *
- * **`repair-pr` IS A WRITE OF THE SAME SHAPE.** It records a PR as the repair
- * PR of the open red episode on `.plot/state/repair-record.json`, through
- * {@link nameRepairPrAt}, and prints one JSON line; it exits 0 when the record
- * names the PR and 1 on a refusal. A person runs it: `PLOT_UNATTENDED=1` maps
- * to the `unattended` caller, which refuses before any read.
- *
  * **`pr-hold` and `pr-hold-lift` ARE WRITES OF THE SAME SHAPE.** They write a
  * person's hold of one PR to `.plot/state/pr-hold/<pr>.json`, through
  * {@link prHoldAt} and {@link prHoldLiftAt}, and print one JSON line; each
  * exits 0 on a write, 1 on a refusal and 2 on a usage error.
  * `PLOT_UNATTENDED=1` refuses before any read.
- *
- * **A landed `merge`, `pr-hold` or `pr-hold-lift` appends one `person`
- * run-log line**, `merge: #<pr>`, `pr-hold: #<pr>` or `pr-hold-lift: #<pr>`.
- * A merge also keeps its `merged by hand` line, so it appends two. A refusal
- * appends none, and a failed append is reported on stderr and leaves the exit
- * code unchanged.
  *
  * **A module can register more commands** through `registerAskCommand`
  * (`ask-commands.ts`). The bundle entry imports such a module ahead of this
@@ -104,14 +75,6 @@ import { answered, failed, type PortResult } from '@plot-pm/domain';
  * exits 2 where no plan file matches the slug or the file does not parse as a
  * plan. `<plan-file>` names the file to read instead of the configured plan
  * directory's, for a caller that parsed a plan from another commit.
- *
- * **`metrics` prints a table of words, not JSON.** One header line and one
- * line per ISO week, oldest first, from {@link deliveryMetricsLines}: the plan
- * files on `origin/<default branch>` and the PR index's MERGED rows, over the
- * last `N` weeks (8 by default). It asks no host. An index that is missing,
- * unparseable or of another version prints `unread` in the merged column.
- * Exit 0 prints the table, 2 is a usage error or a plan directory git cannot
- * list, which prints `unaskable plans-unread`.
  *
  * The other answers go to stdout as JSON and nothing else does. Diagnostics go to
  * stderr, so a caller can pipe stdout into a parser the way
@@ -182,22 +145,19 @@ export const planFilesIn = (repoRoot: string, planDir: string): PortResult<reado
  *
  * Reads every plan through the plan store and asks {@link reusedSliceBranches}
  * which slice branches of a Draft, Design or Approved plan another plan's
- * slice also names. A name holds where the PR index settles it as merged, or
- * else where the host answers `merged`. Each line is tab-separated:
- * `branch-name-reused`, the branch, the holding plan file, the other plan
- * files joined by `,`, and the merged PR as `#<n>`, `-` where only the host
- * answered and gave no number, or `unaskable` where the host could not answer.
+ * slice also names. A name holds where the host answers `merged`. Each line
+ * is tab-separated: `branch-name-reused`, the branch, the holding plan file,
+ * the other plan files joined by `,`, and `-` where the host answered
+ * `merged`, or `unaskable` where the host could not answer.
  * A name the host answers as not merged prints no line.
  *
  * @param plans - the plan store to list and read.
- * @param rows - reads the PR index rows; empty where no store is held.
  * @param prMerged - asks the host whether a PR under the branch merged.
  * @returns the lines and the exit code: 0 with zero or more lines, or 2 with
  *   `unaskable plans-unread` where the plans could not be listed or read.
  */
 export const branchReuseAnswerOf = async (
   plans: Pick<PlanStore, 'listPlans' | 'readPlans'>,
-  rows: () => Promise<readonly PrIndexRow[]>,
   prMerged: Host['prMerged'],
 ): Promise<{ lines: string[]; code: number }> => {
   const files = await plans.listPlans();
@@ -205,18 +165,12 @@ export const branchReuseAnswerOf = async (
   if (records === null || !records.ok) return { lines: ['unaskable plans-unread'], code: 2 };
   const reused = reusedSliceBranches(records.value);
   if (reused.length === 0) return { lines: [], code: 0 };
-  const held = await rows();
   const answers = new Map<string, string | null>();
   const prOf = async (branch: string): Promise<string | null> => {
     const known = answers.get(branch);
     if (known !== undefined) return known;
-    const indexed = indexMergedPr(held, branch);
-    let answer: string | null;
-    if (indexed !== null) answer = `#${indexed}`;
-    else {
-      const asked = await prMerged(branch);
-      answer = !asked.ok || asked.value === 'unknown' ? 'unaskable' : asked.value === 'merged' ? '-' : null;
-    }
+    const asked = await prMerged(branch);
+    const answer = !asked.ok || asked.value === 'unknown' ? 'unaskable' : asked.value === 'merged' ? '-' : null;
     answers.set(branch, answer);
     return answer;
   };
@@ -226,43 +180,6 @@ export const branchReuseAnswerOf = async (
     if (pr !== null) lines.push([BRANCH_NAME_REUSED, slice.branch, slice.plan, slice.others.join(','), pr].join('\t'));
   }
   return { lines, code: 0 };
-};
-
-/**
- * The `ref-refusal` answer for one branch of `plot-release-refs.sh`.
- *
- * Asks {@link firstRefRefusal} with the readings the script took, and passes
- * the three desk readings the script never takes as empty. Where the rule
- * refuses nothing, a branch that `PLOT_REUSED` names refuses as
- * `branch-name-reused`, and a `PLOT_REUSED` of `unread` refuses as
- * `reuse-unread`.
- *
- * @param env - `PLOT_BRANCH`, `PLOT_DEFAULT`, `PLOT_MERGE` (`found`, `none` or
- *   anything else for unreachable), `PLOT_GIVEN_UP`, `PLOT_OPEN_PR` (`found`,
- *   `none` or `unaskable`), `PLOT_CHECKED_OUT`, and `PLOT_REUSED`: the output of
- *   `branch-reuse`, or `unread`.
- * @returns `delete\t`, or the refusal and its detail separated by a tab.
- */
-export const refRefusalLineOf = (env: Readonly<Record<string, string | undefined>>): string => {
-  const branch = env.PLOT_BRANCH ?? '';
-  const refusal = firstRefRefusal({
-    branch,
-    defaultBranch: env.PLOT_DEFAULT ?? '',
-    isMain: false,
-    workerPid: null,
-    dirtyPath: '',
-    blockedMarker: false,
-    merge: env.PLOT_MERGE === 'found' ? 'merged' : env.PLOT_MERGE === 'none' ? 'not-merged' : 'unreachable',
-    givenUp: env.PLOT_GIVEN_UP === 'true',
-    openPr: env.PLOT_OPEN_PR === 'found',
-    openPrUnaskable: env.PLOT_OPEN_PR === 'unaskable',
-    checkedOut: env.PLOT_CHECKED_OUT === 'true',
-  });
-  if (refusal !== null) return `${refusal.refusal}\t${refusal.detail}`;
-  const reused = env.PLOT_REUSED ?? 'unread';
-  if (reused.trim() === 'unread') return 'reuse-unread\t';
-  const holder = reused.split('\n').map((line) => line.split('\t')).find((f) => f[0] === BRANCH_NAME_REUSED && f[1] === branch);
-  return holder === undefined ? 'delete\t' : `${BRANCH_NAME_REUSED}\t${holder[2] ?? ''}`;
 };
 
 /**
@@ -362,64 +279,6 @@ export const shapeDriftAnswerOf = async (refs: Refs, planDir: string, slug: stri
   return { line: drift.drift, code: 0 };
 };
 
-/** The number of weeks `metrics` prints when `--weeks` is not given. */
-export const METRICS_DEFAULT_WEEKS = 8;
-
-/**
- * The week count `metrics` was asked for.
- *
- * @param args - the arguments after `metrics`.
- * @returns the count, or null where the arguments are not `[]` or `--weeks <1-9999>`.
- */
-export const metricsWeeksArg = (args: readonly string[]): number | null => {
-  if (args.length === 0) return METRICS_DEFAULT_WEEKS;
-  if (args.length === 2 && args[0] === '--weeks' && /^[1-9]\d{0,3}$/.test(args[1])) return Number(args[1]);
-  return null;
-};
-
-/**
- * The transition records of every plan file directly in the plan directory on
- * `origin/<default branch>`, read in one listing and one batch read.
- *
- * @param refs - the repository's refs port.
- * @param planDir - the configured plan directory, relative to the root.
- * @returns the records, or null where the default branch or its plan directory cannot be read.
- */
-export const defaultBranchPlans = async (refs: Refs, planDir: string): Promise<PlanTransitions[] | null> => {
-  const branch = await refs.defaultBranch();
-  if (!branch.ok || branch.value.trim() === '') return null;
-  const listed = await refs.listBlobs(`origin/${branch.value.trim()}`, planDir);
-  if (!listed.ok) return null;
-  const files = listed.value.filter(
-    (blob) => (blob.mode === '100644' || blob.mode === '100755') && path.posix.dirname(blob.path) === planDir && blob.path.endsWith('.md'),
-  );
-  if (files.length === 0) return [];
-  const read = await refs.readBlobs(files.map((blob) => blob.sha));
-  if (!read.ok) return null;
-  return files.flatMap((blob) => {
-    const text = read.value.get(blob.sha);
-    return text === undefined ? [] : [planTransitionsOf(text)];
-  });
-};
-
-/**
- * The `mergedAt` of every MERGED row in this repository's PR index.
- *
- * The connector is the git host's backend word, which `plot-host.sh backend`
- * reads from config and the remote URL without a network call.
- *
- * @param host - the git host port, asked only for its backend word.
- * @param repoRoot - the checkout whose common git dir holds the index.
- * @returns the timestamps, or null where the backend, the file or its version cannot be read.
- */
-export const indexMergedAt = async (host: Host, repoRoot: string): Promise<string[] | null> => {
-  const backend = await host.backend();
-  if (!backend.ok) return null;
-  const held = await prIndexFile({ cwd: repoRoot }).read(backend.value);
-  if (!held.ok || held.value === null) return null;
-  return held.value.rows.flatMap((row) => (row.state === 'MERGED' && row.mergedAt !== undefined ? [row.mergedAt] : []));
-};
-
 /**
  * Parse the one argument this entry point takes.
  *
@@ -429,43 +288,6 @@ export const indexMergedAt = async (host: Host, repoRoot: string): Promise<strin
 export const questionFrom = (argv: string[]): Question | null => {
   const asked = argv[0];
   return asked === 'board' || asked === 'fleet' || asked === 'deliverable' ? asked : null;
-};
-
-/**
- * Appends the run-log line for a merge a person ran with `plot-ask.mjs merge`.
- *
- * The line is step `merge`, outcome `merged by hand`, with the PR, the pinned
- * head, the head branch and the plan that names the branch. It names no person.
- *
- * @param result - the landed merge.
- * @param log - the run log to append to.
- * @param planOf - the plan file name (without `.md`) naming a branch; `''` where
- *   none does. A rejection names no plan.
- * @param now - the merge time, epoch milliseconds.
- * @returns whether the append succeeded; never rejects.
- */
-export const appendHandMergeLine = async (
-  result: Extract<HandMergeResult, { merged: true }>,
-  log: RunLog,
-  planOf: (branch: string) => Promise<string>,
-  now: () => number = Date.now,
-): Promise<boolean> => {
-  const at = new Date(now()).toISOString();
-  const plan = result.branch === '' ? '' : await planOf(result.branch).catch(() => '');
-  try {
-    const appended = await log.append({
-      plan,
-      branch: result.branch,
-      pr: String(result.pr),
-      head: result.sha,
-      step: 'merge',
-      outcome: 'merged by hand',
-      at,
-    });
-    return appended.ok;
-  } catch {
-    return false;
-  }
 };
 
 /**
@@ -511,22 +333,7 @@ export const run = async (
     const { opts } = contextFrom(here);
     const result = await handMergeAt(await handMergePortsFor(opts), Number(pr), sha);
     write(`${JSON.stringify(result)}\n`);
-    if (!result.merged) return 1;
-    // THE MERGE HAS LANDED: a failed append is reported and never changes the exit code.
-    // The plan is read once: the `merge` line and the `person` line name the same plan.
-    let planRead: Promise<string> | undefined;
-    const planOf = (branch: string): Promise<string> =>
-      (planRead ??= readPlanLines(estateFromEnv(opts).planStore).then((plans) => plans?.get(branch)?.plan ?? ''));
-    const log = runLogFile({ cwd: opts.repoRoot });
-    if (!(await appendHandMergeLine(result, log, planOf))) {
-      process.stderr.write(`plot-ask: merge: PR #${pr} merged, but could not append its line to the run log\n`);
-    }
-    const plan = result.branch === '' ? '' : await planOf(result.branch).catch(() => '');
-    const person = { act: 'merge', detail: `#${result.pr}`, plan, branch: result.branch, pr: String(result.pr), head: result.sha } as const;
-    if (!(await appendPersonLine(log, person))) {
-      process.stderr.write(`plot-ask: merge: PR #${pr} merged, but could not append its person line to the run log\n`);
-    }
-    return 0;
+    return result.merged ? 0 : 1;
   }
 
   if (argv[0] === 'release-approve') {
@@ -588,57 +395,7 @@ export const run = async (
     const ports = prHoldPortsFor(opts, callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }), holdWho(flags['--who']));
     const result = act === 'pr-hold' ? await prHoldAt(ports, Number(pr), flags['--reason'] ?? '') : await prHoldLiftAt(ports, Number(pr));
     write(`${JSON.stringify(result)}\n`);
-    if (result.ok && result.act === 'hold') {
-      await appendHoldLine(opts.repoRoot, act, { act: 'pr-hold', detail: `#${result.pr}`, pr: String(result.pr) });
-    }
-    if (result.ok && result.act === 'lift') {
-      await appendHoldLine(opts.repoRoot, act, { act: 'pr-hold-lift', detail: `#${result.pr}`, pr: String(result.pr) });
-    }
     return result.ok ? 0 : 1;
-  }
-
-  if (argv[0] === 'repair-pr') {
-    const [, pr] = argv;
-    if (!pr || !/^[0-9]+$/.test(pr) || argv.length > 2) {
-      process.stderr.write('usage: plot-ask.mjs repair-pr <pr>\n');
-      return 2;
-    }
-    const { opts } = contextFrom(here);
-    // The real estate, as for `merge`: the record names a PR that `merge` admits on the real host.
-    const estate = realEstate(opts);
-    const home = stateHomeFor(opts);
-    const result = await nameRepairPrAt(
-      {
-        host: estate.host,
-        refs: estate.refs,
-        defaultBranch: estate.defaultBranch,
-        repair: repairRecordIn(home),
-        baseBranch: (base) => baseBranchIn(home, base),
-        baseRepair: (base) => baseRepairIn(home, base),
-        stateHome: stateHomeReadOf(home),
-        caller: callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }),
-      },
-      Number(pr),
-    );
-    write(`${JSON.stringify(result)}\n`);
-    return result.named ? 0 : 1;
-  }
-
-  if (argv[0] === 'metrics') {
-    const weeks = metricsWeeksArg(argv.slice(1));
-    if (weeks === null) {
-      process.stderr.write('usage: plot-ask.mjs metrics [--weeks N]\n');
-      return 2;
-    }
-    const { opts, planDir } = contextFrom(here);
-    const plans = await defaultBranchPlans(refsFor(opts), planDir);
-    if (plans === null) {
-      write('unaskable plans-unread\n');
-      return 2;
-    }
-    const merged = await indexMergedAt(hostFor(opts), opts.repoRoot);
-    for (const line of deliveryMetricsLines(deliveryMetrics(plans, merged, lastIsoWeeks(Date.now(), weeks)))) write(`${line}\n`);
-    return 0;
   }
 
   if (argv[0] === 'spike') {
@@ -658,11 +415,6 @@ export const run = async (
     return code;
   }
 
-  if (argv[0] === 'ref-refusal') {
-    write(`${refRefusalLineOf(process.env)}`);
-    return 0;
-  }
-
   if (argv[0] === 'branch-reuse') {
     const report = argv[1] === '--report';
     if (argv.length > (report ? 2 : 1)) {
@@ -674,7 +426,6 @@ export const run = async (
     const store = estateFromEnv(opts).planStore;
     const { lines, code } = await branchReuseAnswerOf(
       { listPlans: async () => planFilesIn(opts.repoRoot, planDir), readPlans: (files) => store.readPlans(files) },
-      prIndexRowsOf(host, prIndexFile({ cwd: opts.repoRoot })),
       (branch) => host.prMerged(branch),
     );
     for (const line of report ? branchReuseReportOf({ lines, code }) : lines) write(`${line}\n`);
@@ -693,119 +444,10 @@ export const run = async (
     return code;
   }
 
-  if (argv[0] === 'spawner' && argv[1] === '--from-board') {
-    // The board's OWN spawn contract, reported through `/api/board` rather
-    // than `fleetd-start.json` — `plot-boardctl.sh --status` is the one
-    // caller, and it already fetched that body for `served=`/`answers:`
-    // above. It pipes the whole body in, and this mode reads its
-    // `spawnContract` object: ONE fetch is also the source for this line, and
-    // no JSON is parsed in shell.
-    //
-    // `--lines` prints the finished, indented `--status` lines, and nothing
-    // for a body with no `spawnContract` (a board built before #2728).
-    //
-    // There is no independent process to compare a pid against — the board's
-    // own reply IS proof it is the process running right now — so this uses
-    // the same sentinel pid the board's own `AgentList.tsx` uses for its
-    // identical call (`WIRE_IDENTITY_PID`), never a real one.
-    const raw = readFileSync(0, 'utf8');
-    let parsed: { spawnContract: number; bundlePath: string; bundleHash: string | null; runningBundleHash: string | null; gateNumber: number | null; gatePath: string } | null = null;
-    try {
-      parsed = JSON.parse(raw)?.spawnContract ?? null;
-    } catch {
-      parsed = null;
-    }
-    const identity = parsed ? { pid: 1, spawnContract: parsed.spawnContract } : null;
-    const verdict = spawnerStatus(identity, 1, parsed?.gateNumber ?? null);
-    const drifted = parsed ? bundleDriftDetected(parsed.bundleHash, parsed.runningBundleHash) : false;
-    if (argv.includes('--lines')) {
-      if (parsed) write(spawnerStatusLines(verdict, drifted ? bundleDriftText('board', parsed.bundlePath, verdict) : null));
-      return 0;
-    }
-    write(`${JSON.stringify({
-      status: spawnerStatusText(verdict),
-      verdict,
-      bundlePath: parsed?.bundlePath ?? null,
-      bundleDrift: drifted,
-      bundleDriftText: drifted && parsed ? bundleDriftText('board', parsed.bundlePath, verdict) : null,
-      gatePath: parsed?.gatePath ?? null,
-      gateNumber: parsed?.gateNumber ?? null,
-    })}\n`);
-    return 0;
-  }
-
-  if (argv[0] === 'spawner') {
-    // fleetd's own spawn contract against the gate's — #2728 (docs/plans/
-    // 2026-10-26-a-board-or-fleetd-older-than.md). `plot-fleetctl.sh --status`
-    // is the one caller; it has no gate/hash-resolution logic of its own and
-    // never duplicates `spawnerStatus`/`bundleDriftDetected`.  REPORT ONLY:
-    // this reads `fleetd-start.json` and a gate's answer and prints a verdict;
-    // it starts, stops, kicks and reloads nothing.
-    //
-    // `argv[1]` is the LIVE pid the caller already observed (e.g.
-    // `plot-fleetctl.sh`'s own `$sup_pid`, read straight from the supervisor).
-    // Without it there is no independent process to compare the record
-    // against, so the record's own pid is the only candidate — a caller that
-    // omits it can never see `unknown` from a pid mismatch, only from a
-    // missing record or an unanswered gate.
-    //
-    // `--lines` prints the finished, indented `--status` lines instead of JSON.
-    const { opts } = contextFrom(here);
-    const record = await fleetdStartFile({ cwd: opts.repoRoot }).read();
-    const identity = record.ok && record.value ? { pid: record.value.pid, spawnContract: record.value.spawnContract } : null;
-    const resolved = await gateContractFor(opts).resolve(opts.repoRoot);
-    const gatePath = resolved.ok ? resolved.value.path : null;
-    const answered = resolved.ok ? await gateContractFor(opts).spawnContract(resolved.value.path) : null;
-    const gateAnswer = answered?.ok ? answered.value : null;
-    const liveArg = argv[1] ? Number(argv[1]) : null;
-    const runningPid = liveArg !== null && Number.isInteger(liveArg) ? liveArg : record.ok && record.value ? record.value.pid : -1;
-    const verdict = spawnerStatus(identity, runningPid, gateAnswer);
-    let runningHash: string | null = null;
-    if (record.ok && record.value) {
-      const hashed = refsFor(opts).hashFilesSync([record.value.bundlePath]);
-      runningHash = hashed.ok ? hashed.value.get(record.value.bundlePath) ?? null : null;
-    }
-    const drifted = record.ok && record.value ? bundleDriftDetected(record.value.bundleHash, runningHash) : false;
-    const driftText = drifted && record.ok && record.value ? bundleDriftText('fleetd', record.value.bundlePath, verdict) : null;
-    if (argv.includes('--lines')) {
-      // The transport fleetd published with its heartbeat: in-process or shell, and why.
-      const home = stateHomeFor(opts);
-      const beating = 'home' in home ? readFleetdHeartbeatSync(home.home) : null;
-      write(spawnerStatusLines(verdict, driftText) + hostTransportStatusLine(beating?.hostTransport) + trackerTransportStatusLine(beating?.trackerTransport));
-      return 0;
-    }
-    write(`${JSON.stringify({
-      status: spawnerStatusText(verdict),
-      verdict,
-      bundlePath: record.ok && record.value ? record.value.bundlePath : null,
-      bundleDrift: drifted,
-      bundleDriftText: driftText,
-      gatePath,
-      gateNumber: gateAnswer,
-    })}\n`);
-    return 0;
-  }
-
-  if (argv[0] === 'plangate') {
-    // The dispatch phase and `Impl:` gate, read from the plan-meta record on
-    // stdin. Exit 0 lets the fan-out go on; 1 prints the rule's detail and the
-    // next command on stderr. Stdout stays empty.
-    const ask = planGateAskFrom(argv.slice(1));
-    if (!ask) {
-      process.stderr.write(
-        'usage: plot-ask.mjs plangate --slug <slug> --default-branch <main> [--source <text>] [--ref-resolved] [--allow-local]  (plan-meta JSON on stdin)\n',
-      );
-      return 2;
-    }
-    const { code, lines } = planGateAnswer(ask, readFileSync(0, 'utf8'));
-    for (const line of lines) process.stderr.write(`${line}\n`);
-    return code;
-  }
-
   const question = questionFrom(argv);
   if (!question) {
     process.stderr.write(
-      'usage: plot-ask.mjs <board|fleet (only where an extension registered fleet state)> | deliverable <slug> <plan-file> | merge <pr> <sha> | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse [--report] | ref-refusal | spawner [pid] [--lines] | spawner --from-board [--lines] | plangate --slug <slug> --default-branch <main> | metrics [--weeks N]\n',
+      'usage: plot-ask.mjs <board|fleet (only where an extension registered fleet state)> | deliverable <slug> <plan-file> | merge <pr> <sha> | release-approve <pr> <sha> | release-finish <version> | pr-hold <pr> | pr-hold-lift <pr> | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse [--report]\n',
     );
     return 2;
   }
@@ -875,8 +517,6 @@ export const run = async (
 // is a symlink — a bundle built there never matches without `pathToFileURL`
 // on the realpath.
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  // Every ledger line the board and its children write names `board`.
-  process.env[CALLER_ENV] = 'board';
   // `run` awaits ports now, so the exit code arrives as a promise. Awaiting it
   // at the entry keeps the contract a NUMBER for every other caller.
   void run(process.argv.slice(2), path.dirname(fileURLToPath(import.meta.url))).then(endEntry);

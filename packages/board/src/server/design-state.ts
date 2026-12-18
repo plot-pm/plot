@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { SpecRefusal, SpecRow } from '@plot-pm/domain';
 
 /** How long a run whose agent pid is not yet recorded counts as going. */
 export const DESIGN_START_GRACE_MS = 5 * 60 * 1000;
@@ -18,12 +17,23 @@ export interface DesignRun {
   readonly code?: number;
 }
 
+/** One spec-run row of the design state, with the fields this package reads. */
+export interface SpecRow {
+  readonly plan: string;
+  /** What the row says, in one line; `''` for a going run. */
+  readonly reason: string;
+  /** The log of the failed run; `''` for a going run. */
+  readonly log: string;
+  /** The command that restarts the run by hand; `''` for a going run. */
+  readonly restart: string;
+}
+
 /** The fields of the design state this package reads. */
 export interface DesignState {
   readonly failedAt: readonly number[];
   readonly lastSuccessAt: number;
   readonly running: Readonly<Record<string, DesignRun>>;
-  readonly refusals: Readonly<Record<string, SpecRefusal | 'ask-host'>>;
+  readonly refusals: Readonly<Record<string, string>>;
   readonly rows: readonly SpecRow[];
 }
 
@@ -31,7 +41,7 @@ export interface DesignState {
 export interface DesignStatus {
   readonly halted: boolean;
   readonly running: readonly string[];
-  readonly refusals: Readonly<Record<string, SpecRefusal | 'ask-host'>>;
+  readonly refusals: Readonly<Record<string, string>>;
   readonly rows: readonly SpecRow[];
 }
 

@@ -1,5 +1,5 @@
 import type { HeaderCountPart, PersonCard, PlanLinkKey, PlanRowFacts, ReleaseDeliveryCount, ReleaseDeliveryHeader, ReleaseGroupView } from '@plot-pm/domain';
-import type { ReleaseHoldView } from '@plot-pm/domain/entities/release-hold-person';
+import type { ReleaseHoldView } from '@plot-pm/domain/entities/held-release';
 import type { ReleasePrReading } from '@plot-pm/domain/rules/release-approvable';
 import type { TierLabel } from '@plot-pm/domain/rules/sprint-tier-groups';
 import type { AgentRow } from '../../contract/schema.ts';

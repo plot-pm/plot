@@ -1,9 +1,9 @@
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { SLICE_STATE_WORDS, releaseStatusLine } from '@plot-pm/domain';
-import { bookReleasedAction } from '@plot-pm/domain/rules/delivery-row-form';
 import type { ReleaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
 import type { PasskeyRegistration } from '@plot-pm/domain/rules/passkey-settings';
-import { releaseHoldRowLine } from '@plot-pm/domain/rules/release-hold-person';
+import { holdClock } from '@plot-pm/domain/rules/pr-hold-person';
+import type { ReleaseHoldView } from '@plot-pm/domain/entities/held-release';
 import type { ReleaseGroupOf } from '../lib/release-rows-view.ts';
 import { SEGMENT_CLASS } from '../lib/segment-classes.ts';
 import { readRegistration } from '../lib/passkey-client.ts';
@@ -12,8 +12,13 @@ import { blockedControl, WriteBlock } from '../lib/offline-copy.ts';
 import { artifactTuple } from '../lib/tuple-row.ts';
 import { LinkTupleView } from './LinkTuple.tsx';
 import { ReleaseApprove } from './ReleaseApprove.tsx';
+import { bookReleasedAction } from './UnbookedRelease.tsx';
 
 const noTicket = () => undefined;
+
+/** The release row's line for a hold that holds: `holds merges since <since> · ends <end>`, or `null` where it holds nothing. */
+const releaseHoldRowLine = (hold: ReleaseHoldView['hold']): string | null =>
+  hold.holds ? `holds merges since ${holdClock(hold.since)} · ends ${holdClock(hold.end)}` : null;
 
 /** The slot's Book as Released button for a released version that still owes bookings; `bookReleasedAction` decides it. */
 const BookReleased = ({ unbooked }: { unbooked: ReleaseUnbooked }) => {

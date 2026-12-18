@@ -1,5 +1,4 @@
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
-import { canPinMerge } from '@plot-pm/domain/workflows/merge';
 import { hostShell } from '@plot-pm/domain/adapters/host/host-shell';
 import { hostReadsFor } from '@plot-pm/domain/adapters';
 import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
@@ -14,7 +13,6 @@ import { spikeOf } from '@plot-pm/domain/rules/spike';
 import { slicesPushedOf } from '@plot-pm/domain/rules/spike-confirm';
 import { flipFrontMatterPhase, flipStatusValue, insertStatusRecord, replaceStatusRecord } from '@plot-pm/domain/rules/plan-record-edit';
 import { SPIKE_APPROVED_FIELD, spikeReceiptKey } from '@plot-pm/domain/rules/state-transition';
-import { clearHolds, HOLD_FILE } from '@plot-pm/domain/rules/hold-clear';
 import {
   isPlanFile,
   namesPlan,
@@ -46,9 +44,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
-import { runLogFile } from '@plot-pm/domain/adapters';
-import type { RunLog } from '@plot-pm/domain/ports/run-log';
-import { appendPersonLine } from './person-line.ts';
 
 /**
  * The `node` entry point `plot-approve.sh` launches, once per plan approved.
@@ -59,8 +54,8 @@ import { appendPersonLine } from './person-line.ts';
  *
  * Performs the mechanical half of approving a plan: reads the ceremony
  * answers and the plan PR, merges the PR, flips the phase and fills the
- * `Approved:` record in one write, clears the `.plot/hold` entries, annotates
- * the sprint item, and pushes. Judgement stays in `/plot-approve`.
+ * `Approved:` record in one write, annotates the sprint item, and pushes.
+ * It leaves `.plot/hold` as it is. Judgement stays in `/plot-approve`.
  *
  * Idempotent. The merge is the one irreversible step, so every other step asks
  * the source it would have written — the PR state, the plan file, the hold
@@ -111,14 +106,14 @@ const USAGE = [
   '# Plot helper: perform the MECHANICAL half of approving a plan.',
   '# Usage: plot-approve.sh [--dry-run] [--spike] [--who <name>] [--branch <name>] <slug>',
   '#   --dry-run   say what would happen; merge nothing, write nothing, push nothing',
-  '#   --spike     approve the plan\'s spike branch alone: record `Spike approved:`, clear its hold, leave the phase',
+  '#   --spike     approve the plan\'s spike branch alone: record `Spike approved:`, leave the phase',
   '#   --who       the declared handle recorded in the `Approved:` or `Spike approved:` line; required for a',
   '#               spike and for a plan a person approves, otherwise defaults to git user.name',
   '#   --branch    read the plan from origin/<name>, merge only a plan PR based on <name>, and book the',
   '#               approval on <name> instead of the default branch',
   '#   <slug>      the plan to approve',
   '# Output: one `step:` line per step, then a machine-countable summary:',
-  '#             summary: merged=yes phase=flipped record=written holds=1 sprint=none push=clean plan-state=none tracker=none',
+  '#             summary: merged=yes phase=flipped record=written holds=0 sprint=none push=clean plan-state=none tracker=none',
   '#         Exit 0 when the plan is Approved on the default branch (whether this',
   '#         run did the work or found it already done); 1 on a refusal or a',
   '#         failure, with the reason on stderr.',
@@ -172,8 +167,6 @@ export interface Context {
   refs: Refs;
   scripts: Scripts;
   trees: Trees;
-  /** The run log a landed approval by a person appends its `person` line to; no line where absent. */
-  runLog?: RunLog;
 }
 
 /** The directories the approval reads and writes, as `## Plot Config` names them. */
@@ -637,14 +630,14 @@ interface WriteRequest {
   /** The plan PR's number; null where no plan PR was read, which annotates `pr: none`. */
   prNumber: number | null;
   dirs: Dirs;
-  /** Records `Spike approved:` and clears the spike branch's hold instead of approving the plan. */
+  /** Records `Spike approved:` instead of approving the plan. */
   spike?: boolean;
   /** The readings `perform` took for a Design plan with a spike; the domain re-judges them. */
   confirm?: { spikeMerged?: Precondition; slicesPushed?: Precondition };
 }
 
 /**
- * Applies the transition, clears the holds and annotates the sprint inside
+ * Applies the transition and annotates the sprint inside
  * `request.root`: the booking worktree on the default-branch flow, the
  * caller's checkout on `Impl: same branch`.
  *
@@ -715,24 +708,28 @@ const applyLocalWrites = async (ctx: Context, request: WriteRequest): Promise<Wr
   }
 
   const branches = read.value.branches;
-  const holdFile = path.join(root, '.plot', 'hold');
-  let holds = '0';
-  const heldHolds = await ctx.planStore.readText(holdFile);
-  if (heldHolds.ok && heldHolds.value !== null) {
-    const cleared = clearHolds(heldHolds.value, branches);
-    if (cleared.removed > 0 && cleared.kept !== undefined) {
-      const kept = await ctx.planStore.writeText(holdFile, cleared.kept);
-      if (!kept.ok) throw new Refused(`could not write ${holdFile}.\n  The holds are unchanged. Re-run this — it is idempotent.`);
-    }
-    holds = String(cleared.removed);
-  }
+  const holds = await holdsOf(ctx.planStore, root);
 
   const annotated = await annotateSprint(ctx.planStore, root, request, branches[0] ?? '');
   return { phase, record, holds, sprint: annotated.outcome, sprintFile: annotated.file };
 };
 
 /**
- * Records `Spike approved:` and clears the spike branch's hold inside
+ * The summary's `holds` word. The approval writes no `.plot/hold` entry.
+ *
+ * @param planStore - reads the hold file.
+ * @param root - the checkout the approval writes in.
+ * @returns `0` where no hold file exists, `kept` where one exists and is left
+ *   as it is, and `unread` where the file could not be read.
+ */
+const holdsOf = async (planStore: PlanStore, root: string): Promise<string> => {
+  const held = await planStore.readText(path.join(root, '.plot', 'hold'));
+  if (!held.ok) return 'unread';
+  return held.value === null ? '0' : 'kept';
+};
+
+/**
+ * Records `Spike approved:` inside
  * `request.root`. The phase is not flipped and no sprint item is annotated.
  *
  * The record is replaced only when the parser reads it back from a scratch copy;
@@ -777,17 +774,7 @@ const applySpikeWrites = async (
   if (!written.ok) throw new Refused(`could not write ${rel}.\n  The plan is unchanged. Check the file's permissions, then re-run this.`);
   recordStateReceipt(ctx.repoRoot, spikeReceiptKey(rel), decision.record);
 
-  const holdFile = path.join(root, '.plot', 'hold');
-  let holds = '0';
-  const heldHolds = await ctx.planStore.readText(holdFile);
-  if (heldHolds.ok && heldHolds.value !== null) {
-    const cleared = clearHolds(heldHolds.value, [decision.branch]);
-    if (cleared.removed > 0 && cleared.kept !== undefined) {
-      const kept = await ctx.planStore.writeText(holdFile, cleared.kept);
-      if (!kept.ok) throw new Refused(`could not write ${holdFile}.\n  The holds are unchanged. Re-run this.`);
-    }
-    holds = String(cleared.removed);
-  }
+  const holds = await holdsOf(ctx.planStore, root);
   return { phase: 'unchanged', record: 'written', holds, sprint: 'none', sprintFile: '' };
 };
 
@@ -832,14 +819,12 @@ const annotateSprint = async (
 };
 
 /**
- * Stages the plan, the hold file and the one sprint file the annotation
+ * Stages the plan and the one sprint file the annotation
  * changed. It names files rather than the sprint directory, so a leftover
  * `*.tmp` from an interrupted write or an unrelated sprint edit stays unstaged.
  */
 const stageApproval = async (ctx: Context, root: string, rel: string, report: WriteReport): Promise<void> => {
   await ctx.trees.stage(root, [rel]);
-  const holdPresent = await ctx.planStore.readText(path.join(root, HOLD_FILE));
-  if (holdPresent.ok && holdPresent.value !== null) await ctx.trees.stage(root, [HOLD_FILE]);
   if (report.sprintFile !== '') await ctx.trees.stage(root, [report.sprintFile]);
 };
 
@@ -968,7 +953,6 @@ export const run = async (
     refs: refsGit(context),
     scripts,
     trees: treesGit(context),
-    runLog: runLogFile({ cwd: repoRoot }),
   };
 
   try {
@@ -1359,7 +1343,6 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
     ? args.who
     : args.who || process.env.PLOT_APPROVE_WHO || (await userNameOf(ctx));
   const today = localDate();
-  const branches = plan.branches;
 
   if (args.dryRun && args.spike) {
     if (!inSession) {
@@ -1367,7 +1350,6 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
       if (pr.state !== 'MERGED' && !sameBranch) write(`step: would merge PR #${pr.number}\n`);
     }
     write(`step: would fill Spike approved: ${today}, ${who}, ${spikeChannel}, ${verdict.detail.spike ?? ''} and leave the phase\n`);
-    write(`step: would clear the .plot/hold entry for: ${verdict.detail.spike ?? ''}\n`);
     write(homeLine);
     if (target !== '') write(`step: would record the approval on ${target}\n`);
     write('summary: merged=' + (inSession ? 'skipped-in-session' : 'would') + ' phase=unchanged record=would holds=would sprint=none push=would\n');
@@ -1383,7 +1365,6 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
       if (landedDraft.length > 0) write(`step: the merge would also carry, in their own phase: ${landedDraft.join(' ')}\n`);
       write(`step: would flip Phase → Approved and fill Approved: ${today}, ${who}, plan-PR #${pr.number} merged\n`);
     }
-    write(`step: would clear .plot/hold entries for: ${branches.join(' ')}\n`);
     write(`step: would update the sprint annotation${sprint !== '' ? ` in ${dirs.sprintDir} (sprint ${sprint})` : ''}\n`);
     if (inSession) write('step: would append a row to .plot/state/in-session-approvals.tsv\n');
     write(homeLine);
@@ -1411,15 +1392,13 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
     }
     await writeApprovalStatus(ctx.host, pr.headSha, who);
     // The head the gate read is the head that merges: a push between the two
-    // fails at the host. A host that can pin and named no head refuses rather
-    // than merging unpinned. A host that cannot pin merges as before.
+    // fails at the host. A PR whose head the host did not name refuses rather
+    // than merging unpinned.
     const mergeArgs = ['pr-merge', String(pr.number)];
-    if (await canPinMerge(ctx.host)) {
-      if (!pr.headSha) {
-        throw new Refused(`PR #${pr.number} named no head SHA to pin the merge to. Nothing was merged; re-run once the host reports one.`);
-      }
-      mergeArgs.push('--match-head', pr.headSha);
+    if (!pr.headSha) {
+      throw new Refused(`PR #${pr.number} named no head SHA to pin the merge to. Nothing was merged; re-run once the host reports one.`);
     }
+    mergeArgs.push('--match-head', pr.headSha);
     mergeArgs.push('--delete-branch');
     const landed = await ctx.scripts.host(mergeArgs);
     if (!landed.ok) {
@@ -1534,21 +1513,6 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
     }
   } finally {
     approvedPlan.dispose();
-  }
-
-  // A PERSON LINE FOR THE APPROVAL THAT LANDED. A re-run that found the record
-  // already written changed nothing, and an unattended caller is no person.
-  // A failed append leaves the approval and its exit code as they are.
-  const landed = merged === 'yes' || (push !== 'nothing-to-commit' && push !== 'n/a');
-  if (landed && ctx.runLog !== undefined && process.env.PLOT_UNATTENDED !== '1') {
-    await appendPersonLine(ctx.runLog, {
-      act: 'approve',
-      detail: slug,
-      plan: path.basename(rel, '.md'),
-      branch: args.spike ? verdict.detail.spike ?? '' : '',
-      pr: pr.number === null || inSession ? '' : String(pr.number),
-      head: inSession ? '' : pr.headSha ?? '',
-    });
   }
 
   write(summary(report, push, planState, trackerStatus));

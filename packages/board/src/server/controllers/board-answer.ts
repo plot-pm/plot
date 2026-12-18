@@ -91,9 +91,6 @@ export const boardAnswer = async (
     implement: implementAvailability(host),
     drop: actions.drop,
     story: storyAvailability(host),
-    // The edit holds of this machine's desks, derived from the hold files on
-    // every request and never persisted. Absent on a board with no fleet.
-    editHolds: await delivery.editHolds(opts),
     unattended: process.env.PLOT_UNATTENDED === '1',
     // D7's Discovery lanes. `archived` reflects the TAB'S own toggle, read
     // off this request's query string — not `?released=1`, which Planning

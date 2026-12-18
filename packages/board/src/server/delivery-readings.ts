@@ -1,6 +1,5 @@
-import type { FleetReading, IssueAnswer, Landed, IssueIndexRow, PersonDirectory, TicketPlan, TicketSource } from '@plot-pm/domain';
-import type { ReleaseHoldView } from '@plot-pm/domain/entities/release-hold-person';
-import type { EditHold } from '@plot-pm/domain/rules/edit-hold';
+import type { FleetReading, IssueAnswer, Landed, PersonDirectory, TicketPlan, TicketSource } from '@plot-pm/domain';
+import type { IssueIndexRow } from '@plot-pm/domain/entities/issue-rows';
 import type { PrRecord } from '@plot-pm/domain/rules/pr-maps';
 import type { BoardInputs } from '@plot-pm/domain/workflows/board-inputs';
 import type { BuildBoardOptions } from './board.ts';
@@ -69,10 +68,6 @@ export interface DeliveryReadings {
   recordRefutedIssues(opts: BuildBoardOptions, keys: Iterable<string>): void;
   /** Whether the dispatcher left a log for the plan `slug`. */
   dispatchLogExists(repoRoot: string, slug: string): boolean;
-  /** The person hold of a release, or undefined where none holds or nothing reads. */
-  releaseHoldView(opts: BuildBoardOptions, checksWaitMs: number): Promise<ReleaseHoldView | undefined>;
-  /** The edit holds of this machine's desks, or undefined where they cannot be read. */
-  editHolds(opts: BuildBoardOptions): Promise<Extract<EditHold, { holds: true }>[] | undefined>;
   /** The age of the plan ref the fleet cache read, in seconds; null where unknown, undefined with no fleet. */
   planRefAgeSeconds(opts: BuildBoardOptions): number | null | undefined;
   /** The ticket rows and readings the Discovery lanes group, or null where no issue cache exists. */
@@ -112,8 +107,6 @@ export const NO_DELIVERY_READINGS: DeliveryReadings = {
   lastCompletePulse: () => null,
   recordRefutedIssues: () => undefined,
   dispatchLogExists: () => false,
-  releaseHoldView: async () => undefined,
-  editHolds: async () => undefined,
   planRefAgeSeconds: () => undefined,
   ticketLaneData: async () => null,
   keptClosedRows: () => null,

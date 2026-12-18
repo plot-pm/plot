@@ -1,5 +1,21 @@
-import type { RunLog } from '@plot-pm/domain/ports/run-log';
 import { encodePersonOutcome, type PersonAct } from '@plot-pm/domain/rules/person-outcome';
+
+/** One `person` line as a sink records it. */
+export interface PersonLineRecord {
+  plan: string;
+  branch: string;
+  pr: string;
+  head: string;
+  step: 'person';
+  outcome: string;
+  at: string;
+}
+
+/** Where a person line goes. No implementation of it is part of this repository. */
+export interface PersonLineSink {
+  /** Records one line; `ok: false` where the write failed. */
+  append: (line: PersonLineRecord) => Promise<{ ok: boolean }>;
+}
 
 /** One landed act of a person, and the line fields the act knows. */
 export interface PersonLine {
@@ -18,18 +34,18 @@ export interface PersonLine {
 }
 
 /**
- * Appends one `person` run-log line for an act a controller landed.
+ * Appends one `person` line for an act a controller landed.
  *
  * The outcome text is `<act>: <detail>`, built by `encodePersonOutcome`. A
  * caller appends only after the controller answered a landed result.
  *
- * @param log - the run log to append to.
+ * @param log - the sink to append to.
  * @param line - the act, its detail and the fields it knows.
  * @param now - the act's time, epoch milliseconds.
  * @returns whether the append succeeded; `false` for a detail
  *   `encodePersonOutcome` refuses. Never rejects.
  */
-export const appendPersonLine = async (log: RunLog, line: PersonLine, now: () => number = Date.now): Promise<boolean> => {
+export const appendPersonLine = async (log: PersonLineSink, line: PersonLine, now: () => number = Date.now): Promise<boolean> => {
   const outcome = encodePersonOutcome({ act: line.act, detail: line.detail });
   if (outcome.kind !== 'text') return false;
   try {
@@ -54,7 +70,7 @@ export const appendPersonLine = async (log: RunLog, line: PersonLine, now: () =>
  * A `refused` or `failed` outcome appends nothing. A failed append is reported
  * on `warn` and never changes the outcome.
  *
- * @param log - the run log to append to.
+ * @param log - the sink to append to.
  * @param act - the desk act: `continue`, `restart` or `amend`.
  * @param branch - the slice branch the act named.
  * @param outcome - the controller's answer; only `kind: 'started'` is a landed act.
@@ -62,7 +78,7 @@ export const appendPersonLine = async (log: RunLog, line: PersonLine, now: () =>
  * @returns `outcome` itself, unchanged. Never rejects.
  */
 export const appendDeskActLine = async <T extends { kind: string }>(
-  log: RunLog,
+  log: PersonLineSink,
   act: Extract<PersonAct, 'continue' | 'restart' | 'amend'>,
   branch: string,
   outcome: T,
@@ -70,7 +86,7 @@ export const appendDeskActLine = async <T extends { kind: string }>(
 ): Promise<T> => {
   if (outcome.kind !== 'started') return outcome;
   if (!(await appendPersonLine(log, { act, detail: branch, branch }))) {
-    warn(`plot: ${act}: ${branch} started, but could not append its person line to the run log\n`);
+    warn(`plot: ${act}: ${branch} started, but could not append its person line\n`);
   }
   return outcome;
 };

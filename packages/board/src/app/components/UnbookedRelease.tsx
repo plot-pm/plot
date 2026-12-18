@@ -1,10 +1,68 @@
 import { useContext, useState } from 'react';
 import type { ReleaseUnbooked } from '@plot-pm/domain/rules/release-unbooked';
 import type { LastFinish } from '@plot-pm/domain/entities/release-finish-record';
-import { unbookedReleaseRow } from '@plot-pm/domain/rules/delivery-row-form';
+import { REASON_VERB } from '@plot-pm/domain/rules/todo-list';
 import { finishReleaseVersion } from '../lib/release-finish.ts';
 import { blockedControl, WriteBlock } from '../lib/offline-copy.ts';
 import { MARKS_CELL, TUPLE_TRACKS } from './LinkTuple.tsx';
+
+/** The "Book as Released" button of an unbooked release. */
+export interface BookReleasedAction {
+  label: string;
+  /** The version `POST /api/release-finish` receives. */
+  version: string;
+  enabled: boolean;
+  /** Why the button is disabled; `null` where it is enabled. */
+  reason: string | null;
+}
+
+/**
+ * The "Book as Released" button of an unbooked release.
+ *
+ * @param unbooked - what the release owes.
+ * @param pending - a finish request for this release has not answered yet.
+ * @returns the button, enabled where a plan is owed, or a sprint is open that no unfinished Must plan holds,
+ *   and no request is pending; disabled with `sprint <slug> held open by unfinished Must: <slugs>; close it with
+ *   /plot-sprint close` where no plan is owed and Must plans hold the open sprint.
+ */
+export const bookReleasedAction = (unbooked: ReleaseUnbooked, pending = false): BookReleasedAction => {
+  const owes = unbooked.plans.length > 0 || unbooked.sprintOpen !== null;
+  const held = unbooked.plans.length === 0 ? unbooked.sprintHeld : null;
+  const reason = !owes
+    ? 'nothing is owed'
+    : held !== null
+      ? `sprint ${held.slug} held open by unfinished Must: ${held.musts.join(', ')}; close it with /plot-sprint close`
+      : pending
+        ? 'booking runs'
+        : null;
+  return { label: REASON_VERB.unbooked, version: unbooked.version, enabled: reason === null, reason };
+};
+
+/**
+ * The row of an unbooked release.
+ *
+ * @param unbooked - what the release owes.
+ * @param pending - a finish request for this release has not answered yet.
+ * @param lastFinish - the release's last recorded finish, or `null` where none reads.
+ * @returns the version, the status `unbooked · <version> · <n> plans`, the names, the button, and
+ *   `last finish: <reason>` where the last finish refused.
+ */
+const unbookedReleaseRow = (unbooked: ReleaseUnbooked, pending: boolean, lastFinish: LastFinish | null) => {
+  const n = unbooked.plans.length;
+  const sprint =
+    unbooked.sprintOpen === null
+      ? []
+      : [`sprint ${unbooked.sprintOpen} ${unbooked.sprintHeld === null ? 'open' : 'held open'}`];
+  const names = [...(n === 0 ? [] : [unbooked.plans.join(', ')]), ...sprint];
+  return {
+    tone: 'red',
+    object: unbooked.version,
+    status: `unbooked · ${unbooked.version} · ${n} plan${n === 1 ? '' : 's'}`,
+    names: names.length === 0 ? null : names.join(' · '),
+    action: bookReleasedAction(unbooked, pending),
+    lastFinish: lastFinish !== null && lastFinish.outcome === 'refused' ? `last finish: ${lastFinish.reason}` : null,
+  };
+};
 
 /**
  * The You › Unblock row of a merged release that still owes its bookings.

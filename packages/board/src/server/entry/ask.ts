@@ -132,10 +132,7 @@ export const askOnce = async (
         )
       : ask.question === 'fleet'
         ? await deliveryReadings().fleetState({ opts: ask.opts, estate: ask.estate })
-        : await boardState({
-            opts: { ...ask.opts, defaultBranchStore: ports.defaultBranch },
-            estate: ask.estate,
-          });
+        : await boardState({ opts: ask.opts, estate: ask.estate });
   return { value, estate, measured: true };
 };
 

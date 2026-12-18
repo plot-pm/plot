@@ -3,11 +3,9 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { inspect } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { channelAddressFor, installObjectsReader, machineSystem, shellContext } from '@plot-pm/domain/adapters';
-import { isAnswered } from '@plot-pm/domain';
-import { planStoreFor, scriptsFor, primeAgentSettings, renderPlanPage, renderStoryPage, renderDesignDocPage, documentRootOf, startBundleFor, type BuildBoardOptions } from './board.ts';
+import { installObjectsReader } from '@plot-pm/domain/adapters';
+import { planStoreFor, scriptsFor, primeAgentSettings, renderPlanPage, renderStoryPage, renderDesignDocPage, documentRootOf, type BuildBoardOptions } from './board.ts';
 import { releaseViewReadingFor } from './release-view-reading.ts';
-import { probeAppKeysAtBoardStart } from './app-key-probe.ts';
 import { boardAnswer } from './controllers/board-answer.ts';
 import { estateFromEnv } from './estate.ts';
 import { loadAndStartExtensions, registerBoardReadings } from './board-composition.ts';
@@ -86,16 +84,6 @@ const opts: BuildBoardOptions = {
   scriptsDir: process.env.PLOT_SCRIPTS_DIR ?? path.resolve(here, '..'),
 };
 
-/**
- * This process's own running bundle — its absolute path and content hash, read exactly once — true
- * process start, not a per-request `buildBoard` call. `spawnContractReadingFor`
- * reads this value as `bundleHash` and compares it against a fresh hash read on
- * every request; computing both sides fresh would make a rebuild on disk
- * unobservable, since "now" would always equal "now". `null` where the bundle
- * could not be hashed at start.
- */
-opts.startBundle = startBundleFor(opts, here);
-
 // ONE OBJECT READER FOR THE SERVER'S WHOLE LIFE: every `refsGit` the board
 // builds reads blobs and trees through it. A git older than 2.42 refuses the
 // start, on stderr and before the log takes over, so the launcher sees it.
@@ -133,17 +121,6 @@ if (!objectsInstall.installed && objectsInstall.why === 'git-version') {
 truncateInherited(1);
 truncateInherited(2);
 const boardLog = processLog(path.join(logDir(opts.repoRoot), 'board.log'));
-// THE SOCKET PATH COMES FROM THE ONE RULE fleetd binds by, so a long checkout
-// root finds the short per-user path. A refused per-user directory is logged
-// once, and the board runs with no channel.
-const channelAddress = ((): string | null => {
-  try {
-    return channelAddressFor(opts.repoRoot);
-  } catch (err) {
-    boardLog.write(`channel: ${err instanceof Error ? err.message : String(err)}; running without it\n`);
-    return null;
-  }
-})();
 const render = (parts: readonly unknown[]): string =>
   parts.map((part) => (typeof part === 'string' ? part : inspect(part))).join(' ');
 /**
@@ -239,13 +216,10 @@ const extensions = await loadAndStartExtensions(opts.repoRoot, here, (line) => c
 /**
  * The board's event stream, `GET /api/events`, served whatever extensions load.
  *
- * A tab an extension serves subscribes to it for live updates, so the hub
+ * A tab an extension serves attaches to it, so the hub
  * starts with the board rather than with an extension part.
  */
-const events = startEventHub({ address: channelAddress, log: (line) => boardLog.write(`${line}\n`) });
-opts.channelLink = () => events.link();
-opts.channelSnapshot = () => ({ link: events.snapshotLink(), held: events.snapshot() });
-opts.channelFindings = () => events.findings();
+const events = startEventHub();
 
 /**
  * The server halves of the loaded extensions that ship inside this bundle, started once.
@@ -255,7 +229,7 @@ opts.channelFindings = () => events.findings();
  */
 const parts = activeParts(extensions.map((e) => e.id));
 const serving: readonly BuiltinServing[] = parts.map((part) =>
-  part.start({ opts, estate, channelAddress, log: (line) => boardLog.write(`${line}\n`) }),
+  part.start({ opts, estate, channelAddress: null, log: (line) => boardLog.write(`${line}\n`) }),
 );
 const partWriteRoutes = parts.flatMap((part) => part.writeRoutes);
 
@@ -952,10 +926,5 @@ server.listen(REQUESTED_PORT, BIND_ADDRESSES[0], () => {
   // `BIND_ADDRESSES` finished binding got `ECONNREFUSED`.
   bindNext(BIND_ADDRESSES.slice(1), boundPort, listenExtra, {
     host: HOST,
-    afterReady: () => probeAppKeysAtBoardStart(opts.repoRoot, opts.scriptsDir ?? null, console.warn),
-    privateAddress: async () => {
-      const address = await machineSystem(shellContext(opts.repoRoot)).privateAddress();
-      return isAnswered(address) && address.value ? address.value : undefined;
-    },
   });
 });

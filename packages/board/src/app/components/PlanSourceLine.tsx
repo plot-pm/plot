@@ -1,6 +1,17 @@
-import { checksUnaskableNote, ciDisplayName, pagePlanRefAgeSeconds } from '@plot-pm/domain';
+import { pagePlanRefAgeSeconds } from '@plot-pm/domain/rules/plan-ref-age';
 import { useEffect, useRef, useState } from 'react';
 import type { PlanSource } from '../../contract/schema.ts';
+
+/** A CI system's display name as the connector supplies it, trimmed; `''` where none was supplied. */
+const ciDisplayName = (name: string): string => name.trim();
+
+/** The sentence the board says once when the host reports no check state for any pull request. */
+const checksUnaskableNote = (system: string): string => {
+  const name = ciDisplayName(system);
+  return name === ''
+    ? 'The host cannot report check states, so no build is known for any pull request here. This is a fact about the connector, not about the work.'
+    : `${name} reported no check state for any pull request here. This is a fact about the connector, not about the work.`;
+};
 
 /**
  * WHERE THE CARDS ABOVE CAME FROM — the board's plan estate, named and dated.
@@ -72,7 +83,7 @@ export function PlanSourceLine({
   frozen?: boolean;
   /**
    * Whether the host could not report checks for ANY pull request on this
-   * board — `checksUnaskable` over every card's PRs, decided in the domain.
+   * board — `checksUnaskableOn` over every card's PRs.
    *
    * ONE UNREACHABLE SERVICE IS NOT SEVENTY-TWO FINDINGS. A per-PR `checks not
    * asked` beside every number means *this pull request*; on a Jenkins team,
@@ -122,8 +133,7 @@ export function PlanSourceLine({
   //
   // Not amber: a host that carries no check rollup is a legitimate stack rather
   // than a fault in this run, the same reason a repo with no remote is reported
-  // and not scolded. The sentence is the domain's, so what this board claims
-  // about its own reach is asserted in a unit test rather than written here.
+  // and not scolded.
   const ciName = ciDisplayName(ci);
   const checksLine = checksUnaskable ? (
     <p

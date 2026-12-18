@@ -1,17 +1,13 @@
 import {
   hostShell,
   planStoreShell,
-  prIndexFile,
   refsGit,
 } from '@plot-pm/domain/adapters';
 import type { Host, PlanStore, Refs, StateHomeAnswer } from '@plot-pm/domain';
-import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
-import type { DefaultBranchStore, MainRunBlockingStore } from '@plot-pm/domain/ports/default-branch';
 
 import type { EstateSource, FleetStateQuery } from './controllers/board-state.ts';
 import { realEstateSource } from './controllers/board-state.ts';
 import type { BuildBoardOptions } from './board.ts';
-import { defaultBranchIn, mainRunBlockingIn, stateHomeFor } from './state-home.ts';
 
 /**
  * The driven side, as one process holds it.
@@ -33,24 +29,6 @@ export interface Estate {
    * not be one.
    */
   host: Host;
-  /**
-   * The checkout's record of what the host last said about its PRs.
-   *
-   * Added when `deliverabilityOf` was migrated to read it first: a branch the
-   * store answers from a `MERGED` row costs the host nothing, so the port
-   * travels beside `host` for the same reason that one does.
-   */
-  prIndex: PrIndexStore;
-  /**
-   * The default branch's CI reading, fleetd's own file.
-   *
-   * Travels beside `prIndex` for the same reason: a mock board gets a
-   * FIXTURE store rather than a real file, and the port is the seam that
-   * makes the swap invisible to whatever reads it.
-   */
-  defaultBranch: DefaultBranchStore;
-  /** The runs the default branch's head waits behind, fleetd's file beside `defaultBranch`, for the same reason. */
-  mainRunBlocking: MainRunBlockingStore;
   /**
    * The same estate in the shape the synchronous board still reads it.
    *
@@ -84,9 +62,6 @@ export const realEstate = (opts: EstateOptions): Estate => {
     planStore: planStoreShell(context),
     refs: refsGit(context),
     host: hostShell(context),
-    prIndex: prIndexFile({ cwd: opts.repoRoot }),
-    defaultBranch: defaultBranchIn(stateHomeFor(opts)),
-    mainRunBlocking: mainRunBlockingIn(stateHomeFor(opts)),
     source: realEstateSource,
   };
 };
@@ -142,13 +117,10 @@ export const estateFromEnv = (
 };
 
 /**
- * The board question for an estate: its source, and its default-branch store
- * as the store `buildBoard` reads.
+ * The board question for an estate: the options and the estate's source.
  *
  * `GET /api/board` and `plot-ask.mjs board` both ask through this, so the board
- * reads the default-branch reading from the estate the process chose. A real
- * estate reads `.plot/state/default-branch.json`; the mock estate reads its
- * null fixture.
+ * reads the estate the process chose.
  *
  * @param opts - where the repository and the scripts are.
  * @param estate - the estate this process serves.
@@ -156,12 +128,5 @@ export const estateFromEnv = (
  */
 export const boardQueryFor = (
   opts: BuildBoardOptions,
-  estate: Pick<Estate, 'defaultBranch' | 'source'> & Partial<Pick<Estate, 'mainRunBlocking'>>,
-): FleetStateQuery => ({
-  opts: {
-    ...opts,
-    defaultBranchStore: estate.defaultBranch,
-    ...(estate.mainRunBlocking === undefined ? {} : { mainRunBlockingStore: estate.mainRunBlocking }),
-  },
-  estate: estate.source,
-});
+  estate: Pick<Estate, 'source'>,
+): FleetStateQuery => ({ opts, estate: estate.source });

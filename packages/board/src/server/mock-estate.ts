@@ -97,20 +97,6 @@ export const mockEstate = (): Estate => {
     planStore: planStoreFixture({ plans }),
     refs: refsFixture({ defaultBranch: 'main', branches: [] }),
     host: hostFixture({ merged: [] }),
-    prIndex: {
-      location: async () => ({ ok: true, value: '' }),
-      read: async () => ({ ok: true, value: null }),
-      write: async () => ({ ok: true, value: undefined }),
-    },
-    defaultBranch: {
-      read: async () => ({ ok: true, value: null }),
-      write: async () => ({ ok: true, value: undefined }),
-    },
-    mainRunBlocking: {
-      read: async () => ({ ok: true, value: null }),
-      write: async () => ({ ok: true, value: undefined }),
-      remove: async () => ({ ok: true, value: undefined }),
-    },
     source: mockSource,
   };
 };

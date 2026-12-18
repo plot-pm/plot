@@ -11,11 +11,8 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { planningCloneGit } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
-import { briefPath } from '@plot-pm/domain/rules/brief-path';
+import { BRIEFS_DIR } from '@plot-pm/domain/rules/state-sync';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
-import { answerRecordFile } from '@plot-pm/domain/adapters/answer-record/answer-record-file';
-import { shellContext } from '@plot-pm/domain/adapters/scripts';
-import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 
 /**
  * The `node` entry point `plot-open-pr.sh` runs, once per slice PR.
@@ -43,9 +40,9 @@ import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
  * so a script asking the board to open its PR would be a script calling an
  * artifact that calls the script. Every reading about the branch, its plan and
  * its PRs arrives on stdin, taken by the shell that owns the git and host
- * calls. The entry takes two readings itself: the answers given to the
- * slice's desk, through the Trees port and the answer-record adapter, and the
- * declared planning clone, which names a plan and brief that live there.
+ * calls. The entry takes one reading itself: the declared planning clone,
+ * which names a plan and brief that live there. It passes no desk answers, so
+ * the PR body carries no answers section.
  *
  * **JSON IN, JSON OUT**, where the transition entries take tab-separated words:
  * the answer carries a multi-line markdown body, and a tab-separated wire would
@@ -177,31 +174,12 @@ export const requestFrom = (text: string): Request => {
 };
 
 /**
- * Read the answers given to the desk holding a branch.
+ * The path of a branch's brief, relative to the repository root.
  *
  * @param branch - the slice's branch.
- * @param repoRoot - the repository the desk belongs to.
- * @returns the `answered` rows for that desk, oldest first. A branch with no
- *   desk on this machine, an unreadable record, and a record with no rows all
- *   answer `[]`: the PR body then carries no answers section.
+ * @returns `.plot/briefs/<last segment of the branch>.md`.
  */
-export const readAnswers = async (
-  branch: string,
-  repoRoot: string,
-): Promise<readonly SlicePrAnswer[]> => {
-  if (branch === '') return [];
-  try {
-    const tree = await treesGit(shellContext(repoRoot)).forBranch(branch);
-    if (!tree.ok || tree.value === null) return [];
-    const rows = await answerRecordFile({ cwd: repoRoot }).rowsForDesk(tree.value.path);
-    if (!rows.ok) return [];
-    return rows.value
-      .filter((row) => row.outcome === 'answered')
-      .map(({ question, answer, author }) => ({ question, answer, author }));
-  } catch {
-    return [];
-  }
-};
+const briefPath = (branch: string): string => `${BRIEFS_DIR}/${branch.slice(branch.lastIndexOf('/') + 1)}.md`;
 
 /** A planning clone that holds the slice's plan, as the body names it. */
 export interface PlanPlace {
@@ -324,15 +302,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
   const text = Buffer.concat(chunks).toString('utf8');
-  let branch = '';
-  try {
-    branch = requestFrom(text).readings.branch;
-  } catch {
-    // run() reports the unreadable input.
-  }
   const repoRoot = process.env.PLOT_REPO_ROOT ?? process.cwd();
-  const answers = await readAnswers(branch, repoRoot);
   const scriptDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const place = await readPlace(repoRoot, scriptDir);
-  void endEntry(run(text, (s) => process.stdout.write(s), answers, place));
+  void endEntry(run(text, (s) => process.stdout.write(s), [], place));
 }

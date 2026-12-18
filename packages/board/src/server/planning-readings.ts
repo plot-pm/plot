@@ -1,15 +1,11 @@
-import type { Issue, IssueAnswer, IssueIndex, IssueIndexRow, Landed, TicketPlan } from '@plot-pm/domain';
-import { fleetdHeartbeatIn, trackerForIssues, HOST_ISSUE_LISTERS, TICKET_SOURCES, TRACKER_LISTERS } from '@plot-pm/domain/adapters';
+import type { Issue, IssueAnswer, Landed, TicketPlan } from '@plot-pm/domain';
+import { trackerForIssues, HOST_ISSUE_LISTERS, TICKET_SOURCES, TRACKER_LISTERS } from '@plot-pm/domain/adapters';
 import { HOST_BRANCH_URL_SCHEMES } from '@plot-pm/domain/adapters/host/host-branch-urls';
-import { issueIndexFile } from '@plot-pm/domain/adapters/issue-index/issue-index-file';
-import { ISSUE_INDEX_CLOSED_DAYS, ISSUE_INDEX_OPEN_LIMIT } from '@plot-pm/domain/entities/issue-index';
+import type { IssueIndexRow } from '@plot-pm/domain/entities/issue-rows';
 import { branchUrlBase } from '@plot-pm/domain/rules/branch-url';
-import { issueIntervalMs } from '@plot-pm/domain/rules/cadence';
-import { fleetdReadsIssues } from '@plot-pm/domain/rules/fleetd-live';
-import { offlineIssueRows } from '@plot-pm/domain/rules/issue-offline-fallback';
 import { issueAbsence, issueSource, type IssueSource } from '@plot-pm/domain/rules/issue-source';
 import { ticketSourceOf } from '@plot-pm/domain/rules/ownership';
-import { mapsOfRows, type PrRecord } from '@plot-pm/domain/rules/pr-maps';
+import type { PrRecord } from '@plot-pm/domain/rules/pr-maps';
 import { issueKey, type PlanMeta } from '../contract/schema.ts';
 import { planSlug, scriptsFor, type BuildBoardOptions } from './board.ts';
 import { defaultPlanMetas } from './default-plans.ts';
@@ -25,10 +21,21 @@ import {
 } from './delivery-readings.ts';
 import { realEstate } from './estate.ts';
 import { people } from './server-info.ts';
-import { stateHomeFor } from './state-home.ts';
 
-/** How long a PR index read serves before the file is read again, in milliseconds. */
-const PR_INDEX_READ_MS = 5_000;
+/** How many open issues one read asks for. */
+const ISSUE_INDEX_OPEN_LIMIT = 1000;
+
+/** How far back the closed issues are read, in days. */
+const ISSUE_INDEX_CLOSED_DAYS = 14;
+
+/** The refresh floor of the issue read, in milliseconds. */
+const ISSUE_REFRESH_MS = 120_000;
+
+/** What one page of an issue list costs, in milliseconds. */
+const ISSUE_PAGE_MS = 120_000;
+
+/** How long the issue read waits before its next read, given the requests the last read spent; never below {@link ISSUE_REFRESH_MS}. */
+const issueIntervalMs = (requests: number): number => Math.max(ISSUE_REFRESH_MS, requests * ISSUE_PAGE_MS);
 
 /** The open and closed rows the last issue read left, unfiltered. */
 interface IssueSets {
@@ -42,7 +49,6 @@ interface Entry {
   branchUrlBase: string;
   basics: Promise<void> | null;
   prs: Map<number, PrRecord> | null;
-  prsReadAt: number;
   issueSets: IssueSets | null;
   issueConnector: string | null;
   reading: IssueReading;
@@ -63,7 +69,6 @@ const entryFor = (opts: BuildBoardOptions): Entry => {
     branchUrlBase: '',
     basics: null,
     prs: null,
-    prsReadAt: 0,
     issueSets: null,
     issueConnector: null,
     reading: { issueAnswer: null, issueAbsence: null, issueError: null },
@@ -86,15 +91,6 @@ const readBasics = (opts: BuildBoardOptions, entry: Entry): Promise<void> => {
     entry.branchUrlBase = origin.ok ? branchUrlBase(origin.value, HOST_BRANCH_URL_SCHEMES) : '';
   })();
   return entry.basics;
-};
-
-/** Reads the PR index file of the backend into the PR map, at most once per {@link PR_INDEX_READ_MS}. */
-const readPrIndex = async (opts: BuildBoardOptions, entry: Entry): Promise<void> => {
-  const now = Date.now();
-  if (entry.backend === null || now - entry.prsReadAt < PR_INDEX_READ_MS) return;
-  entry.prsReadAt = now;
-  const held = await realEstate(opts).prIndex.read(entry.backend);
-  if (held.ok && held.value !== null) entry.prs = mapsOfRows(held.value.rows).byNumber;
 };
 
 /** One issue as the issue index holds it. */
@@ -128,39 +124,11 @@ const sourceOf = async (opts: BuildBoardOptions, entry: Entry): Promise<{ declar
   };
 };
 
-/** Installs the issue index fleetd writes, and asks the tracker nothing. */
-const installIndex = (entry: Entry, index: IssueIndex | null, expected: 'tracker' | 'git-host'): void => {
-  if (index === null) {
-    entry.reading = answered('unsupported', 'Open issues are not listed: the fleet has left no issue index to read.', null);
-    return;
-  }
-  if (index.source !== expected) {
-    entry.issueSets = null;
-    entry.reading = answered(
-      'failed',
-      null,
-      `the issue index holds issues from \`${index.source}\`, and this repository reads them from \`${expected}\``,
-    );
-    return;
-  }
-  if (index.connector) entry.issueConnector = index.connector;
-  entry.issueSets = { open: index.rows ?? [], closed: index.closed?.rows ?? [] };
-  if (index.answer === 'unsupported') {
-    entry.reading = answered('unsupported', issueAbsence(index.reason ?? ''), null);
-    return;
-  }
-  entry.reading = index.answer === 'failed'
-    ? answered('failed', null, index.reason ?? 'the issue gate failed to read open issues')
-    : answered('answered', null, null);
-};
-
 /**
  * Reads the open issues and the issues closed in the last
  * {@link ISSUE_INDEX_CLOSED_DAYS} days.
  *
- * Where fleetd's heartbeat says its issue reader runs, the rows come from
- * `issues.json` and the tracker is not asked. A failed open read keeps the
- * rows of the same connector, else the rows of a matching `issues.json`, and
+ * A failed open read keeps the rows of the same connector, else no rows, and
  * waits one issue interval before the next read.
  */
 const refreshIssues = async (opts: BuildBoardOptions, entry: Entry): Promise<void> => {
@@ -169,13 +137,6 @@ const refreshIssues = async (opts: BuildBoardOptions, entry: Entry): Promise<voi
   if (source.ask === 'nobody') {
     entry.issueSets = null;
     entry.reading = answered('unsupported', issueAbsence(source.reason), null);
-    entry.issueNextAt = startedAt + issueIntervalMs(1);
-    return;
-  }
-  const heartbeat = await fleetdHeartbeatIn(stateHomeFor(opts)).read();
-  if (fleetdReadsIssues(heartbeat.ok ? heartbeat.value : null, startedAt)) {
-    const held = await issueIndexFile({ cwd: opts.repoRoot }).read();
-    installIndex(entry, held.ok ? held.value : null, source.ask);
     entry.issueNextAt = startedAt + issueIntervalMs(1);
     return;
   }
@@ -194,13 +155,7 @@ const refreshIssues = async (opts: BuildBoardOptions, entry: Entry): Promise<voi
   }
   if (!said.ok) {
     const message = tracker.lastRefusal() ?? 'the issue read failed and said nothing';
-    const held = await issueIndexFile({ cwd: opts.repoRoot }).read();
-    const offline = offlineIssueRows({ memoryRows: kept?.open ?? null, index: held.ok ? held.value : null, ownSource: source.ask });
-    entry.issueSets = offline.from === 'memory'
-      ? kept
-      : offline.from === 'index'
-        ? { open: offline.rows, closed: held.ok ? (held.value?.closed?.rows ?? []) : [] }
-        : null;
+    entry.issueSets = kept;
     entry.reading = answered('failed', null, message);
     entry.issueBackoffUntil = Date.now() + issueIntervalMs(1);
     entry.issueNextAt = entry.issueBackoffUntil;
@@ -234,7 +189,6 @@ const issuesDue = (opts: BuildBoardOptions, entry: Entry): void => {
 const prime = async (opts: BuildBoardOptions): Promise<Entry> => {
   const entry = entryFor(opts);
   await readBasics(opts, entry);
-  await readPrIndex(opts, entry);
   issuesDue(opts, entry);
   return entry;
 };
@@ -426,8 +380,8 @@ export type RuntimeReadings = Partial<
 >;
 
 /**
- * Registers the readings Discovery and Planning show from the tracker, the
- * PR index and `origin`, and the closed-issue reader.
+ * Registers the readings Discovery and Planning show from the tracker and
+ * `origin`, and the closed-issue reader. The PR map stays unread (`null`).
  *
  * @param runtime - the pulse, the board inputs and the fleet state an
  *   extension supplies. Every reading it leaves out keeps its

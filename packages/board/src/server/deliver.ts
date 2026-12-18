@@ -19,7 +19,7 @@ import { recordActionReceipt } from './action-receipt.ts';
 import { deliveryReadings, pulseRegistered } from './delivery-readings.ts';
 import { isSameOrigin, readJsonBody, SLUG_RE } from './http.ts';
 import { bodyBranch } from './dispatch-reading.ts';
-import { planSlug } from '@plot-pm/domain/rules/auto-dispatch';
+import { planSlug } from '@plot-pm/domain/rules/release-scope';
 import { PlanMetaSchema } from '../contract/schema.ts';
 import {
   IDEA_COMMAND_KEY,

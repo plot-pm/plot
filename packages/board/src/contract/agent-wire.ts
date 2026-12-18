@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AgentStateSchema as DomainAgentStateSchema } from '@plot-pm/domain';
+import { WorkerStateSchema } from '@plot-pm/domain/entities/fleet';
 
 /**
  * How the registry answers *is this agent still running?* — one fact per pulse.
@@ -11,7 +11,7 @@ import { AgentStateSchema as DomainAgentStateSchema } from '@plot-pm/domain';
  * so the exit code cannot say whether the work is done and the tree refines
  * `finished`.
  *
- * BUILT FROM {@link DomainAgentStateSchema} rather than restated, so the two
+ * BUILT FROM the domain's {@link WorkerStateSchema}, which holds the same eight, so the two
  * cannot drift. This enum carried five members until 2026-09-04 and collapsed
  * `failed`, `ended`, `none` and `elsewhere` into `unknown` — answers
  * `plot-worker-state.sh` already gave and `bashLiveness` already received. The
@@ -31,7 +31,7 @@ import { AgentStateSchema as DomainAgentStateSchema } from '@plot-pm/domain';
  * `registry.ts` and the board read one definition.
  */
 export const AgentStateSchema = z.enum([
-  ...DomainAgentStateSchema.options,
+  ...WorkerStateSchema.options,
   'unknown',
 ]);
 export type AgentState = z.infer<typeof AgentStateSchema>;
