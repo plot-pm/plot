@@ -126,6 +126,14 @@ export const registerDeliveryReadings = (provider: DeliveryReadings | null): voi
   registered = provider;
 };
 
+/**
+ * Whether a provider answers the pulse.
+ *
+ * @param readings - the readings to ask.
+ * @returns false where the provider keeps the pulse of {@link NO_DELIVERY_READINGS}.
+ */
+export const pulseRegistered = (readings: DeliveryReadings): boolean => readings.pulse !== NO_DELIVERY_READINGS.pulse;
+
 /** Whether a provider is registered. */
 export const deliveryReadingsRegistered = (): boolean => registered !== null;
 

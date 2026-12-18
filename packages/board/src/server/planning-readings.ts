@@ -14,7 +14,7 @@ import { issueKey, type PlanMeta } from '../contract/schema.ts';
 import { planSlug, scriptsFor, type BuildBoardOptions } from './board.ts';
 import { defaultPlanMetas } from './default-plans.ts';
 import { registerIssuesClosedReader, type IssuesClosedAnswer } from './builtin-extensions.ts';
-import { NO_DELIVERY_READINGS, registerDeliveryReadings, type IssueReading, type TicketLaneData } from './delivery-readings.ts';
+import { NO_DELIVERY_READINGS, registerDeliveryReadings, type DeliveryReadings, type IssueReading, type TicketLaneData } from './delivery-readings.ts';
 import { realEstate } from './estate.ts';
 import { people } from './server-info.ts';
 import { stateHomeFor } from './state-home.ts';
@@ -337,14 +337,24 @@ const issueUrlBase = (opts: BuildBoardOptions, declaredTracker: string | null): 
   return source.ask === 'git-host' ? `${repo}issues/` : '';
 };
 
+/** The readings only the agent runtime answers, which an extension may supply. */
+export type RuntimeReadings = Partial<
+  Pick<DeliveryReadings, 'pulse' | 'pulseComplete' | 'lastCompletePulse' | 'boardInputs' | 'fleetState'>
+>;
+
 /**
  * Registers the readings Discovery and Planning show from the tracker, the
- * PR index and `origin`, and the closed-issue reader. Every reading only the
- * agent runtime answers keeps its {@link NO_DELIVERY_READINGS} answer.
+ * PR index and `origin`, and the closed-issue reader.
+ *
+ * @param runtime - the pulse, the board inputs and the fleet state an
+ *   extension supplies. Every reading it leaves out keeps its
+ *   {@link NO_DELIVERY_READINGS} answer, and `deliverability` then asks the
+ *   host for each slice's merge.
  */
-export const registerPlanningReadings = (): void => {
+export const registerPlanningReadings = (runtime: RuntimeReadings = {}): void => {
   registerDeliveryReadings({
     ...NO_DELIVERY_READINGS,
+    ...runtime,
     prsByNumber: (opts) => entryFor(opts).prs,
     branchUrlBase: (opts) => entryFor(opts).branchUrlBase,
     issueUrlBase,
