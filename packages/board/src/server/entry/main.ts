@@ -96,9 +96,10 @@ import { answered, failed, type PortResult } from '@plot-pm/domain';
  * **A module can register more commands** through `registerAskCommand`
  * (`ask-commands.ts`). The bundle entry imports such a module ahead of this
  * one, and `run` dispatches a registered command before every command below.
- * `fleet-ask-commands.ts` registers `release-claim`, `release-hold`,
+ * This bundle registers none: `release-claim`, `release-hold`,
  * `release-hold-lift`, `route-decide`, `ticket-plan-retry`, `edit-hold` and
- * `edit-hold-lift`.
+ * `edit-hold-lift` write records only the agent runtime reads, and the package
+ * that provides the runtime provides them.
  *
  * **`spike` answers one line of words, not JSON.** It reads a plan through the
  * plan store and answers `licensedSpike` over that one record: `licensed <branch> <date>`
@@ -868,7 +869,7 @@ export const run = async (
   const question = questionFrom(argv);
   if (!question) {
     process.stderr.write(
-      'usage: plot-ask.mjs <board|fleet> | deliverable <slug> <plan-file> | release-claim <branch> | merge <pr> <sha> | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse [--report] | ref-refusal | spawner [pid] [--lines] | spawner --from-board [--lines] | desk-states <desk>... | desk-quiet <desk>... | plangate --slug <slug> --default-branch <main> | metrics [--weeks N]\n',
+      'usage: plot-ask.mjs <board|fleet> | deliverable <slug> <plan-file> | merge <pr> <sha> | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse [--report] | ref-refusal | spawner [pid] [--lines] | spawner --from-board [--lines] | desk-states <desk>... | desk-quiet <desk>... | plangate --slug <slug> --default-branch <main> | metrics [--weeks N]\n',
     );
     return 2;
   }
