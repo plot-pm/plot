@@ -4,8 +4,8 @@ import { shownExtensions } from '../../src/app/lib/tab-renderers.ts';
 import type { BoardExtensionListing } from '../../src/contract/extension.ts';
 
 const listing: BoardExtensionListing[] = [
-  { id: 'delivery', label: 'Delivery', client: false },
-  { id: 'time', label: 'Time', client: true },
+  { id: 'delivery', label: 'Delivery', client: false, replaces: [] },
+  { id: 'time', label: 'Time', client: true, replaces: [] },
 ];
 
 describe('the Delivery tab shows only where a renderer is registered', () => {
@@ -20,12 +20,12 @@ describe('the Delivery tab shows only where a renderer is registered', () => {
   });
 
   it('keeps a delivery entry with a client where no Delivery renderer is registered', () => {
-    const outside: BoardExtensionListing[] = [{ id: 'delivery', label: 'Delivery', client: true }];
+    const outside: BoardExtensionListing[] = [{ id: 'delivery', label: 'Delivery', client: true, replaces: [] }];
     expect(shownExtensions(outside, false)).toEqual(outside);
   });
 
   it('drops a delivery entry with no client where no Delivery renderer is registered', () => {
-    expect(shownExtensions([{ id: 'delivery', label: 'Delivery', client: false }], false)).toEqual([]);
+    expect(shownExtensions([{ id: 'delivery', label: 'Delivery', client: false, replaces: [] }], false)).toEqual([]);
   });
 
   it('answers null before the listing answers', () => {

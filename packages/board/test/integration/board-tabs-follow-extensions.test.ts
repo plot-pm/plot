@@ -47,7 +47,7 @@ describe('the board lists the tab extensions it loads', () => {
   };
 
   it('lists the in-repo Delivery extension where the plugin root registers it', async () => {
-    expect(await listed(ARTIFACT)).toEqual({ extensions: [{ id: 'delivery', label: 'Delivery', client: false }] });
+    expect(await listed(ARTIFACT)).toEqual({ extensions: [{ id: 'delivery', label: 'Delivery', client: false, replaces: [] }] });
   });
 
   it('lists no extension where the plugin root carries no board-extension.json', async () => {
@@ -67,7 +67,7 @@ describe('the board lists the tab extensions it loads', () => {
       copyFileSync(path.join(PACKAGE, file), path.join(installed, file));
     }
     expect(await listed(path.join(installed, 'dist', 'board-server.mjs'))).toEqual({
-      extensions: [{ id: 'delivery', label: 'Delivery', client: false }],
+      extensions: [{ id: 'delivery', label: 'Delivery', client: false, replaces: [] }],
     });
   });
 });

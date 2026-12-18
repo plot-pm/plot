@@ -129,7 +129,7 @@ describe('board extension loader', () => {
     const root = pluginRoot({ 'board-extension.json': '{"module":"ext/index.ts"}', 'ext/index.ts': MODULE, 'client.mjs': CLIENT });
     const { extensions, lines } = await load(registryOf([root]));
     expect(lines).toEqual([]);
-    expect(extensionListing(extensions)).toEqual([{ id: 'release', label: 'Release', client: true }]);
+    expect(extensionListing(extensions)).toEqual([{ id: 'release', label: 'Release', client: true, replaces: [] }]);
   });
 
   it('mounts the routes under /api/ext/<id>/ and serves the client module', async () => {
@@ -247,8 +247,8 @@ describe('a same-id extension with a client takes over one without', () => {
       ['later', later],
     ]);
     expect(extensionListing(extensions)).toEqual([
-      { id: 'delivery', label: 'Outside delivery', client: true },
-      { id: 'later', label: 'Later', client: false },
+      { id: 'delivery', label: 'Outside delivery', client: true, replaces: [] },
+      { id: 'later', label: 'Later', client: false, replaces: [] },
     ]);
   });
 
@@ -274,5 +274,48 @@ describe('a same-id extension with a client takes over one without', () => {
     const { extensions, lines } = await load(registryOf([second]), first);
     expect(extensions.map((e) => e.root)).toEqual([first]);
     expect(lines).toEqual([expect.stringContaining("id 'delivery' is already loaded")]);
+  });
+});
+
+describe('an extension declares the views it replaces', () => {
+  const moduleOf = (id: string, replaces: string): string =>
+    `export const id = '${id}';\nexport const label = '${id}';\nexport const replaces = ${replaces};\n`;
+  const rootOf = (id: string, replaces: string): string =>
+    pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': moduleOf(id, replaces) });
+
+  it('lists a known view name', async () => {
+    const { extensions, lines } = await load(registryOf([rootOf('owner', "['release']")]));
+    expect(lines).toEqual([]);
+    expect(extensionListing(extensions)).toEqual([{ id: 'owner', label: 'owner', client: false, replaces: ['release'] }]);
+  });
+
+  it.each([
+    ['an unknown name', "['backlog', 'release']", ["[board] board extension 'owner' replaces unknown view 'backlog'; ignored"], ['release']],
+    ['a name in another case', "['Release']", ["[board] board extension 'owner' replaces unknown view 'Release'; ignored"], []],
+    ['a non-string entry', "[42, 'release']", ["[board] board extension 'owner' replaces unknown view '42'; ignored"], ['release']],
+    ['a value that is not a list', "'release'", ["[board] board extension 'owner' replaces is not a list; ignored"], []],
+  ])('drops %s, logs it, and still loads the extension', async (_, value, logged, kept) => {
+    const { extensions, lines } = await load(registryOf([rootOf('owner', value)]));
+    expect(lines).toEqual(logged);
+    expect(extensions.map((e) => e.id)).toEqual(['owner']);
+    expect(extensionListing(extensions)[0]?.replaces).toEqual(kept);
+  });
+
+  it('logs a second extension that also replaces release and names the first as owner', async () => {
+    const { extensions, lines } = await load(registryOf([rootOf('first', "['release']"), rootOf('second', "['release']")]));
+    expect(extensions.map((e) => e.id)).toEqual(['first', 'second']);
+    expect(lines).toEqual(["[board] board extension 'second' also replaces 'release'; 'first' owns it"]);
+  });
+
+  it('lists the replaces of the extension that takes over a same-id one', async () => {
+    const own = pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': "export const id = 'delivery';\nexport const label = 'Delivery';\n" });
+    const outside = pluginRoot({
+      'board-extension.json': '{"module":"ext.ts"}',
+      'ext.ts': "export const id = 'delivery';\nexport const label = 'Outside';\nexport const client = 'client.mjs';\nexport const replaces = ['release'];\n",
+      'client.mjs': CLIENT,
+    });
+    const { extensions, lines } = await load(registryOf([outside]), own);
+    expect(lines).toEqual([]);
+    expect(extensionListing(extensions)).toEqual([{ id: 'delivery', label: 'Outside', client: true, replaces: ['release'] }]);
   });
 });
