@@ -227,6 +227,9 @@ add packages/board/src/server/fleet-readings.ts
 add packages/board/src/server/fleet-routes.ts
 add packages/board/src/server/release-hold-lift.ts
 
+# Present while 25 files remain: the agent-run closure that kept board files
+# (server/role-run-for.ts, entry/prompt-exit.ts, entry/ladder.ts,
+# entry/local-checks.ts, server/board-run.ts) still import.
 group domain present
 row 211 `packages/domain/src/rules/`
 glob packages/domain/src/rules/admission-*
@@ -529,7 +532,7 @@ add packages/domain/src/rules/controller-work-refusal.ts
 add packages/domain/src/workflows/reconcile-estate.ts
 add packages/domain/src/workflows/merged-name.ts
 
-group tests present
+group tests removed
 row - `test/reconcile/`, `test/e2e/`, `packages/*/test/`, `packages/domain/corpus/`
 
 # Kept although a glob above matches it (the plan's kept list).

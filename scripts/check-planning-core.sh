@@ -17,16 +17,21 @@
 #   (1) a file outside the set imports, sources or spawns a path in the set,
 #       counted per directory: `packages/domain/src` (outside `adapters/`),
 #       `packages/domain/src/adapters`, `packages/board/src`,
-#       `skills/plot/scripts` and `.github/workflows`. A count may only fall.
-#       An import is resolved to a path and the path is matched against the
-#       globs; a stem is never grepped. A file inside the set is no importer.
-#   (2) the number of tracked files the set's globs match grows. A file on an
-#       `add` line of the manifest is not counted.
+#       `skills/plot/scripts` and `.github/workflows`. An import of a file of a
+#       group marked `removed` is refused outright; every other count may only
+#       fall, a script or bundle named in a string included, since a kept
+#       file may name a script the plugin ships. An import is resolved to a
+#       path and the path is matched against the globs; a stem is never
+#       grepped. A file inside the set is no importer.
+#   (2) a group marked `removed` holds a tracked file, its `add` lines
+#       included, or the number of tracked files the globs of the `present`
+#       groups match grows. A file on an `add` line is not counted as growth.
 #   (3) for a group marked `removed`, a public SKILL.md, README.md, CLAUDE.md,
 #       AGENTS.md or hooks/hooks.json names one of its skills, scripts or bundles.
 #   (4) for a group marked `removed`, packages/board/dist/bundle-inputs.json
 #       lists one of its sources for a shipped bundle. A missing map is "rule 4
 #       not asked", printed as one line, and not a pass.
+#   (5) a `keep` line of the manifest matches no tracked file.
 #
 # The rules live in `scripts/planning-core.ts`; this script resolves the base.
 #

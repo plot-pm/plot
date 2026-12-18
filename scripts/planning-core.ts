@@ -510,19 +510,31 @@ const check = (baseRev: string, baseDesc: string): number => {
     for (const p of problems) console.error(`  ${p}`);
   } else say(`manifest: every row matches the ### Move set table of ${m.plan}`);
 
-  // (1) crossings per counted directory
+  // (1) crossings per counted directory: an import into a removed group holds at zero;
+  //     every other reference, a script or bundle named in a string included, may only fall
+  const model = setModel(m);
+  const removedNames = new Set(m.groups.filter((g) => g.state === 'removed').map((g) => g.name));
+  const intoRemoved = (r: Ref) => !r.named && removedNames.has(model.groupOf(r.target) ?? '');
   const before = crossings(baseRev, m);
   const after = crossings('HEAD', m);
   for (const dir of COUNTED) {
     const b = count(before, dir);
     const a = count(after, dir);
     say(`rule 1: ${dir}: ${a} reference(s) into the set now, ${b} at ${baseDesc}`);
-    if (a > b) {
-      const old = new Set(before.get(dir)!.map((r) => r.key));
-      refuse(`rule 1: ${dir} gained ${a - b} reference(s) into the set:`);
+    const absolute = [...new Map(after.get(dir)!.filter(intoRemoved).map((r) => [r.key, r] as const)).values()];
+    if (absolute.length) {
+      refuse(`rule 1: ${dir} holds ${absolute.length} import(s) of a removed group:`);
+      for (const r of absolute) console.error(`  ${r.importer} -> ${r.target} (${model.groupOf(r.target)})`);
+      console.error('  A removed group holds at zero imports. Cut the import.');
+    }
+    const present = (refs: Ref[]) => refs.filter((r) => !intoRemoved(r));
+    const pb = new Set(present(before.get(dir)!).map((r) => r.key));
+    const pa = new Set(present(after.get(dir)!).map((r) => r.key));
+    if (pa.size > pb.size) {
+      refuse(`rule 1: ${dir} gained ${pa.size - pb.size} reference(s) into the set:`);
       const shown = new Set<string>();
       for (const r of after.get(dir)!) {
-        if (old.has(r.key) || shown.has(r.key)) continue;
+        if (pb.has(r.key) || shown.has(r.key) || intoRemoved(r)) continue;
         shown.add(r.key);
         console.error(`  ${r.importer} -> ${r.target}`);
       }
@@ -530,27 +542,43 @@ const check = (baseRev: string, baseDesc: string): number => {
     }
   }
 
-  // (2) the set does not grow
-  const model = setModel(m);
-  const rowSet = (rev: string) => {
-    const files = listTree(rev);
-    return new Set(m.groups.flatMap((g) => g.rows.flatMap((r) => model.rowFiles(r, files))));
+  // (2) a removed group holds no tracked file; the rest of the set does not grow
+  const headTree = listTree('HEAD');
+  const removedFiles = headTree.filter((f) => removedNames.has(model.groupOf(f) ?? ''));
+  if (removedFiles.length) {
+    refuse(`rule 2: ${removedFiles.length} tracked file(s) of a removed group:`);
+    for (const f of removedFiles) console.error(`  ${f} (${model.groupOf(f)})`);
+    console.error(`  A removed group holds zero tracked files. Delete the file, or name it on a keep line in ${MANIFEST} if a kept file needs it.`);
+  }
+  const rowSet = (rev: string, groups: Group[]) => {
+    const files = rev === 'HEAD' ? headTree : listTree(rev);
+    return new Set(groups.flatMap((g) => g.rows.flatMap((r) => model.rowFiles(r, files))));
   };
-  const setBefore = rowSet(baseRev);
-  const setAfter = rowSet('HEAD');
+  const presentGroups = m.groups.filter((g) => g.state === 'present');
+  const setBefore = rowSet(baseRev, m.groups);
+  const setAfter = rowSet('HEAD', m.groups);
   say(`rule 2: ${setAfter.size} tracked file(s) in the set now, ${setBefore.size} at ${baseDesc}`);
-  if (setAfter.size > setBefore.size) {
-    refuse(`rule 2: the set grew by ${setAfter.size - setBefore.size} file(s); new paths inside a set glob:`);
-    for (const f of setAfter) if (!setBefore.has(f)) console.error(`  ${f}`);
+  const presentBefore = rowSet(baseRev, presentGroups);
+  const presentAfter = rowSet('HEAD', presentGroups);
+  if (presentAfter.size > presentBefore.size) {
+    refuse(`rule 2: the set grew by ${presentAfter.size - presentBefore.size} file(s); new paths inside a set glob:`);
+    for (const f of presentAfter) if (!presentBefore.has(f)) console.error(`  ${f}`);
     console.error(`  The move set may only shrink. Put new code outside its globs, or name a file that joins it on an add line in ${MANIFEST}.`);
   }
+
+  // (5) every keep line names a tracked file
+  const staleKeeps = m.keeps.filter((k) => !headTree.some(matcher(k)));
+  if (staleKeeps.length) {
+    refuse(`rule 5: ${staleKeeps.length} keep line(s) of ${MANIFEST} name no tracked file:`);
+    for (const k of staleKeeps) console.error(`  keep ${k}`);
+    console.error('  A keep line exists because a kept file needs the path. Restore the file, or remove the line if nothing needs it.');
+  } else say(`rule 5: every keep line names a tracked file (${m.keeps.length})`);
 
   // (3) public docs of a removed group
   const removed = m.groups.filter((g) => g.state === 'removed');
   if (removed.length === 0) say('rule 3: no group reads removed');
   else {
-    const headFiles = listTree('HEAD');
-    const docs = headFiles.filter((f) => PUBLIC_DOC.test(f) && !f.includes('node_modules/') && model.groupOf(f) === null);
+    const docs = headTree.filter((f) => PUBLIC_DOC.test(f) && !f.includes('node_modules/') && model.groupOf(f) === null);
     const blobs = readBlobs('HEAD', docs);
     let hits = 0;
     for (const g of removed) {
