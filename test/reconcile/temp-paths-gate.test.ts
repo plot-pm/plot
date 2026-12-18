@@ -91,11 +91,7 @@ passes('mktemp in scripts/, which is outside the mktemp rule', script('d=$(mktem
 passes('mktemp inside plot-tmp.sh itself', script('x=$(mktemp -d "${TMPDIR:-/tmp}/plot-$2.XXXXXX")', 'trap _plot_tmp_on_exit EXIT'),
   'skills/plot/scripts/plot-tmp.sh');
 
-// THE LIVE LIST IS EMPTY TODAY. It was one entry, `plot-reap.sh`'s own
-// `/private/tmp` normalisation; `the-reaper-becomes-a-command` moved that
-// logic into `packages/board/src/server/entry/reap.ts`, outside the trees
-// this gate scans, and the shell file left behind carries no exception-worthy
-// line at all. So these two tests — proving an exception can pass AND that a
+// THE LIVE LIST IS EMPTY TODAY. So these two tests — proving an exception can pass AND that a
 // stale one is refused — run the gate's OWN body with the real `EXCEPTIONS`
 // value spliced out and a constructed one substituted; the mechanism they
 // prove does not depend on any exception currently being live.

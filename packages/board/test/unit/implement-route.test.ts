@@ -33,8 +33,8 @@ import {
 } from '../../src/server/implement.ts';
 import { rmTree } from '../helpers.ts';
 import { boardRunsSettled } from '../../src/server/board-run.ts';
-import { implementRunning } from '@plot-pm/fleet/shared/implement-run';
-import { startReadingFromPulses } from '@plot-pm/fleet/shared/dispatch-command';
+import { implementRunning } from '../../src/server/implement-run.ts';
+import { dispatchReadingForPulses } from '@plot-pm/domain/rules/pulse-branch';
 import type { FleetReading } from '@plot-pm/domain';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
@@ -329,7 +329,7 @@ describe('a partial pulse that has not reached the plan', () => {
     const got = await post({
       repoRoot: dir,
       body: { slug: SLUG },
-      startReading: (_o, s, b) => startReadingFromPulses(partial, false, null, s, b),
+      startReading: (_o, s, b) => dispatchReadingForPulses(partial, false, null, s, b),
     });
     assert.equal(got.status, 409);
     assert.equal(got.body.reason, 'pulse-partial');

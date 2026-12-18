@@ -12,7 +12,7 @@ import {
   implementRunning,
   implementStatePath,
   startImplement,
-} from '@plot-pm/fleet/shared/implement-run';
+} from '../../src/server/implement-run.ts';
 import { endHeldRuns, parseRunMarker, readRunState } from '../../src/server/board-run.ts';
 import { rmTree } from '../helpers.ts';
 

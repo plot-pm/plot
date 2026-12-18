@@ -29,9 +29,6 @@ importers:
       '@plot-pm/domain':
         specifier: workspace:*
         version: link:../domain
-      '@plot-pm/fleet':
-        specifier: workspace:*
-        version: link:../fleet
       '@radix-ui/react-checkbox':
         specifier: ^1.3.0
         version: 1.3.7(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)

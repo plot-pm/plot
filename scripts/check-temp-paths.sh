@@ -38,10 +38,7 @@
 # THE EXCEPTIONS, each matched by file, rule and a fragment of the line
 # ---------------------------------------------------------------------------
 #
-# None today. `plot-reap.sh`'s `/private/tmp` normalisation moved to
-# `packages/board/src/server/entry/reap.ts` with `the-reaper-becomes-a-command`
-# — outside the trees this gate scans — and the shell file left behind is a
-# launcher with no temp-path handling of its own.
+# None today.
 #
 # An exception whose file exists and whose line no longer matches FAILS the
 # gate, so the list can only shrink.

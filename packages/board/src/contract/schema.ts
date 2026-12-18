@@ -23,7 +23,7 @@ import {
   type SprintState,
 } from '@plot-pm/domain';
 import { MainRunBlockedReadingSchema } from '@plot-pm/domain/entities/main-run-blocking';
-import { AgentStateSchema, AgentIdentitySchema, type AgentState, type AgentIdentity } from '@plot-pm/fleet/shared/agent-wire';
+import { AgentStateSchema, AgentIdentitySchema, type AgentState, type AgentIdentity } from './agent-wire.ts';
 import { CardFactsSchema, knownSchema, PlanStateSchema, RefSchema } from '@plot-pm/domain/entities/card-facts';
 
 /**
@@ -4041,8 +4041,7 @@ export const TicketPlanSchema = z.object({
  * looked*. Absent is not a guess, which is why a stale record can never
  * masquerade as a live one.
  *
- * Defined in `@plot-pm/fleet/shared/agent-wire`, beside the fleet's
- * `registry.ts`, and re-exported here for the board's importers.
+ * Defined in `./agent-wire.ts` and re-exported here for the board's importers.
  */
 export { AgentStateSchema };
 export type { AgentState };
@@ -4177,8 +4176,7 @@ export const ProcessGroupSchema = z.object({
  * Whether an agent's identity was declared or inferred — the fleet's copy of
  * the domain's `AgentIdentitySchema`.
  *
- * Defined in `@plot-pm/fleet/shared/agent-wire`, beside the fleet's
- * `registry.ts`, and re-exported here for the board's importers.
+ * Defined in `./agent-wire.ts` and re-exported here for the board's importers.
  */
 export { AgentIdentitySchema };
 export type { AgentIdentity };

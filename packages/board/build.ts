@@ -567,31 +567,9 @@ await esbuild.build({
 fs.copyFileSync(planStateArtifact, shippedPlanState);
 fs.chmodSync(shippedPlanState, 0o755);
 
-// A pinned verification run: prepare, claims, fold and record.
-//
-// Its own artifact for the reason the issue-status one is: it spawns git, pnpm
-// and plot-host.sh, which plot-transition.mjs does not.
-const verifyArtifact = path.join(here, 'dist/plot-verify.mjs');
-const shippedVerify = path.join(here, '../../skills/plot/scripts/board/plot-verify.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/verify.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: verifyArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(verifyArtifact, shippedVerify);
-fs.chmodSync(shippedVerify, 0o755);
-
 // A person's spec-run control: restart, status.
 //
-// Its own artifact for the same reason verify's is: it spawns git and
+// Its own artifact because it spawns git and
 // plot-host.sh.
 const designArtifact = path.join(here, 'dist/plot-design.mjs');
 const shippedDesign = path.join(here, '../../skills/plot/scripts/board/plot-design.mjs');
@@ -1422,31 +1400,6 @@ await esbuild.build({
 
 fs.copyFileSync(stateSyncArtifact, shippedStateSync);
 fs.chmodSync(shippedStateSync, 0o755);
-// The write probe: one `-p` run of the project's prompt file in a scratch
-// desk, reachable from `plot-fleetctl.sh --start` and from `registryd-main.ts`
-// before `--once` hands a slice to an agent. Reads no plan and writes no ref —
-// `writeProbeShell` cuts and removes its own scratch directory.
-const writeProbeArtifact = path.join(here, 'dist/plot-write-probe.mjs');
-const shippedWriteProbe = path.join(here, '../../skills/plot/scripts/board/plot-write-probe.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/write-probe.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: writeProbeArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-  // It imports the fleet's prompt entry for its resolver, whose own run block
-  // would otherwise match this bundle's argv[1].
-  define: { PLOT_EMBEDDED: 'true' },
-});
-
-fs.copyFileSync(writeProbeArtifact, shippedWriteProbe);
-fs.chmodSync(shippedWriteProbe, 0o755);
-
 // `plot-deliver.sh`'s mechanical half — the ranking's confirmed first
 // operator-command script (the-shell-shrinks-into-the-domain, slice 4). Not a
 // readings-in/decision-out bundle like the others above: this one creates the
@@ -2002,29 +1955,6 @@ await esbuild.build({
 fs.copyFileSync(pinnedDeleteArtifact, shippedPinnedDelete);
 fs.chmodSync(shippedPinnedDelete, 0o755);
 
-// The estate sweep's mechanical half — same reason as plot-deliver.mjs above:
-// `plot-reap.sh` gathered its readings and asked `rules/reapable.ts` through a
-// path derived from its own checkout, which resolves only inside the plot
-// checkout and not the published npm layout. `plot-reap.sh` keeps its name as
-// a launcher, because the skills, hooks and tests below name its `.sh` path.
-const reapArtifact = path.join(here, 'dist/plot-reap.mjs');
-const shippedReap = path.join(here, '../../skills/plot/scripts/board/plot-reap.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/reap.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: reapArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(reapArtifact, shippedReap);
-fs.chmodSync(shippedReap, 0o755);
-
 // The ref a plan path's records are read at, for `plot-dispatch.sh` and
 // `plot-reconcile-scan.sh`: the declared `State branch` where it holds the
 // path, else `origin/<default>`. Asked only where a key is declared.
@@ -2067,28 +1997,6 @@ await esbuild.build({
 fs.copyFileSync(reviewBypassArtifact, shippedReviewBypass);
 fs.chmodSync(shippedReviewBypass, 0o755);
 
-// A pull request's review, run as `node board/plot-review.mjs`.
-//
-// Its own artifact for the reason the verify one is: it spawns git and
-// plot-host.sh, and it runs an agent through the AgentRun port.
-const reviewArtifact = path.join(here, 'dist/plot-review.mjs');
-const shippedReview = path.join(here, '../../skills/plot/scripts/board/plot-review.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/review.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: reviewArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-});
-
-fs.copyFileSync(reviewArtifact, shippedReview);
-fs.chmodSync(shippedReview, 0o755);
-
 // The plan walk for `plot-fleet-scan.sh` under `PLOT_SCAN_WALK=domain`: the
 // estate, branch, desk and assembly stages run in process and print one caller
 // mode's answer.
@@ -2109,28 +2017,6 @@ await esbuild.build({
 
 fs.copyFileSync(scanWalkArtifact, shippedScanWalk);
 fs.chmodSync(shippedScanWalk, 0o755);
-
-// ONE LINE, for the bundle-set derivation's reason above.
-const startCommandArtifact = path.join(here, 'dist/plot-start-command.mjs');
-const shippedStartCommand = path.join(here, '../../skills/plot/scripts/board/plot-start-command.mjs');
-
-await esbuild.build({
-  entryPoints: [path.join(here, 'src/server/entry/start-command.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outfile: startCommandArtifact,
-  minify: true,
-  legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
-  // It imports the fleet's prompt entry for its charter reader, whose own run
-  // block would otherwise match this bundle's argv[1].
-  define: { PLOT_EMBEDDED: 'true' },
-});
-
-fs.copyFileSync(startCommandArtifact, shippedStartCommand);
-fs.chmodSync(shippedStartCommand, 0o755);
 
 // The task state, reachable from the classifier that answers it.
 //
@@ -2182,7 +2068,6 @@ const deskRootKb = (fs.statSync(shippedDeskRoot).size / 1024).toFixed(1);
 const issueSourceKb = (fs.statSync(shippedIssueSource).size / 1024).toFixed(1);
 const issueStatusKb = (fs.statSync(shippedIssueStatus).size / 1024).toFixed(1);
 const planStateKb = (fs.statSync(shippedPlanState).size / 1024).toFixed(1);
-const verifyKb = (fs.statSync(shippedVerify).size / 1024).toFixed(1);
 const promptExitKb = (fs.statSync(shippedPromptExit).size / 1024).toFixed(1);
 const localChecksKb = (fs.statSync(shippedLocalChecks).size / 1024).toFixed(1);
 const deliverKb = (fs.statSync(shippedDeliver).size / 1024).toFixed(1);
@@ -2197,7 +2082,6 @@ const planForBranchKb = (fs.statSync(shippedPlanForBranch).size / 1024).toFixed(
 const recordPrKb = (fs.statSync(shippedRecordPr).size / 1024).toFixed(1);
 const stateCutKb = (fs.statSync(shippedStateCut).size / 1024).toFixed(1);
 const stateSyncKb = (fs.statSync(shippedStateSync).size / 1024).toFixed(1);
-const writeProbeKb = (fs.statSync(shippedWriteProbe).size / 1024).toFixed(1);
 const agentSettingsKb = (fs.statSync(shippedAgentSettings).size / 1024).toFixed(1);
 const agentStateKb = (fs.statSync(shippedAgentState).size / 1024).toFixed(1);
 const briefBookKb = (fs.statSync(shippedBriefBook).size / 1024).toFixed(1);
@@ -2205,9 +2089,7 @@ const claimAnswerKb = (fs.statSync(shippedClaimAnswer).size / 1024).toFixed(1);
 const emptyClaimKb = (fs.statSync(shippedEmptyClaim).size / 1024).toFixed(1);
 const movableKb = (fs.statSync(shippedMovable).size / 1024).toFixed(1);
 const pinnedDeleteKb = (fs.statSync(shippedPinnedDelete).size / 1024).toFixed(1);
-const reapKb = (fs.statSync(shippedReap).size / 1024).toFixed(1);
 const recordRefKb = (fs.statSync(shippedRecordRef).size / 1024).toFixed(1);
-const startCommandKb = (fs.statSync(shippedStartCommand).size / 1024).toFixed(1);
 const taskKb = (fs.statSync(shippedTask).size / 1024).toFixed(1);
 console.log(`Built board-server.mjs (${kb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-ask.mjs (${askKb} KB) → skills/plot/scripts/board/`);
@@ -2233,7 +2115,6 @@ console.log(`Built plot-desk-root.mjs (${deskRootKb} KB) → skills/plot/scripts
 console.log(`Built plot-issue-source.mjs (${issueSourceKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-issue-status.mjs (${issueStatusKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-plan-state.mjs (${planStateKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-verify.mjs (${verifyKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-prompt-exit.mjs (${promptExitKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-local-checks.mjs (${localChecksKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-deliver.mjs (${deliverKb} KB) → skills/plot/scripts/board/`);
@@ -2248,7 +2129,6 @@ console.log(`Built plot-plan-for-branch.mjs (${planForBranchKb} KB) → skills/p
 console.log(`Built plot-record-pr.mjs (${recordPrKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-state-cut.mjs (${stateCutKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-state-sync.mjs (${stateSyncKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-write-probe.mjs (${writeProbeKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-agent-settings.mjs (${agentSettingsKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-agent-state.mjs (${agentStateKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-brief-book.mjs (${briefBookKb} KB) → skills/plot/scripts/board/`);
@@ -2256,9 +2136,7 @@ console.log(`Built plot-claim-answer.mjs (${claimAnswerKb} KB) → skills/plot/s
 console.log(`Built plot-empty-claim.mjs (${emptyClaimKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-movable.mjs (${movableKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-pinned-delete.mjs (${pinnedDeleteKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-reap.mjs (${reapKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-record-ref.mjs (${recordRefKb} KB) → skills/plot/scripts/board/`);
-console.log(`Built plot-start-command.mjs (${startCommandKb} KB) → skills/plot/scripts/board/`);
 console.log(`Built plot-task.mjs (${taskKb} KB) → skills/plot/scripts/board/`);
 console.log(`Vendored ${vendoredScripts.join(', ')} → package root (npm standalone)`);
 

@@ -9,21 +9,21 @@ import type { DispatchReadingFor } from '@plot-pm/domain/rules/auto-dispatch';
 import { rmTree } from '../helpers.ts';
 import { NO_DELIVERY_READINGS, registerDeliveryReadings } from '../../src/server/delivery-readings.ts';
 
-// The route's DEFAULT brief-branch resolver: the fleet's `startReadingFromPulses`
+// The route's DEFAULT brief-branch resolver: the domain's `dispatchReadingForPulses`
 // over the board's pulses. The module boundaries are replaced so the test sees
 // the arguments the route passes, which a passing typecheck does not prove.
 
 const pulse = { main: 'main', plans: [] } as unknown as FleetReading;
 const last = { main: 'main', plans: [] } as unknown as FleetReading;
 
-// The fleet's Delivery readings, answered by the two fixture pulses above.
+// The Delivery readings, answered by the two fixture pulses above.
 registerDeliveryReadings({
   ...NO_DELIVERY_READINGS,
   pulse: () => pulse,
   pulseComplete: () => true,
   lastCompletePulse: () => last,
 });
-const startReadingFromPulses = vi.fn(
+const dispatchReadingForPulses = vi.fn(
   (
     _live: FleetReading | null, _complete: boolean, _last: FleetReading | null, _slug: string, _branch?: string,
     _missing?: ReadonlySet<string>,
@@ -33,11 +33,11 @@ const startReadingFromPulses = vi.fn(
   }),
 );
 
-vi.mock('@plot-pm/fleet/shared/dispatch-command', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@plot-pm/fleet/shared/dispatch-command')>()),
-  startReadingFromPulses: (
+vi.mock('@plot-pm/domain/rules/pulse-branch', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@plot-pm/domain/rules/pulse-branch')>()),
+  dispatchReadingForPulses: (
     l: FleetReading | null, c: boolean, lc: FleetReading | null, s: string, b?: string, m?: ReadonlySet<string>,
-  ) => startReadingFromPulses(l, c, lc, s, b, m),
+  ) => dispatchReadingForPulses(l, c, lc, s, b, m),
 }));
 
 const SLUG = 'a-plan-with-a-brief-branch';
@@ -119,7 +119,7 @@ describe('a branchless request briefs the first branch with no brief', () => {
 });
 
 describe('handleImplement without an injected resolver', () => {
-  it('briefs the branch the fleet\'s startReadingFromPulses names for the board\'s pulses and the slug', async () => {
+  it('briefs the branch the domain\'s dispatchReadingForPulses names for the board\'s pulses and the slug', async () => {
     const { handleImplement, IMPLEMENT_COMMAND_KEY, implementBranchRecordPath } = await import('../../src/server/implement.ts');
     const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-implement-brief-'));
     made.push(parent);
@@ -138,7 +138,7 @@ describe('handleImplement without an injected resolver', () => {
       config: (_o, key, fallback) => (key === IMPLEMENT_COMMAND_KEY ? 'true' : fallback),
     });
     expect(status).toBe(202);
-    expect(startReadingFromPulses).toHaveBeenCalledWith(pulse, true, last, SLUG, undefined, undefined);
+    expect(dispatchReadingForPulses).toHaveBeenCalledWith(pulse, true, last, SLUG, undefined, undefined);
     expect(fs.readFileSync(implementBranchRecordPath(repoRoot, SLUG), 'utf8')).toBe('feature/the-chosen-slice');
   });
 });

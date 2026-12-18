@@ -20,13 +20,34 @@ import { activeSprintMembers, admitByCycle, planNamingBranch, ticketSliceOf, typ
 import { ticketRecordFile } from '@plot-pm/domain/adapters/ticket-record/ticket-record-file';
 import { deskRoot, deskRootPlacement } from '@plot-pm/domain/rules/desk-root';
 import type { Refs } from '@plot-pm/domain';
-import { readSwitch } from '@plot-pm/fleet/shared/fleet-settings-store';
+import { readConfig, type ConfigReadOptions } from '../config-reader.ts';
 import { checkSprintMembers } from './sprint-member-check.ts';
 import { commitAndPush, cutBooking, gitBlobOid, localDate, realLockFor, realPlanPath, recordStateReceipt, Refused, type PushLock, type Printer } from './ladder.ts';
 import path from 'node:path';
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
+
+/**
+ * The `Auto-admit` switch: the boolean in `.plot/state/fleet-controls.json`
+ * where the file holds one, else the `## Plot Config` key. Any value but the
+ * literal `true` is off.
+ *
+ * @param opts - the repository and scripts directory to read through.
+ * @returns whether the switch is on.
+ */
+const autoAdmitOn = (opts: ConfigReadOptions): boolean => {
+  try {
+    const raw: unknown = JSON.parse(readFileSync(path.join(opts.repoRoot, '.plot', 'state', 'fleet-controls.json'), 'utf8'));
+    if (typeof raw === 'object' && raw !== null) {
+      const v = (raw as Record<string, unknown>).autoAdmit;
+      if (typeof v === 'boolean') return v;
+    }
+  } catch {
+    // no file, or one that does not parse: the config answers
+  }
+  return readConfig(opts, 'Auto-admit', '').trim() === 'true';
+};
 
 /** A refusal naming the reason a caller branches on, printed as `<reason>\t<message>`. */
 class NamedRefusal extends Error {
@@ -656,7 +677,7 @@ export const admitAt = async (
 const performAdmit = async (ctx: AdmitContext, args: AdmitArgs, write: Printer, env: NodeJS.ProcessEnv): Promise<AdmitOutcome> => {
   const mainRootRead = await ctx.trees.mainRoot(ctx.repoRoot);
   const mainRoot = mainRootRead.ok ? mainRootRead.value : ctx.repoRoot;
-  if (env.PLOT_UNATTENDED === '1' && !readSwitch({ repoRoot: mainRoot, scriptsDir: ctx.scriptDir }, 'autoAdmit')) {
+  if (env.PLOT_UNATTENDED === '1' && !autoAdmitOn({ repoRoot: mainRoot, scriptsDir: ctx.scriptDir })) {
     throw new NamedRefusal('auto-admit-off', `the Auto-admit switch is off, and this process runs under PLOT_UNATTENDED=1. Nothing was read or written.`);
   }
 

@@ -116,7 +116,6 @@ skills/plot/scripts/board/plot-pr-reader.mjs -merge
 skills/plot/scripts/board/plot-pr-state.mjs -merge
 skills/plot/scripts/board/plot-gate.mjs -merge
 skills/plot/scripts/board/plot-given-up.mjs -merge
-skills/plot/scripts/board/plot-reap.mjs -merge
 skills/plot/scripts/board/plot-reconcile.mjs -merge
 skills/plot/scripts/board/plot-record-pr.mjs -merge
 skills/plot/scripts/board/plot-record-ref.mjs -merge
@@ -134,14 +133,10 @@ skills/plot/scripts/board/plot-sprint-score.mjs -merge
 skills/plot/scripts/board/plot-sprint-transition.mjs -merge
 skills/plot/scripts/board/plot-plan-undeliver.mjs -merge
 skills/plot/scripts/board/plot-standing.mjs -merge
-skills/plot/scripts/board/plot-start-command.mjs -merge
 skills/plot/scripts/board/plot-task.mjs -merge
 skills/plot/scripts/board/plot-transition.mjs -merge
 skills/plot/scripts/board/plot-verdicts.mjs -merge
-skills/plot/scripts/board/plot-verify.mjs -merge
-skills/plot/scripts/board/plot-review.mjs -merge
 skills/plot/scripts/board/plot-design.mjs -merge
 skills/plot/scripts/board/plot-worker-loop.mjs -merge
 skills/plot/scripts/board/plot-worker-start.mjs -merge
 skills/plot/scripts/board/plot-worker-wrapper.mjs -merge
-skills/plot/scripts/board/plot-write-probe.mjs -merge

@@ -14,7 +14,7 @@ import {
   readImplementBranch,
   startImplement,
   type ImplementStartFailure,
-} from '@plot-pm/fleet/shared/implement-run';
+} from './implement-run.ts';
 
 export {
   IMPLEMENT_COMMAND_KEY,
@@ -29,11 +29,12 @@ export {
   startImplement,
   type ImplementStartFailure,
 };
-import { bodyBranch, briefBranchOf, nothingStartableDetail, startReadingFromPulses } from '@plot-pm/fleet/shared/dispatch-command';
+import { bodyBranch, briefBranchOf, nothingStartableDetail } from './dispatch-reading.ts';
+import { dispatchReadingForPulses } from '@plot-pm/domain/rules/pulse-branch';
 import { startableBranches, type DispatchReadingFor, type NamedBranchRefusal } from '@plot-pm/domain/rules/auto-dispatch';
-import { readAbsentBriefs } from '@plot-pm/fleet/shared/auto-dispatch';
-import { originPlanHome } from '@plot-pm/fleet/shared/origin-desk';
-import { readAllBriefSpent, removeBriefSpent } from '@plot-pm/fleet/shared/brief-spent';
+import { readAbsentBriefs } from './brief-presence.ts';
+import { originPlanHome } from './origin-plan-home.ts';
+import { readAllBriefSpent, removeBriefSpent } from './brief-spent.ts';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { deliveryReadings } from './delivery-readings.ts';
 import { isSameOrigin, readJsonBody, SLUG_RE } from './http.ts';
@@ -175,7 +176,7 @@ export const implementStatus = (opts: BuildBoardOptions, slug: string): Implemen
 export interface ImplementDeps {
   /** The configured `Implement command`. */
   config?: (opts: BuildBoardOptions, key: string, fallback: string) => string;
-  /** What to do about starting a plan; `startReadingFromPulses` over the board's pulses where absent. */
+  /** What to do about starting a plan; `dispatchReadingForPulses` over the board's pulses where absent. */
   startReading?: (opts: BuildBoardOptions, slug: string, branch?: string, missingBriefs?: ReadonlySet<string>) => DispatchReadingFor;
   /** Which of a plan's startable branches have no brief on origin; {@link briefsOf} where absent. */
   briefs?: (opts: BuildBoardOptions, slug: string) => BriefsRead | null;
@@ -332,7 +333,7 @@ export async function handleImplement(
   const briefs = named.branch === undefined ? (deps.briefs ?? briefsOf)(opts, slug) : null;
   const reading = (
     deps.startReading ??
-    ((o, s, b, m) => startReadingFromPulses(deliveryReadings().pulse(o), deliveryReadings().pulseComplete(o), deliveryReadings().lastCompletePulse(o), s, b, m))
+    ((o, s, b, m) => dispatchReadingForPulses(deliveryReadings().pulse(o), deliveryReadings().pulseComplete(o), deliveryReadings().lastCompletePulse(o), s, b, m))
   )(opts, slug, named.branch, briefs?.absent);
   if (reading.kind === 'pulse-partial') {
     refuse(409, 'pulse-partial', slug, reading.detail);
