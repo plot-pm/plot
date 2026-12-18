@@ -1,6 +1,6 @@
 // A real repository for the release scope's tag arm: a bare `origin`, a
 // clone, merge commits carrying the host's merge subjects, and the tags
-// `v1.0.0` and `v1.1.0`. Shared by the fleet and board real-repo tests.
+// `v1.0.0` and `v1.1.0`. Shared by the board's real-repo tests.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

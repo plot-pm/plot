@@ -174,7 +174,7 @@ cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 # `ROOTS` names every package with TypeScript source.
 ALLOWED=20
 
-ROOTS='packages/board/src packages/domain/src packages/fleet/src'
+ROOTS='packages/board/src packages/domain/src'
 
 # A whole string literal, in any of TypeScript's three quotes.
 PATTERN="'plot-[a-z0-9-]+\.sh'|\"plot-[a-z0-9-]+\.sh\"|\`plot-[a-z0-9-]+\.sh\`"

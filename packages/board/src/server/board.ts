@@ -743,7 +743,7 @@ export {
   useSdkConnector,
   type AgentRunChoice,
   type SdkConnector,
-} from './agent-run-for.ts';
+} from './role-run-for.ts';
 
 /**
  * Resolve `repoRoot` through symlinks. Plan files are reported as real paths, so

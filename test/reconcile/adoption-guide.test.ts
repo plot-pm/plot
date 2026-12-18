@@ -245,22 +245,16 @@ const keys = new Set([
   ...[...guide.matchAll(/plot-config\.sh get "([^"]+)"/g)].map((m) => m[1]),
 ]);
 
-const KEY_SOURCES = ['skills/plot/scripts/plot-config.sh', 'packages/fleet/src/shared/fleet-settings-store.ts'].map(read);
+const KEY_SOURCES = ['skills/plot/scripts/plot-config.sh'].map(read);
 
-// Keys that neither of the two files names. Each is read by the file named
+// Keys that plot-config.sh does not name. Each is read by the file named
 // here, and the test asserts the key still occurs in it, so a renamed key or a
 // moved reader fails rather than passes.
 const READ_ELSEWHERE: Record<string, string> = {
-  'Review app': 'packages/fleet/src/shared/auto-main-status.ts',
   'Writer app': 'skills/plot/scripts/plot-host.sh',
   'Merger app': 'packages/domain/src/adapters/merger-app/merger-app-shell.ts',
   'Review required since': 'skills/plot/scripts/plot-reconcile-scan.sh',
   'Board port': 'skills/plot/scripts/plot-boardctl.sh',
-  'Notify command': 'packages/fleet/src/server/entry/registryd-main.ts',
-  'Checks wait': 'packages/fleet/src/server/entry/registryd-main.ts',
-  'Correction budget': 'packages/fleet/src/server/entry/worker-loop.ts',
-  'Release hold': 'packages/fleet/src/shared/auto-merge.ts',
-  'State branch': 'packages/fleet/src/shared/state-sync-tick.ts',
 };
 
 test('the key shape tells a config key from other backticked text', () => {
@@ -275,7 +269,7 @@ test('every backticked config key occurs in the code that reads it', () => {
   for (const key of keys) {
     if (KEY_SOURCES.some((text) => text.includes(key))) continue;
     const reader = READ_ELSEWHERE[key];
-    assert.ok(reader, `\`${key}\` occurs in neither plot-config.sh nor fleet-settings-store.ts, and READ_ELSEWHERE names no reader for it`);
+    assert.ok(reader, `\`${key}\` does not occur in plot-config.sh, and READ_ELSEWHERE names no reader for it`);
     assert.ok(read(reader).includes(key), `\`${key}\` no longer occurs in ${reader}`);
   }
 });
