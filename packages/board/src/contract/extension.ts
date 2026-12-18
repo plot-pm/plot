@@ -58,9 +58,27 @@ const ExtensionRouteSchema = z.object({
  */
 const RESERVED_IDS = ['discovery', 'planning', 'stories', 'plans', 'board', 'agents'];
 
+/** The readings an extension may answer for the board, each a function the board calls. */
+export const EXTENSION_READINGS = ['pulse', 'pulseComplete', 'lastCompletePulse', 'boardInputs', 'fleetState'] as const;
+
+const readingFunction = z.custom<(...args: never[]) => unknown>(isFunction, 'must be a function').optional();
+
 /**
- * The extension module's exports: a tab id, its label, its server routes, and
- * its client module as a path relative to the plugin root.
+ * An extension's `readings` export: the agent runtime's pulse, board inputs
+ * and fleet state. The board checks only that each one named is a function;
+ * the signatures are those of the board's `DeliveryReadings`.
+ */
+export const ExtensionReadingsSchema = z
+  .object(Object.fromEntries(EXTENSION_READINGS.map((name) => [name, readingFunction])) as Record<
+    (typeof EXTENSION_READINGS)[number],
+    typeof readingFunction
+  >)
+  .strict();
+
+/**
+ * The extension module's exports: a tab id, its label, its server routes, its
+ * client module as a path relative to the plugin root, and the readings it
+ * answers for the board.
  *
  * An extension with no `client` renders nothing of its own; the board's
  * in-repo Delivery extension is the one that relies on this.
@@ -73,6 +91,7 @@ export const BoardExtensionModuleSchema = z.object({
   label: z.string().trim().min(1),
   routes: z.array(ExtensionRouteSchema).default([]),
   client: insideRoot.optional(),
+  readings: ExtensionReadingsSchema.optional(),
 });
 export type BoardExtensionModule = z.input<typeof BoardExtensionModuleSchema>;
 

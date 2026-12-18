@@ -40,7 +40,7 @@ import { handleImplement, implementStatus } from './implement.ts';
 import { SLUG_RE } from './http.ts';
 import { activeParts, readIssuesClosed, type BuiltinServing } from './builtin-extensions.ts';
 import { startEventHub } from './channel-events.ts';
-import { extensionListing, handleExtensionRequest, loadBoardExtensions, ownRootOf } from './extensions.ts';
+import { extensionListing, extensionReadings, handleExtensionRequest, loadBoardExtensions, ownRootOf } from './extensions.ts';
 import { pluginRegistryFile } from '@plot-pm/domain/adapters/plugin-registry/plugin-registry-file';
 import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 import { logDir, processLog, truncateInherited } from '@plot-pm/fleet/shared/process-log';
@@ -247,6 +247,11 @@ const extensions = await loadBoardExtensions({
   ownRoot: ownRootOf(here),
   log: (line) => console.warn(line),
 });
+
+// An extension that answers the agent runtime's readings (the pulse, the board
+// inputs, the fleet state) replaces the no-fleet answers registered above.
+const runtimeReadings = extensionReadings(extensions);
+if (runtimeReadings !== null) registerPlanningReadings(runtimeReadings);
 
 /**
  * The board's event stream, `GET /api/events`, served whatever extensions load.

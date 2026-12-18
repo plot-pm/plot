@@ -7,7 +7,16 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { PluginRegistry } from '@plot-pm/domain/ports/plugin-registry';
 
-import { extensionListing, handleExtensionRequest, loadBoardExtensions, ownRootOf, type LoadedExtension } from '../../src/server/extensions.ts';
+import { deliveryReadings } from '../../src/server/delivery-readings.ts';
+import {
+  extensionListing,
+  extensionReadings,
+  handleExtensionRequest,
+  loadBoardExtensions,
+  ownRootOf,
+  type LoadedExtension,
+} from '../../src/server/extensions.ts';
+import { registerPlanningReadings } from '../../src/server/planning-readings.ts';
 
 /**
  * A plugin root's `board-extension.json` adds a tab: the loader reads it, the
@@ -274,5 +283,76 @@ describe('a same-id extension with a client takes over one without', () => {
     const { extensions, lines } = await load(registryOf([second]), first);
     expect(extensions.map((e) => e.root)).toEqual([first]);
     expect(lines).toEqual([expect.stringContaining("id 'delivery' is already loaded")]);
+  });
+});
+
+describe('an extension answers the agent runtime readings', () => {
+  const READINGS = `
+export const id = 'runtime';
+export const label = 'Runtime';
+export const readings = {
+  pulseComplete: () => true,
+  boardInputs: async (opts) => ({ key: 'from ' + opts.repoRoot, inputs: { marker: 'extension' } }),
+};
+`;
+
+  afterEach(() => registerPlanningReadings());
+
+  it('loads the readings a module exports', async () => {
+    const root = pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': READINGS });
+    const { extensions, lines } = await load(registryOf([root]));
+    expect(lines).toEqual([]);
+    expect(Object.keys(extensions[0]!.readings ?? {}).sort()).toEqual(['boardInputs', 'pulseComplete']);
+  });
+
+  it('names a module whose reading is not a function in the log and skips it', async () => {
+    const root = pluginRoot({
+      'board-extension.json': '{"module":"ext.ts"}',
+      'ext.ts': "export const id = 'runtime';\nexport const label = 'Runtime';\nexport const readings = { pulse: 3 };\n",
+    });
+    const { extensions, lines } = await load(registryOf([root]));
+    expect(extensions).toEqual([]);
+    expect(lines).toEqual([expect.stringContaining('must be a function')]);
+  });
+
+  it('names a module whose readings name an unknown reading in the log and skips it', async () => {
+    const root = pluginRoot({
+      'board-extension.json': '{"module":"ext.ts"}',
+      'ext.ts': "export const id = 'runtime';\nexport const label = 'Runtime';\nexport const readings = { prsByNumber: () => null };\n",
+    });
+    const { extensions, lines } = await load(registryOf([root]));
+    expect(extensions).toEqual([]);
+    expect(lines).toEqual([expect.stringContaining('prsByNumber')]);
+  });
+
+  it('answers null where no loaded extension exports readings', async () => {
+    const root = pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': "export const id = 'plain';\nexport const label = 'Plain';\n" });
+    const { extensions } = await load(registryOf([root]));
+    expect(extensionReadings(extensions)).toBeNull();
+  });
+
+  it('merges the readings in load order, a later extension replacing an earlier one', async () => {
+    const first = pluginRoot({
+      'board-extension.json': '{"module":"ext.ts"}',
+      'ext.ts': "export const id = 'first';\nexport const label = 'First';\nexport const readings = { pulseComplete: () => false, pulse: () => null };\n",
+    });
+    const second = pluginRoot({
+      'board-extension.json': '{"module":"ext.ts"}',
+      'ext.ts': "export const id = 'second';\nexport const label = 'Second';\nexport const readings = { pulseComplete: () => true };\n",
+    });
+    const { extensions } = await load(registryOf([first, second]));
+    const merged = extensionReadings(extensions);
+    expect(Object.keys(merged ?? {}).sort()).toEqual(['pulse', 'pulseComplete']);
+    expect(merged?.pulseComplete?.({} as never)).toBe(true);
+  });
+
+  it('makes the board answer its board inputs from the extension once registered', async () => {
+    const root = pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': READINGS });
+    const { extensions } = await load(registryOf([root]));
+    const opts = { repoRoot: '/repo' } as never;
+    expect(await deliveryReadings().boardInputs(opts)).toBeNull();
+    registerPlanningReadings(extensionReadings(extensions) ?? {});
+    expect(await deliveryReadings().boardInputs(opts)).toEqual({ key: 'from /repo', inputs: { marker: 'extension' } });
+    expect(deliveryReadings().pulseComplete(opts)).toBe(true);
   });
 });

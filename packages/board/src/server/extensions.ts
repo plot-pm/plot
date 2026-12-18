@@ -14,6 +14,7 @@ import {
   type ExtensionRoute,
 } from '../contract/extension.ts';
 import { isSameOrigin, readJsonBody } from './http.ts';
+import type { RuntimeReadings } from './planning-readings.ts';
 import { refuseIfGated } from './write-gate.ts';
 
 /** An extension the loader loaded. */
@@ -25,6 +26,8 @@ export interface LoadedExtension {
   readonly clientPath: string | null;
   /** The plugin root the extension came from. */
   readonly root: string;
+  /** The runtime readings the extension answers, or `null` where it exports none. */
+  readonly readings: RuntimeReadings | null;
 }
 
 /** What the loader reads. */
@@ -136,6 +139,8 @@ const loadRoot = async (root: string, importMs: number): Promise<LoadedExtension
       routes: parsed.routes,
       clientPath: parsed.client === undefined ? null : path.join(root, parsed.client),
       root,
+      // The schema checks that each reading is a function; its signature is the extension's to keep.
+      readings: parsed.readings === undefined ? null : (parsed.readings as RuntimeReadings),
     };
   } catch (err) {
     return `${file}: ${message(err)}`;
@@ -193,6 +198,17 @@ export const loadBoardExtensions = async (sources: ExtensionSources): Promise<Lo
     sources.log(`[board] board extension skipped: ${path.join(root, BOARD_EXTENSION_FILE)}: id '${answer.id}' is already loaded`);
   }
   return loaded;
+};
+
+/**
+ * The runtime readings the loaded extensions answer, merged in load order: a
+ * later extension's reading replaces an earlier one's of the same name.
+ *
+ * @returns the merged readings, or `null` where no extension answers one.
+ */
+export const extensionReadings = (extensions: readonly LoadedExtension[]): RuntimeReadings | null => {
+  const answering = extensions.flatMap((e) => (e.readings === null ? [] : [e.readings]));
+  return answering.length === 0 ? null : Object.assign({}, ...answering);
 };
 
 /** The listing `GET /api/extensions` answers. */

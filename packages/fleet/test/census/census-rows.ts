@@ -4,14 +4,18 @@ import type { ExecRecord } from './strace-execs.ts';
 /** Who turns a zero row into a required pass: a plan, and its slice where the plan names one. */
 export type GreenBy = { plan: string; slice?: string; phase?: string };
 
-/** One row of the plan's scenario table (S1..S6), per-source table (P2..P4, P6), or a launch row (D1). */
+/** One row of the plan's scenario table (S1..S7), per-source table (P2..P4, P6), or a launch row (D1). */
 export type CensusRow =
   | { id: string; claim: string; unit: string; target: 'zero'; greenBy: GreenBy; green?: true }
   | { id: string; claim: string; unit: string; target: 'measured'; tolerance: CensusTolerance };
 
 /**
  * The rows of `docs/plans/2026-11-08-process-census-gate.md`, in its order,
- * with P5 from `docs/plans/2026-11-09-github-reads-in-process.md`,
+ * with S7 from `docs/plans/2026-11-09-board-api-starts-nothing.md` after S3,
+ * and S9 from `docs/plans/2026-12-15-public-plot-narrows-to-planning.md` after S7:
+ * S7 holds where an extension answers the board inputs, and S9 measures the
+ * poll of the public board, which answers them from no snapshot,
+ * then P5 from `docs/plans/2026-11-09-github-reads-in-process.md`,
  * then P6 from `docs/plans/2026-11-09-liveness-token.md`, which retires P1,
  * then D1 from `docs/plans/2026-11-09-node-worker-wrapper.md`,
  * then P7, P8, P9 and S8 from `docs/plans/2026-11-10-triggers-replace-the-tick.md`,
@@ -19,8 +23,6 @@ export type CensusRow =
  * then P12 from `docs/plans/2026-11-16-jenkins-reads-in-process.md`.
  * A zero row is written as `it.fails` until the plan and slice it names turn
  * it green; that slice sets `green: true` and changes the row to `it`.
- * S7 of `docs/plans/2026-11-09-board-api-starts-nothing.md` left with
- * `remove-the-delivery-tab`, which removed the fleet snapshot it measured.
  */
 export const CENSUS_ROWS = {
   S1: {
@@ -46,6 +48,21 @@ export const CENSUS_ROWS = {
     target: 'zero',
     greenBy: { plan: 'board-reads-the-channel', slice: 'Census zero' },
     green: true,
+  },
+  S7: {
+    id: 'S7',
+    claim: 'an idle board with one visible page that polls GET /api/board every 30 s, and fleetd running, starts nothing',
+    unit: 'execve per minute',
+    target: 'zero',
+    greenBy: { plan: 'board-api-starts-nothing', slice: 'Census zero' },
+    green: true,
+  },
+  S9: {
+    id: 'S9',
+    claim: 'an idle board with one visible page that polls GET /api/board every 30 s, fleetd running, and no extension answering the board inputs',
+    unit: 'execve per minute',
+    target: 'measured',
+    tolerance: { ratio: 0.1, plus: 2 },
   },
   S4: {
     id: 'S4',
