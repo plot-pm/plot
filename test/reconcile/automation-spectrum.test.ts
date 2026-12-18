@@ -273,9 +273,9 @@ const configHeader = () => {
   return lines.slice(0, end).join('\n');
 };
 
-test('the key reader finds the keys the plan names as read through constants and lists', () => {
+test('the key reader finds keys the board reads', () => {
   const { keys } = keysReadByCode();
-  for (const key of ['Agent runner', 'Auto-admit', 'Plan directory', 'Review required since']) {
+  for (const key of ['Auto-admit', 'Plan directory']) {
     assert.ok(keys.includes(key), `the key reader misses "${key}"; it found ${keys.length} keys`);
   }
 });

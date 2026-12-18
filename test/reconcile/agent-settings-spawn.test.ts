@@ -38,32 +38,15 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const serverDir = path.join(repoRoot, 'packages', 'board', 'src', 'server');
 
-// `brief-ask` and `auto-deliver` moved to the fleet package with the automatic writes; `implement` moved as `implement-run` with the command entries; `auto-design` writes a Design plan's spec automatically and has no board route at all.
-const FLEET_SITES = new Map([
-  ['brief-ask', 'brief-ask'],
-  ['auto-deliver', 'auto-deliver'],
-  ['implement', 'implement-run'],
-  ['auto-design', 'auto-design'],
-]);
-const source = (file: string) =>
-  readFileSync(
-    FLEET_SITES.has(file)
-      ? path.join(repoRoot, 'packages', 'fleet', 'src', 'shared', `${FLEET_SITES.get(file)}.ts`)
-      : path.join(serverDir, `${file}.ts`),
-    'utf8',
-  );
+const source = (file: string) => readFileSync(path.join(serverDir, `${file}.ts`), 'utf8');
 
-/** The nine board-role sites; each starts its agent through `startBoardRun`. */
+/** The five board-role sites; each starts its agent through `startBoardRun`. */
 const SITES = [
   'idea',
   'deliver',
   'story',
-  'brief-ask',
-  'implement',
   'interrogate',
   'approve',
-  'auto-deliver',
-  'auto-design',
 ];
 
 for (const file of SITES) {

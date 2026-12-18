@@ -1,11 +1,11 @@
 // Contract test for the desk half of the sweep: which worktrees the scan
 // reports, and which it stays silent about.
 //
-// The regression this locks: `plot-reap.sh:384` recognised a dispatch tree by
-// its `.plot-worker.pid` file or its legacy `plot-wt-` path, and a tree
-// matching NEITHER hit `continue` — not reaped, not kept, not counted, not
-// named. Measured 2026-09-09, that silence hid ten finished desks while the
-// reaper reported three.
+// The regression this locks: the reaper recognised a dispatch tree by its
+// `.plot-worker.pid` file or its legacy `plot-wt-` path, and a tree matching
+// NEITHER was not reaped, not kept, not counted and not named. Measured
+// 2026-09-09, that silence hid ten finished desks while the reaper reported
+// three.
 //
 // The three populations, and they are three rather than two:
 //
@@ -28,9 +28,8 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const scan = path.join(scripts, 'plot-reconcile-scan.sh');
-const reap = path.join(scripts, 'plot-reap.sh');
 
-let tmp: fs.PathLike, repo: string, report: string, reapReport: string;
+let tmp: fs.PathLike, repo: string, report: string;
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
@@ -79,7 +78,6 @@ before(() => {
     path.join(tmp, 'my-own-checkout'));
 
   report = execFileSync('bash', [scan, '--offline'], { encoding: 'utf8', cwd: repo });
-  reapReport = execFileSync('bash', [reap, '--dry-run'], { encoding: 'utf8', cwd: repo });
 });
 
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -109,21 +107,6 @@ test('desk: a hand-made worktree outside the root is silent', () => {
     `a checkout outside the worktree root must produce no finding:\n${section}`);
 });
 
-test('desk: the reaper still recognises a desk carrying the pid marker', () => {
-  // The recognition test is unchanged in strictness — a tree with the marker
-  // is judged by reap() and reported through its verdict, never as unplaced.
-  assert.match(reapReport, /feature\/recognised/);
-  assert.match(reapReport, /unplaced=1/,
-    `exactly the stranded tree is unplaced:\n${reapReport}`);
-});
-
-test('desk: the reaper reaps nothing here, and says so', () => {
-  // No fixture has a merged PR, so no tree may be removed. A change that
-  // silently re-populates the reaper shows up as a non-zero count.
-  assert.match(reapReport, /reapable=0/);
-  assert.match(reapReport, /removed=0/);
-});
-
 test('desk: the count joins the summary footer', () => {
   const footer = report.trim().split('\n').at(-1) ?? '';
   assert.match(footer, /^summary: /);
@@ -140,11 +123,10 @@ test('desk: the sweep changes nothing', () => {
     'the sweep reports desks and removes none');
 });
 
-test('desk: section 21 agrees with the reaper that a correction is not unlanded work', () => {
-  // `plot-reap.sh` and section 21 read one tree through one helper. A desk
-  // the reaper removes and section 21 keeps for `uncommitted-changes` is two
-  // answers about one tree. Detached desks at origin/main have nothing to
-  // land, so both readers judge them with no host call.
+test('desk: section 21 reads a correction as no unlanded work', () => {
+  // A root `PLOT-CORRECTION.md` is the runtime's file, not a person's work.
+  // Detached desks at origin/main have nothing to land, so section 21 judges
+  // them with no host call.
   const own = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-desk-correction-'));
   try {
     const origin = path.join(own, 'origin.git');
@@ -175,20 +157,16 @@ test('desk: section 21 agrees with the reaper that a correction is not unlanded 
     desk('free-dirty', ['PLOT-CORRECTION.md', 'work.txt']);
 
     const scanOut = execFileSync('bash', [scan, '--offline'], { encoding: 'utf8', cwd: r });
-    const reapOut = execFileSync('bash', [reap, '--dry-run'], { encoding: 'utf8', cwd: r });
     const section = scanOut.slice(scanOut.indexOf('== 21.'), scanOut.indexOf('== 22.'));
     const findingFor = (name: string) => section.split('\n').find((l) => l.includes(`/${name} `)) ?? '';
-    const reapFor = (name: string) => reapOut.split('\n').find((l) => l.includes(` ${name} `)) ?? '';
 
-    assert.match(reapFor('free-corrected'), /^would/, `the reaper reaps the corrected desk:\n${reapOut}`);
     assert.match(findingFor('free-corrected'), /finished/,
-      `section 21 calls the same desk finished:\n${section}`);
+      `section 21 calls the corrected desk finished:\n${section}`);
     assert.doesNotMatch(findingFor('free-corrected'), /uncommitted/);
 
-    // The control: a real file beside the correction holds the desk in both.
+    // The control: a real file beside the correction holds the desk.
     // Section 21 now reports `rules/desk-lifecycle.ts`'s state rather than the
     // raw refusal word — `holding-work`, whose exit is a person.
-    assert.match(reapFor('free-dirty'), /^keep.*uncommitted: \?\? work\.txt/, reapOut);
     assert.match(findingFor('free-dirty'), /holding-work/, section);
   } finally {
     fs.rmSync(own, { recursive: true, force: true });

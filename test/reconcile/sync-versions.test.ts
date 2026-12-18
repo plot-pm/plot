@@ -1,9 +1,8 @@
 // Contract test for .dev/scripts/sync-versions.sh — the release step that writes
 // Plot's version into the plugin metadata files.
 //
-// The marketplace lists two plugins: `plot`, which installs from this
-// repository at the release tag `v<version>`, and the `plot-follow` mod (source
-// `./mods/plot-follow`). The tag, not the marketplace clone's default branch,
+// The marketplace lists `plot`, which installs from this repository at the
+// release tag `v<version>`. The tag, not the marketplace clone's default branch,
 // decides what a user installs, so the sync writes the tag beside the version.
 // At install time a plugin's own `.claude-plugin/plugin.json` version wins, and
 // `claude plugin validate --strict` refuses a marketplace entry that disagrees
@@ -56,7 +55,7 @@ const claudeOnPath = spawnSync('claude', ['--version'], { encoding: 'utf8' }).st
 
 test('every committed marketplace entry declares the version its plugin.json declares', () => {
   const versions = entryVersions(repoRoot);
-  assert.ok(versions.length >= 2, `expected the plot entry and the mod, got ${versions.length}`);
+  assert.ok(versions.some((v: { name: string }) => v.name === 'plot'), `expected the plot entry, got ${versions.map((v: { name: string }) => v.name)}`);
   for (const v of versions) assert.equal(v.entry, v.pluginJson, `${v.name}: marketplace ${v.entry}, plugin.json ${v.pluginJson}`);
 });
 

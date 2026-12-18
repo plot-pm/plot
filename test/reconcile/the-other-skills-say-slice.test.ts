@@ -1,5 +1,4 @@
-// Contract test for the slice vocabulary in the eleven shipped SKILL.md files
-// that slice 2 (`plot-reslice`, `plot-pulse`) does not own.
+// Contract test for the slice vocabulary in eight shipped SKILL.md files.
 //
 // A Slice holds exactly one branch and belongs to one plan; a Wave is the
 // fleet's cohort and spans plans (`DESIGN-slice.md`). Each file says `slice`
@@ -26,12 +25,9 @@ const FILES = {
   'skills/plot-implement/SKILL.md': 0,
   'skills/plot-deliver/SKILL.md': 0,
   'skills/plot/SKILL.md': 0,
-  'skills/plot-dispatch/SKILL.md': 0,
   'skills/plot-panel/SKILL.md': 3,
-  'skills/ralph-plot-sprint/SKILL.md': 0,
   'skills/plot-release/SKILL.md': 0,
   'skills/plot-init/SKILL.md': 0,
-  'skills/plot-fleet/SKILL.md': 0,
   'skills/plot-board/SKILL.md': 0,
 };
 
@@ -95,11 +91,9 @@ test('the scan finds wave in prose, frontmatter and plurals, and skips spans, fe
   );
 });
 
-test('plot-implement, plot-dispatch and ralph-plot-sprint name heading order and waits:, not concurrent waves', () => {
+test('plot-implement names heading order and waits:, not concurrent waves', () => {
   for (const rel of [
     'skills/plot-implement/SKILL.md',
-    'skills/plot-dispatch/SKILL.md',
-    'skills/ralph-plot-sprint/SKILL.md',
   ]) {
     const text = read(rel);
     assert.match(text, /`waits:`/, `${rel} names waits:`);

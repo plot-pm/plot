@@ -82,8 +82,7 @@ test('bundle gate: refuses a new output that was never marked', () => {
 });
 
 test('bundle gate: refuses an unmarked output whose declaration wraps over several lines', () => {
-  // `shippedRestartStoppedCommand` is declared this way in build.ts, and a
-  // one-line grep never asked whether it was marked. It was not.
+  // A one-line grep never asks whether a wrapped declaration is marked.
   const dir = treeWith(ALL, ALL_MARKED);
   const build = path.join(dir, 'packages', 'board', 'build.ts');
   writeFileSync(
@@ -184,13 +183,12 @@ test('build.ts and the board contract name the same bundle set', () => {
   // 1. THE SOURCE. The same derivation `scripts/check-bundle-attributes.sh`
   //    runs, so a third spelling of it cannot appear here either.
   const build = readFileSync(path.join(root, 'packages', 'board', 'build.ts'), 'utf8');
-  //    A declaration may wrap its `path.join(` arguments over several lines,
-  //    as `shippedRestartStoppedCommand` does.
+  //    A declaration may wrap its `path.join(` arguments over several lines.
   const emitted = [...build.matchAll(/shipped[A-Za-z]* = path\.join\(\s*here,\s*'\.\.\/\.\.\/([^']*)',?\s*\)/g)]
     .map((m) => m[1]).sort();
   assert.ok(emitted.length > 0, 'the derivation found no bundles — the build changed shape');
-  assert.ok(emitted.includes('skills/plot/scripts/board/plot-restart-stopped-command.mjs'),
-    'the derivation must read the wrapped shippedRestartStoppedCommand declaration');
+  assert.ok(emitted.includes('skills/plot/scripts/board/plot-ask.mjs'),
+    'the derivation must read the shippedAsk declaration');
 
   // 2. THE CONTRACT DERIVES rather than lists, and what it derived must equal
   //    the source exactly. Equality in BOTH directions: a missing entry reads a

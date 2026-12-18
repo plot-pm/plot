@@ -171,7 +171,6 @@ _action_receipt_dir() {
 # the action word directly rather than the script name for that one case.
 _action_of() { # $1=script name or action word → the action, or nothing
   case "${1##*/}" in
-    plot-dispatch.sh|dispatch) printf 'dispatch\n' ;;
     plot-approve.sh|approve)   printf 'approve\n' ;;
     plot-deliver.sh|deliver)   printf 'deliver\n' ;;
     release)                   printf 'release\n' ;;
@@ -237,7 +236,7 @@ if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
     action_reason="$*"
     if [ -z "$action_script" ] || [ -z "$action_subject" ] || [ -z "$action_reason" ]; then
       echo "plot-state-receipt: --unowned-action needs an action, a subject and a reason." >&2
-      echo "  usage: plot-state-receipt.sh --unowned-action <dispatch|approve|deliver|release|restart> <subject> <reason>" >&2
+      echo "  usage: plot-state-receipt.sh --unowned-action <approve|deliver|release|restart> <subject> <reason>" >&2
       echo "  The reason is required because each use names a routing gap, and a gap nobody wrote down is one nobody closes. Where the controller command exists, it is the route and this is not needed." >&2
       exit 2
     fi
@@ -247,14 +246,13 @@ if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
     # `plot-deliver.sh`, which already names `deliver`), so only the bare word
     # is accepted for it.
     case "$action_script" in
-      dispatch|plot-dispatch.sh) action_script="dispatch" ;;
       approve|plot-approve.sh)   action_script="approve" ;;
       deliver|plot-deliver.sh)   action_script="deliver" ;;
       release)                   action_script="release" ;;
       restart)                   action_script="restart" ;;
       *)
         echo "plot-state-receipt: '$action_script' is not a controller-owned action." >&2
-        echo "  The five are: dispatch, approve, deliver, release, restart." >&2
+        echo "  The four are: approve, deliver, release, restart." >&2
         exit 2
         ;;
     esac
@@ -274,7 +272,7 @@ if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
 
   if [ "${1:-}" != "--unowned" ]; then
     echo "usage: plot-state-receipt.sh --unowned <path> <value> <reason>" >&2
-    echo "       plot-state-receipt.sh --unowned-action <dispatch|approve|deliver> <slug> <reason>" >&2
+    echo "       plot-state-receipt.sh --unowned-action <approve|deliver> <slug> <reason>" >&2
     echo "The named escape for a lifecycle write with no owning script:" >&2
     echo "  /plot-approve under 'Review: in-session' or 'Review: ballot'" >&2
     echo "  /plot-release writing 'State: Released'" >&2

@@ -204,11 +204,10 @@ test('flow d: split-home cross-repo PR resolution via the host adapter', () => {
 // READERS derive from phase; this flow covers the WRITE path, where the index
 // was the thing that decided a plan existed at all.
 //
-// The three claims are the plan's own test. Dispatchability and board
-// visibility were already bought by wave 1 and by the `$PLAN_DIR` fallback
-// plot-dispatch.sh/plot-approve.sh already carried — asserted here anyway,
-// because "still true after this change" is the property that matters and no
-// test held it. Deliverability is the one that was broken.
+// The three claims are the plan's own test. Board visibility was already
+// bought by wave 1 and by the `$PLAN_DIR` fallback plot-approve.sh carries —
+// asserted here anyway, because "still true after this change" is the property
+// that matters. Deliverability is the one that was broken.
 test('flow e: an unlinked plan is discoverable, deliverable, and reportable', () => {
   const sb = makeSandbox({ name: 'e', config: '- **Plan directory:** docs/plans/\n' });
   const stub = stubHost(`
@@ -244,25 +243,20 @@ test('flow e: an unlinked plan is discoverable, deliverable, and reportable', ()
     // `mkdir -p`/`ln -s` pair whose failure could half-land the delivery
     // (phase flipped, index not moved).
     //
-    // The record is not decoration, which this flow measured rather than
-    // assumed: flipping the phase alone left claim 3 below reporting ZERO
-    // plans. The scan's rolling delivered window reads `delivered_raw`, so a
-    // Delivered plan with no record is filtered out of the terminal group —
-    // the same invisibility this plan exists to remove, one field further in.
-    // Dated today because the window is relative to now, not to a fixture.
+    // Dated today: the record carries the delivery date.
     const today = new Date().toISOString().slice(0, 10);
     recordDelivered(sb.work, rel, { date: today });
     sh(sb.work, 'git add -A && git commit -qm "plot: deliver flow-e" && git push -q origin main');
     assert.equal(planMeta(sb.work, rel, stub).phase, 'delivered');
 
-    // CLAIM 3 — reportable: the derived scan groups it as delivered from the
-    // phase it declares, with no delivered/ link to group it by either.
+    // CLAIM 3 — reportable: the reconcile sweep reports it as delivered from
+    // the phase it declares, with no delivered/ link to group it by, and routes
+    // the optional link to the terminal index.
     assert.ok(!fs.existsSync(path.join(sb.work, 'docs/plans/delivered/flow-e.md')));
-    const scan = JSON.parse(runScript('plot-fleet-scan.sh',
-      ['--json', '--offline', 'flow-e'], { cwd: sb.work, stub }));
-    const plans = Array.isArray(scan) ? scan : scan.plans;
-    assert.equal(plans.length, 1, 'the derived scan must see the unlinked plan');
-    assert.equal(plans[0].phase, 'delivered');
+    const report = runScript('plot-reconcile-scan.sh', ['--offline'], { cwd: sb.work, stub });
+    assert.match(report, /flow-e\.md — phase 'Delivered', no symlink in /,
+      'the sweep must see the unlinked plan and its phase');
+    assert.match(report, /optional: ln -s \.\.\/[^ ]*flow-e\.md docs\/plans\/delivered\/flow-e\.md/);
   } finally {
     sb.cleanup();
   }

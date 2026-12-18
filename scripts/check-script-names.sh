@@ -171,8 +171,12 @@ cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 # group of `public-plot-narrows-to-planning`, and one board source that named a
 # `plot-*.sh` literal outside `adapters/` leaves with it.
 #
+# LOWERED TO 15 ON 2026-12-18: `remove-the-agent-runtime` removes
+# `packages/fleet`, and the five sites in it that named a `plot-*.sh`
+# literal outside `adapters/` leave with it.
+#
 # `ROOTS` names every package with TypeScript source.
-ALLOWED=20
+ALLOWED=15
 
 ROOTS='packages/board/src packages/domain/src'
 

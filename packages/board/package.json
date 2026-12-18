@@ -22,23 +22,16 @@
   },
   "files": [
     "dist/board-server.mjs",
-    "plot-agent-manifest.sh",
     "plot-approve.sh",
-    "plot-budget.sh",
     "plot-config.sh",
     "plot-default-branch.sh",
     "plot-deliver.sh",
     "plot-desk-root.sh",
-    "plot-dispatch.sh",
-    "plot-fleet-scan.sh",
     "plot-host.sh",
     "plot-plan-meta.sh",
     "plot-pr-merged.sh",
-    "plot-reap.sh",
-    "plot-release-refs.sh",
     "plot-state-receipt.sh",
-    "plot-tmp.sh",
-    "plot-worker-state.sh"
+    "plot-tmp.sh"
   ],
   "scripts": {
     "dev": "vite",

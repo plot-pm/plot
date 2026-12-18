@@ -1,16 +1,10 @@
 // Contract test for the reaper: how plot-reconcile-scan.sh classifies an empty
 // claimed branch.
 //
-// A claim is an empty branch pushed to take work atomically. Two very different
-// situations leave that IDENTICAL artifact:
-//
-//   - the worker deliberately gave the branch up (plan annotated deferred:/moved:)
-//   - the worker died (plan still shows a bare claimed:, or nothing)
-//
-// Git cannot tell them apart, so the reaper reads the plan annotation. This is
-// the ONE deliberate exception to "no gate reads the annotation" — and it is
-// safe precisely because a wrong annotation costs at most a missed cleanup,
-// never lost or duplicated work.
+// A claim is an empty branch pushed to take work atomically. A branch given up
+// on purpose (plan annotated deferred:/moved:) and one whose worker died leave
+// the IDENTICAL artifact, and the scan reads no plan annotation to tell them
+// apart: every empty claim needs judgment and gets no deletion command.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -87,9 +81,10 @@ test('reaper: an empty claim is not reported as an orphan branch', () => {
     `claims must not get the orphan verdict:\n${verdictLines.join('\n')}`);
 });
 
-test('reaper: a deliberately abandoned claim is reapable, with the command', () => {
-  assert.match(report, /feature\/abandoned.*abandoned claim/is);
-  assert.match(report, /git push origin --delete feature\/abandoned/);
+test('reaper: a claim the plan defers needs judgment too, with no deletion command', () => {
+  const line = report.split('\n').find((l: string) => /feature\/abandoned/.test(l)) ?? '';
+  assert.match(line, /needs judgment/i);
+  assert.doesNotMatch(report, /--delete feature\/abandoned/);
 });
 
 test('reaper: a bare claim needs judgment and gets no deletion command', () => {
@@ -175,9 +170,8 @@ test('reaper: a claim older than the threshold is flagged stale, with its age', 
 test('reaper: a real commit titled like a claim marker is NOT a claim', () => {
   // Claim detection matched the commit SUBJECT alone, so a human commit titled
   // "plot: claim handling refactor" — carrying real files — read as an empty
-  // claim. With a `deferred:` annotation the reaper then offered to DELETE a
-  // branch holding real, unmerged work. Subject alone is not evidence; a claim
-  // marker is also EMPTY (its tree equals its parent's).
+  // claim. Subject alone is not evidence; a claim marker is also EMPTY (its
+  // tree equals its parent's).
   const t = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-subject-'));
   const o = path.join(t, 'origin.git');
   const r = path.join(t, 'repo');
@@ -215,15 +209,15 @@ test('reaper: a real commit titled like a claim marker is NOT a claim', () => {
   const out = execFileSync('bash', [scan, '--offline'], { encoding: 'utf8', cwd: r });
 
   // Assert PER LINE. A dot-all regex spanning the whole report matches across
-  // entries — "bug/humantitle" on one line and "abandoned claim" on another —
+  // entries — "bug/humantitle" on one line and "still claimed" on another —
   // so it would pass or fail on report ordering rather than on the verdict.
   const verdict = (br: string) =>
     out.split('\n').find((l) => l.includes(br) && l.includes('→')) ?? '';
 
-  // The control must still be reapable — the fix must not blunt real detection.
-  assert.match(verdict('feature/genuine'), /abandoned claim/);
-  // The impostor must not be, and above all must get no deletion command.
-  assert.doesNotMatch(verdict('bug/humantitle'), /abandoned claim/);
+  // The control must still read as a claim — the fix must not blunt real detection.
+  assert.match(verdict('feature/genuine'), /still claimed/);
+  // The impostor must not, and above all must get no deletion command.
+  assert.doesNotMatch(verdict('bug/humantitle'), /still claimed/);
   assert.doesNotMatch(out, /--delete bug\/humantitle/,
     'never offer to delete a branch holding real unmerged work');
 

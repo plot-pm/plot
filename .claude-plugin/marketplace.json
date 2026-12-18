@@ -19,16 +19,6 @@
         "name": "Max Albrecht",
         "email": "1@178.is"
       }
-    },
-    {
-      "name": "plot-follow",
-      "description": "Operator-only mod: follows the Plot fleet channel in a pane, with toasts and a bounded turn start",
-      "version": "0.1.0",
-      "source": "./mods/plot-follow",
-      "author": {
-        "name": "Max Albrecht",
-        "email": "1@178.is"
-      }
     }
   ]
 }

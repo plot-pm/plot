@@ -1,8 +1,5 @@
-// Contract test for the desk lifecycle this slice adds: that reconcile
-// section 21 reports `rules/desk-lifecycle.ts`'s state and exit per desk
-// (rather than combining the reaper's kept-reasons itself), and that
-// `plot-reap.sh --yes` reaps a `refused-empty` desk only after saving its
-// marker's text to `.plot/state/refusals.tsv`.
+// Contract test for the desk lifecycle: reconcile section 21 reports
+// `rules/desk-lifecycle.ts`'s state and exit per desk.
 //
 // THE MEASURED CASE THIS SLICE EXISTS FOR: `free-50562867` held one claim
 // commit (`plot: claim …`, changing no file), its worker was dead, and
@@ -20,7 +17,6 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scripts = path.join(here, '..', '..', 'skills', 'plot', 'scripts');
 const scan = path.join(scripts, 'plot-reconcile-scan.sh');
-const reap = path.join(scripts, 'plot-reap.sh');
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
@@ -131,25 +127,4 @@ test('desk lifecycle: an unlanded file-changing commit with no marker reads hold
   const block = section.slice(idx, idx + 200);
   assert.match(block, /holding-work/, `expected free-holding-work:\n${block}`);
   assert.match(block, /only a person can resolve this one/, block);
-});
-
-test('desk lifecycle: plot-reap.sh --yes reaps refused-empty and saves the marker text first', () => {
-  const before = execFileSync('bash', [reap, '--dry-run'], { encoding: 'utf8', cwd: repo });
-  assert.match(before, /would.*free-refused-empty/s, before);
-
-  execFileSync('bash', [reap, '--yes'], { encoding: 'utf8', cwd: repo });
-
-  assert.ok(
-    !fs.existsSync(path.join(repo, '.worktrees', 'free-refused-empty')),
-    'the refused-empty desk is removed',
-  );
-  const log = fs.readFileSync(path.join(repo, '.plot', 'state', 'refusals.tsv'), 'utf8');
-  assert.match(log, /which base\?/, `expected the marker's text saved:\n${log}`);
-  assert.match(log, /free-refused-empty/, log);
-
-  // THE CONTROL: refused-with-work must survive the same run untouched.
-  assert.ok(
-    fs.existsSync(path.join(repo, '.worktrees', 'free-refused-with-work')),
-    'a marker beside real work is never reaped',
-  );
 });

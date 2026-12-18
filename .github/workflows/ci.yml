@@ -871,10 +871,9 @@ jobs:
   #     locally on 2026-12-13, and it tests the host CLI rather than the
   #     Node floor.
   #   - `test/reconcile/node-floor-smoke.ts`, which starts every bundle under
-  #     `skills/plot/scripts/board/` with no input. It excludes
-  #     `plot-worker-start.mjs`, `plot-fleetctl-start.mjs`, `plot-fleetd.mjs`
-  #     and the `plot-fleetctl.sh` path, because each refuses every major but
-  #     `.nvmrc`'s (`rules/node-pin.ts`). `node-floor.test.ts` holds the list.
+  #     `skills/plot/scripts/board/` with no input. It excludes a bundle that
+  #     refuses every major but `.nvmrc`'s (`rules/node-pin.ts`); no shipped
+  #     bundle does. `node-floor.test.ts` holds the list.
   #
   # Selected by a change under `skills/plot/scripts/`, a bundle build file or
   # this workflow (`node22` in `scripts/ci-job-map.jq`). Required through
@@ -941,17 +940,14 @@ jobs:
           set -euo pipefail
           files="
             test/reconcile/node-floor.test.ts
-            test/reconcile/adoption-guide.test.ts
             test/reconcile/app-key-path.test.ts
             test/reconcile/github-app-absent.test.ts
             test/reconcile/host-commit-status.test.ts
             test/reconcile/host-commit-status-corpus.test.ts
             test/reconcile/host-https-gate.test.ts
-            test/reconcile/marketplace-refusal.test.ts
             test/reconcile/merger-token-check.test.ts
             test/reconcile/pushmain.test.ts
             test/reconcile/review-writer.test.ts
-            test/reconcile/verify-pinned-run.test.ts
           "
           echo "Running on $(node --version):"
           printf '  %s\n' $files | tee -a "$GITHUB_STEP_SUMMARY"

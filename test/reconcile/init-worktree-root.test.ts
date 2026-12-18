@@ -155,15 +155,6 @@ test('init: leaves .git/info/exclude to plot-dispatch', () => {
     'the skill must say why that rule is per-clone');
 });
 
-test('init: the desk exclusion is still written by plot-dispatch.sh', () => {
-  // The other half of the same claim, asserted against the script that owns it
-  // so this test fails if the rule is ever quietly moved into adoption.
-  const dispatch = fs.readFileSync(
-    path.join(repoRoot, 'skills', 'plot', 'scripts', 'plot-dispatch.sh'), 'utf8');
-  assert.match(dispatch, /info\/exclude/,
-    'plot-dispatch.sh must still own the desk-level exclusion');
-});
-
 // ── The default this proposal changes ───────────────────────────────────────
 
 test('init: says the absent-key default is .worktrees, the desk root rule', () => {

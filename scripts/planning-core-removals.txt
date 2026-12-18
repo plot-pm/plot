@@ -12,7 +12,7 @@
 
 plan docs/plans/2026-12-15-public-plot-narrows-to-planning.md
 
-group runtime present
+group runtime removed
 row 316 `packages/fleet/**`
 glob packages/fleet/**
 row 17 `skills/plot/scripts/*.sh`

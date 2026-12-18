@@ -304,7 +304,7 @@ test('scan: summary footer carries machine-countable finding counts', () => {
   // `desk-finding.test.ts` guards from the other side.
   const last = lastLine(report);
   assert.equal(last,
-    'summary: drift=2 merged_not_delivered=1 stale=2 claims=0 attention=1 concurrent=2 unreleased_delivered=1 uncut_slices=0 prose_slice_names=0 unplanned_members=0 sprint_unset=0 sprint_mismatch=0 stale_tally=0 index_drift=3 double_claims=0 rounds_drift=0 sprint_index_drift=0 sprint_shipped=0 stated_waits=0 unclaimed_work=0 merged_refs=0 review_bypass=0 desks=0 no_changeset=0 open_issues=0 issue_unread=0 unread_headings=0 unread_waits=0 unread_heading_items=0 unread_branch_items=0 temp_sweepable=0 legacy_tmp_caches=0 broken_locks=0 pr_source=degraded main=main');
+    'summary: drift=2 merged_not_delivered=1 stale=2 claims=0 attention=1 concurrent=2 unreleased_delivered=1 uncut_slices=0 prose_slice_names=0 unplanned_members=0 sprint_unset=0 sprint_mismatch=0 stale_tally=0 index_drift=3 double_claims=0 rounds_drift=0 sprint_index_drift=0 sprint_shipped=0 stated_waits=0 unclaimed_work=0 merged_refs=0 desks=0 no_changeset=0 open_issues=0 issue_unread=0 unread_headings=0 unread_waits=0 unread_heading_items=0 unread_branch_items=0 legacy_tmp_caches=0 broken_locks=0 pr_source=degraded main=main');
 });
 
 // A docs plan that also names a Sprint. Section 6 exempts docs/infra plans by
@@ -3616,8 +3616,8 @@ after(() => {
 });
 
 test('scan: section 20 names a merged ref no plan claims', () => {
-  // The finding's real subject. `plot-release-refs.sh` is plan-scoped, so
-  // nothing reaches a merged ref that no plan names — nine accumulated.
+  // The finding's real subject: nothing reaches a merged ref that no plan
+  // names — nine accumulated.
   assert.match(mrSections['20'], /feature\/ownerless/,
     `an unclaimed merged ref must be named:\n${mrSections['20']}`);
   assert.match(mrSections['20'], /#683 merged/,
@@ -3628,7 +3628,7 @@ test('scan: section 20 names a merged ref no plan claims', () => {
     'and names the deletion a person may run');
 });
 
-test('scan: section 20 routes a delivered plan\'s merged ref to the ref sweep', () => {
+test('scan: section 20 names the deletion of a delivered plan\'s merged ref', () => {
   // Already licensed for exactly this ref, and plan-scoped. The finding says so
   // rather than proposing a bare `git push --delete`.
   const line = mrSections['20'].split('\n').filter((l: string) => l.includes('feature/sweepable') || l.includes('shipped'));
@@ -3636,12 +3636,12 @@ test('scan: section 20 routes a delivered plan\'s merged ref to the ref sweep', 
     `a delivered plan's merged ref must be named:\n${mrSections['20']}`);
   assert.match(mrSections['20'], /2026-01-01-shipped\.md \(delivered\)/,
     `the claiming plan and its phase are the finding:\n${line.join('\n')}`);
-  assert.match(mrSections['20'], /plot-release-refs\.sh shipped --yes/,
-    'and the plan-scoped tool is what it names');
+  assert.match(mrSections['20'], /git push origin --delete feature\/sweepable/,
+    'and the deletion is what it names');
 });
 
-test('scan: section 20 sends a live plan to its delivery, not to the ref sweep', () => {
-  // The ref sweep runs AFTER the delivery. Proposing it on a live plan would
+test('scan: section 20 sends a live plan to its delivery, not to the ref deletion', () => {
+  // The deletion follows the delivery. Proposing it on a live plan would
   // propose deleting a ref whose plan has not finished with it.
   assert.match(mrSections['20'], /feature\/live-claim/,
     `a live plan's merged ref is still a finding:\n${mrSections['20']}`);
@@ -3649,8 +3649,8 @@ test('scan: section 20 sends a live plan to its delivery, not to the ref sweep',
     'and its phase is named');
   assert.match(mrSections['20'], /\/plot-deliver live/,
     'the delivery is the next step');
-  assert.doesNotMatch(mrSections['20'], /plot-release-refs\.sh live/,
-    `the ref sweep must not be proposed for an undelivered plan:\n${mrSections['20']}`);
+  assert.doesNotMatch(mrSections['20'], /git push origin --delete feature\/live-claim/,
+    `the ref deletion must not be proposed for an undelivered plan:\n${mrSections['20']}`);
 });
 
 test('scan: section 20 is silent on a ref with no merged PR', () => {

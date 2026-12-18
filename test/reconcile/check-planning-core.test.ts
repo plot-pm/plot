@@ -301,6 +301,31 @@ test('with the board group removed, a kept file that imports AgentList again is 
   assert.match(back.out, /packages\/board\/src\/app\/App\.tsx/);
 }));
 
+test('with the runtime group removed, a fleet file, a SKILL.md naming plot-dispatch and a fleet import are each refused', withFixture(({ work }) => {
+  write(work, { [MANIFEST]: manifest({ runtime: 'removed' }) });
+  git(work, 'rm', '-q', '-r', 'skills/plot/scripts/plot-dispatch.sh', 'skills/plot-dispatch');
+  commit(work, 'remove the runtime group');
+  git(work, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
+  git(work, 'fetch', '-q', '--no-tags', 'origin', 'main:refs/remotes/origin/main');
+  const clean = run(work);
+  assert.equal(clean.status, 0, clean.out);
+  const base = git(work, 'rev-parse', 'HEAD');
+  const refused = (files: Record<string, string>, pattern: RegExp) => {
+    git(work, 'reset', '-q', '--hard', base);
+    write(work, files);
+    commit(work, 're-add');
+    const r = run(work);
+    assert.notEqual(r.status, 0, r.out);
+    assert.match(r.out, pattern);
+  };
+  refused({ 'packages/fleet/src/shared/x.ts': 'export const x = 1;\n' },
+    /rule 2: the set grew by 1 file[\s\S]*packages\/fleet\/src\/shared\/x\.ts/);
+  refused({ 'skills/plot/SKILL.md': '# plot\n\nRun `/plot-dispatch` to fan out.\n' },
+    /rule 3: skills\/plot\/SKILL\.md:3 names plot-dispatch, which the removed group runtime took out/);
+  refused({ 'packages/board/src/server/board.ts': "import { x } from '@plot-pm/fleet/shared/x';\nexport const board = x;\n" },
+    /packages\/board\/src\/server\/board\.ts -> packages\/fleet/);
+}));
+
 test('a manifest whose count differs from the table is refused', withFixture(({ work }) => {
   write(work, { [MANIFEST]: manifest({ scriptsCount: 3 }) });
   commit(work, 'miscount');
