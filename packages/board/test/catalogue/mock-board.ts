@@ -161,7 +161,7 @@ export interface MockBoard {
 }
 
 /** The board's `/api/extensions` answer with the in-repo Delivery extension registered. */
-const MOCK_EXTENSIONS: BoardExtensions = { extensions: [{ id: 'delivery', label: 'Delivery', client: false }] };
+const MOCK_EXTENSIONS: BoardExtensions = { extensions: [{ id: 'delivery', label: 'Delivery', client: false, replaces: [] }] };
 
 const json = (res: http.ServerResponse, body: unknown): void => {
   const payload = JSON.stringify(body);

@@ -64,6 +64,15 @@ const RESERVED_IDS = ['discovery', 'planning', 'stories', 'plans', 'board', 'age
  *
  * An extension with no `client` renders nothing of its own; the board's
  * in-repo Delivery extension is the one that relies on this.
+ *
+ * `replaces` optionally names the board views the extension's tab replaces, as
+ * a list of strings. The board knows one view, `release`, matched exactly: where
+ * a listed extension replaces it, the Planning tab shows one line pointing to
+ * that extension's tab in place of its Release section, and where two do, the
+ * first in listing order owns it. The board reads the value without a type, so
+ * a malformed `replaces` never skips the extension: the loader drops a value
+ * that is not a list, and each entry that is not a known view name, and logs
+ * each drop.
  */
 export const BoardExtensionModuleSchema = z.object({
   id: z
@@ -73,6 +82,7 @@ export const BoardExtensionModuleSchema = z.object({
   label: z.string().trim().min(1),
   routes: z.array(ExtensionRouteSchema).default([]),
   client: insideRoot.optional(),
+  replaces: z.unknown().optional(),
 });
 export type BoardExtensionModule = z.input<typeof BoardExtensionModuleSchema>;
 
@@ -82,6 +92,8 @@ export const BoardExtensionListingSchema = z.object({
   label: z.string(),
   /** Whether the board serves a client module at `/api/ext/<id>/client.js`. */
   client: z.boolean(),
+  /** The board views the extension replaces, each a known view name. */
+  replaces: z.array(z.string()),
 });
 export type BoardExtensionListing = z.infer<typeof BoardExtensionListingSchema>;
 

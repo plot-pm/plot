@@ -91,7 +91,7 @@ describe('an outside delivery extension with a client takes over the Delivery ta
 
   it('lists one delivery extension, the outside one with its client', async () => {
     const answer = await fetchRaw(server!.port, '/api/extensions');
-    expect(JSON.parse(answer.body)).toEqual({ extensions: [{ id: 'delivery', label: 'Delivery', client: true }] });
+    expect(JSON.parse(answer.body)).toEqual({ extensions: [{ id: 'delivery', label: 'Delivery', client: true, replaces: [] }] });
   });
 
   it('serves the outside client module under /api/ext/delivery/', async () => {

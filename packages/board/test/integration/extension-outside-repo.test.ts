@@ -81,8 +81,8 @@ describe('a board extension outside the repository (real board, real browser)', 
     const answer = await fetchRaw(server!.port, '/api/extensions');
     expect(JSON.parse(answer.body)).toEqual({
       extensions: [
-        { id: 'delivery', label: 'Delivery', client: false },
-        { id: 'fixture', label: 'Fixture', client: true },
+        { id: 'delivery', label: 'Delivery', client: false, replaces: [] },
+        { id: 'fixture', label: 'Fixture', client: true, replaces: [] },
       ],
     });
   });
