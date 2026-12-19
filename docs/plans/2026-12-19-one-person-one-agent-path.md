@@ -15,6 +15,7 @@
 - **Approved:** 2026-12-19, jwloka, plan-PR #4306 merged
 - **Started:** 2026-12-19, Jan Wloka, `docs/the-30-minute-path-is-measured`
 - **Started:** 2026-12-19, Jan Wloka, `bug/the-stack-rule-names-the-node-floor`
+- **Started:** 2026-12-19, Jan Wloka, `bug/the-board-shows-an-unpushed-plan`
 
 ## Changelog
 
