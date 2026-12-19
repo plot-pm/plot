@@ -4,8 +4,8 @@
 
 ## Status
 
-- **State:** Planning
-- **Start:** 2026-12-21
+- **State:** Active
+- **Start:** 2026-12-19
 - **End:** 2026-12-28
 - **Owner:** jwloka
 - **Release:** 3.2.0
@@ -40,3 +40,4 @@ Plot 3.1.0 is the planning core for one person and their coding agent. This spri
 
 <!-- Log scope changes here: added/removed items, tier changes, with date and reason -->
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
+- 2026-12-19: Started early, on the day it was planned, so the board shows it (it lists Active sprints only); the path measurement stays on 2026-12-21.
