@@ -79,7 +79,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Unpushed plan card
 
-- `bug/the-board-shows-an-unpushed-plan` — the board's cards read plans on local branches under the configured prefixes as well as on `refs/remotes/origin/<prefix>*`, so a plan on an idea branch not yet pushed shows a card (#4289); the shared origin-ref readers and the delivery check keep reading origin refs <!-- builds: local-branch plan discovery for the board's cards only, the card marking the plan as local --> <!-- tests: fails first. A plan only on a local idea branch yields a Draft card; a local branch equal to its remote yields one card; a local branch ahead of its remote yields one card; a local idea branch whose remote was deleted after its PR merged yields no card; plan-walk-estate and the delivery check answer as before -->
+- `bug/the-board-shows-an-unpushed-plan` — the board's cards read plans on local branches under the configured prefixes as well as on `refs/remotes/origin/<prefix>*`, so a plan on an idea branch not yet pushed shows a card (#4289); the shared origin-ref readers and the delivery check keep reading origin refs <!-- builds: local-branch plan discovery for the board's cards only, the card marking the plan as local --> <!-- tests: fails first. A plan only on a local idea branch yields a Draft card; a local branch equal to its remote yields one card; a local branch ahead of its remote yields one card; a local idea branch whose remote was deleted after its PR merged yields no card; plan-walk-estate and the delivery check answer as before --> → #4323
 
 ### Approve skill says what approval does
 
