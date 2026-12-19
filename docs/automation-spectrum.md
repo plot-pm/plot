@@ -1,5 +1,7 @@
 # What runs by itself
 
+> Since 3.1.0 this repository ships the planning core only: the by-hand mode of each station. The fleet mode, fleetd and the board's Delivery tab that this page describes are not part of this repository; an extension provides them.
+
 Each station from an approved plan to a release has a by-hand mode and a fleet mode. A team adopts the fleet mode station by station, where a key exists for that station. The approval of a plan and the approval of a release stay with a person in both modes.
 
 This page names, for each station, the key or command that decides whether a person or the fleet acts, its default, what Plot's own repository sets, and which keys cap the time and spend of a station that starts an agent run. Each cell was read from the source on `main` on 2026-11-29. Code names on this page are anchors: find each one by its text, because line numbers move.
@@ -57,7 +59,7 @@ Only some stations of the fleet have a key. Deliver, the fixer, the merge arm an
 - **A cycle plan the panel did not approve.** fleetd's cycle-approval pass writes one `nobody` line with the cause `ticket-plan-unapproved` where a juror or the moderation names `amend` or `reject`, a juror file names no position, the panel run ended with no `panel.md`, a shape refusal holds, the approval arm is not `pr`, or `plot-approve.mjs` refuses. The Delivery tab shows the plan PR under You with the verb "Approve" (`noActorDo`, `delivery-row-form.ts`). Read the panel and approve or reject the plan by hand.
 - **An exhausted main-repair episode.** The repair record reads `exhausted`. A person's fix PR is the one way left to end it: record it with `plot-ask.mjs repair-pr <pr>` (`repair-pr.ts`).
 - **A release ready to approve.** The release tick sends one notice through `Notify command` (row 12). Approve with the board's passkey button (row 13). The Delivery tab shows no You row for it, because `release-approval` reaches no row (`REASON_DO`). To get time, press "Hold merges, I am approving now": it holds other merges into the default branch for at most `Checks wait` (#3768). On a board opened through an origin that holds no passkey, every passkey control is disabled and names the local board and `ssh -L <port>:localhost:<port> <machine>` (#3776).
-- **A merged release whose plans still read Delivered.** The Delivery tab shows them as an item with a "Book as Released" button, which runs the release finish for that version again (#3703 to #3706).
+- **A merged release whose plans still read Delivered.** The board's Release view shows them with a "Book as Released" button, which runs the release finish for that version again (#3703 to #3706).
 - **Station 7 when both could act.** The fixer leaves a head that a person pushed in the last hour (`PERSON_QUIET_MS` = 3600000, `fleet-scope.ts`) and acts on it after that hour. To keep a PR, keep pushing, mark it draft, or read `inFlight` in `.plot/state/fixer-attempts/<pr>.json` before a hand fix.
 - **With no `Notify command`.** `notifierNone` answers `unaskable` and sends nothing (`notifier-none.ts`), so the board is the one place where a person sees each event. A fleet with no `Notify command` and no person who reads the board waits.
 

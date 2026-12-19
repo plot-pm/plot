@@ -34,11 +34,13 @@ import { gitTipPin, type Printer, type TipPin } from './ladder.ts';
  * ```
  *
  * `restart` reads the plan's spec branch (`idea/<slug>-spec`), the design
- * state fleetd wrote and, where needed, the host, then acts by exactly one of
- * eight arms and writes a mark file at
- * `.plot/state/design/restart/<slug>.<epoch-ms>.json` for fleetd's next spec
- * pass to fold. It never writes `auto-design-in-flight.json` itself — one
- * writer, fleetd, owns that file.
+ * state an extension's spec pass wrote and, where needed, the host, then acts
+ * by exactly one of eight arms and writes a mark file at
+ * `.plot/state/design/restart/<slug>.<epoch-ms>.json`. An extension's spec
+ * pass reads the mark on its next tick; this repository ships no spec pass,
+ * so with no extension installed no process reads it. It never writes
+ * `auto-design-in-flight.json` itself — the extension's spec pass is that
+ * file's one writer.
  *
  * `status` prints the spec-run status block.
  *
@@ -80,13 +82,13 @@ export interface Context {
 const restartDir = (repoRoot: string): string => path.join(repoRoot, '.plot', 'state', 'design', 'restart');
 
 /**
- * Writes a restart mark through a temp file and a rename, so fleetd's fold
- * never reads a half-written mark.
+ * Writes a restart mark through a temp file and a rename, so a spec pass's
+ * fold never reads a half-written mark.
  *
  * @param repoRoot - the repository root.
  * @param slug - the plan's slug.
- * @param mark - the mark's fields; fleetd folds `start` as a restart and
- *   `pr-opened` as a success.
+ * @param mark - the mark's fields; a spec pass folds `start` as a restart
+ *   and `pr-opened` as a success.
  */
 const writeMark = (
   repoRoot: string,
@@ -213,7 +215,7 @@ const designCommitOf = async (ctx: Context, slug: string): Promise<string> => {
 
 /**
  * Restarts one plan's spec run by exactly one of the eight documented arms,
- * writing the mark fleetd's next spec pass folds.
+ * writing the mark an extension's next spec pass folds.
  *
  * @param ctx - the ports and paths.
  * @param slug - the plan's slug.
