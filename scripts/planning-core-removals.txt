@@ -539,7 +539,7 @@ row - `test/reconcile/`, `test/e2e/`, `packages/*/test/`, `packages/domain/corpu
 keep packages/domain/src/rules/merge-subject.ts
 # Approval clears the phase gate's .plot/hold entries for the plan's branches
 # (entry/approve.ts; review finding F1 on #4297).
-keep packages/domain/src/rules/hold-clear.ts
+keep packages/domain/src/rules/hold-clear.ts  # needed by entry/approve.ts
 keep packages/domain/src/entities/fleet.ts
 keep packages/domain/src/rules/desk-root.ts
 keep skills/plot/scripts/plot-desk-root.sh
@@ -593,7 +593,7 @@ keep packages/board/src/server/channel-events.ts
 # The page's listener on GET /api/events throttles its refetches with this
 # rule, and hands each message to an extension's onEvent (review finding F5
 # on #4297).
-keep packages/domain/src/rules/event-window.ts
+keep packages/domain/src/rules/event-window.ts  # needed by app/lib/event-listener.ts
 # The board registers the readings Discovery and Planning show, and the mock
 # estate, from these kept files at start (review finding F6 on #4279).
 keep packages/board/src/server/planning-readings.ts
@@ -602,37 +602,37 @@ keep packages/board/src/server/mock-estate.ts
 # command`, `Story command` and the others) through server/role-run-for.ts,
 # which the deliver, idea, implement, interrogate, release, story and approve
 # entries and entry/main.ts call (review finding F2 on #4297).
-keep packages/domain/src/ports/agent-run.ts
-keep packages/domain/src/adapters/agent-run/agent-run-command.ts
-keep packages/domain/src/adapters/agent-run/agent-run-detached.ts
-keep packages/domain/src/entities/slice-spend.ts
-keep packages/domain/src/rules/role-command.ts
-keep packages/domain/src/rules/runner-choice.ts
-keep packages/domain/src/rules/fragment-strict-mcp.ts
-keep packages/domain/src/rules/fragment-model.ts
-keep packages/domain/src/rules/agent-models.ts
-keep packages/domain/src/rules/board-agent-models.ts
-keep packages/domain/src/rules/agent-run-env.ts
+keep packages/domain/src/ports/agent-run.ts  # needed by server/role-run-for.ts
+keep packages/domain/src/adapters/agent-run/agent-run-command.ts  # needed by server/role-run-for.ts
+keep packages/domain/src/adapters/agent-run/agent-run-detached.ts  # needed by server/role-run-for.ts
+keep packages/domain/src/entities/slice-spend.ts  # needed by ports/agent-run.ts
+keep packages/domain/src/rules/role-command.ts  # needed by ports/agent-run.ts
+keep packages/domain/src/rules/runner-choice.ts  # needed by server/role-run-for.ts
+keep packages/domain/src/rules/fragment-strict-mcp.ts  # needed by server/role-run-for.ts
+keep packages/domain/src/rules/fragment-model.ts  # needed by rules/agent-models.ts, rules/board-agent-models.ts
+keep packages/domain/src/rules/agent-models.ts  # needed by rules/board-agent-models.ts
+keep packages/domain/src/rules/board-agent-models.ts  # needed by server/role-run-for.ts
+keep packages/domain/src/rules/agent-run-env.ts  # needed by rules/prompt-env.ts, the agent-run adapters
 # The run environment and the main-checkout refusal: rules/prompt-env.ts,
 # the agent-run adapters and the subpath rules-main-checkout-write.ts read
 # spawn-contract.ts, which reads the default branch entity.
-keep packages/domain/src/rules/spawn-contract.ts
-keep packages/domain/src/rules/default-branch.ts
-keep packages/domain/src/entities/default-branch.ts
-keep packages/domain/src/entities/build.ts
-keep packages/domain/src/transitions/build.ts
-keep packages/domain/src/entities/identity.ts
+keep packages/domain/src/rules/spawn-contract.ts  # needed by rules/agent-run-env.ts, subpath/rules-main-checkout-write.ts, the agent-run adapters
+keep packages/domain/src/rules/default-branch.ts  # needed by rules/spawn-contract.ts
+keep packages/domain/src/entities/default-branch.ts  # needed by rules/default-branch.ts, rules/spawn-contract.ts
+keep packages/domain/src/entities/build.ts  # needed by rules/default-branch.ts
+keep packages/domain/src/transitions/build.ts  # needed by the lifecycle entities/build.ts declares (check-state-declarations.sh, debt 0)
+keep packages/domain/src/entities/identity.ts  # needed by rules/default-branch.ts
 # Bounded process runs: entry/local-checks.ts, entry/ladder.ts and
 # server/role-run-for.ts start and stop processes through these.
-keep packages/domain/src/ports/bounded-run.ts
-keep packages/domain/src/adapters/bounded-run/bounded-run-process.ts
-keep packages/domain/src/ports/processes.ts
-keep packages/domain/src/adapters/processes/processes-shell.ts
-keep packages/domain/src/rules/pid-current.ts
+keep packages/domain/src/ports/bounded-run.ts  # needed by adapters/agent-run/agent-run-command.ts, adapters/bounded-run/bounded-run-process.ts
+keep packages/domain/src/adapters/bounded-run/bounded-run-process.ts  # needed by entry/local-checks.ts, server/role-run-for.ts
+keep packages/domain/src/ports/processes.ts  # needed by entry/ladder.ts
+keep packages/domain/src/adapters/processes/processes-shell.ts  # needed by entry/ladder.ts, entry/local-checks.ts, server/role-run-for.ts
+keep packages/domain/src/rules/pid-current.ts  # needed by ports/processes.ts
 # The output limit of a role run: entry/prompt-exit.ts and
 # server/role-run-for.ts.
-keep packages/domain/src/adapters/harness/limit-lines.ts
-keep packages/domain/src/rules/failed-start.ts
-keep packages/domain/src/rules/background-drop.ts
+keep packages/domain/src/adapters/harness/limit-lines.ts  # needed by entry/prompt-exit.ts, server/role-run-for.ts
+keep packages/domain/src/rules/failed-start.ts  # needed by adapters/harness/limit-lines.ts
+keep packages/domain/src/rules/background-drop.ts  # needed by entry/prompt-exit.ts
 # The board's record of a controller run: server/board-run.ts.
-keep packages/domain/src/rules/run-state.ts
+keep packages/domain/src/rules/run-state.ts  # needed by server/board-run.ts
