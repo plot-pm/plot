@@ -74,7 +74,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Node floor in the stack rule
 
-- `bug/the-stack-rule-names-the-node-floor` — `proposeNode` (`packages/domain/src/rules/stack.ts`) compares the installed Node's full version (major, minor, patch, not the major alone) with the 22.18 floor the shipped scripts need, and reads Node below that floor as unsupported whatever the project's pin; the floor is passed in from `plot_node_floor`'s value rather than written in the rule; `skills/plot-board-setup/SKILL.md` describes the check as the floor comparison it is <!-- builds: the floor in the rule and the skill prose --> <!-- tests: fails first. A pin of 20 with Node 20 reads unsupported naming 22.18; Node 22.5 reads unsupported; Node 22.18 against a pin of 20 reads supported; Node 26 against a pin of 26 reads supported -->
+- `bug/the-stack-rule-names-the-node-floor` — `proposeNode` (`packages/domain/src/rules/stack.ts`) compares the installed Node's full version (major, minor, patch, not the major alone) with the 22.18 floor the shipped scripts need, and reads Node below that floor as unsupported whatever the project's pin; the floor is passed in from `plot_node_floor`'s value rather than written in the rule; `skills/plot-board-setup/SKILL.md` describes the check as the floor comparison it is <!-- builds: the floor in the rule and the skill prose --> <!-- tests: fails first. A pin of 20 with Node 20 reads unsupported naming 22.18; Node 22.5 reads unsupported; Node 22.18 against a pin of 20 reads supported; Node 26 against a pin of 26 reads supported --> → #4319
 
 ### Unpushed plan card
 
