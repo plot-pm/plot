@@ -6,6 +6,7 @@
 
 - **State:** Approved
 - **Type:** feature
+- **Sprint:** one-person-one-agent-path
 - **Issue:** #4288, #4289, #4290, #4249, #4253, #4251, #4295, #4301, #4305, #4267
 - **Review:** pr
 - **Impl:** own branches

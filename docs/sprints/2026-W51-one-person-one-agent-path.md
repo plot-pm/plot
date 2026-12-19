@@ -1,0 +1,42 @@
+# Sprint: One person, one agent
+
+> A developer, or the agent a developer asks, goes from an existing project to a plan in Development on the board in 30 minutes, following the README.
+
+## Status
+
+- **State:** Planning
+- **Start:** 2026-12-21
+- **End:** 2026-12-28
+- **Owner:** jwloka
+- **Release:** 3.2.0
+
+## Sprint Goal
+
+Plot 3.1.0 is the planning core for one person and their coding agent. This sprint makes that true for a first-time adopter: measure the 30-minute path (`/plot-init` with the board, `/plot-idea`, `/plot-approve`, `/plot-implement`, the plan in Development on the board), fix what stops it, lock it with a test, rewrite the README and the reader docs around it, and measure it again. Release 3.2.0.
+
+### Must Have
+- [ ] [one-person-one-agent-path] One person, one agent: the 30-minute path (#4288) <!-- pr: #4306, branch: bug/a-lost-passkey-can-be-replaced -->
+
+
+### Should Have
+
+<!-- add items here -->
+
+### Could Have
+
+<!-- add items here -->
+
+### Deferred
+
+<!-- Items moved here during sprint when they won't make the timebox -->
+
+## Retrospective
+
+<!-- Filled during /plot-sprint close: What went well / What could improve / Action items -->
+
+## Notes
+
+### Scope Changes
+
+<!-- Log scope changes here: added/removed items, tier changes, with date and reason -->
+<!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
