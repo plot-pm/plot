@@ -73,7 +73,7 @@ The study in [`docs/domain/model/`](../domain/model/README.md) wrote four models
 
 ### The delivery checks the plan it books
 
-- `bug/the-delivery-checks-the-plan-it-books` — the delivery repeats its slice check on the plan found at each cut of the booking branch; `F1 stale clone` becomes a contract test that refuses <!-- builds: a slice re-check inside the booking of entry/deliver.ts -->
+- `bug/the-delivery-checks-the-plan-it-books` — the delivery repeats its slice check on the plan found at each cut of the booking branch; `F1 stale clone` becomes a contract test that refuses <!-- builds: a slice re-check inside the booking of entry/deliver.ts --> → #4324
 
 ### Needs-design decides on what it books
 
