@@ -227,10 +227,7 @@ add packages/board/src/server/fleet-readings.ts
 add packages/board/src/server/fleet-routes.ts
 add packages/board/src/server/release-hold-lift.ts
 
-# Present while 25 files remain: the agent-run closure that kept board files
-# (server/role-run-for.ts, entry/prompt-exit.ts, entry/ladder.ts,
-# entry/local-checks.ts, server/board-run.ts) still import.
-group domain present
+group domain removed
 row 211 `packages/domain/src/rules/`
 glob packages/domain/src/rules/admission-*
 glob packages/domain/src/rules/admit-*
@@ -532,7 +529,10 @@ add packages/domain/src/rules/controller-work-refusal.ts
 add packages/domain/src/workflows/reconcile-estate.ts
 add packages/domain/src/workflows/merged-name.ts
 
-group tests removed
+# Present until the group has a glob: its row names directories that also
+# hold the tests of kept sources, so no glob here separates the two yet
+# (review finding F3 on #4297). Rules 1 and 2 check a group by its globs.
+group tests present
 row - `test/reconcile/`, `test/e2e/`, `packages/*/test/`, `packages/domain/corpus/`
 
 # Kept although a glob above matches it (the plan's kept list).
@@ -594,3 +594,40 @@ keep packages/board/src/server/channel-events.ts
 # estate, from these kept files at start (review finding F6 on #4279).
 keep packages/board/src/server/planning-readings.ts
 keep packages/board/src/server/mock-estate.ts
+# The agent-run closure. The board runs a person's role commands (`Idea
+# command`, `Story command` and the others) through server/role-run-for.ts,
+# which the deliver, idea, implement, interrogate, release, story and approve
+# entries and entry/main.ts call (review finding F2 on #4297).
+keep packages/domain/src/ports/agent-run.ts
+keep packages/domain/src/adapters/agent-run/agent-run-command.ts
+keep packages/domain/src/adapters/agent-run/agent-run-detached.ts
+keep packages/domain/src/entities/slice-spend.ts
+keep packages/domain/src/rules/role-command.ts
+keep packages/domain/src/rules/runner-choice.ts
+keep packages/domain/src/rules/fragment-strict-mcp.ts
+keep packages/domain/src/rules/fragment-model.ts
+keep packages/domain/src/rules/agent-models.ts
+keep packages/domain/src/rules/board-agent-models.ts
+keep packages/domain/src/rules/agent-run-env.ts
+# The run environment and the main-checkout refusal: rules/prompt-env.ts,
+# the agent-run adapters and the subpath rules-main-checkout-write.ts read
+# spawn-contract.ts, which reads the default branch entity.
+keep packages/domain/src/rules/spawn-contract.ts
+keep packages/domain/src/rules/default-branch.ts
+keep packages/domain/src/entities/default-branch.ts
+keep packages/domain/src/entities/build.ts
+keep packages/domain/src/entities/identity.ts
+# Bounded process runs: entry/local-checks.ts, entry/ladder.ts and
+# server/role-run-for.ts start and stop processes through these.
+keep packages/domain/src/ports/bounded-run.ts
+keep packages/domain/src/adapters/bounded-run/bounded-run-process.ts
+keep packages/domain/src/ports/processes.ts
+keep packages/domain/src/adapters/processes/processes-shell.ts
+keep packages/domain/src/rules/pid-current.ts
+# The output limit of a role run: entry/prompt-exit.ts and
+# server/role-run-for.ts.
+keep packages/domain/src/adapters/harness/limit-lines.ts
+keep packages/domain/src/rules/failed-start.ts
+keep packages/domain/src/rules/background-drop.ts
+# The board's record of a controller run: server/board-run.ts.
+keep packages/domain/src/rules/run-state.ts
