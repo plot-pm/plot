@@ -41,7 +41,7 @@ Positioning (jwloka): planning for one person and their coding agent; teams and 
 
 ### Panel amendments (round 1, 2026-12-19)
 
-The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `amend`. This plan takes every amendment:
+The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `amend`. This plan takes the amendments below; an amendment not listed here is left to the slice it concerns, and its implementer reads the juror files:
 
 - Order: the path's blockers, then the path test, then the README and docs, then a second measurement; tickets that are not on the path come after it, so the README waits for none of them.
 - Node: the board setup reads Node through `proposeNode` (`packages/domain/src/rules/stack.ts`), which already accepts a Node at or above the project's pin; its gap is the other direction, a pin below 22 with Node 20 or 21 read as supported although the shipped scripts need 22.18 (plan review F2). The README, the adoption guide and `skills/plot-board-setup` name the 22.18 floor.
@@ -73,7 +73,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Node floor in the stack rule
 
-- `bug/the-stack-rule-names-the-node-floor` — `proposeNode` (`packages/domain/src/rules/stack.ts`) reads a project pin below 22 as unsupported where the installed Node is below the 22.18 floor the shipped scripts need, taking the floor from `plot_node_floor` rather than a number written in the rule; `skills/plot-board-setup/SKILL.md` describes the check as the floor comparison it is <!-- builds: the floor in the rule and the skill prose --> <!-- tests: fails first. A pin of 20 with Node 20 reads unsupported naming 22.18; Node 22.18 against a pin of 20 reads supported; Node 26 against a pin of 26 reads supported -->
+- `bug/the-stack-rule-names-the-node-floor` — `proposeNode` (`packages/domain/src/rules/stack.ts`) compares the installed Node's full version (major, minor, patch, not the major alone) with the 22.18 floor the shipped scripts need, and reads Node below that floor as unsupported whatever the project's pin; the floor is passed in from `plot_node_floor`'s value rather than written in the rule; `skills/plot-board-setup/SKILL.md` describes the check as the floor comparison it is <!-- builds: the floor in the rule and the skill prose --> <!-- tests: fails first. A pin of 20 with Node 20 reads unsupported naming 22.18; Node 22.5 reads unsupported; Node 22.18 against a pin of 20 reads supported; Node 26 against a pin of 26 reads supported -->
 
 ### Unpushed plan card
 
@@ -86,6 +86,10 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 ### Init offers the board
 
 - `feature/plot-init-offers-the-board` — at its end, `/plot-init` asks once "Set up the board and start it now?" with yes as the default; on yes it performs `/plot-board-setup`'s steps and `/plot-board --start` and prints the board's URL, or, where the board does not answer within its bound, prints the reason from `/plot-board --status` and the command to retry; the step runs through one entry script with a row in `skills/plot/scripts/README.md`; it writes the person's `People` entry; it writes no runtime config (`Worker command`, runtime role files); under `PLOT_UNATTENDED=1` it skips the board question and names it in a `PLOT-UNASKED:` line <!-- builds: the board question and its two paths in skills/plot-init, the People entry, the runtime keys and files removed from what init writes --> <!-- tests: fails first. A contract test drives plot-init's board step with yes and gets a running board answering /api/board; a board that does not start yields the reason and the retry command; the written config carries People and no Worker command; with PLOT_UNATTENDED=1 it starts nothing and prints the PLOT-UNASKED line -->
+
+### Init writes the agent commands
+
+- `bug/plot-init-writes-the-agent-commands` — `/plot-init` asks whether the board's Create plan and Start work buttons may start a Claude Code session; on yes it shows and writes `Idea command` and `Implement command` as `PLOT_UNATTENDED=1 claude -p --permission-mode acceptEdits --settings <Agent settings>`, never `bypassPermissions`, and writes the `Agent settings` file with an allow list for git, `gh` and Plot's scripts; `skills/plot-init/SKILL.md:672` states this rule instead of "writes none" (#4288) <!-- builds: the question, the two keys, the Agent settings file, the skill text --> <!-- tests: fails first. After a yes, the written config carries both keys without bypassPermissions and an Agent settings file whose allow list admits git, gh and a Plot script; the board's action rule enables Create plan and Start work; after a no, it carries neither and the buttons name the missing key -->
 
 ### Path test
 
@@ -106,10 +110,6 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 ### Init asks who owns sprints
 
 - `feature/plot-init-asks-who-owns-sprints` — where the repository declares an external `Tracker`, `/plot-init` asks whether Plot owns its sprints and writes `Sprint owner: plot` on yes (#4290) <!-- builds: the question and the key --> <!-- tests: fails first. With an external Tracker and the answer yes, the written config makes the sprint-owner gate pass -->
-
-### Init writes the agent commands
-
-- `bug/plot-init-writes-the-agent-commands` — `/plot-init` asks whether the board's Create plan and Start work buttons may start a Claude Code session; on yes it shows and writes `Idea command` and `Implement command` as `PLOT_UNATTENDED=1 claude -p --permission-mode acceptEdits --settings <Agent settings>`, never `bypassPermissions`, and writes the `Agent settings` file with an allow list for git, `gh` and Plot's scripts; `skills/plot-init/SKILL.md:672` states this rule instead of "writes none" (#4288) <!-- builds: the question, the two keys, the Agent settings file, the skill text --> <!-- tests: fails first. After a yes, the written config carries both keys without bypassPermissions and an Agent settings file whose allow list admits git, gh and a Plot script; the board's action rule enables Create plan and Start work; after a no, it carries neither and the buttons name the missing key -->
 
 ### Plan state without hand steps
 
