@@ -28,7 +28,7 @@ Plot 3.1.0 is the planning core for one person and their coding agent. This spri
 
 ### Could Have
 - [x] [reconcile-asks-no-desk-rule] The reconcile scan asks no desk rule (#4307) <!-- pr: #4310, branch: bug/reconcile-asks-no-desk-rule -->
-- [ ] [the-plan-header-names-its-status] The plan header names its status (#4317) <!-- pr: #4318, branch: bug/the-plan-header-names-its-status -->
+- [x] [the-plan-header-names-its-status] The plan header names its status (#4317) <!-- pr: #4318, branch: bug/the-plan-header-names-its-status -->
 
 <!-- add items here -->
 
