@@ -61,3 +61,78 @@ export const branchPlanSet = (
   }
   return picked;
 };
+
+/** One branch tip as a ref listing answers it. */
+export interface ListedTip {
+  readonly branch: string;
+  readonly sha: string;
+}
+
+/** One prefixed branch the board's cards read, and the tip they read it at. */
+export interface CardBranchTip {
+  readonly branch: string;
+  /** The commit the plan directory is read at. */
+  readonly sha: string;
+  /** Whether the tip is a local head that no remote ref holds: a plan read there is not pushed. */
+  readonly local: boolean;
+}
+
+/**
+ * The branches whose local tip differs from their remote tip: the pairs
+ * {@link cardBranchTips} needs a containment answer for.
+ *
+ * @param remote - the remote-tracking tips under the prefixes.
+ * @param local - the local heads under the same prefixes.
+ * @returns one pair per branch listed on both sides at different commits,
+ *   with the remote tip as `ancestor` and the local tip as `descendant`.
+ */
+export const divergedTips = (
+  remote: readonly ListedTip[],
+  local: readonly ListedTip[],
+): { branch: string; ancestor: string; descendant: string }[] => {
+  const remoteOf = new Map(remote.map((tip) => [tip.branch, tip.sha] as const));
+  return local.flatMap((tip) => {
+    const at = remoteOf.get(tip.branch);
+    return at === undefined || at === tip.sha ? [] : [{ branch: tip.branch, ancestor: at, descendant: tip.sha }];
+  });
+};
+
+/**
+ * The tip each prefixed branch's card is read at, one entry per branch name.
+ *
+ * A branch listed only remotely is read at its remote tip. A branch listed
+ * only locally is read at its local tip and marked `local`. A branch listed on
+ * both sides at the same commit is read at the remote tip. A branch whose
+ * local tip contains its remote tip (`aheadOf` answers `yes`) is read at the
+ * local tip and marked `local`; any other answer, `unknown` included, reads
+ * the remote tip.
+ *
+ * @param remote - the remote-tracking tips, in listing order.
+ * @param local - the local heads, in listing order.
+ * @param aheadOf - branch name → whether its local tip contains its remote
+ *   tip, for the pairs {@link divergedTips} names.
+ * @returns the remote branches in listing order, then the local-only ones.
+ */
+export const cardBranchTips = (
+  remote: readonly ListedTip[],
+  local: readonly ListedTip[],
+  aheadOf: ReadonlyMap<string, Containment>,
+): CardBranchTip[] => {
+  const localOf = new Map(local.map((tip) => [tip.branch, tip.sha] as const));
+  const remoteNames = new Set(remote.map((tip) => tip.branch));
+  const shown: CardBranchTip[] = [];
+  const seen = new Set<string>();
+  for (const { branch, sha } of remote) {
+    if (seen.has(branch)) continue;
+    seen.add(branch);
+    const mine = localOf.get(branch);
+    const ahead = mine !== undefined && mine !== sha && aheadOf.get(branch) === 'yes';
+    shown.push(ahead ? { branch, sha: mine, local: true } : { branch, sha, local: false });
+  }
+  for (const { branch, sha } of local) {
+    if (remoteNames.has(branch) || seen.has(branch)) continue;
+    seen.add(branch);
+    shown.push({ branch, sha, local: true });
+  }
+  return shown;
+};

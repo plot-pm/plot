@@ -30,7 +30,7 @@ import { sliceRecordedPrs } from '@plot-pm/domain/rules/recorded-slice-prs';
 import { withClaimLines } from '@plot-pm/domain/rules/cross-repo-reference';
 import { repoOfRemote } from '@plot-pm/domain/rules/slice-foreign-repo';
 import { newestChecklist } from '@plot-pm/domain/rules/release-checklist';
-import { branchPlanSet, type BranchPlanTree } from '@plot-pm/domain/rules/branch-plans';
+import { branchPlanSet, cardBranchTips, divergedTips, type BranchPlanTree, type CardBranchTip } from '@plot-pm/domain/rules/branch-plans';
 import { panelDir } from '@plot-pm/domain/rules/panel';
 import { shapeGatesOf, type ShapeGates } from '@plot-pm/domain/rules/shape-gates';
 import { shapeReadingAt } from '@plot-pm/domain/rules/shape-reading';
@@ -929,6 +929,8 @@ interface BranchPlan {
    * was read from; `null` where the listing or a file could not be read.
    */
   panel: readonly PanelFile[] | null;
+  /** Whether the plan was read at a local head that no remote ref holds. */
+  local: boolean;
 }
 
 /**
@@ -996,8 +998,9 @@ export const cardShapeOf = (
 };
 
 /**
- * Remote-tracking refs under the configured branch prefixes, minus the default
- * branch. Prefixes come from `## Plot Config` (`idea/, feature/, bug/, …`), so
+ * Remote-tracking refs and local heads under the configured branch prefixes,
+ * minus the default branch, one entry per branch name as `cardBranchTips`
+ * selects it. A branch only a local head carries is marked `local`. Prefixes come from `## Plot Config` (`idea/, feature/, bug/, …`), so
  * nothing here hardcodes `idea/` — an adopting project renames its prefixes and
  * the board follows.
  *
@@ -1011,7 +1014,7 @@ const prefixedBranches = async (
   repoRoot: string,
   prefixes: string[],
   defaultBranch: string,
-): Promise<{ branch: string; sha: string }[]> => {
+): Promise<CardBranchTip[]> => {
   if (prefixes.length === 0) return [];
   // `repoRoot` must BE the repository, not merely sit inside one. git resolves
   // upwards from the cwd, so a plans directory nested in an unrelated checkout
@@ -1038,9 +1041,19 @@ const prefixedBranches = async (
   // default branch already supplied. Failing loudly here would take an
   // otherwise complete board down over the plans it could not add to it.
   if (!tips.ok) return [];
-  return tips.value.filter(
-    (tip) => tip.branch !== '' && tip.branch !== defaultBranch,
-  ).map((tip) => ({ branch: tip.branch, sha: tip.sha }));
+  const kept = (tip: { branch: string }): boolean => tip.branch !== '' && tip.branch !== defaultBranch;
+  const remote = tips.value.filter(kept);
+  // Local heads, built the way the remote pattern above is. A failed local
+  // listing reads as no local heads: the cards it would add are additive too.
+  const heads = await refs.branchTips(prefixes.map((p) => `refs/heads/${p}*`));
+  const local = heads.ok ? heads.value.filter(kept) : [];
+  const pairs = divergedTips(remote, local);
+  // plot-ancestry: evidence — the answer only chooses which tip of an unmerged
+  // branch a card is read at; `cardBranchTips` decides, and `unknown` reads the
+  // remote tip as before. Nothing here asks whether the branch landed.
+  const ahead = pairs.length === 0 ? null : await refs.containsMany(pairs);
+  const aheadOf = new Map(pairs.map(({ branch }, at) => [branch, ahead?.ok ? ahead.value[at] ?? 'unknown' : 'unknown'] as const));
+  return cardBranchTips(remote, local, aheadOf);
 };
 
 /**
@@ -1117,10 +1130,13 @@ const planPathsInTree = async (
 export const readBranchPlans = async (
   refs: Refs,
   planDir: string,
-  branches: { branch: string; sha: string }[],
+  branches: { branch: string; sha: string; local?: boolean }[],
   defaultBranch: string,
   stateBranch = '',
 ): Promise<BranchPlan[]> => {
+  // A local tip is read by its commit: no `origin/` ref names it.
+  const refOf = new Map(branches.map(({ branch, sha, local }) => [branch, local === true ? sha : `origin/${branch}`] as const));
+  const localBranches = new Set(branches.filter(({ local }) => local === true).map(({ branch }) => branch));
   // A plan the state ref holds is not a Draft even where the default branch lacks it.
   const onDefault = await planPathsInTree(
     refs,
@@ -1138,21 +1154,22 @@ export const readBranchPlans = async (
     // the default branch already carries. A wrong "yes" would skip a branch
     // whose tip is genuinely still ahead, which `contains` does not produce: it
     // answers from real ancestry, never from a squash-merge's rewritten history.
-    const merged = await refs.contains(`origin/${branch}`, `origin/${defaultBranch}`);
+    const merged = await refs.contains(refOf.get(branch) ?? `origin/${branch}`, `origin/${defaultBranch}`);
     const containment = merged.ok ? merged.value : 'unknown';
     if (containment === 'yes') {
       trees.push({ branch, merged: containment, blobs: null });
       continue;
     }
     // An unreadable tree contributes no Draft plans, exactly as a branch that carries none.
-    const listing = await refs.listBlobs(`origin/${branch}`, planDir);
+    const listing = await refs.listBlobs(refOf.get(branch) ?? `origin/${branch}`, planDir);
     trees.push({ branch, merged: containment, blobs: listing.ok ? listing.value : [] });
   }
   const plans: BranchPlan[] = [];
   const authorsOf = new Map<string, ReadonlyMap<string, string> | null>();
   const tipOf = new Map(branches.map(({ branch, sha }) => [branch, sha]));
   for (const { branch, path: relPath } of branchPlanSet(trees, onDefault)) {
-    const blob = await refs.showFile(`origin/${branch}`, relPath);
+    const at = refOf.get(branch) ?? `origin/${branch}`;
+    const blob = await refs.showFile(at, relPath);
     // An unreadable or empty blob is skipped rather than parsed, so a branch
     // the board cannot read costs a card and never produces a blank one. The
     // emptiness test is kept alongside the failure test rather than replaced
@@ -1162,13 +1179,13 @@ export const readBranchPlans = async (
     // One author read per branch that contributes a plan: the commits on the
     // branch that `origin/<default>` lacks. A failed read leaves the author undefined.
     if (!authorsOf.has(branch)) {
-      const read = await refs.branchPlanAuthors(`origin/${defaultBranch}`, `origin/${branch}`, planDir);
+      const read = await refs.branchPlanAuthors(`origin/${defaultBranch}`, at, planDir);
       authorsOf.set(branch, read.ok ? read.value : null);
     }
     // The panel directory at the branch tip the listing named, so the juror
     // letter comes from the branch the plan was read from.
     const panel = await panelFilesAt(refs, tipOf.get(branch) || `origin/${branch}`, relPath);
-    plans.push({ path: relPath, content: blob.value, author: authorsOf.get(branch)?.get(relPath) ?? (authorsOf.get(branch) === null ? undefined : ''), panel });
+    plans.push({ path: relPath, content: blob.value, author: authorsOf.get(branch)?.get(relPath) ?? (authorsOf.get(branch) === null ? undefined : ''), panel, local: localBranches.has(branch) });
   }
   return plans;
 };
@@ -1225,7 +1242,7 @@ const collectBranchPlans = async (
   const defaultTip = await refs.resolve(`origin/${defaultBranch}`);
   const stateTip = stateBranch === '' ? null : await resolveRecordRef(refs, { stateBranch, defaultBranch });
   const stateSha = stateTip?.kind === 'state' ? await refs.resolve(stateTip.ref) : null;
-  const key = `${branches.map((b) => `${b.branch}@${b.sha}`).join(' ')} default@${defaultTip.ok ? defaultTip.value : ''}${stateSha?.ok ? ` state@${stateSha.value}` : ''}`;
+  const key = `${branches.map((b) => `${b.branch}@${b.sha}${b.local ? ':local' : ''}`).join(' ')} default@${defaultTip.ok ? defaultTip.value : ''}${stateSha?.ok ? ` state@${stateSha.value}` : ''}`;
   // An unresolved default branch means the key cannot name what the read
   // depended on, so the answer must not be stored: a later successful read
   // would otherwise find a cache entry it can never match (the key is always
@@ -2430,6 +2447,8 @@ const readOwnEstate = async (
           if (plan.author === undefined) branchAuthorsUnread.add(plan.path);
           else if (plan.author !== '') branchAuthors.set(plan.path, plan.author);
           branchPanels.set(plan.path, plan.panel);
+          // A plan read at a local head is on this machine and nowhere else.
+          if (plan.local) localOnlyPaths.add(plan.path);
         }
       }
     }
@@ -3578,7 +3597,7 @@ const estateInputsKey = async (
     const st = fs.statSync(entry.absPath, { throwIfNoEntry: false });
     return `${rel}:${st?.mtimeMs ?? ''}:${st?.size ?? ''}`;
   });
-  return `${branches.map((b) => `${b.branch}@${b.sha}`).join(' ')} | ${files.join(' ')}`;
+  return `${branches.map((b) => `${b.branch}@${b.sha}${b.local ? ':local' : ''}`).join(' ')} | ${files.join(' ')}`;
 };
 
 /**
