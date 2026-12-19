@@ -15,7 +15,7 @@
 Public Plot narrows to planning (#4257): it keeps the plan model, the planning skills, the board's Discovery and Planning views, the release side and the host and tracker connectors, and works on its own. Parts that run work autonomously move out of this repository.
 
 ### Must Have
-- [ ] [public-plot-narrows-to-planning] Public Plot narrows to planning (#4257) <!-- pr: #4260, branch: docs/docs-describe-the-planning-core -->
+- [x] [public-plot-narrows-to-planning] Public Plot narrows to planning (#4257) <!-- pr: #4260, branch: docs/docs-describe-the-planning-core -->
 
 <!-- add items here -->
 
