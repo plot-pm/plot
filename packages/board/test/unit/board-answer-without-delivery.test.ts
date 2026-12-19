@@ -73,9 +73,10 @@ const estateRepo = (): string => {
   fs.writeFileSync(path.join(repo, 'docs/plans/2026-10-01-alpha.md'), PLAN('Alpha', 'Delivered'));
   fs.writeFileSync(path.join(repo, 'docs/plans/2026-10-02-beta.md'), PLAN('Beta', 'Approved'));
   fs.writeFileSync(
-    path.join(repo, 'docs/sprints/active/2026-W45-s.md'),
+    path.join(repo, 'docs/sprints/2026-W45-s.md'),
     '# Sprint: S\n\n## Status\n\n- **State:** Active\n\n### Must Have\n\n- [ ] [beta]\n',
   );
+  fs.symlinkSync('../2026-W45-s.md', path.join(repo, 'docs/sprints/active/2026-W45-s.md'));
   fs.writeFileSync(path.join(repo, 'docs/stories/s/STORY-s.md'), '---\ntitle: S\nstatus: active\n---\n');
   git(repo, 'add', '-A');
   git(repo, 'commit', '-q', '-m', 'plans');
