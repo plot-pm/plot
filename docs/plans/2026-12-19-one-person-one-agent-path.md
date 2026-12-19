@@ -84,7 +84,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Approve skill says what approval does
 
-- `docs/the-approve-skill-says-it-readies-a-draft` — `skills/plot-approve/SKILL.md:102,143` state that approval readies a draft plan PR and then merges it, as `approve.ts:1400-1406` does <!-- builds: the skill prose --> <!-- tests: a test reads the skill and fails where it says a draft is refused -->
+- `docs/the-approve-skill-says-it-readies-a-draft` — `skills/plot-approve/SKILL.md:102,143` state that approval readies a draft plan PR and then merges it, as `approve.ts:1400-1406` does <!-- builds: the skill prose --> <!-- tests: a test reads the skill and fails where it says a draft is refused --> → #4325
 
 ### Init offers the board
 
