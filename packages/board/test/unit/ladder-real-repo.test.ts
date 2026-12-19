@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
-import type { Scripts } from '@plot-pm/domain';
+import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
+import type { Host, Scripts } from '@plot-pm/domain';
 import { commitAndPush, Refused, type LadderContext } from '../../src/server/entry/ladder.ts';
 import { bookDelivery, bookRelease, type DeliveryBooking, type ReleaseBooking } from '../../src/server/entry/deliver.ts';
 
@@ -22,8 +23,16 @@ const noWait = async (): Promise<void> => {};
 const git = (cwd: string, ...args: string[]): string =>
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8', stdio: 'pipe' });
 
-const planText = (status: string): string =>
-  `# P\n\n## Status\n\n${status}\n\n## Notes\n\n- one\n`;
+const planText = (status: string, slices = ''): string =>
+  `# P\n\n## Status\n\n${status}\n\n## Notes\n\n- one\n${slices}`;
+
+/** A `Host` that answers `merged` for `feature/one` and `not-merged` for every other branch. */
+const oneMergedHost = (): Host =>
+  ({
+    backend: async () => ({ ok: true, value: 'github' }),
+    prMerged: async (branch: string) => ({ ok: true, value: branch === 'feature/one' ? 'merged' : 'not-merged' }),
+    lastRefusal: () => null,
+  }) as unknown as Host;
 
 describe('commitAndPush against a real remote that moves during the first push', () => {
   const roots: string[] = [];
@@ -37,7 +46,7 @@ describe('commitAndPush against a real remote that moves during the first push',
    * second clone. `scripts` runs the real `plot-push-main.sh`, and calls
    * `move` before the first push so that push is rejected.
    */
-  const estate = (status: string, move: (other: string) => void) => {
+  const estate = (status: string, move: (other: string) => void, slices = '') => {
     const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'plot-ladder-real-')));
     roots.push(root);
     const origin = path.join(root, 'origin.git');
@@ -51,7 +60,7 @@ describe('commitAndPush against a real remote that moves during the first push',
     git(repo, 'config', 'core.hooksPath', hooks);
     git(repo, 'config', 'user.email', 't@t');
     mkdirSync(path.join(repo, 'docs/plans/active'), { recursive: true });
-    writeFileSync(path.join(repo, PLAN), planText(status));
+    writeFileSync(path.join(repo, PLAN), planText(status, slices));
     symlinkSync('../2026-10-01-p.md', path.join(repo, 'docs/plans/active/p.md'));
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'init');
@@ -75,11 +84,14 @@ describe('commitAndPush against a real remote that moves during the first push',
         return real.awaited(script, args, options);
       },
     };
-    const ctx: LadderContext & { planStore: ReturnType<typeof planStoreShell> } = {
+    const ctx = {
       repoRoot: repo,
+      scriptDir: SCRIPT_DIR,
       scripts,
       trees,
       planStore: planStoreShell(context),
+      host: oneMergedHost(),
+      refs: refsGit(context),
     };
     return { repo, origin, other, wt, ctx };
   };
@@ -241,6 +253,45 @@ describe('commitAndPush against a real remote that moves during the first push',
       commitAndPush(ctx, wt, 'plot/deliver-p', 'main', 'jw', 'plot: deliver p', 'delivery', 'nothing', reapply, (s) => lines.push(s), 5, noWait),
     ).rejects.toThrow(/already released/);
     expect(lines.join('')).toContain('step: retry stopped — re-applying the delivery to origin/main failed\n');
+  });
+
+  it('re-checks the slices on the re-fetched plan: a slice added on main between attempts refuses the retry', async () => {
+    const addSlice = (other: string): void => {
+      const file = path.join(other, PLAN);
+      writeFileSync(file, `${readFileSync(file, 'utf8')}- \`feature/two\` — added on main between the attempts\n`);
+      git(other, 'commit', '-q', '-am', 'plan: add slice feature/two');
+      git(other, 'push', '-q', 'origin', 'HEAD:main');
+    };
+    const { repo, wt, ctx } = estate(
+      '- **State:** Approved\n- **Approved:** 2026-10-01 by jw',
+      addSlice,
+      '\n## Slices\n\n### Slice one\n- `feature/one` — the first\n',
+    );
+    expect((await ctx.trees.addBranch(wt, 'plot/deliver-p', 'origin/main')).ok).toBe(true);
+    const booking: DeliveryBooking = {
+      rel: PLAN,
+      slug: 'p',
+      today: '2026-10-15',
+      activeDir: 'docs/plans/active/',
+      deliveredDir: 'docs/plans/delivered/',
+      sprintDir: 'docs/sprints/',
+      sprint: '',
+      defaultBranch: 'main',
+    };
+    expect(await bookDelivery(ctx, wt, booking)).toEqual({ phase: 'flipped', record: 'written', index: 'moved', sprint: 'none' });
+    const reapply = async (at: string): Promise<void> => {
+      const again = await bookDelivery(ctx, at, booking);
+      if ('refused' in again) throw new Refused(again.refused);
+    };
+    const lines: string[] = [];
+
+    await expect(
+      commitAndPush(ctx, wt, 'plot/deliver-p', 'main', 'jw', 'plot: deliver p', 'delivery', 'nothing', reapply, (s) => lines.push(s), 5, noWait),
+    ).rejects.toThrow(/feature\/two/);
+    git(repo, 'fetch', '-q', 'origin', 'main');
+    const landed = onMain(repo, PLAN);
+    expect(landed).toContain('- **State:** Approved\n');
+    expect(landed).toContain('`feature/two`');
   });
 
   it('takes the real lock before the fetch: 3 concurrent writers against one origin all land', async () => {
