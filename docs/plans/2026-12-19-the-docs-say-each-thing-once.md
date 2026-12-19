@@ -12,7 +12,7 @@
 
 ## Changelog
 
-- The documentation has one home per topic: the README is the short way in, `docs/guide.md` walks the whole path and the everyday use of Plot, `docs/reference/` lists every command and every config key, and `docs/how-plot-fits.md` explains how Plot sits beside CI and review. Contributor material is indexed separately.
+- The documentation has one home per topic: the README is the short way in, `docs/guide.md` walks the whole path and the everyday use of Plot, `docs/reference/` lists every command and every config key, and `docs/how-plot-fits.md` explains how Plot sits beside CI and review. Contributor material is indexed separately, and each command's one-line description says what it does in the same words.
 
 <!-- Board impact: none. No plan format, template, helper script or docs/plans layout changes. -->
 
@@ -67,6 +67,10 @@ Writing rules apply as everywhere: ASD-STE100, one line per paragraph, headings 
 ### One reference
 
 - `docs/one-reference-lists-commands-and-keys` — `docs/reference/commands.md` lists every public command with what it does and its key flags, read from each skill's front matter; `docs/reference/configuration.md` lists every `## Plot Config` key the public code reads, with its default and meaning, and marks the keys an installed extension reads; the README's "Skills" and "Configuration" sections shrink to a pointer and the stack table <!-- builds: the two reference pages, README pointers --> <!-- tests: fails first. A test fails where a skill under skills/ has no row in commands.md, or a key that plot-config.sh is asked for in public code has no row in configuration.md -->
+
+### Skill descriptions
+
+- `docs/the-skill-descriptions-say-what-each-command-does` — the one-line `description` in each `skills/*/SKILL.md` front matter, which a person and an agent read in the command list, says what the command does for one person and their coding agent, in the words the README and the reference use, and promises nothing this repository does not ship; `docs/reference/commands.md` reads these lines <!-- builds: the description lines of every skill, the plugin and marketplace descriptions checked against them --> <!-- tests: fails first. A test fails where a skill's description names a command or component this repository does not ship, exceeds the length the command list shows, or differs from its row in commands.md -->
 
 ### How Plot fits
 
