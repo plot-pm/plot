@@ -3,9 +3,10 @@ import type http from 'node:http';
 /**
  * The SSE fan-out behind `GET /api/events`.
  *
- * The hub holds each attached response open as an event stream. It subscribes
- * to no channel, so a stream receives only its opening comment; a page polls
- * `/api/board` for its updates.
+ * The hub holds each attached response open as an event stream and writes
+ * each published message to every held stream as one `data:` line of JSON.
+ * The board publishes its own file changes (`board-file-events.ts`); a page
+ * still polls `/api/board` for the state itself.
  */
 
 export interface EventHubOptions {
@@ -19,6 +20,8 @@ export interface EventHubOptions {
 export interface EventHub {
   /** Hold `res` open as an event stream until the client goes away. */
   attach(req: http.IncomingMessage, res: http.ServerResponse): void;
+  /** Write `message` as one JSON `data:` event to every held stream. */
+  publish(message: Readonly<Record<string, unknown>>): void;
   /** Number of streams currently held. */
   clients(): number;
   /** End every stream. */
@@ -54,6 +57,10 @@ export const startEventHub = (options: EventHubOptions = {}): EventHub => {
       req.on('close', release);
       res.on('close', release);
       res.on('error', release);
+    },
+    publish: (message) => {
+      const frame = `data: ${JSON.stringify(message)}\n\n`;
+      for (const res of streams) res.write(frame);
     },
     clients: () => streams.size,
     close: () => {

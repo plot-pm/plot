@@ -4,7 +4,7 @@ import path from 'node:path';
 import { inspect } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { installObjectsReader } from '@plot-pm/domain/adapters';
-import { planStoreFor, scriptsFor, primeAgentSettings, renderPlanPage, renderStoryPage, renderDesignDocPage, documentRootOf, type BuildBoardOptions } from './board.ts';
+import { planStoreFor, scriptsFor, primeAgentSettings, readConfigAsync, renderPlanPage, renderStoryPage, renderDesignDocPage, documentRootOf, type BuildBoardOptions } from './board.ts';
 import { releaseViewReadingFor } from './release-view-reading.ts';
 import { boardAnswer } from './controllers/board-answer.ts';
 import { estateFromEnv } from './estate.ts';
@@ -37,6 +37,7 @@ import { handleImplement, implementStatus } from './implement.ts';
 import { SLUG_RE } from './http.ts';
 import { activeParts, readIssuesClosed, type BuiltinServing } from './builtin-extensions.ts';
 import { startEventHub } from './channel-events.ts';
+import { watchBoardFiles } from './board-file-events.ts';
 import { extensionListing, handleExtensionRequest } from './extensions.ts';
 import { logDir, processLog, truncateInherited } from './process-log.ts';
 // Inlined at build time by esbuild's text loader — the artifact is a single
@@ -217,9 +218,21 @@ const extensions = await loadAndStartExtensions(opts.repoRoot, here, (line) => c
  * The board's event stream, `GET /api/events`, served whatever extensions load.
  *
  * A tab an extension serves attaches to it, so the hub
- * starts with the board rather than with an extension part.
+ * starts with the board rather than with an extension part. The hub carries a
+ * `board-changed` message for each settled burst of changes to the plan,
+ * sprint and index directories on disk.
  */
 const events = startEventHub();
+watchBoardFiles({
+  root: opts.repoRoot,
+  dirs: await Promise.all([
+    readConfigAsync(opts, 'Plan directory', 'docs/plans/'),
+    readConfigAsync(opts, 'Sprint directory', 'docs/sprints/'),
+    readConfigAsync(opts, 'Active index', 'docs/plans/active/'),
+    readConfigAsync(opts, 'Delivered index', 'docs/plans/delivered/'),
+  ]),
+  publish: (event) => events.publish({ ...event }),
+});
 
 /**
  * The server halves of the loaded extensions that ship inside this bundle, started once.
