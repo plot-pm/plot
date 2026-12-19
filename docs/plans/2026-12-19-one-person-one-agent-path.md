@@ -12,6 +12,7 @@
 - **Rounds:** 1
 - **Shape:** V — the interface at the component boundary: the init, approve and board steps a first-time adopter drives, and the README that guides them, on the existing planning logic; acceptance from the outside (the measured path and the path test)
 - **Approved:** 2026-12-19, jwloka, plan-PR #4306 merged
+- **Started:** 2026-12-19, Jan Wloka, `docs/the-30-minute-path-is-measured`
 
 ## Changelog
 
