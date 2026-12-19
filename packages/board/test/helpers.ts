@@ -673,9 +673,12 @@ export function makeRepo(spec: {
     }
   }
   for (const s of spec.sprints ?? []) {
-    const dir = path.join(tmp, 'docs/sprints/active');
-    fs.mkdirSync(dir, { recursive: true });
+    // As `plot-sprint-state.sh` writes a sprint: the file at the top of the
+    // sprint directory and a relative `active/` link to it.
+    const dir = path.join(tmp, 'docs/sprints');
+    fs.mkdirSync(path.join(dir, 'active'), { recursive: true });
     fs.writeFileSync(path.join(dir, s.name), s.content, 'utf8');
+    fs.symlinkSync(`../${s.name}`, path.join(dir, 'active', s.name));
   }
   for (const s of spec.stories ?? []) {
     const dir = path.join(tmp, 'docs/stories', s.dir);

@@ -43,7 +43,8 @@ import { isArchivedStoryPath, isLiveStoryPath } from '@plot-pm/domain/rules/stor
 import { refutedBadge, refutedClaims, verificationOf, verificationText } from '@plot-pm/domain/rules/verification-record';
 import type { BoardInputs } from '@plot-pm/domain/workflows/board-inputs';
 import { readPlanningClonePlans } from '@plot-pm/domain/workflows/planning-clone-plans';
-import { activeSprintFiles } from '@plot-pm/domain/workflows/active-sprints';
+import { shownSprintFiles } from '@plot-pm/domain/workflows/shown-sprints';
+import { sprintIsShown } from '@plot-pm/domain/rules/sprint-shown';
 import { planningCloneGit, type PlanningCloneAnswer, type PlanningCloneReader } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
 import type { PlanEntry as SnapshotPlanEntry } from '@plot-pm/domain/entities/plan-readings';
 import type { StoryRecord } from '@plot-pm/domain/entities/board-readings';
@@ -1676,7 +1677,8 @@ export function parseSprintContent(content: string, name: string): SprintCard | 
 }
 
 /**
- * Discover the sprints under `<sprintDir>/active/`.
+ * The Planning, Committed and Active sprints, read from the sprint files at
+ * `ref` and in the working tree.
  *
  * `knownSlugs`, when supplied, is the set of plan slugs the board actually
  * found; a member whose slug is not in it is flagged `known: false` and kept —
@@ -1709,12 +1711,12 @@ export async function collectSprints(
 }
 
 /**
- * The active sprints at `ref`, parsed by {@link parseSprintContent}.
+ * The Planning, Committed and Active sprints at `ref`, parsed by
+ * {@link parseSprintContent}.
  *
- * `activeSprintFiles` resolves each `active/` symlink at the ref, so a sprint
- * indexed by link is read as surely as one written as a regular file. Each
- * sprint is parsed under the basename of the file that holds its text, the
- * name {@link workingTreeSprints} parses after `realpathSync`.
+ * `shownSprintFiles` lists the sprint files directly under `sprintDir` and
+ * keeps each whose state `sprintIsShown` accepts. Each sprint is parsed under
+ * its file's basename, the name {@link workingTreeSprints} parses.
  *
  * @param refs - the ref reader.
  * @param ref - the revision to read, such as `origin/main`.
@@ -1723,7 +1725,7 @@ export async function collectSprints(
  *   listing or blobs cannot be read.
  */
 export const refSprintCards = async (refs: Refs, ref: string, sprintDir: string): Promise<SprintCard[]> => {
-  const read = await activeSprintFiles(refs, ref, sprintDir);
+  const read = await shownSprintFiles(refs, ref, sprintDir);
   if (!read.ok) return [];
   return read.value.flatMap(({ path: file, text }) => {
     const sprint = parseSprintContent(text, path.basename(file));
@@ -1809,15 +1811,15 @@ const addSprint = (
 };
 
 /**
- * The sprint files in `<sprintDir>/active/`, from the working tree alone.
+ * The Planning, Committed and Active sprints in the working tree.
  *
- * Synchronous: a `readdirSync` and a `realpathSync` per entry, no spawn.
+ * Synchronous: one `readdirSync` of `sprintDir` and one read per regular `.md`
+ * file directly under it, no spawn. A file is kept where its state passes
+ * `sprintIsShown`; symlinks and subdirectories, `active/` included, are not read.
  *
  * It reads the checkout, so its answer can be older than the ref's.
  * {@link collectSprints} and {@link readOwnEstate} read the ref through
  * {@link refSprintCards} and take from this walk only a sprint the ref lacks.
- * `fleet.ts`'s `sprintMembership` and `activeSprints` read the ref the same
- * way and call this walk only where the ref does not resolve.
  *
  * @param repoRoot - the repository holding the sprints.
  * @param sprintDir - the configured sprint directory.
@@ -1825,27 +1827,18 @@ const addSprint = (
  *   yields none.
  */
 export const workingTreeSprints = (repoRoot: string, sprintDir: string): SprintCard[] => {
-  const dir = path.join(repoRoot, sprintDir, 'active');
-  if (!fs.existsSync(dir)) return [];
-  let entries: string[];
+  const dir = path.join(repoRoot, sprintDir);
+  let entries: fs.Dirent[];
   try {
-    entries = fs.readdirSync(dir);
+    entries = fs.readdirSync(dir, { withFileTypes: true });
   } catch {
     return [];
   }
-  const sprints: SprintCard[] = [];
-  for (const entry of entries) {
-    if (!entry.endsWith('.md')) continue;
-    let resolved: string;
-    try {
-      resolved = fs.realpathSync(path.join(dir, entry));
-    } catch {
-      continue;
-    }
-    const sprint = parseSprintFile(resolved);
-    if (sprint) sprints.push(sprint);
-  }
-  return sprints;
+  return entries.flatMap((entry) => {
+    if (!entry.isFile() || !entry.name.endsWith('.md')) return [];
+    const sprint = parseSprintFile(path.join(dir, entry.name));
+    return sprint !== null && sprintIsShown(sprint.phase) ? [sprint] : [];
+  });
 };
 
 /**

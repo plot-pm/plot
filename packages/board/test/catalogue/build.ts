@@ -263,7 +263,7 @@ const BOARD_DEFAULTS: BoardInput = {
 const SPRINT_DEFAULTS: SprintInput = {
   slug: 'a-sprint',
   title: 'A sprint',
-  phase: 'active',
+  phase: 'Active',
 };
 
 export const sprint = (over: Partial<SprintInput> = {}): SprintCard =>

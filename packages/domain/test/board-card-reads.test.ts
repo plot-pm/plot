@@ -174,25 +174,35 @@ describe('readDeliveredInputs', () => {
 });
 
 describe('readSprints', () => {
-  it('parses the sprint files under active/ and skips one that is not a sprint', async () => {
+  it('parses the shown sprint files at the top of the directory and skips one that is not a sprint', async () => {
     const refs = refsOf({
       trees: {
         'origin/main docs/sprints': answered([
-          md('docs/sprints/active/2026-W45-s.md', '1'.repeat(40)),
-          md('docs/sprints/active/README.md', '2'.repeat(40)),
-          md('docs/sprints/active/gone.md', '3'.repeat(40)),
+          md('docs/sprints/2026-W45-s.md', '1'.repeat(40)),
+          md('docs/sprints/2026-W46-p.md', '4'.repeat(40)),
+          md('docs/sprints/2026-W40-c.md', '5'.repeat(40)),
+          md('docs/sprints/README.md', '2'.repeat(40)),
+          md('docs/sprints/gone.md', '3'.repeat(40)),
         ]),
       },
-      blobs: { ['1'.repeat(40)]: '## Status\n\n- **State:** Active\n', ['2'.repeat(40)]: '# Readme\n' },
+      blobs: {
+        ['1'.repeat(40)]: '## Status\n\n- **State:** Active\n',
+        ['4'.repeat(40)]: '## Status\n\n- **State:** Planning\n',
+        ['5'.repeat(40)]: '## Status\n\n- **State:** Closed\n',
+        ['2'.repeat(40)]: '# Readme\n',
+      },
     });
     const read = await readSprints(refs, 'origin/main', 'docs/sprints/');
-    expect(read.ok && read.value.map(({ path, sprint }) => [path, sprint.slug, sprint.phase])).toEqual([['docs/sprints/active/2026-W45-s.md', 's', 'Active']]);
+    expect(read.ok && read.value.map(({ path, sprint }) => [path, sprint.slug, sprint.phase])).toEqual([
+      ['docs/sprints/2026-W45-s.md', 's', 'Active'],
+      ['docs/sprints/2026-W46-p.md', 'p', 'Planning'],
+    ]);
   });
 
   it('answers none for an empty directory, and fails where the listing or the blobs cannot be read', async () => {
     expect(await readSprints(refsOf({ trees: { 'origin/main docs/sprints': answered([]) } }), 'origin/main', 'docs/sprints')).toEqual(answered([]));
     expect((await readSprints(refsOf({}), 'origin/main', 'docs/sprints')).ok).toBe(false);
-    const listed = { 'origin/main docs/sprints': answered([md('docs/sprints/active/s.md', '1'.repeat(40))]) };
+    const listed = { 'origin/main docs/sprints': answered([md('docs/sprints/s.md', '1'.repeat(40))]) };
     expect((await readSprints(refsOf({ trees: listed, blobsFail: true }), 'origin/main', 'docs/sprints')).ok).toBe(false);
   });
 });

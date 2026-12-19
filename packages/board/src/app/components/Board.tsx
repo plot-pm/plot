@@ -1,7 +1,7 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { planningColumns } from '@plot-pm/domain/rules/workflow-phases';
 import type { Board, Card, StoryCard } from '../../contract/schema.ts';
-import { NO_STORY, passesFilter, passesSprintFilter, sprintMembershipLookup } from '../lib/filters.ts';
+import { NO_STORY, passesFilter, passesSprintFilter, activeSprintMembership } from '../lib/filters.ts';
 import { boardLinksOf, checksUnaskableOn } from '../lib/plan.ts';
 import { COLUMN_STEP, pageColumn, showNext, type ColumnPage } from '../lib/column-page.ts';
 import { ColumnPager } from './ColumnPager.tsx';
@@ -152,7 +152,7 @@ export function BoardView({
   // in the sprint, only 5 carry the back-reference, 14 empty/placeholder.
   // Joining on card.sprint would show 5 of 19.
   const membership = useMemo(
-    () => sprintMembershipLookup(board.sprints),
+    () => activeSprintMembership(board.sprints),
     [board.sprints],
   );
 

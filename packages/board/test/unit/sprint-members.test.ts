@@ -211,14 +211,14 @@ describe('parseSprintFile — members', () => {
 });
 
 describe('collectSprints — a slug naming no plan is reported, not dropped', () => {
-  /** Build a sprint directory with `active/<file>` and return its repoRoot + sprintDir. */
-  function withSprintDir(fileName: string, body: string): { repoRoot: string; sprintDir: string } {
+  /** Build a sprint directory holding `<file>` and return its repoRoot + sprintDir. */
+  const withSprintDir = (fileName: string, body: string): { repoRoot: string; sprintDir: string } => {
     const repoRoot = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), 'sprint-collect-')));
-    const activeDir = path.join(repoRoot, 'docs/sprints/active');
-    fs.mkdirSync(activeDir, { recursive: true });
-    fs.writeFileSync(path.join(activeDir, fileName), body, 'utf8');
+    const sprintDir = path.join(repoRoot, 'docs/sprints');
+    fs.mkdirSync(sprintDir, { recursive: true });
+    fs.writeFileSync(path.join(sprintDir, fileName), body, 'utf8');
     return { repoRoot, sprintDir: 'docs/sprints' };
-  }
+  };
 
   it('flags a member whose slug matches no known plan, keeping it in the list', async () => {
     const { repoRoot, sprintDir } = withSprintDir(
@@ -262,5 +262,43 @@ describe('collectSprints — a slug naming no plan is reported, not dropped', ()
     expect(bare.text).toBe('rename the deploy step');
     // The genuine ghost is still flagged — the exemption is for `''` alone.
     expect(members.find((m) => m.slug === 'ghost-plan')!.known).toBe(false);
+  });
+});
+
+describe('collectSprints — the sprint files decide, not the active/ index', () => {
+  /** A sprint directory holding one `2026-W51-fixture.md` in `state`, with no `active/` link. */
+  const unlinked = (state: string): { repoRoot: string; sprintDir: string } => {
+    const repoRoot = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), 'sprint-unlinked-')));
+    const sprintDir = path.join(repoRoot, 'docs/sprints');
+    fs.mkdirSync(sprintDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(sprintDir, '2026-W51-fixture.md'),
+      `# Sprint: Fixture\n\n## Status\n\n- **State:** ${state}\n\n### Must Have\n\n- [ ] [a-plan] x\n`,
+      'utf8',
+    );
+    return { repoRoot, sprintDir: 'docs/sprints' };
+  };
+
+  it('returns one card with phase Planning for a Planning file with no active/ link', async () => {
+    const { repoRoot, sprintDir } = unlinked('Planning');
+    const sprints = await collectSprints(repoRoot, sprintDir);
+    expect(sprints.map((s) => [s.slug, s.phase])).toEqual([['fixture', 'Planning']]);
+  });
+
+  it('returns one card with phase Committed for a Committed file with no active/ link', async () => {
+    const { repoRoot, sprintDir } = unlinked('Committed');
+    expect((await collectSprints(repoRoot, sprintDir)).map((s) => s.phase)).toEqual(['Committed']);
+  });
+
+  it('returns none for a Closed file', async () => {
+    const { repoRoot, sprintDir } = unlinked('Closed');
+    expect(await collectSprints(repoRoot, sprintDir)).toEqual([]);
+  });
+
+  it('reads an Active sprint linked under active/ once, by its dated file', async () => {
+    const { repoRoot, sprintDir } = unlinked('Active');
+    fs.mkdirSync(path.join(repoRoot, sprintDir, 'active'));
+    fs.symlinkSync('../2026-W51-fixture.md', path.join(repoRoot, sprintDir, 'active', 'fixture.md'));
+    expect((await collectSprints(repoRoot, sprintDir)).map((s) => [s.slug, s.phase])).toEqual([['fixture', 'Active']]);
   });
 });

@@ -122,6 +122,13 @@ describe('activeSprintFiles', () => {
     );
   });
 
+  it('fails where the blobs cannot be read, and drops a target the batch does not return', async () => {
+    const unreadable = { ...linked(), readBlobs: async () => failed() } as Refs;
+    expect((await activeSprintFiles(unreadable, 'origin/main', 'docs/sprints')).ok).toBe(false);
+    const missing = { ...linked(), readBlobs: async () => answered(new Map<string, string>()) } as Refs;
+    expect(await activeSprintFiles(missing, 'origin/main', 'docs/sprints')).toEqual(answered([]));
+  });
+
   it('fails where the listing cannot be read, and answers none for a directory with no active entry', async () => {
     expect((await activeSprintFiles(refsOver({}, {}), 'origin/main', 'docs/sprints')).ok).toBe(false);
     const bare = refsOver({ 'origin/main docs/sprints': answered([blob('docs/sprints/2026-W50-s.md', SPRINT_SHA)]) }, {});
