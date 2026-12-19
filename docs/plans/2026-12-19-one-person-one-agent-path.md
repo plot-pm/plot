@@ -16,6 +16,7 @@
 - **Started:** 2026-12-19, Jan Wloka, `docs/the-30-minute-path-is-measured`
 - **Started:** 2026-12-19, Jan Wloka, `bug/the-stack-rule-names-the-node-floor`
 - **Started:** 2026-12-19, Jan Wloka, `bug/the-board-shows-an-unpushed-plan`
+- **Started:** 2026-12-20, Jan Wloka, `docs/the-approve-skill-says-it-readies-a-draft`
 
 ## Changelog
 
