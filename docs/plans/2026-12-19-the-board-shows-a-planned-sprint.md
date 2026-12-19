@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** one-person-one-agent-path
 - **Issue:** #4308
@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-19, jwloka, plan-PR #4309 merged
 - **Started:** 2026-12-19, Jan Wloka, `bug/the-board-shows-a-planned-sprint`
+- **Delivered:** 2026-12-19
 
 ## Changelog
 
