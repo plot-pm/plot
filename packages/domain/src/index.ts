@@ -52,6 +52,7 @@ export * from './rules/ticket-phase.ts';
 export * from './rules/ticket-card.ts';
 export * from './rules/ticket-card-facts.ts';
 export * from './rules/plan-card-facts.ts';
+export * from './rules/plan-header.ts';
 export * from './rules/unrecorded-slice-prs.ts';
 export * from './rules/story-card-facts.ts';
 export * from './rules/story-issue.ts';

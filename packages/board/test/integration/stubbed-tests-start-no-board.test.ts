@@ -1045,7 +1045,8 @@ const EXPECTED_FILES = 44;
 // 823 → 827 on 2026-12-17: the four `it(` in the new `delivery-takeover-outside-repo.test.ts` (117 → 118 files): the fixture lies outside the repository; the board lists one `delivery` extension, the outside one with its client; it serves that client under `/api/ext/delivery/`; and the page shows one Delivery tab that mounts it, which hears a message of `/api/events`, reads the board payload and opens a plan. Added, not moved.
 // 827 → 231 on 2026-12-17: `remove-the-delivery-tab` removes the Delivery extension. 596 `it(` leave with it: every `it(` of the 75 deleted files, and the `it(` on the Delivery or agents tab in `mine-filter`, `mock-board`, `plan-link-click`, `plan-moves-through-sections`, `sprint-item-destination`, `the-board-fits-a-phone`, `unreachable-overlay` and `a-proven-tracer-card-says-so`. Removed, not moved.
 // 231 → 232 on 2026-12-18: the one `it(` in `release-pointer.browser.test.ts` (43 → 44 files): with a listed extension that replaces `release`, the Planning tab shows the pointer line and no Release section, and its link opens the extension's tab. Added, not moved.
-const EXPECTED_TESTS = 232;
+// 232 → 233 on 2026-12-19: the one `it(` added to `plan-card-grammar.browser.test.ts` (#4317): the plan window names State, Sprint, Issue and Shape in header order where the plan declares them, and a plan with an empty sprint shows no Sprint row. Added, not moved; no file was added.
+const EXPECTED_TESTS = 233;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an

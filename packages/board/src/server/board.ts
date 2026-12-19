@@ -34,6 +34,7 @@ import { branchPlanSet, type BranchPlanTree } from '@plot-pm/domain/rules/branch
 import { panelDir } from '@plot-pm/domain/rules/panel';
 import { shapeGatesOf, type ShapeGates } from '@plot-pm/domain/rules/shape-gates';
 import { shapeReadingAt } from '@plot-pm/domain/rules/shape-reading';
+import { planShape, type ShapeLetter } from '@plot-pm/domain/rules/plan-shape';
 import type { ApproveShape } from '@plot-pm/domain/rules/shape-refusal';
 import type { PanelFile } from '@plot-pm/domain/rules/shape-tally';
 import { STORY_LEGACY_ISSUE_KEY } from '@plot-pm/domain/adapters/story-front-matter';
@@ -986,6 +987,17 @@ const panelFilesOnDisk = (repoRoot: string, planPath: string): PanelFile[] | nul
  *   for a failed read, so the card shows no shape reason and the approval
  *   refuses for its own reason.
  */
+/**
+ * The shape letter a plan's text declares on its `- **Shape:**` line.
+ *
+ * @param planText - the plan file's text.
+ * @returns the letter; `undefined` where the plan records no shape or names no letter.
+ */
+export const shapeLetterOf = (planText: string): ShapeLetter | undefined => {
+  const { shape } = planShape(planText);
+  return shape === 'NONE' || shape === 'UNKNOWN' ? undefined : shape;
+};
+
 export const cardShapeOf = (
   gates: ShapeGates, planText: string, panel: readonly PanelFile[] | null,
 ): ApproveShape | undefined => {
@@ -2267,6 +2279,11 @@ interface EstateReads {
    * reading: a failed read, or an estate reader that takes none.
    */
   shapes: Map<string, ApproveShape>;
+  /**
+   * Each plan's declared shape letter, in every state, by repository-relative
+   * path. A plan with no entry declares no letter, or its text was not read.
+   */
+  shapeLetters: ReadonlyMap<string, ShapeLetter>;
   planAuthors: ReadonlyMap<string, string>;
   /**
    * The repository-relative paths of the plans whose author read failed: every
@@ -2443,6 +2460,7 @@ const readOwnEstate = async (
   const openQuestionsByPlan = new Map<string, OpenQuestions | null>();
   const supersededByPlan = new Map<string, string>();
   const shapesByPlan = new Map<string, ApproveShape>();
+  const shapeLettersByPlan = new Map<string, ShapeLetter>();
   const shapeGates = shapeGatesOf(await readConfigAsync(opts, 'Shape gates', ''));
   // The plans read from the default branch's tree rather than the working tree.
   const refReadPaths = new Set(planSources.filter((src) => src.content !== undefined).map((src) => src.path));
@@ -2456,11 +2474,14 @@ const readOwnEstate = async (
     let recordCommits: RecordCommitMemo | undefined;
     for (const meta of metas) {
       const superseded = meta.phase.toLowerCase() === 'superseded';
-      if (meta.phase !== 'delivered' && meta.phase.toLowerCase() !== 'draft' && meta.phase.toLowerCase() !== 'design' && !superseded) continue;
       const text = (() => { try { return fs.readFileSync(meta.file, 'utf8'); } catch { return null; } })();
       if (text === null) continue;
       const canonical = canonicalPath.get(meta.file);
       const rel = canonical ?? path.relative(repoRoot, meta.file);
+      // Every plan's letter, in every state and whatever `Shape gates` says: the header names what the plan declares.
+      const letter = shapeLetterOf(text);
+      if (letter !== undefined) shapeLettersByPlan.set(rel, letter);
+      if (meta.phase !== 'delivered' && meta.phase.toLowerCase() !== 'draft' && meta.phase.toLowerCase() !== 'design' && !superseded) continue;
       if (superseded) {
         supersededByPlan.set(rel, statusField(text, 'Superseded'));
         continue;
@@ -2558,6 +2579,7 @@ const readOwnEstate = async (
     openQuestions: openQuestionsByPlan,
     superseded: supersededByPlan,
     shapes: shapesByPlan,
+    shapeLetters: shapeLettersByPlan,
     planAuthors,
     authorsUnread,
     refSprints,
@@ -2746,8 +2768,11 @@ const readServedEstate = async (
   const delivered = new Map<string, { text: string; deliveryCommit: string | null }>();
   const openQuestions = new Map<string, OpenQuestions | null>();
   const superseded = new Map<string, string>();
+  const shapeLetters = new Map<string, ShapeLetter>();
   let recordCommits: RecordCommitMemo | undefined;
   for (const meta of metas) {
+    const letter = (() => { try { return shapeLetterOf(fs.readFileSync(path.join(repoRoot, meta.file), 'utf8')); } catch { return undefined; } })();
+    if (letter !== undefined) shapeLetters.set(meta.file, letter);
     if (meta.phase.toLowerCase() === 'superseded') {
       const planText = (() => { try { return fs.readFileSync(path.join(repoRoot, meta.file), 'utf8'); } catch { return null; } })();
       if (planText !== null) superseded.set(meta.file, statusField(planText, 'Superseded'));
@@ -2788,6 +2813,7 @@ const readServedEstate = async (
     superseded,
     // The served inputs carry no panel files, so this reader takes no shape reading.
     shapes: new Map(),
+    shapeLetters,
     planAuthors,
     authorsUnread,
     refSprints: served.sprints.map(({ sprint }) => ({
@@ -2832,6 +2858,7 @@ const withPlanningClone = async (
         openQuestions: new Map(),
         superseded: new Map(),
         shapes: new Map(),
+        shapeLetters: new Map(),
         refSprints: [],
         refStories: null,
         planningRepo: new Map(),
@@ -3041,6 +3068,7 @@ async function buildBoardOver(
       path: relPath,
       // The parser emits a GitHub `#N` as a number; the row prints a string.
       issues: meta.issues.map(String),
+      ...(reads.shapeLetters.has(relPath) ? { shape: reads.shapeLetters.get(relPath) } : {}),
       // THE READING WAS ALWAYS HERE AND WAS ALWAYS DROPPED. `prsByNumber` hands
       // back a whole `PrRecord` — `checks` and `mergeable` among them — and
       // this map took `url` and discarded the rest, so the board computed a

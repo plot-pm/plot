@@ -14,9 +14,18 @@ import {
   type Phase,
   type SprintState,
 } from '@plot-pm/domain';
+import type { ShapeLetter } from '@plot-pm/domain/rules/plan-shape';
 import { ReleaseHoldViewSchema } from '@plot-pm/domain/entities/held-release';
 import { AgentStateSchema, AgentIdentitySchema, WorkerStateSchema, type AgentState, type AgentIdentity } from './agent-wire.ts';
 import { CardFactsSchema, knownSchema, PlanStateSchema, RefSchema } from '@plot-pm/domain/entities/card-facts';
+
+/** A plan's shape letter on the wire. */
+// plot-state: classification — which shape a plan declares; one letter never becomes another.
+const ShapeLetterWireSchema = z.enum(['V', 'A', 'H', 'I', 'O']);
+/** Holds only when `A` and `B` are the same type; a mismatch fails to compile. */
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+const same = <A, B>(proof: Same<A, B>): Same<A, B> => proof;
+same<z.infer<typeof ShapeLetterWireSchema>, ShapeLetter>(true);
 
 /**
  * The contract between Plot's plan-format helper (`plot-plan-meta.sh`) and the
@@ -761,6 +770,11 @@ export const CardSchema = z.object({
    * `"EWZKUS-3430"`. The plan row prints them before its slug.
    */
   issues: z.array(z.string()).default([]),
+  /**
+   * The shape letter the plan's `- **Shape:**` line declares, in every state.
+   * Absent where the plan records no shape or names no letter.
+   */
+  shape: ShapeLetterWireSchema.optional(),
   /**
    * What is true about this plan in the card grammar's five facets, from the
    * domain's `planCardFacts`. The card renders from these; the fields above stay

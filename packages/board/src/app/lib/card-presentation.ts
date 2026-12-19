@@ -762,7 +762,8 @@ export interface PresentedDetails {
 
 /**
  * The facts a card leaves to its detail view: the source, and an unmeasured or
- * unread cost.
+ * unread cost. A plan window prints the source as its Path row through
+ * `planHeaderRows`, and the cost below the header rows.
  *
  * @param facts - the item's `CardFacts`.
  * @returns the pieces the detail view shows.
