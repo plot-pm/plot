@@ -121,3 +121,18 @@ test('challenge-the-plan Phase 7b compares REMOTE_NOW to HEAD and names a reject
     'a rejected push must be reported by its own message');
   assert.doesNotMatch(phase, /needs-design\.ts:\d/, 'Phase 7b must cite no needs-design.ts line number');
 });
+
+// APPROVAL READIES A DRAFT PLAN PR (2026-12-19). Under `Review: pr`, `none` or
+// `ballot`, `approve.ts` runs `pr-ready` on an open draft PR and then merges it;
+// the skill said the same command refused a draft.
+test('plot-approve says no draft PR is refused', () => {
+  for (const phrase of [/refuses a draft/, /PR that is draft/, /A draft PR, a closed PR/, /non-draft state/]) {
+    assert.doesNotMatch(approve, phrase);
+  }
+});
+
+test('plot-approve step 3 says approval takes a draft plan PR out of draft', () => {
+  const effect = step(approve, '3. Effect and Record the Approval');
+  assert.notEqual(effect, '', 'step 3 "Effect and Record the Approval" not found');
+  assert.match(effect, /marks an open draft plan PR ready/);
+});
