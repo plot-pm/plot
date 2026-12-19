@@ -26,7 +26,7 @@ Plot 3.1.0 is the planning core for one person and their coding agent. This spri
 <!-- add items here -->
 
 ### Could Have
-- [ ] [reconcile-asks-no-desk-rule] The reconcile scan asks no desk rule (#4307) <!-- pr: #4310, branch: bug/reconcile-asks-no-desk-rule -->
+- [x] [reconcile-asks-no-desk-rule] The reconcile scan asks no desk rule (#4307) <!-- pr: #4310, branch: bug/reconcile-asks-no-desk-rule -->
 
 <!-- add items here -->
 
