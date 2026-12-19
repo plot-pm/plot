@@ -45,6 +45,10 @@ describe('planHeaderRows', () => {
     expect(planHeaderRows({ ...declared, state: null }).some((r) => r.key === 'state')).toBe(false);
   });
 
+  it('answers no Path row for an empty path', () => {
+    expect(planHeaderRows({ ...declared, path: '' }).some((r) => r.key === 'path')).toBe(false);
+  });
+
   it('answers no Approver row where the plan records none', () => {
     expect(planHeaderRows({ ...declared, approver: undefined }).some((r) => r.key === 'approver')).toBe(false);
   });
