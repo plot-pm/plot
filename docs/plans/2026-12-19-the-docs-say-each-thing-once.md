@@ -52,6 +52,13 @@ Writing rules apply as everywhere: ASD-STE100, one line per paragraph, headings 
 - `docs/plans/`, `docs/sprints/`, `docs/stories/`, `docs/releases/` and `.plot/panels/` keep their paths.
 - Skill READMEs (`skills/*/README.md`) stay developer notes beside their skill.
 
+### Site-ready markdown
+
+A later docs site may render the reader homes without a rewrite (panel on PR #3994, 2026-12-19, `.plot/panels/2026-12-07-docs-site/panel.md`). So every reader home this plan writes keeps two rules:
+
+- Plain CommonMark: no raw HTML, no markup only one git host renders, and no front matter.
+- Links between reader docs are relative `.md` links; the docs map (`docs/internal/docs-map.md`) is the one list of reader pages, with each page's path.
+
 ### Open Questions
 
 - [ ] `[question-manifesto-home]` Does the manifesto stay at `skills/plot/MANIFESTO.md` (the design authority a skill reads) with the docs index linking it, or move? Recommendation: stay, linked from the index's Design section.
@@ -60,7 +67,7 @@ Writing rules apply as everywhere: ASD-STE100, one line per paragraph, headings 
 
 ### Docs map
 
-- `docs/the-docs-have-a-map` — `docs/internal/docs-map.md` lists every reader-facing markdown file (README, `docs/`, `skills/plot/*.md` that a reader opens) with its audience (reader, operator, contributor) and its one topic, and names each overlap the later slices remove; a contract test fails where a reader-facing file is missing from the map <!-- waits: docs/the-docs-index-serves-readers --> <!-- builds: docs/internal/docs-map.md, the contract test --> <!-- tests: fails first. The test lists the reader-facing files and fails on one the map does not name -->
+- `docs/the-docs-have-a-map` — `docs/internal/docs-map.md` lists every reader-facing markdown file (README, `docs/`, `skills/plot/*.md` that a reader opens) with its audience (reader, operator, contributor) and its one topic, and names each overlap the later slices remove; a contract test fails where a reader-facing file is missing from the map, where a reader-facing file holds raw HTML or front matter, or where a link between reader-facing files is absolute <!-- waits: docs/the-docs-index-serves-readers --> <!-- builds: docs/internal/docs-map.md, the contract test --> <!-- tests: fails first. The test lists the reader-facing files and fails on one the map does not name -->
 
 ### One guide
 
