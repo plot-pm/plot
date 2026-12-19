@@ -11,7 +11,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Rounds:** 1
-- **Shape:** I — small re-checks in the booking entries and two reruns; nobody special
+- **Shape:** O — domain logic: the invariant that a booking decides on the plan text it writes onto, held by every command that writes onto the default branch; the concrete domain examples come first, as the sandbox scenarios of `repro-booking.sh` and the TLC traces in `docs/domain/model/`
 
 ## Changelog
 
