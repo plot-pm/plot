@@ -34,11 +34,12 @@ Plot 3.1.0 is the planning core only, but its README still argues from five agen
 
 The path first: measure the path, fix what stops it, then rewrite the README around it, sort the docs, and lock the path with a test, so the README describes a path that works. The path is five steps: `/plot-init` with the board, `/plot-idea`, `/plot-approve`, `/plot-implement`, and the board shows the plan in Development. Readers are a developer and an agent (Claude or Codex) reading the README; Claude Code runs Plot, Codex only reads.
 
-1. Measure the path in a fresh GitHub test repository, timed from `/plot-init` with the prerequisites installed, a person approving. Record every stop.
-2. Fix the stops on the path, in the order the measurement shows. The slices below name the known ones; a stop the measurement finds that no slice covers becomes a slice of this plan before the README work.
-3. Fix the remaining triaged tickets.
-4. Rewrite the README around the path and sort `docs/`.
-5. Lock the path with an automated test in a sandbox repository with a local bare remote and a stubbed host, asserting step 5 through the board's `/api/board` payload.
+1. Fix the stops the panel and the plan review already found (the Node floor, the unpushed plan card, the approve skill text, `/plot-init` offering the board and writing the agent commands); jwloka moved the measurement behind them on 2026-12-19 so they start before the measured run on 2026-12-21.
+2. Measure the path in a fresh GitHub test repository, timed from `/plot-init` with the prerequisites installed, a person approving. Record every stop.
+3. A stop the measurement finds that no slice covers becomes a slice of this plan before the path test and the README.
+4. Fix the remaining triaged tickets.
+5. Rewrite the README around the path and sort `docs/`.
+6. Lock the path with an automated test in a sandbox repository with a local bare remote and a stubbed host, asserting step 5 through the board's `/api/board` payload.
 
 Positioning (jwloka): planning for one person and their coding agent; teams and several agents appear later as how it scales, with no promise of a runtime in this repository. Release 3.2.0, one changeset `'plot': minor`.
 
@@ -70,10 +71,6 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ## Slices
 
-### Path measurement
-
-- `docs/the-30-minute-path-is-measured` — walk the five-step path in a fresh GitHub test repository with Plot installed, timed from `/plot-init`, a person approving; record each step's command, time, expected and actual result, and every stop, in `docs/internal/path-measurements/2026-12-21.md`, including whether the test repository's branch protection or required checks stop the plan PR's merge; file an issue for each stop no slice below covers <!-- builds: the measurement record with one row per step and one entry per stop; an issue per uncovered stop --> <!-- tests: none (a record); the record names the Plot version, the host, the Node version and the total time -->
-
 ### Node floor in the stack rule
 
 - `bug/the-stack-rule-names-the-node-floor` — `proposeNode` (`packages/domain/src/rules/stack.ts`) compares the installed Node's full version (major, minor, patch, not the major alone) with the 22.18 floor the shipped scripts need, and reads Node below that floor as unsupported whatever the project's pin; the floor is passed in from `plot_node_floor`'s value rather than written in the rule; `skills/plot-board-setup/SKILL.md` describes the check as the floor comparison it is <!-- builds: the floor in the rule and the skill prose --> <!-- tests: fails first. A pin of 20 with Node 20 reads unsupported naming 22.18; Node 22.5 reads unsupported; Node 22.18 against a pin of 20 reads supported; Node 26 against a pin of 26 reads supported -->
@@ -93,6 +90,10 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 ### Init writes the agent commands
 
 - `bug/plot-init-writes-the-agent-commands` — `/plot-init` asks whether the board's Create plan and Start work buttons may start a Claude Code session; on yes it shows and writes `Idea command` and `Implement command` as `PLOT_UNATTENDED=1 claude -p --permission-mode acceptEdits --settings <Agent settings>`, never `bypassPermissions`, and writes the `Agent settings` file with an allow list for git, `gh` and Plot's scripts; `skills/plot-init/SKILL.md:672` states this rule instead of "writes none" (#4288) <!-- builds: the question, the two keys, the Agent settings file, the skill text --> <!-- tests: fails first. After a yes, the written config carries both keys without bypassPermissions and an Agent settings file whose allow list admits git, gh and a Plot script; the board's action rule enables Create plan and Start work; after a no, it carries neither and the buttons name the missing key -->
+
+### Path measurement
+
+- `docs/the-30-minute-path-is-measured` — walk the five-step path in a fresh GitHub test repository with Plot installed, timed from `/plot-init`, a person approving; record each step's command, time, expected and actual result, and every stop, in `docs/internal/path-measurements/2026-12-21.md`, including whether the test repository's branch protection or required checks stop the plan PR's merge; file an issue for each stop no slice below covers <!-- builds: the measurement record with one row per step and one entry per stop; an issue per uncovered stop --> <!-- tests: none (a record); the record names the Plot version, the host, the Node version and the total time -->
 
 ### Path test
 
