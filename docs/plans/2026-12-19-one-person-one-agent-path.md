@@ -4,13 +4,14 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** feature
 - **Issue:** #4288, #4289, #4290, #4249, #4253, #4251, #4295, #4301, #4305, #4267
 - **Review:** pr
 - **Impl:** own branches
 - **Rounds:** 1
 - **Shape:** V — the interface at the component boundary: the init, approve and board steps a first-time adopter drives, and the README that guides them, on the existing planning logic; acceptance from the outside (the measured path and the path test)
+- **Approved:** 2026-12-19, jwloka, plan-PR #4306 merged
 
 ## Changelog
 
