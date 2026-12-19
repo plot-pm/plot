@@ -22,6 +22,7 @@ Plot 3.1.0 is the planning core for one person and their coding agent. This spri
 - [ ] [the-docs-say-each-thing-once] The docs say each thing once <!-- pr: #4312, branch: docs/how-plot-fits-ci-and-review -->
 - [x] [the-board-shows-a-planned-sprint] The board shows a planned sprint (#4308) <!-- pr: #4309, branch: bug/the-board-shows-a-planned-sprint -->
 - [x] [pr-merged-reads-only-the-asked-branch] pr-merged reads only the asked branch (#4241) <!-- pr: #4311, branch: bug/pr-merged-reads-only-the-asked-branch -->
+- [ ] [adopt-formal-models] Plot's protocols have formal models (#4303) <!-- pr: #4304, branch: bug/needs-design-decides-on-what-it-books -->
 
 <!-- add items here -->
 
@@ -51,3 +52,4 @@ Plot 3.1.0 is the planning core for one person and their coding agent. This spri
 - 2026-12-19: Added [pr-merged-reads-only-the-asked-branch] to Should — triage of the open tickets for the 3.2.0 sprint, 2026-12-19
 - 2026-12-19: Added [reconcile-asks-no-desk-rule] to Could — triage of the open tickets for the 3.2.0 sprint, 2026-12-19
 - 2026-12-19: Added [the-plan-header-names-its-status] to Could — jwloka asked for it in the 3.2.0 sprint as Could, 2026-12-19
+- 2026-12-19: Added [adopt-formal-models] to Should — #4303: reproduced bugs in the public planning core, two on the single-agent path; interrogated with jwloka 2026-12-19
