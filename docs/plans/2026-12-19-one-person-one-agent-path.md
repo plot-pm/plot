@@ -10,7 +10,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Rounds:** 1
-- **Shape:** H — the onboarding path across init, board and docs; a domain user (a first-time adopter)
+- **Shape:** V — the interface at the component boundary: the init, approve and board steps a first-time adopter drives, and the README that guides them, on the existing planning logic; acceptance from the outside (the measured path and the path test)
 
 ## Changelog
 
