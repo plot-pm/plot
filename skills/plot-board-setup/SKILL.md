@@ -91,7 +91,8 @@ collectors into one proposal is the skill's job (Manifesto Principle 3: scripts
 collect and report, skills interpret and adapt). The probe's contract has other
 callers, so it must not be asked to carry a ticket prefix it never had.
 
-`plot-board-probe.sh` reports the Node version and the major `.nvmrc` pins,
+`plot-board-probe.sh` reports the Node version, the major `.nvmrc` pins, the
+lowest Node the shipped scripts run on (`node_shipped_floor`, such as `22.18.0`),
 the `git --version` output (the board server refuses a git older
 than 2.42 at start, so report a version below it as the stop),
 whether the CWD is the repo root, where a board artifact lives, whether a
@@ -114,18 +115,20 @@ measurements; which of them clears a threshold is one rule, in
 ```
 
 It answers four questions, each carrying its evidence: `node` (the major found,
-the floor pinned, and whether the first meets the second), `commitStyle`,
+the floor pinned as `floor`, the shipped scripts' floor as `shippedFloor`, and
+whether the version found meets both), `commitStyle`,
 `ticket`, and `language`. `branchTicket` is `ticket`'s reading over branch
 names instead of subjects, under the same threshold. **The thresholds are not restated here and must not
 be recomputed** — a threshold written in two places is the second answer this
 seam removes. A missing bundle names its repair (`pnpm build:board`), and since
 all fifteen are tracked in git it can only be missing from a broken install.
 
-**If `node.supported` is false, stop and say which two numbers disagree.** Report the major found and the major pinned; the repair is `nvm use`, not a change to Plot.
+**If `node.supported` is false, stop and name the floor that fails.** The check compares the version found with two floors: the shipped scripts' floor (`shippedFloor`) and the repository's pin (`floor`). A version below `shippedFloor` fails whatever the pin: report the version found and `shippedFloor`, and the repair is to install Node `shippedFloor` or newer. Otherwise the pin fails: report the major found and `floor`, and the repair is `nvm use`. Neither repair is a change to Plot.
 
 > A `node.supported` of **`null`** is *cannot verify*, never *fine*. It means
-> no `node` on `PATH`, or a repository pinning no major. Say which, and carry
-> on — the board may still start, and an unverifiable reading is not a refusal.
+> no `node` on `PATH`, an unreadable version, or a repository pinning no major.
+> Say which, and carry on — the board may still start, and an unverifiable
+> reading is not a refusal.
 
 **If `has_plot_config` is false, stop.** Board setup presupposes adoption —
 point at `/plot-init` and do not re-implement it here.
@@ -671,7 +674,7 @@ completed rather than presenting a clean bill of health.
 | Both CI signals present | Ask which runs the PRs; do not tie-break on the git host |
 | Tracker unresolved, unattended | Refuse the key; a wrong tracker serves an empty inbox reading as *no tickets* |
 | Tracker has no backend | Write the key with a warning: *recorded; no backend reads this yet* — the inbox will be empty until the backend lands |
-| `node.supported` false | Stop; name the major found and the major `.nvmrc` pins. The repair is `nvm use` |
+| `node.supported` false | Stop; name the failing floor. Below `shippedFloor`: install Node `shippedFloor` or newer. Below the `.nvmrc` pin (`floor`): `nvm use` |
 | `node.supported` null | Say which reading was missing — no `node`, or no pin — and carry on |
 | CWD is not the repo root | Warn prominently — the board compares realpaths, and branch-staged plans silently vanish otherwise |
 | A CLI is absent | Skip its check; absence is not failure |
