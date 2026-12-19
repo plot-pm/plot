@@ -7,13 +7,14 @@
 #
 # FOUR READERS, not three. `plot_worker_dirty_filter` (`plot-worker-state.sh`)
 # decides `stalled`, `desk_is_resettable`, and the `--restart`/`--release`
-# refusals; `desk_dirt` below serves the reaper and reconcile §21;
+# refusals; `desk_dirt` below serves `adapters/trees/trees-git.ts`;
 # `deskCleanliness` (`packages/fleet/src/shared/registry.ts`) serves the
 # board's drop rule; and the raw porcelain reads in `plot-dispatch.sh` and
-# `plot-fleetctl.sh`. All four must read one desk the same way: a desk the
-# reaper removes and section 21 keeps for `uncommitted-changes` is two answers
+# `plot-fleetctl.sh`. All four must read one desk the same way: a desk one
+# reader removes and another keeps for `uncommitted-changes` is two answers
 # about one tree, and the same is true of a rebuilt bundle read as unlanded
-# work by one reader and excused by another.
+# work by one reader and excused by another. `real_commits` below serves
+# `plot-reconcile-scan.sh` section 20.
 #
 # THIS IS A READING, NOT A RULE. `reapable.ts` refuses on uncommitted changes
 # because uncommitted work exists in exactly one place. The paths below are
