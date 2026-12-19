@@ -9,4 +9,7 @@ plan: docs/plans/2026-12-15-public-plot-narrows-to-planning.md
 bumps:
   skills:
     plot: minor
+    plot-idea: patch
+    plot-release: patch
+    plot-sprint: patch
 -->

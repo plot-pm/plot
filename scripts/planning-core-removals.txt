@@ -575,14 +575,14 @@ keep packages/board/src/server/entry/slice-claims.ts
 keep packages/board/src/server/entry/landed.ts
 keep packages/board/src/server/entry/standing.ts
 keep packages/board/src/server/entry/propose-stack.ts
-keep skills/plot/scripts/plot-desk-dirt.sh
-keep skills/plot/scripts/plot-release-refs.sh
+keep skills/plot/scripts/plot-desk-dirt.sh  # needed by plot-reconcile-scan.sh (sourced), adapters/trees/trees-git.ts
+keep skills/plot/scripts/plot-release-refs.sh  # needed by plot-reconcile-scan.sh section 20, entry/main.ts
 # plot-release-refs.sh asks firstRefRefusal through `plot-ask.mjs ref-refusal`.
 keep packages/domain/src/rules/reapable.ts  # needed by entry/main.ts (ref-refusal), kept caller plot-release-refs.sh
-keep skills/plot/scripts/board/plot-empty-claim.mjs
-keep skills/plot/scripts/board/plot-record-ref.mjs
-keep packages/board/src/server/entry/empty-claim.ts
-keep packages/board/src/server/entry/record-ref.ts
+keep skills/plot/scripts/board/plot-empty-claim.mjs  # needed by plot-desk-dirt.sh (real_commits)
+keep skills/plot/scripts/board/plot-record-ref.mjs  # needed by plot-reconcile-scan.sh (rec_ref)
+keep packages/board/src/server/entry/empty-claim.ts  # the entry of board/plot-empty-claim.mjs
+keep packages/board/src/server/entry/record-ref.ts  # the entry of board/plot-record-ref.mjs
 keep packages/domain/src/rules/pr-hold-person.ts
 keep packages/domain/src/entities/pr-hold-person.ts
 keep packages/domain/src/ports/pr-hold-person.ts
@@ -591,15 +591,15 @@ keep packages/domain/src/workflows/pr-hold.ts
 keep packages/board/src/server/entry/pr-hold.ts
 keep packages/board/src/server/pr-hold-route.ts
 keep packages/board/src/server/pr-hold-view.ts
-keep packages/board/src/server/channel-events.ts
+keep packages/board/src/server/channel-events.ts  # needed by server/index.ts (startEventHub, GET /api/events)
 # The page's listener on GET /api/events throttles its refetches with this
 # rule, and hands each message to an extension's onEvent (review finding F5
 # on #4297).
 keep packages/domain/src/rules/event-window.ts  # needed by app/lib/event-listener.ts
 # The board registers the readings Discovery and Planning show, and the mock
 # estate, from these kept files at start (review finding F6 on #4279).
-keep packages/board/src/server/planning-readings.ts
-keep packages/board/src/server/mock-estate.ts
+keep packages/board/src/server/planning-readings.ts  # needed by server/board-composition.ts, server/extensions.ts
+keep packages/board/src/server/mock-estate.ts  # needed by server/board-composition.ts
 # The agent-run closure. The board runs a person's role commands (`Idea
 # command`, `Story command` and the others) through server/role-run-for.ts,
 # which the deliver, idea, implement, interrogate, release, story and approve
