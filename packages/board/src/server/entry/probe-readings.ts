@@ -91,6 +91,9 @@ export const readingsFrom = (report: Record<string, unknown>): StackReadings => 
       typeof report.node_floor === 'number' && Number.isFinite(report.node_floor)
         ? report.node_floor
         : null,
+    ...(typeof report.node_shipped_floor === 'string' && report.node_shipped_floor !== ''
+      ? { nodeShippedFloor: report.node_shipped_floor }
+      : {}),
     commitStyleCounts: {
       colon: numberOr(styles.colon, 0),
       dash: numberOr(styles.dash, 0),

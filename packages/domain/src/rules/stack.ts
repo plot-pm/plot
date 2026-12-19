@@ -67,6 +67,13 @@ export interface StackReadings {
    * three.
    */
   nodeFloor: number | null;
+  /**
+   * The lowest Node version the shipped scripts run on, such as `22.18.0`, or
+   * absent where the probe reported none.
+   *
+   * From `plot-tmp.sh`, which enforces it in `plot_node_floor`.
+   */
+  nodeShippedFloor?: string;
   /** How many recent subjects match each notation. */
   commitStyleCounts: CommitStyleCounts;
   /** The most frequent ticket prefix in the sample, or `''` where none recurs. */
@@ -185,6 +192,11 @@ export interface NodeProposal {
   supported: boolean | null;
   /** The floor the answer was taken against, or `null` where none was pinned. */
   floor: number | null;
+  /**
+   * The shipped scripts' floor the answer was also taken against, such as
+   * `22.18.0`, or `null` where the readings carried none.
+   */
+  shippedFloor: string | null;
 }
 
 /** What the readings propose about a repository's commit notation. */
@@ -385,6 +397,26 @@ export const nodeMajor = (version: string): number | null => {
 };
 
 /**
+ * The major, minor and patch a version string names.
+ *
+ * @param version a `node --version` string such as `v22.18.0`, or a floor such as `22.18`.
+ * @returns the three numbers, a missing minor or patch read as 0, or `null`
+ *   where the string is not `v?N(.N)*`.
+ */
+export const nodeVersion = (version: string): readonly [number, number, number] | null => {
+  const trimmed = version.trim();
+  if (!/^v?\d+(?:\.\d+)*$/.test(trimmed)) return null;
+  const [major = 0, minor = 0, patch = 0] = trimmed.replace(/^v/, '').split('.').map(Number);
+  return [major, minor, patch];
+};
+
+/** Whether version `a` is below version `b`, compared field by field. */
+const below = (a: readonly number[], b: readonly number[]): boolean => {
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return (a[i] ?? 0) < (b[i] ?? 0);
+  return false;
+};
+
+/**
  * Whether the Node on this machine meets the floor the repository pins.
  *
  * ONE ANSWER WHERE THERE WERE THREE. `plot-board-probe.sh` held a literal 20,
@@ -392,19 +424,26 @@ export const nodeMajor = (version: string): number | null => {
  * nothing at all — so a board could start under a `node` the fleet refuses.
  * The floor is the repository's own pin and never a number written here.
  *
+ * Where the readings carry the shipped scripts' floor, a version below it is
+ * unsupported whatever the pin, and a version at or above it is judged against
+ * the pin as before. Where they carry none, only the pin is judged.
+ *
  * @param readings the probe's Node readings.
- * @returns the major found, the floor it was judged against, and the verdict.
+ * @returns the major found, both floors it was judged against, and the verdict:
+ *   `null` where the version, the pin or a reported shipped floor cannot be read.
  */
 export const proposeNode = (
-  readings: Pick<StackReadings, 'nodeVersion' | 'nodeFloor'>,
+  readings: Pick<StackReadings, 'nodeVersion' | 'nodeFloor' | 'nodeShippedFloor'>,
 ): NodeProposal => {
   const major = nodeMajor(readings.nodeVersion);
   const floor = readings.nodeFloor;
-  return {
-    major,
-    floor,
-    supported: major === null || floor === null ? null : major >= floor,
-  };
+  const shippedFloor = readings.nodeShippedFloor ?? null;
+  const pinned = major === null || floor === null ? null : major >= floor;
+  if (shippedFloor === null) return { major, floor, shippedFloor, supported: pinned };
+  const have = nodeVersion(readings.nodeVersion);
+  const want = nodeVersion(shippedFloor);
+  if (have === null || want === null) return { major, floor, shippedFloor, supported: null };
+  return { major, floor, shippedFloor, supported: below(have, want) ? false : pinned };
 };
 
 /**

@@ -27,6 +27,10 @@
 #                   whole estate, and disagreed with `plot-fleetctl.sh`, which
 #                   reads `.nvmrc` and refuses a mismatched major. One answer
 #                   where there were three.
+#   node_shipped_floor  the lowest Node the shipped scripts run on, `22.18.0`,
+#                   read from `plot_node_min` in `plot-tmp.sh`, the one copy
+#                   `plot_node_floor` enforces. A reading like `node_floor`;
+#                   `proposeNode` judges the node found against both.
 #   git             `git --version` output. fleetd and the board server
 #                   refuse a git older than 2.42 at start; this field reports
 #                   the version and compares nothing.
@@ -104,11 +108,11 @@ git rev-parse --git-dir >/dev/null 2>&1 || {
 # --- runtime ------------------------------------------------------------
 # The version found, and the floor the repository states. Both raw: parsing the
 # one and comparing it against the other are the rule's, not this file's. The
-# version is read where the launchers read it, `plot-tmp.sh`; its 22.18
-# verdict is the shipped scripts' floor and is not this probe's answer.
+# version is read where the launchers read it, `plot-tmp.sh`; its verdict
+# against the shipped scripts' floor is not this probe's answer, and the floor
+# itself is reported as `node_shipped_floor`.
 . "$here/plot-tmp.sh"
 plot_node_floor plot-board-probe 2>/dev/null
-node_ver=$plot_node_ver
 
 # `.nvmrc` is the one place a repository pins its major. `plot-fleetctl.sh`
 # reads the same file for the same reason — the two `engines` blocks say
@@ -497,8 +501,8 @@ fi
 
 cat <<JSON
 {
-  "node": "$(j "$node_ver")", "git": "$(j "$(git --version 2>/dev/null)")",
-  "node_floor": $node_floor,
+  "node": "$(j "$plot_node_ver")", "git": "$(j "$(git --version 2>/dev/null)")",
+  "node_floor": $node_floor, "node_shipped_floor": "$plot_node_min",
   "bash": true,
   "git_root": "$(j "$git_root")",
   "cwd_is_root": $cwd_is_root,
