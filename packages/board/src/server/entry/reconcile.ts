@@ -194,18 +194,14 @@ export const decide = (
  *
  * @param text - the whole of stdin.
  * @param write - where the answer goes.
- * @param args - the command-line arguments; `--desk-rows` is refused with exit 2, because no desk rule is read.
- * @returns the process exit code — 0 answered, 1 refused, 2 unreadable input or `--desk-rows`.
+ * @param args - the command-line arguments; none is read, and stdin is the whole request.
+ * @returns the process exit code — 0 answered, 1 refused, 2 unreadable input.
  */
 export const run = (
   text: string,
   write: (s: string) => void = (s) => process.stdout.write(s),
   args: readonly string[] = [],
 ): number => {
-  if (args[0] === '--desk-rows') {
-    process.stderr.write('plot-reconcile: --desk-rows is not answered: no desk rule is read\n');
-    return 2;
-  }
   let request: Request;
   try {
     request = requestFrom(text);

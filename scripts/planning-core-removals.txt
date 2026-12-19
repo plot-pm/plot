@@ -575,7 +575,7 @@ keep packages/board/src/server/entry/slice-claims.ts
 keep packages/board/src/server/entry/landed.ts
 keep packages/board/src/server/entry/standing.ts
 keep packages/board/src/server/entry/propose-stack.ts
-keep skills/plot/scripts/plot-desk-dirt.sh  # needed by plot-reconcile-scan.sh (sourced), adapters/trees/trees-git.ts
+keep skills/plot/scripts/plot-desk-dirt.sh  # needed by plot-reconcile-scan.sh section 20 (real_commits), adapters/trees/trees-git.ts (desk_dirt)
 keep skills/plot/scripts/plot-release-refs.sh  # needed by plot-reconcile-scan.sh section 20, entry/main.ts
 # plot-release-refs.sh asks firstRefRefusal through `plot-ask.mjs ref-refusal`.
 keep packages/domain/src/rules/reapable.ts  # needed by entry/main.ts (ref-refusal), kept caller plot-release-refs.sh

@@ -24,7 +24,7 @@
 #         printed order — the number is a label and the marker is the
 #         boundary.
 #         The report is terminated by a machine-countable summary line:
-#             summary: drift=0 merged_not_delivered=0 stale=0 claims=0 attention=0 concurrent=0 unreleased_delivered=0 uncut_slices=0 prose_slice_names=0 unplanned_members=0 sprint_unset=0 sprint_mismatch=0 stale_tally=0 index_drift=0 double_claims=0 rounds_drift=0 sprint_index_drift=0 sprint_shipped=0 stated_waits=0 unclaimed_work=0 merged_refs=0 desks=0 no_changeset=0 open_issues=0 unread_headings=0 unread_waits=0 unread_heading_items=0 unread_branch_items=0 pr_source=gh main=main
+#             summary: drift=0 merged_not_delivered=0 stale=0 claims=0 attention=0 concurrent=0 unreleased_delivered=0 uncut_slices=0 prose_slice_names=0 unplanned_members=0 sprint_unset=0 sprint_mismatch=0 stale_tally=0 index_drift=0 double_claims=0 rounds_drift=0 sprint_index_drift=0 sprint_shipped=0 stated_waits=0 unclaimed_work=0 merged_refs=0 no_changeset=0 open_issues=0 unread_headings=0 unread_waits=0 unread_heading_items=0 unread_branch_items=0 pr_source=gh main=main
 #         Consumers that only need counts (the /plot dispatcher's hygiene
 #         line, /plot-reconcile's Automation Output) read that one line.
 # Designed for small-model consumption: mechanical enumeration, no judgment.
@@ -681,11 +681,11 @@ plan_branches() { # $1=plan file path
 # The merged-PR list, asked of the host.
 #
 # FOUR SECTIONS ASK ONE QUESTION of this list: *did a PR with this head merge?*
-# Section 2 asks it of every branch an Approved plan names, sections 3, 19 and
-# 20 of every remote branch, and section 21 of every worktree's branch.
+# Section 2 asks it of every branch an Approved plan names, and sections 3, 19
+# and 20 of every remote branch.
 #
-# NOT ASKED UNDER `--offline`/`--no-pr` OR ON A FAILED OPEN LIST. Sections 20
-# and 21 are gated on `pr_reliable`.
+# NOT ASKED UNDER `--offline`/`--no-pr` OR ON A FAILED OPEN LIST. Section 20
+# is gated on `pr_reliable`.
 load_merged_pr_heads() {
   local out
   [ "$pr_reliable" = 1 ] || return 0
@@ -2571,162 +2571,6 @@ else
 fi
 echo
 
-echo "== 21. Desks (a worktree the fleet left behind — a person decides) =="
-# THE READINGS ARE TAKEN HERE AND THE VERDICT IS THE RULE'S. This section
-# collects what is measurable about every worktree and asks
-# `board/plot-reconcile.mjs`, which asks `reconcile()`, which asks `reap()`.
-# It holds no condition of its own — the five refusals live in `reapable.ts`
-# and a second copy in shell is the drift `plot-reap.sh:384` already cost this
-# estate once.
-#
-# IT ASKS ABOUT DESKS AND NOTHING ELSE. The other eighteen sections still
-# print their own findings; wiring them through the controller is the reconcile
-# action's own work, and doing it here would rewrite eighteen sections in a
-# slice about worktrees.
-#
-# A rule that cannot be asked REPORTS AND DOES NOT GUESS, the discipline
-# `plot-reap.sh` states for the same import: no `node`, no bundle, a bundle
-# that throws all leave the section saying it could not evaluate. Silence would
-# read as *no desks have drifted*, which is the one direction a drift report
-# must never be lenient in.
-n_desks=0
-desk_rule="$script_dir/board/plot-reconcile.mjs"
-if ! command -v node >/dev/null 2>&1; then
-  echo "  (not evaluated — node not found; the desk verdict is a domain rule)"
-elif [ ! -r "$desk_rule" ]; then
-  echo "  (not evaluated — $desk_rule is missing; run 'pnpm build:board')"
-# Where the desks live: the desk root of the MAIN checkout, asked of `deskRoot`
-# through `plot-desk-root.sh`, for the reason `plot-reap.sh` records: `git
-# rev-parse --show-toplevel` answers *this* worktree, so a scan run from inside
-# a desk would resolve `.worktrees` beneath that desk and place none of them.
-elif ! desk_root=$(. "$script_dir/plot-desk-root.sh" && plot_desk_root "$(plot_repo_root)"); then
-  echo "  (not evaluated — the desk root rule could not be asked; see above)"
-else
-
-  # One tab-separated row per worktree, which `plot-reconcile.mjs --desk-rows`
-  # turns into the request (`deskRowFrom`) rather than a hand-built JSON
-  # string: a path may hold a quote or a backslash, and a hand-built string
-  # breaks the parser on exactly the tree somebody needs to read about.
-  desk_rows=""
-  while IFS=$'\037' read -r dwt dbr dprunable; do
-    [ -n "$dwt" ] || continue
-    dshort=${dbr#refs/heads/}
-
-    # Recognition — the SAME two readings `plot-reap.sh` takes, and no third.
-    d_dispatch=false
-    if [ -f "$dwt/.plot-worker.pid" ]; then
-      d_dispatch=true
-    else
-      case "$dwt" in *"/plot-wt-"*) d_dispatch=true ;; esac
-    fi
-    d_unclassified=false
-    if [ "$d_dispatch" = false ] && [ -n "$desk_root" ]; then
-      case "$dwt" in "$desk_root"/*) d_unclassified=true ;; esac
-    fi
-    # Neither: a hand-made checkout, outside the population and silent.
-    if [ "$d_dispatch" = false ] && [ "$d_unclassified" = false ]; then continue; fi
-
-    # A live worker's pid, or empty. Read, never judged.
-    d_pid=""
-    if [ -f "$dwt/.plot-worker.pid" ]; then
-      dp=$(cat "$dwt/.plot-worker.pid" 2>/dev/null)
-      if [ -n "$dp" ] && ps -p "$dp" >/dev/null 2>&1; then d_pid="$dp"; fi
-    fi
-    d_marker=false
-    ls "$dwt"/PLOT-BLOCKED* >/dev/null 2>&1 && d_marker=true
-    d_clean=true
-    # The paths `plot-desk-dirt.sh` counts: the one reading every desk reader
-    # shares.
-    [ -n "$(desk_dirt "$dwt" | head -1)" ] && d_clean=false
-    d_main=false
-    [ "$dshort" = "$MAIN" ] && d_main=true
-    d_detached=false
-    [ -z "$dshort" ] && d_detached=true
-
-    # THE TWO READINGS THIS SLICE ADDS. `deskLifecycle` asks about a desk this
-    # section had never measured before: whether its claim ref survives, and
-    # whether it holds anything besides a marker.
-    #
-    # claimRef — does `origin/<branch>` still exist. A detached desk names no
-    # branch and so has none to check; reading it as present rather than
-    # absent is what keeps a free agent's desk out of `orphaned`, which is
-    # exactly right since it never held a branch to lose the ref of.
-    d_claimref=true
-    if [ -n "$dshort" ]; then
-      git show-ref -q --verify "refs/remotes/origin/$dshort" </dev/null 2>/dev/null \
-        || d_claimref=false
-    fi
-
-    # fileChangingCommits — slice 1's `realCommits`, counted against the LOCAL
-    # `HEAD` rather than `origin/$dshort`: the measured case (`free-50562867`)
-    # is exactly a desk whose remote ref is already gone, so a reading keyed
-    # on the ref would answer nothing for the tree this slice exists to catch.
-    d_filechanging=$(real_commits "$dwt" "origin/$MAIN..HEAD")
-
-    # markerRecordsWork — does the desk hold anything besides its marker: a
-    # dirty path that is not the `PLOT-BLOCKED*` file itself, or a
-    # file-changing commit. `desk_dirt` does not exclude the marker (only
-    # `PLOT-CORRECTION.md`), so a bare `?? PLOT-BLOCKED.md` line is filtered
-    # here rather than read as "the desk is dirty".
-    d_markerrecordswork=false
-    if [ "$d_filechanging" != 0 ] || [ -n "$(desk_dirt "$dwt" | grep -v 'PLOT-BLOCKED' | head -1)" ]; then
-      d_markerrecordswork=true
-    fi
-
-    # Did the host merge ANY PR for this branch? The estate's one answer,
-    # from the merged-PR list this scan already bundled — never `state`, never
-    # ancestry. Unreachable answers *not merged*, so silence is never
-    # permission and no desk is reaped on an outage.
-    d_merged=false
-    if [ "$pr_reliable" = 1 ] && [ -n "$dshort" ] && [ -n "$(merged_pr_for_branch "$dshort")" ]; then
-      d_merged=true
-    elif [ "$d_detached" = true ] \
-         && [ "$(git -C "$dwt" rev-list --count "origin/$MAIN..HEAD" 2>/dev/null || echo 1)" = "0" ]; then
-      # A DETACHED DESK HAS NOTHING TO LAND. `plot-dispatch.sh --start` cuts a
-      # free agent's desk detached at `origin/<main>`, so it never held a
-      # branch and can never carry a PR — reading it as `no-merged-pr` would
-      # keep every one of them forever. This mirrors `plot-reap.sh`'s reading
-      # exactly, because the two must not disagree about one estate.
-      #
-      # IT DOES NOT ASK THE HOST, so `pr_reliable` does not gate it: the
-      # question is answered entirely from git, and an outage cannot change
-      # whether a detached desk holds commits.
-      #
-      # A detached desk CARRYING commits stays `false` and is kept.
-      d_merged=true
-    fi
-
-    desk_rows+=$(printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-      "$dwt" "$dshort" "$d_dispatch" "$d_unclassified" "$d_pid" \
-      "$d_marker" "$d_clean" "$d_main" "$d_detached" "$d_merged" \
-      "$d_claimref" "$d_markerrecordswork" "$d_filechanging")
-    desk_rows+=$'\n'
-  done < <(git worktree list --porcelain \
-            | awk -v OFS="\037" '/^worktree /{ if (p != "") print p, br, pr; p=$2; br=""; pr="no"; next }
-                   /^branch /  { br=$2; next }
-                   /^prunable/ { pr="yes"; next }
-                   END         { if (p != "") print p, br, pr }')
-
-  desk_answer=$(printf '%s' "$desk_rows" | node "$desk_rule" --desk-rows "$MAIN" 2>/dev/null) || desk_answer=""
-
-  if [ -z "$desk_answer" ]; then
-    echo "  (not evaluated — the desk rule could not be asked)"
-  else
-    desk_out=$(printf '%s' "$desk_answer" | jq -r '
-      (.detail.findings // [])
-      | map(select(.kind == "worktree" or .kind == "unclassified-tree"))
-      | .[]
-      | "  \(.subject) — \(.evidence)" +
-        (if .repair == "" then "\n    (only a person can resolve this one)"
-         else "\n    fix: \(.repair)" end)' 2>/dev/null)
-    n_desks=$(printf '%s' "$desk_answer" | jq -r '
-      [(.detail.findings // [])[] | select(.kind == "worktree" or .kind == "unclassified-tree")]
-      | length' 2>/dev/null) || n_desks=0
-    [ -n "$n_desks" ] || n_desks=0
-    [ -n "$desk_out" ] && printf '%s\n' "$desk_out" || echo "  (none — every desk is accounted for)"
-  fi
-fi
-echo
 echo "== 22. Merged without a changeset (a merge that shipped code and no release note) =="
 # THE FAILURE IS MEASURED: two merges in one session nearly shipped with no
 # release note. `check-changeset-packages.sh` cannot catch this — it validates
@@ -3435,5 +3279,5 @@ node "$script_dir/board/plot-released-labels.mjs" --section "$do_pr"
 [ -n "$STATE_KEY" ] || node "$script_dir/board/plot-record-ref.mjs" --removed-key "" "$MAIN" 2>/dev/null
 
 echo "Sweep complete. This report is advisory — nothing was changed."
-echo "summary: drift=$n_drift merged_not_delivered=$n_mnd stale=$n_stale claims=$n_claims attention=$n_att concurrent=$n_conc unreleased_delivered=$n_unrel uncut_slices=$n_unsliced prose_slice_names=$n_prose unplanned_members=$n_unplanned_members sprint_unset=$n_sprint_unset sprint_mismatch=$n_sprint_mismatch stale_tally=$n_stale_tally index_drift=$n_idx double_claims=$n_double rounds_drift=$n_rounds_drift sprint_index_drift=$n_sprint_idx sprint_shipped=$n_sprint_ship stated_waits=$n_stated unclaimed_work=$n_unclaimed merged_refs=$n_merged_refs desks=$n_desks no_changeset=$n_no_changeset open_issues=$n_open_issues issue_unread=$n_issue_unread unread_headings=$n_unread unread_waits=$n_unread_waits unread_heading_items=$n_unread_heading_items unread_branch_items=$n_unread_branch_items legacy_tmp_caches=$n_legacy_tmp broken_locks=$n_broken_locks pr_source=$PR_SOURCE main=$MAIN"
+echo "summary: drift=$n_drift merged_not_delivered=$n_mnd stale=$n_stale claims=$n_claims attention=$n_att concurrent=$n_conc unreleased_delivered=$n_unrel uncut_slices=$n_unsliced prose_slice_names=$n_prose unplanned_members=$n_unplanned_members sprint_unset=$n_sprint_unset sprint_mismatch=$n_sprint_mismatch stale_tally=$n_stale_tally index_drift=$n_idx double_claims=$n_double rounds_drift=$n_rounds_drift sprint_index_drift=$n_sprint_idx sprint_shipped=$n_sprint_ship stated_waits=$n_stated unclaimed_work=$n_unclaimed merged_refs=$n_merged_refs no_changeset=$n_no_changeset open_issues=$n_open_issues issue_unread=$n_issue_unread unread_headings=$n_unread unread_waits=$n_unread_waits unread_heading_items=$n_unread_heading_items unread_branch_items=$n_unread_branch_items legacy_tmp_caches=$n_legacy_tmp broken_locks=$n_broken_locks pr_source=$PR_SOURCE main=$MAIN"
 exit 0
