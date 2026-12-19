@@ -298,6 +298,19 @@ export interface BookingPorts {
   trees: Trees;
 }
 
+/**
+ * The ports one delivery write needs: the booking ports, and the readings the
+ * slice check asks of the plan text the booking writes onto.
+ */
+export interface DeliveryPorts extends BookingPorts {
+  /** Where the shell scripts live; the booking worktree's plan store runs them. */
+  scriptDir: string;
+  /** Answers whether the host merged a slice branch. */
+  host: Host;
+  /** Reads whether a commit a slice names reached the default branch. */
+  refs: Refs;
+}
+
 /** Where a delivery is written and what it records. */
 export interface DeliveryBooking {
   /** The plan file, repository-relative. */
@@ -310,6 +323,8 @@ export interface DeliveryBooking {
   sprintDir: string;
   /** The sprint the plan names; empty where it names none. */
   sprint: string;
+  /** The branch the delivery is recorded on; the refs port's default where absent. */
+  defaultBranch?: string;
 }
 
 /** What one delivery write did, in the words the summary line prints. */
@@ -324,23 +339,25 @@ export interface DeliveryReport {
  * Decides and writes a delivery inside the booking worktree `wt`, from the
  * plan text `wt` holds now, and stages it.
  *
- * Reads the plan, asks the domain's `deliver` transition, flips `State:` to
+ * Reads the plan, asks the domain's `deliver` transition, asks whether every
+ * slice the plan text in `wt` names has merged, flips `State:` to
  * Delivered and inserts the `Delivered:` record, moves the index symlink from
  * the active to the delivered index, and ticks the sprint item. A plan that
  * already holds the delivery writes nothing to the plan. The caller runs this
  * once per push attempt, so a retry decides again from the text of the
  * re-fetched default branch rather than from an earlier read.
  *
- * @param ports - the plan store, the trees port, and the main repository
- *   that receives the state receipt.
+ * @param ports - the plan store, the trees port, the main repository that
+ *   receives the state receipt, and the host and refs the slice check asks.
  * @param wt - the booking worktree, absolute.
  * @param booking - the plan, the date, and the configured directories.
  * @returns the report; or `refused` with the sentence to print where the plan
  *   cannot be delivered from this text, in which case the plan is unchanged.
+ *   A slice the host gives no answer for refuses as `cannot-tell`.
  * @throws Refused where a file write fails.
  */
 export const bookDelivery = async (
-  ports: BookingPorts,
+  ports: DeliveryPorts,
   wt: string,
   booking: DeliveryBooking,
 ): Promise<DeliveryReport | { refused: string }> => {
@@ -354,6 +371,18 @@ export const bookDelivery = async (
   if (scratchPlan === null) return { refused: `cannot parse ${target} — refusing rather than guessing.` };
   const decision = deliver(scratchPlan, { on: booking.today });
   if (isRefusal(decision)) return { refused: decision.detail };
+
+  const slices = await deliverabilityOf(
+    {
+      planStore: planStoreShell({ repoRoot: wt, scriptDir: ports.scriptDir }),
+      host: ports.host,
+      refs: ports.refs,
+      defaultBranch: booking.defaultBranch,
+    } satisfies DeliverabilityPorts,
+    slug,
+    rel,
+  );
+  if (!slices.deliverable) return { refused: slices.refusal };
 
   let phase: string;
   let record: string;
@@ -531,7 +560,7 @@ const runDeliver = async (
 
   try {
     const target = path.join(tmpwt, rel);
-    const booking: DeliveryBooking = { rel, slug: args.slug, today, activeDir, deliveredDir, sprintDir, sprint };
+    const booking: DeliveryBooking = { rel, slug: args.slug, today, activeDir, deliveredDir, sprintDir, sprint, defaultBranch: main };
     const first = await bookDelivery(ctx, tmpwt, booking);
     if ('refused' in first) {
       warn(`plot-deliver: ${first.refused}\n`);
