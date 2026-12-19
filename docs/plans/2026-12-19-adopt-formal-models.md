@@ -15,6 +15,7 @@
 - **Shape:** O — domain logic: the invariant that a booking decides on the plan text it writes onto, held by every command that writes onto the default branch; the concrete domain examples come first, as the sandbox scenarios of `repro-booking.sh` and the TLC traces in `docs/domain/model/`
 - **Approved:** 2026-12-19, jwloka, plan-PR #4304 merged
 - **Started:** 2026-12-19, Jan Wloka, `bug/the-delivery-checks-the-plan-it-books`
+- **Started:** 2026-12-20, Jan Wloka, `bug/needs-design-decides-on-what-it-books`
 
 ## Changelog
 
