@@ -1,0 +1,42 @@
+config                             module     expect   TLC says                                        states depth  verdict
+booking-witness                    Booking    reached  NeverCutRefusal,NeverDelivered,NeverLateSlice,NeverRejectedPush,NeverStaleDecision,NeverWaitsForLock     18562     8  ok
+booking-witness-gave-up            Booking    reached  NeverGaveUp                                      37915    10  ok
+booking-witness-delivery-race      Booking    reached  NeverDeliveryRace                                  203     3  ok
+booking-today-deliver-reads-checkout Booking    caught   DeliveredMeansMerged                              9043     9  ok
+booking-today-design-replays       Booking    caught   LegalMoves,NoLostEdit                              788     5  ok
+booking-today-design-replays-race  Booking    caught   LegalMoves                                       11129     7  ok
+booking-today                      Booking    caught   DeliveredMeansMerged,LegalMoves,NoLostEdit        1252     5  ok
+booking-rule-approve-redecides     Booking    caught   LegalMoves                                       51231    11  ok
+booking-rule-unknown-refuses       Booking    caught   DeliveredMeansMerged                             21453     8  ok
+booking-rule-plain-push            Booking    caught   LegalMoves,NoLostEdit                            11199     7  ok
+booking-holds-no-lock              Booking    holds    no violation                                     51828    15  ok
+booking-holds-no-lock-three-runs   Booking    holds    no violation                                   3503552    21  ok
+booking-target                     Booking    pass     no violation                                     49652    15  ok
+booking-target-any-start           Booking    pass     no violation                                    488338    17  ok
+booking-target-three-runs          Booking    pass     no violation                                   3108415    20  ok
+merge-witness                      HandMerge  reached  NeverHeadMoved,NeverMerged,NeverMergedLater,NeverNotPassed,NeverPinRefused,NeverRedMain,NeverSecondMerge,NeverStoppedByHold      1596     8  ok
+merge-today-bitbucket-rereads      HandMerge  caught   MergedHeadPassed,MergedTheNamedHead               3438     9  ok
+merge-rule-pin                     HandMerge  caught   MergedHeadPassed,MergedTheNamedHead               1749     8  ok
+merge-rule-review-on-the-head      HandMerge  caught   MergedHeadPassed                                  1471     7  ok
+merge-rule-hold-is-read            HandMerge  caught   HoldOnRecordStops                                 1617     8  ok
+merge-cost-held-at-merge           HandMerge  caught   NotHeldAtMerge                                    1768     8  ok
+merge-cost-held-at-merge-read-twice HandMerge  caught   NotHeldAtMerge                                    1763     8  ok
+merge-holds-host-enforces-hold     HandMerge  holds    no violation                                     37280    19  ok
+merge-cost-red-at-merge            HandMerge  caught   MainGreenAtMerge                                  1648     8  ok
+merge-target                       HandMerge  pass     no violation                                     19044    18  ok
+claim-witness                      Claim      reached  NeverLost,NeverOldBase,NeverOwned,NeverResumed        26     5  ok
+claim-today-bare-ref               Claim      caught   OneOwner,OwnedIsNotFree                             13     4  ok
+claim-today-bare-ref-same-commit   Claim      caught   OneOwner                                            11     5  ok
+claim-today-bare-ref-newer-commit  Claim      caught   OwnersShareACommit                                  89     7  ok
+claim-mixed-claim-over-bare-ref    Claim      caught   OneOwner                                            12     5  ok
+claim-rule-nonce                   Claim      caught   OneOwner                                            70     6  ok
+claim-holds-without-the-look       Claim      holds    no violation                                       717     9  ok
+claim-target                       Claim      pass     no violation                                      1077     9  ok
+rerun-witness                      CrashRerun reached  NeverCrashed,NeverCrashedHalfDone,NeverWhole        17     7  ok
+rerun-today-release-finish         CrashRerun caught   FinishedMeansWhole                                  14     7  ok
+rerun-live-today-release-finish    CrashRerun caught   (temporal)                                          16     -  ok
+rerun-today-sprint-state           CrashRerun caught   FinishedMeansWhole                                  13     6  ok
+rerun-live-today-sprint-state      CrashRerun caught   (temporal)                                          30     -  ok
+rerun-target                       CrashRerun pass     no violation                                        34    10  ok
+rerun-live-target                  CrashRerun pass     no violation                                        34     9  ok
+exit=0

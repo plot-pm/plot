@@ -1,0 +1,56 @@
+
+===== FinishedMeansWhole alone =====
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with 2 workers
+Parsing file CrashRerun.tla
+Parsing file Naturals.tla
+Parsing file FiniteSets.tla
+Parsing file Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module CrashRerun
+Starting...
+Computing initial states...
+Finished computing initial states: 1 distinct state generated.
+Error: Invariant FinishedMeansWhole is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ booked = FALSE
+/\ done = {}
+/\ todo = {}
+/\ crashes = 0
+/\ pc = "idle"
+
+State 2: <Begin line 45, col 5 to line 49, col 42 of module CrashRerun>
+/\ booked = FALSE
+/\ done = {}
+/\ todo = {receipt, link, "book"}
+/\ crashes = 0
+/\ pc = "running"
+
+State 3: <Step line 53, col 5 to line 58, col 24 of module CrashRerun>
+/\ booked = TRUE
+/\ done = {}
+/\ todo = {receipt, link}
+/\ crashes = 0
+/\ pc = "running"
+
+State 4: <Crash line 62, col 5 to line 64, col 33 of module CrashRerun>
+/\ booked = TRUE
+/\ done = {}
+/\ todo = {}
+/\ crashes = 1
+/\ pc = "crashed"
+
+State 5: <Begin line 45, col 5 to line 49, col 42 of module CrashRerun>
+/\ booked = TRUE
+/\ done = {}
+/\ todo = {}
+/\ crashes = 1
+/\ pc = "finished"
+
+14 states generated, 13 distinct states found, 2 states left on queue.
+The depth of the complete state graph search is 6.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 3 and the 95th percentile is 3).
+Finished.
