@@ -1,9 +1,19 @@
 import type { Board, Card, FleetSprint, SprintCard } from '../../contract/schema.ts';
 import { NO_SPRINT, type FilterOption } from '@plot-pm/domain';
+import { sprintIsActive } from '@plot-pm/domain/rules/sprint-shown';
 
 export { NO_SPRINT, type FilterOption };
 /** Sentinel for "plans with no story assigned". */
 export const NO_STORY = '__no_story__';
+
+/**
+ * The Active sprints among the board's sprints, by `sprintIsActive`.
+ *
+ * @param sprints - the board's sprints, which also hold Planning and Committed ones.
+ * @returns the sprints whose `phase` is `Active`, in the given order.
+ */
+export const activeSprintCards = (sprints: readonly SprintCard[]): SprintCard[] =>
+  sprints.filter((sprint) => sprintIsActive(sprint.phase));
 
 /**
  * Build a lookup from sprint slug to the set of plan slugs it contains.
@@ -39,6 +49,19 @@ export function sprintMembershipLookup(
   }
   return lookup;
 }
+
+/**
+ * The membership lookup of the board's Active sprints alone.
+ *
+ * The sprint filter, its counts and the Mine and My-sprint chips read sprint
+ * membership; a Planning or Committed sprint's members are no sprint's members
+ * for them.
+ *
+ * @param sprints - the board's sprints.
+ * @returns {@link sprintMembershipLookup} over {@link activeSprintCards}.
+ */
+export const activeSprintMembership = (sprints: readonly SprintCard[]): Map<string, Set<string>> =>
+  sprintMembershipLookup(activeSprintCards(sprints));
 
 /** A filter option annotated with how many plans fall in its bucket. */
 export interface CountedFilterOption extends FilterOption {
@@ -115,34 +138,18 @@ export function withSprintCounts(
 }
 
 /**
- * Sprint filter options — the ACTIVE sprints, and only those.
+ * Sprint filter options — the Active sprints, and only those.
  *
- * `board.sprints` is `collectSprints`' read of `<sprintDir>/active/`, so a
- * sprint that has been closed has no entry and is not offered. That is the whole
- * rule.
+ * `board.sprints` holds every Planning, Committed and Active sprint; this
+ * keeps the Active ones through {@link activeSprintCards}. A plan's `Sprint:`
+ * field adds no option. The list is empty where no sprint is Active.
  *
- * **It used to union in `card.sprint` as well**, so any sprint slug written on
- * any plan became an option. Measured 2026-08-26, hours after W35 closed: the
- * filter offered three sprints — all Closed — while the Delivery tab header
- * correctly read *No active sprint*. Two views of one fact, disagreeing, because
- * a plan's `Sprint:` field records its last sprint and does not clear when that sprint ends.
- * 133 plans carry one; three sprints have ever existed; none is active. The
- * filter looked like three sprints were running.
- *
- * The union was not unreasonable — it made *what shipped in W35?* answerable,
- * and 35 plans can answer it. It is dropped anyway: a control that offers a
- * closed sprint beside an open one, with nothing to tell them apart, states
- * something untrue in order to keep a query available. The query can come back
- * behind a label that says *closed*, which needs the phase, which needs the
- * sprint FILE — `collectSprints` reads only `active/` today, so the phase is
- * simply not in reach from here.
- *
- * A consequence, accepted deliberately: **the filter is empty when no sprint is
- * active**, and `MultiSelect` renders nothing rather than a list nobody can act
- * on. An empty control and an honest one are the same control here.
+ * @param board - the board, or null before it reads.
+ * @returns one option per Active sprint, its slug as value and its title as
+ *   label, sorted by slug.
  */
 export function sprintFilterOptions(board: Board | null): FilterOption[] {
-  return (board?.sprints ?? [])
+  return activeSprintCards(board?.sprints ?? [])
     .map((s) => ({ value: s.slug, label: s.title }))
     .sort((a, b) => a.value.localeCompare(b.value));
 }

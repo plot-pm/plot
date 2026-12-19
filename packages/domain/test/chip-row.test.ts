@@ -328,6 +328,24 @@ describe('chipRow — per-sprint chips', () => {
     ]);
   });
 
+  it('gives a sprint that states a Planning or Committed phase no chip, and drops it from the selection', () => {
+    const phased = [
+      { slug: 'alpha', title: 'Alpha', phase: 'Active' },
+      { slug: 'beta', title: 'Beta', phase: 'Planning' },
+      { slug: 'gamma', title: 'Gamma', phase: 'Committed' },
+    ];
+    const actual = chipRow(base({ sprint: sprintReadings(['alpha', 'beta'], { sprints: phased }) }));
+    expect(actual.perSprint).toEqual([{ label: 'Alpha', on: true, hiddenCount: 5, disabledReason: null }]);
+    expect(actual.mySprint).toEqual({ label: 'My sprint', on: true, hiddenCount: 5, disabledReason: null });
+  });
+
+  it('disables My sprint where every sprint it is given states a phase that is not Active', () => {
+    const planning = [{ slug: 'beta', title: 'Beta', phase: 'Planning' }];
+    const actual = chipRow(base({ sprint: sprintReadings(['beta'], { sprints: planning }) }));
+    expect(actual.perSprint).toEqual([]);
+    expect(actual.mySprint.disabledReason).not.toBeNull();
+  });
+
   it('never hides an exempt row', () => {
     const rows = [...allRows, { kind: 'release', plan: '' }, { kind: 'pr', plan: '' }];
     const actual = chipRow(base({ sprint: sprintReadings(['alpha'], { rows }) }));
