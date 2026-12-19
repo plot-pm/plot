@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** bug
 - **Sprint:**
 - **Issue:** #4317
@@ -12,6 +12,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Shape:** I — a small increment on the plan window header and the plan card wire contract; nobody special
+- **Approved:** 2026-12-19, jwloka, plan-PR #4318 merged
 
 ## Changelog
 
