@@ -139,7 +139,8 @@ export const run = async (
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--answer' && (argv[i + 1] === 'yes' || argv[i + 1] === 'no')) answer = argv[++i]!;
     else {
-      process.stderr.write(`plot-board-offer: unknown argument '${argv[i]}' — expected --answer yes|no\n`);
+      const given = argv[i] === '--answer' ? `--answer ${argv[i + 1] ?? ''}`.trim() : argv[i];
+      process.stderr.write(`plot-board-offer: unreadable argument '${given}' — expected --answer yes|no\n`);
       return 2;
     }
   }
