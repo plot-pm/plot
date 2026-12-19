@@ -6,7 +6,7 @@
 // agreed to, so it must not create, modify, or delete anything.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -77,7 +77,7 @@ test('probe: emits the documented top-level fields', () => {
   const r = repoWith({ 'a.txt': 'x' }, { config: '- **Plan directory:** docs/plans/\n' });
   const p = probe(r);
   for (const key of [
-    'node', 'node_floor', 'git', 'bash', 'git_root', 'cwd_is_root',
+    'node', 'node_floor', 'node_shipped_floor', 'git', 'bash', 'git_root', 'cwd_is_root',
     'artifact', 'artifact_source', 'artifact_registry', 'artifact_install', 'artifact_version',
     'has_plot_config', 'plan_dir',
     'plan_files', 'git_host', 'gh', 'bb', 'jen', 'ci_signals',
@@ -123,6 +123,50 @@ test('probe: reports no verdict about the node it found', () => {
   // The field left behind is the second answer this removes.
   const r = repoWith({ '.nvmrc': '24\n' }, { config: '- **Plan directory:** docs/plans/\n' });
   assert.ok(!('node_ok' in probe(r)), 'node_ok is the rule\'s answer, not the probe\'s');
+});
+
+/** The version one step below `floor` (`22.18.0` → `22.17.99`), for asking the launcher's check either side of it. */
+const justBelow = (floor: string): string => {
+  const [a = 0, b = 0, c = 0] = floor.split('.').map(Number);
+  if (c > 0) return `${a}.${b}.${c - 1}`;
+  return b > 0 ? `${a}.${b - 1}.99` : `${a - 1}.99.99`;
+};
+
+/** Whether `plot_node_floor` in `<scripts>/plot-tmp.sh` accepts `version`. */
+const launcherAccepts = (scripts: string, version: string): boolean => {
+  const res = spawnSync('bash', ['-c', `. '${scripts}/plot-tmp.sh'; plot_node_floor plot-test`], {
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH!, TMPDIR: tmp, PLOT_NODE_VERSION: `v${version}` },
+  });
+  return res.status === 0;
+};
+
+test('probe: reports the shipped Node floor that plot_node_floor enforces', () => {
+  const r = repoWith({ 'a.txt': 'x' }, { config: '- **Plan directory:** docs/plans/\n' });
+  const floor = probe(r).node_shipped_floor;
+  assert.match(floor, /^\d+\.\d+\.\d+$/);
+  const scripts = path.dirname(probeScript);
+  assert.equal(launcherAccepts(scripts, floor), true, `the launcher refuses the reported floor ${floor}`);
+  assert.equal(launcherAccepts(scripts, justBelow(floor)), false, `the launcher accepts ${justBelow(floor)}`);
+});
+
+test('probe: the shipped floor follows plot_node_min, its one copy', () => {
+  // A scripts directory of links, except `plot-tmp.sh`, whose floor is changed
+  // in one place. The probe's report must follow, or the two copies drifted.
+  const scripts = fs.mkdtempSync(path.join(tmp, 'scripts-'));
+  const real = path.dirname(probeScript);
+  for (const name of fs.readdirSync(real)) {
+    if (name !== 'plot-tmp.sh') fs.symlinkSync(path.join(real, name), path.join(scripts, name));
+  }
+  const text = fs.readFileSync(path.join(real, 'plot-tmp.sh'), 'utf8');
+  assert.match(text, /^plot_node_min=\d+\.\d+\.\d+$/m);
+  fs.writeFileSync(path.join(scripts, 'plot-tmp.sh'), text.replace(/^plot_node_min=.*$/m, 'plot_node_min=23.4.5'));
+  const r = repoWith({ 'a.txt': 'x' }, { config: '- **Plan directory:** docs/plans/\n' });
+  const { PLOT_REPO_ROOT: _drop, ...clean } = process.env;
+  const out = JSON.parse(execFileSync('bash', [path.join(scripts, 'plot-board-probe.sh')], { encoding: 'utf8', cwd: r, env: clean }));
+  assert.equal(out.node_shipped_floor, '23.4.5');
+  assert.equal(launcherAccepts(scripts, '23.4.5'), true);
+  assert.equal(launcherAccepts(scripts, '23.4.4'), false);
 });
 
 test('probe: reports has_plot_config false when no hub doc carries the section', () => {

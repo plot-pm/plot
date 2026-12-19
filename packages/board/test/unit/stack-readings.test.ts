@@ -122,3 +122,15 @@ describe('readingsFrom — which bb answers', () => {
     expect(readingsFrom({ git_host: 'bitbucket' }).bbVersionLine).toBeNull();
   });
 });
+
+describe('readingsFrom — the shipped Node floor', () => {
+  it('carries the probe\'s `node_shipped_floor` as a reading', () => {
+    expect(readingsFrom({ node_shipped_floor: '22.18.0' }).nodeShippedFloor).toBe('22.18.0');
+  });
+
+  it('leaves the reading absent where the probe reported none', () => {
+    expect('nodeShippedFloor' in readingsFrom({})).toBe(false);
+    expect('nodeShippedFloor' in readingsFrom({ node_shipped_floor: '' })).toBe(false);
+    expect('nodeShippedFloor' in readingsFrom({ node_shipped_floor: 22.18 })).toBe(false);
+  });
+});

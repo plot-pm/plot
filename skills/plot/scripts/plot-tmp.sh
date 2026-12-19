@@ -207,12 +207,17 @@ fi
 # refusal without an old Node. `plot_node_floor` returns 0 or 1, sets
 # `plot_node_ver` and prints its refusal on stderr; `plot_ts` returns 1 on that
 # refusal and the script's own code otherwise.
+#
+# `plot_node_min` is the floor's one copy: `plot_node_floor` compares against
+# it, and `plot-board-probe.sh` reports it as `node_shipped_floor` for
+# `proposeNode` to judge.
+plot_node_min=22.18.0
 plot_node_floor() { # <caller>
   plot_node_ver=${PLOT_NODE_VERSION:-$(node --version 2>/dev/null)}
   case "$plot_node_ver" in
-    v[0-9]*.[0-9]*.[0-9]*) printf '%s\n' 22.18.0 "${plot_node_ver#v}" | sort -V -C && return 0
-      echo "$1: node $plot_node_ver is older than 22.18, the lowest node that runs Plot's shipped .ts scripts. Install node 22.18 or newer." >&2 ;;
-    *) echo "$1: cannot read a version from 'node --version' (it gave '$plot_node_ver'). Plot's shipped scripts need node 22.18 or newer." >&2 ;;
+    v[0-9]*.[0-9]*.[0-9]*) printf '%s\n' "$plot_node_min" "${plot_node_ver#v}" | sort -V -C && return 0
+      echo "$1: node $plot_node_ver is older than ${plot_node_min%.0}, the lowest node that runs Plot's shipped .ts scripts. Install node ${plot_node_min%.0} or newer." >&2 ;;
+    *) echo "$1: cannot read a version from 'node --version' (it gave '$plot_node_ver'). Plot's shipped scripts need node ${plot_node_min%.0} or newer." >&2 ;;
   esac
   return 1
 }
