@@ -16,8 +16,12 @@
 #             `## Plot Config`, and the key wins over the default, 7777.
 #   --wait S  seconds to wait for the tree to exit before escalating to KILL
 #             (default 10).
-#   --dry-run with --start: report the artifact, the port and the command; start
-#             nothing and write nothing.
+#   --dry-run with --start: report the artifact, the port, the origins and the
+#             command; start nothing and write nothing.
+# Origins: the further origins the board accepts writes from come from an
+#   exported `PLOT_BOARD_ORIGINS`, else `PLOT_BOARD_ORIGINS=` in `.env`, else
+#   the `Board origins` key; `--start` passes them on, and `--status` and
+#   `--start` name them and their source (`plot-board-origins.ts`).
 # Output: prose for a person, one line per fact. Exit 0 on success.
 #
 # THE STARTING LOGIC MOVED HERE FROM `/plot-board-setup --start`, whole. It
@@ -218,6 +222,14 @@ board_repo() {
   ' 2>/dev/null)
 }
 
+# WHETHER `$served` IS THIS CHECKOUT, compared as realpaths. Sets `$here` and
+# `$there` too, for the message that names both.
+serves_here() {
+  here=$(cd "$repo_root" && pwd -P)
+  there=$(cd "$served" 2>/dev/null && pwd -P) || there="$served"
+  [ "$here" = "$there" ]
+}
+
 # ---------------------------------------------------------------------------
 # Arguments
 # ---------------------------------------------------------------------------
@@ -252,7 +264,7 @@ while [ $# -gt 0 ]; do
               esac
               shift ;;
     --dry-run) dry_run=1 ;;
-    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
     *) echo "plot-boardctl: unknown argument '$1'" >&2; exit 1 ;;
   esac
   shift
@@ -272,6 +284,15 @@ fi
 
 [ -n "$mode" ] || { echo "plot-boardctl: one of --status, --start, --stop is required" >&2; exit 1; }
 
+# THE ORIGINS THE BOARD ADMITS WRITES FROM, beyond its own loopback ones: an
+# exported `PLOT_BOARD_ORIGINS`, else this machine's `.env`, else the
+# repository's `Board origins` key. The key is read here, like `Board port`;
+# the layering and the entry rule live in `plot-board-origins.ts`, which names
+# every entry the board would ignore. A resolver that cannot run passes nothing
+# on, and the board then admits only loopback — the closed side.
+origins_key=$(PLOT_REPO_ROOT="$repo_root" "$script_dir/plot-config.sh" get "Board origins" "" 2>/dev/null) || origins_key=""
+IFS=$'\t' read -r origins_from origins < <(node "$script_dir/plot-board-origins.ts" "$repo_root" "$origins_key") || origins_from="no source: plot-board-origins.ts did not answer"
+
 # ---------------------------------------------------------------------------
 # --status: processes, not work
 # ---------------------------------------------------------------------------
@@ -281,6 +302,8 @@ fi
 # that started what it was asked about could never report an absence.
 if [ "$mode" = "status" ]; then
   echo "port: $port"
+  # What `--start` would pass, which a board already running may predate.
+  echo "origins: ${origins:-none beyond loopback} (from $origins_from)"
 
   rec=$(recorded_pid) || rec=""
   if [ -n "$rec" ]; then
@@ -315,9 +338,7 @@ if [ "$mode" = "status" ]; then
   # the checkout each serves.
   board_repo
   if [ -n "$served" ]; then
-    here=$(cd "$repo_root" && pwd -P)
-    there=$(cd "$served" 2>/dev/null && pwd -P) || there="$served"
-    if [ "$here" = "$there" ]; then
+    if serves_here; then
       echo "answers: yes — serving THIS repository ($served)"
     else
       echo "answers: yes — serving ANOTHER checkout ($served)"
@@ -386,6 +407,7 @@ if [ "$mode" = "start" ]; then
     echo "  command:  $cmd_desc"
     echo "  cwd:      $repo_root"
     echo "  port:     $port"
+    echo "  origins:  ${origins:-none beyond loopback} (from $origins_from)"
     echo "  pidfile:  $pidfile"
     exit 0
   fi
@@ -399,9 +421,7 @@ if [ "$mode" = "start" ]; then
     board_repo
     echo "a board already holds port $port (pid $existing)"
     if [ -n "$served" ]; then
-      here=$(cd "$repo_root" && pwd -P)
-      there=$(cd "$served" 2>/dev/null && pwd -P) || there="$served"
-      if [ "$here" = "$there" ]; then
+      if serves_here; then
         echo "  it serves THIS repository — nothing to do: http://localhost:$port"
         exit 0
       fi
@@ -424,9 +444,9 @@ if [ "$mode" = "start" ]; then
   (
     cd "$repo_root" || exit 1
     if [ "$artifact_source" = "npm" ]; then
-      PORT="$port" exec "$artifact" >>"$logfile" 2>&1
+      PLOT_BOARD_ORIGINS="${origins:-}" PORT="$port" exec "$artifact" >>"$logfile" 2>&1
     else
-      PORT="$port" exec node "$artifact" >>"$logfile" 2>&1
+      PLOT_BOARD_ORIGINS="${origins:-}" PORT="$port" exec node "$artifact" >>"$logfile" 2>&1
     fi
   ) &
   root_pid=$!
@@ -463,12 +483,11 @@ if [ "$mode" = "start" ]; then
     exit 1
   fi
 
-  here=$(cd "$repo_root" && pwd -P)
-  there=$(cd "$served" 2>/dev/null && pwd -P) || there="$served"
   echo "Plot board: http://localhost:$port"
   echo "  started by this run (tree root pid $root_pid)"
   echo "  serving: $served"
-  [ "$here" = "$there" ] || echo "  WARNING: that is not this repository ($here)"
+  echo "  origins: ${origins:-none beyond loopback} (from $origins_from)"
+  serves_here || echo "  WARNING: that is not this repository ($here)"
   echo "  pidfile: $pidfile"
   echo "  log:     $logfile"
   exit 0

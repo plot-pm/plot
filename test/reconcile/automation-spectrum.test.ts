@@ -245,6 +245,7 @@ const EXCLUDED_KEYS: Record<string, { page?: string; header?: string }> = {
   'Active index': { page: PAGE_REASON_LAYOUT },
   'Board artifact': { page: PAGE_REASON_BOARD },
   'Board command': { page: PAGE_REASON_BOARD },
+  'Board origins': { page: PAGE_REASON_BOARD },
   'Board port': { page: PAGE_REASON_BOARD },
   'Branch prefixes': { page: PAGE_REASON_LAYOUT },
   'Default branch job': { page: 'names the Jenkins job of the default branch; `CI` and `Default branch checks` are its station-level keys' },
