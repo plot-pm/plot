@@ -22,7 +22,7 @@ Three things follow, and they are the whole design:
 
 - **What you approved is what ships.** The plan freezes at approval and stays in the repo, so what was agreed can be compared against what merged — months later, by anyone.
 - **Parallel work needs no supervision.** Agents claim branches through git itself. Two agents cannot quietly redo each other's work.
-- **Throughput never outruns review.** A slice merges only when its pull request carries a passing `plot/review` status on its current head. A person lands it, through the board or `plot-ask.mjs merge`, and the merge refuses a red or pending default branch ([what runs by itself](docs/automation-spectrum.md)).
+- **Throughput never outruns review.** A slice merges only when its pull request carries a passing `plot/review` status on its current head. A person lands it with `plot-ask.mjs merge <pr> <sha>`, and the merge refuses a red or pending default branch ([what runs by itself](docs/automation-spectrum.md)).
 
 Every step is something you could do by hand. Claiming a branch is `git push`. Giving an agent a workspace is `git worktree add`. Checking what is in flight is reading refs. **That is also the exit:** stop using Plot and your plans are still markdown, your claims are still branches. There is nothing to migrate.
 
@@ -135,7 +135,7 @@ Everything shown is derived from git on a timer, so the board never becomes a se
 | **A person's act** | **Merging** | Plot merges only when a person asks. An extension may add automation. |
 | **Never accelerate** | Approving a plan, deciding to release | Each multiplies what follows it. |
 
-A hand merge, from the board or `plot-ask.mjs merge <pr> <sha>`, re-asks the host and merges pinned to `<sha>`. It refuses a PR a person holds, failing or pending checks, a red or pending default branch, and, where a `Review app` is configured, a head with no passing `plot/review`. Where a `Merger app` is configured, `plot-host.sh pr-merge` merges as that App. The conditions of every station are in [docs/automation-spectrum.md](docs/automation-spectrum.md).
+A hand merge, `plot-ask.mjs merge <pr> <sha>`, re-asks the host and merges pinned to `<sha>`. It refuses a PR a person holds, failing or pending checks, a red or pending default branch, and, where a `Review app` is configured, a head with no passing `plot/review`. Where a `Merger app` is configured, `plot-host.sh pr-merge` merges as that App. The conditions of every station are in [docs/automation-spectrum.md](docs/automation-spectrum.md).
 
 Start with [Working several branches at once](skills/plot/intro-to-using-plot.md#working-several-branches-at-once).
 

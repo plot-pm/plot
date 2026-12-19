@@ -117,6 +117,8 @@ This tier adds the GitHub Apps, the passkey and the branch ruleset. The operator
 
    Person: keep every key outside the repository.
 
+   Note: once `Review app` is set, `plot-ask.mjs merge` refuses `review-not-passed` for every head without a passing `plot/review`, and release approval refuses `review-missing`. This repository writes `plot/review` on a plan pull request only. Steps 8(c) and 11 therefore need an extension that writes `plot/review` on a slice pull request and a release pull request, and that extension is not part of this repository. A reader with no such extension merges the scratch pull request in step 8(c), the slice pull request and the release pull request in step 11 with `gh pr merge --match-head-commit <sha>`, and skips the `plot/review` condition of their checks.
+
    > Open question: Does a repository need the Writer App, or is `State branch: plot/state` enough when the default branch is protected? [The plot-init skill](../skills/plot-init/SKILL.md) offers `State branch` where the default branch restricts pushes, and [the rollout page](review-status-rollout.md#setting-up-the-writer-app-and-the-merger-app) calls the Writer App the one that legitimately bypasses branch protection. Which one does a new adopter choose, and can both exist? (`question-writer-app-or-state-branch`)
 
 8. **Prove each App before gating anything.**
@@ -151,7 +153,7 @@ This tier adds the GitHub Apps, the passkey and the branch ruleset. The operator
 
 11. **Merge one slice and release it.**
 
-    Do: approve a small plan, run `/plot-implement`, and merge its slice pull request from the board or with `plot-ask.mjs merge <pr> <sha>` once CI and `plot/review` pass on its head. Run `/plot-deliver`, then approve the release with the board's passkey approval (`packages/board/src/app/components/ReleaseApprove.tsx`), or merge the release pull request with `gh pr merge --match-head-commit <sha>` after `validate` is green ([RELEASING.md](../RELEASING.md)).
+    Do: approve a small plan, run `/plot-implement`, and merge its slice pull request with `plot-ask.mjs merge <pr> <sha>`, the only route for a slice pull request, once CI and `plot/review` pass on its head. Run `/plot-deliver`, then approve the release with the board's passkey approval (`packages/board/src/app/components/ReleaseApprove.tsx`), or merge the release pull request with `gh pr merge --match-head-commit <sha>` after `validate` is green ([RELEASING.md](../RELEASING.md)).
 
     Check, in order: the merge refuses while a check is pending and merges once the head is green; the plan reaches Delivered; after the release merges, the release finish books the sprint's plans as Released, and the board's Book as Released button repeats the finish for a plan it missed.
 
