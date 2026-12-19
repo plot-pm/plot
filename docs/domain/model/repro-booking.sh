@@ -4,7 +4,8 @@
 # Each scenario gets a sandbox of its own in a temp dir: a bare repository as origin, a clone A that is not pulled,
 # and a clone B that moves origin on. A fake `gh` on PATH stands for the host; there is no network.
 # For each finding it runs the stale case, which must show the finding, and a control with clone A pulled first,
-# which must be refused. Exit 0 when every scenario shows what the README says.
+# which must be refused. Finding 1 is fixed: its stale case must now be refused too. Exit 0 when every scenario
+# shows what the README says.
 # Run: bash docs/domain/model/repro-booking.sh      (needs node, 22.18 or newer)
 set -u
 
@@ -133,10 +134,11 @@ f1() { # $1 = name, $2 = pull|stale
   after="$(state_on_origin "$d" "$F1_REL")"
   echo "  origin AFTER : $after"
   if [ "$mode" = stale ]; then
-    if [ "$RC" -eq 0 ] && [[ "$after" == *"State:** Delivered"* ]] && [[ "$after" == *feature/two* ]]; then
-      VERDICTS+=("F1 stale clone  : REPRODUCED — exit 0, origin reads Delivered while naming unmerged feature/two")
+    # Fixed: the booking checks the slices of the plan text it writes onto.
+    if [ "$RC" -ne 0 ] && [ "$before" = "$after" ]; then
+      VERDICTS+=("F1 stale clone  : FIXED — stale clone refused (exit $RC), origin unchanged")
     else
-      VERDICTS+=("F1 stale clone  : NOT REPRODUCED — exit $RC, origin: $after")
+      VERDICTS+=("F1 stale clone  : REGRESSED — exit $RC, origin: $after")
     fi
   else
     if [ "$RC" -ne 0 ] && [ "$before" = "$after" ]; then
@@ -252,6 +254,6 @@ echo; echo "=== VERDICTS (node $("$NODE" --version)) ==="
 bad=0
 for v in "${VERDICTS[@]}"; do
   echo "$v"
-  case "$v" in *"NOT REPRODUCED"* | *UNEXPECTED*) bad=1 ;; esac
+  case "$v" in *"NOT REPRODUCED"* | *UNEXPECTED* | *REGRESSED*) bad=1 ;; esac
 done
 exit "$bad"

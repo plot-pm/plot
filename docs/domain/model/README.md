@@ -66,7 +66,7 @@ Ten, in the order of the specs. "Confidence" is about the claim on the code, not
 
 | # | Finding | Row | Code at `76bd0003b` | Confidence |
 |---|---|---|---|---|
-| 1 | **A delivery checks the slices of the caller's checkout and writes onto the plan that the default branch holds.** A slice that reached the default branch after the checkout was last pulled is delivered unchecked. No race is needed, only a checkout that is behind. | `booking-today-deliver-reads-checkout` | `packages/board/src/server/entry/deliver.ts:426` reads the plan from the caller's checkout, `:464` asks whether its slices merged; `:355` in the booking worktree decides the phase only; `:546` on a retry the same | high: reproduced, see below |
+| 1 | **A delivery checks the slices of the caller's checkout and writes onto the plan that the default branch holds.** A slice that reached the default branch after the checkout was last pulled is delivered unchecked. No race is needed, only a checkout that is behind. **Fixed:** `bookDelivery` (`packages/board/src/server/entry/deliver.ts:375`) asks whether the slices of the plan text in the booking worktree merged, on the first cut and on every retry (`:575`); the check on the checkout (`:493`) remains as the early refusal. Contract test: `test/reconcile/deliver-checks-the-booked-plan.test.ts`. | `booking-rule-deliver-checks-booking` | `packages/board/src/server/entry/deliver.ts:426` reads the plan from the caller's checkout, `:464` asks whether its slices merged; `:355` in the booking worktree decides the phase only; `:546` on a retry the same | high: reproduced, see below; fixed |
 | 2 | **`needs-design` decides from the checkout and replays its write onto whatever `State:` the default branch holds.** A plan that was approved, or delivered, on the default branch after the checkout was last pulled goes back to Design. | `booking-today-design-replays` (`LegalMoves`) | `entry/needs-design.ts:435` decides on the checkout's copy; `:471` cuts the booking at `origin/<default>`; `:478` applies the decided writes, on the first cut and on every retry; `:203` and `packages/domain/src/workflows/rendering.ts:162` overwrite any state value; `:247` checks only that the result reads `design` | high: reproduced, also from Delivered |
 | 10 | **The same replay puts the placeholder over a Spec section it never saw.** Where the checkout's plan has no Spec, the decided writes include "replace the Spec section with the placeholder"; onto a plan whose Spec was written since, that deletes it. The move itself is a legal Draft to Design, so nothing about the state looks wrong. | `booking-today-design-replays` (`NoLostEdit`) | `packages/domain/src/workflows/needs-design.ts:234`-`:235` adds the section write when the read Spec is empty; `rendering.ts:121` replaces the section | high: reproduced. Found by the independent review |
 | 3 | **The claim that the implement skill teaches does not exclude.** It pushes a branch with no commit of its own. Two sessions that push the same commit both get exit 0, and so does a session that pushes a newer default-branch commit over the first one's ref. The skill says "pushing a ref that already exists is rejected"; `docs/board-domain-model.md` says why that is false for exactly this push. | `claim-today-bare-ref`, `claim-today-bare-ref-same-commit`, `claim-today-bare-ref-newer-commit`; `claim-push.sh` lines 2 and 3 | `skills/plot-implement/SKILL.md:155`-`:156` (the push), `:159`-`:160` (the sentence); `docs/board-domain-model.md:149`-`:153`; the exclusive form `Refs.claimBranch` (`packages/domain/src/adapters/refs/refs-remote-git.ts:65`) has no caller in this repository | high: run on git 2.56 |
@@ -96,6 +96,8 @@ In the first case the host was asked about `feature/one` only. In the fifth the 
 and its link under `delivered/` while its state reads Design. The controls show that both commands judge correctly
 when the checkout is current: the rule is right and it is applied to the wrong copy.
 
+Finding 1 is fixed, and its first line now reads `F1 stale clone  : FIXED — stale clone refused (exit 1), origin unchanged`; the script exits 1 where it reads `REGRESSED`.
+
 **What is a slip and what is a limit.** Findings 1, 2, 8, 9 and 10 are each one missing re-check, and the target
 of the spec is the same code with that check in place. Finding 3 is a wrong sentence and a wrong code block in a
 skill; the right code exists. Findings 6 and 7 are limits of what a client can promise against a host it does not
@@ -114,16 +116,16 @@ section), and pull requests merge.
 | Property | Says | Fails in |
 |---|---|---|
 | `LegalMoves` | The plan's state on the default branch only makes a move the lifecycle allows: Draft to Design or Approved, Design to Approved, Approved to Delivered. | needs-design as it is (finding 2); approve with its re-decision removed; a forced push |
-| `DeliveredMeansMerged` | A plan that is Delivered on the default branch names no slice whose pull request has not merged. | deliver as it is (finding 1); a host with no answer read as merged |
+| `DeliveredMeansMerged` | A plan that is Delivered on the default branch names no slice whose pull request has not merged. | deliver with its slice check on the checkout only (finding 1, fixed); a host with no answer read as merged |
 | `NoLostEdit` | What a plan edit put on the default branch stays there: a slice stays named, a written Spec stays written. | needs-design as it is (finding 10); a forced push |
 
 | Row | Switched against the target | TLC | States | Depth |
 |---|---|---|---|---|
 | `booking-witness` (6 "never" invariants), `booking-witness-gave-up`, `booking-witness-delivery-race` | nothing; the third starts from an Approved plan | all violated | small | — |
-| `booking-today-deliver-reads-checkout` | the slice check reads the checkout only (the code); nothing happens during a run | `DeliveredMeansMerged` | 9 070 | 9 |
+| `booking-rule-deliver-checks-booking` | the slice check reads the checkout only (the code before finding 1 was fixed); nothing happens during a run | `DeliveredMeansMerged` | 9 070 | 9 |
 | `booking-today-design-replays` | needs-design replays its writes (the code); nothing happens during a run | `LegalMoves`, `NoLostEdit` | 787 | 5 |
 | `booking-today-design-replays-race` | the same, runs interleave | `LegalMoves` | 11 533 | 7 |
-| `booking-today` | both: the code as it is | all three | 1 243 | 5 |
+| `booking-today` | both: the code at `76bd0003b` (deliver's half is fixed since) | all three | 1 243 | 5 |
 | `booking-rule-approve-redecides` | approve replays too; three runs, no plan edit | `LegalMoves` | 51 231 | 11 |
 | `booking-rule-unknown-refuses` | a slice the host gave no answer for counts as merged | `DeliveredMeansMerged` | 21 371 | 8 |
 | `booking-rule-plain-push` | the push is forced | `NoLostEdit`, `LegalMoves` | 11 198 | 7 |
@@ -329,7 +331,7 @@ two steps.
 | Candidate property | Kind | Who can break it | Where the code holds it | Modelled |
 |---|---|---|---|---|
 | A plan's state only makes legal moves on the default branch | safety | two commands; a stale checkout | each command's booking (`entry/approve.ts:662`; not `entry/needs-design.ts:478`) | `Booking` |
-| A Delivered plan names no unmerged slice | safety | a plan edit between check and write; a stale checkout | `controllers/deliverability.ts`, before the cut only | `Booking` |
+| A Delivered plan names no unmerged slice | safety | a plan edit between check and write; a stale checkout | `controllers/deliverability.ts`, before the cut and again on the booking text at each cut (`entry/deliver.ts:375`) | `Booking` |
 | A booking drops no other writer's edit | safety | two writers; a stale checkout | git's fast-forward rule (`plot-push-main.sh:132`), and each command writing only what it decided on the text it writes onto | `Booking` |
 | A host with no answer is neither merged nor unmerged | safety | a failed host call | `deliverability.ts:359` | `Booking` |
 | The merged commit is the reviewed commit | safety | a push during the merge | the host's head condition on GitHub (`plot-host.sh:3341`) | `HandMerge` |

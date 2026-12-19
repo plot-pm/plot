@@ -2,7 +2,7 @@ config                             module     expect   TLC says                 
 booking-witness                    Booking    reached  NeverCutRefusal,NeverDelivered,NeverLateSlice,NeverRejectedPush,NeverStaleDecision,NeverWaitsForLock     18562     8  ok
 booking-witness-gave-up            Booking    reached  NeverGaveUp                                      37915    10  ok
 booking-witness-delivery-race      Booking    reached  NeverDeliveryRace                                  203     3  ok
-booking-today-deliver-reads-checkout Booking    caught   DeliveredMeansMerged                              9043     9  ok
+booking-rule-deliver-checks-booking Booking     caught   DeliveredMeansMerged                              9043     9  ok
 booking-today-design-replays       Booking    caught   LegalMoves,NoLostEdit                              788     5  ok
 booking-today-design-replays-race  Booking    caught   LegalMoves                                       11129     7  ok
 booking-today                      Booking    caught   DeliveredMeansMerged,LegalMoves,NoLostEdit        1252     5  ok
