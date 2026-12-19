@@ -78,7 +78,7 @@ The study in [`docs/domain/model/`](../domain/model/README.md) wrote four models
 
 ### Needs-design decides on what it books
 
-- `bug/needs-design-decides-on-what-it-books` — `needs-design` re-runs its decision on the plan found at each cut: only Draft moves, and a written Spec stays; the `F2` and `F10` stale scenarios become contract tests that refuse or keep <!-- builds: a re-decision inside the booking of entry/needs-design.ts -->
+- `bug/needs-design-decides-on-what-it-books` — `needs-design` re-runs its decision on the plan found at each cut: only Draft moves, and a written Spec stays; the `F2` and `F10` stale scenarios become contract tests that refuse or keep <!-- builds: a re-decision inside the booking of entry/needs-design.ts --> → #4326
 
 ### The other bookings are read
 
