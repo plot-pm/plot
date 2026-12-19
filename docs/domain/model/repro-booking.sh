@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# repro-booking.sh — findings 1 and 2 of the README, run against the shipped entry bundles
+# repro-booking.sh — findings 1, 2 and 10 of the README, run against the shipped entry bundles
 # (skills/plot/scripts/board/plot-deliver.mjs and plot-needs-design.mjs).
 # Each scenario gets a sandbox of its own in a temp dir: a bare repository as origin, a clone A that is not pulled,
 # and a clone B that moves origin on. A fake `gh` on PATH stands for the host; there is no network.
 # For each finding it runs the stale case, which must show the finding, and a control with clone A pulled first,
-# which must be refused. Finding 1 is fixed: its stale case must now be refused too. Exit 0 when every scenario
-# shows what the README says.
+# which must be refused. Findings 1, 2 and 10 are fixed: the stale cases of 1 and 2 must now be refused too, and
+# the stale case of 10 must keep the Spec. Exit 0 when every scenario shows what the README says.
 # Run: bash docs/domain/model/repro-booking.sh      (needs node, 22.18 or newer)
 set -u
 
@@ -198,10 +198,11 @@ f2() { # $1 = name, $2 = Approved|Delivered, $3 = pull|stale
   after="$(state_on_origin "$d" "$F2_REL")"
   echo "  origin AFTER : $after"
   if [ "$mode" = stale ]; then
-    if [ "$RC" -eq 0 ] && [[ "$after" == *"State:** Design"* ]]; then
-      VERDICTS+=("F2 stale ($to): REPRODUCED — exit 0, origin's $to plan now reads Design")
+    # Fixed: the booking decides again on the plan text it writes onto.
+    if [ "$RC" -ne 0 ] && [ "$before" = "$after" ]; then
+      VERDICTS+=("F2 stale ($to): FIXED — stale clone refused (exit $RC), origin unchanged")
     else
-      VERDICTS+=("F2 stale ($to): NOT REPRODUCED — exit $RC, origin: $after")
+      VERDICTS+=("F2 stale ($to): REGRESSED — exit $RC, origin: $after")
     fi
   else
     if [ "$RC" -ne 0 ] && [ "$before" = "$after" ]; then
@@ -231,9 +232,9 @@ f3() { # $1 = name, $2 = pull|stale
   if [ "$RC" -eq 0 ] && [[ "$after" == *"State:** Design"* ]]; then
     if [[ "$after" == *"THE SPEC, written by another person"* ]]; then
       if [ "$mode" = pull ]; then VERDICTS+=("F10 control     : AS EXPECTED — pulled clone moved the plan to Design and kept the Spec")
-      else VERDICTS+=("F10 stale clone : NOT REPRODUCED — the Spec is still there"); fi
+      else VERDICTS+=("F10 stale clone : FIXED — the stale clone moved the plan to Design and kept the Spec"); fi
     else
-      if [ "$mode" = stale ]; then VERDICTS+=("F10 stale clone : REPRODUCED — exit 0, a legal Draft to Design, and origin's Spec is replaced by the placeholder")
+      if [ "$mode" = stale ]; then VERDICTS+=("F10 stale clone : REGRESSED — exit 0, a legal Draft to Design, and origin's Spec is replaced by the placeholder")
       else VERDICTS+=("F10 control     : UNEXPECTED — the pulled clone lost the Spec"); fi
     fi
   else

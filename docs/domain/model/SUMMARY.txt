@@ -3,9 +3,7 @@ booking-witness                    Booking    reached  NeverCutRefusal,NeverDeli
 booking-witness-gave-up            Booking    reached  NeverGaveUp                                      37915    10  ok
 booking-witness-delivery-race      Booking    reached  NeverDeliveryRace                                  203     3  ok
 booking-rule-deliver-checks-booking Booking     caught   DeliveredMeansMerged                              9043     9  ok
-booking-today-design-replays       Booking    caught   LegalMoves,NoLostEdit                              788     5  ok
-booking-today-design-replays-race  Booking    caught   LegalMoves                                       11129     7  ok
-booking-today                      Booking    caught   DeliveredMeansMerged,LegalMoves,NoLostEdit        1252     5  ok
+booking-rule-design-redecides      Booking    caught   LegalMoves,NoLostEdit                              788     5  ok
 booking-rule-approve-redecides     Booking    caught   LegalMoves                                       51231    11  ok
 booking-rule-unknown-refuses       Booking    caught   DeliveredMeansMerged                             21453     8  ok
 booking-rule-plain-push            Booking    caught   LegalMoves,NoLostEdit                            11199     7  ok
