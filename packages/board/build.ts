@@ -819,7 +819,7 @@ fs.chmodSync(shippedPlanUndeliver, 0o755);
 // the CONTROLLER for the one command that writes into a repository Plot does not
 // own. Its own bundle rather than a verb on plot-ask.mjs: an adopting repository
 // has no board, no plans and no fleet to load, and this asks composeAdoption
-// and spawns nothing.
+// after it reads the person adopting through the host and trees adapters.
 const adoptArtifact = path.join(here, 'dist/plot-adopt.mjs');
 const shippedAdopt = path.join(here, '../../skills/plot/scripts/board/plot-adopt.mjs');
 
@@ -837,6 +837,28 @@ await esbuild.build({
 
 fs.copyFileSync(adoptArtifact, shippedAdopt);
 fs.chmodSync(shippedAdopt, 0o755);
+
+// The board question at the end of /plot-init.
+//
+// ONCE PER ADOPTION. It runs plot-board-probe.sh and plot-boardctl.sh through
+// the scripts adapter, and boardOfferAction and boardStartVerdict decide.
+const boardOfferArtifact = path.join(here, 'dist/plot-board-offer.mjs');
+const shippedBoardOffer = path.join(here, '../../skills/plot/scripts/board/plot-board-offer.mjs');
+
+await esbuild.build({
+  entryPoints: [path.join(here, 'src/server/entry/board-offer.ts')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+  outfile: boardOfferArtifact,
+  minify: true,
+  legalComments: 'none',
+  banner: { js: '#!/usr/bin/env node' },
+});
+
+fs.copyFileSync(boardOfferArtifact, shippedBoardOffer);
+fs.chmodSync(shippedBoardOffer, 0o755);
 
 // What opening a slice's pull request writes, for the fleet and /plot-implement.
 //

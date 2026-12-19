@@ -115,6 +115,7 @@ const input = (over: Partial<AdoptionInput> = {}): AdoptionInput => ({
   proposal: bare(),
   answers: answers(),
   unattended: false,
+  person: { handle: 'ada', name: 'Ada Lovelace', why: '' },
   ...over,
 });
 
@@ -300,19 +301,57 @@ describe('composeAdoption — the keys', () => {
       'Git host',
       'Tracker',
       'Worktree root',
-      'Worker command',
+      'People',
     ]);
     expect(valueOf(result, 'Definition of Done')).toBe('test, lint');
     expect(valueOf(result, 'Git host')).toBe('github');
   });
 
-  it('writes the worker loop as the Worker command, by its bare name', () => {
-    // A plugin path carries a version and an absolute path carries a machine;
-    // the dispatch script resolves the bare name beside itself (#1124).
+  it('writes no Worker command: the one-person path runs no worker loop', () => {
     const result = composeAdoption(input());
     if (isAdoptionRefusal(result)) throw new Error(result.detail);
-    expect(valueOf(result, 'Worker command')).toBe('PLOT_UNATTENDED=1 plot-worker-loop.sh');
-    expect(result.keys.find((k) => k.key === 'Worker command')?.evidence).toBe('');
+    expect(result.keys.some((k) => k.key === 'Worker command')).toBe(false);
+  });
+
+  it('writes the person as People, the host login beside the git user.name', () => {
+    const result = composeAdoption(input());
+    if (isAdoptionRefusal(result)) throw new Error(result.detail);
+    expect(valueOf(result, 'People')).toBe('ada = Ada Lovelace');
+    expect(result.gaps.some((g) => g.startsWith('People'))).toBe(false);
+    expect(result.unasked).toEqual([]);
+  });
+
+  it('writes no People entry where the login did not read, and names the gap twice', () => {
+    const result = composeAdoption(
+      input({ person: { handle: '', name: 'Ada Lovelace', why: 'the host login did not read (exit 4)' } }),
+    );
+    if (isAdoptionRefusal(result)) throw new Error(result.detail);
+    expect(valueOf(result, 'People')).toBeUndefined();
+    expect(result.gaps).toContain(
+      "People: no entry written — the host login did not read (exit 4); add '<handle> = <Name>' so approvals name their reviewer",
+    );
+    expect(result.unasked).toHaveLength(1);
+    expect(result.unasked[0]).toMatch(/^PLOT-UNASKED: .* — refused — the host login did not read \(exit 4\)/);
+  });
+
+  it('writes no People entry where git names nobody', () => {
+    const result = composeAdoption(input({ person: { handle: 'ada', name: ' ', why: '' } }));
+    if (isAdoptionRefusal(result)) throw new Error(result.detail);
+    expect(valueOf(result, 'People')).toBeUndefined();
+    expect(result.gaps.at(-1)).toContain('git config user.name is unset');
+  });
+
+  it('writes no People entry where a reading holds a character the format reserves', () => {
+    const result = composeAdoption(input({ person: { handle: 'ada', name: 'A; B', why: '' } }));
+    if (isAdoptionRefusal(result)) throw new Error(result.detail);
+    expect(valueOf(result, 'People')).toBeUndefined();
+    expect(result.gaps.at(-1)).toContain("holds a ';' or '='");
+  });
+
+  it('names the login gap generically where no reason was given', () => {
+    const result = composeAdoption(input({ person: { handle: '', name: '', why: '' } }));
+    if (isAdoptionRefusal(result)) throw new Error(result.detail);
+    expect(result.gaps.at(-1)).toContain('the host login did not read');
   });
 
   it('creates CLAUDE.md where no hub doc exists', () => {
@@ -560,8 +599,8 @@ describe('composeAdoption — the CI key', () => {
     const result = composeAdoption(input({ proposal: showing('jenkins', 'github-actions') }));
     if (isAdoptionRefusal(result)) throw new Error(result.detail);
     expect(result.keys.map((k) => k.key)).not.toContain('CI');
-    expect(result.gaps[0]).toContain('two CI systems left evidence');
-    expect(result.gaps[0]).toContain('the git host does not decide');
+    expect(result.gaps.at(-1)).toContain('two CI systems left evidence');
+    expect(result.gaps.at(-1)).toContain('the git host does not decide');
   });
 
   it('separates `none` from a reading nobody took', () => {

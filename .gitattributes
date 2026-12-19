@@ -52,6 +52,7 @@
 #
 skills/plot/scripts/board/board-server.mjs -merge
 skills/plot/scripts/board/plot-adopt.mjs -merge
+skills/plot/scripts/board/plot-board-offer.mjs -merge
 skills/plot/scripts/board/plot-ask.mjs -merge
 skills/plot/scripts/board/plot-branch-state.mjs -merge
 skills/plot/scripts/board/plot-approve.mjs -merge
