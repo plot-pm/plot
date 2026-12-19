@@ -411,9 +411,12 @@ export const nodeVersion = (version: string): readonly [number, number, number] 
 };
 
 /** Whether version `a` is below version `b`, compared field by field. */
-const below = (a: readonly number[], b: readonly number[]): boolean => {
-  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return (a[i] ?? 0) < (b[i] ?? 0);
-  return false;
+const below = (
+  [aMajor, aMinor, aPatch]: readonly [number, number, number],
+  [bMajor, bMinor, bPatch]: readonly [number, number, number],
+): boolean => {
+  if (aMajor !== bMajor) return aMajor < bMajor;
+  return aMinor !== bMinor ? aMinor < bMinor : aPatch < bPatch;
 };
 
 /**
