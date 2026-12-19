@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { HOST_BRANCH_URL_SCHEMES } from '../src/adapters/host/host-branch-urls.ts';
-import { FleetReadingSchema } from '../src/entities/fleet.ts';
 import type { PlanEntry } from '../src/entities/plan-readings.ts';
 import type { WalkValue } from '../src/entities/view-readings.ts';
 import { answered } from '../src/port-result.ts';
-import { assemblePlanWalk, fleetReading } from '../src/workflows/plan-walk-assembly.ts';
+import { assemblePlanWalk, assembledPulse } from '../src/workflows/plan-walk-assembly.ts';
 import { approvalDateOf, branchAgesOf, fleetViewFrom, type ViewReadings, registryViewFrom, snapshotViewNote, unreadViewFields, walkValueOf, type WalkHeader } from '../src/workflows/board-view.ts';
 import type { BranchStageReadings } from '../src/workflows/plan-walk-branches.ts';
 import type { DeskStageReadings } from '../src/workflows/plan-walk-desks.ts';
@@ -102,7 +101,6 @@ const deskStage: DeskStageReadings = {
       branch: 'feature/x',
       worktree: WORKTREE,
       desk: { question: '', markers: [], pid: '42', exit: null },
-      process: { state: 'running', pid: '42', exitCode: '', activity: 'working' },
       locked: false,
       unpushed: [],
       quietSeconds: 30,
@@ -120,7 +118,7 @@ const walked = () => {
     { slug: '', offer: false },
   );
   if (!assembled.ok) throw new Error('the fixture does not assemble');
-  return fleetReading(assembled.value, { ...header, host: 'ok', planSource: 'ref' }, conflicts);
+  return assembledPulse(assembled.value, header, conflicts);
 };
 
 const read = <T>(value: T, readAt = 5_000) => ({ state: 'read' as const, readAt, value });
@@ -141,7 +139,6 @@ const snapshotOf = (walk: WalkValue = walkValueOf(estate, branchStage, deskStage
       desks: read([{ path: '/repo', branch: 'main', detached: false, isMain: true, clean: true, agentSession: null, prunable: false, head: 'a'.repeat(40) }]),
       plans: read(plansOf([record()])),
       deskFiles: read({ [WORKTREE]: { question: '', markers: [], pid: '42', exit: null } }),
-      workers: read({ [WORKTREE]: { state: 'running' as const, pid: '42', exitCode: '', activity: 'working' as const } }),
       walk: read(walk),
       branchDates: read([{ branch: 'feature/x', committedAt: 1_000 }]),
       ideaPlans: read({ 'idea/y': '2026-01-03-y.md' }),
@@ -158,7 +155,7 @@ const snapshotOf = (walk: WalkValue = walkValueOf(estate, branchStage, deskStage
 
 describe('fleetViewFrom', () => {
   it('assembles the pulse the walk assembles from the same readings', () => {
-    expect(fleetViewFrom(snapshotOf(), 0, HOST_BRANCH_URL_SCHEMES).pulse).toEqual(FleetReadingSchema.parse(walked()));
+    expect(fleetViewFrom(snapshotOf(), 0, HOST_BRANCH_URL_SCHEMES).pulse).toEqual(walked());
   });
 
   it('survives the channel: a JSON round trip changes no field of the view', () => {
@@ -236,7 +233,7 @@ describe('fleetViewFrom', () => {
     });
   });
 
-  it.each(['plans', 'deskFiles', 'workers'] as const)('answers an unknown pulse where %s is not read', (key) => {
+  it.each(['plans', 'deskFiles'] as const)('answers an unknown pulse where %s is not read', (key) => {
     const snapshot = snapshotOf();
     snapshot.readings[key] = { state: 'unread' };
     expect(fleetViewFrom(snapshot, 0, HOST_BRANCH_URL_SCHEMES).pulse).toBe('unknown');
@@ -248,9 +245,9 @@ describe('fleetViewFrom', () => {
     expect(fleetViewFrom(snapshot, 0, HOST_BRANCH_URL_SCHEMES).pulse).toBe('unknown');
   });
 
-  it.each(['deskFiles', 'workers'] as const)('answers an unknown pulse where %s holds no entry for a desk the walk read', (key) => {
+  it('answers an unknown pulse where deskFiles holds no entry for a desk the walk read', () => {
     const snapshot = snapshotOf();
-    snapshot.readings[key] = read({});
+    snapshot.readings.deskFiles = read({});
     expect(fleetViewFrom(snapshot, 0, HOST_BRANCH_URL_SCHEMES).pulse).toBe('unknown');
   });
 
@@ -272,15 +269,13 @@ describe('walkValueOf', () => {
     expect('listing' in walkValueOf(estate, rest, deskStage, conflicts, header).branches).toBe(false);
   });
 
-  it('carries the cause of a throttled host into the walk and the pulse', () => {
+  it('carries the cause of a throttled host into the walk', () => {
     const walk = walkValueOf(estate, { ...branchStage, hostReach: 'throttled', hostCause: 'paused' }, deskStage, conflicts, header);
     expect(walk.branches.hostCause).toBe('paused');
-    const pulse = fleetViewFrom(snapshotOf(walk), 0, HOST_BRANCH_URL_SCHEMES).pulse;
-    expect(pulse).not.toBe('unknown');
-    expect(pulse !== 'unknown' && pulse.summary).toMatchObject({ host: 'throttled', hostCause: 'paused' });
+    expect(fleetViewFrom(snapshotOf(walk), 0, HOST_BRANCH_URL_SCHEMES).pulse).not.toBe('unknown');
   });
 
-  it('leaves each desk file and worker reading to their own keys', () => {
+  it('leaves each desk file reading to its own key', () => {
     expect(walkValueOf(estate, branchStage, deskStage, conflicts, header).desks.desks[0]).toEqual({
       branch: 'feature/x',
       worktree: WORKTREE,
@@ -327,10 +322,6 @@ describe('registryViewFrom', () => {
     ]);
   });
 
-  it('maps each desk to its worker state', () => {
-    expect(registryViewFrom(snapshotOf()).states).toEqual(new Map([[WORKTREE, 'running']]));
-  });
-
   it('reads a desk with a dirty path unclean and an empty one clean', () => {
     const dirty = registryViewFrom(snapshotOf()).clean;
     expect(dirty).toEqual(new Map([[WORKTREE, false]]));
@@ -361,10 +352,9 @@ describe('registryViewFrom', () => {
   it('answers unknown for every reading that is not read', () => {
     const snapshot = snapshotOf();
     snapshot.readings.desks = { state: 'unread' };
-    snapshot.readings.workers = { state: 'failed', readAt: 1, reason: 'no' };
     snapshot.readings.walk = { state: 'unread' };
     snapshot.readings.prs = { state: 'unread' };
-    expect(registryViewFrom(snapshot)).toEqual({ trees: 'unknown', states: 'unknown', clean: 'unknown', prRows: 'unknown' });
+    expect(registryViewFrom(snapshot)).toEqual({ trees: 'unknown', clean: 'unknown', prRows: 'unknown' });
   });
 });
 

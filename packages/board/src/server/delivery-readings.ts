@@ -1,4 +1,4 @@
-import type { FleetReading, IssueAnswer, Landed, PersonDirectory, TicketPlan, TicketSource } from '@plot-pm/domain';
+import type { Pulse, IssueAnswer, Landed, PersonDirectory, TicketPlan, TicketSource } from '@plot-pm/domain';
 import type { IssueIndexRow } from '@plot-pm/domain/entities/issue-rows';
 import type { PrRecord } from '@plot-pm/domain/rules/pr-maps';
 import type { BoardInputs } from '@plot-pm/domain/workflows/board-inputs';
@@ -59,11 +59,11 @@ export interface DeliveryReadings {
   /** The host's issue-page prefix where the git host answers the issues, or `''`. */
   issueUrlBase(opts: BuildBoardOptions, declaredTracker: string | null): string;
   /** The live pulse, or null on a cold cache. */
-  pulse(opts: BuildBoardOptions): FleetReading | null;
+  pulse(opts: BuildBoardOptions): Pulse | null;
   /** Whether the live pulse came from a finished scan. */
   pulseComplete(opts: BuildBoardOptions): boolean;
   /** The last finished scan's pulse, or null. */
-  lastCompletePulse(opts: BuildBoardOptions): FleetReading | null;
+  lastCompletePulse(opts: BuildBoardOptions): Pulse | null;
   /** Records the issue keys the plan cards name as refuted, for the fleet payload. */
   recordRefutedIssues(opts: BuildBoardOptions, keys: Iterable<string>): void;
   /** Whether the dispatcher left a log for the plan `slug`. */

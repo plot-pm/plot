@@ -39,20 +39,22 @@ import {
   NO_DELIVERY_READINGS,
   registerDeliveryReadings,
 } from '../../src/server/delivery-readings.ts';
-import { FleetReadingSchema, type FleetReading } from '../../src/contract/schema.ts';
+import { PlanSchema, type Pulse } from '../../src/contract/schema.ts';
 import { rmTree } from '../helpers.ts';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
 
 /**
- * The pulse a test seeded at `.plot/state/last-pulse.json`, parsed through
- * `FleetReadingSchema`, or null where none reads.
+ * The pulse a test seeded at `.plot/state/last-pulse.json`, its plans parsed
+ * through `PlanSchema` and its `read_ref` kept, or null where none reads.
  */
-const seededPulse = (repoRoot: string): FleetReading | null => {
+const seededPulse = (repoRoot: string): Pulse | null => {
   try {
-    const raw = JSON.parse(fs.readFileSync(path.join(repoRoot, '.plot', 'state', 'last-pulse.json'), 'utf8')) as { pulse?: unknown };
-    const parsed = FleetReadingSchema.safeParse(raw.pulse);
-    return parsed.success ? parsed.data : null;
+    const raw = JSON.parse(fs.readFileSync(path.join(repoRoot, '.plot', 'state', 'last-pulse.json'), 'utf8')) as { pulse?: { plans?: unknown; read_ref?: unknown } };
+    const parsed = PlanSchema.array().safeParse(raw.pulse?.plans);
+    const readRef = raw.pulse?.read_ref;
+    if (!parsed.success) return null;
+    return typeof readRef === 'string' ? { plans: parsed.data, read_ref: readRef } : { plans: parsed.data };
   } catch {
     return null;
   }
@@ -576,7 +578,7 @@ describe('the request names a plan; it does not carry one', () => {
 //
 // THE PULSE ARRIVES THROUGH THE BRIDGE, not through a stub. `deliverability`
 // reads `pulseFor`, which on a cold cache loads `.plot/state/last-pulse.json`
-// and RE-VALIDATES it through `FleetReadingSchema` — the same parse the board
+// and RE-VALIDATES its plans through `PlanSchema` — the same parse the board
 // performs on a restart. So this test exercises the production path and, like
 // the tick tests, fails if the schema strips the field it asserts on.
 describe('the Deliver control reads a confirmed landing, not a merge subject', () => {

@@ -1,7 +1,6 @@
 import { realpathSync } from 'node:fs';
 import { isAbsolute, relative, sep } from 'node:path';
 
-import { FleetReadingSchema, type FleetReading } from '../../entities/fleet.ts';
 import { compareVersions } from '../../entities/version.ts';
 import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
 import type { RemoteTipReading } from '../../rules/checks-verdict.ts';
@@ -15,6 +14,7 @@ import type {
   FirstParentCommit,
   MergeCommit,
   MergeStatus,
+  Pulse,
   RefScope,
   RefState,
   Refs,
@@ -48,7 +48,7 @@ import { scriptsShell } from '../scripts/scripts-shell.ts';
 import { type ShellContext } from '../scripts.ts';
 import { readBranchConflicts, readBranchReadings } from '../../workflows/plan-walk-branches.ts';
 import { readEstate } from '../../workflows/plan-walk-estate.ts';
-import { assemblePlanWalk, fleetReading } from '../../workflows/plan-walk-assembly.ts';
+import { assemblePlanWalk, assembledPulse } from '../../workflows/plan-walk-assembly.ts';
 
 /**
  * Sixty-four megabytes, for the batch read.
@@ -412,17 +412,17 @@ export const stagedEntriesOf = (stdout: string): readonly StagedEntry[] =>
  * runs, over the remote-tracking refs as the last scan fetched them. It starts
  * no `git fetch`: a caller that runs once per open PR (the sprint scope of an
  * auto-review, auto-merge or fixer step) would otherwise fetch once per PR on
- * every idle pass. The reading carries `fetch_failed: false`.
+ * every idle pass.
  *
  * It asks the host about no pull request: the branch stage walks offline, so
- * the reading carries `host: 'unasked'` and no branch holds a PR state. A
+ * no branch holds a PR state. A
  * merge commit on the default branch still asks the backend once, for the
  * merge subject's form.
  *
  * @param context - where the scripts and the repository are.
  * @param refs - the ref reader the stages read through.
  * @returns the pulse.
- * @throws where a stage fails or the assembled document is not a pulse.
+ * @throws where a stage fails or a plan row does not parse as a plan.
  */
 const walkPulse = async (context: ShellContext, refs: Refs) => {
   const scripts = scriptsShell(context);
@@ -446,8 +446,7 @@ const walkPulse = async (context: ShellContext, refs: Refs) => {
     return sha.ok && sha.value.trim() !== '' ? sha.value.trim() : 'unknown';
   };
   const readRef = await short(`origin/${mainBranch}`);
-  const localHead = await short('HEAD');
-  const stateBranch = await cfg('State branch', '');
+    const stateBranch = await cfg('State branch', '');
   const estate = await readEstate(refs, planStoreRef(refs, context, `origin/${mainBranch}`), {
     mainBranch, stateBranch, planDir, activeDir, deliveredDir, prefixes: prefixes.length > 0 ? prefixes : ['idea', 'feature', 'bug', 'docs', 'infra'],
   });
@@ -465,22 +464,7 @@ const walkPulse = async (context: ShellContext, refs: Refs) => {
     mainBranch,
     assembled.value.plans.flatMap((plan) => plan.slices.flatMap((slice) => slice.branches)),
   );
-  const reading = FleetReadingSchema.safeParse(
-    fleetReading(assembled.value, {
-      main: mainBranch,
-      readRef,
-      localHead,
-      fetchFailed: false,
-      fetchError: '',
-      planDir,
-      host: branches.ok ? branches.value.hostReach : 'failed',
-      ...(branches.ok && branches.value.hostCause !== undefined ? { hostCause: branches.value.hostCause } : {}),
-      mergeDetect: 'unaskable',
-      nowSeconds: Math.floor(Date.now() / 1000),
-    }, conflicts),
-  );
-  if (!reading.success) throw new Error('pulse: the walk produced a document that is not a pulse');
-  return reading.data;
+  return assembledPulse(assembled.value, { readRef, planDir, nowSeconds: Math.floor(Date.now() / 1000) }, conflicts);
 };
 
 /**
@@ -944,7 +928,7 @@ export const refsGit = (
       try {
         return answered(await walkPulse(context, self));
       } catch {
-        return failed<FleetReading>();
+        return failed<Pulse>();
       }
     },
 

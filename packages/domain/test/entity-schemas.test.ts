@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { BuildStateSchema, buildConclusion, buildFailed, buildIsRunning, type Build, type BuildState } from '../src/entities/build.ts';
-import { DeskEntrySchema, DeskFilesValueSchema, DeskProcessReadingSchema, RegistryEntrySchema } from '../src/entities/desk-readings.ts';
+import { DeskEntrySchema, DeskFilesValueSchema, RegistryEntrySchema } from '../src/entities/desk-readings.ts';
 import { EndingActorSchema, EndingReasonSchema, IdleInputsSchema } from '../src/entities/ending-reason.ts';
 import { ReleaseHoldNoneSchema, ReleaseHoldViewSchema, ReleaseHoldableWordSchema } from '../src/entities/held-release.ts';
 import { readingSchema } from '../src/entities/plan-readings.ts';
@@ -74,7 +74,6 @@ describe('the reading schemas', () => {
   it('accept a well-formed value and refuse a malformed one', () => {
     expect(DeskEntrySchema.safeParse({ path: '/d', branch: 'b', detached: false, isMain: false, clean: true, agentSession: null, prunable: false }).success).toBe(true);
     expect(DeskFilesValueSchema.safeParse({ '/d': { question: '', markers: [], pid: '1', exit: null } }).success).toBe(true);
-    expect(DeskProcessReadingSchema.safeParse({ pid: '1' }).success).toBe(false);
     expect(RegistryEntrySchema.safeParse({}).success).toBe(false);
     expect(EndingReasonSchema.safeParse('quiet').success).toBe(true);
     expect(EndingActorSchema.safeParse('person').success).toBe(false);

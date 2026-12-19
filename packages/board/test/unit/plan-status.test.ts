@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import { planStatus } from '../../src/server/board.ts';
 import { PlanStatusSchema as DomainPlanStatusSchema } from '@plot-pm/domain';
-import { PlanMetaSchema, PlanStatusSchema, type FleetReading } from '../../src/contract/schema.ts';
+import { PlanMetaSchema, PlanStatusSchema, type Pulse } from '../../src/contract/schema.ts';
 
 // `status` is the plan's MEASURED state — derived every scan from its waves,
 // stored nowhere — beside `phase`, the DECISION a human writes into the file.
@@ -42,14 +42,8 @@ const slice = (
   })),
 });
 
-const pulse = (file: string, slices: ReturnType<typeof slice>[]): FleetReading => ({
-  main: 'main',
-  head: 'abc1234',
+const pulse = (file: string, slices: ReturnType<typeof slice>[]): Pulse => ({
   plans: [{ file, slices }],
-  summary: {
-    plans: 1, waves: slices.length, branches: 0, claimed: 0,
-    eligible: 0, blocked: 0, deferred: 0,
-  },
 });
 
 const SLUG = '2026-08-23-a-plan-has-a-phase-and-a-status.md';
@@ -208,11 +202,8 @@ describe('planStatus on a partial pulse — the CARD, not just the button', () =
     // facts about the plan FILE — which, for a plan with no `Started:` record and
     // no claim, is `approved`. Not a guess in either direction.
     const m = meta({ phase: 'approved', started_raw: [] });
-    const timedOut: FleetReading = {
-      main: 'main',
-      head: 'abc1234',
+    const timedOut: Pulse = {
       plans: [],
-      summary: { plans: 0, waves: 52, branches: 0, claimed: 0, eligible: 0, blocked: 0, deferred: 0 },
     };
     expect(planStatus(m, timedOut, false)).toBe('approved');
   });
@@ -223,11 +214,8 @@ describe('planStatus on a partial pulse — the CARD, not just the button', () =
     // reads the same whether the scan finished or not. A plan mid-flight keeps
     // looking mid-flight instead of flickering as the pulse arrives.
     const m = meta({ phase: 'approved', started_raw: ['2026-08-23, jwloka'] });
-    const timedOut: FleetReading = {
-      main: 'main',
-      head: 'abc1234',
+    const timedOut: Pulse = {
       plans: [],
-      summary: { plans: 0, waves: 52, branches: 0, claimed: 0, eligible: 0, blocked: 0, deferred: 0 },
     };
     expect(planStatus(m, timedOut, false)).toBe('in-progress');
   });
@@ -281,7 +269,7 @@ describe('deliverable is exactly status === deliverable — the one word', () =>
   // one read a missing plan as `false` (*not merged*), and refusing to read a
   // negative out of a scan that never reached the plan is the whole of the
   // 2026-08-27 fix. That divergence is asserted in its own tests, not here.
-  const oldDeliverable = (m: ReturnType<typeof meta>, p: FleetReading | null) =>
+  const oldDeliverable = (m: ReturnType<typeof meta>, p: Pulse | null) =>
     m.phase === 'approved'
     && p !== null
     && (() => {
@@ -296,7 +284,7 @@ describe('deliverable is exactly status === deliverable — the one word', () =>
       return merged > 0;
     })();
 
-  const cases: Array<[string, ReturnType<typeof meta>, FleetReading | null]> = [
+  const cases: Array<[string, ReturnType<typeof meta>, Pulse | null]> = [
     ['approved+all-merged', meta({ phase: 'approved' }), oneMerged],
     ['approved+one-open', meta({ phase: 'approved' }), oneOpen],
     ['approved+started', meta({ phase: 'approved', started_raw: ['x'] }), oneOpen],

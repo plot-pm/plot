@@ -1,4 +1,4 @@
-import type { AgentDesk, ProcessReading } from '../entities/desk-readings.ts';
+import type { AgentDesk } from '../entities/desk-readings.ts';
 
 /** One branch with a worktree on this machine, and every reading about who works it. */
 export interface DeskReading {
@@ -8,8 +8,6 @@ export interface DeskReading {
   worktree: string;
   /** The desk's markers, question, pid and exit record, from the desk files. */
   desk: AgentDesk;
-  /** The process table's reading of the desk's worker. */
-  process: ProcessReading;
   /** Whether git holds an index lock on the worktree. */
   locked: boolean;
   /**

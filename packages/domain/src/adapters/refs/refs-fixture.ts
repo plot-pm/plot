@@ -1,5 +1,4 @@
 import { globToRegExp } from '../../rules/local-checks.ts';
-import type { FleetReading } from '../../entities/fleet.ts';
 import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
 import type { RemoteTipReading } from '../../rules/checks-verdict.ts';
 import type {
@@ -12,6 +11,7 @@ import type {
   FirstParentCommit,
   MergeCommit,
   MergeStatus,
+  Pulse,
   RefScope,
   RefState,
   Refs,
@@ -134,7 +134,7 @@ export interface RefsFixture {
    * with nothing — an estate with no pulse is `unaskable`, which is what stops
    * a fixture that forgot to state one from reading as an empty fleet.
    */
-  pulse?: FleetReading;
+  pulse?: Pulse;
   /**
    * Whether git can be asked about this estate at all.
    *
@@ -410,7 +410,7 @@ export const refsFixture = (fixture: RefsFixture = {}): Refs => {
     recordCommit: async (file, field, _ref) => answered(fixture.recordCommits?.[`${file}\t${field}`] ?? null),
 
     pulse: async () =>
-      fixture.pulse === undefined ? unaskable<FleetReading>() : answered(fixture.pulse),
+      fixture.pulse === undefined ? unaskable<Pulse>() : answered(fixture.pulse),
 
     listBlobs: async (ref, dir) =>
       answered((trees[ref] ?? []).filter((blob) => blob.path.startsWith(dir))),

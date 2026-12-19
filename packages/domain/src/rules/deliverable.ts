@@ -1,4 +1,4 @@
-import type { FleetReading } from '../entities/fleet.ts';
+import type { Pulse } from '../ports/refs.ts';
 
 /**
  * The join key this rule needs from a plan — its file path, and nothing else.
@@ -61,7 +61,7 @@ export type Landed = 'merged' | 'not-merged' | 'unknown';
  */
 export const allSlicesMerged = (
   meta: PlanFile,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
 ): Landed => landed(meta, pulse, complete, false);
 
@@ -102,7 +102,7 @@ export const allSlicesMerged = (
  */
 export const allSlicesConfirmed = (
   meta: PlanFile,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
 ): Landed => landed(meta, pulse, complete, true);
 
@@ -132,7 +132,7 @@ export type DeliveryLanding = 'merged' | 'not-merged' | 'merge-unconfirmed' | 's
  */
 export const deliveryLanding = (
   meta: PlanFile,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
 ): DeliveryLanding => {
   const confirmed = landed(meta, pulse, complete, true);
@@ -225,7 +225,7 @@ export const sliceMerge = (slice: {
  */
 export const planSliceMerges = (
   meta: PlanFile,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
 ): { readonly name: string; readonly merge: 'merged' | 'open' }[] | undefined => {
   if (!pulse || !complete) return undefined;
@@ -256,7 +256,7 @@ export const planSliceMerges = (
  */
 const slicesOf = (
   meta: PlanFile,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
   confirmed: boolean,
 ): SliceCount | null => {
@@ -357,7 +357,7 @@ const slicesOf = (
  */
 const landed = (
   meta: PlanFile,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
   confirmed: boolean,
 ): Landed => slicesOf(meta, pulse, complete, confirmed)?.verdict ?? 'unknown';
@@ -384,7 +384,7 @@ const landed = (
  */
 export const sliceProgress = (
   meta: PlanFile,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
 ): string | undefined => {
   const counted = slicesOf(meta, pulse, complete, false);
@@ -446,10 +446,10 @@ export interface PlanBranches extends PlanFile {
  */
 export const deliveryPulse = (
   meta: PlanBranches,
-  live: FleetReading | null,
+  live: Pulse | null,
   liveComplete: boolean,
-  lastComplete: FleetReading | null,
-): FleetReading | null => {
+  lastComplete: Pulse | null,
+): Pulse | null => {
   // `live` tested as well as `liveComplete`, because a COLD cache reports
   // complete over a null pulse: the flag starts true so a cold start and a
   // bridged pulse behave as they always did. Reading the flag alone would

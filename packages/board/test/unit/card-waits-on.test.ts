@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { slicesFromPulse } from '../../src/server/board.ts';
-import type { FleetReading, PlanMeta } from '../../src/contract/schema.ts';
+import type { Pulse, PlanMeta } from '../../src/contract/schema.ts';
 
-type Slice = FleetReading['plans'][number]['slices'][number];
+type Slice = Pulse['plans'][number]['slices'][number];
 type Branch = Slice['branches'][number];
 
 const branch = (name: string, state: Branch['state'], over: Partial<Branch> = {}): Branch =>
@@ -10,8 +10,8 @@ const branch = (name: string, state: Branch['state'], over: Partial<Branch> = {}
 
 const meta = { file: '/repo/docs/plans/2026-11-06-p.md', slices: [{ branches: ['a'] }, { branches: ['b'] }] } as unknown as PlanMeta;
 
-const pulse = (slices: Slice[]): FleetReading =>
-  ({ plans: [{ file: '2026-11-06-p.md', slices }] }) as unknown as FleetReading;
+const pulse = (slices: Slice[]): Pulse =>
+  ({ plans: [{ file: '2026-11-06-p.md', slices }] }) as unknown as Pulse;
 
 const prs = new Map([['feature/prereq', 3105], ['feature/a', 7]]);
 
@@ -91,11 +91,11 @@ describe('a plan card counts its slices done from the pulse', () => {
   });
 
   it('a delivered or released plan the scan leaves out reads every slice complete', () => {
-    expect(slicesFromPulse(metaOf('released'), ({ plans: [] }) as unknown as FleetReading, prs)).toMatchObject({ total: 2, complete: 2 });
+    expect(slicesFromPulse(metaOf('released'), ({ plans: [] }) as unknown as Pulse, prs)).toMatchObject({ total: 2, complete: 2 });
     expect(slicesFromPulse(metaOf('delivered'), null, prs)).toMatchObject({ total: 2, complete: 2 });
   });
 
   it('an approved plan the scan has not reached stays unknown', () => {
-    expect(slicesFromPulse(metaOf('approved'), ({ plans: [] }) as unknown as FleetReading, prs)).toMatchObject({ total: 2, complete: null });
+    expect(slicesFromPulse(metaOf('approved'), ({ plans: [] }) as unknown as Pulse, prs)).toMatchObject({ total: 2, complete: null });
   });
 });

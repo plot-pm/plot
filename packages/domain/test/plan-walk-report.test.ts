@@ -4,7 +4,7 @@ import { answered } from '../src/port-result.ts';
 import type { PlanRecord } from '../src/ports/plan-store.ts';
 import type { BranchReadings } from '../src/rules/branch-state.ts';
 import { assemblePlanWalk, hasBranchLines } from '../src/workflows/plan-walk-assembly.ts';
-import type { FleetReadingHeader } from '../src/workflows/plan-walk-assembly.ts';
+import type { PlanWalkHeader } from '../src/workflows/plan-walk-assembly.ts';
 import type { BranchStageReadings, PrDetail } from '../src/workflows/plan-walk-branches.ts';
 import type { Estate } from '../src/workflows/plan-walk-estate.ts';
 import { planReport, reportBanner, reportFooter, reportNotes } from '../src/workflows/plan-walk-report.ts';
@@ -71,7 +71,7 @@ const header = {
   mergeDetect: 'subject',
   fetchFailed: false,
   fetchError: '',
-} as unknown as FleetReadingHeader;
+} as unknown as PlanWalkHeader;
 
 const context: ReportContext = {
   behind: null,
@@ -116,7 +116,7 @@ describe('report', () => {
   });
 
   it('names the checkout in the banner when it differs from the read ref', () => {
-    const moved = { ...header, localHead: 'def' } as FleetReadingHeader;
+    const moved = { ...header, localHead: 'def' } as PlanWalkHeader;
     expect(reportBanner(moved, { ...context, behind: 3 })).toBe('plot-fleet pulse — abc on origin/main (not your checkout def, 3 behind)\n\n');
   });
 
@@ -126,7 +126,7 @@ describe('report', () => {
   });
 
   it('says why no PR could be read for each refusing host word, and that a partial list is short', () => {
-    const note = (host: string) => reportNotes({ ...header, host } as FleetReadingHeader, context);
+    const note = (host: string) => reportNotes({ ...header, host } as PlanWalkHeader, context);
     expect(note('throttled')).toContain('rate limit was spent');
     expect(note('secondary')).toContain('refused a burst');
     expect(note('failed')).toContain('could not be reached');
@@ -137,7 +137,7 @@ describe('report', () => {
   });
 
   it('names the merge scan limit only where a truncated walk carries one', () => {
-    const truncated = { ...header, mergeDetect: 'truncated' } as FleetReadingHeader;
+    const truncated = { ...header, mergeDetect: 'truncated' } as PlanWalkHeader;
     expect(reportNotes(truncated, { ...context, mergeScanLimit: 5 })).toContain('merge scan hit its limit of 5');
     expect(reportNotes(truncated, context)).not.toContain('merge scan hit its limit');
   });
@@ -195,16 +195,16 @@ describe('report lines', () => {
   });
 
   it('names the checkout without a count when it is not behind, and the --loose words', () => {
-    const moved = { ...header, localHead: 'def' } as FleetReadingHeader;
+    const moved = { ...header, localHead: 'def' } as PlanWalkHeader;
     expect(reportBanner(moved, context)).toBe('plot-fleet pulse — abc on origin/main (not your checkout def)\n\n');
     expect(reportBanner(moved, { ...context, behind: 0 })).toBe('plot-fleet pulse — abc on origin/main (not your checkout def)\n\n');
-    expect(reportBanner({ ...header, readRef: 'unknown', localHead: 'def' } as FleetReadingHeader, context)).toBe('plot-fleet pulse — unknown on origin/main\n\n');
+    expect(reportBanner({ ...header, readRef: 'unknown', localHead: 'def' } as PlanWalkHeader, context)).toBe('plot-fleet pulse — unknown on origin/main\n\n');
     expect(reportBanner(header, { ...context, loose: true, looseVerifiable: true })).toBe('plot-fleet pulse — abc on origin/main (loose eligibility)\n\n');
     expect(reportBanner(header, { ...context, loose: true })).toContain('--loose cannot verify PR readiness');
   });
 
   it('notes a failed fetch with its message, and a worktree plan source', () => {
-    const notes = reportNotes({ ...header, fetchFailed: true, fetchError: 'boom' } as FleetReadingHeader, { ...context, planSource: 'worktree' });
+    const notes = reportNotes({ ...header, fetchFailed: true, fetchError: 'boom' } as PlanWalkHeader, { ...context, planSource: 'worktree' });
     expect(notes).toContain('git fetch failed');
     expect(notes).toContain('        boom\n');
     expect(notes).toContain('origin/main could not be read');

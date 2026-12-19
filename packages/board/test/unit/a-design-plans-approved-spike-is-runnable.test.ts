@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { licensedSpike } from '@plot-pm/domain/rules/spike';
 import { spikeBranchMerged } from '../../src/server/board.ts';
-import type { FleetReading, PlanMeta } from '../../src/contract/schema.ts';
+import type { Pulse, PlanMeta } from '../../src/contract/schema.ts';
 
 // A DESIGN PLAN'S BRANCHES WAIT ON ITS APPROVAL, EXCEPT THE APPROVED SPIKE.
 //
@@ -19,7 +19,7 @@ const branch = (name: string) => ({
   worker: 'none', worker_pid: '', worker_exit: '',
 });
 
-const pulse = (): FleetReading => ({
+const pulse = (): Pulse => ({
   generated: new Date().toISOString(),
   root: '/repo',
   main: 'main',
@@ -59,7 +59,7 @@ describe('licensedSpike over a plan meta', () => {
 });
 
 describe('spikeBranchMerged', () => {
-  const reading = (state: string): FleetReading => ({
+  const reading = (state: string): Pulse => ({
     ...pulse(),
     plans: [{ ...pulse().plans[0], slices: [{ name: 'The spike', verdict: 'complete', branches: [{ ...branch(SPIKE), state }] }] }],
   } as never);

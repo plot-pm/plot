@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { FleetReading } from '../src/entities/fleet.ts';
+import type { Pulse } from '../src/ports/refs.ts';
 import { planSlug } from '../src/rules/release-scope.ts';
 import { sprintScope } from '../src/rules/sprint-scope.ts';
 
@@ -41,13 +41,10 @@ const slice = (name: string, branches: string[]) => ({
   })),
 });
 
-const pulse = (plans: Array<{ file: string; slices: ReturnType<typeof slice>[] }>): FleetReading =>
+const pulse = (plans: Array<{ file: string; slices: ReturnType<typeof slice>[] }>): Pulse =>
   ({
-    main: 'main',
-    head: 'abc1234',
     plans: plans.map(({ file, slices }) => ({ file, phase: '', tracer: false, slices, unreadBranchItems: [] })),
-    summary: { plans: plans.length, waves: 0, branches: 0, claimed: 0, eligible: 0, blocked: 0, deferred: 0 },
-  }) as unknown as FleetReading;
+  }) as unknown as Pulse;
 
 describe('sprintScope — zero or many active sprints', () => {
   it('answers none with no-active-sprint for zero sprint texts', () => {

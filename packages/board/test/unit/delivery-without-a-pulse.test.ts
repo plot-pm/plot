@@ -17,7 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { hostFixture, planRecord, planStoreFixture } from '@plot-pm/domain/adapters';
-import type { FleetReading, Host, MergedAnswer } from '@plot-pm/domain';
+import type { Pulse, Host, MergedAnswer } from '@plot-pm/domain';
 import type { DeliverabilityPorts } from '../../src/server/controllers/deliverability.ts';
 import { deliverability, handleDeliver } from '../../src/server/deliver.ts';
 import { registerPlanningReadings, hostLandedOver } from '../../src/server/planning-readings.ts';
@@ -36,7 +36,7 @@ afterEach(() => {
   registerPlanningReadings();
 });
 
-const landedPulse = (): FleetReading => ({
+const landedPulse = (): Pulse => ({
   main: 'main', head: 'abc1234', read_ref: 'abc1234', local_head: 'abc1234',
   plans: [{
     file: FILE, phase: 'approved',
@@ -45,7 +45,7 @@ const landedPulse = (): FleetReading => ({
     }] }],
   }],
   summary: { plans: 1, waves: 1, branches: 1, claimed: 0, eligible: 0, blocked: 0, deferred: 0 },
-}) as unknown as FleetReading;
+}) as unknown as Pulse;
 
 const world = (slices: readonly string[] = ['## Slices', '', '### One', '', `- \`${BRANCH}\` — a branch`, '']) => {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-no-pulse-'));

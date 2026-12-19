@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { summariseFromPulse } from '../../src/server/board.ts';
-import { PlanMetaSchema, type FleetReading } from '../../src/contract/schema.ts';
+import { PlanMetaSchema, type Pulse } from '../../src/contract/schema.ts';
 
 // The measurement this file exists for, taken on this repo 2026-08-19: the
 // board refreshes every 5 s and a full scan takes 18.3 s, of which git alone is
@@ -24,7 +24,7 @@ const slice = (
 const plan = (file: string, slices: ReturnType<typeof slice>[]) =>
   ({ file, phase: 'approved', slices });
 
-const HEAD = { main: 'main', head: 'abc1234', read_ref: 'abc1234', local_head: 'abc1234' };
+const HEAD = { read_ref: 'abc1234' };
 
 describe('a row renders from plan facts before any git fact exists', () => {
   // THE assertion the branch is named for. `summariseFromPulse` is what a card
@@ -52,10 +52,9 @@ describe('a row renders from plan facts before any git fact exists', () => {
     // pulse is real, it simply does not mention this plan yet. Rendering that
     // as "0 claimed" would be a fresh, confident, wrong answer — where the
     // cold-cache case at least looked empty.
-    const partial: FleetReading = {
+    const partial: Pulse = {
       ...HEAD,
       plans: [plan('2026-08-19-something-else.md', [slice('One', 'eligible', [['feature/z', 'open']])])],
-      summary: { plans: 1, waves: 1, branches: 1, claimed: 0, eligible: 1, blocked: 0, deferred: 0 },
     };
     const s = summariseFromPulse(meta, partial);
     expect(s.slices).toBe(1);
@@ -67,11 +66,10 @@ describe('a row renders from plan facts before any git fact exists', () => {
   it('gains the git counts once the pulse names this plan', () => {
     // The other half of the same rule: once the source HAS arrived, the badge
     // is present — including at zero, which is now a real measurement.
-    const arrived: FleetReading = {
+    const arrived: Pulse = {
       ...HEAD,
       plans: [plan('2026-08-19-streams.md',
         [slice('One', 'eligible', [['feature/a', 'claimed'], ['feature/b', 'open']])])],
-      summary: { plans: 1, waves: 1, branches: 2, claimed: 1, eligible: 1, blocked: 0, deferred: 0 },
     };
     const s = summariseFromPulse(meta, arrived);
     expect(s.claimed).toBe(1);

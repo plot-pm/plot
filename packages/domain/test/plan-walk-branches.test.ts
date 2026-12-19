@@ -9,14 +9,13 @@ import type { Refs } from '../src/ports/refs.ts';
 import type { PlanRecordBranch } from '../src/ports/plan-store.ts';
 import { branchState } from '../src/rules/branch-state.ts';
 import { allSlicesConfirmed, deliveryLanding } from '../src/rules/deliverable.ts';
-import { FleetReadingSchema } from '../src/entities/fleet.ts';
 import { BRANCH_NAME_REUSED } from '../src/rules/branch-reuse.ts';
 import type { CarriedPrStates, ReportedListingRow } from '../src/rules/carried-states.ts';
 import type { PrIndexRow } from '../src/entities/pr-row.ts';
 import { foreignPrMemo } from '../src/workflows/plan-walk-cache.ts';
 import { foreignPrKey } from '../src/rules/cross-repo-reference.ts';
 import { mergeWalkLimit, readBranchConflicts, readBranchReadings, stageMergeDetect, type BranchStageInput, type BranchStageReadings } from '../src/workflows/plan-walk-branches.ts';
-import { assemblePlanWalk, fleetReading } from '../src/workflows/plan-walk-assembly.ts';
+import { assemblePlanWalk, assembledPulse } from '../src/workflows/plan-walk-assembly.ts';
 import type { Estate } from '../src/workflows/plan-walk-estate.ts';
 import { planReport } from '../src/workflows/plan-walk-report.ts';
 
@@ -613,7 +612,7 @@ describe('readBranchReadings — a subject-proven branch reads the host merge (#
     );
     if (!assembled.ok) throw new Error('assemblePlanWalk should answer');
     const header = { main: 'main', readRef: 'm1', localHead: 'm1', fetchFailed: false, fetchError: '', planDir: 'docs/plans/', host: 'ok', mergeDetect: 'unaskable', nowSeconds: 1000 };
-    return FleetReadingSchema.parse(fleetReading(assembled.value, header as never));
+    return assembledPulse(assembled.value, header as never);
   };
 
   it('reads MERGED from the PR index where the listing lacks the row, and the plan reads deliverable', async () => {
@@ -1082,7 +1081,7 @@ describe('readBranchReadings — a slice placed in another repository reads fore
     );
     if (!assembled.ok) throw new Error('assemblePlanWalk should answer');
     const header = { main: 'main', readRef: 'm1', localHead: 'm1', fetchFailed: false, fetchError: '', planDir: 'docs/plans/', host: 'ok', mergeDetect: 'unaskable', nowSeconds: 1000 };
-    return { stage: answer.value, assembled: assembled.value, pulse: FleetReadingSchema.parse(fleetReading(assembled.value, header as never)) };
+    return { stage: answer.value, assembled: assembled.value, pulse: assembledPulse(assembled.value, header as never) };
   };
 
   it('reads a prefixed line foreign over a claim commit on its ref', async () => {
@@ -1287,7 +1286,7 @@ describe('readBranchReadings — a stored answer the host could not refresh carr
     );
     if (!assembled.ok) throw new Error('assemblePlanWalk should answer');
     const header = { main: 'main', readRef: 'm1', localHead: 'm1', fetchFailed: false, fetchError: '', planDir: 'docs/plans/', host: stage.hostReach, mergeDetect: 'unaskable', nowSeconds: 1000 };
-    return FleetReadingSchema.parse(fleetReading(assembled.value, header as never));
+    return assembledPulse(assembled.value, header as never);
   };
   const refused = (reach: 'throttled' | 'secondary' | 'failed') => ({ kind: 'unread' as const, said: reach, reach });
   const withRef = world({
@@ -1485,7 +1484,7 @@ describe('readBranchReadings — a reused branch name holds its slice', () => {
     );
     if (!assembled.ok) throw new Error('assemblePlanWalk should answer');
     const header = { main: 'main', readRef: 'm1', localHead: 'm1', fetchFailed: false, fetchError: '', planDir: 'docs/plans/', host: 'ok', mergeDetect: 'unaskable', nowSeconds: 1000 };
-    return FleetReadingSchema.parse(fleetReading(assembled.value, header as never));
+    return assembledPulse(assembled.value, header as never);
   };
   const walk = async (estate: Estate, withRef: boolean) => {
     const { host, asked } = asking();

@@ -1,17 +1,26 @@
 import { z } from 'zod';
-import { WorkerStateSchema } from '@plot-pm/domain/entities/fleet';
+
+/**
+ * The eight worker states an extension's agent rows carry: six describe the
+ * process — `running`, `finished`, `failed`, `ended`, `none`, `elsewhere` —
+ * and two the task — `waiting` where a `PLOT-BLOCKED:` marker sits in the
+ * tree, `stalled` where unpushed work lies in a desk with no PR.
+ */
+export const WorkerStateSchema = z.enum([
+  'running', 'finished', 'failed', 'ended', 'none', 'elsewhere', 'waiting', 'stalled',
+]);
 
 /**
  * How the registry answers *is this agent still running?* — one fact per pulse.
  *
- * The domain's eight, plus `unknown`. Six describe the PROCESS — `running`,
+ * The worker's eight, plus `unknown`. Six describe the PROCESS — `running`,
  * `finished`, `failed`, `ended`, `none`, `elsewhere` — and two the TASK:
  * `waiting` where a `PLOT-BLOCKED:` marker sits in the tree, `stalled` where
  * uncommitted or unpushed work is on the floor with no PR. Every worker exits 0,
  * so the exit code cannot say whether the work is done and the tree refines
  * `finished`.
  *
- * BUILT FROM the domain's {@link WorkerStateSchema}, which holds the same eight, so the two
+ * BUILT FROM {@link WorkerStateSchema}, which holds the same eight, so the two
  * cannot drift. This enum carried five members until 2026-09-04 and collapsed
  * `failed`, `ended`, `none` and `elsewhere` into `unknown` — answers
  * `plot-worker-state.sh` already gave and `bashLiveness` already received. The

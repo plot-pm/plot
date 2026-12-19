@@ -1,14 +1,14 @@
-import type { BranchState, SliceVerdict } from '../entities/fleet.ts';
+import { PlanSchema, type BranchState, type SliceVerdict } from '../entities/fleet.ts';
 import { failed, isAnswered, answered, type PortResult } from '../port-result.ts';
 import { branchState, withPlanLandings } from '../rules/branch-state.ts';
 import { isClaimable, sliceVerdicts, type SliceReadings } from '../rules/eligible.ts';
 import { sliceReadingsOf } from '../rules/slice-readings.ts';
 import { nextWork, type SliceOutlookReading } from '../rules/waiting.ts';
 import type { PlanRecord } from '../ports/plan-store.ts';
+import type { Pulse } from '../ports/refs.ts';
 import type { BranchReading, BranchStageReadings, PrDetail } from './plan-walk-branches.ts';
 import type { DeskReading, DeskStageReadings } from './plan-walk-desks.ts';
 import type { Estate } from './plan-walk-estate.ts';
-import type { BbThrottleCause } from '../rules/pr-status.ts';
 import { pulseOmitsPlan } from '../rules/counted-slices.ts';
 import type { SpikeUnlicensed } from '../rules/spike.ts';
 import { spikeCardState } from '../rules/spike-confirm.ts';
@@ -476,8 +476,8 @@ export const offerAnswer = (assembly: Assembly, all: boolean): OfferAnswer => {
  */
 export const sliceNamesText = (names: readonly string[]): string => (names.length === 0 ? '' : `${names.join('\n')}\n`);
 
-/** What the caller knows about the checkout, for the document's header. */
-export interface FleetReadingHeader {
+/** What the caller knows about the checkout, for the report's header. */
+export interface PlanWalkHeader {
   /** The default branch's name. */
   main: string;
   /** The short commit of `origin/<main>`, or `'unknown'`. */
@@ -490,16 +490,12 @@ export interface FleetReadingHeader {
   fetchError: string;
   /** The plan directory; a plan's `file` is printed relative to it. */
   planDir: string;
-  /** The host word the summary carries. */
+  /** The host word the report carries. */
   host: string;
-  /** The cause of a `throttled` host word, carried as `summary.hostCause`; absent elsewhere. */
-  hostCause?: BbThrottleCause;
-  /** The merge-detection word the summary carries. */
+  /** The merge-detection word the report carries. */
   mergeDetect: string;
   /** The wall clock in epoch seconds, for `changed_at`. */
   nowSeconds: number;
-  /** Where the estate read its plans; absent means `ref`. */
-  planSource?: 'ref' | 'worktree';
 }
 
 const branchRow = (
@@ -532,12 +528,6 @@ const branchRow = (
     local_ahead: unpushed,
     changed_ago_seconds: quiet,
     changed_at: quiet === null ? null : nowSeconds - quiet,
-    worker: desk === null ? 'elsewhere' : desk.process.state,
-    worker_pid: desk?.process.pid ?? '',
-    worker_exit: desk?.process.exitCode ?? '',
-    worker_activity: desk !== null && desk.process.state === 'running' ? desk.process.activity : '',
-    worker_basis: desk !== null && desk.process.state === 'running' ? (desk.process.basis ?? '') : '',
-    worker_dirty_paths: desk !== null && desk.process.state === 'stalled' ? dirty : [],
     conflicts_known: conflicting !== undefined,
     conflicts: conflicting ?? [],
     changed_paths: conflicting === undefined ? [] : b.changedPaths,
@@ -545,8 +535,8 @@ const branchRow = (
 };
 
 /**
- * Whether a plan names any branch. The scan's document and stream list a plan
- * only when it does; its prose report and `summary.plans` count it regardless.
+ * Whether a plan names any branch. The pulse lists a plan only when it does;
+ * the prose report counts it regardless.
  *
  * @param plan - the assembled plan.
  * @returns true when at least one slice holds a branch.
@@ -554,16 +544,16 @@ const branchRow = (
 export const hasBranchLines = (plan: AssembledPlan): boolean => plan.slices.some((slice) => slice.branches.length > 0);
 
 /**
- * One plan as `--json` and `--stream` print it.
+ * One plan as the pulse lists it.
  *
  * @param plan - the assembled plan.
- * @param header - the checkout's facts; `planDir` and `nowSeconds` are read.
+ * @param header - the plan directory and the wall clock in epoch seconds.
  * @param conflicts - each branch whose conflicts were read, to its conflicting paths.
  * @returns the plan's row, its `file` relative to the plan directory.
  */
 export const planRow = (
   plan: AssembledPlan,
-  header: FleetReadingHeader,
+  header: Pick<PlanWalkHeader, 'planDir' | 'nowSeconds'>,
   conflicts: ReadonlyMap<string, readonly string[]> = new Map(),
 ): Record<string, unknown> => ({
   file: plan.file.startsWith(header.planDir) ? plan.file.slice(header.planDir.length) : plan.file,
@@ -579,46 +569,24 @@ export const planRow = (
 });
 
 /**
- * The document `plot-fleet-scan.sh --json` prints.
+ * The pulse of one assembly: each plan that names a branch, and the revision read.
  *
- * `local_dirty` is whether the desk holds dirty paths; `worker_dirty_paths`
- * lists them for a `stalled` worker only, and is `[]` otherwise. A branch in
- * `conflicts` carries `conflicts_known` `true`, its conflicting paths and its
- * changed paths; any other branch carries `false`, `[]` and `[]`. The
- * summary's `host` is the branch stage's reach word, which never reads
- * `partial`.
+ * `local_dirty` is whether the desk holds dirty paths. A branch in `conflicts`
+ * carries `conflicts_known` `true`, its conflicting paths and its changed
+ * paths; any other branch carries `false`, `[]` and `[]`.
  *
  * @param assembly - the assembly.
- * @param header - the checkout's facts.
+ * @param header - the read revision, the plan directory and the wall clock in epoch seconds.
  * @param conflicts - each branch whose conflicts were read, from
  *   `readBranchConflicts`, to its conflicting paths.
- * @returns the document.
+ * @returns the pulse.
+ * @throws where a plan row does not parse as a plan.
  */
-export const fleetReading = (
+export const assembledPulse = (
   assembly: Assembly,
-  header: FleetReadingHeader,
+  header: Pick<PlanWalkHeader, 'readRef' | 'planDir' | 'nowSeconds'>,
   conflicts: ReadonlyMap<string, readonly string[]> = new Map(),
-): Record<string, unknown> => ({
-  main: header.main,
+): Pulse => ({
+  plans: PlanSchema.array().parse(assembly.plans.filter(hasBranchLines).map((plan) => planRow(plan, header, conflicts))),
   read_ref: header.readRef,
-  local_head: header.localHead,
-  head: header.localHead,
-  fetch_failed: header.fetchFailed,
-  fetch_error: header.fetchError,
-  plan_source: header.planSource ?? 'ref',
-  plans: assembly.plans.filter(hasBranchLines).map((plan) => planRow(plan, header, conflicts)),
-  summary: {
-    plans: assembly.summary.plans,
-    [WAVES_KEY]: assembly.summary.sliceCount,
-    branches: assembly.summary.branches,
-    claimed: assembly.summary.claimed,
-    eligible: assembly.summary.eligible,
-    blocked: assembly.summary.blocked,
-    deferred: assembly.summary.deferred,
-    waiting: assembly.summary.waiting,
-    prereq_missing: assembly.summary.prereqMissing,
-    merge_detect: header.mergeDetect,
-    host: header.host,
-    ...(header.host === 'throttled' && header.hostCause !== undefined ? { hostCause: header.hostCause } : {}),
-  },
 });

@@ -93,11 +93,10 @@ cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 # declared from here needs its rule in the same change, which is the property
 # the debt was carried to reach rather than to keep.
 #
-# 2026-12-18: 0 -> 2. `infra/remove-the-autonomous-rules` deleted
-# `transitions/worker.ts` and `transitions/build.ts` with the planning-core
-# domain group, and `WorkerState` (read by the board contract) and
-# `BuildState` (held in `entities/build.ts`) still declare a lifecycle.
-LIFECYCLE_DEBT=2
+# 2026-12-19: 1. `infra/remove-the-autonomous-rules` deleted
+# `transitions/build.ts` with the planning-core domain group, and `BuildState`
+# in `entities/build.ts` still declares a lifecycle.
+LIFECYCLE_DEBT=1
 
 # Where the domain's state lives. Only this package: the board holds hand-copied
 # duplicates of some of these, which is a known defect with its own plan, and a

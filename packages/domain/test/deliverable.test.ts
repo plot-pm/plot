@@ -6,8 +6,8 @@ import {
   deliveryLanding,
   deliveryPulse,
   sliceProgress,
-  FleetReadingSchema,
-  type FleetReading,
+  PlanSchema,
+  type Pulse,
   type HostLanding,
   type BranchState,
   type SliceVerdict,
@@ -52,17 +52,9 @@ const pulse = (
   file: string,
   slices: ReturnType<typeof slice>[],
   unreadBranchItems: Array<{ wave: string; branch: string; line: string }> = [],
-): FleetReading => ({
-  main: 'main',
-  head: 'abc1234',
+): Pulse => ({
   plans: [{ file, slices, unreadBranchItems }],
-  // `summary.waves` keeps its wire name: the board both parses and BUILDS this
-  // tally, so its counter moves with those producers rather than ahead of them.
-  summary: {
-    plans: 1, waves: slices.length, branches: 0, claimed: 0,
-    eligible: 0, blocked: 0, deferred: 0,
-  },
-} as FleetReading);
+} as Pulse);
 
 const PLAN = '/repo/docs/plans/2026-08-21-done-means-delivered.md';
 const BASE = '2026-08-21-done-means-delivered.md';
@@ -321,11 +313,8 @@ describe('allSlicesMerged — a plan with unread branch items is not merged', ()
     // `pulse()`'s third argument defaults to `[]`, so this builds the plan
     // object by hand to prove `landed()` does not require the key at all.
     const p = {
-      main: 'main',
-      head: 'abc1234',
       plans: [{ file: BASE, slices: [slice('Reached', 'complete', [['feature/a', 'merged']])] }],
-      summary: { plans: 1, waves: 1, branches: 0, claimed: 0, eligible: 0, blocked: 0, deferred: 0 },
-    } as FleetReading;
+    } as Pulse;
     expect(allSlicesMerged({ file: PLAN }, p, true)).toBe('merged');
   });
 });
@@ -553,10 +542,8 @@ describe('allSlicesConfirmed — the host has answered, not only the merge subje
   // key it does not declare, so this is what proves the field survives the
   // parse the board performs — the round-3 finding, and the reason the field is
   // declared on the entity at all.
-  it('reads the field through FleetReadingSchema', () => {
+  it('reads the field through PlanSchema', () => {
     const wire = {
-      main: 'main',
-      head: 'abc1234',
       plans: [{
         file: BASE,
         slices: [{
@@ -571,20 +558,14 @@ describe('allSlicesConfirmed — the host has answered, not only the merge subje
           }],
         }],
       }],
-      summary: {
-        plans: 1, waves: 1, branches: 1, claimed: 0,
-        eligible: 0, blocked: 0, deferred: 0,
-      },
     };
-    const parsed = FleetReadingSchema.parse(wire);
+    const parsed: Pulse = { plans: PlanSchema.array().parse(wire.plans) };
     expect(parsed.plans[0].slices[0].branches[0].evidence).toBe('subject');
     expect(allSlicesConfirmed({ file: PLAN }, parsed, true)).toBe('unknown');
   });
 
   it('reads a parsed pulse with no evidence word as confirmed', () => {
     const wire = {
-      main: 'main',
-      head: 'abc1234',
       plans: [{
         file: BASE,
         slices: [{
@@ -598,12 +579,8 @@ describe('allSlicesConfirmed — the host has answered, not only the merge subje
           }],
         }],
       }],
-      summary: {
-        plans: 1, waves: 1, branches: 1, claimed: 0,
-        eligible: 0, blocked: 0, deferred: 0,
-      },
     };
-    const parsed = FleetReadingSchema.parse(wire);
+    const parsed: Pulse = { plans: PlanSchema.array().parse(wire.plans) };
     expect(parsed.plans[0].slices[0].branches[0].evidence).toBeUndefined();
     expect(allSlicesConfirmed({ file: PLAN }, parsed, true)).toBe('merged');
   });

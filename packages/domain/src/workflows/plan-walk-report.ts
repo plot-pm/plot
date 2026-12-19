@@ -1,4 +1,4 @@
-import type { AssembledBranch, AssembledPlan, Assembly, FleetReadingHeader } from './plan-walk-assembly.ts';
+import type { AssembledBranch, AssembledPlan, Assembly, PlanWalkHeader } from './plan-walk-assembly.ts';
 
 /**
  * The prose report `plot-fleet-scan.sh --log-pulse` prints: a banner, one block
@@ -8,7 +8,7 @@ import type { AssembledBranch, AssembledPlan, Assembly, FleetReadingHeader } fro
 /** The summary key the shell's `summary:` line spells for the slice count. */
 const SLICE_COUNT_KEY = 'waves';
 
-/** What the banner and the notes need beyond the {@link FleetReadingHeader}. */
+/** What the banner and the notes need beyond the {@link PlanWalkHeader}. */
 export interface ReportContext {
   /** How many commits `origin/<main>` holds that the checkout lacks; `null` where git could not count. */
   behind: number | null;
@@ -33,7 +33,7 @@ export interface ReportContext {
  * @param context - the behind count and the `--loose` words.
  * @returns the banner and a blank line.
  */
-export const reportBanner = (header: FleetReadingHeader, context: ReportContext): string => {
+export const reportBanner = (header: PlanWalkHeader, context: ReportContext): string => {
   let banner = `plot-fleet pulse — ${header.readRef} on origin/${header.main}`;
   if (header.readRef !== 'unknown' && header.localHead !== header.readRef) {
     banner +=
@@ -92,7 +92,7 @@ const branchNote = (branch: AssembledBranch, hostWord: string): string => {
  * @param loose - whether the scan was asked for `--loose`, which prints the degraded note.
  * @returns the block, ending in a blank line.
  */
-export const planReport = (plan: AssembledPlan, header: FleetReadingHeader, loose: boolean): string => {
+export const planReport = (plan: AssembledPlan, header: PlanWalkHeader, loose: boolean): string => {
   const file = plan.file.startsWith(header.planDir) ? plan.file.slice(header.planDir.length) : plan.file;
   if (plan.slices.every((slice) => slice.branches.length === 0)) return `== ${file} ==\n  (no branches)\n\n`;
   const blocks = plan.slices.map((slice) => {
@@ -145,7 +145,7 @@ const HOST_NOTES: Readonly<Record<string, string>> = {
  * @param context - the offline and plan-source words.
  * @returns the notes, `''` where none applies.
  */
-export const reportNotes = (header: FleetReadingHeader, context: ReportContext): string => {
+export const reportNotes = (header: PlanWalkHeader, context: ReportContext): string => {
   let out = '';
   if (header.fetchFailed) {
     out +=
@@ -183,7 +183,7 @@ export const reportNotes = (header: FleetReadingHeader, context: ReportContext):
  * @param context - the `subject_predates_plan` count.
  * @returns `Pulse complete.` and the `summary:` line.
  */
-export const reportFooter = (assembly: Assembly, header: FleetReadingHeader, context: ReportContext): string => {
+export const reportFooter = (assembly: Assembly, header: PlanWalkHeader, context: ReportContext): string => {
   const s = assembly.summary;
   const done = 'Pulse complete. This report is derived — nothing was changed.\n';
   if (s.plans === 0) {

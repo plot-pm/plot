@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  FleetReadingSchema, PlanSliceSchema, SliceVerdictSchema,
+  PlanSchema, PlanSliceSchema, SliceVerdictSchema,
 } from '../../src/contract/schema.ts';
 import { tupleFromSlice, statusTone } from '../../src/app/lib/tuple-row.ts';
 
@@ -10,7 +10,7 @@ import { tupleFromSlice, statusTone } from '../../src/app/lib/tuple-row.ts';
 // that the row renders it without promoting it to an action.
 
 describe('the fleet payload accepts the unapproved verdict', () => {
-  // THE ONE THAT MATTERS MOST. `readBridge` runs `FleetReadingSchema.parse`
+  // THE ONE THAT MATTERS MOST. `readBridge` runs the plans' parse
   // inside a try/catch that returns null on any failure — so a single
   // unrecognised verdict does not drop one wave, it discards the WHOLE pulse
   // and the board falls back to "waiting for its first scan". Shipping the
@@ -23,21 +23,13 @@ describe('the fleet payload accepts the unapproved verdict', () => {
   });
 
   it('keeps a whole pulse rather than discarding it for the new word', () => {
-    const parsed = FleetReadingSchema.safeParse({
-      main: 'main',
-      head: 'abc1234',
-      plans: [{
-        file: '2026-08-27-a-draft.md',
-        phase: 'draft',
-        slices: [{ name: 'Worded', verdict: 'unapproved', branches: [] }],
-      }],
-      summary: {
-        plans: 1, waves: 1, branches: 0, claimed: 0,
-        eligible: 0, blocked: 0, deferred: 0,
-      },
-    });
+    const parsed = PlanSchema.array().safeParse([{
+      file: '2026-08-27-a-draft.md',
+      phase: 'draft',
+      slices: [{ name: 'Worded', verdict: 'unapproved', branches: [] }],
+    }]);
     expect(parsed.success).toBe(true);
-    expect(parsed.success && parsed.data.plans[0].slices[0].verdict)
+    expect(parsed.success && parsed.data[0].slices[0].verdict)
       .toBe('unapproved');
   });
 

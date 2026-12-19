@@ -16,7 +16,7 @@ import {
   type SprintCard,
   type StoryCard,
   type StoryCardInput,
-  type FleetReading,
+  type Pulse,
   type PlanMeta,
   type SliceSummary,
   type StoryStatus,
@@ -1259,7 +1259,7 @@ const collectBranchPlans = async (
  * open branches are outstanding work but not startable work, and conflating
  * them would answer a different question than the one a tile is asked.
  */
-export function summariseFromPulse(meta: PlanMeta, pulse: FleetReading | null): SliceSummary {
+export function summariseFromPulse(meta: PlanMeta, pulse: Pulse | null): SliceSummary {
   let branches = 0, deferred = 0;
   for (const w of meta.slices) {
     for (const b of w.branches) {
@@ -1309,7 +1309,7 @@ export { allSlicesConfirmed, allSlicesMerged, deliveryPulse, type Landed } from 
  * cache, or an unmatched name all read as *no claim*, which is the honest
  * answer: the scan has said nothing to the contrary.
  */
-function anyBranchClaimed(meta: PlanMeta, pulse: FleetReading | null): boolean {
+function anyBranchClaimed(meta: PlanMeta, pulse: Pulse | null): boolean {
   const plan = pulse?.plans.find((p) => p.file === path.basename(meta.file));
   if (!plan) return false;
   return plan.slices.some((w) => w.branches.some((b) => b.state === 'claimed'));
@@ -1322,7 +1322,7 @@ function anyBranchClaimed(meta: PlanMeta, pulse: FleetReading | null): boolean {
  * host's `mergedAt` before it writes anything. Absent plan, cold cache, an
  * unmatched name and a plan with no single spike all read as not merged.
  */
-export const spikeBranchMerged = (meta: Pick<PlanMeta, 'file' | 'slices'>, pulse: FleetReading | null): boolean => {
+export const spikeBranchMerged = (meta: Pick<PlanMeta, 'file' | 'slices'>, pulse: Pulse | null): boolean => {
   const branch = spikeOf(meta.slices)?.branch;
   if (branch === undefined) return false;
   const plan = pulse?.plans.find((p) => p.file === path.basename(meta.file));
@@ -1374,7 +1374,7 @@ export const approvedSpikeKey = (planFile: string, branch: string): string =>
  * THE READINGS ARE TAKEN HERE, THE DECISION IS NOT. `planStatus` in
  * `packages/domain/src/rules/phase.ts` takes values and returns a status; this
  * runs the two pulse queries it needs and hands them over. That split is why
- * the rule is testable without a `FleetReading` and why this function has nothing
+ * the rule is testable without a `Pulse` and why this function has nothing
  * left to get wrong except which pulse it read.
  *
  * `anyBranchClaimed` stays here rather than moving with the rule: it is a
@@ -1382,7 +1382,7 @@ export const approvedSpikeKey = (planFile: string, branch: string): string =>
  */
 export function planStatus(
   meta: PlanMeta,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
   hostLanded?: Landed,
 ): PlanStatus {
@@ -1412,7 +1412,7 @@ export function planStatus(
  */
 export function worktreesFromPulse(
   meta: PlanMeta,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
 ): { branch: string; path: string }[] {
   // Same join key as `summariseFromPulse`: the pulse names plans by basename
   // (symlink-resolved), while meta.file is an absolute real path.
@@ -3365,7 +3365,7 @@ async function buildBoardOver(
  */
 export async function planStatusBySlug(
   opts: BuildBoardOptions,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
 ): Promise<Map<string, PlanStatus>> {
   return (await planEstate(opts, pulse, complete)).statusBySlug;
@@ -3435,7 +3435,7 @@ export interface PlanEstate {
  */
 async function readPlanEstate(
   opts: BuildBoardOptions,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
   held?: Refs,
 ): Promise<PlanEstate> {
@@ -3559,7 +3559,7 @@ async function readPlanEstate(
 
 const planEstateCache = new Map<string, {
   key: string;
-  pulse: FleetReading | null;
+  pulse: Pulse | null;
   complete: boolean;
   estate: Promise<PlanEstate>;
 }>();
@@ -3604,7 +3604,7 @@ const estateInputsKey = async (
  */
 export const planEstate = async (
   opts: BuildBoardOptions,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
 ): Promise<PlanEstate> => {
   const refs = (await heldRefsFor(opts)).refs;
@@ -3922,7 +3922,7 @@ export async function renderDesignDocPage(
  * plan waits on them landing — except a branch the pulse reads `waiting` or
  * `blocked` with a `waits_on` declaration, which names the branches it waits on.
  */
-const waitedOn = (slices: FleetReading['plans'][number]['slices']): string[] => {
+const waitedOn = (slices: Pulse['plans'][number]['slices']): string[] => {
   const pending = slices.find((slice) => slice.verdict !== 'complete' && slice.verdict !== 'empty');
   return (pending?.branches ?? [])
     .filter((b) => !b.deferred && b.state !== 'merged')
@@ -3938,7 +3938,7 @@ const waitedOn = (slices: FleetReading['plans'][number]['slices']): string[] => 
  * no slices; `complete` and `eligible` are `null` where no pulse covers it.
  */
 export const slicesFromPulse = (
-  meta: PlanMeta, pulse: FleetReading | null, prByHead: ReadonlyMap<string, number>,
+  meta: PlanMeta, pulse: Pulse | null, prByHead: ReadonlyMap<string, number>,
 ): PlanSlicesReading | null => {
   // A slice that names no branch (the pulse's `empty`) holds no work, so it is
   // neither counted towards the total nor towards the complete slices.

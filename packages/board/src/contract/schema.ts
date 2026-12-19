@@ -2,12 +2,8 @@ import { z } from 'zod';
 import {
   SliceVerdictSchema,
   BranchStateSchema,
-  WorkerStateSchema,
-  WorkerActivitySchema,
-  LivenessBasisSchema,
   PlanSchema,
   FindingSchema,
-  FleetReadingSchema,
   MonitorNameSchema,
   BOARD_PHASES,
   SprintStateSchema,
@@ -19,7 +15,7 @@ import {
   type SprintState,
 } from '@plot-pm/domain';
 import { ReleaseHoldViewSchema } from '@plot-pm/domain/entities/held-release';
-import { AgentStateSchema, AgentIdentitySchema, type AgentState, type AgentIdentity } from './agent-wire.ts';
+import { AgentStateSchema, AgentIdentitySchema, WorkerStateSchema, type AgentState, type AgentIdentity } from './agent-wire.ts';
 import { CardFactsSchema, knownSchema, PlanStateSchema, RefSchema } from '@plot-pm/domain/entities/card-facts';
 
 /**
@@ -2163,7 +2159,7 @@ export const PR_UNKNOWN_NOTE = 'cannot read the PR — the host could not be ask
 /**
  * The entity graph is `@plot-pm/domain`'s, and is re-exported here unchanged.
  *
- * `Branch`, `PlanSlice`, `Plan` and `FleetReading` — with the enums
+ * `Branch`, `PlanSlice` and `Plan` — with the enums
  * they are built from — moved out of this file into the domain package. They
  * were never the board's: they are what a branch, a slice and a plan ARE, and
  * they lived here only because the board was the first thing to need a name for
@@ -2176,20 +2172,15 @@ export const PR_UNKNOWN_NOTE = 'cannot read the PR — the host could not be ask
  */
 export {
   BranchStateSchema,
-  WorkerStateSchema,
-  WorkerActivitySchema,
   PlanSchema,
-  FleetReadingSchema,
 };
 export {
   BranchSchema,
 } from "@plot-pm/domain";
 export type {
   BranchState,
-  WorkerState,
-  WorkerActivity,
   Branch,
-  FleetReading,
+  Pulse,
 } from "@plot-pm/domain";
 
 /**
@@ -2228,29 +2219,6 @@ export type {
   SliceVerdict,
   PlanSlice,
 } from "@plot-pm/domain";
-
-/**
- * One line of `plot-fleet-scan.sh --stream`.
- *
- * The scan takes 18 s on 84 branches and a board that renders nothing for that
- * long looks broken, so the same derivation is emitted as it resolves: one
- * `plan` line per plan the moment that plan is fully derived, then one
- * `reading` line carrying the identical document `--json` prints whole.
- *
- * The terminal `reading` line is what says the scan FINISHED. A consumer that
- * has seen plan lines and no reading line holds a partial answer and must say
- * so — and it cannot infer completion from the pipe closing, because a killed
- * scan closes it too.
- *
- * A discriminated union rather than two optional fields: `kind` is what a
- * reader switches on, and an object carrying neither (or both) should fail to
- * parse rather than be interpreted.
- */
-export const FleetScanLineSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('plan'), plan: PlanSchema }),
-  z.object({ kind: z.literal('reading'), reading: FleetReadingSchema }),
-]);
-export type FleetScanLine = z.infer<typeof FleetScanLineSchema>;
 
 /**
  * Groups are ordered by what they ask OF YOU, not by plan: review it, nothing,
@@ -3492,13 +3460,13 @@ export const AgentRowSchema = z.object({
    * other worker fields use. Forwarded, never re-derived — the scan measured it
    * once, and this carries that verdict outward.
    */
-  worker_activity: WorkerActivitySchema.default(''),
+  worker_activity: z.enum(['working', 'idle', '']).default(''),
   /**
    * What the worker reading's liveness rests on — `BranchSchema.worker_basis`,
    * forwarded onto the row unchanged. `start-time` is a desk with no liveness
    * token, and the row's status names it. Defaults to "".
    */
-  worker_basis: LivenessBasisSchema.default(''),
+  worker_basis: z.enum(['token', 'start-time', '']).default(''),
   /**
    * What this desk's `PLOT-BLOCKED*` marker asks and when it was written:
    * `firstLine` is the marker's first line, "" when the content did not read,
@@ -4782,7 +4750,6 @@ export const FleetShape = z.object({
    * included — so a live server never leaves it off.
    */
   slices: z.array(SliceSchema).default([]),
-  summary: FleetReadingSchema.shape.summary,
   /**
    * The Fleet header's figure: today's finished-run output tokens, with the
    * other three counters in `title`. `text` is `—` where the spend record could
