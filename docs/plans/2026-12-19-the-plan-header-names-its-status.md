@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Shape:** I — a small increment on the plan window header and the plan card wire contract; nobody special
 - **Approved:** 2026-12-19, jwloka, plan-PR #4318 merged
+- **Started:** 2026-12-19, Jan Wloka, `bug/the-plan-header-names-its-status`
 
 ## Changelog
 
