@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** feature
 - **Review:** pr
 - **Impl:** own branches
@@ -15,6 +15,7 @@
 - **Started:** 2026-12-18, Jan Wloka, `feature/an-extension-declares-what-it-replaces`
 - **Delivered:** 2026-12-18
 - **Verified:** 2026-12-18, delivery 2026-12-18 at 5d1135c, judged at 5d1135c with tools at 5d1135c, 3 supported, 0 refuted
+- **Released:** 2026-12-19, v3.1.0
 
 ## Changelog
 

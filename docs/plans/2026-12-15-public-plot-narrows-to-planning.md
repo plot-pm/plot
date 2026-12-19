@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** infra
 - **Sprint:** public-plot-narrows-to-planning
 - **Issue:** #4257
@@ -28,6 +28,7 @@
 - **Started:** 2026-12-18, Jan Wloka, `infra/remove-the-autonomous-rules`
 - **Started:** 2026-12-19, Jan Wloka, `docs/docs-describe-the-planning-core`
 - **Delivered:** 2026-12-19
+- **Released:** 2026-12-19, v3.1.0
 
 ## Changelog
 
