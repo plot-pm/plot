@@ -19,6 +19,7 @@ Plot 3.1.0 is the planning core for one person and their coding agent. This spri
 
 
 ### Should Have
+- [ ] [the-docs-say-each-thing-once] The docs say each thing once <!-- pr: #4312, branch: docs/how-plot-fits-ci-and-review -->
 
 <!-- add items here -->
 
@@ -41,3 +42,4 @@ Plot 3.1.0 is the planning core for one person and their coding agent. This spri
 <!-- Log scope changes here: added/removed items, tier changes, with date and reason -->
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 - 2026-12-19: Started early, on the day it was planned, so the board shows it (it lists Active sprints only); the path measurement stays on 2026-12-21.
+- 2026-12-19: Added [the-docs-say-each-thing-once] to Should — the docs consolidation, jwloka 2026-12-19
