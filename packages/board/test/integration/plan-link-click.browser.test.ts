@@ -44,7 +44,7 @@ describe('every other link that opens a board modal', () => {
           stories: base.stories.map((s) =>
             s.slug === 'berry-patch' ? { ...s, sprints: [{ slug: 'spring-planting', planCount: 1 }] } : s),
           sprints: [sprint({
-            slug: 'spring-planting', title: 'Spring planting', phase: 'active',
+            slug: 'spring-planting', title: 'Spring planting', phase: 'Active',
             members: [{ slug: 'strawberry-netting', tier: 'must', checked: false }],
           })],
         },

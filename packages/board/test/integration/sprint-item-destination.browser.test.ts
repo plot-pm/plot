@@ -32,7 +32,7 @@ const sprintCard = () =>
   sprint({
     slug: SPRINT_SLUG,
     title: 'A sprint',
-    phase: 'active',
+    phase: 'Active',
     members: [
       { slug: KNOWN_SLUG, text: '', tier: 'must', checked: false, known: true },
       { slug: UNKNOWN_SLUG, text: '', tier: 'must', checked: false, known: false },

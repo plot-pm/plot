@@ -708,19 +708,19 @@ const aWholeSmallEstate = (): Scenario => ({
       // back-reference, so joining on the card's field showed 5 of 19. A sprint
       // with a file is authoritative about who is in it.
       sprint({
-        slug: 'spring-planting', title: 'Spring planting', phase: 'active',
+        slug: 'spring-planting', title: 'Spring planting', phase: 'Active',
         members: [
           { slug: 'plant-tomatoes', tier: 'must', checked: false },
           { slug: 'fix-leaky-hose', tier: 'must', checked: false },
         ],
       }),
       sprint({
-        slug: LONG_SPRINT, title: LONG_SPRINT, phase: 'active',
+        slug: LONG_SPRINT, title: LONG_SPRINT, phase: 'Active',
         members: [{ slug: 'drip-irrigation', tier: 'should', checked: false }],
       }),
-      sprint({ slug: 'summer-harvest', title: 'Summer harvest', phase: 'active' }),
+      sprint({ slug: 'summer-harvest', title: 'Summer harvest', phase: 'Active' }),
       sprint({
-        slug: 'autumn-tidy', title: 'Autumn tidy', phase: 'closed',
+        slug: 'autumn-tidy', title: 'Autumn tidy', phase: 'Closed',
         members: [
           { slug: 'harvest-apples', tier: 'must', checked: true },
           { slug: 'lettuce-bolted', tier: 'must', checked: true },
@@ -1090,7 +1090,7 @@ const aSprintThatDeliversAndFinds = (): Scenario => {
  * count their rows.
  */
 const PHONE_SPRINT = sprint({
-  slug: 'plot-runs-axsy-unattended', title: 'Plot runs axsy unattended', phase: 'active', release: '2.42.0',
+  slug: 'plot-runs-axsy-unattended', title: 'Plot runs axsy unattended', phase: 'Active', release: '2.42.0',
   members: [
     { slug: 'phone-design-plan', tier: 'must', checked: false },
     { slug: 'phone-delivered-plan', tier: 'must', checked: true },
