@@ -27,6 +27,7 @@ Plot 3.1.0 is the planning core for one person and their coding agent. This spri
 
 ### Could Have
 - [x] [reconcile-asks-no-desk-rule] The reconcile scan asks no desk rule (#4307) <!-- pr: #4310, branch: bug/reconcile-asks-no-desk-rule -->
+- [ ] [the-plan-header-names-its-status] The plan header names its status (#4317) <!-- pr: #4318, branch: bug/the-plan-header-names-its-status -->
 
 <!-- add items here -->
 
@@ -49,3 +50,4 @@ Plot 3.1.0 is the planning core for one person and their coding agent. This spri
 - 2026-12-19: Added [the-board-shows-a-planned-sprint] to Should — triage of the open tickets for the 3.2.0 sprint, 2026-12-19
 - 2026-12-19: Added [pr-merged-reads-only-the-asked-branch] to Should — triage of the open tickets for the 3.2.0 sprint, 2026-12-19
 - 2026-12-19: Added [reconcile-asks-no-desk-rule] to Could — triage of the open tickets for the 3.2.0 sprint, 2026-12-19
+- 2026-12-19: Added [the-plan-header-names-its-status] to Could — jwloka asked for it in the 3.2.0 sprint as Could, 2026-12-19
