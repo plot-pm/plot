@@ -4,7 +4,6 @@ import { answered, failed, type PortResult } from '../port-result.ts';
 import type { PlanRecord, PlanStore } from '../ports/plan-store.ts';
 import type { Refs } from '../ports/refs.ts';
 import { branchPlanSet, isPlanBlob, type BranchPlanTree } from '../rules/branch-plans.ts';
-import { sprintRecordOf } from '../rules/sprint-record.ts';
 import { designDocsIn, storyRecordOf } from '../rules/story-record.ts';
 import { verificationClaimLines } from '../rules/verification-record.ts';
 import { shownSprintFiles } from './shown-sprints.ts';
@@ -149,7 +148,7 @@ const readMarkdown = async (
 };
 
 /**
- * The Planning, Committed and Active sprints at `ref`, read by `shownSprintFiles` and parsed by `sprintRecordOf`.
+ * The Planning, Committed and Active sprints at `ref`, read and parsed by `shownSprintFiles`.
  *
  * @param refs - the ref reader.
  * @param ref - the ref to read, such as `origin/main`.
@@ -161,12 +160,7 @@ const readMarkdown = async (
 export const readSprints = async (refs: Refs, ref: string, sprintDir: string): Promise<PortResult<SprintsValue>> => {
   const read = await shownSprintFiles(refs, ref, sprintDir);
   if (!read.ok) return failed();
-  return answered(
-    read.value.flatMap(({ path, text }) => {
-      const sprint = sprintRecordOf(text, path);
-      return sprint === null ? [] : [{ path, sprint }];
-    }),
-  );
+  return answered(read.value.map(({ path, sprint }) => ({ path, sprint })));
 };
 
 /**

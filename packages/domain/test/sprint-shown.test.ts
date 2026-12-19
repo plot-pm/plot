@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { answered, failed, type PortResult } from '../src/port-result.ts';
 import type { Refs, TreeBlob } from '../src/ports/refs.ts';
 import { sprintIsActive, sprintIsShown } from '../src/rules/sprint-shown.ts';
+import { sprintRecordOf } from '../src/rules/sprint-record.ts';
 import { shownSprintFiles } from '../src/workflows/shown-sprints.ts';
 
 describe('sprintIsShown', () => {
@@ -82,7 +83,15 @@ describe('shownSprintFiles', () => {
       },
     );
     const read = await shownSprintFiles(refs, 'origin/main', 'docs/sprints');
-    expect(read).toEqual(answered([{ path: 'docs/sprints/2026-W49-active.md', text: sprintText('Active') }]));
+    expect(read).toEqual(
+      answered([
+        {
+          path: 'docs/sprints/2026-W49-active.md',
+          text: sprintText('Active'),
+          sprint: sprintRecordOf(sprintText('Active'), 'docs/sprints/2026-W49-active.md'),
+        },
+      ]),
+    );
   });
 
   it('drops a file whose blob the batch lacks', async () => {

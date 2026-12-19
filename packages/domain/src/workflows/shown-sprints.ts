@@ -1,3 +1,4 @@
+import type { SprintRecord } from '../entities/board-readings.ts';
 import { answered, failed, type PortResult } from '../port-result.ts';
 import type { Refs, TreeBlob } from '../ports/refs.ts';
 import { sprintRecordOf } from '../rules/sprint-record.ts';
@@ -9,6 +10,8 @@ export interface ShownSprintFile {
   readonly path: string;
   /** The sprint file's text. */
   readonly text: string;
+  /** The sprint as `sprintRecordOf` reads it from `text`. */
+  readonly sprint: SprintRecord;
 }
 
 /**
@@ -52,8 +55,8 @@ export const shownSprintFiles = async (
     files.flatMap((blob) => {
       const text = texts.value.get(blob.sha);
       if (text === undefined) return [];
-      const record = sprintRecordOf(text, blob.path);
-      return record !== null && sprintIsShown(record.phase) ? [{ path: blob.path, text }] : [];
+      const sprint = sprintRecordOf(text, blob.path);
+      return sprint !== null && sprintIsShown(sprint.phase) ? [{ path: blob.path, text, sprint }] : [];
     }),
   );
 };
