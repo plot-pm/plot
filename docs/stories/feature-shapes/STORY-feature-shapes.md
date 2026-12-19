@@ -1,7 +1,8 @@
 ---
 title: Feature Shapes for agents
 author: jwloka
-status: active
+status: done
+archived: 2026-12-19
 created: 2026-12-08
 updated: 2026-12-08
 ---
