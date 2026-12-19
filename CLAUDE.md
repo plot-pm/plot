@@ -64,6 +64,20 @@ Plot dog-foods its own config mechanism. Helpers read these via `skills/plot/scr
 - **Writer app:** 5656981
 - **Plan PRs:** required
 - **Shape gates:** on
+<!-- The keys below are read by an installed extension that runs this repository's agents, not by this repository's code. They hold this repository's values for it; public plot ignores them. -->
+- **Worker bound:** 28800
+- **Main repair bound:** 3600
+- **Default branch checks:** CI/validate
+- **Merge checks:** validate
+- **Runner steps:** Install Playwright system packages
+- **Aggregate steps:** Require the selected jobs
+- **Correction budget:** 2
+- **Slice idle after:** 2h
+- **Auto-verify:** false
+- **Auto-design:** false
+- **Auto-review:** true
+- **Release hold:** auto
+- **Review required since:** 2026-10-15T02:17:59Z
 
 <!-- `Review app` names the GitHub App `plot-host.sh commit-status` and
      `plot-commit-status.ts` mint an installation token from to write the
