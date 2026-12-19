@@ -114,10 +114,6 @@ test('state gate: a lifecycle without its rule counts against the debt', () => {
   // above zero and is the assertion the floor was lowered to break. The
   // reporting half is unchanged; what a reader gains is that the report is now
   // also a stop.
-  //
-  // The debt is 1 since 2026-12-19: `BuildState` in `entities/build.ts` lost
-  // `transitions/build.ts` with `remove-the-autonomous-rules`. The fixture
-  // declares two lifecycles: one above the debt.
   const dir = treeWith([
     "import { z } from 'zod';",
     '',
@@ -125,14 +121,11 @@ test('state gate: a lifecycle without its rule counts against the debt', () => {
     '//                             backwards.',
     "export const DemoStateSchema = z.enum(['fresh', 'active', 'retired']);",
     '',
-    '// plot-state: lifecycle alpha — fresh, then retired.',
-    "export const AlphaStateSchema = z.enum(['fresh', 'retired']);",
-    '',
   ].join('\n'));
 
   const got = run(dir);
-  assert.equal(got.status, 1, `two owed rules are over a debt of one:\n${got.stdout}`);
-  assert.match(got.stdout, /lifecycles awaiting a rule: 2/,
+  assert.equal(got.status, 1, `an owed rule is over a floor of zero:\n${got.stdout}`);
+  assert.match(got.stdout, /lifecycles awaiting a rule: 1/,
     `and must be reported rather than hidden:\n${got.stdout}`);
   assert.match(got.stdout, /no transitions\/demo\.ts/,
     `naming the rule that is missing:\n${got.stdout}`);

@@ -620,6 +620,7 @@ keep packages/domain/src/rules/spawn-contract.ts
 keep packages/domain/src/rules/default-branch.ts
 keep packages/domain/src/entities/default-branch.ts
 keep packages/domain/src/entities/build.ts
+keep packages/domain/src/transitions/build.ts
 keep packages/domain/src/entities/identity.ts
 # Bounded process runs: entry/local-checks.ts, entry/ladder.ts and
 # server/role-run-for.ts start and stop processes through these.
