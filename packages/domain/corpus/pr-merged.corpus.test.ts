@@ -178,7 +178,7 @@ const ghStub = (dir: string, one: Case): string => {
     `printf '%s\\n' "$@" >> ${JSON.stringify(argv)}`,
     '[ "$1" = api ] || { echo "stub gh: only gh api is served" >&2; exit 1; }',
     'per=$(sed -nE "s/.*[?&]per_page=([0-9]+).*/\\1/p" <<<"$2"); page=$(sed -nE "s/.*[?&]page=([0-9]+).*/\\1/p" <<<"$2")',
-    `PER="\${per:-30}" PAGE="\${page:-1}" node -e 'let s="";process.stdin.on("data",(d)=>{s+=d;}).on("end",()=>{const per=Number(process.env.PER),from=(Number(process.env.PAGE)-1)*per;const rows=JSON.parse(s).map((r)=>({number:r.number,state:r.mergedAt?"closed":"open",merged_at:r.mergedAt,updated_at:"2026-01-01T00:00:00Z",head:{ref:"b",sha:null},base:{ref:"main"},merge_commit_sha:null}));process.stdout.write(JSON.stringify(rows.slice(from,from+per)));});' <<<'${rows}'`,
+    `PER="\${per:-30}" PAGE="\${page:-1}" node -e 'let s="";process.stdin.on("data",(d)=>{s+=d;}).on("end",()=>{const per=Number(process.env.PER),from=(Number(process.env.PAGE)-1)*per;const rows=JSON.parse(s).map((r)=>({number:r.number,state:r.mergedAt?"closed":"open",merged_at:r.mergedAt,updated_at:"2026-01-01T00:00:00Z",head:{ref:${JSON.stringify(one.branch)},sha:null},base:{ref:"main"},merge_commit_sha:null}));process.stdout.write(JSON.stringify(rows.slice(from,from+per)));});' <<<'${rows}'`,
     '',
   ].join('\n'));
   return argv;

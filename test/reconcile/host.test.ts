@@ -1002,7 +1002,7 @@ test('host: pr-merged still answers not-merged for a genuine PR lookup miss', ()
 // PR's `mergedAt` and asks with no base filter, so such a PR reads as merged.
 test('host: pr-merged reads a PR merged into an integration branch as merged, and asks with no base filter', () => {
   const stubs = makeStubs({ ghJson: JSON.stringify([
-    restRow({ number: 1, merged_at: '2026-11-07T10:00:00Z', base: { ref: 'sprint/card-alignment' } }),
+    restRow({ number: 1, merged_at: '2026-11-07T10:00:00Z', head: { ref: 'feature/one-card-grammar', sha: null }, base: { ref: 'sprint/card-alignment' } }),
   ]) });
   const res = runAllowFail(['pr-merged', 'feature/one-card-grammar'], { env: { PLOT_HOST: 'github' }, stubs });
   assert.equal(res.code, 0, res.stderr);
@@ -6779,7 +6779,7 @@ test('host: pr-merged reads REST with GraphQL unspent, and never asks gh pr list
   for (const graphqlRemaining of [5000, 0]) {
     const stubs = makeStubsRateAware({
       graphqlRemaining,
-      restJson: JSON.stringify([restRow({ number: 3, merged_at: '2026-09-01T00:00:00Z' })]),
+      restJson: JSON.stringify([restRow({ number: 3, merged_at: '2026-09-01T00:00:00Z', head: { ref: 'some-branch', sha: null } })]),
     });
     const out = run(['pr-merged', 'some-branch'], { env: { PLOT_HOST: 'github' }, stubs });
     assert.equal(out.trim(), 'merged');
@@ -8363,7 +8363,7 @@ function makeGhPrMergedStub() {
     `#!/usr/bin/env bash
 printf '%s\\n' "$@" >> ${JSON.stringify(argvFile)}
 if [[ "$*" == *"/pulls?state=all"* ]]; then
-  printf '%s' '${JSON.stringify([restRow({ number: 4, merged_at: '2026-01-01T00:00:00Z' })])}'
+  printf '%s' '${JSON.stringify([restRow({ number: 4, merged_at: '2026-01-01T00:00:00Z', head: { ref: 'feature/x', sha: null } })])}'
 elif [[ "$*" == *"--state open"* ]]; then
   printf '%s' '[{"number":5,"title":"t","state":"OPEN","headRefName":"feature/x","isDraft":false,"url":"u","updatedAt":"x","author":{"login":"a"},"headRefOid":"${'c'.repeat(40)}","mergedAt":null}]'
 fi
@@ -10285,7 +10285,7 @@ node -e '
     const isTarget = i === ${targetIndex};
     const number = isTarget ? ${targetNumber} : 90000 - i;
     rows.push({
-      number, state: "closed", updated_at: "2026-09-01T00:00:00Z", head: { ref: "b", sha: null },
+      number, state: "closed", updated_at: "2026-09-01T00:00:00Z", head: { ref: (q.get("head") || "").split(":").slice(1).join(":"), sha: null },
       merged_at: isTarget ? ${JSON.stringify(targetMergedAt)} : "2026-09-01T00:00:00Z",
       merge_commit_sha: isTarget ? ${JSON.stringify(targetSha)} : "decoy" + i,
       base: { ref: "main" },
