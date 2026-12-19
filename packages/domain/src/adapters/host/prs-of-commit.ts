@@ -2,6 +2,7 @@ import type { Pr, PrState } from '../../entities/pr.ts';
 import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
 import type { Host, HostRefusal } from '../../ports/host.ts';
 import type { BitbucketApi } from './bitbucket-api.ts';
+import { BITBUCKET_LIST_FIELDS } from './bitbucket-pr-listing.ts';
 import type { GithubApi } from './github-api.ts';
 
 /** The rows one GitHub REST page holds at most. */
@@ -151,6 +152,14 @@ export const githubPrsOfCommit = (api: GithubApi): PrsOfCommitReader => {
  * `GET /repositories/{ws}/{repo}/commit/<sha>/pullrequests`, every page through
  * its `next` links.
  *
+ * Every request sends the listing's `fields` filter. Bitbucket's default
+ * representation on this endpoint omits `state` and leaves `source` and
+ * `destination` empty objects, and `+values.source` does not fill them: only
+ * the nested field names do. Measured 2026-12-19 on a merged plan PR: without
+ * the filter every row read as having an unknown state; with
+ * `+values.source` the row carried `source: {}` and no head. Its hashes are
+ * abbreviated to 12 characters, which `planPrOf` compares by prefix.
+ *
  * Bitbucket answers only once it has indexed the repository's commit links:
  * HTTP 202 (indexing started) and HTTP 404 (not indexed, or no such commit)
  * each answer `unaskable` with the reason, never `[]`. Any other refused
@@ -171,7 +180,7 @@ export const bitbucketPrsOfCommit = (api: BitbucketApi): PrsOfCommitReader => {
     prsOfCommit: async (sha) => {
       refusal = null;
       const prs: Pr[] = [];
-      let path = `/repositories/{ws}/{repo}/commit/${sha}/pullrequests?pagelen=50`;
+      let path = `/repositories/{ws}/{repo}/commit/${sha}/pullrequests?pagelen=50&fields=${BITBUCKET_LIST_FIELDS}`;
       for (let page = 1; path !== ''; page += 1) {
         if (page > PAGE_CAP) return refuse(`the PRs of commit ${sha} hold more than ${PAGE_CAP} pages`);
         const asked = await api.request({ method: 'GET', path, label: `PRs of commit ${sha}, page ${page}` });
