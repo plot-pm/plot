@@ -20,10 +20,13 @@ Plot 3.1.0 is the planning core for one person and their coding agent. This spri
 
 ### Should Have
 - [ ] [the-docs-say-each-thing-once] The docs say each thing once <!-- pr: #4312, branch: docs/how-plot-fits-ci-and-review -->
+- [ ] [the-board-shows-a-planned-sprint] The board shows a planned sprint (#4308) <!-- pr: #4309, branch: bug/the-board-shows-a-planned-sprint -->
+- [ ] [pr-merged-reads-only-the-asked-branch] pr-merged reads only the asked branch (#4241) <!-- pr: #4311, branch: bug/pr-merged-reads-only-the-asked-branch -->
 
 <!-- add items here -->
 
 ### Could Have
+- [ ] [reconcile-asks-no-desk-rule] The reconcile scan asks no desk rule (#4307) <!-- pr: #4310, branch: bug/reconcile-asks-no-desk-rule -->
 
 <!-- add items here -->
 
@@ -43,3 +46,6 @@ Plot 3.1.0 is the planning core for one person and their coding agent. This spri
 <!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
 - 2026-12-19: Started early, on the day it was planned, so the board shows it (it lists Active sprints only); the path measurement stays on 2026-12-21.
 - 2026-12-19: Added [the-docs-say-each-thing-once] to Should — the docs consolidation, jwloka 2026-12-19
+- 2026-12-19: Added [the-board-shows-a-planned-sprint] to Should — triage of the open tickets for the 3.2.0 sprint, 2026-12-19
+- 2026-12-19: Added [pr-merged-reads-only-the-asked-branch] to Should — triage of the open tickets for the 3.2.0 sprint, 2026-12-19
+- 2026-12-19: Added [reconcile-asks-no-desk-rule] to Could — triage of the open tickets for the 3.2.0 sprint, 2026-12-19

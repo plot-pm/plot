@@ -6,7 +6,7 @@
 
 - **State:** Approved
 - **Type:** bug
-- **Sprint:**
+- **Sprint:** one-person-one-agent-path
 - **Issue:** #4307
 - **Assignee:** jwloka
 - **Review:** pr
