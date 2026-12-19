@@ -3,9 +3,7 @@ booking-witness	Booking	Spec	reached	NeverDelivered,NeverStaleDecision,NeverReje
 booking-witness-gave-up	Booking	Spec	reached	NeverGaveUp	-	-
 booking-witness-delivery-race	Booking	Spec	reached	NeverDeliveryRace	-	Start = {"approved"}
 booking-rule-deliver-checks-booking	Booking	Spec	caught	DeliveredMeansMerged	DeliverCheck = "checkout";OneAtATime = TRUE	-
-booking-today-design-replays	Booking	Spec	caught	LegalMoves,NoLostEdit	DesignWrite = "replay";OneAtATime = TRUE	-
-booking-today-design-replays-race	Booking	Spec	caught	LegalMoves	DesignWrite = "replay"	-
-booking-today	Booking	Spec	caught	DeliveredMeansMerged,LegalMoves,NoLostEdit	DeliverCheck = "checkout";DesignWrite = "replay"	-
+booking-rule-design-redecides	Booking	Spec	caught	LegalMoves,NoLostEdit	DesignWrite = "replay";OneAtATime = TRUE	-
 booking-rule-approve-redecides	Booking	Spec	caught	LegalMoves	ApproveWrite = "replay"	Runners = {r1, r2, r3};MaxEdits = 0
 booking-rule-unknown-refuses	Booking	Spec	caught	DeliveredMeansMerged	UnknownReads = "merged"	-
 booking-rule-plain-push	Booking	Spec	caught	NoLostEdit,LegalMoves	PushRule = "force"	-
