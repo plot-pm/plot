@@ -217,18 +217,16 @@ describe('the sync pull request through the entry', () => {
     expect(g.commented).toEqual([5]);
   });
 
-  it('opens nothing from /plot-deliver, which reads no fleet heartbeat', async () => {
+  it('opens it from /plot-deliver in a repository with no runtime, and refreshes an open one', async () => {
     const f = fixture('plot/state');
     deliver(f);
-    const done = await prOnce(f.deps, 'command');
-    expect(done).toEqual({ report: { done: 'unknown', reason: 'fleet-unread' }, code: 1 });
-    expect(f.created).toEqual([]);
+    expect((await prOnce(f.deps, 'command'))?.report).toMatchObject({ done: 'opened' });
+    expect(f.created.length).toBe(1);
 
     const g = fixture('plot/state', {}, [{ number: 5, head: 'plot/state', base: 'main', state: 'OPEN' }]);
     deliver(g);
-    expect((await prOnce(g.deps, 'command'))?.report).toEqual({ done: 'unknown', reason: 'fleet-unread' });
+    expect((await prOnce(g.deps, 'command'))?.report).toMatchObject({ pr: 5 });
     expect(g.created).toEqual([]);
-    expect(g.commented).toEqual([]);
   });
 
   it('reads a state ref the default branch already holds as nothing to open', async () => {

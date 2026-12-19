@@ -46,8 +46,8 @@ import { pushUnderLock, Refused, stateTargetOf, type LadderContext, type Printer
  *
  * `--pr` opens the sync pull request from the state branch to the default
  * branch where a plan reached Delivered on the state ref, or refreshes the open
- * one. No fleet heartbeat is read, so the `command` caller (the default)
- * answers `unknown` (`fleet-unread`) and opens nothing; the `fleetd` caller acts.
+ * one. The planning core runs no fleet, so the `command` caller (the default)
+ * reads no live fleet and acts, as on a repository whose fleet is not running.
  * A state ref that is not a branch gets no pull request.
  */
 
@@ -152,8 +152,9 @@ export const prOnce = async (deps: StateSyncDeps, caller: SyncCaller): Promise<{
   const fetched = await fetchBoth(deps, target, main);
   if (fetched === null) return { report: { done: 'unknown', reason: 'origin-unread' }, code: 1 };
   if (!fetched.stateExists) return { report: { done: 'none', reason: 'no-state-ref' }, code: 0 };
-  // No fleet heartbeat is read, so the command caller cannot tell whether fleetd owns the PR.
-  const done = await syncPrAt({ host: deps.host, refs: deps.refs, record: deps.record }, await sourceOf(deps, target, main), caller, 'unknown');
+  // The planning core runs no fleet, so no fleetd owns the sync PR for the command caller.
+  const fleetLive: boolean | 'unknown' = caller === 'command' ? false : 'unknown';
+  const done = await syncPrAt({ host: deps.host, refs: deps.refs, record: deps.record }, await sourceOf(deps, target, main), caller, fleetLive);
   return { report: { ...done }, code: done.done === 'unknown' || done.done === 'failed' ? 1 : 0 };
 };
 
