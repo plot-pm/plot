@@ -537,6 +537,9 @@ row - `test/reconcile/`, `test/e2e/`, `packages/*/test/`, `packages/domain/corpu
 
 # Kept although a glob above matches it (the plan's kept list).
 keep packages/domain/src/rules/merge-subject.ts
+# Approval clears the phase gate's .plot/hold entries for the plan's branches
+# (entry/approve.ts; review finding F1 on #4297).
+keep packages/domain/src/rules/hold-clear.ts
 keep packages/domain/src/entities/fleet.ts
 keep packages/domain/src/rules/desk-root.ts
 keep skills/plot/scripts/plot-desk-root.sh
