@@ -194,13 +194,13 @@ export const decide = (
  *
  * @param text - the whole of stdin.
  * @param write - where the answer goes.
- * @param args - the command-line arguments; none is read, and stdin is the whole request.
+ * @param _args - the command-line arguments; none is read, and stdin is the whole request.
  * @returns the process exit code — 0 answered, 1 refused, 2 unreadable input.
  */
 export const run = (
   text: string,
   write: (s: string) => void = (s) => process.stdout.write(s),
-  args: readonly string[] = [],
+  _args: readonly string[] = [],
 ): number => {
   let request: Request;
   try {
