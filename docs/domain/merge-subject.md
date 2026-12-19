@@ -56,20 +56,19 @@ A subject refused for age is reported rather than silently dropped: the scan foo
 
 | Reader | What it does | What holds it |
 |---|---|---|
-| wave gate, queue | offers the next slice | nothing needed — opening a slice is reversible |
-| auto-dispatch | calls an agent free | an agent's branch has a claim ref and never reaches the subject arm |
-| auto-delivery | starts a delivery | `allSlicesConfirmed` reads a subject-only branch as `unknown`, so no tick starts one |
+| wave gate | offers the next slice | nothing needed — opening a slice is reversible |
+| delivery | starts a delivery | `allSlicesConfirmed` reads a subject-only branch as `unknown`, so the delivery check refuses |
 | the board's Deliver control | offers a delivery to a person | the same rule, so the control does not offer what the re-gate behind it refuses |
 | the plan's status word | renders a word | nothing needed — a status word starts no action |
-| reap, ref deletion | removes a desk or a ref | both read the host's `mergedAt` |
+| ref deletion | removes a ref | reads the host's `mergedAt` |
 | release booking | names the tag that shipped a PR merged into another branch | the host's `mergedAt` already says the PR merged; the subject only locates the default branch's merge that carried it, and only where ancestry answers no |
-| the release scope's tag arm | books a Delivered plan whose every slice PR first shipped in the version's tag | `readTagSlices` (`packages/fleet/src/shared/release-tag-slices.ts`) takes a slice PR's merge commit from its subject, and `releaseTag` books only where every non-deferred slice has one inside the tag; a slice with no subject books nothing |
+| the release scope's tag arm | books a Delivered plan whose every slice PR first shipped in the version's tag | `readTagSlices` (`packages/board/src/server/release-tag-slices.ts`) takes a slice PR's merge commit from its subject, and `releaseTag` books only where every non-deferred slice has one inside the tag; a slice with no subject books nothing |
 
 **The release chain reads a subject as carriage, not as landing.** `walkReleaseChain` (`packages/board/src/server/entry/release-chain-walk.ts`) follows a PR merged into a non-default branch to the merge on the default branch that carried it. A branch rewritten after the PR merged makes ancestry answer no for that merge. `carriesMergeOf` then reads the subjects of the commits that merge brought, and a whole-line match for the PR's number and head branch proves the hop. A form with no `<number>` proves nothing here. Both `plot-deliver.mjs --release` and the reconcile scan's section 6 take this path for a PR whose own merge commit no `vX.Y.Z` tag contains.
 
 `allSlicesConfirmed(meta, pulse, complete)` is `allSlicesMerged`'s answer with one refusal added: a non-deferred branch carrying `evidence: "subject"` makes the answer `unknown`. `unknown` rather than `not-merged`, because the work is probably in and unconfirmed — and `unknown` is what makes a caller wait.
 
-**The fields are declared on the entity or the rule reads nothing.** `BranchSchema` is a plain `z.object` and strips a key it does not declare, so a scan emitting `evidence` against a schema without it would reach the rule with the field gone, the rule would answer as `allSlicesMerged` does, and a test building its pulse as a typed literal would stay green. Both fields are declared, and the tick tests parse their pulses.
+**The fields are declared on the entity or the rule reads nothing.** `BranchSchema` is a plain `z.object` and strips a key it does not declare, so a scan emitting `evidence` against a schema without it would reach the rule with the field gone, the rule would answer as `allSlicesMerged` does, and a test building its pulse as a typed literal would stay green. Both fields are declared, and the tests parse their pulses.
 
 ## The cost
 
