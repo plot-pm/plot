@@ -111,7 +111,8 @@ export const divergedTips = (
  * @param local - the local heads, in listing order.
  * @param aheadOf - branch name → whether its local tip contains its remote
  *   tip, for the pairs {@link divergedTips} names.
- * @returns the remote branches in listing order, then the local-only ones.
+ * @returns the remote branches in listing order, then the local-only ones;
+ *   a ref listing names each branch once per side.
  */
 export const cardBranchTips = (
   remote: readonly ListedTip[],
@@ -120,19 +121,11 @@ export const cardBranchTips = (
 ): CardBranchTip[] => {
   const localOf = new Map(local.map((tip) => [tip.branch, tip.sha] as const));
   const remoteNames = new Set(remote.map((tip) => tip.branch));
-  const shown: CardBranchTip[] = [];
-  const seen = new Set<string>();
-  for (const { branch, sha } of remote) {
-    if (seen.has(branch)) continue;
-    seen.add(branch);
+  const shown = remote.map(({ branch, sha }): CardBranchTip => {
     const mine = localOf.get(branch);
-    const ahead = mine !== undefined && mine !== sha && aheadOf.get(branch) === 'yes';
-    shown.push(ahead ? { branch, sha: mine, local: true } : { branch, sha, local: false });
-  }
-  for (const { branch, sha } of local) {
-    if (remoteNames.has(branch) || seen.has(branch)) continue;
-    seen.add(branch);
-    shown.push({ branch, sha, local: true });
-  }
-  return shown;
+    return mine !== undefined && mine !== sha && aheadOf.get(branch) === 'yes'
+      ? { branch, sha: mine, local: true }
+      : { branch, sha, local: false };
+  });
+  return [...shown, ...local.filter(({ branch }) => !remoteNames.has(branch)).map(({ branch, sha }) => ({ branch, sha, local: true }))];
 };
