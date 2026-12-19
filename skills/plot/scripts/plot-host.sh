@@ -2184,6 +2184,14 @@ rest_pr_state() { # $1=owner/repo $2=PR number or branch; returns 3 when the bra
 # run newest-created first, as `gh pr list` does; `--since` walks `sort=updated`
 # instead and stops at the first page that reaches the stamp. A failed page fails
 # the whole list, so no partial array is printed.
+#
+# THE ROW'S OWN HEAD DECIDES; `head=` IS A PREFILTER. Where `$head_args` names one
+# branch, a page that holds a row of another head stops the paging and fails the
+# list with a message naming the branch, so `pr-merged` answers `unknown` and the
+# other `gh_head_prs` readers exit 3. Measured 2026-12-19 (#4241): GitHub ignored
+# `head=<owner>:branch/that-never-existed-xyz`, returned every PR in 43 pages over
+# 41.3 s, and `pr-merged` printed `merged`. A page that mixes the asked head with
+# another fails too: a partly ignored filter is not a listing to answer from.
 gh_pr_list_routed() {
   local page=1 pages='' repo n="${limit:-30}" sel
   if [ "$route" != rest ] || [ "$rich" = 1 ]; then
@@ -2194,7 +2202,7 @@ gh_pr_list_routed() {
   sel='def keep: .updated_at > $s and (if $st == "merged" then .merged_at != null elif $st == "closed" then .merged_at == null else true end);'
   while [ "$page" -gt 0 ]; do
     pages="$pages$(gh api "repos/$repo/pulls?state=${state/merged/closed}&per_page=100&page=$page${since:+&sort=updated&direction=desc}${head_args[1]:+&head=${repo%%/*}:${head_args[1]}}")" || return
-    page="$(jq -s --arg st "$state" --arg s "$since" --argjson n "$n" --argjson p "$page" "$sel"'if (.[-1] | length) == 100 and ([.[][] | select(keep)] | length) < $n and .[-1][-1].updated_at > $s then $p + 1 else 0 end' <<<"$pages")" || return
+    page="$(jq -s --arg st "$state" --arg s "$since" --arg h "${head_args[1]-}" --argjson n "$n" --argjson p "$page" "$sel"'if $h != "" and any(.[-1][]; .head.ref != $h) then "pr-list: the host ignored head=\($h): page \($p) holds a PR of another branch\n" | halt_error(1) elif (.[-1] | length) == 100 and ([.[][] | select(keep)] | length) < $n and .[-1][-1].updated_at > $s then $p + 1 else 0 end' <<<"$pages")" || return
   done
   jq -cs --arg st "$state" --arg s "$since" --argjson n "$n" "$sel"'[.[][] | select(keep)] | sort_by(-.number) | .[:$n] | map({number, title, state: (if .merged_at then "MERGED" else (.state | ascii_upcase) end), headRefName: .head.ref, baseRefName: .base.ref, isDraft: (.draft // false), url: .html_url, updatedAt: .updated_at, author: {login: (.user.login // "")}, headRefOid: .head.sha, mergedAt: .merged_at, mergeCommit: (if .merged_at then {oid: .merge_commit_sha} else null end)})' <<<"$pages"
 }

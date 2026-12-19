@@ -331,9 +331,11 @@ describe('Host reads the git host', () => {
     // The operation this slice added to plot-host.sh. `unknown` is a payload:
     // every caller of this is deciding whether to remove something, so a host
     // that cannot be asked must not answer `not-merged`.
-    const answer = await hostShell(context).prMerged('branch/that-never-existed-xyz');
+    // A `feature/` name, because GitHub ignores `head=` for a `branch/` prefix
+    // (#4241); a branch that never existed never reads `merged`.
+    const answer = await hostShell(context).prMerged('feature/that-never-existed-xyz');
     if (isAnswered(answer)) {
-      expect(['merged', 'not-merged', 'unknown']).toContain(answer.value);
+      expect(['not-merged', 'unknown']).toContain(answer.value);
     } else {
       // A machine without host credentials cannot reach the host, and the port
       // says so rather than guessing. Which of the two refusals it gives is the
@@ -345,7 +347,7 @@ describe('Host reads the git host', () => {
       // again — which is the defect the two tests above were just fixed for.
       expect(['failed', 'unaskable']).toContain(answer.why);
     }
-  });
+  }, 30_000);
 
   it('answers for its own limit, and every reading says how it knows', async () => {
     // AGAINST THE REAL HOST, so the header path is exercised rather than
@@ -372,7 +374,7 @@ describe('Host reads the git host', () => {
       // reports no spend against one either.
       if (reading.basis === 'predicted') expect(reading.limit).toBeGreaterThan(0);
     }
-  });
+  }, 30_000);
 });
 
 describe('the package hides the adapters', () => {

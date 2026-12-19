@@ -84,6 +84,7 @@ if [ "$1" = api ]; then
       st=$(printf '%s' "$q" | sed -n 's/.*state=\\([a-z]*\\).*/\\1/p')
       pg=$(printf '%s' "$q" | sed -n 's/.*[?&]*page=\\([0-9]*\\).*/\\1/p')
       hd=$(printf '%s' "$q" | sed -n 's/.*head=[^:]*:\\([^&]*\\).*/\\1/p')
+      [ -z "\${IGNORE_HEAD:-}" ] || hd=
       so=$(printf '%s' "$q" | sed -n 's/.*sort=\\([a-z]*\\).*/\\1/p')
       jq -c --arg st "$st" --argjson pg "\${pg:-1}" --arg hd "$hd" --arg so "$so" '
         map(select($st == "all" or .state == $st)) | map(select($hd == "" or .head.ref == $hd))
@@ -129,9 +130,9 @@ const pristineEnv = () => {
   return env;
 };
 
-/** Runs `plot-host.sh pr-list …` in the sandbox: exit code, both streams, and the stub's argv log. */
-const prList = (box: ReturnType<typeof sandbox>, args: string[], env: Record<string, string> = {}) => {
-  const res = spawnSync('bash', [adapter, 'pr-list', ...args], {
+/** Runs `plot-host.sh <op> …` in the sandbox: exit code, both streams, and the stub's argv log. */
+const hostOp = (box: ReturnType<typeof sandbox>, op: string, args: string[], env: Record<string, string> = {}) => {
+  const res = spawnSync('bash', [adapter, op, ...args], {
     cwd: box.root,
     encoding: 'utf8',
     env: {
@@ -150,6 +151,9 @@ const prList = (box: ReturnType<typeof sandbox>, args: string[], env: Record<str
   const calls = fs.existsSync(box.calls) ? fs.readFileSync(box.calls, 'utf8').trim().split('\n').filter(Boolean) : [];
   return { code: res.status, stdout: res.stdout, stderr: res.stderr, calls };
 };
+
+/** Runs `plot-host.sh pr-list …` in the sandbox. */
+const prList = (box: ReturnType<typeof sandbox>, args: string[], env: Record<string, string> = {}) => hostOp(box, 'pr-list', args, env);
 
 const restCalls = (calls: string[]) => calls.filter((c) => c.startsWith('api repos/'));
 const graphqlCalls = (calls: string[]) => calls.filter((c) => c.startsWith('pr list'));
@@ -328,4 +332,46 @@ test('pr-list: --rich-open asks its terminal half over REST and its open half ov
   const rows = out.stdout.trim().split('\n').map((l) => JSON.parse(l));
   assert.deepEqual(rows.map((r) => r.number).sort(), [1, 2, 4, 7, 8], 'the terminal rows, from REST');
   assert.ok(rows.every((r) => r.checks === 'unknown'));
+});
+
+// AN IGNORED `head=` FILTER FAILS THE QUESTION (#4241). GitHub returned every PR
+// of the repository for `head=<owner>:branch/that-never-existed-xyz`, 43 pages in
+// 41.3 s, and `pr-merged` printed `merged`. The stub's `IGNORE_HEAD` answers the
+// whole fixture whatever `head=` asks, as GitHub did.
+const OTHER_HEADS = Array.from({ length: 250 }, (_, i) => restPr(i + 1, { state: 'closed', merged: true }));
+const ASKED = 'feature/asked';
+
+test('pr-merged: an ignored head filter answers unknown after one page', () => {
+  const out = hostOp(sandbox({ prs: OTHER_HEADS }), 'pr-merged', [ASKED, '--repo', 'o/r'], { IGNORE_HEAD: '1' });
+  assert.equal(out.code, 0, out.stderr);
+  assert.equal(out.stdout.trim(), 'unknown');
+  assert.match(out.stderr, /ignored head=feature\/asked/);
+  assert.equal(restCalls(out.calls).length, 1, 'one page, not every page of the repository');
+});
+
+for (const op of ['pr-merged-heads', 'pr-merge-commit']) {
+  test(`${op}: an ignored head filter exits 3 and prints no other branch's answer`, () => {
+    const out = hostOp(sandbox({ prs: OTHER_HEADS }), op, [ASKED, '--repo', 'o/r'], { IGNORE_HEAD: '1' });
+    assert.equal(out.code, 3, out.stderr);
+    assert.equal(out.stdout, '');
+    assert.match(out.stderr, /ignored head=feature\/asked/);
+    assert.equal(restCalls(out.calls).length, 1);
+  });
+}
+
+test('pr-merged: an honoured head filter still answers merged from one page', () => {
+  const prs = [...OTHER_HEADS, restPr(300, { state: 'closed', merged: true, head: ASKED })];
+  const out = hostOp(sandbox({ prs }), 'pr-merged', [ASKED, '--repo', 'o/r']);
+  assert.equal(out.code, 0, out.stderr);
+  assert.equal(out.stdout.trim(), 'merged');
+  assert.equal(restCalls(out.calls).length, 1);
+});
+
+test('pr-merged: a page that mixes the asked head with another fails rather than answering from the asked row', () => {
+  const prs = [restPr(1, { state: 'closed', merged: true, head: ASKED }), restPr(2, { state: 'closed', merged: true })];
+  const merged = hostOp(sandbox({ prs }), 'pr-merged', [ASKED, '--repo', 'o/r'], { IGNORE_HEAD: '1' });
+  assert.equal(merged.stdout.trim(), 'unknown');
+  const heads = hostOp(sandbox({ prs }), 'pr-merged-heads', [ASKED, '--repo', 'o/r'], { IGNORE_HEAD: '1' });
+  assert.equal(heads.code, 3);
+  assert.equal(heads.stdout, '');
 });
