@@ -22,7 +22,7 @@ Three things follow, and they are the whole design:
 
 - **What you approved is what ships.** The plan freezes at approval and stays in the repo, so what was agreed can be compared against what merged — months later, by anyone.
 - **Parallel work needs no supervision.** Agents claim branches through git itself. Two agents cannot quietly redo each other's work.
-- **Throughput never outruns review.** A slice merges only when its pull request carries a passing `plot/review` status on its current head. A team chooses who lands it: a person, or the fleet inside the active sprint's scope ([what runs by itself](docs/automation-spectrum.md)). Where the repository's ruleset requires the `plot/main` status that fleetd writes, GitHub refuses a merge into a red `main`, a person's merge included.
+- **Throughput never outruns review.** A slice merges only when its pull request carries a passing `plot/review` status on its current head. A person lands it, through the board or `plot-ask.mjs merge`, and the merge refuses a red or pending default branch ([what runs by itself](docs/automation-spectrum.md)).
 
 Every step is something you could do by hand. Claiming a branch is `git push`. Giving an agent a workspace is `git worktree add`. Checking what is in flight is reading refs. **That is also the exit:** stop using Plot and your plans are still markdown, your claims are still branches. There is nothing to migrate.
 
@@ -77,7 +77,7 @@ Four states and an optional fifth, Design. Each transition is recorded in the pl
      ▼
  Approved ──────────  /plot-implement  branches, worktrees, briefs
      │
-     │                agents work; you or the fleet land what comes back
+     │                agents work; you land what comes back
      │
      ├─ /plot-deliver  every branch merged
      ▼
@@ -104,9 +104,9 @@ Plot answers both without adding a database.
 
 **Claim-by-ref.** An agent takes a branch by pushing a claim commit to it. Two independent claims diverge, so the loser's push is rejected as non-fast-forward and exactly one agent wins. **Git is the lock** — no lock manager, no lease, no coordination file, nothing to fall out of sync. (The commit matters: a branch merely pointing at `main` does not diverge from it, so both pushes would succeed and both agents would think they held it. Plot never force-pushes, which is the other half of why the lock holds.)
 
-**No database is the feature, not the omission.** Orchestrators usually need one because their tickets have no home. Plot's plans *are* the work table and its branches *are* the claims — so there is no second store to fall out of sync with git, and no state that survives being wrong. A killed dispatcher or a dead worker costs nothing: the next read re-derives the truth.
+**No database is the feature, not the omission.** Orchestrators usually need one because their tickets have no home. Plot's plans *are* the work table and its branches *are* the claims — so there is no second store to fall out of sync with git, and no state that survives being wrong. A killed agent costs nothing: the next read re-derives the truth.
 
-### The fleet commands, and the failure each one removes
+### The drift check
 
 **`/plot-reconcile` — derived state is honest, but the estate still drifts.** A read-only sweep for phase/index disagreement, merged-but-undelivered work and stale branches. Prints the remediating commands; you decide what to run.
 
@@ -119,23 +119,23 @@ Each command above answers a question in a terminal, once, and the answer is gon
 | **WAITING ON YOU** | Your actual queue | Act. The only section that needs you. |
 | **WORKING** | Agents implementing now | Nothing. Just look. |
 | **WAITING ON A MACHINE** | CI, merges, pushes in flight | Nothing — unless it is stuck. |
-| **NOT STARTED** | Approved, nobody has taken it | Dispatch it, or decide it waits. |
+| **NOT STARTED** | Approved, nobody has taken it | Start it, or decide it waits. |
 | **QUIET** / **DONE** | Idle, and finished | Nothing. |
 
-Only the top section carries your name. **The length of "waiting on you" is your real WIP limit** — not the number of open tickets, which with a fleet running stops measuring anything a human controls.
+Only the top section carries your name. **The length of "waiting on you" is your real WIP limit** — not the number of open tickets, which stops measuring anything a human controls once agents do the implementing.
 
-Everything shown is derived from git on a timer, so the board never becomes a second source of truth. It can also act — approve, dispatch, deliver, reslice — but each action runs the same skill you would have run in the terminal, and the write endpoints are bound to loopback.
+Everything shown is derived from git on a timer, so the board never becomes a second source of truth. It can also act — approve, implement, deliver, merge — but each action runs the same skill you would have run in the terminal, and the write endpoints are bound to loopback.
 
 ### Who merges, and who does not
 
 | Speed | What belongs here | Why |
 |-------|-------------------|-----|
-| **Automate** | Creating branches, moving symlinks, cutting an RC tag, watching the fleet | Mechanical, no judgement. Waiting is waste. |
+| **Automate** | Creating branches, moving symlinks, cutting an RC tag, watching CI | Mechanical, no judgement. Waiting is waste. |
 | **Let it run** | Implementing a branch, writing a plan, working a checklist | Where the work happens. Not bottlenecks — the point. |
-| **Your choice, off by default** | Fanning out a fleet, **merging** | A team switches each one on, station by station. |
+| **A person's act** | **Merging** | Plot merges only when a person asks. An extension may add automation. |
 | **Never accelerate** | Approving a plan, deciding to release | Each multiplies what follows it. |
 
-fleetd's merge arm merges a slice PR only after `plot/review` passes on its current head, inside the active sprint's scope, as the Merger App; a repository that declares no `Merger app` on GitHub keeps merging as a person's act. fleetd also writes a `plot/main` status on every open PR into the default branch, and GitHub refuses a merge into a red main only after a person adds `plot/main` to the ruleset's required checks — the conditions and switches of every station are in [docs/automation-spectrum.md](docs/automation-spectrum.md).
+A hand merge, from the board or `plot-ask.mjs merge <pr> <sha>`, re-asks the host and merges pinned to `<sha>`. It refuses a PR a person holds, failing or pending checks, a red or pending default branch, and, where a `Review app` is configured, a head with no passing `plot/review`. Where a `Merger app` is configured, `plot-host.sh pr-merge` merges as that App. The conditions of every station are in [docs/automation-spectrum.md](docs/automation-spectrum.md).
 
 Start with [Working several branches at once](skills/plot/intro-to-using-plot.md#working-several-branches-at-once).
 
@@ -145,7 +145,7 @@ Start with [Working several branches at once](skills/plot/intro-to-using-plot.md
 
 Plot hardcodes no paths. It reads a `## Plot Config` section in your `CLAUDE.md` and adapts to whatever conventions your project already has — `/plot-init` proposes that block for you.
 
-The keys cover plan and sprint directories, branch prefixes, git host and CI, the tracker you read issues from, and how the fleet runs its workers. **The full reference lives in [`plot-config.sh`](skills/plot/scripts/plot-config.sh)**, beside the parser that reads it, so it cannot drift from what is actually supported. The keys that switch automation on are listed with their defaults in [`docs/automation-spectrum.md`](docs/automation-spectrum.md).
+The keys cover plan and sprint directories, branch prefixes, git host and CI, the tracker you read issues from, and the commands that start each agent. **The full reference lives in [`plot-config.sh`](skills/plot/scripts/plot-config.sh)**, beside the parser that reads it, so it cannot drift from what is actually supported. The keys that switch automation on are listed with their defaults in [`docs/automation-spectrum.md`](docs/automation-spectrum.md).
 
 ### Which stacks Plot drives
 
@@ -157,7 +157,7 @@ The keys cover plan and sprint directories, branch prefixes, git host and CI, th
 | `Tracker` | `github`, `jira` | No tracker declared answers `unaskable` on every operation, including the one write. |
 | `CI` | `github-actions`, `jenkins` | Anything else resolves to a connector that reaches nothing and says so. |
 
-`CI: jenkins` reads builds through the Jenkins client, in process in fleetd and through `jen` in the shell scripts; `Jenkins instance` names the instance.
+`CI: jenkins` reads builds through the Jenkins client, in process in the board and through `jen` in the shell scripts; `Jenkins instance` names the instance.
 
 ---
 
