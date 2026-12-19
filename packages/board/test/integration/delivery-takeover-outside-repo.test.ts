@@ -14,13 +14,14 @@ import { fetchRaw, REPO_ROOT, startServer } from '../helpers.ts';
  * A board extension outside the repository with the id `delivery` and a client
  * module takes over the built-in Delivery tab: the board lists it once, the
  * page shows one Delivery tab that mounts the outside client, and the client
- * receives the board payload and the board's open-plan action through its
- * context. The page opens no event stream, so `context.onEvent` delivers nothing.
+ * receives the board payload, a message of the board's `/api/events` stream
+ * and the board's open-plan action through its context.
  */
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.resolve(here, '../fixtures/tiny-garden');
 const PLAN_FILE = '2026-03-01-plant-tomatoes.md';
+const EVENT = '{"type":"fixture-event"}';
 
 /** The extension module: plain JavaScript with no import at all. */
 const MODULE = `
@@ -99,9 +100,13 @@ describe('an outside delivery extension with a client takes over the Delivery ta
     expect(answer.body).toBe(CLIENT);
   });
 
-  it('shows one Delivery tab that mounts the outside client, which opens a plan', async () => {
+  it('shows one Delivery tab that mounts the outside client, which hears the stream and opens a plan', async () => {
     const page = await browser!.newPage();
     try {
+      // The board's one stream answers with a message, as the event hub sends one.
+      await page.route('**/api/events', (route) =>
+        route.fulfill({ status: 200, contentType: 'text/event-stream', body: `data: ${EVENT}\n\n` }),
+      );
       await page.goto(`http://localhost:${server!.port}/?tab=delivery`);
       const nav = page.getByRole('navigation', { name: 'Views' });
       await nav.getByRole('button', { name: 'Delivery' }).waitFor({ timeout: 10_000 });
@@ -110,6 +115,7 @@ describe('an outside delivery extension with a client takes over the Delivery ta
       expect(await page.locator('[data-extension-tab="delivery"]').count()).toBe(1);
 
       const tab = page.locator('[data-extension-tab="delivery"]');
+      await expect.poll(() => tab.locator('[data-fixture-events] li').first().textContent(), { timeout: 10_000 }).toBe(EVENT);
       await expect.poll(() => tab.locator('[data-fixture-board]').textContent(), { timeout: 10_000 }).toMatch(/^columns [1-9]/);
 
       await tab.getByRole('button', { name: 'Open the fixture plan' }).click();

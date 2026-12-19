@@ -590,6 +590,10 @@ keep packages/board/src/server/entry/pr-hold.ts
 keep packages/board/src/server/pr-hold-route.ts
 keep packages/board/src/server/pr-hold-view.ts
 keep packages/board/src/server/channel-events.ts
+# The page's listener on GET /api/events throttles its refetches with this
+# rule, and hands each message to an extension's onEvent (review finding F5
+# on #4297).
+keep packages/domain/src/rules/event-window.ts
 # The board registers the readings Discovery and Planning show, and the mock
 # estate, from these kept files at start (review finding F6 on #4279).
 keep packages/board/src/server/planning-readings.ts

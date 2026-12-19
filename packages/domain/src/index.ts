@@ -516,4 +516,5 @@ export * from './rules/plan-open-questions.ts';
 export * from './rules/todo-list.ts';
 export * from './rules/link-icon.ts';
 export * from './rules/scope-tickets.ts';
+export * from './rules/event-window.ts';
 export * from './rules/stream-reopen-delay.ts';

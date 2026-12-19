@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { BoardExtensionContext, BoardExtensionListing } from '../../contract/extension.ts';
 import type { Board } from '../../contract/schema.ts';
 import { boardUrl } from '../lib/board-path.ts';
+import { onBoardEvent } from '../lib/event-listener.ts';
 
 /** Calls an extension's board listener; a listener that throws stays in the extension. */
 const tell = (listener: (board: Board | null) => void, board: Board | null): void => {
@@ -51,6 +52,7 @@ export const ExtensionTab = ({ listing, board, onOpenPlanFile }: ExtensionTabPro
     if (!client || element === null) return;
     setFailure(null);
     const listeners = boardListeners.current;
+    const stops = new Set<() => void>();
     const context: BoardExtensionContext = {
       id,
       apiBase: boardUrl(`/api/ext/${id}/`),
@@ -61,8 +63,14 @@ export const ExtensionTab = ({ listing, board, onOpenPlanFile }: ExtensionTabPro
           listeners.delete(listener);
         };
       },
-      // The board holds no event stream, so no listener is ever called; `onBoard` delivers each polled payload.
-      onEvent: () => () => undefined,
+      onEvent: (listener) => {
+        const stop = onBoardEvent(listener);
+        stops.add(stop);
+        return () => {
+          stops.delete(stop);
+          stop();
+        };
+      },
       openPlanFile: (planFile) => openRef.current(planFile),
     };
     let live = true;
@@ -91,6 +99,7 @@ export const ExtensionTab = ({ listing, board, onOpenPlanFile }: ExtensionTabPro
       live = false;
       cleanup?.();
       listeners.clear();
+      for (const stop of stops) stop();
       element.replaceChildren();
     };
   }, [id, client]);
