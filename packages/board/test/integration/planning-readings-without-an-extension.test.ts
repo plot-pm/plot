@@ -3,14 +3,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { encodePrIndex, PR_INDEX_VERSION } from '@plot-pm/domain/entities/pr-index';
 
 import { fetchBoard, fetchRaw, makeRepo, rmTree, SCRIPTS_DIR, startServer } from '../helpers.ts';
 
 /**
  * A board started with no extension installed reads what Discovery and
- * Planning show from the tracker, the PR index and `origin`: the ticket lanes
- * with open and closed issues, the PR links on cards, the branch and issue page
+ * Planning show from the tracker and `origin`: the ticket lanes
+ * with open and closed issues, the branch and issue page
  * prefixes, and `GET /api/issues/closed`.
  */
 
@@ -73,23 +72,9 @@ describe('the planning readings of a board with no extension', () => {
       '',
     ].join('\n'), { mode: 0o755 });
 
-    const prHome = path.join(scratch, 'pr-index');
     const issueHome = path.join(scratch, 'issue-index');
     const registry = path.join(scratch, 'registry');
-    for (const dir of [prHome, issueHome, registry]) fs.mkdirSync(dir);
-    const at = new Date().toISOString();
-    fs.writeFileSync(path.join(prHome, 'github.json'), encodePrIndex({
-      v: PR_INDEX_VERSION,
-      connector: 'github',
-      watermark: at,
-      complete: true,
-      at,
-      rows: [{
-        number: 12, head: 'feature/garden-bed', state: 'OPEN', draft: false, checks: 'green', review: '',
-        url: 'https://github.com/acme/garden/pull/12', mergeable: 'mergeable',
-      }],
-    }));
-
+    for (const dir of [issueHome, registry]) fs.mkdirSync(dir);
     repo = makeRepo({ plans: [{ name: '2026-12-01-a-garden-bed.md', content: PLAN }] });
     const run = (...args: string[]) => execFileSync('git', args, { cwd: repo, stdio: 'ignore' });
     run('init', '--quiet', '--initial-branch=main');
@@ -100,7 +85,6 @@ describe('the planning readings of a board with no extension', () => {
     env = {
       PLOT_SCRIPTS_DIR: scripts,
       PLOT_PLUGIN_ROOT: registry,
-      PLOT_PR_INDEX_HOME: prHome,
       PLOT_ISSUE_INDEX_HOME: issueHome,
     };
   });
@@ -110,7 +94,7 @@ describe('the planning readings of a board with no extension', () => {
     rmTree(scratch);
   });
 
-  it('answers the ticket lanes, the PR links and the closed issues', async () => {
+  it('answers the ticket lanes and the closed issues', async () => {
     const server = await startServer(repo, env);
     try {
       let board: any = null;
@@ -127,9 +111,6 @@ describe('the planning readings of a board with no extension', () => {
       expect(lanes).toContain('a-garden-bed');
       expect(board.branchUrlBase).toBe('https://github.com/acme/garden/tree/');
       expect(board.issueUrlBase).toBe('https://github.com/acme/garden/issues/');
-      const card = board.columns.flatMap((c: any) => c.cards).find((c: any) => c.slug === 'a-garden-bed');
-      expect(card.prs).toEqual([expect.objectContaining({ number: 12, url: 'https://github.com/acme/garden/pull/12', checks: 'green' })]);
-
       const closed = JSON.parse((await fetchRaw(server.port, '/api/issues/closed')).body);
       expect(closed.absence).toBeNull();
       expect(closed.rows.map((r: any) => r.title)).toEqual(['Buy a spade']);

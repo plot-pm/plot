@@ -102,43 +102,17 @@ export interface Trees {
    */
   markers(path: string, prefix: string): Promise<PortResult<readonly string[]>>;
 
-  /**
-   * Lists the paths a worktree holds on the floor, leftovers dropped.
-   *
-   * The DIRTY PATHS, where {@link isClean} answers only whether there are any.
-   * A monitor comparing two passes needs to know *what* moved, and a boolean
-   * that flips from false to false says nothing across a rename.
-   *
-   * The filter is the operation's reason for existing rather than a
-   * convenience on top of it. Three exclusions apply — Plot's own
-   * `.plot-worker.` records, editor leftovers (`.tmp1`, `.swp`, `.orig`,
-   * `.rej`, `.bak`), and tool scratch directories (`.playwright-mcp`,
-   * `.plot/agents`, `.plot/state`, `.omc/state`). A worker monitor appends its
-   * findings to a file INSIDE the worktree it watches, so an unfiltered
-   * listing would show the monitor's own writing and no two passes could ever
-   * agree.
-   *
-   * Two of the three exclusions match on a nested path, which is why this is
-   * not {@link markers}: that one lists a directory's own entries by name
-   * prefix and cannot see into `.plot/state` at all.
-   *
-   * @param path - the worktree's absolute path.
-   * @returns the paths, relative to the worktree, without their status codes.
-   */
-  dirtyPaths(path: string): Promise<PortResult<readonly string[]>>;
 
   /**
    * Lists the uncommitted paths a desk holds, counted as unlanded work, each
    * still carrying its two-byte `git status --porcelain` status code.
    *
-   * NOT {@link dirtyPaths}, which strips the status code for a monitor
-   * comparing two passes. The reaper's refusal text names the status a
+   * The reaper's refusal text names the status a
    * person would see running `git status` themselves — `?? half-done.txt`,
    * not `half-done.txt` — so this keeps what that reading drops. The
    * exclusions differ too: Plot's own `.plot/state` pulse fixture and two
    * named cleanup files, read from the worktree's own `build.ts` for
-   * generated bundles, rather than {@link dirtyPaths}'s worker-record and
-   * editor-leftover patterns.
+   * generated bundles.
    *
    * @param path - the worktree's absolute path.
    * @returns the porcelain lines, status code and path together.
@@ -159,8 +133,7 @@ export interface Trees {
    * Lists the changed and untracked paths a checkout holds under the given
    * pathspecs, with nothing filtered out.
    *
-   * {@link dirtyPaths} drops generated bundles and leftovers; this operation
-   * reads `git status --porcelain --untracked-files=all` as it stands, so a
+   * Reads `git status --porcelain --untracked-files=all` as it stands, so a
    * modified generated bundle is listed.
    *
    * @param path - the checkout's absolute path.
@@ -183,36 +156,7 @@ export interface Trees {
    */
   locked(path: string): Promise<PortResult<boolean>>;
 
-  /**
-   * Seconds since the newest thing in a desk's tree changed.
-   *
-   * The newest of HEAD's committer time, each dirty path's mtime, and the
-   * mtime of each dirty path's parent below the desk root. The root's own
-   * mtime is never read: the loop rewrites its `.plot-worker.*` records there,
-   * so reading it would make the loop's bookkeeping look like tree activity.
-   *
-   * @param path - the worktree's absolute path.
-   * @returns the quiet seconds, never negative; null where there is nothing to
-   *   read — no directory, or no commit and nothing on the floor. A failure to
-   *   observe is not a long silence.
-   */
-  quietSeconds(path: string): Promise<PortResult<number | null>>;
 
-  /**
-   * Seconds since the newest of the desk's live signals changed: the pass
-   * file `.plot-worker.pass`, the AgentMonitor file
-   * `.plot-worker.monitor.agent.jsonl`, the HEAD commit, and the worker log
-   * `.plot-worker.log`.
-   *
-   * These are records {@link quietSeconds} leaves out: a worker inside a long
-   * prompt run or test run writes no tracked file while its loop and monitor
-   * still move.
-   *
-   * @param path - the worktree's absolute path.
-   * @returns the seconds, never negative; null where none of the four signals
-   *   exists or can be read.
-   */
-  logQuietSeconds?(path: string): Promise<PortResult<number | null>>;
 
   /**
    * Whether the branch carries work the agent committed.

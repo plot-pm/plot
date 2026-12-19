@@ -29,14 +29,17 @@ export {
   startImplement,
   type ImplementStartFailure,
 };
-import { bodyBranch, briefBranchOf, nothingStartableDetail } from './dispatch-reading.ts';
-import { dispatchReadingForPulses } from '@plot-pm/domain/rules/pulse-branch';
-import { startableBranches, type DispatchReadingFor, type NamedBranchRefusal } from '@plot-pm/domain/rules/auto-dispatch';
-import { readAbsentBriefs } from './brief-presence.ts';
+import {
+  bodyBranch,
+  briefBranchOf,
+  noPulseReading,
+  nothingStartableDetail,
+  type DispatchReadingFor,
+  type NamedBranchRefusal,
+} from './dispatch-reading.ts';
 import { originPlanHome } from './origin-plan-home.ts';
 import { readAllBriefSpent, removeBriefSpent } from './brief-spent.ts';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
-import { deliveryReadings } from './delivery-readings.ts';
 import { isSameOrigin, readJsonBody, SLUG_RE } from './http.ts';
 import { lastLines, usableCommand, type IdeaState } from './idea.ts';
 import { localCapability } from './controllers/caller.ts';
@@ -176,9 +179,9 @@ export const implementStatus = (opts: BuildBoardOptions, slug: string): Implemen
 export interface ImplementDeps {
   /** The configured `Implement command`. */
   config?: (opts: BuildBoardOptions, key: string, fallback: string) => string;
-  /** What to do about starting a plan; `dispatchReadingForPulses` over the board's pulses where absent. */
+  /** What to do about starting a plan; {@link noPulseReading} where absent. */
   startReading?: (opts: BuildBoardOptions, slug: string, branch?: string, missingBriefs?: ReadonlySet<string>) => DispatchReadingFor;
-  /** Which of a plan's startable branches have no brief on origin; {@link briefsOf} where absent. */
+  /** Which of a plan's startable branches have no brief on origin; none is read where absent. */
   briefs?: (opts: BuildBoardOptions, slug: string) => BriefsRead | null;
   /** The sprint branch the plan lives on, `''` for the default branch; {@link planHomeOf} where absent. */
   home?: (opts: BuildBoardOptions, slug: string, branch: string | null) => Promise<string>;
@@ -189,23 +192,6 @@ export interface BriefsRead {
   readonly absent: ReadonlySet<string>;
   readonly unread: ReadonlySet<string>;
 }
-
-/**
- * Reads the brief of every startable branch of a plan, over the board's live
- * pulse and its last complete pulse, on `origin/<main>` of the repository.
- *
- * @param opts - the board's options.
- * @param slug - the plan slug.
- * @returns the absent and unread briefs, or `null` where neither pulse names a startable branch.
- */
-export const briefsOf = (opts: BuildBoardOptions, slug: string): BriefsRead | null => {
-  const candidates = new Set<string>();
-  for (const pulse of [deliveryReadings().pulse(opts), deliveryReadings().lastCompletePulse(opts)]) {
-    if (pulse === null) continue;
-    for (const b of startableBranches(pulse, slug, new Set())) candidates.add(b);
-  }
-  return candidates.size === 0 ? null : readAbsentBriefs(opts.repoRoot, [...candidates]);
-};
 
 /**
  * The refusal detail for a `briefed` reading: every startable branch already
@@ -330,11 +316,8 @@ export async function handleImplement(
   // A BRANCHLESS RUN BRIEFS THE FIRST BRANCH WITH NO BRIEF. The absent briefs
   // pick it; a brief that was not read picks nothing, because an unread ref is
   // not an absent brief.
-  const briefs = named.branch === undefined ? (deps.briefs ?? briefsOf)(opts, slug) : null;
-  const reading = (
-    deps.startReading ??
-    ((o, s, b, m) => dispatchReadingForPulses(deliveryReadings().pulse(o), deliveryReadings().pulseComplete(o), deliveryReadings().lastCompletePulse(o), s, b, m))
-  )(opts, slug, named.branch, briefs?.absent);
+  const briefs = named.branch === undefined && deps.briefs !== undefined ? deps.briefs(opts, slug) : null;
+  const reading = (deps.startReading ?? ((_o, s, b) => noPulseReading(s, b)))(opts, slug, named.branch, briefs?.absent);
   if (reading.kind === 'pulse-partial') {
     refuse(409, 'pulse-partial', slug, reading.detail);
     return;

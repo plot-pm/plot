@@ -1,7 +1,5 @@
 import type { PortResult } from '../port-result.ts';
-import type { WorkerActivity } from '../entities/fleet.ts';
 import type { ProcessRow } from '../rules/pid-current.ts';
-import { type ProcessReading, type KnownDeskReadings } from '../entities/desk-readings.ts';
 
 export type { ProcessRow } from '../rules/pid-current.ts';
 
@@ -21,17 +19,6 @@ export interface Processes {
    * @returns true when a process holds the pid.
    */
   isAlive(pid: number): Promise<PortResult<boolean>>;
-
-  /**
-   * Reads the worker state of the agent whose desk is this worktree.
-   *
-   * @param worktree - the worktree's absolute path.
-   * @param hasPr - whether the branch already has a PR; refines `finished`.
-   * @param known - what the caller already read of the desk in this pass.
-   * @returns what the process table and the desk together report; a failure
-   *   where the process table could not be read.
-   */
-  workerState(worktree: string, hasPr: boolean, known?: KnownDeskReadings): Promise<PortResult<ProcessReading>>;
 
   /**
    * Reads the whole process table: one row per process.
@@ -84,20 +71,4 @@ export interface Processes {
    * @returns the elapsed seconds, or null where the pid holds no process.
    */
   uptimeSeconds(pid: number): Promise<PortResult<number | null>>;
-
-  /**
-   * Whether the process tree under a pid is burning CPU.
-   *
-   * Samples the CPU time of the pid and every descendant twice, a short
-   * interval apart, and compares: any growth reads `working`, none reads
-   * `idle`. A child on a core vetoes `idle`; a caller reads it beside a live
-   * pid and never as liveness.
-   *
-   * @param pid - the root of the subtree to sample.
-   * @returns `working` or `idle`; `''` where the pid names no process or is
-   *   not a number — nothing to measure is an answer, not a failure.
-   */
-  activity(pid: number): Promise<PortResult<WorkerActivity>>;
 }
-
-export { type ProcessReading, type KnownDeskReadings } from '../entities/desk-readings.ts';

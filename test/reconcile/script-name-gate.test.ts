@@ -107,9 +107,8 @@ test('script-name gate: the error names the port that answers', () => {
 
   const got = run(dir);
   assert.equal(got.status, 1, got.stdout);
-  assert.match(got.stdout, /`processes` port answers this/,
-    `plot-worker-state.sh must route to processes:\n${got.stdout}`);
-  assert.match(got.stdout, /workerState/, got.stdout);
+  assert.match(got.stdout, /`processes` port carries no op for it/,
+    `plot-worker-state.sh must say no port answers it:\n${got.stdout}`);
   assert.match(got.stdout, /`refs` port answers this/,
     `plot-fleet-scan.sh must route to refs:\n${got.stdout}`);
   assert.match(got.stdout, /pulse/, got.stdout);

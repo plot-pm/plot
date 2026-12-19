@@ -84,7 +84,6 @@ const fixture = (key: string, over: Partial<StateSyncDeps> = {}, prs: unknown[] 
       },
     },
     record: stateSyncFile({ home: path.join(repo, '.git') }),
-    lock: { heartbeats: async () => ({ ok: true, value: [] }) },
     now: Date.now,
     tmpWorktree: () => path.join(root, `wt-${Date.now()}-${Math.random().toString(16).slice(2)}`),
     pushFrom: async (tree, pushRef) => {
@@ -218,23 +217,16 @@ describe('the sync pull request through the entry', () => {
     expect(g.commented).toEqual([5]);
   });
 
-  it('opens it from /plot-deliver with no fleet heartbeat and not with one', async () => {
+  it('opens it from /plot-deliver in a repository with no runtime, and refreshes an open one', async () => {
     const f = fixture('plot/state');
     deliver(f);
     expect((await prOnce(f.deps, 'command'))?.report).toMatchObject({ done: 'opened' });
+    expect(f.created.length).toBe(1);
 
-    const g = fixture('plot/state', { lock: { heartbeats: async () => ({ ok: true, value: [{ name: 'fleetd', at: Date.now() }] }) } });
+    const g = fixture('plot/state', {}, [{ number: 5, head: 'plot/state', base: 'main', state: 'OPEN' }]);
     deliver(g);
-    expect((await prOnce(g.deps, 'command'))?.report).toEqual({ done: 'none', reason: 'fleet-owns-it', pr: null });
+    expect((await prOnce(g.deps, 'command'))?.report).toMatchObject({ pr: 5 });
     expect(g.created).toEqual([]);
-
-    const h = fixture('plot/state', { lock: { heartbeats: async () => ({ ok: true, value: [{ name: 'fleetd', at: Date.now() }] }) } }, [
-      { number: 5, head: 'plot/state', base: 'main', state: 'OPEN' },
-    ]);
-    deliver(h);
-    expect((await prOnce(h.deps, 'command'))?.report).toEqual({ done: 'none', reason: 'fleet-owns-it', pr: 5 });
-    expect(h.created).toEqual([]);
-    expect(h.commented).toEqual([]);
   });
 
   it('reads a state ref the default branch already holds as nothing to open', async () => {

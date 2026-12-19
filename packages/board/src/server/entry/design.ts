@@ -4,12 +4,11 @@ import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { refsRemoteGit } from '@plot-pm/domain/adapters/refs/refs-remote-git';
 import { hostShell } from '@plot-pm/domain/adapters/host/host-shell';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
-import { pinnedTipsFile } from '@plot-pm/domain/adapters/pinned-tips/pinned-tips-file';
 import { runProcess } from '@plot-pm/domain/adapters/run-script';
 import { stateHomeAt } from '@plot-pm/domain/adapters/state-home/state-home-git';
 import { claimTip, type ClaimAnswer } from '@plot-pm/domain/rules/claim';
 import { specRestartArm, type SpecPlanRead } from '@plot-pm/domain/rules/design-work';
-import type { Host, PinnedTips, PortResult, Refs, Trees } from '@plot-pm/domain';
+import type { Host, PortResult, Refs, Trees } from '@plot-pm/domain';
 import type { CommitSubject } from '@plot-pm/domain/ports/refs';
 import {
   designBranch,
@@ -24,7 +23,7 @@ import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
-import type { Printer } from './ladder.ts';
+import { gitTipPin, type Printer, type TipPin } from './ladder.ts';
 
 /**
  * The `node` entry point of a person's spec-run control.
@@ -74,7 +73,7 @@ export interface Context {
   refs: Pick<Refs, 'defaultBranch' | 'remoteHead' | 'commitSubjects' | 'remoteSha' | 'showFile' | 'recordCommit'>;
   host: Pick<Host, 'prState' | 'prCreate' | 'prMerged'>;
   trees: Pick<Trees, 'deleteRemoteBranch'>;
-  pinnedTips: Pick<PinnedTips, 'pin'>;
+  pinnedTips: TipPin;
 }
 
 /** The directory restart marks are written to. */
@@ -345,7 +344,7 @@ export const run = async (
     refs: { ...refsGit(context), remoteSha: refsRemoteGit(context).remoteSha },
     host: hostShell(context),
     trees: treesGit(context),
-    pinnedTips: pinnedTipsFile({ cwd: repoRoot }),
+    pinnedTips: gitTipPin(repoRoot),
   };
   return restart(ctx, parsed.slug, write, warn);
 };

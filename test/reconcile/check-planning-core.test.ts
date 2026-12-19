@@ -42,7 +42,7 @@ const table = (counts: { scripts: number; skills: number; server: number; rules:
 Nothing here.
 `;
 
-const manifest = (o: { runtime?: string; scriptsCount?: number; adds?: string[] } = {}) => `# fixture
+const manifest = (o: { runtime?: string; domain?: string; scriptsCount?: number; adds?: string[]; keeps?: string[] } = {}) => `# fixture
 plan ${PLAN}
 
 group runtime ${o.runtime ?? 'present'}
@@ -57,15 +57,21 @@ group board present
 row 1 \`packages/board/src/server/\`
 glob packages/board/src/server/dispatch
 
-group domain present
+group domain ${o.domain ?? 'present'}
 row 2 \`packages/domain/src/rules/\`
 glob packages/domain/src/rules/queue
 glob packages/domain/src/rules/merge-*
+glob packages/domain/src/workflows/dispatch*
+glob packages/domain/src/ports/fleet-*
+glob packages/domain/src/entities/fleet-*
+glob packages/domain/src/transitions/claim*
+glob packages/domain/src/adapters/fleet/**
 
 group tests present
 row - \`test/reconcile/\`
 
 keep packages/domain/src/rules/merge-subject.ts
+${(o.keeps ?? []).map((k) => `keep ${k}`).join('\n')}
 `;
 
 const BASE: Record<string, string> = {
@@ -257,6 +263,7 @@ test('a SKILL.md naming plot-dispatch passes while its group reads present and i
 
 test('a bundle-inputs.json listing a removed source is refused; a missing one prints the skip line and passes rule 4', withFixture(({ work }) => {
   write(work, { [MANIFEST]: manifest({ runtime: 'removed' }) });
+  git(work, 'rm', '-q', '-r', 'skills/plot/scripts/plot-dispatch.sh', 'skills/plot-dispatch');
   commit(work, 'remove the runtime');
   const missing = run(work);
   assert.equal(missing.status, 0, missing.out);
@@ -319,12 +326,111 @@ test('with the runtime group removed, a fleet file, a SKILL.md naming plot-dispa
     assert.match(r.out, pattern);
   };
   refused({ 'packages/fleet/src/shared/x.ts': 'export const x = 1;\n' },
-    /rule 2: the set grew by 1 file[\s\S]*packages\/fleet\/src\/shared\/x\.ts/);
+    /rule 2: 1 tracked file\(s\) of a removed group:[\s\S]*packages\/fleet\/src\/shared\/x\.ts \(runtime\)/);
   refused({ 'skills/plot/SKILL.md': '# plot\n\nRun `/plot-dispatch` to fan out.\n' },
     /rule 3: skills\/plot\/SKILL\.md:3 names plot-dispatch, which the removed group runtime took out/);
   refused({ 'packages/board/src/server/board.ts': "import { x } from '@plot-pm/fleet/shared/x';\nexport const board = x;\n" },
     /packages\/board\/src\/server\/board\.ts -> packages\/fleet/);
 }));
+
+/** Flips the domain group to removed and deletes its files, on main and on the branch. */
+const removeDomain = (work: string, o: { keeps?: string[] } = {}) => {
+  write(work, { [MANIFEST]: manifest({ domain: 'removed', ...o }) });
+  git(work, 'rm', '-q', 'packages/domain/src/rules/queue.ts', 'packages/domain/src/rules/merge-queue.ts');
+  const sha = commit(work, 'remove the domain group');
+  git(work, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
+  git(work, 'fetch', '-q', '--no-tags', 'origin', 'main:refs/remotes/origin/main');
+  return sha;
+};
+
+test('with the domain group removed, the set holds at zero and the kept merge subject passes', withFixture(({ work }) => {
+  removeDomain(work);
+  const r = run(work);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /rule 2: 4 tracked file\(s\) in the set now, 4 at/);
+  assert.doesNotMatch(r.out, /of a removed group/);
+  assert.match(r.out, /rule 5: every keep line names a tracked file \(1\)/);
+}));
+
+for (const file of [
+  'packages/domain/src/rules/merge-train.ts',
+  'packages/domain/src/workflows/dispatch-wave.ts',
+  'packages/domain/src/ports/fleet-clock.ts',
+  'packages/domain/src/entities/fleet-reading.ts',
+  'packages/domain/src/transitions/claim-slice.ts',
+  'packages/domain/src/adapters/fleet/fleet-shell.ts',
+]) {
+  test(`with the domain group removed, a new file ${file} is refused outright`, withFixture(({ work }) => {
+    removeDomain(work);
+    write(work, { [file]: 'export const back = 1;\n' });
+    commit(work, 'add a removed path back');
+    const r = run(work);
+    assert.notEqual(r.status, 0, r.out);
+    assert.match(r.out, new RegExp(`rule 2: 1 tracked file\\(s\\) of a removed group:[\\s\\S]*${file.replace(/[./]/g, '\\$&')} \\(domain\\)`));
+  }));
+}
+
+test('with the domain group removed, a set file the base already holds is refused, not only growth', withFixture(({ work }) => {
+  write(work, { [MANIFEST]: manifest({ domain: 'removed' }) });
+  commit(work, 'flip the domain group and keep its files');
+  const r = run(work);
+  assert.notEqual(r.status, 0, r.out);
+  assert.doesNotMatch(r.out, /the set grew/);
+  assert.match(r.out, /packages\/domain\/src\/rules\/queue\.ts \(domain\)/);
+  assert.match(r.out, /packages\/domain\/src\/rules\/merge-queue\.ts \(domain\)/);
+}));
+
+test('with the domain group removed, a kept import of a set path is refused naming both, though the base held it', withFixture(({ work }) => {
+  write(work, { 'packages/domain/src/rules/plan.ts': "import { queue } from './queue.js';\nexport const plan = queue;\n" });
+  removeDomain(work);
+  const r = run(work);
+  assert.notEqual(r.status, 0, r.out);
+  assert.match(r.out, /rule 1: packages\/domain\/src holds 1 import\(s\) of a removed group/);
+  assert.match(r.out, /packages\/domain\/src\/rules\/plan\.ts -> packages\/domain\/src\/rules\/queue\.ts \(domain\)/);
+  assert.doesNotMatch(r.out, /gained/);
+}));
+
+test('with the domain group removed, a new file on a keep line is not counted', withFixture(({ work }) => {
+  removeDomain(work, { keeps: ['packages/domain/src/rules/merge-train.ts'] });
+  write(work, { 'packages/domain/src/rules/merge-train.ts': 'export const train = 1;\n' });
+  commit(work, 'a kept file inside a glob');
+  const r = run(work);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /rule 2: 4 tracked file\(s\) in the set now, 4 at/);
+  assert.doesNotMatch(r.out, /of a removed group/);
+}));
+
+test('with the runtime group removed, a script named in a string keeps the ratchet: held, it passes; added, it is refused', withFixture(({ work }) => {
+  write(work, {
+    [MANIFEST]: manifest({ runtime: 'removed' }),
+    'packages/board/src/server/board.ts': "export const hint = 'run plot-dispatch.sh from the plugin';\n",
+  });
+  git(work, 'rm', '-q', '-r', 'skills/plot/scripts/plot-dispatch.sh', 'skills/plot-dispatch');
+  commit(work, 'remove the runtime group; a kept file names its script');
+  git(work, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
+  git(work, 'fetch', '-q', '--no-tags', 'origin', 'main:refs/remotes/origin/main');
+  const held = run(work);
+  assert.equal(held.status, 0, held.out);
+  assert.deepEqual(counts(held.out, 'packages/board/src'), [1, 1]);
+  write(work, { 'packages/board/src/app/hint.ts': "export const again = 'plot-dispatch.sh';\n" });
+  commit(work, 'a second name');
+  const added = run(work);
+  assert.notEqual(added.status, 0, added.out);
+  assert.match(added.out, /rule 1: packages\/board\/src gained 1 reference/);
+}));
+
+test('a keep line that names no tracked file is refused', withFixture(({ work }) => {
+  git(work, 'rm', '-q', 'packages/domain/src/rules/merge-subject.ts');
+  commit(work, 'delete a kept file');
+  const r = run(work);
+  assert.notEqual(r.status, 0, r.out);
+  assert.match(r.out, /rule 5: 1 keep line\(s\) of scripts\/planning-core-removals\.txt name no tracked file:[\s\S]*keep packages\/domain\/src\/rules\/merge-subject\.ts/);
+}));
+
+test('every keep line of the real manifest names a tracked file', () => {
+  const out = spawnSync('node', [path.join(repoRoot, 'scripts', 'planning-core.ts'), 'check', 'HEAD', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' });
+  assert.match(out.stdout, /rule 5: every keep line names a tracked file/, out.stdout + out.stderr);
+});
 
 test('a manifest whose count differs from the table is refused', withFixture(({ work }) => {
   write(work, { [MANIFEST]: manifest({ scriptsCount: 3 }) });

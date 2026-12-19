@@ -1,9 +1,7 @@
 // `stateSyncGateFor` over stand-in ports: what the gate fetches before it
 // diffs, and which of Plot's own writes its path set admits.
 import { describe, expect, it } from 'vitest';
-import { briefPath } from '@plot-pm/domain/rules/brief-path';
-import { HOLD_FILE } from '@plot-pm/domain/rules/hold-clear';
-import { syncPathVerdict } from '@plot-pm/domain/rules/state-sync';
+import { BRIEFS_DIR, HOLD_FILE, syncPathVerdict } from '@plot-pm/domain/rules/state-sync';
 import { stateSyncGateFor } from '../../src/server/entry/state-sync-gate.ts';
 
 const TIP = 'abc1234def';
@@ -35,7 +33,7 @@ const harness = (opts: { files?: readonly string[]; defaultFetch?: 'ok' | 'missi
 
 describe('stateSyncGateFor', () => {
   it('passes a sync diff that carries a brief and the hold file', async () => {
-    const files = ['docs/plans/2026-11-07-x.md', briefPath('feature/state-branch-sync'), HOLD_FILE];
+    const files = ['docs/plans/2026-11-07-x.md', `${BRIEFS_DIR}/state-branch-sync.md`, HOLD_FILE];
     const h = harness({ files });
     const gate = await stateSyncGateFor(h.config as never, h.deps as never);
     if (gate === null || 'unread' in gate) throw new Error('expected a gate');

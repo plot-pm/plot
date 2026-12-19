@@ -31,18 +31,6 @@ export interface TreesFixture {
    */
   markers?: Readonly<Record<string, readonly string[]>>;
   /**
-   * The paths each worktree holds on the floor, keyed by path.
-   *
-   * Already FILTERED, as the port returns them: a fixture states what the
-   * caller would see, not what `git status` printed before the exclusions ran.
-   * A test that wants to prove the filter itself needs the git adapter, since
-   * the filter lives in the shell and a fixture cannot stand in for it.
-   *
-   * A path absent from the table holds nothing — an answer, not a failure,
-   * which is the same direction {@link markers} answers in.
-   */
-  dirty?: Readonly<Record<string, readonly string[]>>;
-  /**
    * The porcelain lines {@link dirtyPathsWithStatus} would read, keyed by
    * path, status code included (`?? half-done.txt`). A path absent from the
    * table holds none.
@@ -88,12 +76,6 @@ export interface TreesFixture {
    * takes for a path it was told about.
    */
   statuses?: Readonly<Record<string, string>>;
-  /**
-   * Seconds since the newest change in each tree, keyed by path. A path absent
-   * from the table reads `null` — nothing to read — and `null` is also how a
-   * test states an unreadable tree.
-   */
-  quiet?: Readonly<Record<string, number | null>>;
   /**
    * What `hasCommits` answers, keyed by path. A path absent from the table
    * reads `unanswerable`, the direction the git adapter fails in.
@@ -202,7 +184,6 @@ export const treesFixture = (fixture: TreesFixture = {}): Trees => {
   const ignoredLines = new Set(fixture.ignored ?? []);
   const clean = new Set(fixture.clean ?? []);
   const markers = fixture.markers ?? {};
-  const dirty = fixture.dirty ?? {};
   const branches = fixture.branches ?? {};
   const statuses = fixture.statuses ?? {};
   const worktrees: readonly Worktree[] = (fixture.worktrees ?? []).map((tree, at) => ({
@@ -238,7 +219,6 @@ export const treesFixture = (fixture: TreesFixture = {}): Trees => {
     markers: async (path, prefix) =>
       answered((markers[path] ?? []).filter((name) => name.startsWith(prefix))),
 
-    dirtyPaths: async (path) => answered(dirty[path] ?? []),
     dirtyPathsWithStatus: async (path) => answered(fixture.dirtyWithStatus?.[path] ?? []),
     continueLock: async (path) => {
       const reading = fixture.continueLocks?.[path] ?? { held: false };
@@ -249,7 +229,6 @@ export const treesFixture = (fixture: TreesFixture = {}): Trees => {
 
     locked: async (path) => answered((fixture.locked ?? []).includes(path)),
 
-    quietSeconds: async (path) => answered<number | null>(fixture.quiet?.[path] ?? null),
 
     hasCommits: async (path) =>
       answered<CommitReading>(fixture.commits?.[path] ?? 'unanswerable'),

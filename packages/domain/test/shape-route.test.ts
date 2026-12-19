@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { RunLogLine } from '../src/ports/run-log.ts';
+import type { RunLogLine } from '../src/entities/run-log-line.ts';
 import type { ArmShape } from '../src/rules/approval-arm.ts';
 import { shapeReadingAt } from '../src/rules/shape-reading.ts';
 import {

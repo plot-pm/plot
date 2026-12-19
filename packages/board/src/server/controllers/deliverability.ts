@@ -2,7 +2,7 @@ import { deliver, refused, type DeliverBranchReading } from '@plot-pm/domain';
 import type { Host, PlanStore, Refs } from '@plot-pm/domain';
 import { commitVerdict, isForeignCommit } from '@plot-pm/domain/rules/commit-evidence';
 import { crossRepoReferences, type CrossRepoReference } from '@plot-pm/domain/rules/cross-repo-reference';
-import { reusedSliceBranches } from '@plot-pm/domain/rules/known-pr';
+import { reusedSliceBranches } from '@plot-pm/domain/rules/branch-reuse';
 
 /**
  * What the shell asks about, and the shape it gets back.

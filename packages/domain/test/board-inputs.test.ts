@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.ts';
-import { emptySnapshot, type Readings, type RepoSnapshot } from '../src/entities/snapshot.ts';
-import { boardInputsFrom } from '../src/workflows/board-inputs.ts';
+import { boardInputsFrom, type BoardInputReadings } from '../src/workflows/board-inputs.ts';
+
+type Readings = BoardInputReadings['readings'];
+type Served = BoardInputReadings;
 
 const AT = 1_700_000_000_000;
 const MAIN = 'a'.repeat(40);
 
-const served = (over: Partial<Readings> = {}, plans: Partial<Extract<Readings['plans'], { state: 'read' }>['value']> = {}): RepoSnapshot => ({
-  generation: 4,
+const served = (over: Partial<Readings> = {}, plans: Partial<Extract<Readings['plans'], { state: 'read' }>['value']> = {}): Served => ({
   readings: {
-    ...emptySnapshot().readings,
     refs: { state: 'read', readAt: AT, value: { entries: [{ ref: 'refs/remotes/origin/main', sha: MAIN }], digest: 'd' } },
     plans: {
       state: 'read',

@@ -1,10 +1,7 @@
-import type { Finding, Landed, StateHomeAnswer } from '@plot-pm/domain';
-import type { SnapshotLink } from '@plot-pm/domain/rules/snapshot-link';
-import type { HeldSnapshot } from '@plot-pm/domain/rules/snapshot-sync';
+import type { Landed, StateHomeAnswer } from '@plot-pm/domain';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { FleetState } from '@plot-pm/domain/ports/fleet-state';
 import { marked } from 'marked';
 import {
   PlanMetaSchema,
@@ -19,7 +16,7 @@ import {
   type SprintCard,
   type StoryCard,
   type StoryCardInput,
-  type FleetReading,
+  type Pulse,
   type PlanMeta,
   type SliceSummary,
   type StoryStatus,
@@ -48,7 +45,7 @@ import type { BoardInputs } from '@plot-pm/domain/workflows/board-inputs';
 import { readPlanningClonePlans } from '@plot-pm/domain/workflows/planning-clone-plans';
 import { activeSprintFiles } from '@plot-pm/domain/workflows/active-sprints';
 import { planningCloneGit, type PlanningCloneAnswer, type PlanningCloneReader } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
-import type { PlanEntry as SnapshotPlanEntry } from '@plot-pm/domain/entities/snapshot';
+import type { PlanEntry as SnapshotPlanEntry } from '@plot-pm/domain/entities/plan-readings';
 import type { StoryRecord } from '@plot-pm/domain/entities/board-readings';
 import {
   allSlicesMerged,
@@ -63,8 +60,6 @@ import {
   timeboxLabel,
   timeboxStanding,
   planStatus as decidePlanStatus,
-  type BuildPort,
-  type ChannelLink,
   ChecksSchema,
   MergeabilitySchema,
   type Checks,
@@ -73,9 +68,7 @@ import {
   type PlanStore,
   type Refs,
   type Scripts,
-  type SliceSpendRecord,
   type Trees,
-  planSpend,
   type PlanSlicesReading,
   FINISHED_PHASES,
   DEFAULT_PHASE_MAP,
@@ -84,49 +77,33 @@ import {
   phaseOfPlan,
   type PhaseMap,
   approverOf,
-  type Detached,
   planRouteOfDocLink,
   answered,
   planOpenQuestions,
   type OpenQuestions,
   lastRelease,
 } from '@plot-pm/domain';
-import type { DefaultBranchStore, MainRunBlockingStore } from '@plot-pm/domain/ports/default-branch';
-import { mainRunBlockedFromFile } from '@plot-pm/domain/rules/main-run-blocked';
-import { checksWaitMsOf } from '@plot-pm/domain/rules/default-branch';
-import type { GateContractReader } from '@plot-pm/domain/ports/gate-contract';
-import { SPAWN_CONTRACT } from '@plot-pm/domain/rules/spawn-contract';
 import { writeTarget } from '@plot-pm/domain/rules/write-target';
 import { isSyncHead } from '@plot-pm/domain/rules/state-sync';
 import { standingConflictAt } from '@plot-pm/domain/workflows/state-sync';
-import type { ReaderLock } from '@plot-pm/domain/ports/reader-lock';
-import type { ProcessProbe } from '@plot-pm/domain/ports/process-probe';
 import { people } from './server-info.ts';
 import {
-  buildShell,
   hostShell,
   planStoreShell,
   planParserPath,
   refsGit,
-  fleetStateVouched,
   scriptsShell,
   scriptsConfigCached,
-  sliceSpendFile,
   treesGit,
-  gateContractFile,
-  readerLockFile,
   TRACKER_PROJECT_KEY_SCHEMES,
 } from '@plot-pm/domain/adapters';
 import { stateSyncFile } from '@plot-pm/domain/adapters/state-sync-record/state-sync-file';
 import type { StateSyncRecord } from '@plot-pm/domain/ports/state-sync-record';
-import { detachedNode } from '@plot-pm/domain/adapters/detached/detached-node';
-import { processProbeSystem } from '@plot-pm/domain/adapters/process-probe/process-probe-system';
 import { planFactsOf, type CardFields, type PlanFactsExtras } from './plan-facts.ts';
 import { storyFactsOf, ticketStoriesOf, type StoryFactsContext } from './story-facts.ts';
 import { deliveryReadings, pulseRegistered } from './delivery-readings.ts';
 import { storyTopicInput, type TopicStory } from '@plot-pm/domain';
 import { recordCommitMemo, type RecordCommitMemo } from './record-commit-memo.ts';
-import { defaultBranchIn, mainRunBlockingIn, stateHomeFor } from './state-home.ts';
 import { prHoldsViewFor } from './pr-hold-view.ts';
 import { makeStageDir, removeStageDir } from '@plot-pm/domain/adapters/stage-dirs';
 import { statusField } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
@@ -208,133 +185,7 @@ export interface BuildBoardOptions {
    * the same confusion in a new place.
    */
   hostAdapter?: Host;
-  /**
-   * What answers the build questions — the CI connector, or a fixture.
-   *
-   * SEPARATE FROM `hostAdapter` BECAUSE THE SERVICES ARE SEPARATE. `CI` is a
-   * `## Plot Config` key declared independently of `Git host`, so a board
-   * handed a fixture host and a real CI connector is a valid, testable
-   * configuration — and a single field could not express it.
-   */
-  buildAdapter?: BuildPort;
-  /**
-   * Where per-slice spend records are read from. Absent means this repository.
-   *
-   * A port rather than a path so the read is substitutable, and specifically so
-   * the HOIST is testable: the gate on this reading is that `lines()` is called
-   * ONCE PER BOARD BUILD, and a returned value is identical whether the record
-   * was read once or 290 times. Only a counting stub can tell those apart, and
-   * a stub needs a seam.
-   */
-  spendRecord?: SliceSpendRecord;
-  /**
-   * Where the default branch's CI reading is read from. Absent means this
-   * repository's `.plot/state/default-branch.json`.
-   *
-   * A port for the same reason as {@link spendRecord}: a board handed a
-   * fixture store takes no filesystem, and fleetd stays the only writer.
-   */
-  defaultBranchStore?: DefaultBranchStore;
-  /**
-   * Where the runs the default branch's head waits behind are read from.
-   * Absent means this repository's `.plot/state/main-run-blocking.json`.
-   */
-  mainRunBlockingStore?: MainRunBlockingStore;
-  /**
-   * Where the gate's own `--spawn-contract` answer is read from. Absent means
-   * the three-tier plugin-registry lookup against this repository.
-   *
-   * A port for the same reason as {@link defaultBranchStore}: a board handed a
-   * fixture reader spawns no `node` process and reads no plugin registry.
-   */
-  gateContract?: GateContractReader;
-  /**
-   * The board's own running bundle — its absolute path and its content hash,
-   * held once at process start — never recomputed per build, unlike every
-   * other field on this options object. `undefined` where the process has none
-   * to offer (a test build with no real process-start hook);
-   * `spawnContractReadingFor` then reads {@link BOARD_BUNDLE_RELATIVE_PATH} and
-   * treats the missing hash the same as a hash it could not read itself: no
-   * drift to report. A `hash` of `null` means the bundle could not be hashed
-   * at start.
-   *
-   * This is the one field on `BuildBoardOptions` that is NOT a port. A port
-   * substitutes WHERE an answer comes from; this is the answer itself,
-   * carried in because it can only be true once, at the moment this process
-   * started — the same role `deps.runningBundle` plays for
-   * `worker-loop.ts`'s own drift check. Computing it fresh inside
-   * `buildBoard` would make bundle drift unobservable: a rebuilt file on
-   * disk and "now" would always read as the same hash.
-   */
-  startBundle?: { path: string; hash: string | null };
-  /**
-   * The PR reader election lock. Absent means this repository's
-   * `.plot/state/index/` directory, through `readerLockFile`.
-   *
-   * A port for the same reason as {@link spendRecord}: a board handed a
-   * fixture lock elects nothing real, starts no process, and a test can
-   * drive `elect`/`follow`/`unknown` without a second board instance.
-   */
-  readerLock?: ReaderLock;
-  /**
-   * The board's channel link, for `/api/fleet`'s liveness facts. Absent means
-   * no hub: the link reads `unknown`.
-   */
-  channelLink?: () => ChannelLink;
-  /**
-   * The hub's copy of fleetd's snapshot and its link. Absent means no hub: the
-   * board never serves from a snapshot.
-   */
-  channelSnapshot?: () => { link: SnapshotLink; held: HeldSnapshot | undefined };
-  /**
-   * The findings the hub holds, or `null` while its subscription is not up.
-   * Absent means no hub: the board reads the release debt itself.
-   */
-  channelFindings?: () => readonly Finding[] | null;
-  /**
-   * Starts the machine's PR reader. Absent means a real detached `node`
-   * process, the same seam `handleNeedsDesign` uses for its own bundle.
-   *
-   * A board test exercising the PR refresh path injects a recording fake
-   * here rather than ever starting a real reader — two board instances in
-   * one test process must never race a real `Detached.node` call.
-   */
-  detached?: Detached;
-  /**
-   * Reads whether the reader lock's holder pid is alive. Absent means the
-   * real process table, through `kill(pid, 0)`.
-   */
-  processProbe?: ProcessProbe;
 }
-
-/** The board's bundle in a checkout of this repository, relative to its root — the path a build with no {@link BuildBoardOptions.startBundle} reads. */
-export const BOARD_BUNDLE_RELATIVE_PATH = path.join('skills', 'plot', 'scripts', 'board', 'board-server.mjs');
-
-/**
- * The absolute path of the artifact this board runs: `board-server.mjs` in the
- * directory the entry point resolved as its own. A plugin-installed repository
- * holds no `skills/plot/`, so {@link BOARD_BUNDLE_RELATIVE_PATH} names no file
- * there.
- *
- * @param here - the directory of the running artifact.
- * @returns the artifact's absolute path.
- */
-export const boardBundlePath = (here: string): string => path.join(here, 'board-server.mjs');
-
-/**
- * The bundle the board records at its own start: the running artifact's
- * absolute path and its content hash, or a `null` hash where `git hash-object`
- * fails on it.
- *
- * @param opts - where `git` runs.
- * @param here - the directory of the running artifact.
- * @returns the value {@link BuildBoardOptions.startBundle} carries.
- */
-export const startBundleFor = (opts: BuildBoardOptions, here: string): { path: string; hash: string | null } => {
-  const bundlePath = boardBundlePath(here);
-  const hashed = refsFor(opts).hashFilesSync([bundlePath]);
-  return { path: bundlePath, hash: hashed.ok ? hashed.value.get(bundlePath) ?? null : null };
-};
 
 /**
  * The ref reader for these options — the caller's, or this repository's.
@@ -490,117 +341,6 @@ export const planStoreFor = (opts: BuildBoardOptions): PlanStore => {
 };
 
 /**
- * Where this board reads per-slice spend records from.
- *
- * Built per call for the same reason as {@link refsFor}: the adapter is a
- * value, not a singleton, and a board handed a fixture takes no filesystem.
- */
-export const spendRecordFor = (opts: BuildBoardOptions): SliceSpendRecord =>
-  opts.spendRecord ?? sliceSpendFile({ cwd: opts.repoRoot });
-
-/**
- * Where this board reads the default branch's CI reading from.
- *
- * Built per call for the same reason as {@link refsFor}: the adapter is a
- * value, not a singleton, and a board handed a fixture store takes no
- * filesystem.
- */
-export const defaultBranchStoreFor = (opts: BuildBoardOptions): DefaultBranchStore =>
-  opts.defaultBranchStore ?? defaultBranchIn(stateHomeFor(opts));
-
-/** Where this board reads the runs the default branch's head waits behind, as {@link defaultBranchStoreFor} does. */
-export const mainRunBlockingStoreFor = (opts: BuildBoardOptions): MainRunBlockingStore =>
-  opts.mainRunBlockingStore ?? mainRunBlockingIn(stateHomeFor(opts));
-
-/**
- * Where this board reads the gate's own `--spawn-contract` answer from.
- *
- * Built per call for the same reason as {@link refsFor}: the adapter closes
- * over the plugin registry's path and the expense is in the spawn it makes,
- * which it caches by the gate file's own size and mtime.
- */
-export const gateContractFor = (opts: BuildBoardOptions): GateContractReader =>
-  opts.gateContract ?? (processGateContract ??= gateContractFile());
-
-/** The process's one gate reader, so its stat-keyed `spawnContract` answer outlives a board build. */
-let processGateContract: GateContractReader | undefined;
-
-/**
- * This board's own spawn contract against the gate's — {@link SPAWN_CONTRACT}
- * compiled in, and a fresh hash of the bundle {@link BuildBoardOptions.startBundle} names, the same
- * cost class as `checkoutClean`'s `isClean` call: one local git operation, read
- * once per board build rather than cached across builds, because a rebuilt
- * bundle on disk is exactly what the bundle-drift evidence line exists to
- * show.
- *
- * REPORT ONLY: this reads the gate's number and this bundle's hash, and
- * decides nothing — `spawnerStatus` and `bundleDriftDetected` in
- * `@plot-pm/domain` do that, from the raw fields this returns.
- *
- * @param opts - where to read the gate's answer and this bundle's hash from.
- * @returns the raw wire shape {@link BoardSchema.spawnContract} carries.
- */
-export const spawnContractReadingFor = async (
-  opts: BuildBoardOptions,
-): Promise<Board['spawnContract']> => {
-  const bundlePath = opts.startBundle?.path ?? BOARD_BUNDLE_RELATIVE_PATH;
-  const bundleHash = opts.startBundle?.hash ?? null;
-  // Read fresh on every call, unlike `bundleHash` above — the "now" value
-  // `bundleDriftDetected` compares the process-start value against.
-  const runningBundleHash = bundleHashOf(opts, bundlePath);
-  // `resolve` always answers at least the repo-script fallback tier — it has
-  // no `unaskable` path — so `gatePath` is always populated here.
-  const resolved = await gateContractFor(opts).resolve(opts.repoRoot);
-  const gatePath = resolved.ok ? resolved.value.path : BOARD_BUNDLE_RELATIVE_PATH;
-  const answer = resolved.ok ? await gateContractFor(opts).spawnContract(resolved.value.path) : null;
-  return {
-    spawnContract: SPAWN_CONTRACT,
-    bundlePath,
-    bundleHash,
-    runningBundleHash,
-    gateNumber: answer?.ok ? answer.value : null,
-    gatePath,
-  };
-};
-
-/**
- * The PR reader election lock for these options — the caller's, or this
- * repository's `.plot/state/index/` directory.
- *
- * Built per call for the same reason as {@link refsFor}: the adapter is a
- * value, not a singleton, and a board handed a fixture lock elects nothing
- * real. A fresh `readerLockFile` reads the common git dir from the process's
- * held answers, so a call after the first starts no `git rev-parse`.
- */
-export const readerLockFor = (opts: BuildBoardOptions): ReaderLock => opts.readerLock ?? readerLockFile({ cwd: opts.repoRoot });
-
-/**
- * What starts the machine's PR reader for these options — the caller's, or a
- * real detached `node` process.
- *
- * Built per call for the same reason as {@link refsFor}. The same seam
- * `handleNeedsDesign` already uses for its own bundle, repointed here so a
- * board test never starts a real reader process.
- */
-export const detachedFor = (opts: BuildBoardOptions): Detached => opts.detached ?? detachedNode();
-
-/**
- * The process table for these options — the caller's probe, or the real one.
- *
- * Built per call for the same reason as {@link refsFor}.
- */
-export const processProbeFor = (opts: BuildBoardOptions): ProcessProbe => opts.processProbe ?? processProbeSystem();
-
-/**
- * The bridge the fleet writes, as the board reads it.
- *
- * @param opts - where the repository is.
- * @returns a {@link FleetState} over `opts.repoRoot`.
- */
-export const fleetStateFor = (opts: BuildBoardOptions): FleetState =>
-  fleetStateVouched(opts.repoRoot);
-
-/**
  * One cached `Scripts` per `(repoRoot, scriptsDir)`, built the first time a
  * request asks and reused by every request after — so a board with no
  * injected {@link BuildBoardOptions.config} still shares one held-answers
@@ -719,24 +459,6 @@ export async function primeAgentSettings(
  */
 export const hostFor = (opts: BuildBoardOptions): Host =>
   opts.hostAdapter ?? hostShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir });
-
-/**
- * The CI reader for these options — the caller's, or this repository's.
- *
- * A SECOND CONNECTOR, resolved from the `CI` config key rather than from the
- * git host. A team's builds and its pull requests are two remote services, and
- * this repository's being GitHub for both is an accident of this repository.
- *
- * ASYNC WHERE {@link hostFor} IS NOT, because the connector cannot be chosen
- * without reading which system the repository declared — and reading that is a
- * `plot-config.sh` call. A repository that declared none gets `buildNone`,
- * which answers `unaskable` rather than an empty list.
- *
- * @param opts - where to read, and optionally what to read through.
- * @returns the injected CI reader, or the connector the config names.
- */
-export const buildPortFor = async (opts: BuildBoardOptions): Promise<BuildPort> =>
-  opts.buildAdapter ?? buildShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir });
 
 export {
   agentRunFor,
@@ -1537,7 +1259,7 @@ const collectBranchPlans = async (
  * open branches are outstanding work but not startable work, and conflating
  * them would answer a different question than the one a tile is asked.
  */
-export function summariseFromPulse(meta: PlanMeta, pulse: FleetReading | null): SliceSummary {
+export function summariseFromPulse(meta: PlanMeta, pulse: Pulse | null): SliceSummary {
   let branches = 0, deferred = 0;
   for (const w of meta.slices) {
     for (const b of w.branches) {
@@ -1587,7 +1309,7 @@ export { allSlicesConfirmed, allSlicesMerged, deliveryPulse, type Landed } from 
  * cache, or an unmatched name all read as *no claim*, which is the honest
  * answer: the scan has said nothing to the contrary.
  */
-function anyBranchClaimed(meta: PlanMeta, pulse: FleetReading | null): boolean {
+function anyBranchClaimed(meta: PlanMeta, pulse: Pulse | null): boolean {
   const plan = pulse?.plans.find((p) => p.file === path.basename(meta.file));
   if (!plan) return false;
   return plan.slices.some((w) => w.branches.some((b) => b.state === 'claimed'));
@@ -1600,7 +1322,7 @@ function anyBranchClaimed(meta: PlanMeta, pulse: FleetReading | null): boolean {
  * host's `mergedAt` before it writes anything. Absent plan, cold cache, an
  * unmatched name and a plan with no single spike all read as not merged.
  */
-export const spikeBranchMerged = (meta: Pick<PlanMeta, 'file' | 'slices'>, pulse: FleetReading | null): boolean => {
+export const spikeBranchMerged = (meta: Pick<PlanMeta, 'file' | 'slices'>, pulse: Pulse | null): boolean => {
   const branch = spikeOf(meta.slices)?.branch;
   if (branch === undefined) return false;
   const plan = pulse?.plans.find((p) => p.file === path.basename(meta.file));
@@ -1652,7 +1374,7 @@ export const approvedSpikeKey = (planFile: string, branch: string): string =>
  * THE READINGS ARE TAKEN HERE, THE DECISION IS NOT. `planStatus` in
  * `packages/domain/src/rules/phase.ts` takes values and returns a status; this
  * runs the two pulse queries it needs and hands them over. That split is why
- * the rule is testable without a `FleetReading` and why this function has nothing
+ * the rule is testable without a `Pulse` and why this function has nothing
  * left to get wrong except which pulse it read.
  *
  * `anyBranchClaimed` stays here rather than moving with the rule: it is a
@@ -1660,7 +1382,7 @@ export const approvedSpikeKey = (planFile: string, branch: string): string =>
  */
 export function planStatus(
   meta: PlanMeta,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
   hostLanded?: Landed,
 ): PlanStatus {
@@ -1690,7 +1412,7 @@ export function planStatus(
  */
 export function worktreesFromPulse(
   meta: PlanMeta,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
 ): { branch: string; path: string }[] {
   // Same join key as `summariseFromPulse`: the pulse names plans by basename
   // (symlink-resolved), while meta.file is an absolute real path.
@@ -3254,64 +2976,8 @@ async function buildBoardOver(
   // Each PR's head branch, for the facts' per-PR branch and the slice refs.
   const prHeads = new Map<number, string>([...(prLinks?.values() ?? [])].map((r) => [r.number, r.head]));
   const prByHead = new Map<string, number>([...prHeads].map(([n, h]) => [h, n]));
-  // WHAT EACH PLAN'S SLICES COST — READ ONCE, ABOVE THE LOOP.
-  //
-  // THE HOIST IS THE WHOLE POINT AND THE LOOP BELOW IS WHY. `planStatus` is
-  // called per plan a few lines down, and the obvious reading — take the spend
-  // beside it — is one `readFile` PER PLAN PER REFRESH: `sliceSpendFile`
-  // caches the resolved DIRECTORY and never the contents, so `lines()` opens
-  // the record on every call. Roughly 290 plans on this estate, on a board
-  // that refreshes every few seconds.
-  //
-  // `readPlanSpend` is deliberately NOT used here for the same reason: it
-  // re-reads the record per call by design, so calling it per plan is the same
-  // defect wearing a helper's name. One `lines()` call, then `planSpend` —
-  // which is a PURE function over those lines and reaches nothing — per plan.
-  //
-  // A FAILED READ IS `null`, NOT AN EMPTY RECORD, and the distinction survives
-  // all the way to the card: `planSpend(null, …)` reports every slice
-  // `unreadable`, where `planSpend([], …)` reports them `absent`. A missing
-  // file is an empty record — the state of every checkout that has measured
-  // nothing yet — and only a failed call is unreadable.
-  const spendLines = await (async () => {
-    const read = await spendRecordFor(opts).lines();
-    return read.ok ? read.value : null;
-  })();
-
-  // fleetd's own file, read once per build — no host call, matching the
-  // spend-record read above. `undefined` where the store has no reading or
-  // the read failed; neither means the branch is green.
-  const defaultBranchReading = await (async () => {
-    const read = await defaultBranchStoreFor(opts).read();
-    return read.ok ? read.value ?? undefined : undefined;
-  })();
-
-  // The person hold of a release: the hold file and the PR index, both local
-  // files, plus the backend word and the default branch's name. No host call.
-  const checksWaitMs = checksWaitMsOf(await readConfigAsync(opts, 'Checks wait', '3600'));
-  const releaseHold = await delivery.releaseHoldView(opts, checksWaitMs);
-
-  // The run main's head waits behind, derived from fleetd's file on each
-  // build. Absent where the file is missing, does not decode, the read
-  // failed, names no run, was asked longer than `Checks wait` ago, or names a
-  // head other than the default-branch reading's.
-  const mainRunBlockedReading = await (async () => {
-    const read = await mainRunBlockingStoreFor(opts).read();
-    if (!read.ok || read.value === null) return undefined;
-    const reading = mainRunBlockedFromFile(read.value, defaultBranchReading?.headSha, Date.now(), checksWaitMs);
-    return reading === 'none' ? undefined : reading;
-  })();
-
-  // The person holds of the open PRs: one file per PR, read per build, and
-  // the PR index's OPEN rows name which. No host call; no copy kept.
+  // The person holds: one file per PR, read per build. No host call; no copy kept.
   const prHolds = await prHoldsViewFor(opts);
-
-  // The board's own spawn contract against the gate's. `bundleHash` rides in
-  // on `opts.startBundle`, captured once at process start; everything
-  // else here — including the comparison "now" hash — is read fresh per
-  // build, the same split `worker-loop.ts` draws for its own bundle drift.
-  const spawnContract = await spawnContractReadingFor(opts);
-
 
   // WITH NO PULSE REGISTERED THE HOST DECIDES, as it does for `deliverability`:
   // an approved plan's landing is asked of the host, so its card can offer
@@ -3443,31 +3109,6 @@ async function buildBoardOver(
     if (meta.rounds !== undefined) card.rounds = meta.rounds;
     const openQuestions = reads.openQuestions.get(relPath);
     if (openQuestions) card.openQuestions = openQuestions;
-    // WHAT THIS PLAN'S SLICES COST, partitioned out of the ONE read taken
-    // above the loop. `planSpend` is pure — it takes the lines as a value and
-    // reaches nothing — so this costs no I/O per plan.
-    //
-    // THE BRANCHES COME FROM THE PLAN, never from globbing the record: one
-    // file holds every branch this machine has measured, and a record naming a
-    // branch no plan lists is not this plan's cost.
-    //
-    // ATTACHED ONLY WHERE THE PLAN NAMES SLICES. A plan with no branches has
-    // no coverage to report — `0 of 0` is not a fact about cost — and leaving
-    // the field off is the same silence `rounds` keeps for an unrecorded count.
-    // `tokens: null` still ATTACHES: that is a plan whose slices exist and were
-    // not measured here, which is exactly the state the card must distinguish
-    // from a free run.
-    if (meta.branches.length > 0) {
-      const spend = planSpend(spendLines, meta.branches);
-      card.cost = {
-        tokens: spend.tokens,
-        measured: spend.measured,
-        absent: spend.absent,
-        unreadable: spend.unreadable,
-        fromRuns: spend.fromRuns,
-        slices: spend.slices.length,
-      };
-    }
     // The wire's Ready/In-progress flag. The card no longer renders it — its
     // facts say the same thing through Start work's place in the action row —
     // and it stays on the wire for the payload's other readers. Gated
@@ -3550,7 +3191,6 @@ async function buildBoardOver(
         sliceRecordedPrs(meta, thisRepo, reads.planningRepo.get(relPath)),
         [...prLinks.values()],
       ),
-      spendRead: spendLines !== null,
       directory,
       shapeGate: (() => {
         const shape = reads.shapes.get(relPath);
@@ -3690,12 +3330,8 @@ async function buildBoardOver(
     ticketStories: ticketStoriesOf(allStories, live.refRead && archivedRead.refRead, metas, issueContext),
     // The live stories as the topic set reads them; `boardState` builds `topics` from them.
     topicStories: live.topicStories,
-    defaultBranch: defaultBranchReading,
-    ...(releaseHold === undefined ? {} : { releaseHold }),
-    ...(mainRunBlockedReading === undefined ? {} : { mainRunBlocked: mainRunBlockedReading }),
     prHolds,
     checkoutClean,
-    spawnContract,
     // Unset until `discoveryLanes` fills them in: the Discovery lane cache
     // lives in `fleet.ts`, which this walker has no dependency on. index.ts
     // overwrites all three at response time, the same hand and the same
@@ -3729,7 +3365,7 @@ async function buildBoardOver(
  */
 export async function planStatusBySlug(
   opts: BuildBoardOptions,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
 ): Promise<Map<string, PlanStatus>> {
   return (await planEstate(opts, pulse, complete)).statusBySlug;
@@ -3799,7 +3435,7 @@ export interface PlanEstate {
  */
 async function readPlanEstate(
   opts: BuildBoardOptions,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
   held?: Refs,
 ): Promise<PlanEstate> {
@@ -3923,7 +3559,7 @@ async function readPlanEstate(
 
 const planEstateCache = new Map<string, {
   key: string;
-  pulse: FleetReading | null;
+  pulse: Pulse | null;
   complete: boolean;
   estate: Promise<PlanEstate>;
 }>();
@@ -3968,7 +3604,7 @@ const estateInputsKey = async (
  */
 export const planEstate = async (
   opts: BuildBoardOptions,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
 ): Promise<PlanEstate> => {
   const refs = (await heldRefsFor(opts)).refs;
@@ -4286,7 +3922,7 @@ export async function renderDesignDocPage(
  * plan waits on them landing — except a branch the pulse reads `waiting` or
  * `blocked` with a `waits_on` declaration, which names the branches it waits on.
  */
-const waitedOn = (slices: FleetReading['plans'][number]['slices']): string[] => {
+const waitedOn = (slices: Pulse['plans'][number]['slices']): string[] => {
   const pending = slices.find((slice) => slice.verdict !== 'complete' && slice.verdict !== 'empty');
   return (pending?.branches ?? [])
     .filter((b) => !b.deferred && b.state !== 'merged')
@@ -4302,7 +3938,7 @@ const waitedOn = (slices: FleetReading['plans'][number]['slices']): string[] => 
  * no slices; `complete` and `eligible` are `null` where no pulse covers it.
  */
 export const slicesFromPulse = (
-  meta: PlanMeta, pulse: FleetReading | null, prByHead: ReadonlyMap<string, number>,
+  meta: PlanMeta, pulse: Pulse | null, prByHead: ReadonlyMap<string, number>,
 ): PlanSlicesReading | null => {
   // A slice that names no branch (the pulse's `empty`) holds no work, so it is
   // neither counted towards the total nor towards the complete slices.

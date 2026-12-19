@@ -6,7 +6,7 @@ import type { PlanRecord } from '../src/ports/plan-store.ts';
 import type { BranchReadings, PrReading, WaitsReading } from '../src/rules/branch-state.ts';
 import {
   assemblePlanWalk,
-  fleetReading,
+  assembledPulse,
   offerAnswer,
   sliceNamesOf,
   sliceNamesText,
@@ -206,7 +206,6 @@ const deskOn = (branch: string, over: Partial<DeskReading> = {}): DeskReading =>
     branch,
     worktree: `/w/${branch}`,
     desk: {},
-    process: { state: 'running', pid: '42', exitCode: '', activity: 'busy' },
     locked: true,
     unpushed: ['c1', 'c2'],
     quietSeconds: 30,
@@ -310,7 +309,7 @@ describe('the pulse plan names why its spike record licenses no branch', () => {
     ({ ...planOf('docs/plans/p.md', phase, [[{ branch: 'feature/s', spike: true }], [{ branch: 'feature/b' }]]), spikeApprovedRaw }) as PlanRecord;
   const pulsePlan = (record: PlanRecord) => {
     const value = assembled(estateOf(record), branchesOf(['docs/plans/p.md', 'feature/s', open()], ['docs/plans/p.md', 'feature/b', open()]));
-    const row = (fleetReading(value, header) as any).plans[0];
+    const row = (assembledPulse(value, header) as any).plans[0];
     return { assembled: value.plans[0]!.spikeUnlicensed, parsed: PlanSchema.parse(row).spikeUnlicensed };
   };
 
@@ -329,48 +328,33 @@ describe('the pulse plan names why its spike record licenses no branch', () => {
   });
 });
 
-describe('fleetReading', () => {
-  it('prints a branch with a desk, a held worktree and a running worker', () => {
+describe('assembledPulse', () => {
+  it('prints a branch with a desk and a held worktree', () => {
     const estate = estateOf({ ...planOf('docs/plans/p.md', 'approved', [[{ branch: 'feature/a' }]]), tracer: true } as PlanRecord);
-    const doc = fleetReading(
+    const doc = assembledPulse(
       assembled(estate, branchesOf(['docs/plans/p.md', 'feature/a', open()]), { mainSha: 'm1', desks: [deskOn('feature/a')] }),
       header,
     ) as any;
     expect(doc.plans[0]).toMatchObject({ file: 'p.md', tracer: true });
-    expect(doc.plans[0].waves[0].branches[0]).toMatchObject({
+    expect(doc.plans[0].slices[0].branches[0]).toMatchObject({
       held: true, local_locked: true, local_worktree: '/w/feature/a', local_ahead: 2,
-      changed_ago_seconds: 30, changed_at: 970, worker: 'running', worker_pid: '42', worker_activity: 'busy',
+      changed_ago_seconds: 30, changed_at: 970,
     });
-    expect(doc.summary).toMatchObject({ waves: 1, host: 'github', merge_detect: 'host' });
+    expect(doc.read_ref).toBe('abc');
   });
 
-  it('prints a branch with no desk as elsewhere, and reads unknown unpushed and no quiet time as zero and null', () => {
+  it('prints a branch with no desk as not held, and reads unknown unpushed and no quiet time as zero and null', () => {
     const estate = estateOf(planOf('p.md', 'approved', [[{ branch: 'feature/a' }, { branch: 'feature/b' }]]));
     const branches = branchesOf(['p.md', 'feature/a', open()], ['p.md', 'feature/b', open()]);
     const idle = deskOn('feature/b', {
       unpushed: 'unknown', quietSeconds: null,
-      process: { state: 'finished', pid: '', exitCode: '0', activity: 'idle' } as never,
     });
-    const doc = fleetReading(assembled(estate, branches, { mainSha: 'm1', desks: [idle] }), header) as any;
-    const [none, desk] = doc.plans[0].waves[0].branches;
+    const doc = assembledPulse(assembled(estate, branches, { mainSha: 'm1', desks: [idle] }), header) as any;
+    const [none, desk] = doc.plans[0].slices[0].branches;
     expect(doc.plans[0].file).toBe('p.md');
-    expect(doc.plans[0].tracer).toBeUndefined();
-    expect(none).toMatchObject({ held: false, worker: 'elsewhere', worker_pid: '', worker_exit: '', worker_activity: '', local_ahead: 0, changed_at: null });
-    expect(desk).toMatchObject({ local_ahead: 0, changed_at: null, worker: 'finished', worker_exit: '0', worker_activity: '' });
-  });
-
-  it('names the liveness basis on a running worker only: a finished one and a branch with no desk carry none', () => {
-    const estate = estateOf(planOf('p.md', 'approved', [[{ branch: 'feature/a' }, { branch: 'feature/b' }, { branch: 'feature/c' }]]));
-    const branches = branchesOf(['p.md', 'feature/a', open()], ['p.md', 'feature/b', open()], ['p.md', 'feature/c', open()]);
-    const running = deskOn('feature/a', { process: { state: 'running', pid: '42', exitCode: '', activity: 'busy', basis: 'start-time' } as never });
-    const finished = deskOn('feature/b', { process: { state: 'finished', pid: '43', exitCode: '0', activity: '', basis: 'start-time' } as never });
-    const doc = fleetReading(assembled(estate, branches, { mainSha: 'm1', desks: [running, finished] }), header) as any;
-    const [a, b, c] = doc.plans[0].waves[0].branches;
-    expect(a.worker_basis).toBe('start-time');
-    expect(b.worker_basis).toBe('');
-    expect(c).toMatchObject({ worker: 'elsewhere', worker_basis: '' });
-    const unsaid = deskOn('feature/a');
-    expect((fleetReading(assembled(estate, branches, { mainSha: 'm1', desks: [unsaid] }), header) as any).plans[0].waves[0].branches[0].worker_basis).toBe('');
+    expect(doc.plans[0].tracer).toBe(false);
+    expect(none).toMatchObject({ held: false, local_worktree: '', local_ahead: 0, changed_at: null });
+    expect(desk).toMatchObject({ held: true, local_ahead: 0, changed_at: null });
   });
 
   it('marks a branch merged on its subject alone, and not one the host confirmed', () => {
@@ -379,8 +363,8 @@ describe('fleetReading', () => {
       ['p.md', 'feature/s', open({ refTip: null, mergeSubjectFound: true })],
       ['p.md', 'feature/h', open({ refTip: null, mergeSubjectFound: true, pr: 'MERGED' })],
     );
-    const doc = fleetReading(assembled(estate, branches), header) as any;
-    const [bySubject, byHost] = doc.plans[0].waves[0].branches;
+    const doc = assembledPulse(assembled(estate, branches), header) as any;
+    const [bySubject, byHost] = doc.plans[0].slices[0].branches;
     expect(bySubject.evidence).toBe('subject');
     expect(byHost.evidence).toBeUndefined();
   });
@@ -391,8 +375,8 @@ describe('fleetReading', () => {
       ['p.md', 'feature/h', open({ refTip: null, mergeSubjectFound: true, pr: 'MERGED' })],
       ['p.md', 'feature/next', open()],
     );
-    const doc = fleetReading(assembled(estate, branches), header) as any;
-    expect(doc.plans[0].waves[0].branches[0].evidence).toBe('subject');
+    const doc = assembledPulse(assembled(estate, branches), header) as any;
+    expect(doc.plans[0].slices[0].branches[0].evidence).toBe('subject');
   });
 
   it('names a subject refused for age, counts it, and reads a branch with no desk ahead from refs', () => {
@@ -404,14 +388,14 @@ describe('fleetReading', () => {
     } as BranchStageReadings;
     const assembly = assembled(estate, branches);
     expect(assembly.summary.subjectPredatesPlan).toBe(1);
-    const [old, local] = (fleetReading(assembly, header) as any).plans[0].waves[0].branches;
+    const [old, local] = (assembledPulse(assembly, header) as any).plans[0].slices[0].branches;
     expect(old.subjectIgnored).toBe('predates-plan');
     expect(local.subjectIgnored).toBeUndefined();
     expect(local.local_ahead).toBe(3);
   });
 });
 
-describe('fleetReading — dirty worktrees, conflicts and changed paths', () => {
+describe('assembledPulse — dirty worktrees, conflicts and changed paths', () => {
   const estate = estateOf(planOf('p.md', 'approved', [[{ branch: 'feature/a' }, { branch: 'feature/b' }, { branch: 'feature/c' }]]));
   const withPaths = (stage: BranchStageReadings, paths: Record<string, string[]>): BranchStageReadings =>
     ({ ...stage, branches: stage.branches.map((b) => ({ ...b, changedPaths: paths[b.branch] ?? [] })) }) as BranchStageReadings;
@@ -423,49 +407,30 @@ describe('fleetReading — dirty worktrees, conflicts and changed paths', () => 
     ),
     { 'feature/a': ['src/a.ts', 'docs/x.md'], 'feature/b': ['src/b.ts'] },
   );
-  const stalled = { state: 'stalled', pid: '', exitCode: '0', activity: '' } as never;
 
   it('carries the conflicts and changed paths of a branch whose conflicts were read, and nothing for one that was not', () => {
-    const doc = fleetReading(assembled(estate, branches), header, new Map([['feature/a', ['src/a.ts']], ['feature/b', []]])) as any;
-    const [a, b, c] = doc.plans[0].waves[0].branches;
+    const doc = assembledPulse(assembled(estate, branches), header, new Map([['feature/a', ['src/a.ts']], ['feature/b', []]])) as any;
+    const [a, b, c] = doc.plans[0].slices[0].branches;
     expect(a).toMatchObject({ conflicts_known: true, conflicts: ['src/a.ts'], changed_paths: ['src/a.ts', 'docs/x.md'] });
     expect(b).toMatchObject({ conflicts_known: true, conflicts: [], changed_paths: ['src/b.ts'] });
     expect(c).toMatchObject({ conflicts_known: false, conflicts: [], changed_paths: [] });
   });
 
-  it('reads a desk with dirty paths as local_dirty, and lists them only for a stalled worker', () => {
-    const doc = fleetReading(
+  it('reads a desk with dirty paths as local_dirty, and an unread one as clean', () => {
+    const doc = assembledPulse(
       assembled(estate, branches, {
         mainSha: 'm1',
         desks: [
-          deskOn('feature/a', { dirty: ['src/a.ts'], process: stalled }),
+          deskOn('feature/a', { dirty: ['src/a.ts'] }),
           deskOn('feature/b', { dirty: ['src/b.ts'] }),
-          deskOn('feature/c', { dirty: 'unknown', process: stalled }),
+          deskOn('feature/c', { dirty: 'unknown' }),
         ],
       }),
       header,
     ) as any;
-    const [a, b, c] = doc.plans[0].waves[0].branches;
-    expect(a).toMatchObject({ local_dirty: true, worker: 'stalled', worker_dirty_paths: ['src/a.ts'] });
-    expect(b).toMatchObject({ local_dirty: true, worker: 'running', worker_dirty_paths: [] });
-    expect(c).toMatchObject({ local_dirty: false, worker_dirty_paths: [] });
-  });
-});
-
-describe('fleetReading — where the plans were read', () => {
-  it('prints plan_source ref by default and worktree where the header says so', () => {
-    const estate = estateOf(planOf('p.md', 'approved', [[{ branch: 'feature/a' }]]));
-    const value = assembled(estate, branchesOf(['p.md', 'feature/a', open()]));
-    expect((fleetReading(value, header) as any).plan_source).toBe('ref');
-    expect((fleetReading(value, { ...header, planSource: 'worktree' }) as any).plan_source).toBe('worktree');
-  });
-});
-
-describe('fleetReading — the cause of a throttle', () => {
-  it('writes the cause where the host was throttled and omits it otherwise', () => {
-    const value = assembled(estateOf(planOf('p.md', 'approved', [[{ branch: 'feature/a' }]])), branchesOf(['p.md', 'feature/a', open()]));
-    expect((fleetReading(value, { ...header, host: 'throttled', hostCause: 'ceiling' }) as any).summary.hostCause).toBe('ceiling');
-    expect((fleetReading(value, { ...header, host: 'throttled' }) as any).summary).not.toHaveProperty('hostCause');
-    expect((fleetReading(value, { ...header, hostCause: 'paused' }) as any).summary).not.toHaveProperty('hostCause');
+    const [a, b, c] = doc.plans[0].slices[0].branches;
+    expect(a).toMatchObject({ local_dirty: true });
+    expect(b).toMatchObject({ local_dirty: true });
+    expect(c).toMatchObject({ local_dirty: false });
   });
 });

@@ -1,18 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  answered,
-  failed,
-  sprintFindings,
-  unaskable,
-  type FixerAttemptsRecord,
-  type Issue,
-  type RouteDecisionRecord,
-  type RunLogLine,
-  type SprintFindingsInput,
-  type SprintVerdictReading,
-  type TicketRecord,
-} from '../src/package-entry.ts';
+import type { Issue } from '../src/entities/issue.ts';
+import type { FixerAttemptsFacts as FixerAttemptsRecord, RouteDecisionFacts as RouteDecisionRecord, TicketRecordFacts as TicketRecord } from '../src/entities/finding-facts.ts';
+import type { RunLogLine } from '../src/entities/run-log-line.ts';
+import { answered, failed, unaskable } from '../src/port-result.ts';
+import { sprintFindings, type SprintFindingsInput, type SprintVerdictReading } from '../src/rules/sprint-findings.ts';
 
 const PLAN = '2026-12-01-the-plan';
 const SLUG = 'the-plan';
@@ -75,22 +67,19 @@ const input = (over: Partial<SprintFindingsInput>): SprintFindingsInput => ({
 });
 
 const pushedAttempt = (head: string): FixerAttemptsRecord => ({
-  v: 1,
   pr: 7,
-  attempts: [{ headSha: head, finding: { kind: 'high', hash: 'h' }, pushedSha: H2 }],
+  attempts: [{ headSha: head, finding: { kind: 'high' }, pushedSha: H2 }],
 });
 
 const spentAttempts: FixerAttemptsRecord = {
-  v: 1,
   pr: 7,
   attempts: [
-    { headSha: H1, finding: { kind: 'high', hash: 'h' } },
-    { headSha: H1, finding: { kind: 'high', hash: 'h' } },
+    { headSha: H1, finding: { kind: 'high' } },
+    { headSha: H1, finding: { kind: 'high' } },
   ],
 };
 
 const ticket = (routes: Record<string, 'same-sprint' | 'next-sprint'>, id = 'PLOT-1'): TicketRecord => ({
-  v: 1,
   pr: 7,
   ticket: 'opened',
   id,
@@ -162,7 +151,7 @@ describe('sprintFindings', () => {
   });
 
   it('F1 HIGH held route-next-sprint with an accept decision gives deferred and one person touch', () => {
-    const decision: RouteDecisionRecord = { v: 1, pr: 7, head: H1, decision: 'accept', at: LATER, by: 'jwloka' };
+    const decision: RouteDecisionRecord = { pr: 7, head: H1, decision: 'accept' };
     const out = sprintFindings(input({
       runLog: [route('next-sprint HIGH F1: a person decides'), line({ step: 'person', outcome: `route-decide: #7 accept`, at: LATER })],
       decisions: [decision],

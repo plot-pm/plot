@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import { BRIEF_ONLY_ENV } from '@plot-pm/domain/rules/brief-push';
 import path from 'node:path';
 import {
   decodeImplementHolder,
@@ -16,7 +15,6 @@ import {
 } from '@plot-pm/domain';
 import { processProbeSystem } from '@plot-pm/domain/adapters/process-probe/process-probe-system';
 import { refFilesFs } from '@plot-pm/domain/adapters/refs/ref-files-fs';
-import { checkoutRestore } from '@plot-pm/domain/rules/checkout-restore';
 import { branchKey } from '@plot-pm/domain/rules/branch-key';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import { agentLogPath, agentLogPathReadOnly } from './agent-log.ts';
@@ -588,6 +586,39 @@ const restoreCheckedOutBranch = (tree: string, branch: string, scriptDir: string
   return result.reason?.replace(/\s*\n\s*/g, ' ') ?? 'git checkout failed';
 };
 
+/** What {@link checkoutRestore} reads at the end of a run that shared the main checkout. */
+interface CheckoutRestoreInput {
+  /** The branch the checkout was on when the run started; `''` for a detached HEAD. */
+  readonly startedOn: string;
+  /** Whether another implement or brief run held the same checkout when this run started. */
+  readonly overlappedAtStart: boolean;
+  /** The branch the checkout is on when the run ends; `''` for a detached HEAD or an unread branch. */
+  readonly endedOn: string;
+  /** The repository's default branch; `''` where it could not be read. */
+  readonly defaultBranch: string;
+  /** Whether another implement or brief run holds the same checkout when this run ends. */
+  readonly siblingLive: boolean;
+}
+
+/** Where the checkout goes when a run ends: back to a branch, or kept with the reason. */
+type CheckoutRestore =
+  | { readonly kind: 'restore'; readonly to: string }
+  | { readonly kind: 'keep'; readonly reason: 'another-run' | 'detached' | 'unchanged' };
+
+/**
+ * Where the main checkout goes when a run ends. A live sibling run keeps it; otherwise it returns to the branch the run started on, or to the default branch where another run held the checkout at the start.
+ *
+ * @param input - the readings at the run's start and end.
+ * @returns `restore` with the target branch, or `keep` with the reason.
+ */
+const checkoutRestore = (input: CheckoutRestoreInput): CheckoutRestore => {
+  if (input.siblingLive) return { kind: 'keep', reason: 'another-run' };
+  const target = input.overlappedAtStart ? input.defaultBranch : input.startedOn;
+  if (target === '') return { kind: 'keep', reason: 'detached' };
+  if (input.endedOn === target) return { kind: 'keep', reason: 'unchanged' };
+  return { kind: 'restore', to: target };
+};
+
 /** The lock file name {@link implementLockPath} gives a slug, with the slug captured. */
 const IMPLEMENT_LOCK_NAME = /^plot-implement-(.+)\.state\.lock$/;
 
@@ -793,8 +824,8 @@ export const startImplement = (
         // THE DECLARATION, not a switch — the same one `idea.ts` sets. On drift
         // `/plot-implement` step 2 stops and reports rather than asking.
         PLOT_UNATTENDED: '1',
-        // Read by the `brief-push` gate: this run pushes no slice branch.
-        [BRIEF_ONLY_ENV]: '1',
+        // Marks a run that pushes no slice branch, for a push gate that reads it.
+        PLOT_BRIEF_ONLY: '1',
         PLOT_PLAN_SLUG: slug,
         ...(branch === null ? {} : { PLOT_BRIEF_BRANCH: branch }),
       },

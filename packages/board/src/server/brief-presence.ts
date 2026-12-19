@@ -1,6 +1,15 @@
 import { isAnswered } from '@plot-pm/domain';
 import { refsGit, shellContext } from '@plot-pm/domain/adapters';
-import { briefPath } from '@plot-pm/domain/rules/brief-path';
+import { BRIEFS_DIR } from '@plot-pm/domain/rules/state-sync';
+
+/**
+ * Where a branch's hand-off brief lives: `.plot/briefs/<slug>.md`, the slug
+ * being the branch name after its last `/`.
+ *
+ * @param branch - a branch name, with or without a `/` prefix.
+ * @returns the brief's path, relative to the repository root.
+ */
+export const briefPath = (branch: string): string => `${BRIEFS_DIR}/${branch.slice(branch.lastIndexOf('/') + 1)}.md`;
 
 /** The ref a brief is read on. */
 const BRIEF_REF = 'origin/main';

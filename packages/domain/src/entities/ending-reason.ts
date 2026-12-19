@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { WorkerActivitySchema } from './fleet.ts';
 
 /**
  * Why a worker stopped.
@@ -218,7 +217,9 @@ export const IdleInputsSchema = z.object({
   /** `.plot-worker.log`'s mtime, epoch milliseconds; `null` where the log was not there. */
   logMtimeMs: z.number().nullable(),
   /** What the log answered against the check before: `working`, `idle`, or `''` with nothing to compare. */
-  log: WorkerActivitySchema,
+  // plot-state: reading — what the log answered at one idle check; the next
+  //                       check reads it again.
+  log: z.enum(['working', 'idle', '']),
   /** Whether the check read the process table; it reads it only on a log that did not move. */
   cpuRead: z.boolean(),
   /** CPU centiseconds the agent's subtree gained since the last table read; `null` where none was measured. */

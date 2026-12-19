@@ -19,8 +19,8 @@ import {
 } from '../src/index.ts';
 import { APPROVE_PENDING, APPROVE_REGISTER_FIRST, type ReleasePrReading } from '../src/rules/release-approvable.ts';
 import { compareSemver } from '../src/entities/version.ts';
-import { passkeyOriginReason } from '../src/rules/release-hold-person.ts';
-import type { ReleaseHoldView } from '../src/entities/release-hold-person.ts';
+import { passkeyOriginReason } from '../src/rules/passkey-settings.ts';
+import type { ReleaseHoldView } from '../src/entities/held-release.ts';
 
 const HOLDABLE: ReleaseHoldView = { hold: { holds: false, reason: 'no-record' }, holdable: 'holdable', pr: 300, head: null, held: [] };
 

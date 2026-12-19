@@ -6,14 +6,12 @@ const HEAD = 'f'.repeat(40);
 
 type Answer = { status: number; body: Record<string, unknown> };
 
-/** Records every call in order; `hold` and `ceremony` choose how the hold route and the authenticator answer. */
-const recorder = (over: { hold?: Answer; ceremony?: () => Promise<Record<string, string>>; approve?: Answer } = {}) => {
+/** Records every call in order; `ceremony` and `approve` choose how the authenticator and the approval route answer. */
+const recorder = (over: { ceremony?: () => Promise<Record<string, string>>; approve?: Answer } = {}) => {
   const seen: { call: string; body?: unknown }[] = [];
   const calls: ReleaseApproveCalls = {
     post: async (url, body) => {
       seen.push({ call: url, body });
-      if (url === '/api/release-hold') return over.hold ?? { status: 200, body: { ok: true, act: 'hold', pr: 412, head: HEAD, at: 'now', end: 'later' } };
-      if (url === '/api/release-hold-lift') return { status: 200, body: { ok: true, act: 'lift', pr: 412, head: HEAD, at: 'now' } };
       return over.approve ?? { status: 200, body: { approved: true, credentialId: 'cred' } };
     },
     challenge: async (what) => {
@@ -29,41 +27,20 @@ const recorder = (over: { hold?: Answer; ceremony?: () => Promise<Record<string,
 };
 
 describe('approving a release with one click', () => {
-  it('holds, runs the ceremony and approves, in that order', async () => {
+  it('runs the ceremony and approves, in that order, and posts no hold', async () => {
     const r = recorder();
     const done = await approveRelease(412, HEAD, r.calls);
-    expect(r.order()).toEqual(['/api/release-hold', 'challenge', 'credentials.get', '/api/release-approve']);
-    expect(r.seen[0]!.body).toEqual({ sha: HEAD, ceremony: true });
-    expect(r.seen[1]!.body).toEqual({ action: 'release-approve', pr: 412, sha: HEAD });
-    expect(r.seen[3]!.body).toMatchObject({ pr: 412, sha: HEAD, assertion: { signature: 'sig' }, hold: true });
+    expect(r.order()).toEqual(['challenge', 'credentials.get', '/api/release-approve']);
+    expect(r.seen[0]!.body).toEqual({ action: 'release-approve', pr: 412, sha: HEAD });
+    expect(r.seen[2]!.body).toEqual({ pr: 412, sha: HEAD, assertion: { signature: 'sig' } });
     expect(done).toContain('#412');
   });
 
-  it('posts the lift for the held head when the ceremony is cancelled, and shows the reason', async () => {
+  it('shows the reason and posts no approval when the ceremony is cancelled', async () => {
     const r = recorder({ ceremony: async () => { throw new Error('The operation either timed out or was not allowed.'); } });
     const done = await approveRelease(412, HEAD, r.calls);
-    expect(r.order()).toEqual(['/api/release-hold', 'challenge', 'credentials.get', '/api/release-hold-lift']);
-    expect(r.seen[3]!.body).toEqual({ sha: HEAD });
+    expect(r.order()).toEqual(['challenge', 'credentials.get']);
     expect(done).toBe('Not approved: The operation either timed out or was not allowed.');
-  });
-
-  it('continues past already-held and posts no lift, even when the ceremony fails', async () => {
-    const already = { status: 409, body: { ok: false, reason: 'already-held', detail: 'release #412 already holds merges until 10:02 UTC.' } };
-    const ok = recorder({ hold: already });
-    await approveRelease(412, HEAD, ok.calls);
-    expect(ok.order()).toEqual(['/api/release-hold', 'challenge', 'credentials.get', '/api/release-approve']);
-    expect(ok.seen[3]!.body).toMatchObject({ hold: false });
-
-    const cancelled = recorder({ hold: already, ceremony: async () => { throw new Error('cancelled'); } });
-    expect(await approveRelease(412, HEAD, cancelled.calls)).toBe('Not approved: cancelled');
-    expect(cancelled.order()).not.toContain('/api/release-hold-lift');
-  });
-
-  it('ends the click on any other hold refusal with its reason and starts no ceremony', async () => {
-    const r = recorder({ hold: { status: 409, body: { ok: false, reason: 'head-moved', detail: 'the head moved.' } } });
-    const done = await approveRelease(412, HEAD, r.calls);
-    expect(r.order()).toEqual(['/api/release-hold']);
-    expect(done).toBe('refused: head-moved: the head moved.');
   });
 
   it("shows the server's refusal of the approval in words", async () => {

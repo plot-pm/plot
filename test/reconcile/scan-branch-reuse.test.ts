@@ -1,9 +1,9 @@
 // Contract test for `plot-reconcile-scan.sh` section 14a: a slice of a live
 // plan whose merged branch name a slice of another plan also names.
 //
-// The section prints `plot-ask.mjs branch-reuse --report`. A MERGED row in the
-// PR index answers the merged PR with no host call. Offline the section asks
-// nothing. Every case sets `PLOT_PR_INDEX_HOME` to a temp dir.
+// The section prints `plot-ask.mjs branch-reuse --report`, which asks the host
+// whether a reused name merged. Offline the section asks nothing. Every case
+// sets `PLOT_PR_INDEX_HOME` to a temp dir.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -25,13 +25,21 @@ after(() => { for (const d of ctx) fs.rmSync(d, { recursive: true, force: true }
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
-/** A `gh` that answers every list call with an empty page and records every invocation. */
+/**
+ * A `gh` that answers the head listing of `feature/reused` with one merged PR,
+ * every other list call with an empty page, and records every invocation.
+ */
 const stubGh = () => {
   const dir = tmp('scanreuse-gh');
   const log = path.join(dir, 'calls.log');
+  const merged = JSON.stringify([{ number: 41, state: 'closed', merged_at: '2026-12-01T00:00:00Z',
+    updated_at: '2026-12-01T00:00:00Z', head: { ref: 'feature/reused' } }]);
   fs.writeFileSync(path.join(dir, 'gh'), `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> ${JSON.stringify(log)}
-printf '%s' '[]'
+case "$*" in
+  *head=*:feature/reused*) printf '%s' '${merged}' ;;
+  *) printf '%s' '[]' ;;
+esac
 exit 0
 `);
   fs.chmodSync(path.join(dir, 'gh'), 0o755);
@@ -117,7 +125,7 @@ test('a live slice reusing a merged branch name is listed with the plan to renam
   });
   const lines = section14a(runScan(repo, storeWith(41, 'feature/reused')));
   assert.equal(lines.length, 2, lines.join('\n'));
-  assert.match(lines[0], /feature\/reused — plans\/2026-12-01-new\.md holds as branch-name-reused; plans\/2026-11-01-old\.md also names it, merged PR #41/);
+  assert.match(lines[0], /feature\/reused — plans\/2026-12-01-new\.md holds as branch-name-reused; plans\/2026-11-01-old\.md also names it, merged PR -$/);
   assert.match(lines[1], /fix: rename the branch in the slice of plans\/2026-12-01-new\.md/);
 });
 

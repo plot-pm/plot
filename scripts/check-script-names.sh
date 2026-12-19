@@ -175,8 +175,12 @@ cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 # `packages/fleet`, and the five sites in it that named a `plot-*.sh`
 # literal outside `adapters/` leave with it.
 #
+# LOWERED TO 14 ON 2026-12-18: `remove-the-autonomous-rules` deletes the domain
+# group of `public-plot-narrows-to-planning`, and `rules/role-gate.ts`, whose
+# `callsCommitStatus` named `'plot-host.sh'`, leaves with it.
+#
 # `ROOTS` names every package with TypeScript source.
-ALLOWED=15
+ALLOWED=14
 
 ROOTS='packages/board/src packages/domain/src'
 
@@ -196,7 +200,7 @@ PATTERN="'plot-[a-z0-9-]+\.sh'|\"plot-[a-z0-9-]+\.sh\"|\`plot-[a-z0-9-]+\.sh\`"
 # `the-agent-gets-a-repository`'s work, and a gate that names a seam which does
 # not exist sends the reader somewhere they cannot go.
 ANSWERS=$(cat <<'MAP'
-plot-worker-state.sh	the `processes` port answers this — `workerState(worktree, hasPr)`, implemented at adapters/processes/processes-shell.ts:79 over this same script.
+plot-worker-state.sh	no port answers this yet. It reads the worker state of an agent, and the `processes` port carries no op for it.
 plot-fleet-scan.sh	the `refs` port answers this — `pulse()`, implemented at adapters/refs/refs-git.ts:135 over this same script.
 plot-fleetctl.sh	no port answers this yet. It reads whether a supervisor is loaded; that is a `machine` question and the port has no op for it.
 plot-dispatch.sh	no port answers this yet. Starting an agent is the `performer` port's shape (`startFreeAgent`), and fanning a slice out is the op it lacks.

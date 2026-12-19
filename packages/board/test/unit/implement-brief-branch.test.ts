@@ -4,41 +4,11 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import type { FleetReading } from '@plot-pm/domain';
-import type { DispatchReadingFor } from '@plot-pm/domain/rules/auto-dispatch';
 import { rmTree } from '../helpers.ts';
-import { NO_DELIVERY_READINGS, registerDeliveryReadings } from '../../src/server/delivery-readings.ts';
 
-// The route's DEFAULT brief-branch resolver: the domain's `dispatchReadingForPulses`
-// over the board's pulses. The module boundaries are replaced so the test sees
-// the arguments the route passes, which a passing typecheck does not prove.
-
-const pulse = { main: 'main', plans: [] } as unknown as FleetReading;
-const last = { main: 'main', plans: [] } as unknown as FleetReading;
-
-// The Delivery readings, answered by the two fixture pulses above.
-registerDeliveryReadings({
-  ...NO_DELIVERY_READINGS,
-  pulse: () => pulse,
-  pulseComplete: () => true,
-  lastCompletePulse: () => last,
-});
-const dispatchReadingForPulses = vi.fn(
-  (
-    _live: FleetReading | null, _complete: boolean, _last: FleetReading | null, _slug: string, _branch?: string,
-    _missing?: ReadonlySet<string>,
-  ): DispatchReadingFor => ({
-    kind: 'branch',
-    branch: 'feature/the-chosen-slice',
-  }),
-);
-
-vi.mock('@plot-pm/domain/rules/pulse-branch', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@plot-pm/domain/rules/pulse-branch')>()),
-  dispatchReadingForPulses: (
-    l: FleetReading | null, c: boolean, lc: FleetReading | null, s: string, b?: string, m?: ReadonlySet<string>,
-  ) => dispatchReadingForPulses(l, c, lc, s, b, m),
-}));
+// The route's brief-branch resolver is injected, and its default reads no
+// pulse: a branchless request starts a run with no brief branch, and a named
+// branch is refused as `no-pulse-reading`.
 
 const SLUG = 'a-plan-with-a-brief-branch';
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
@@ -76,38 +46,31 @@ const fresh = (): string => {
   return repoRoot;
 };
 
-describe('a branchless request briefs the first branch with no brief', () => {
-  const twoOpen = {
-    main: 'main', head: 'abc1234',
-    plans: [{ file: `2026-12-11-${SLUG}.md`, phase: 'approved', slices: [{
-      name: 'w', verdict: 'eligible', branches: ['feature/a', 'feature/b'].map((branch) => ({
-        branch, state: 'open', waits_on: [], held: false, deferred: false, claimed: '', ref_held: false,
-      })),
-    }] }],
-    summary: { plans: 1, waves: 1, branches: 2, claimed: 0, eligible: 2, blocked: 0, deferred: 0 },
-  } as unknown as FleetReading;
-
+describe('a branchless request briefs the branch its reading names', () => {
   it('briefs B, whose brief is absent, and starts no run for A, whose brief is on origin', async () => {
     const { IMPLEMENT_COMMAND_KEY, implementBranchRecordPath } = await import('../../src/server/implement.ts');
-    const { dispatchReadingFor } = await vi.importActual<typeof import('@plot-pm/domain/rules/auto-dispatch')>('@plot-pm/domain/rules/auto-dispatch');
     const repoRoot = fresh();
+    let absentSeen: ReadonlySet<string> | undefined;
     const out = await post(repoRoot, { slug: SLUG }, {
       config: (_o, key, fallback) => (key === IMPLEMENT_COMMAND_KEY ? 'true' : fallback),
       briefs: () => ({ absent: new Set(['feature/b']), unread: new Set() }),
-      startReading: (_o, s, b, m) => dispatchReadingFor(twoOpen, s, b, m),
+      startReading: (_o, _s, _b, missing) => {
+        absentSeen = missing;
+        return { kind: 'branch', branch: 'feature/b' };
+      },
     });
     expect(out.status).toBe(202);
+    expect([...(absentSeen ?? [])]).toEqual(['feature/b']);
     expect(fs.readFileSync(implementBranchRecordPath(repoRoot, SLUG), 'utf8')).toBe('feature/b');
   });
 
   it('refuses nothing-startable where every startable branch has its brief, and names an unread one apart', async () => {
     const { IMPLEMENT_COMMAND_KEY, implementBranchRecordPath } = await import('../../src/server/implement.ts');
-    const { dispatchReadingFor } = await vi.importActual<typeof import('@plot-pm/domain/rules/auto-dispatch')>('@plot-pm/domain/rules/auto-dispatch');
     const repoRoot = fresh();
     const out = await post(repoRoot, { slug: SLUG }, {
       config: (_o, key, fallback) => (key === IMPLEMENT_COMMAND_KEY ? 'true' : fallback),
       briefs: () => ({ absent: new Set(), unread: new Set(['feature/b']) }),
-      startReading: (_o, s, b, m) => dispatchReadingFor(twoOpen, s, b, m),
+      startReading: () => ({ kind: 'briefed', branches: ['feature/a', 'feature/b'] }),
     });
     expect(out.status).toBe(409);
     const body = JSON.parse(out.body) as { reason: string; detail: string };
@@ -119,26 +82,16 @@ describe('a branchless request briefs the first branch with no brief', () => {
 });
 
 describe('handleImplement without an injected resolver', () => {
-  it('briefs the branch the domain\'s dispatchReadingForPulses names for the board\'s pulses and the slug', async () => {
-    const { handleImplement, IMPLEMENT_COMMAND_KEY, implementBranchRecordPath } = await import('../../src/server/implement.ts');
-    const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-implement-brief-'));
-    made.push(parent);
-    const repoRoot = path.join(parent, 'repo');
-    fs.mkdirSync(repoRoot, { recursive: true });
-    const req = Readable.from([JSON.stringify({ slug: SLUG })]) as unknown as http.IncomingMessage;
-    req.headers = {};
-    req.method = 'POST';
-    let status = 0;
-    const res = {
-      headersSent: false,
-      writeHead(s: number) { status = s; return this; },
-      end() { return this; },
-    } as unknown as http.ServerResponse;
-    await handleImplement(req, res, { repoRoot, scriptsDir: SCRIPTS, host: 'localhost', port: 7777 }, {
-      config: (_o, key, fallback) => (key === IMPLEMENT_COMMAND_KEY ? 'true' : fallback),
-    });
-    expect(status).toBe(202);
-    expect(dispatchReadingForPulses).toHaveBeenCalledWith(pulse, true, last, SLUG, undefined, undefined);
-    expect(fs.readFileSync(implementBranchRecordPath(repoRoot, SLUG), 'utf8')).toBe('feature/the-chosen-slice');
+  it('starts a branchless run with no brief branch, and refuses a named branch as no-pulse-reading', async () => {
+    const { IMPLEMENT_COMMAND_KEY, implementBranchRecordPath } = await import('../../src/server/implement.ts');
+    const config = (_o: unknown, key: string, fallback: string): string => (key === IMPLEMENT_COMMAND_KEY ? 'true' : fallback);
+    const repoRoot = fresh();
+    const started = await post(repoRoot, { slug: SLUG }, { config });
+    expect(started.status).toBe(202);
+    expect(fs.existsSync(implementBranchRecordPath(repoRoot, SLUG))).toBe(false);
+
+    const named = await post(fresh(), { slug: SLUG, branch: 'feature/a' }, { config });
+    expect(named.status).toBe(409);
+    expect((JSON.parse(named.body) as { reason: string }).reason).toBe('no-pulse-reading');
   });
 });

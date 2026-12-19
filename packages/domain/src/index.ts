@@ -346,11 +346,6 @@ export type {
  * scope. The VERBS are not aliased — `observeBranchState`, `setSprintState` and
  * the rest collide with nothing, and an alias on an uncollided name is the
  * residue `scripts/count-domain-aliases.sh` holds at zero.
- *
- * `transitions/worker.ts` exports no move graph. `entities/fleet.ts:122`
- * already states that the scan's eight are the Agent's eight and that the rule
- * they want is `transitions/agent.ts`; `workerStateSource` reads that file's
- * `STATE_SOURCE` rather than restating it.
  */
 export {
   observeBranchState,
@@ -516,4 +511,5 @@ export * from './rules/plan-open-questions.ts';
 export * from './rules/todo-list.ts';
 export * from './rules/link-icon.ts';
 export * from './rules/scope-tickets.ts';
+export * from './rules/event-window.ts';
 export * from './rules/stream-reopen-delay.ts';

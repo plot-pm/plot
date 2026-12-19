@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { summariseFromPulse, worktreesFromPulse } from '../../src/server/board.ts';
-import { PlanMetaSchema, type FleetReading } from '../../src/contract/schema.ts';
+import { PlanMetaSchema, type Pulse } from '../../src/contract/schema.ts';
 
 // The defect these tests exist for: a card's `claimed` count was read from
 // `b.claimed`, a plan-file annotation nobody writes — claims are pushed as git
@@ -38,14 +38,8 @@ const slice = (
   })),
 });
 
-const pulse = (file: string, slices: ReturnType<typeof slice>[]): FleetReading => ({
-  main: 'main',
-  head: 'abc1234',
+const pulse = (file: string, slices: ReturnType<typeof slice>[]): Pulse => ({
   plans: [{ file, slices }],
-  summary: {
-    plans: 1, waves: slices.length, branches: 0, claimed: 0,
-    eligible: 0, blocked: 0, deferred: 0,
-  },
 });
 
 describe('summariseFromPulse — the card reads claims from git', () => {

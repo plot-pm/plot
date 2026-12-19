@@ -4,7 +4,6 @@ import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { boundedRunProcess } from '@plot-pm/domain/adapters/bounded-run/bounded-run-process';
 import { processesShell } from '@plot-pm/domain/adapters/processes/processes-shell';
-import { manifestBaseOf } from '@plot-pm/domain/adapters/agents/agents-fs';
 import {
   baseCandidateBranches,
   baseLine,
@@ -83,8 +82,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  * The changes are read against the branch's base, which `localChecksBase`
  * chooses: the `--base` argument, as `<branch>` or `origin/<branch>` where
  * `origin` holds the branch, else as the commit it resolves to, and exit 2
- * naming the accepted forms where it resolves to none; else the `base` the desk manifest
- * records, where `origin` holds it; else whichever of `origin/<default>` and
+ * naming the accepted forms where it resolves to none; else whichever of `origin/<default>` and
  * every `origin/sprint/*` HEAD sits the fewest commits past, a tie going to
  * the default branch. The first output line names the base and the reason,
  * unless the fallback line below precedes it.
@@ -341,7 +339,7 @@ export const run = async (
   const refs = refsGit(context);
   const scripts = scriptsShell(context);
 
-  const resolved = listed === null ? await resolveBase(refs, context, base) : null;
+  const resolved = listed === null ? await resolveBase(refs, base) : null;
   if (resolved !== null && 'refused' in resolved.base) {
     warn(baseRefusal(resolved.base.refused));
     return EXIT.usage;
@@ -460,13 +458,11 @@ export const run = async (
  * Reads what {@link localChecksBase} decides from, and asks it.
  *
  * @param refs - the git adapter.
- * @param context - the repository root and the script directory, for the registry.
  * @param flag - the `--base` argument, or `null`.
  * @returns the chosen base, or the refusal of the `--base` argument, and the counts it compared.
  */
 const resolveBase = async (
   refs: ReturnType<typeof refsGit>,
-  context: { repoRoot: string; scriptDir: string },
   flag: string | null,
 ): Promise<{ base: LocalChecksBase | LocalChecksBaseRefusal; candidates: readonly BaseCandidate[] }> => {
   const [main, remote] = await Promise.all([refs.defaultBranch(), refs.listBranches(true)]);
@@ -480,18 +476,13 @@ const resolveBase = async (
       candidates: [],
     };
   }
-  const recorded = await manifestBaseOf(context, context.repoRoot);
-  const manifestBase = recorded.ok ? recorded.value : null;
-  const held = manifestBase !== null && manifestBase !== '' && remoteBranches.includes(manifestBase);
-  const candidates: BaseCandidate[] = held
-    ? []
-    : await Promise.all(
-        baseCandidateBranches(defaultBranch, remoteBranches).map(async (branch) => {
-          const ahead = await refs.countAhead(`origin/${branch}`);
-          return { branch, ahead: ahead.ok ? ahead.value : null };
-        }),
-      );
-  return { base: localChecksBase({ flag: null, flagObject: null, manifestBase, defaultBranch, remoteBranches, candidates }), candidates };
+  const candidates: BaseCandidate[] = await Promise.all(
+    baseCandidateBranches(defaultBranch, remoteBranches).map(async (branch) => {
+      const ahead = await refs.countAhead(`origin/${branch}`);
+      return { branch, ahead: ahead.ok ? ahead.value : null };
+    }),
+  );
+  return { base: localChecksBase({ flag: null, flagObject: null, manifestBase: null, defaultBranch, remoteBranches, candidates }), candidates };
 };
 
 /**

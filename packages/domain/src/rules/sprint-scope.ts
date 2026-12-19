@@ -1,4 +1,4 @@
-import type { FleetReading } from '../entities/fleet.ts';
+import type { Pulse } from '../ports/refs.ts';
 import { sprintFrom, sprintMembers, type Sprint } from '../entities/sprint.ts';
 
 /**
@@ -45,7 +45,7 @@ export const struckSlugs = (content: string): ReadonlySet<string> =>
 /**
  * Which branches the fleet pulse names for a set of plan slugs.
  *
- * Reads only `FleetReading.plans[].slices[].branches[].branch`, never derives
+ * Reads only `Pulse.plans[].slices[].branches[].branch`, never derives
  * a branch name by convention: a plan can rename or re-slice its branches
  * between pulses, and the pulse is the one source already walked for this.
  *
@@ -56,7 +56,7 @@ export const struckSlugs = (content: string): ReadonlySet<string> =>
  */
 const scopedBranches = (
   slugs: ReadonlySet<string>,
-  pulse: FleetReading,
+  pulse: Pulse,
   planSlug: (file: string) => string,
 ): readonly string[] =>
   pulse.plans
@@ -80,7 +80,7 @@ const scopedBranches = (
  *   threshold — never a guess at which one is current.
  * @param input.pulse - the fleet's last reading, or `null` when none exists.
  * @param input.planSlug - cuts a plan's identity from its file path, matching
- *   a sprint item's slug against `FleetReading.plans[].file`.
+ *   a sprint item's slug against `Pulse.plans[].file`.
  * @returns `{ read: 'scope', ... }` naming the sprint, its unstruck plan
  *   slugs and the branches the pulse maps them to; `{ read: 'none', why }`
  *   when there is no single active sprint, or when every item it names is
@@ -88,7 +88,7 @@ const scopedBranches = (
  */
 export const sprintScope = (input: {
   sprintTexts: readonly { content: string; slug: string }[];
-  pulse: FleetReading | null;
+  pulse: Pulse | null;
   planSlug: (file: string) => string;
 }): SprintScope => {
   if (input.sprintTexts.length === 0) return { read: 'none', why: 'no-active-sprint' };

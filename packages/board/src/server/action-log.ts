@@ -1,9 +1,8 @@
-import { scriptsShell, planStoreShell, hostShell, refsGit, runLogFile, stateHomeAtSync } from '@plot-pm/domain/adapters';
-import type { Caller, Host, PlanStore, Refs, RunLog, RunLogLine, Scripts, StateHome, StateHomeAnswer } from '@plot-pm/domain';
+import { scriptsShell, planStoreShell, hostShell, refsGit, stateHomeAtSync } from '@plot-pm/domain/adapters';
+import type { Host, PlanStore, Refs, Scripts, StateHome, StateHomeAnswer } from '@plot-pm/domain';
 import { agentLogPath } from './agent-log.ts';
 import type { ConfigReadOptions } from './config-reader.ts';
 import type { PlanningCloneReader } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
-import type { Notifier } from '@plot-pm/domain/ports/notifier';
 
 /** Where the fleet acts: the repository, its scripts, and optionally the ports that read/run them. */
 export interface ActOptions extends ConfigReadOptions {
@@ -15,33 +14,11 @@ export interface ActOptions extends ConfigReadOptions {
   hostAdapter?: Host;
   /** The `Refs` port that reads a commit's files. Absent means the git adapter over `repoRoot`. */
   refs?: Refs;
-  /** The `RunLog` port the delivery loop appends to. Absent means the file adapter over `repoRoot`. */
-  runLog?: RunLog;
   /** The state home the process resolved at start. Absent means resolved from `repoRoot` on first use. */
   stateHome?: StateHomeAnswer;
   /** The daemon's planning-clone reader, which the brief gate asks where briefs live. Absent reads this repository. */
   planningClone?: Pick<PlanningCloneReader, 'read'>;
-  /** Names the plan that names a branch, `''` where none does or the plans are unread. Absent names none. */
-  planOf?: (branch: string) => Promise<string>;
-  /** Answers the `Notifier` the fixer pass sends a `nobody` notification through. Absent sends none and records `unaskable`. */
-  notifier?: () => Promise<Notifier>;
 }
-
-/**
- * The plan a run-log line names for a branch.
- *
- * @param opts - where the fleet acts.
- * @param branch - the line's branch.
- * @returns the plan's file name without `.md`; `''` where no plan names the branch, the lookup is absent, or it failed.
- */
-export const planNameOf = async (opts: Pick<ActOptions, 'planOf'>, branch: string): Promise<string> => {
-  if (opts.planOf === undefined || branch === '') return '';
-  try {
-    return await opts.planOf(branch);
-  } catch {
-    return '';
-  }
-};
 
 /**
  * The state home these options name, where the repair record and the
@@ -91,42 +68,8 @@ export const hostOf = (opts: ActOptions): Host =>
 export const refsOf = (opts: ActOptions): Refs =>
   opts.refs ?? refsGit({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir });
 
-/**
- * The `RunLog` port these options append the delivery loop's actions through.
- *
- * @param opts - where the fleet acts.
- * @returns the injected port, or the file adapter over `opts.repoRoot`.
- */
-export const runLogOf = (opts: ActOptions): RunLog => opts.runLog ?? runLogFile({ cwd: opts.repoRoot });
-
-/**
- * The run-log receipt for a person's dispatch that ended a refused slice's hold.
- *
- * @param plan - the plan slug.
- * @param branch - the branch whose refused-slice line was removed.
- * @param session - the session the removed line named; `''` where it named none.
- * @param caller - who dispatched.
- * @param at - when, ISO 8601.
- * @returns a `dispatch` line whose outcome reads `moved: released refusal, session <session>, by <caller>`.
- */
-export const refusalReleaseLine = (plan: string, branch: string, session: string, caller: Caller, at: string): RunLogLine => ({
-  plan,
-  branch,
-  pr: '',
-  head: '',
-  step: 'dispatch',
-  outcome: `moved: released refusal, session ${session === '' ? '-' : session}, by ${caller}`,
-  at,
-});
-
 /** The fan-out Plot ships — the one this package starts, never a path a caller holds. */
 export const DISPATCH_SCRIPT = 'plot-dispatch.sh';
-
-/**
- * The environment variable fleetd's auto-dispatch sets to `fleetd` on
- * {@link DISPATCH_SCRIPT}, so the hand-over keeps a refused slice's line.
- */
-export const DISPATCH_CALLER_ENV = 'PLOT_DISPATCH_CALLER';
 
 /**
  * Where a dispatch writes its output, for a click and for the fleet alike.

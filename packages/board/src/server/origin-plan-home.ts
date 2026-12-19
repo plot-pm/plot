@@ -3,7 +3,7 @@ import type { Refs } from '@plot-pm/domain/ports/refs';
 import { planStoreRef } from '@plot-pm/domain/adapters/plan-store/plan-store-ref';
 import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 import { planForBranch, plansMentioning } from '@plot-pm/domain/rules/plan-for-branch';
-import { planSlug } from '@plot-pm/domain/rules/auto-dispatch';
+import { planSlug } from '@plot-pm/domain/rules/release-scope';
 import { chooseSprintPlans, SPRINT_BRANCH_PREFIX, type BasedPlan } from '@plot-pm/domain/rules/slice-base';
 import { readSliceBase } from '@plot-pm/domain/workflows/slice-base-reader';
 import { answered, failed, type PortResult } from '@plot-pm/domain';

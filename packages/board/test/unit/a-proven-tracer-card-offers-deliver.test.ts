@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { rmTree } from '../helpers.ts';
 import { buildBoard } from '../../src/server/board.ts';
-import { FleetReadingSchema } from '../../src/contract/schema.ts';
+import { PlanSchema } from '../../src/contract/schema.ts';
 import { NO_DELIVERY_READINGS, registerDeliveryReadings } from '../../src/server/delivery-readings.ts';
 
 // A tracer plan whose every slice merged reads `proven` and stays in Design, and
@@ -53,11 +53,7 @@ const fixture = () => {
   const files = { tracer: '2026-10-01-a-tracer-plan.md', plain: '2026-10-01-a-plain-plan.md' };
   fs.writeFileSync(path.join(repoRoot, 'docs/plans', files.tracer), planFile('A tracer plan', true), 'utf8');
   fs.writeFileSync(path.join(repoRoot, 'docs/plans', files.plain), planFile('A plain plan', false), 'utf8');
-  const pulse = FleetReadingSchema.parse({
-    main: 'main', head: 'abc1234', read_ref: 'abc1234', local_head: 'abc1234',
-    plans: [planOf(files.tracer), planOf(files.plain)],
-    summary: { plans: 2, waves: 2, branches: 2, claimed: 0, eligible: 0, blocked: 0, deferred: 0 },
-  });
+  const pulse = { read_ref: 'abc1234', plans: PlanSchema.array().parse([planOf(files.tracer), planOf(files.plain)]) };
   // The board reads its pulse from the registered Delivery readings; this
   // provider answers the pulse above as a finished scan's.
   registerDeliveryReadings({

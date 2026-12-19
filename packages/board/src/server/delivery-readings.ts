@@ -1,6 +1,5 @@
-import type { FleetReading, IssueAnswer, Landed, IssueIndexRow, PersonDirectory, TicketPlan, TicketSource } from '@plot-pm/domain';
-import type { ReleaseHoldView } from '@plot-pm/domain/entities/release-hold-person';
-import type { EditHold } from '@plot-pm/domain/rules/edit-hold';
+import type { Pulse, IssueAnswer, Landed, PersonDirectory, TicketPlan, TicketSource } from '@plot-pm/domain';
+import type { IssueIndexRow } from '@plot-pm/domain/entities/issue-rows';
 import type { PrRecord } from '@plot-pm/domain/rules/pr-maps';
 import type { BoardInputs } from '@plot-pm/domain/workflows/board-inputs';
 import type { BuildBoardOptions } from './board.ts';
@@ -60,19 +59,15 @@ export interface DeliveryReadings {
   /** The host's issue-page prefix where the git host answers the issues, or `''`. */
   issueUrlBase(opts: BuildBoardOptions, declaredTracker: string | null): string;
   /** The live pulse, or null on a cold cache. */
-  pulse(opts: BuildBoardOptions): FleetReading | null;
+  pulse(opts: BuildBoardOptions): Pulse | null;
   /** Whether the live pulse came from a finished scan. */
   pulseComplete(opts: BuildBoardOptions): boolean;
   /** The last finished scan's pulse, or null. */
-  lastCompletePulse(opts: BuildBoardOptions): FleetReading | null;
+  lastCompletePulse(opts: BuildBoardOptions): Pulse | null;
   /** Records the issue keys the plan cards name as refuted, for the fleet payload. */
   recordRefutedIssues(opts: BuildBoardOptions, keys: Iterable<string>): void;
   /** Whether the dispatcher left a log for the plan `slug`. */
   dispatchLogExists(repoRoot: string, slug: string): boolean;
-  /** The person hold of a release, or undefined where none holds or nothing reads. */
-  releaseHoldView(opts: BuildBoardOptions, checksWaitMs: number): Promise<ReleaseHoldView | undefined>;
-  /** The edit holds of this machine's desks, or undefined where they cannot be read. */
-  editHolds(opts: BuildBoardOptions): Promise<Extract<EditHold, { holds: true }>[] | undefined>;
   /** The age of the plan ref the fleet cache read, in seconds; null where unknown, undefined with no fleet. */
   planRefAgeSeconds(opts: BuildBoardOptions): number | null | undefined;
   /** The ticket rows and readings the Discovery lanes group, or null where no issue cache exists. */
@@ -112,8 +107,6 @@ export const NO_DELIVERY_READINGS: DeliveryReadings = {
   lastCompletePulse: () => null,
   recordRefutedIssues: () => undefined,
   dispatchLogExists: () => false,
-  releaseHoldView: async () => undefined,
-  editHolds: async () => undefined,
   planRefAgeSeconds: () => undefined,
   ticketLaneData: async () => null,
   keptClosedRows: () => null,

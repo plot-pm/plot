@@ -4,13 +4,13 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { MANAGED_PROCESS_MARKERS, controllerHttpAction, controllerInvocation, unreadableWord } from '@plot-pm/domain/rules/ci-suite';
 import {
-  actionEntry,
   carriesSpikeFlag,
   controllerGateArm,
   controllerRefusal,
   finalControllerRefusal,
   hasNoReceipt,
   isFinalHttpAction,
+  isWorkAction,
   mayRunController,
   mergeTargets,
   prHoldMergeRefusal,
@@ -24,14 +24,13 @@ import {
   gatesMainCheckout,
   gatesStrandingReset,
   gitWriteDirs,
-  mainCheckoutWriteRefusal,
+  mainCheckoutRefusalText,
   makesCommit,
   mutatesGitState,
   strandingResetRefusal,
   strandsTree,
   treeStrandingResetDirs,
 } from '@plot-pm/domain/rules/main-checkout-write';
-import { SPAWN_CONTRACT, spawnContractReading } from '@plot-pm/domain/rules/spawn-contract';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 import { licensedSpike, type LicensedSpike } from '@plot-pm/domain/rules/spike';
 import type { PlanRecord } from '@plot-pm/domain/ports/plan-store';
@@ -814,8 +813,7 @@ export interface MainCheckoutReadings {
  * leaves the working tree behind `HEAD`. Each arm returns its OWN text: a
  * marked writer whose mixed reset trips the second arm reads {@link
  * strandingResetRefusal}, never a sentence about a missing marker it does
- * carry; the first arm's {@link mainCheckoutWriteRefusal} additionally names a
- * proven spawn-contract skew (#2728), read via {@link spawnContractReading}.
+ * carry.
  */
 export const mainCheckoutGateOf = (readings: MainCheckoutReadings): Gate => ({
   name: 'main-checkout',
@@ -831,7 +829,7 @@ export const mainCheckoutGateOf = (readings: MainCheckoutReadings): Gate => ({
       const where = await readings.where(dir === null ? cwd : resolve(cwd, dir), scriptDir);
       if (where.root.ok && !where.linked) {
         return mainCheckoutArm
-          ? mainCheckoutWriteRefusal(scriptDir, spawnContractReading(process.env))
+          ? mainCheckoutRefusalText(scriptDir)
           : strandingResetRefusal(scriptDir);
       }
     }
@@ -918,7 +916,7 @@ const unreadableWordRefusal = (word: string): string =>
  * `controller`: the public half of the controller gate. It refuses a command
  * that runs a public controller action (`approve`, `deliver`, `release`,
  * `release-approve`, `release-finish`, `needs-design`, `supersede`,
- * `story-status`, `pr-hold`, `pr-hold-lift`; {@link actionEntry}) without the
+ * `story-status`, `pr-hold`, `pr-hold-lift`; {@link isWorkAction}) without the
  * controller's receipt, and a merge of a PR that a person's hold holds.
  *
  * `ask` runs in order: the single-quoted heredoc blank, then the
@@ -954,7 +952,7 @@ export const controllerGateOf = (readings: ControllerReadings): Gate => ({
     const unreadable = unreadableWord(stripped);
     if (unreadable !== null) return unreadableWordRefusal(unreadable);
     const invoked = controllerInvocation(stripped);
-    const action = invoked !== null && actionEntry(invoked) === 'public' ? invoked : null;
+    const action = invoked !== null && !isWorkAction(invoked) ? invoked : null;
     // A release approval, and an HTTP POST to a gated board route, refuse
     // before git is read and with no receipt able to clear them. `release`
     // also names a script call (`plot-deliver.sh --release`) that stays under
@@ -963,7 +961,7 @@ export const controllerGateOf = (readings: ControllerReadings): Gate => ({
     // receipt check would let that very call defeat the gate guarding it.
     if (action === 'release-approve') return finalControllerRefusal('release-approve', scriptDir);
     const httpAction = controllerHttpAction(stripped);
-    if (httpAction !== null && actionEntry(httpAction) === 'public' && isFinalHttpAction(httpAction)) {
+    if (httpAction !== null && !isWorkAction(httpAction) && isFinalHttpAction(httpAction)) {
       return finalControllerRefusal(httpAction, scriptDir);
     }
 
@@ -1139,19 +1137,8 @@ export const runEntry = async (argv: readonly string[], gates: readonly Gate[], 
   return runGates(all ? gates : [...gates, ...nameOnly], all ? 'all' : names, command, (line) => process.stderr.write(`${line}\n`), path);
 };
 
-/** The CLI: `--list`, `--all`, `--spawn-contract`, or gate names. Writes refusals to stderr. */
-export const run = async (argv: readonly string[]): Promise<number> => {
-  // Prints this gate's SPAWN_CONTRACT number and runs no gate. The board's
-  // payload (`spawnContractReadingFor`) and its `spawner` status command ask
-  // the installed gate through `gateContractFile`, and compare the answer with
-  // the number the board or fleetd started with. The number describes the
-  // main-checkout gate, which this entry answers.
-  if (argv.includes('--spawn-contract') && !argv.includes('--list')) {
-    process.stdout.write(`${SPAWN_CONTRACT}\n`);
-    return EXIT.allow;
-  }
-  return runEntry(argv, GATES, []);
-};
+/** The CLI: `--list`, `--all`, or gate names. Writes refusals to stderr. */
+export const run = async (argv: readonly string[]): Promise<number> => runEntry(argv, GATES, []);
 
 // Only when RUN, never when imported. `pathToFileURL` over the realpath, for
 // the reason `deliver.ts` records: `/tmp` is a symlink on macOS. A bundle that

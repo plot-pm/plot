@@ -1,8 +1,6 @@
 import path from 'node:path';
-import { runLogFile } from '@plot-pm/domain/adapters';
 import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 import { scriptsFor, type BuildBoardOptions } from '../board.ts';
-import { appendPersonLine, type PersonLine } from './person-line.ts';
 
 /**
  * One `plot-ask.mjs` command that a module registers from outside `main.ts`.
@@ -95,19 +93,4 @@ export const contextFrom = (here: string): EntryContext => {
     stateHome: stateHomeAtSync(repoRoot),
   };
   return { opts, planDir: planDirFor(opts) };
-};
-
-/**
- * Appends the `person` line for a hold or lift that landed, and reports a
- * failed append on stderr; the act's exit code does not change.
- *
- * @param repoRoot - the repository whose run log takes the line.
- * @param command - the `plot-ask.mjs` command, for the stderr report.
- * @param line - the act, its detail and the fields it knows.
- * @returns once the append was tried; never rejects.
- */
-export const appendHoldLine = async (repoRoot: string, command: string, line: PersonLine): Promise<void> => {
-  if (!(await appendPersonLine(runLogFile({ cwd: repoRoot }), line))) {
-    process.stderr.write(`plot-ask: ${command}: the act landed, but could not append its person line to the run log\n`);
-  }
 };

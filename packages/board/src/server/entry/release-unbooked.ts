@@ -1,7 +1,7 @@
 import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { planStoreRef } from '@plot-pm/domain/adapters/plan-store/plan-store-ref';
-import { planSlug } from '@plot-pm/domain';
+import { planSlug } from '@plot-pm/domain/rules/release-scope';
 import type { PlanRecord, PlanStore } from '@plot-pm/domain/ports/plan-store';
 import { releaseUnbooked, type ReleaseUnbookedAnswer } from '@plot-pm/domain/rules/release-unbooked';
 import { releaseUnbookedReadingsFor } from '../release-readings.ts';

@@ -1,6 +1,14 @@
 import type { PortResult } from '../port-result.ts';
-import type { FleetReading } from '../entities/fleet.ts';
+import type { PulsePlan } from '../entities/fleet.ts';
 import type { RemoteTipReading } from '../rules/checks-verdict.ts';
+
+/** What one plan walk read: every plan that names a branch, and the revision it read them from. */
+export interface Pulse {
+  /** Each plan that names at least one branch, with its slices and their branches. */
+  plans: PulsePlan[];
+  /** The short commit of the revision the walk read the plans from, or `'unknown'`; absent where the reader does not say. */
+  read_ref?: string;
+}
 
 /**
  * Whether a branch's work is on the default branch.
@@ -511,7 +519,7 @@ export interface Refs {
    *
    * @returns the pulse, as the scan derives it from git alone.
    */
-  pulse(): Promise<PortResult<FleetReading>>;
+  pulse(): Promise<PortResult<Pulse>>;
 
 
   /**

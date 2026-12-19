@@ -1,4 +1,43 @@
-import type { DispatchReading, DispatchReadingFor } from '@plot-pm/domain/rules/auto-dispatch';
+/** One branch a start is held on. */
+export interface HeldBranch {
+  branch: string;
+  state: 'waiting' | 'blocked';
+  waits_on: string[];
+}
+
+/** What a reading says about starting a plan with no branch named. */
+export type DispatchReading =
+  | { kind: 'no-reading' }
+  | { kind: 'branch'; branch: string }
+  | { kind: 'held'; held: HeldBranch[] }
+  | { kind: 'briefed'; branches: string[] }
+  | { kind: 'no-branch' };
+
+/** Why a start that names its branch refuses it. */
+export type NamedBranchRefusal =
+  | 'no-pulse-reading'
+  | 'branch-not-in-plan'
+  | 'branch-not-startable'
+  | 'branch-foreign'
+  | 'pulse-partial';
+
+/** What a reading says about starting a plan, refusals of a named branch included. */
+export type DispatchReadingFor =
+  | DispatchReading
+  | { kind: 'pulse-partial'; detail: string }
+  | { kind: 'branch-refused'; reason: NamedBranchRefusal; branch: string; detail: string };
+
+/**
+ * The reading where no pulse is read: a branchless start reads `no-reading`, and a named branch is refused as `no-pulse-reading`, because no reading says the branch is startable.
+ *
+ * @param slug - the plan slug.
+ * @param branch - the branch the caller names, or `undefined`.
+ * @returns the reading.
+ */
+export const noPulseReading = (slug: string, branch?: string): DispatchReadingFor =>
+  branch === undefined
+    ? { kind: 'no-reading' }
+    : { kind: 'branch-refused', reason: 'no-pulse-reading', branch, detail: `no pulse reading of plan ${slug} says ${branch} is startable` };
 
 /** A branch name a request body may carry. Rejected rather than sanitized. */
 export const BRANCH_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;

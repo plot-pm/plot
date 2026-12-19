@@ -17,18 +17,7 @@
 import { describe, it, expect } from 'vitest';
 
 import { agentAvailability, agentStateStatus } from '../../src/app/lib/tuple-row.ts';
-import { freeAgentCount, freeAgentLabels } from '@plot-pm/domain';
-import type { AgentEntry, FleetReading } from '../../src/contract/schema.ts';
-
-const pulse = (merged: string[]): FleetReading => ({
-  plans: [{
-    file: 'docs/plans/2026-09-02-p.md', slug: 'p', title: 'P', phase: 'approved',
-    slices: [{
-      name: 'W', verdict: 'eligible',
-      branches: merged.map((branch) => ({ branch, state: 'merged' as const })),
-    }],
-  }],
-} as unknown as FleetReading);
+import type { AgentEntry } from '../../src/contract/schema.ts';
 
 describe('agentAvailability — an agent between units reads free', () => {
   const between = { state: 'running', branch: '' } as Pick<AgentEntry, 'state' | 'branch'>;
@@ -66,20 +55,5 @@ describe('agentAvailability — an agent between units reads free', () => {
 
   it('refuses a running agent still holding an unlanded branch', () => {
     expect(agentAvailability({ state: 'running', branch: 'feature/x' }, false)).toBe('');
-  });
-});
-
-describe('a registry entry answers the fleet directly', () => {
-  // An entry as a registry reader leaves it in the window between finishing a
-  // slice and being handed the next: `branch` cleared to `''`.
-  const entry = (branch: string) => ({ identity: 'manifest', branch, state: 'running' });
-
-  it('counts an agent between units as free', () => {
-    expect(freeAgentCount([entry('')], pulse([]))).toBe(1);
-    expect(freeAgentLabels([entry('')], pulse([]))).toEqual(['(between slices)']);
-  });
-
-  it('counts nothing free while the same agent still holds an unlanded branch', () => {
-    expect(freeAgentCount([entry('feature/x')], pulse([]))).toBe(0);
   });
 });

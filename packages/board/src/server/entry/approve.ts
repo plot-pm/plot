@@ -1,5 +1,4 @@
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
-import { canPinMerge } from '@plot-pm/domain/workflows/merge';
 import { hostShell } from '@plot-pm/domain/adapters/host/host-shell';
 import { hostReadsFor } from '@plot-pm/domain/adapters';
 import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
@@ -46,9 +45,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
-import { runLogFile } from '@plot-pm/domain/adapters';
-import type { RunLog } from '@plot-pm/domain/ports/run-log';
-import { appendPersonLine } from './person-line.ts';
 
 /**
  * The `node` entry point `plot-approve.sh` launches, once per plan approved.
@@ -172,8 +168,6 @@ export interface Context {
   refs: Refs;
   scripts: Scripts;
   trees: Trees;
-  /** The run log a landed approval by a person appends its `person` line to; no line where absent. */
-  runLog?: RunLog;
 }
 
 /** The directories the approval reads and writes, as `## Plot Config` names them. */
@@ -715,20 +709,32 @@ const applyLocalWrites = async (ctx: Context, request: WriteRequest): Promise<Wr
   }
 
   const branches = read.value.branches;
-  const holdFile = path.join(root, '.plot', 'hold');
-  let holds = '0';
-  const heldHolds = await ctx.planStore.readText(holdFile);
-  if (heldHolds.ok && heldHolds.value !== null) {
-    const cleared = clearHolds(heldHolds.value, branches);
-    if (cleared.removed > 0 && cleared.kept !== undefined) {
-      const kept = await ctx.planStore.writeText(holdFile, cleared.kept);
-      if (!kept.ok) throw new Refused(`could not write ${holdFile}.\n  The holds are unchanged. Re-run this — it is idempotent.`);
-    }
-    holds = String(cleared.removed);
-  }
+  const holds = await clearHoldsIn(ctx.planStore, root, branches);
 
   const annotated = await annotateSprint(ctx.planStore, root, request, branches[0] ?? '');
   return { phase, record, holds, sprint: annotated.outcome, sprintFile: annotated.file };
+};
+
+/**
+ * Removes every `.plot/hold` entry naming one of `branches`.
+ *
+ * @param planStore - reads and writes the hold file.
+ * @param root - the checkout the approval writes in.
+ * @param branches - the branches whose holds the approval releases.
+ * @returns the summary's `holds` word: the count of entries removed, `0`
+ *   where no hold file exists.
+ * @throws Refused where the cleared file could not be written.
+ */
+const clearHoldsIn = async (planStore: PlanStore, root: string, branches: readonly string[]): Promise<string> => {
+  const holdFile = path.join(root, HOLD_FILE);
+  const held = await planStore.readText(holdFile);
+  if (!held.ok || held.value === null) return '0';
+  const cleared = clearHolds(held.value, branches);
+  if (cleared.removed > 0 && cleared.kept !== undefined) {
+    const kept = await planStore.writeText(holdFile, cleared.kept);
+    if (!kept.ok) throw new Refused(`could not write ${holdFile}.\n  The holds are unchanged. Re-run this — it is idempotent.`);
+  }
+  return String(cleared.removed);
 };
 
 /**
@@ -777,17 +783,7 @@ const applySpikeWrites = async (
   if (!written.ok) throw new Refused(`could not write ${rel}.\n  The plan is unchanged. Check the file's permissions, then re-run this.`);
   recordStateReceipt(ctx.repoRoot, spikeReceiptKey(rel), decision.record);
 
-  const holdFile = path.join(root, '.plot', 'hold');
-  let holds = '0';
-  const heldHolds = await ctx.planStore.readText(holdFile);
-  if (heldHolds.ok && heldHolds.value !== null) {
-    const cleared = clearHolds(heldHolds.value, [decision.branch]);
-    if (cleared.removed > 0 && cleared.kept !== undefined) {
-      const kept = await ctx.planStore.writeText(holdFile, cleared.kept);
-      if (!kept.ok) throw new Refused(`could not write ${holdFile}.\n  The holds are unchanged. Re-run this.`);
-    }
-    holds = String(cleared.removed);
-  }
+  const holds = await clearHoldsIn(ctx.planStore, root, [decision.branch]);
   return { phase: 'unchanged', record: 'written', holds, sprint: 'none', sprintFile: '' };
 };
 
@@ -968,7 +964,6 @@ export const run = async (
     refs: refsGit(context),
     scripts,
     trees: treesGit(context),
-    runLog: runLogFile({ cwd: repoRoot }),
   };
 
   try {
@@ -1411,15 +1406,13 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
     }
     await writeApprovalStatus(ctx.host, pr.headSha, who);
     // The head the gate read is the head that merges: a push between the two
-    // fails at the host. A host that can pin and named no head refuses rather
-    // than merging unpinned. A host that cannot pin merges as before.
+    // fails at the host. A PR whose head the host did not name refuses rather
+    // than merging unpinned.
     const mergeArgs = ['pr-merge', String(pr.number)];
-    if (await canPinMerge(ctx.host)) {
-      if (!pr.headSha) {
-        throw new Refused(`PR #${pr.number} named no head SHA to pin the merge to. Nothing was merged; re-run once the host reports one.`);
-      }
-      mergeArgs.push('--match-head', pr.headSha);
+    if (!pr.headSha) {
+      throw new Refused(`PR #${pr.number} named no head SHA to pin the merge to. Nothing was merged; re-run once the host reports one.`);
     }
+    mergeArgs.push('--match-head', pr.headSha);
     mergeArgs.push('--delete-branch');
     const landed = await ctx.scripts.host(mergeArgs);
     if (!landed.ok) {
@@ -1534,21 +1527,6 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
     }
   } finally {
     approvedPlan.dispose();
-  }
-
-  // A PERSON LINE FOR THE APPROVAL THAT LANDED. A re-run that found the record
-  // already written changed nothing, and an unattended caller is no person.
-  // A failed append leaves the approval and its exit code as they are.
-  const landed = merged === 'yes' || (push !== 'nothing-to-commit' && push !== 'n/a');
-  if (landed && ctx.runLog !== undefined && process.env.PLOT_UNATTENDED !== '1') {
-    await appendPersonLine(ctx.runLog, {
-      act: 'approve',
-      detail: slug,
-      plan: path.basename(rel, '.md'),
-      branch: args.spike ? verdict.detail.spike ?? '' : '',
-      pr: pr.number === null || inSession ? '' : String(pr.number),
-      head: inSession ? '' : pr.headSha ?? '',
-    });
   }
 
   write(summary(report, push, planState, trackerStatus));

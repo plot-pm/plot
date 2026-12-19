@@ -5,10 +5,7 @@ import type { Mergeability } from '../../entities/pr.ts';
 import type { Worktree } from '../../entities/worktree.ts';
 import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
 import type { ContinueLockReading, TreePresence, Trees } from '../../ports/trees.ts';
-import { bundlePathsOf, deskDirtFilter } from '../../rules/desk-dirt-filter.ts';
-import { AGENT_FINDINGS_FILE, DESK_LOG_FILE, deskQuietSeconds } from '../../rules/desk-quiet.ts';
 import { CLAIM_SUBJECT_PREFIX, isEmptyClaim, realCommits, type CommitReading as ClaimCommit } from '../../rules/empty-claim.ts';
-import { PASS_FILE } from '../../rules/worker-liveness.ts';
 import type { CommitReading } from '../../rules/sample.ts';
 import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
 import { refFilesFs, type RefFiles } from '../refs/ref-files-fs.ts';
@@ -29,30 +26,6 @@ const ENDING_FILE_NAME = '.plot-worker.ending.json';
 
 /** The build gate's own account, removed with the declaration — matches `reset_desk` step 0. */
 const CORRECTION_FILE_NAME = 'PLOT-CORRECTION.md';
-
-/** Whether a path names a directory; false where it cannot be read. */
-const isDirectory = (path: string): boolean => {
-  try {
-    return path !== '' && statSync(path).isDirectory();
-  } catch {
-    return false;
-  }
-};
-
-/**
- * The generated bundle paths a desk's own `packages/board/build.ts` declares,
- * as `plot-desk-dirt.sh`'s `bundle_paths` reads them.
- *
- * @param desk - the desk's absolute path.
- * @returns the declared paths; none where the build file cannot be read.
- */
-const deskBundlePaths = (desk: string): string[] => {
-  try {
-    return bundlePathsOf(readFileSync(join(desk, 'packages', 'board', 'build.ts'), 'utf8'));
-  } catch {
-    return [];
-  }
-};
 
 /** Runs one git command in a checkout. */
 type GitIn = (args: readonly string[]) => Promise<ScriptRun>;
@@ -165,12 +138,32 @@ const parentTreesOf = async (git: GitIn, named: readonly string[]): Promise<Read
   return trees;
 };
 
+/** One `shipped… = path.join(…)` declaration in `packages/board/build.ts`, read with its newlines as spaces. */
+const SHIPPED_DECLARATION = /shipped[A-Za-z]* = path\.join\([^)]*'[^']*'[\s,]*\)/g;
+
+/** The repository-relative path inside a declaration; the last `'../../…'` argument wins. */
+const SHIPPED_PATH = /^.*'\.\.\/\.\.\/([^']*)'.*$/;
+
+/**
+ * Reads the generated bundle paths a board build file declares, as
+ * `plot-desk-dirt.sh`'s `bundle_paths` reads them.
+ *
+ * @param buildText - the text of a worktree's own `packages/board/build.ts`.
+ * @returns the declared paths, each once, in declaration order.
+ */
+const bundlePathsOf = (buildText: string): string[] => {
+  const paths = new Set<string>();
+  for (const [declaration] of buildText.replaceAll('\n', ' ').matchAll(SHIPPED_DECLARATION)) {
+    paths.add(SHIPPED_PATH.exec(declaration)?.[1] ?? declaration);
+  }
+  return [...paths];
+};
+
 /**
  * The generated board bundle paths a worktree's own `packages/board/build.ts`
  * declares, relative to the repository root.
  *
- * Reads them through {@link bundlePathsOf}, the rule `bundle_paths`
- * (`plot-desk-dirt.sh`) duplicates, so a declaration wrapped over several
+ * Reads them through {@link bundlePathsOf}, so a declaration wrapped over several
  * lines counts here too. Answers nothing on any failure: a desk this cannot
  * read is excused from nothing rather than everything.
  */
@@ -391,19 +384,6 @@ export const treesGit = (
         (stdout) => stdout.split('\n').filter((line) => line.length > 3).map((line) => line.slice(3).split(' -> ').at(-1) ?? ''),
         inRepo,
       ),
-    // `plot_worker_dirty` in TypeScript: one `git status` and `deskDirtFilter`,
-    // with the bundle paths from the desk's own `packages/board/build.ts`.
-    // A path that is not a directory, or a status git cannot read, lists nothing.
-    dirtyPaths: async (path) => {
-      if (!isDirectory(path)) return answered<readonly string[]>([]);
-      const status = await runProcess('git', ['--no-optional-locks', '-C', path, 'status', '--porcelain'], {
-        ...inRepo,
-        maxBuffer: STATUS_MAX_BUFFER,
-      });
-      return answered<readonly string[]>(
-        deskDirtFilter(status.code === 0 ? status.stdout : '', deskBundlePaths(path)),
-      );
-    },
     // `desk_dirt` is SOURCED and called, never reimplemented here: its bundle
     // and named-file exclusions are stated once in `plot-desk-dirt.sh`. Not
     // `asLines`, which trims the status column this reading exists to keep.
@@ -422,12 +402,6 @@ export const treesGit = (
         return failed();
       }
     },
-    // THE SHELL'S `plot_worker_tree_quiet_seconds`, with `deskDirtFilter` and
-    // no bundle exclusion, as the shell calls the filter with no worktree.
-    // `-uall` is for this reading only: a directory's mtime does not move when a file inside it is
-    // written, so a collapsed `?? dir/` would read an agent mid-edit as quiet.
-    // The desk root's own mtime is never read — the loop rewrites its records
-    // there — so a parent counts only below the root.
     locked: async (path): Promise<PortResult<boolean>> => {
       try {
         const dotGit = join(path, '.git');
@@ -441,69 +415,6 @@ export const treesGit = (
       } catch {
         return answered(false);
       }
-    },
-
-    quietSeconds: async (path) => {
-      let directory = false;
-      try {
-        directory = statSync(path).isDirectory();
-      } catch {
-        directory = false;
-      }
-      if (path === '' || !directory) return answered<number | null>(null);
-      const head = await runProcess('git', ['-C', path, 'log', '-1', '--format=%ct'], inRepo);
-      const headTime = /^\d+$/.test(head.stdout.trim()) ? Number(head.stdout.trim()) : null;
-      const status = await runProcess('git', ['--no-optional-locks', '-C', path, 'status', '--porcelain', '-uall'], {
-        ...inRepo,
-        maxBuffer: STATUS_MAX_BUFFER,
-      });
-      let newest = headTime;
-      for (const raw of deskDirtFilter(status.code === 0 ? status.stdout : '', [])) {
-        let line = raw;
-        const arrow = line.indexOf(' -> ');
-        if (arrow >= 0) line = line.slice(arrow + 4);
-        if (line.startsWith('"') && line.endsWith('"') && line.length >= 2) line = line.slice(1, -1);
-        if (line === '') continue;
-        const targets = [join(path, line)];
-        if (line.includes('/')) {
-          const parent = line.replace(/\/[^/]*$/, '');
-          if (parent !== '' && parent !== '.') targets.push(join(path, parent));
-        }
-        for (const target of targets) {
-          try {
-            const seconds = Math.floor(statSync(target).mtimeMs / 1000);
-            if (newest === null || seconds > newest) newest = seconds;
-          } catch {
-            // A deleted path has no mtime; its parent carries the change.
-          }
-        }
-      }
-      if (newest === null) return answered<number | null>(null);
-      return answered<number | null>(Math.max(0, Math.floor(Date.now() / 1000) - newest));
-    },
-
-    logQuietSeconds: async (path) => {
-      if (path === '') return answered<number | null>(null);
-      const mtimeOf = (name: string): number | null => {
-        try {
-          return statSync(join(path, name)).mtimeMs;
-        } catch {
-          return null;
-        }
-      };
-      let headMs: number | null = null;
-      if (existsSync(path)) {
-        const head = await runProcess('git', ['-C', path, 'log', '-1', '--format=%ct'], inRepo);
-        const text = head.stdout.trim();
-        headMs = head.code === 0 && /^\d+$/.test(text) ? Number(text) * 1000 : null;
-      }
-      const readings = {
-        passMs: mtimeOf(PASS_FILE),
-        monitorMs: mtimeOf(AGENT_FINDINGS_FILE),
-        headMs,
-        logMs: mtimeOf(DESK_LOG_FILE),
-      };
-      return answered<number | null>(deskQuietSeconds(readings, Date.now()));
     },
 
     // THE SHELL'S `plot_worker_has_commits`. The `-- .` pathspec keeps only

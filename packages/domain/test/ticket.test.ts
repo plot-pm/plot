@@ -1,27 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { decodeTicketRecord, encodeTicketRecord, type TicketRecord } from '../src/entities/ticket-record.ts';
+import type { RouteDecisionFileFacts as RouteDecisionFileReading, TicketRecordFacts as TicketRecord } from '../src/entities/finding-facts.ts';
 import { acceptedReading, reviewStatus, ticketFindingsBody, ticketReading, type AcceptedReading, type TicketReading } from '../src/rules/ticket.ts';
-import type { RouteDecisionFileReading } from '../src/entities/route-decision.ts';
 
 const HEAD = 'a'.repeat(40);
-const opened: TicketRecord = { v: 1, pr: 7, ticket: 'opened', id: '#12', heads: [HEAD] };
+const opened: TicketRecord = { pr: 7, ticket: 'opened', id: '#12', heads: [HEAD] };
 const counts = { high: 2, medium: 1, low: 0 };
 const SPENT: AcceptedReading = { budgetSpent: true, personAccepted: false, rerouted: false };
 const NOT: AcceptedReading = { budgetSpent: false, personAccepted: false, rerouted: false };
-
-describe('decodeTicketRecord', () => {
-  it('keeps empty, unreadable and wrong-version text apart', () => {
-    expect(decodeTicketRecord('')).toBe('none');
-    expect(decodeTicketRecord('{')).toBe('unreadable');
-    expect(decodeTicketRecord(JSON.stringify({ ...opened, v: 2 }))).toBe('unreadable');
-  });
-
-  it('round-trips pending and opened records', () => {
-    const pending: TicketRecord = { v: 1, pr: 7, ticket: 'pending', at: '2026-10-31T00:00:00.000Z' };
-    expect(decodeTicketRecord(encodeTicketRecord(pending))).toEqual(pending);
-    expect(decodeTicketRecord(encodeTicketRecord(opened))).toEqual(opened);
-  });
-});
 
 describe('ticketReading', () => {
   it('tells none, pending, opened and unreadable apart', () => {
@@ -54,7 +39,7 @@ describe('reviewStatus', () => {
   it('accepts a HIGH a person accepted on this head with budget left', () => {
     const decided = (head: string): RouteDecisionFileReading => ({
       kind: 'record',
-      record: { v: 1, pr: 7, head, decision: 'accept', at: '2026-12-09T00:00:00.000Z', by: 'jwloka', attempts: 0 },
+      record: { pr: 7, head, decision: 'accept' },
     });
     expect(reviewStatus(counts, confirmed, acceptedReading('none', HEAD, decided(HEAD))).state).toBe('success');
     expect(reviewStatus(counts, confirmed, acceptedReading('none', HEAD, decided('b'.repeat(40)))).state).toBe('failure');
@@ -83,7 +68,7 @@ describe('reviewStatus', () => {
   it('reads a fixer decision, an unreadable record and a failed read as not accepted', () => {
     const fixer: RouteDecisionFileReading = {
       kind: 'record',
-      record: { v: 1, pr: 7, head: HEAD, decision: 'fixer', at: '2026-12-09T00:00:00.000Z', by: 'jwloka' },
+      record: { pr: 7, head: HEAD, decision: 'fixer' },
     };
     expect(acceptedReading('none', HEAD, fixer).personAccepted).toBe(false);
     expect(acceptedReading('none', HEAD, { kind: 'unreadable' }).personAccepted).toBe(false);

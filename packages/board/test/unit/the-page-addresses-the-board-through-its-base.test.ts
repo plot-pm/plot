@@ -49,7 +49,8 @@ describe('the page addresses the board through its base', () => {
 
   it('reads the population it gates, so an empty read cannot pass', () => {
     expect(sources.length).toBeGreaterThan(70);
-    expect(apiLiterals.length).toBeGreaterThan(30);
+    // 30 on 2026-12-19, after remove-the-autonomous-rules removed the page's /api/release-hold and /api/release-hold-lift calls.
+    expect(apiLiterals.length).toBeGreaterThan(25);
     expect(jsxHrefs.length).toBeGreaterThan(10);
     expect(htmlHrefs.length).toBeGreaterThan(0);
     expect(assigns.length).toBeGreaterThan(0);

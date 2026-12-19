@@ -42,13 +42,11 @@ afterAll(() => {
 });
 
 describe('treesGit.changedUnder', () => {
-  it('lists a modified generated bundle that dirtyPaths filters out', async () => {
+  it('lists a modified generated bundle', async () => {
     const trees = treesGit({ repoRoot: repo, scriptDir: SCRIPT_DIR });
     fs.writeFileSync(path.join(repo, BUNDLE), 'rebuilt\n');
     try {
       expect(await trees.changedUnder(repo, ['skills/plot/scripts/'])).toEqual({ ok: true, value: [BUNDLE] });
-      const dirty = await trees.dirtyPaths(repo);
-      expect(dirty.ok && dirty.value.includes(BUNDLE)).toBe(false);
     } finally {
       git(repo, 'checkout', '--', BUNDLE);
     }

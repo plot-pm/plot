@@ -181,13 +181,11 @@ const normalise = (line: string, roots: Record<string, string>): string => {
  * deletes the lines it removes.
  */
 const WARM_STARTS: readonly string[] = [
-  "execFileSync git hash-object --stdin-paths",
   "spawn git --no-optional-locks -C <repo> status --porcelain --untracked-files=no",
   // refs-from-files, slice Files first: the two ref listings read the ref
   // files and start no process, measured 2026-11-09.
   "spawn git rev-parse origin/main^{commit}",
   "spawn git rev-parse refs/remotes/origin/plot/state^{commit}",
-  "spawn node <gate>/plot-gate.mjs --spawn-contract",
 ];
 
 describe('a warm /api/board request', () => {

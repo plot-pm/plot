@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { waitingTickets, hiddenSentence, shownSentence } from '../src/rules/waiting-tickets.ts';
-import type { IssueIndexRow } from '../src/entities/issue-index.ts';
+import type { IssueIndexRow } from '../src/entities/issue-rows.ts';
 import type { Reader, TicketSource } from '../src/rules/ownership.ts';
 import type { TicketPlan } from '../src/rules/ticket-phase.ts';
 

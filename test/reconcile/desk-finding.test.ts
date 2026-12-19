@@ -1,22 +1,9 @@
-// Contract test for the desk half of the sweep: which worktrees the scan
-// reports, and which it stays silent about.
+// Contract test for the desk half of the sweep: what the scan reports about
+// worktrees, and which it stays silent about.
 //
-// The regression this locks: the reaper recognised a dispatch tree by its
-// `.plot-worker.pid` file or its legacy `plot-wt-` path, and a tree matching
-// NEITHER was not reaped, not kept, not counted and not named. Measured
-// 2026-09-09, that silence hid ten finished desks while the reaper reported
-// three.
-//
-// The three populations, and they are three rather than two:
-//
-//   a desk                → reap() judges it, unchanged
-//   might be a desk       → reported as unclassified, with NO command
-//   not a desk            → silence
-//
-// The middle one is what this slice added. The third is what it must not
-// break: a person's checkout turned into a removal instruction is a worse
-// failure than the silence being fixed, so the fixtures below include trees
-// that MUST produce nothing.
+// A person's checkout outside the worktree root produces no finding, the
+// summary footer counts desks, and the sweep changes nothing in the tree.
+
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -82,23 +69,6 @@ before(() => {
 
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-test('desk: a tree no recognition test placed is REPORTED, never skipped', () => {
-  // The regression. A change that measures `isDispatchTree` but leaves the
-  // `continue` in place looks correct and reports nothing — this is what
-  // catches it.
-  assert.match(report, /feature-stranded/,
-    `the unclassified desk must appear in the sweep:\n${report}`);
-});
-
-test('desk: an unclassified tree is not reapable and gets no removal command', () => {
-  // Reporting by WIDENING recognition is the shortcut this refuses: it would
-  // trade a safe refusal for a wider blast radius.
-  const idx = report.indexOf('feature-stranded');
-  const following = report.slice(idx, idx + 400).split('\n').slice(0, 3).join('\n');
-  assert.doesNotMatch(following, /git worktree remove/,
-    `an unclassified tree must never be handed a removal:\n${following}`);
-});
-
 test('desk: a hand-made worktree outside the root is silent', () => {
   // The failure mode worse than today's silence: a person's checkout becoming
   // an instruction to delete it.
@@ -121,65 +91,4 @@ test('desk: the sweep changes nothing', () => {
   assert.deepEqual(dirty, []);
   assert.ok(fs.existsSync(path.join(repo, '.worktrees', 'feature-stranded')),
     'the sweep reports desks and removes none');
-});
-
-test('desk: section 21 reads a correction as no unlanded work', () => {
-  // A root `PLOT-CORRECTION.md` is the runtime's file, not a person's work.
-  // Detached desks at origin/main have nothing to land, so section 21 judges
-  // them with no host call.
-  const own = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-desk-correction-'));
-  try {
-    const origin = path.join(own, 'origin.git');
-    const r = path.join(own, 'repo');
-    git(own, 'init', '--bare', '-q', '-b', 'main', origin);
-    git(own, 'clone', '-q', origin, r);
-    git(r, 'config', 'user.email', 'test@example.invalid');
-    git(r, 'config', 'user.name', 'Plot Test');
-    git(r, 'config', 'commit.gpgsign', 'false');
-    fs.writeFileSync(path.join(r, 'CLAUDE.md'),
-      '## Plot Config\n\n- **Plan directory:** plans/\n- **Active index:** plans/active/\n'
-      + '- **Delivered index:** plans/delivered/\n- **Worktree root:** .worktrees\n');
-    // The pid file is ignored in any adopting repository; without the rule
-    // every desk reads as carrying `?? .plot-worker.pid`.
-    fs.writeFileSync(path.join(r, '.gitignore'), '.plot-worker.pid\n.worktrees/\n');
-    fs.mkdirSync(path.join(r, 'plans'), { recursive: true });
-    fs.mkdirSync(path.join(r, 'tiny-garden', '.plot', 'state'), { recursive: true });
-    fs.writeFileSync(path.join(r, 'tiny-garden', '.plot', 'state', 'pulse.json'), '{}\n');
-    git(r, 'add', '-A');
-    git(r, 'commit', '-qm', 'config');
-    git(r, 'push', '-q', 'origin', 'main');
-
-    const desk = (name: string, files: string[]) => {
-      const wt = path.join(r, '.worktrees', name);
-      git(r, 'worktree', 'add', '--detach', '-q', wt, 'origin/main');
-      fs.writeFileSync(path.join(wt, '.plot-worker.pid'), '999999\n');
-      for (const f of files) fs.writeFileSync(path.join(wt, f), 'written\n');
-    };
-    desk('free-corrected', ['PLOT-CORRECTION.md']);
-    desk('free-dirty', ['PLOT-CORRECTION.md', 'work.txt']);
-    // `plot-desk-dirt.sh` excuses runtime files by name and never by prefix,
-    // and it excuses the board suites' fixture pulse under `tiny-garden/`.
-    desk('free-unnamed-runtime', ['.plot-worker.other']);
-    desk('free-fixture-pulse', ['tiny-garden/.plot/state/pulse.json']);
-
-    const scanOut = execFileSync('bash', [scan, '--offline'], { encoding: 'utf8', cwd: r });
-    const section = scanOut.slice(scanOut.indexOf('== 21.'), scanOut.indexOf('== 22.'));
-    const findingFor = (name: string) => section.split('\n').find((l) => l.includes(`/${name} `)) ?? '';
-
-    assert.match(findingFor('free-corrected'), /finished/,
-      `section 21 calls the corrected desk finished:\n${section}`);
-    assert.doesNotMatch(findingFor('free-corrected'), /uncommitted/);
-
-    // The control: a real file beside the correction holds the desk.
-    // Section 21 now reports `rules/desk-lifecycle.ts`'s state rather than the
-    // raw refusal word — `holding-work`, whose exit is a person.
-    assert.match(findingFor('free-dirty'), /holding-work/, section);
-
-    // `desk_dirt` answers what `plot-desk-dirt.sh` answers: a runtime file it
-    // does not name holds the desk, and the fixture pulse does not.
-    assert.match(findingFor('free-unnamed-runtime'), /holding-work/, section);
-    assert.match(findingFor('free-fixture-pulse'), /finished/, section);
-  } finally {
-    fs.rmSync(own, { recursive: true, force: true });
-  }
 });

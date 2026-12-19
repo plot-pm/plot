@@ -1,47 +1,4 @@
 import { z } from 'zod';
-import { LivenessBasisSchema, WorkerActivitySchema, WorkerStateSchema } from './fleet.ts';
-import type { WorkerState, WorkerActivity } from './fleet.ts';
-
-/**
- * What a caller already read of a desk in the same pass, so the worker-state
- * reader does not read it again.
- */
-export interface KnownDeskReadings {
-  /** Whether the dirt filter found uncommitted work; absent where the caller did not read it. */
-  dirty?: boolean;
-  /**
-   * `true` where `HEAD` holds no commit outside every remote, so no commit is
-   * ahead of the upstream; absent where the caller did not read it.
-   */
-  allPushed?: boolean;
-}
-
-/**
- * One reading of an agent's desk and the process on it.
- *
- * Named for the reading rather than for the worker because it is not purely a
- * worker's: four of the eight states are process-table observations, two
- * (`waiting`, `stalled`) are facts about what the AGENT still owes, `finished`
- * is a process fact the desk refines, and `elsewhere` is the machine's answer.
- * A caller reads all eight from here and the source of each is what decides
- * which entity it belongs to.
- *
- * The state, the pid and the exit code are facts and nothing here renders
- * them: two callers need different shapes of one computation, so this carries
- * the computation's result and neither of their formats.
- */
-export interface ProcessReading {
-  /** The state, across the six process observations and two task states. */
-  state: WorkerState;
-  /** The pid, or `''` where no record named one. */
-  pid: string;
-  /** The recorded exit code, or `''` where none was recorded. */
-  exitCode: string;
-  /** Whether a running worker's descendants are burning CPU. */
-  activity: WorkerActivity;
-  /** What the state's liveness rests on: the desk's token, or the start time; absent where the reader does not say. */
-  basis?: 'token' | 'start-time';
-}
 
 /**
  * What one desk holds, read without a manifest.
@@ -104,17 +61,6 @@ export const DeskFilesValueSchema = z.record(
   }),
 );
 export type DeskFiles = z.infer<typeof DeskFilesValueSchema>;
-
-/** One desk's process record and liveness, as the `Processes` port's `workerState` answers. */
-export const DeskProcessReadingSchema = z.object({
-  state: WorkerStateSchema,
-  pid: z.string(),
-  exitCode: z.string(),
-  activity: WorkerActivitySchema,
-  /** What the liveness rests on: the desk's token, or its start time; absent where the reader did not say. */
-  basis: LivenessBasisSchema.exclude(['']).optional(),
-});
-export type DeskProcessReading = z.infer<typeof DeskProcessReadingSchema>;
 
 /** One agent manifest from the registry directory, as the `Agents` port's `AgentManifest` reports it. */
 export const RegistryEntrySchema = z.object({

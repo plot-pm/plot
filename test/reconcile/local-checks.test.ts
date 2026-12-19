@@ -576,24 +576,6 @@ test('--base that names no branch origin holds and no commit exits 2 and names t
   }
 });
 
-test('the desk manifest\'s base decides over the counts', () => {
-  const repo = sandbox();
-  const registry = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-local-checks-registry-'));
-  try {
-    const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
-    git('branch', 'sprint/s2', 'main');
-    git('fetch', '-q', 'origin');
-    fs.appendFileSync(path.join(repo, 'CLAUDE.md'), `- **Agent registry:** ${registry}\n`);
-    fs.writeFileSync(path.join(registry, 'a.json'), JSON.stringify({ session: 'a', worktree: repo, base: 'sprint/s2' }));
-    const res = runIn(repo);
-    assert.equal(res.status, 0, res.stderr);
-    assert.equal(res.stdout.split('\n')[0], '# base: origin/sprint/s2 (the desk manifest records it)');
-  } finally {
-    fs.rmSync(repo, { recursive: true, force: true });
-    fs.rmSync(registry, { recursive: true, force: true });
-  }
-});
-
 test('a branch whose plan names no sprint is read against the default branch', () => {
   const repo = sandbox();
   try {

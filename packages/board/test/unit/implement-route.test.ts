@@ -19,7 +19,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import type { DispatchReadingFor } from '@plot-pm/domain/rules/auto-dispatch';
+import type { DispatchReadingFor } from '../../src/server/dispatch-reading.ts';
 import {
   composeImplementPrompt,
   handleImplement,
@@ -34,8 +34,6 @@ import {
 import { rmTree } from '../helpers.ts';
 import { boardRunsSettled } from '../../src/server/board-run.ts';
 import { implementRunning } from '../../src/server/implement-run.ts';
-import { dispatchReadingForPulses } from '@plot-pm/domain/rules/pulse-branch';
-import type { FleetReading } from '@plot-pm/domain';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
 const SLUG = 'an-approved-plan-offers-its-two-starts';
@@ -325,11 +323,10 @@ describe('a body that names a branch', () => {
 describe('a partial pulse that has not reached the plan', () => {
   it('answers 409 pulse-partial and starts no run for a body that names no branch', async () => {
     const dir = repo();
-    const partial = { main: 'main', plans: [] } as unknown as FleetReading;
     const got = await post({
       repoRoot: dir,
       body: { slug: SLUG },
-      startReading: (_o, s, b) => dispatchReadingForPulses(partial, false, null, s, b),
+      startReading: () => ({ kind: 'pulse-partial', detail: 'the pulse has not reached the plan' }),
     });
     assert.equal(got.status, 409);
     assert.equal(got.body.reason, 'pulse-partial');

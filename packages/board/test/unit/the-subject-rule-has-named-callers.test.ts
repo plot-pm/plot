@@ -122,7 +122,6 @@ describe('the subject rule has named callers', () => {
   // each reads the host's own answer instead.
   it.each([
     'packages/board/src/server/controllers/deliverability.ts',
-    'packages/domain/src/rules/auto-deliver.ts',
     'packages/domain/src/rules/landed.ts',
   ])('%s reads no subject rule', (file) => {
     const source = readFileSync(join(ROOT, file), 'utf8');

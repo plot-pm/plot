@@ -902,13 +902,10 @@ const aBoardThatCanAct = (): Scenario => ({
  * | `feature/seed-trays` | Work items › Being built, Fleet › Working | a claimed branch with a running agent |
  * | `feature/cold-frame` | Work items › Queued | an open, unclaimed slice |
  * | `s-free` | Fleet › Free | a running agent with no branch |
- * | `machine` | the Machine line, amber | `tight` headroom and a host bucket at 8% |
  * | tickets 41, 42 | Tickets | `issueAnswer: 'answered'`, both assigned to the reader |
  *
  * The header's Release group reads the release scope and not the my-sprint scope:
- * the my-sprint scope needs the *My sprint* chip, which is a click and not a payload. The bucket keeps 400
- * requests rather than 0, because an exhausted window blocks every running loop
- * agent on the rate limit and empties Fleet › Working.
+ * the my-sprint scope needs the *My sprint* chip, which is a click and not a payload.
  */
 const everyDeliverySection = (): Scenario => {
   const ME = 'gardener';
@@ -997,10 +994,6 @@ const everyDeliverySection = (): Scenario => {
       ],
       autoReview: false,
       sprints: [deliveredSprint],
-      machine: {
-        headroom: 'tight', load1: 7.8, cores: 8,
-        host: { connector: 'github', buckets: [{ bucket: 'core', limit: 5000, remaining: 400, resetAt: Date.now() + 30 * 60_000 }] },
-      },
       issueAnswer: 'answered',
       issues: tickets,
       // `host-login` lets the reader's own login match an assignee, so both tickets read as theirs.

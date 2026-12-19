@@ -7,9 +7,7 @@ import { hostShell } from '@plot-pm/domain/adapters/host/host-shell';
 import { planStoreShell } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
-import { prIndexFile } from '@plot-pm/domain/adapters/pr-index/pr-index-file';
 import { callerOf, type Caller, type Host, type PlanStore, type Refs, type Scripts, type Trees } from '@plot-pm/domain';
-import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
 import {
   deliver,
   isRefusal,
@@ -136,7 +134,6 @@ export interface Context {
   planStore: PlanStore;
   scripts: Scripts;
   trees: Trees;
-  prIndex: PrIndexStore;
 }
 
 /**
@@ -605,8 +602,9 @@ const runDeliver = async (
     for (const line of planState.lines) write(`  plan-state: ${line}\n`);
 
     // THE SYNC PR (D13): a Delivered record on the state ref opens or refreshes
-    // the PR to the default branch. The entry yields to a live fleet heartbeat,
-    // and exit 4 means no key is declared, which prints nothing. A failed or
+    // the PR to the default branch. The entry reads no fleet heartbeat, so the
+    // command caller answers `unknown` and exits 1; exit 4 means no key is
+    // declared, which prints nothing. A failed or
     // unread pass is reported and the delivery stands.
     const sync = await ctx.scripts.awaited('board/plot-state-sync.mjs', ['--pr', '--caller', 'command']);
     if (sync.code !== NO_STATE_BRANCH) {
@@ -713,7 +711,6 @@ export const run = async (
     planStore: planStoreShell(context),
     scripts: scriptsShell(context),
     trees: treesGit(context),
-    prIndex: prIndexFile({ cwd: repoRoot }),
   };
 
   const [planDirCfg, activeDirCfg, deliveredDirCfg] = await Promise.all([

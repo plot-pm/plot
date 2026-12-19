@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { allSlicesMerged } from '../../src/server/board.ts';
 import { DEFAULT_PHASE_MAP, phaseOfPlan } from '@plot-pm/domain';
-import { PlanMetaSchema, type FleetReading } from '../../src/contract/schema.ts';
+import { PlanMetaSchema, type Pulse } from '../../src/contract/schema.ts';
 
 // A plan whose every non-deferred branch has merged reaches the phase after
 // Development on its own — detection the scan already does, now read by the
@@ -39,14 +39,8 @@ const slice = (
   })),
 });
 
-const pulse = (file: string, slices: ReturnType<typeof slice>[]): FleetReading => ({
-  main: 'main',
-  head: 'abc1234',
+const pulse = (file: string, slices: ReturnType<typeof slice>[]): Pulse => ({
   plans: [{ file, slices }],
-  summary: {
-    plans: 1, waves: slices.length, branches: 0, claimed: 0,
-    eligible: 0, blocked: 0, deferred: 0,
-  },
 });
 
 describe('allSlicesMerged — every non-deferred branch has landed', () => {
@@ -204,11 +198,8 @@ describe('allSlicesMerged — every non-deferred branch has landed', () => {
     const m = meta({
       waves: [{ name: 'Told', branches: [{ branch: 'bug/an-unreachable-host-says-so', deferred: false, claimed: '' }] }],
     });
-    const timedOut: FleetReading = {
-      main: 'main',
-      head: 'abc1234',
+    const timedOut: Pulse = {
       plans: [],
-      summary: { plans: 0, waves: 52, branches: 0, claimed: 0, eligible: 0, blocked: 0, deferred: 0 },
     };
     expect(allSlicesMerged(m, timedOut, false)).toBe('unknown');
     // And emphatically not the word that produced the refusal.

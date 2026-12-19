@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import {
-  planIdOf, planStateOf, planStateIsReadable, branchesWanted, slicesDeferred,
-  planSlugOf, sliceId, approverOf, declaredBaseOf,
-  type Plan, type Slice, type SliceIntent, type PlanState,
-} from '../src/package-entry.ts';
+import { planIdOf, planStateOf, planStateIsReadable, branchesWanted, slicesDeferred, approverOf, declaredBaseOf, type Plan, type Slice, type SliceIntent } from '../src/entities/plan.ts';
+import { planSlugOf } from '../src/rules/plan-pr.ts';
+import { sliceId } from '../src/transitions/slice.ts';
+import type { PlanState } from '../src/transitions/plan.ts';
 
 /**
  * THE PLAN AND THE SLICE — the two entities a plan file writes.

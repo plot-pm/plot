@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { stateReceiptsFile } from '../src/adapters/state-receipts/state-receipts-file.ts';
-import { admissionReason } from '../src/rules/admit-by-cycle.ts';
 import {
   ADMITTED_BY_CYCLE,
   admissionLinesOf,
@@ -732,6 +731,7 @@ describe('squashOfStateTip', () => {
 const SPRINT = 'docs/sprints/2026-W50-cycle.md';
 const sprintWith = (...changes: string[]): string =>
   `# Sprint\n\n## Status\n\n- **State:** Active\n\n### Should\n\n- [ ] [x]\n\n### Scope changes\n\n${changes.map((c) => `- ${c}`).join('\n')}\n`;
+const admissionReason = (pr: number, item: string): string => `${ADMITTED_BY_CYCLE}: finding on #${pr} of [${item}]`;
 const ADMITTED = `2026-12-09: Added [foo] to Should — ${admissionReason(12, 'bar')}`;
 
 const oidOf = (content: string): string => {
@@ -761,7 +761,7 @@ const gateOver = async (receipts: readonly { key: string; value: string }[], hea
 };
 
 describe('admissionTransitionOf', () => {
-  it('reads the phrase admissionReason writes', () => {
+  it('reads the phrase an admission line carries', () => {
     expect(admissionReason(12, 'bar').startsWith(ADMITTED_BY_CYCLE)).toBe(true);
     expect(admissionLinesOf(sprintWith(ADMITTED))).toEqual([{ line: `- ${ADMITTED}`, slug: 'foo' }]);
     expect(admittedReceiptKey(SPRINT, 'foo')).toBe(`${SPRINT}#admitted foo`);
