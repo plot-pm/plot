@@ -43,7 +43,7 @@ This tier needs the plugin and `/plot-init`, and no GitHub App, key, ruleset or 
 
 3. **Adopt the repository.**
 
-   Do: run `/plot-init` in the repository root. It proposes a `## Plot Config` block and writes it with the plan skeleton. It also writes `.plot/worker-prompt.sh` and the role definitions `.claude/agents/<role>.md`, with `.claude/settings/<role>.json` for each role that holds a `Bash` or write tool ([the plot-init skill](../skills/plot-init/SKILL.md); `composeRoleFiles` in `packages/domain/src/rules/adoption-roles.ts`).
+   Do: run `/plot-init` in the repository root. It proposes a `## Plot Config` block and writes it with the plan skeleton. It also writes `.plot/worker-prompt.sh`, the key `Worker command: PLOT_UNATTENDED=1 plot-worker-loop.sh`, which nothing in this repository reads, and the role definitions `.claude/agents/<role>.md`, with `.claude/settings/<role>.json` for each role that holds a `Bash` or write tool ([the plot-init skill](../skills/plot-init/SKILL.md); `composeRoleFiles` in `packages/domain/src/rules/adoption-roles.ts`).
 
    ```
    /plot-init
@@ -208,14 +208,11 @@ Check: `$PLOT_SCRIPTS/plot-config.sh get "Default branch job"` echoes the job pa
 
 ### The board's command keys
 
-The board runs a person's action through a command key, and an absent key makes the action refuse and name the key. These keys start no automatic pass.
+The board runs a person's action through a command key, and an absent key makes the action refuse and name the key. The key starts no automatic pass.
 
 - **`Implement command`.** The board's Write brief and Start work run `/plot-implement <slug>` through it.
-- **`Brief command`.** It writes a missing hand-off brief. It briefs every approved plan that has no brief, one run for each missing brief, and no key limits the number of runs.
 
 Do: declare `Implement command` in `## Plot Config` as the agent command that runs one prompt, the prompt appended as its last argument.
-
-Do: declare `Brief command` only where each approved plan with no brief can get one agent run.
 
 Check: the board's Write brief on an approved plan starts a run, and does not refuse with the name `Implement command`.
 

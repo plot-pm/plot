@@ -1,5 +1,7 @@
 # What runs by itself
 
+> Since 3.1.0 this repository ships the planning core only: the by-hand mode of each station. The fleet mode, fleetd and the board's Delivery tab that this page describes are not part of this repository; an extension provides them.
+
 Each station from an approved plan to a release has a by-hand mode and a fleet mode. A team adopts the fleet mode station by station, where a key exists for that station. The approval of a plan and the approval of a release stay with a person in both modes.
 
 This page names, for each station, the key or command that decides whether a person or the fleet acts, its default, what Plot's own repository sets, and which keys cap the time and spend of a station that starts an agent run. Each cell was read from the source on `main` on 2026-11-29. Code names on this page are anchors: find each one by its text, because line numbers move.

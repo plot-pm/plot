@@ -1,5 +1,7 @@
 # Fleet user test — protocol
 
+> Since 3.1.0 this repository ships the planning core only. The fleet, `/plot-fleet`, `/plot-dispatch` and `/plot-merge-queue` that this protocol tests are not part of this repository; an extension provides them. The protocol stays as the dated record of that run.
+
 > This protocol is dated 2026-08-14. Since then `/plot-pulse` took the report that `/plot-fleet` gave, `## Branches` became `## Slices`, and the plugin ships the fleet. Treat the commands in section 0 as the manual route, and read [`docs/automation-spectrum.md`](automation-spectrum.md) for what runs by itself.
 
 A guided first run of the parallel-agent fleet (`/plot-fleet`,
