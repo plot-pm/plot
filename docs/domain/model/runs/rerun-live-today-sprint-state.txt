@@ -1,0 +1,74 @@
+
+===== RerunMakesWhole alone =====
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with 2 workers
+Parsing file CrashRerun.tla
+Parsing file Naturals.tla
+Parsing file FiniteSets.tla
+Parsing file Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module CrashRerun
+Starting...
+Implied-temporal checking--satisfiability problem has 1 branches.
+Computing initial states...
+Finished computing initial states: 1 distinct state generated.
+Checking temporal properties for the complete state space with 30 total distinct states
+Error: Temporal properties were violated.
+
+Error: The following behavior constitutes a counter-example:
+
+State 1: <Initial predicate>
+/\ booked = FALSE
+/\ done = {}
+/\ todo = {}
+/\ crashes = 0
+/\ pc = "idle"
+
+State 2: <Begin line 45, col 5 to line 49, col 42 of module CrashRerun>
+/\ booked = FALSE
+/\ done = {}
+/\ todo = {receipt, link, "book"}
+/\ crashes = 0
+/\ pc = "running"
+
+State 3: <Crash line 62, col 5 to line 64, col 33 of module CrashRerun>
+/\ booked = FALSE
+/\ done = {}
+/\ todo = {}
+/\ crashes = 1
+/\ pc = "crashed"
+
+State 4: <Begin line 45, col 5 to line 49, col 42 of module CrashRerun>
+/\ booked = FALSE
+/\ done = {}
+/\ todo = {receipt, link, "book"}
+/\ crashes = 1
+/\ pc = "running"
+
+State 5: <Step line 53, col 5 to line 58, col 24 of module CrashRerun>
+/\ booked = TRUE
+/\ done = {}
+/\ todo = {receipt, link}
+/\ crashes = 1
+/\ pc = "running"
+
+State 6: <Crash line 62, col 5 to line 64, col 33 of module CrashRerun>
+/\ booked = TRUE
+/\ done = {}
+/\ todo = {}
+/\ crashes = 2
+/\ pc = "crashed"
+
+State 7: <Begin line 45, col 5 to line 49, col 42 of module CrashRerun>
+/\ booked = TRUE
+/\ done = {}
+/\ todo = {}
+/\ crashes = 2
+/\ pc = "finished"
+
+State 8: Stuttering
+Finished checking temporal properties in 00s
+39 states generated, 30 distinct states found, 0 states left on queue.
+Finished.
