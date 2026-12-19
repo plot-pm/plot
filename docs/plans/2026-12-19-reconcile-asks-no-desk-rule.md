@@ -12,6 +12,7 @@
 - **Review:** pr
 - **Impl:** own branches
 - **Approved:** 2026-12-19, jwloka, plan-PR #4310 merged
+- **Started:** 2026-12-19, Jan Wloka, `bug/reconcile-asks-no-desk-rule`
 
 ## Changelog
 
