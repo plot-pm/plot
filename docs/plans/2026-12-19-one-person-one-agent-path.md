@@ -17,10 +17,9 @@
 - Plot is planning for one person and their coding agent: the README leads with who Plot is for and a five-step path from an existing project to a plan in Development on the board, written so a person or an agent can follow it.
 - `/plot-init` offers to set up and start the board, and writes the agent command keys the board's Create plan and Start work buttons need.
 - The board shows a plan that sits on a branch not yet pushed.
-- `/plot-approve` offers to mark a draft plan PR ready and approves it in one step.
 - The reader documentation has an index; internal material no longer sits among it.
 
-<!-- Board impact: yes. #4289 changes which plans the board reads; the started mark changes a card. Both land as domain properties with unit tests. -->
+<!-- Board impact: yes. #4289 changes which plans the board's cards read. It lands as a domain property with unit tests. -->
 
 ## Motivation
 
@@ -30,7 +29,7 @@ Plot 3.1.0 is the planning core only, but its README still argues from five agen
 
 ### Approach
 
-The path first (approach A of the design). The path is five steps: `/plot-init` with the board, `/plot-idea`, `/plot-approve`, `/plot-implement`, and the board shows the plan in Development. Readers are a developer and an agent (Claude or Codex) reading the README; Claude Code runs Plot, Codex only reads.
+The path first: measure the path, fix what stops it, then rewrite the README around it, sort the docs, and lock the path with a test, so the README describes a path that works. The path is five steps: `/plot-init` with the board, `/plot-idea`, `/plot-approve`, `/plot-implement`, and the board shows the plan in Development. Readers are a developer and an agent (Claude or Codex) reading the README; Claude Code runs Plot, Codex only reads.
 
 1. Measure the path in a fresh GitHub test repository, timed from `/plot-init` with the prerequisites installed, a person approving. Record every stop.
 2. Fix the stops on the path, in the order the measurement shows. The slices below name the known ones; a stop the measurement finds that no slice covers becomes a slice of this plan before the README work.
@@ -45,12 +44,14 @@ Positioning (jwloka): planning for one person and their coding agent; teams and 
 The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `amend`. This plan takes every amendment:
 
 - Order: the path's blockers, then the path test, then the README and docs, then a second measurement; tickets that are not on the path come after it, so the README waits for none of them.
-- The board probe accepts any Node at or above the 22.18 floor instead of the adopting project's own `.nvmrc` major; the README, the adoption guide and the probe say the same.
-- `/plot-approve` offers to mark a draft plan PR ready (decided by jwloka on 2026-12-19): it asks once, default yes, marks it ready, then approves; under `PLOT_UNATTENDED=1` it refuses a draft as today. The path stays five steps.
-- `/plot-init` asks whether the board's Create plan and Start work buttons may start a Claude Code session (decided by jwloka on 2026-12-19); on yes it shows and writes `Idea command` and `Implement command` with `claude -p --permission-mode acceptEdits`, never `bypassPermissions`. The buttons are not on the path. `/plot-init` also writes the person's `People` entry so a fresh repository's approval names its reviewer, and writes no runtime config (`Worker command`, runtime role files).
+- Node: the board setup reads Node through `proposeNode` (`packages/domain/src/rules/stack.ts`), which already accepts a Node at or above the project's pin; its gap is the other direction, a pin below 22 with Node 20 or 21 read as supported although the shipped scripts need 22.18 (plan review F2). The README, the adoption guide and `skills/plot-board-setup` name the 22.18 floor.
+- Approving a draft plan PR: jwloka decided on 2026-12-19 that approval readies a draft. The code already does this, attended and unattended (`packages/board/src/server/entry/approve.ts:1400-1406`, `test/reconcile/approve-entry.test.ts:343-350`); only `skills/plot-approve/SKILL.md:102,143` says it refuses. The path stays five steps.
+- `/plot-init` asks whether the board's Create plan and Start work buttons may start a Claude Code session (decided by jwloka on 2026-12-19); on yes it shows and writes `Idea command` and `Implement command` as `PLOT_UNATTENDED=1 claude -p --permission-mode acceptEdits --settings <Agent settings>`, never `bypassPermissions`, and writes the `Agent settings` file with an allow list for git, `gh` and Plot's scripts, so the session can run the commands its skill calls (plan review F5). The buttons are not on the path. `/plot-init` also writes the person's `People` entry so a fresh repository's approval names its reviewer, and writes no runtime config (`Worker command`, runtime role files).
 - #4289 stays scoped to the board's cards; the shared origin-ref readers (`board-card-reads.ts:86`, `plan-walk-estate.ts:88`) and the delivery check keep reading origin refs.
 - `docs/releases/` stays (the default `Release directory`); `docs/fleet-user-test.md` moves with its test link updated; the move list covers every loose internal file, `docs/superpowers/` included.
 - #4244 and #4247 leave this plan: #4244 is more than one branch and both came from the runtime pilot.
+- The path test runs on the Node CI pins (one pin, no matrix); its fails-first is the suite run against the merge base before the path's fixes, recorded in its PR body (plan review F6).
+- Amendments the plan review (F3) found missing are in their slices: the init board step's entry and helper-table row and its failure branch; the rewrite of `skills/plot-init/SKILL.md:672`; the reader-text grep and the README link title; a link check over `skills/`, `test/`, `CLAUDE.md` and `AGENTS.md`; branch protection in the measurement.
 
 ### Kept behaviour
 
@@ -58,7 +59,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 - `/plot-init` asks rather than writes a config it was not told (`skills/plot-init/SKILL.md`), and under `PLOT_UNATTENDED=1` names every skipped question in a `PLOT-UNASKED:` line.
 - `docs/plans/`, `docs/sprints/`, `docs/stories/` and `.plot/panels/` keep their paths; the `## Plot Config` keys that name them stay unchanged.
 - A plan is in Development from approval on (`Workflow phases`, `plan:approved`).
-- No public text names any repository, plugin or product outside this one.
+- No public text names the repository, plugin or components that the multi-agent runtime moved to. Naming the tools a reader uses — Claude Code, Codex, `gh`, git, Node, and this plugin — is allowed.
 
 ### Open Questions
 
@@ -68,39 +69,39 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Path measurement
 
-- `docs/the-30-minute-path-is-measured` — walk the five-step path in a fresh GitHub test repository with Plot installed, timed from `/plot-init`, a person approving; record each step's command, time, expected and actual result, and every stop, in `docs/internal/path-measurements/2026-12-21.md`; file an issue for each stop no slice below covers <!-- builds: the measurement record with one row per step and one entry per stop; an issue per uncovered stop --> <!-- tests: none (a record); the record names the Plot version, the host, the Node version and the total time -->
+- `docs/the-30-minute-path-is-measured` — walk the five-step path in a fresh GitHub test repository with Plot installed, timed from `/plot-init`, a person approving; record each step's command, time, expected and actual result, and every stop, in `docs/internal/path-measurements/2026-12-21.md`, including whether the test repository's branch protection or required checks stop the plan PR's merge; file an issue for each stop no slice below covers <!-- builds: the measurement record with one row per step and one entry per stop; an issue per uncovered stop --> <!-- tests: none (a record); the record names the Plot version, the host, the Node version and the total time -->
 
-### Board probe accepts the Node floor
+### Node floor in the stack rule
 
-- `bug/the-board-probe-accepts-the-node-floor` — `plot-board-probe.sh` accepts any Node at or above the 22.18 floor `plot_node_floor` names, instead of the adopting project's own `.nvmrc` major, so a project pinned to Node 20 with Node 22.18 or newer installed passes `/plot-board-setup` <!-- builds: the probe's Node check against the floor --> <!-- tests: fails first. The probe passes with Node 22.18 against a project whose .nvmrc says 20, and refuses Node 20.x naming the floor -->
+- `bug/the-stack-rule-names-the-node-floor` — `proposeNode` (`packages/domain/src/rules/stack.ts`) reads a project pin below 22 as unsupported where the installed Node is below the 22.18 floor the shipped scripts need, taking the floor from `plot_node_floor` rather than a number written in the rule; `skills/plot-board-setup/SKILL.md` describes the check as the floor comparison it is <!-- builds: the floor in the rule and the skill prose --> <!-- tests: fails first. A pin of 20 with Node 20 reads unsupported naming 22.18; Node 22.18 against a pin of 20 reads supported; Node 26 against a pin of 26 reads supported -->
 
 ### Unpushed plan card
 
-- `bug/the-board-shows-an-unpushed-plan` — the board's cards read plans on local branches under the configured prefixes as well as on `refs/remotes/origin/<prefix>*`, so a plan on an idea branch not yet pushed shows a card (#4289); the shared origin-ref readers and the delivery check keep reading origin refs <!-- builds: local-branch plan discovery for the board's cards only, the card marking the plan as local --> <!-- tests: fails first. A plan only on a local idea branch yields a Draft card; a local branch equal to its remote yields one card; plan-walk-estate and the delivery check answer as before -->
+- `bug/the-board-shows-an-unpushed-plan` — the board's cards read plans on local branches under the configured prefixes as well as on `refs/remotes/origin/<prefix>*`, so a plan on an idea branch not yet pushed shows a card (#4289); the shared origin-ref readers and the delivery check keep reading origin refs <!-- builds: local-branch plan discovery for the board's cards only, the card marking the plan as local --> <!-- tests: fails first. A plan only on a local idea branch yields a Draft card; a local branch equal to its remote yields one card; a local branch ahead of its remote yields one card; a local idea branch whose remote was deleted after its PR merged yields no card; plan-walk-estate and the delivery check answer as before -->
 
-### Approve readies a draft plan PR
+### Approve skill says what approval does
 
-- `feature/plot-approve-readies-a-draft-plan-pr` — where the plan PR is a draft, `/plot-approve` asks once "Mark the plan PR ready and approve it?" (default yes), marks it ready through `plot-host.sh pr-ready`, then approves; under `PLOT_UNATTENDED=1` it refuses the draft as today <!-- builds: the question and the ready step in skills/plot-approve and its bundle path --> <!-- tests: fails first. A contract test approves a plan whose PR is a draft after a yes and finds the PR ready and the plan Approved; with PLOT_UNATTENDED=1 it refuses the draft -->
+- `docs/the-approve-skill-says-it-readies-a-draft` — `skills/plot-approve/SKILL.md:102,143` state that approval readies a draft plan PR and then merges it, as `approve.ts:1400-1406` does <!-- builds: the skill prose --> <!-- tests: a test reads the skill and fails where it says a draft is refused -->
 
 ### Init offers the board
 
-- `feature/plot-init-offers-the-board` — at its end, `/plot-init` asks once "Set up the board and start it now?" with yes as the default; on yes it performs `/plot-board-setup`'s steps and `/plot-board --start` and prints the board's URL; it writes the person's `People` entry; it writes no runtime config (`Worker command`, runtime role files); under `PLOT_UNATTENDED=1` it skips the board question and names it in a `PLOT-UNASKED:` line <!-- builds: the board question and its two paths in skills/plot-init, the People entry, the runtime keys and files removed from what init writes --> <!-- tests: fails first. A contract test drives plot-init's board step with yes and gets a running board answering /api/board; the written config carries People and no Worker command; with PLOT_UNATTENDED=1 it starts nothing and prints the PLOT-UNASKED line -->
+- `feature/plot-init-offers-the-board` — at its end, `/plot-init` asks once "Set up the board and start it now?" with yes as the default; on yes it performs `/plot-board-setup`'s steps and `/plot-board --start` and prints the board's URL, or, where the board does not answer within its bound, prints the reason from `/plot-board --status` and the command to retry; the step runs through one entry script with a row in `skills/plot/scripts/README.md`; it writes the person's `People` entry; it writes no runtime config (`Worker command`, runtime role files); under `PLOT_UNATTENDED=1` it skips the board question and names it in a `PLOT-UNASKED:` line <!-- builds: the board question and its two paths in skills/plot-init, the People entry, the runtime keys and files removed from what init writes --> <!-- tests: fails first. A contract test drives plot-init's board step with yes and gets a running board answering /api/board; a board that does not start yields the reason and the retry command; the written config carries People and no Worker command; with PLOT_UNATTENDED=1 it starts nothing and prints the PLOT-UNASKED line -->
 
 ### Path test
 
-- `infra/the-30-minute-path-is-tested` — an e2e suite runs the five-step path in a sandbox repository with a local bare remote and a stubbed host, on the Node floor rather than this repository's pin, driving each step through its scripts and bundles, the draft plan PR readied and approved through the approve command with a person identity, and asserts that `/api/board` shows the plan in Development with its starter <!-- builds: the e2e suite in test/e2e and its CI selection --> <!-- tests: the suite fails on the commit before the path's fixes and passes after them -->
+- `infra/the-30-minute-path-is-tested` — an e2e suite runs the five-step path in a sandbox repository with a local bare remote and a stubbed host on the Node CI pins, driving each step through its scripts and bundles, the draft plan PR readied and approved through the approve command with a person identity, and asserts that `/api/board` shows the plan in Development with its starter <!-- builds: the e2e suite in test/e2e and its CI selection --> <!-- tests: the suite passes; run against the merge base before the path's fixes it fails, and that run's output is recorded in the PR body -->
 
 ### README leads with the path
 
-- `docs/the-readme-leads-with-the-path` — the README states who Plot is for (one person and their coding agent), the prerequisites with a command that checks each (git, `gh` signed in, Node 22.18 or newer, the plugin installed), and the five steps with each command, its expected result, and what to do when the result differs; steps only a person can do (installing the plugin, approving) are marked so an agent hands them to the person; runtime mentions leave the README, the stories table and `intro-to-using-plot.md`; teams and several agents appear later as how it scales; the plugin and marketplace descriptions match; the one changeset, `'plot': minor` <!-- builds: README.md, docs/intro-to-using-plot.md, .claude-plugin descriptions, the changeset --> <!-- tests: check-planning-core.sh rule 3 and the README skill-table check pass; a test reads each command and check the README's path names and finds its skill or script -->
+- `docs/the-readme-leads-with-the-path` — the README states who Plot is for (one person and their coding agent), the prerequisites with a command that checks each (git, `gh` signed in, Node 22.18 or newer, the plugin installed), and the five steps with each command, its expected result, and what to do when the result differs; steps only a person can do (installing the plugin, approving) are marked so an agent hands them to the person; runtime mentions leave the README (its link titles included), the stories table and `skills/plot/intro-to-using-plot.md`; teams and several agents appear later as how it scales; the plugin and marketplace descriptions match; the one changeset, `'plot': minor` <!-- builds: README.md, skills/plot/intro-to-using-plot.md, .claude-plugin descriptions, the changeset --> <!-- tests: check-planning-core.sh rule 3 and the README skill-table check pass; a test reads each command and check the README's path names and finds its skill or script; a grep over the README and the reader docs finds no runtime skill name -->
 
 ### Docs serve readers
 
-- `docs/the-docs-index-serves-readers` — `docs/README.md` indexes the reader documentation and a Contributing section (`docs/domain/`, `docs/shell-and-domain.md`, `docs/definition-of-done.md`); every loose internal file moves to `docs/internal/` (release test lists, `sessionlogs/`, `runs/`, `research/`, `notes/`, `superpowers/`, `fleet-user-test.md` and the rest), with every link and test path updated; `docs/releases/` stays; `automation-spectrum.md` describes the planning core; the adoption guide follows the five-step path, names Node 22.18, and resolves #4301 <!-- builds: docs/README.md, the moves, the adoption guide, automation-spectrum.md --> <!-- tests: a link check over README.md and docs/ finds no broken relative link; automation-spectrum.test.ts and the helper-table and plan-heading gates pass -->
+- `docs/the-docs-index-serves-readers` — `docs/README.md` indexes the reader documentation and a Contributing section (`docs/domain/`, `docs/shell-and-domain.md`, `docs/definition-of-done.md`); every loose internal file moves to `docs/internal/` (release test lists, `sessionlogs/`, `runs/`, `research/`, `notes/`, `superpowers/`, `fleet-user-test.md` and the rest), with every link and test path updated; `docs/releases/` stays; `automation-spectrum.md` describes the planning core; the adoption guide follows the five-step path, names Node 22.18, and resolves #4301 <!-- builds: docs/README.md, the moves, the adoption guide, automation-spectrum.md --> <!-- tests: a link check over README.md, docs/, skills/, test/, CLAUDE.md and AGENTS.md finds no broken relative link; automation-spectrum.test.ts and the helper-table and plan-heading gates pass -->
 
 ### Second measurement
 
-- `docs/the-30-minute-path-is-measured-again` — walk the path again in a fresh repository, following only the new README, timed; the record shows every step passing within 30 minutes, or names the stop and its issue <!-- builds: docs/internal/path-measurements/<date>.md --> <!-- tests: none (a record); the total time is under 30 minutes with no stop -->
+- `docs/the-30-minute-path-is-measured-again` — walk the path again in a fresh repository, following only the new README, timed; the slice is done when the record shows every step passing and a total time of 30 minutes or less; a stop found instead becomes an issue and a slice of this plan before delivery <!-- builds: docs/internal/path-measurements/<date>.md --> <!-- tests: none (a record); total time 30 minutes or less with no stop -->
 
 ### Init asks who owns sprints
 
@@ -108,7 +109,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Init writes the agent commands
 
-- `bug/plot-init-writes-the-agent-commands` — `/plot-init` asks whether the board's Create plan and Start work buttons may start a Claude Code session; on yes it shows and writes `Idea command` and `Implement command` with `claude -p --permission-mode acceptEdits`, never `bypassPermissions` (#4288) <!-- builds: the question and the two keys --> <!-- tests: fails first. After a yes, the written config carries both keys without bypassPermissions and the board's action rule enables Create plan and Start work; after a no, it carries neither and the buttons name the missing key -->
+- `bug/plot-init-writes-the-agent-commands` — `/plot-init` asks whether the board's Create plan and Start work buttons may start a Claude Code session; on yes it shows and writes `Idea command` and `Implement command` as `PLOT_UNATTENDED=1 claude -p --permission-mode acceptEdits --settings <Agent settings>`, never `bypassPermissions`, and writes the `Agent settings` file with an allow list for git, `gh` and Plot's scripts; `skills/plot-init/SKILL.md:672` states this rule instead of "writes none" (#4288) <!-- builds: the question, the two keys, the Agent settings file, the skill text --> <!-- tests: fails first. After a yes, the written config carries both keys without bypassPermissions and an Agent settings file whose allow list admits git, gh and a Plot script; the board's action rule enables Create plan and Start work; after a no, it carries neither and the buttons name the missing key -->
 
 ### Plan state without hand steps
 
@@ -136,4 +137,4 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ## Notes
 
-Design: approved by jwloka on 2026-12-19 (kept outside this repository). Triage of the open tickets on 2026-12-19: the tickets in `Issue:` are this plan's; #4244 and #4247 left it after the panel (round 1); fleet and runtime tickets are tracked outside this repository; #4296, #4303 and #4241 are deferred; #2650, #2690, #2733, #2756 and #2801 close as stale.
+Design: approved by jwloka on 2026-12-19; its decisions are stated in this plan. Triage of the open tickets on 2026-12-19: the tickets in `Issue:` are this plan's; #4244 and #4247 left it after the panel (round 1); fleet and runtime tickets are tracked outside this repository; #4296, #4303 and #4241 are deferred; #2650, #2690, #2733, #2756 and #2801 close as stale.
