@@ -199,10 +199,8 @@ tree_pids() { # tree_pids <root>
 # answers.
 #
 # IT SETS GLOBALS AND PRINTS NOTHING, so no caller runs it in `$(…)`. A command
-# substitution is a subshell, and `$board_body` assigned there never reaches
-# `--status`, which pipes that same body to `plot-ask.mjs spawner --from-board`
-# (#2728, docs/plans/2026-10-26-a-board-or-fleetd-older-than.md). One fetch
-# serves both lines.
+# substitution is a subshell, and `$served` assigned there never reaches the
+# caller.
 board_repo() {
   served=""
   command -v curl >/dev/null 2>&1 || return 1
@@ -321,10 +319,6 @@ if [ "$mode" = "status" ]; then
     there=$(cd "$served" 2>/dev/null && pwd -P) || there="$served"
     if [ "$here" = "$there" ]; then
       echo "answers: yes — serving THIS repository ($served)"
-      # THE SAME /api/board BODY ABOVE, never a second fetch (#2728, docs/plans/
-      # 2026-10-26-a-board-or-fleetd-older-than.md). REPORT ONLY. The bundle
-      # prints the finished lines, and nothing for a board with no contract.
-      printf '%s' "$board_body" | node "$script_dir/board/plot-ask.mjs" spawner --from-board --lines 2>/dev/null
     else
       echo "answers: yes — serving ANOTHER checkout ($served)"
       echo "  This repository is $here. That board is not yours to stop."

@@ -25,6 +25,7 @@ import { shapeDrift, type ShapeChange } from '@plot-pm/domain/rules/shape-drift'
 import { shapeReadingFrom } from './shape-reading-from.ts';
 import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
 import { BRANCH_NAME_REUSED, planDateOf, reusedSliceBranches } from '@plot-pm/domain/rules/branch-reuse';
+import { firstRefRefusal } from '@plot-pm/domain/rules/reapable';
 import { answered, failed, type PortResult } from '@plot-pm/domain';
 
 /**
@@ -42,6 +43,7 @@ import { answered, failed, type PortResult } from '@plot-pm/domain';
  * node skills/plot/scripts/board/plot-ask.mjs spike <slug> [<plan-file>]
  * node skills/plot/scripts/board/plot-ask.mjs shape-drift <slug>
  * node skills/plot/scripts/board/plot-ask.mjs branch-reuse [--report]
+ * node skills/plot/scripts/board/plot-ask.mjs ref-refusal
  * ```
  *
  * **A SECOND artifact rather than a flag on the board's.** `index.ts` binds a
@@ -180,6 +182,43 @@ export const branchReuseAnswerOf = async (
     if (pr !== null) lines.push([BRANCH_NAME_REUSED, slice.branch, slice.plan, slice.others.join(','), pr].join('\t'));
   }
   return { lines, code: 0 };
+};
+
+/**
+ * The `ref-refusal` answer for one branch of `plot-release-refs.sh`.
+ *
+ * Asks {@link firstRefRefusal} with the readings the script took, and passes
+ * the three desk readings the script never takes as empty. Where the rule
+ * refuses nothing, a branch that `PLOT_REUSED` names refuses as
+ * `branch-name-reused`, and a `PLOT_REUSED` of `unread` refuses as
+ * `reuse-unread`.
+ *
+ * @param env - `PLOT_BRANCH`, `PLOT_DEFAULT`, `PLOT_MERGE` (`found`, `none` or
+ *   anything else for unreachable), `PLOT_GIVEN_UP`, `PLOT_OPEN_PR` (`found`,
+ *   `none` or `unaskable`), `PLOT_CHECKED_OUT`, and `PLOT_REUSED`: the output of
+ *   `branch-reuse`, or `unread`.
+ * @returns `delete\t`, or the refusal and its detail separated by a tab.
+ */
+export const refRefusalLineOf = (env: Readonly<Record<string, string | undefined>>): string => {
+  const branch = env.PLOT_BRANCH ?? '';
+  const refusal = firstRefRefusal({
+    branch,
+    defaultBranch: env.PLOT_DEFAULT ?? '',
+    isMain: false,
+    workerPid: null,
+    dirtyPath: '',
+    blockedMarker: false,
+    merge: env.PLOT_MERGE === 'found' ? 'merged' : env.PLOT_MERGE === 'none' ? 'not-merged' : 'unreachable',
+    givenUp: env.PLOT_GIVEN_UP === 'true',
+    openPr: env.PLOT_OPEN_PR === 'found',
+    openPrUnaskable: env.PLOT_OPEN_PR === 'unaskable',
+    checkedOut: env.PLOT_CHECKED_OUT === 'true',
+  });
+  if (refusal !== null) return `${refusal.refusal}\t${refusal.detail}`;
+  const reused = env.PLOT_REUSED ?? 'unread';
+  if (reused.trim() === 'unread') return 'reuse-unread\t';
+  const holder = reused.split('\n').map((line) => line.split('\t')).find((f) => f[0] === BRANCH_NAME_REUSED && f[1] === branch);
+  return holder === undefined ? 'delete\t' : `${BRANCH_NAME_REUSED}\t${holder[2] ?? ''}`;
 };
 
 /**
@@ -415,6 +454,11 @@ export const run = async (
     return code;
   }
 
+  if (argv[0] === 'ref-refusal') {
+    write(`${refRefusalLineOf(process.env)}`);
+    return 0;
+  }
+
   if (argv[0] === 'branch-reuse') {
     const report = argv[1] === '--report';
     if (argv.length > (report ? 2 : 1)) {
@@ -447,7 +491,7 @@ export const run = async (
   const question = questionFrom(argv);
   if (!question) {
     process.stderr.write(
-      'usage: plot-ask.mjs <board|fleet (only where an extension registered fleet state)> | deliverable <slug> <plan-file> | merge <pr> <sha> | release-approve <pr> <sha> | release-finish <version> | pr-hold <pr> | pr-hold-lift <pr> | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse [--report]\n',
+      'usage: plot-ask.mjs <board|fleet (only where an extension registered fleet state)> | deliverable <slug> <plan-file> | merge <pr> <sha> | release-approve <pr> <sha> | release-finish <version> | pr-hold <pr> | pr-hold-lift <pr> | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse [--report] | ref-refusal\n',
     );
     return 2;
   }
