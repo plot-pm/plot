@@ -6,6 +6,7 @@
 
 - **State:** Approved
 - **Type:** bug
+- **Sprint:** one-person-one-agent-path
 - **Issue:** #4253, #4267
 - **Review:** pr
 - **Impl:** own branches
