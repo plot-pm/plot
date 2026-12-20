@@ -704,41 +704,42 @@ const AGENT_DENY_RULES: readonly string[] = [
  * session runs, read from `skills/plot-idea/SKILL.md`,
  * `skills/plot-implement/SKILL.md`, `skills/story-tracking/SKILL.md`,
  * `skills/challenge-the-plan/SKILL.md` and `skills/plot-panel/SKILL.md`. Each
- * names the script by its path under the scripts directory, and its subcommand
- * where the script has one. {@link scriptCallRules} puts the absolute scripts
- * directory in front of each and allows it with no further argument and with any.
+ * names the script by its path under the scripts directory, from a leading
+ * `/`, and its subcommand where the script has one. {@link scriptCallRules}
+ * puts the absolute scripts directory in front of each and allows it with no
+ * further argument and with any.
  */
 const AGENT_SCRIPT_CALLS: readonly { readonly node: boolean; readonly call: string }[] = [
-  { node: false, call: 'plot-host.sh backend' },
-  { node: false, call: 'plot-host.sh default-branch' },
-  { node: false, call: 'plot-host.sh pr-list' },
-  { node: false, call: 'plot-host.sh pr-merged' },
-  { node: false, call: 'plot-host.sh pr-create' },
-  { node: false, call: 'plot-config.sh get' },
-  { node: false, call: 'plot-update-board.sh' },
-  { node: false, call: 'plot-plan-state.sh' },
-  { node: false, call: 'plot-plan-meta.sh' },
-  { node: false, call: 'plot-deliverable-search.sh' },
-  { node: false, call: 'plot-open-pr.sh' },
-  { node: true, call: 'board/plot-state-cut.mjs --land' },
-  { node: true, call: 'board/plot-plan-checks.mjs duplicate-builds' },
-  { node: true, call: 'board/plot-plan-checks.mjs blind' },
-  { node: true, call: 'board/plot-plan-checks.mjs shape-tally' },
-  { node: true, call: 'board/plot-ask.mjs spike' },
-  { node: true, call: 'board/plot-ask.mjs shape-drift' },
-  { node: true, call: 'board/plot-panel.mjs check' },
-  { node: true, call: 'board/plot-panel.mjs reconcile' },
+  { node: false, call: '/plot-host.sh backend' },
+  { node: false, call: '/plot-host.sh default-branch' },
+  { node: false, call: '/plot-host.sh pr-list' },
+  { node: false, call: '/plot-host.sh pr-merged' },
+  { node: false, call: '/plot-host.sh pr-create' },
+  { node: false, call: '/plot-config.sh get' },
+  { node: false, call: '/plot-update-board.sh' },
+  { node: false, call: '/plot-plan-state.sh' },
+  { node: false, call: '/plot-plan-meta.sh' },
+  { node: false, call: '/plot-deliverable-search.sh' },
+  { node: false, call: '/plot-open-pr.sh' },
+  { node: true, call: '/board/plot-state-cut.mjs --land' },
+  { node: true, call: '/board/plot-plan-checks.mjs duplicate-builds' },
+  { node: true, call: '/board/plot-plan-checks.mjs blind' },
+  { node: true, call: '/board/plot-plan-checks.mjs shape-tally' },
+  { node: true, call: '/board/plot-ask.mjs spike' },
+  { node: true, call: '/board/plot-ask.mjs shape-drift' },
+  { node: true, call: '/board/plot-panel.mjs check' },
+  { node: true, call: '/board/plot-panel.mjs reconcile' },
 ];
 
 /**
  * The allow rules for every call in {@link AGENT_SCRIPT_CALLS} under one scripts directory.
  *
  * @param scriptsDir - the absolute directory that holds the shipped scripts.
- * @returns per call, `Bash(<dir>/<call>)` and `Bash(<dir>/<call> *)`, with
+ * @returns per call, `Bash(<dir><call>)` and `Bash(<dir><call> *)`, with
  *   `node ` in front for a bundle. No rule starts with a wildcard.
  */
 const scriptCallRules = (scriptsDir: string): readonly string[] =>
-  AGENT_SCRIPT_CALLS.flatMap(({ node, call }) => callRules(`${node ? 'node ' : ''}${scriptsDir}/${call}`));
+  AGENT_SCRIPT_CALLS.flatMap(({ node, call }) => callRules(`${node ? 'node ' : ''}${scriptsDir}${call}`));
 
 /**
  * The script subcommands that merge, close, hold or release, by name. The
