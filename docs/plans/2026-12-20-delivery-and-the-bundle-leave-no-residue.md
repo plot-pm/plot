@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** one-person-one-agent-path
 - **Issue:** #4253, #4267
@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-20, jwloka, plan-PR #4344 merged
 - **Started:** 2026-12-20, Jan Wloka, `bug/delivery-moves-the-dated-active-link`
 - **Started:** 2026-12-20, Jan Wloka, `infra/bundled-dependencies-without-advisories`
+- **Delivered:** 2026-12-20
 
 ## Changelog
 
