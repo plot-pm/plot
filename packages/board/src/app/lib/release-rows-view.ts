@@ -18,7 +18,7 @@ export interface PlanRowView extends PlanRowFacts {
   label: string;
   /** The plan's ticket keys, each linked to its ticket before the plan link, which prints `plan` alone. */
   keys: readonly PlanLinkKey[];
-  /** `releaseRowTier`'s label over the block's sprints, marked `secondary`; `null` where no sprint of the block gives the plan a tier. */
+  /** `releaseRowTier`'s cell over the block's selected sprints, empty where none gives the plan a tier; `null` where the selection is empty. */
   tier: TierLabel | null;
 }
 

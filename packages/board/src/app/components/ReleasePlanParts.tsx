@@ -1,5 +1,6 @@
 import { useContext } from 'react';
 import { linkIconKind, type HeaderCountPart, type PlanLine, type PlanSliceLine } from '@plot-pm/domain';
+import type { TierLabel } from '@plot-pm/domain/rules/sprint-tier-groups';
 import type { PlanRowView, ReleaseBlockView, ReleaseHeaderView } from '../lib/release-rows-view.ts';
 import { artifactTuple, linkTuplesOf, type TupleLink } from '../lib/tuple-row.ts';
 import { TicketHrefContext } from './PlanTicketKeys.tsx';
@@ -92,7 +93,8 @@ export const PlanTableHead = () => (
  * Each of the plan's ticket keys is its own ticket segment, and the plan segment after them links to `plan.href`. A plain click on
  * the slug calls `onOpenPlan` and, where it answers `true`, keeps the page; a modified click or another button keeps the browser's
  * own handling. Where `href` is `''`, the slug is plain text. The `title` carries `plan.label`, the keys and the slug. Where
- * `plan.tier` holds a label, its text follows the tuple; a row narrower than 36rem hides it.
+ * `plan.tier` holds a cell, a one-letter column of fixed width starts the cell: the tier's letter, with its label as `title` and
+ * `aria-label`, or an empty column for a row with no tier. Where `plan.tier` is `null` or absent, no column shows.
  */
 export const PlanName = ({ plan, open, onToggle, onOpenPlan }: {
   plan: Pick<PlanRowView, 'plan' | 'label' | 'keys' | 'planFile' | 'href'> & Partial<Pick<PlanRowView, 'tier'>>;
@@ -105,6 +107,7 @@ export const PlanName = ({ plan, open, onToggle, onOpenPlan }: {
   const hook = { 'data-plan-link': plan.plan };
   return (
     <span className="delivery-release-plan flex w-full min-w-0 items-center gap-1 sm:w-auto" title={plan.label}>
+      {plan.tier != null && <TierColumn cell={plan.tier} />}
       <button
         type="button"
         data-plan-toggle={plan.plan}
@@ -120,19 +123,28 @@ export const PlanName = ({ plan, open, onToggle, onOpenPlan }: {
         onOpenPlan={onOpenPlan}
         controls={segments.map((segment) => (segment.what === 'plan' ? { extraAttr: { link: hook } } : undefined))}
       />
-      {plan.tier != null && (
-        <span
-          data-tier-label={plan.tier.text}
-          data-emphasis={plan.tier.emphasis}
-          className="delivery-tier-label min-w-0 shrink truncate rounded-full bg-slate-100 px-1.5 py-0 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-          title={`Tier ${plan.tier.text} in the release's sprints`}
-        >
-          {plan.tier.text}
-        </span>
-      )}
     </span>
   );
 };
+
+/**
+ * The tier column of a plan row: `cell.letter` in a monospace column one character wide, so plan names stay aligned whether
+ * a row has a tier or not. An empty cell keeps the column and is hidden from assistive technology.
+ */
+export const TierColumn = ({ cell }: { cell: TierLabel }) => (
+  cell.key === null
+    ? <span data-tier-cell="" aria-hidden="true" className="delivery-tier-cell inline-block w-[1ch] shrink-0 font-mono text-[11px]"></span>
+    : (
+      <span
+        data-tier-cell={cell.key}
+        title={cell.label}
+        aria-label={cell.label}
+        className="delivery-tier-cell inline-block w-[1ch] shrink-0 text-center font-mono text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+      >
+        {cell.letter}
+      </span>
+    )
+);
 
 /** The Phase cell: a chip with the phase word, or nothing where the plan has no phase. */
 export const PhaseChip = ({ plan }: { plan: Pick<PlanRowView, 'phase' | 'accent'> }) => (
