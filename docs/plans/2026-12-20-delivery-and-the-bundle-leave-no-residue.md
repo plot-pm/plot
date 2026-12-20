@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Shape:** I — two small fixes: one link rule in delivery, and two dependency updates in the board bundle
 - **Approved:** 2026-12-20, jwloka, plan-PR #4344 merged
+- **Started:** 2026-12-20, Jan Wloka, `bug/delivery-moves-the-dated-active-link`
 
 ## Changelog
 
