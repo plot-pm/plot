@@ -109,7 +109,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Plan state without hand steps
 
-- `bug/plan-state-leaves-no-hand-step` — plan state, reconcile and open-pr finish what they start, so the single-agent path needs no hand step between them (#4249) <!-- builds: each hand step named in #4249 done by its command --> <!-- tests: fails first. A contract test per hand step in #4249 shows the command completes it -->
+- `bug/plan-state-leaves-no-hand-step` — plan state, reconcile and open-pr finish what they start, so the single-agent path needs no hand step between them (#4249) <!-- builds: each hand step named in #4249 done by its command --> <!-- tests: fails first. A contract test per hand step in #4249 shows the command completes it --> → #4341
 
 ### Delivery moves the dated link
 
