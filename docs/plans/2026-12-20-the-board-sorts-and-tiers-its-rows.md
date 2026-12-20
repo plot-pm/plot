@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Sprint:** one-person-one-agent-path
 - **Issue:** #4251, #4295
@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-20, jwloka, plan-PR #4342 merged
 - **Started:** 2026-12-20, Jan Wloka, `feature/the-board-orders-plans-by-age`
 - **Started:** 2026-12-20, Jan Wloka, `feature/the-board-shows-the-moscow-tier`
+- **Delivered:** 2026-12-20
 
 ## Changelog
 

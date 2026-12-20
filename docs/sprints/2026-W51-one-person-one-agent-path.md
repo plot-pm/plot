@@ -16,7 +16,7 @@ Plot 3.1.0 is the planning core for one person and their coding agent. This spri
 
 ### Must Have
 - [ ] [one-person-one-agent-path] One person, one agent: the 30-minute path (#4288) <!-- pr: #4306, branch: bug/a-lost-passkey-can-be-replaced -->
-- [ ] [the-board-sorts-and-tiers-its-rows] The board sorts and tiers its rows (#4251) <!-- pr: #4342, branch: feature/the-board-orders-plans-by-age -->
+- [x] [the-board-sorts-and-tiers-its-rows] The board sorts and tiers its rows (#4251) <!-- pr: #4342, branch: feature/the-board-orders-plans-by-age -->
 - [ ] [the-board-refuses-what-it-cannot-prove] The board refuses what it cannot prove (#4305) <!-- pr: #4343, branch: bug/a-lost-passkey-can-be-replaced -->
 - [ ] [delivery-and-the-bundle-leave-no-residue] Delivery and the bundle leave no residue (#4253) <!-- pr: #4344, branch: bug/delivery-moves-the-dated-active-link -->
 
