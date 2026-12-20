@@ -804,14 +804,20 @@ const AGENT_DENY: readonly string[] = [
 ];
 
 /**
- * The `env` entry that marks a settings file as written by Plot. Only a file
- * that carries it is rewritten; a session started with the file sees it as an
- * environment variable.
+ * The `env` entry that marks a settings file as written by Plot. Only
+ * `/plot-init` rewrites a file that carries it; a session started with the
+ * file sees it as an environment variable.
  */
 export const AGENT_SETTINGS_MARKER: { readonly name: string; readonly value: string } = {
   name: 'PLOT_AGENT_SETTINGS_WRITER',
   value: 'plot',
 };
+
+/** The `env` entry of a marked settings file that records the scripts directory it was written for. */
+export const AGENT_SETTINGS_INSTALL = 'PLOT_AGENT_SETTINGS_INSTALL';
+
+/** The reason the board gives on each agent session action while the recorded install is gone. */
+export const AGENT_SETTINGS_STALE_REASON = 'agent settings point to an install that no longer exists — run /plot-init again';
 
 /**
  * The permission rules a board-started session runs under.
@@ -832,11 +838,19 @@ export const agentPermissions = (scriptsDir: string): { readonly allow: readonly
  * The content of {@link AGENT_SETTINGS_PATH} for one install.
  *
  * @param scriptsDir - the absolute directory that holds the shipped scripts.
- * @returns the JSON document with {@link AGENT_SETTINGS_MARKER} under `env`
- *   and {@link agentPermissions} under `permissions`, ending in a newline.
+ * @returns the JSON document with {@link AGENT_SETTINGS_MARKER} and
+ *   {@link AGENT_SETTINGS_INSTALL} (`scriptsDir`) under `env`, and
+ *   {@link agentPermissions} under `permissions`, ending in a newline.
  */
 export const agentSettingsContent = (scriptsDir: string): string =>
-  `${JSON.stringify({ env: { [AGENT_SETTINGS_MARKER.name]: AGENT_SETTINGS_MARKER.value }, permissions: agentPermissions(scriptsDir) }, null, 2)}\n`;
+  `${JSON.stringify(
+    {
+      env: { [AGENT_SETTINGS_MARKER.name]: AGENT_SETTINGS_MARKER.value, [AGENT_SETTINGS_INSTALL]: scriptsDir },
+      permissions: agentPermissions(scriptsDir),
+    },
+    null,
+    2,
+  )}\n`;
 
 /**
  * What an existing {@link AGENT_SETTINGS_PATH} is, for one install.
@@ -863,16 +877,60 @@ export const agentSettingsKind = (text: string, scriptsDir: string): 'current' |
 };
 
 /**
- * The text to write over {@link AGENT_SETTINGS_PATH}, where Plot wrote the
- * file for another install or another version.
+ * The scripts directory a marked settings file records.
  *
  * @param text - the file's whole text.
- * @param scriptsDir - the absolute directory that holds the shipped scripts.
- * @returns {@link agentSettingsContent} for `scriptsDir` where the file is
- *   `plot`; `null` where it is `current`, a person's, or unreadable.
+ * @returns the value of {@link AGENT_SETTINGS_INSTALL} where the file parses,
+ *   carries {@link AGENT_SETTINGS_MARKER} and records a non-empty string;
+ *   `null` otherwise, a person's file included.
  */
-export const agentSettingsRefresh = (text: string, scriptsDir: string): string | null =>
-  agentSettingsKind(text, scriptsDir) === 'plot' ? agentSettingsContent(scriptsDir) : null;
+export const agentSettingsInstall = (text: string): string | null => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const env = (parsed as { env?: Record<string, unknown> } | null)?.env;
+  if (env?.[AGENT_SETTINGS_MARKER.name] !== AGENT_SETTINGS_MARKER.value) return null;
+  const install = env[AGENT_SETTINGS_INSTALL];
+  return typeof install === 'string' && install !== '' ? install : null;
+};
+
+/** What the board reads about the settings file its agent sessions start with. */
+export interface AgentSettingsReading {
+  /** The scripts directory the file records, from {@link agentSettingsInstall}; `null` for no file, a person's file, or no record. */
+  readonly install: string | null;
+  /** Whether that directory exists on this machine; ignored where `install` is `null`. */
+  readonly installExists: boolean;
+}
+
+/**
+ * Why the board starts no agent session with these settings.
+ *
+ * @param reading - the recorded install and whether it exists.
+ * @returns {@link AGENT_SETTINGS_STALE_REASON} where the file records an
+ *   install that does not exist; `''` otherwise.
+ */
+export const agentSettingsBlock = (reading: AgentSettingsReading): string =>
+  reading.install !== null && !reading.installExists ? AGENT_SETTINGS_STALE_REASON : '';
+
+/**
+ * One agent session action's availability under the settings file.
+ *
+ * @param availability - the action's availability from its own rule.
+ * @param reading - the recorded install and whether it exists.
+ * @returns `availability` unchanged where it is already unavailable or
+ *   {@link agentSettingsBlock} answers `''`; otherwise the same object,
+ *   unavailable, with that reason.
+ */
+export const agentSessionAvailability = <A extends { readonly available: boolean; readonly reason: string }>(
+  availability: A,
+  reading: AgentSettingsReading,
+): A => {
+  const block = agentSettingsBlock(reading);
+  return block === '' || !availability.available ? availability : { ...availability, available: false, reason: block };
+};
 
 /**
  * The settings file to write, and the gap line, for what {@link AGENT_SETTINGS_PATH} holds now.

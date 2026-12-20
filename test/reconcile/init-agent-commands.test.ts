@@ -10,7 +10,7 @@
 // next one, which a stub answers; nothing is spawned.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import type http from 'node:http';
@@ -23,6 +23,8 @@ import { primeAgentSettings, readConfig } from '../../packages/board/src/server/
 import { agentRunFor } from '../../packages/board/src/server/role-run-for.ts';
 import { storyCommand } from '../../packages/board/src/server/story.ts';
 import { interrogateAvailability } from '../../packages/board/src/server/interrogate.ts';
+import { agentSessionActions } from '../../packages/board/src/server/controllers/board-answer.ts';
+import { AGENT_SETTINGS_STALE_REASON } from '../../packages/domain/src/rules/adoption.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.join(here, '..', '..');
@@ -390,24 +392,41 @@ test('init agent: no allow rule starts with a wildcard or matches a command that
   for (const command of needed(INSTALL_B)) assert.equal(permits(root, command), false, `the settings for one install permit ${command}`);
 });
 
-test('init agent: a board start rewrites the settings file Plot wrote for install A to install B', async () => {
+test('init agent: a board whose scripts differ from the recorded install leaves the settings file unchanged', async () => {
   const root = sandbox('moved');
   writeConfig(root, { boardSession: true }, { PLOT_SCRIPTS_DIR: INSTALL_A });
   const file = path.join(root, SETTINGS);
-  assert.ok(fs.readFileSync(file, 'utf8').includes(INSTALL_A), 'init wrote no rule for install A');
+  const before = fs.readFileSync(file, 'utf8');
+  assert.ok(before.includes(INSTALL_A), 'init wrote no rule for install A');
   const primed: Record<string, string | undefined> = {};
-  const logged: string[] = [];
-  assert.equal(await primeAgentSettings({ ...opts(root), scriptsDir: INSTALL_B }, primed, (s) => logged.push(s), (s) => assert.fail(s)), file);
+  assert.equal(await primeAgentSettings({ ...opts(root), scriptsDir: INSTALL_B }, primed, () => {}, (s) => assert.fail(s)), file);
   assert.equal(primed.PLOT_AGENT_SETTINGS, file);
-  const text = fs.readFileSync(file, 'utf8');
-  assert.ok(!text.includes(INSTALL_A), 'the rewritten settings still name install A');
-  assert.ok(logged.some((s) => s.includes(`rewritten for the scripts in ${INSTALL_B}`)), logged.join('\n'));
-  for (const command of needed(INSTALL_B)) assert.ok(permits(root, command), `the settings refuse ${command}`);
-  for (const command of refused(INSTALL_B)) assert.equal(permits(root, command), false, `the settings permit ${command}`);
-  for (const command of needed(INSTALL_A)) assert.equal(permits(root, command), false, `the settings still permit ${command}`);
-  const again = fs.statSync(file).mtimeMs;
-  await primeAgentSettings({ ...opts(root), scriptsDir: INSTALL_B }, {}, () => {}, (s) => assert.fail(s));
-  assert.equal(fs.statSync(file).mtimeMs, again, 'a current file was written again');
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+  const actions = await agentSessionActions({ ...opts(root), scriptsDir: INSTALL_B }, 'localhost');
+  for (const [name, action] of Object.entries(actions)) assert.deepEqual(action, { available: true, reason: '' }, name);
+});
+
+test('init agent: a recorded install that no longer exists disables the four session actions with the reason', async () => {
+  const root = sandbox('gone');
+  const gone = install('3.0.0');
+  writeConfig(root, { boardSession: true }, { PLOT_SCRIPTS_DIR: gone });
+  const file = path.join(root, SETTINGS);
+  const before = fs.readFileSync(file, 'utf8');
+  fs.unlinkSync(gone);
+  const actions = await agentSessionActions(opts(root), 'localhost');
+  assert.deepEqual(Object.keys(actions).sort(), ['idea', 'implement', 'interrogate', 'story']);
+  for (const [name, action] of Object.entries(actions)) assert.deepEqual(action, { available: false, reason: AGENT_SETTINGS_STALE_REASON }, name);
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+});
+
+test('init agent: plot-ask.mjs leaves the settings file unchanged', () => {
+  const root = sandbox('ask');
+  writeConfig(root, { boardSession: true }, { PLOT_SCRIPTS_DIR: INSTALL_A });
+  const file = path.join(root, SETTINGS);
+  const before = fs.readFileSync(file, 'utf8');
+  const result = spawnSync('node', [path.join(scripts, 'board', 'plot-ask.mjs'), 'board'], { cwd: root, encoding: 'utf8', env: env() });
+  assert.match(result.stderr, /agents start with settings: /, result.stderr);
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
 });
 
 /** The four skills a board-started session runs: Create plan, Start work, Create story and Interrogate. */

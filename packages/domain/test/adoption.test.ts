@@ -7,7 +7,10 @@ import {
   EXTENSION_KEYS_NOTE,
   agentSettingsContent,
   agentSettingsKind,
-  agentSettingsRefresh,
+  agentSettingsBlock,
+  agentSettingsInstall,
+  agentSessionAvailability,
+  AGENT_SETTINGS_STALE_REASON,
   DEFAULT_WORKTREE_ROOT,
   composeAdoption,
   ignoreLineFor,
@@ -822,7 +825,7 @@ describe('the agent commands the board runs', () => {
   it('creates the settings file with the marker, the git rules, each script by its path and subcommand, and the deny list', () => {
     const result = decided({ answers: answers({ boardSession: true }) });
     expect(result.files).toEqual([{ path: AGENT_SETTINGS_PATH, content: agentSettingsContent(DIR) }]);
-    expect((JSON.parse(result.files[0]!.content) as { env: Record<string, string> }).env).toEqual({ [AGENT_SETTINGS_MARKER.name]: 'plot' });
+    expect((JSON.parse(result.files[0]!.content) as { env: Record<string, string> }).env).toEqual({ [AGENT_SETTINGS_MARKER.name]: 'plot', PLOT_AGENT_SETTINGS_INSTALL: DIR });
     const { allow, deny } = settings(result.files[0]!.content);
     expect(allow).not.toContain('Bash(git *)');
     expect(allow).not.toContain('Bash(gh *)');
@@ -882,12 +885,26 @@ describe('the agent commands the board runs', () => {
     expect(agentSettingsKind('', DIR)).toBe('unreadable');
   });
 
-  it('refreshes a file Plot wrote for another install, and no other file', () => {
-    const other = '/opt/plot/3.2.0/skills/plot/scripts';
-    expect(agentSettingsRefresh(agentSettingsContent(other), DIR)).toBe(agentSettingsContent(DIR));
-    expect(agentSettingsRefresh(agentSettingsContent(DIR), DIR)).toBeNull();
-    expect(agentSettingsRefresh(unmarked, DIR)).toBeNull();
-    expect(agentSettingsRefresh('{ not json', DIR)).toBeNull();
+  it('reads the install a file Plot wrote records, and none from any other file', () => {
+    expect(agentSettingsInstall(agentSettingsContent(DIR))).toBe(DIR);
+    expect(agentSettingsInstall(unmarked)).toBeNull();
+    expect(agentSettingsInstall('{ not json')).toBeNull();
+    expect(agentSettingsInstall(`{"env":{"${AGENT_SETTINGS_MARKER.name}":"plot"}}`)).toBeNull();
+    expect(agentSettingsInstall(`{"env":{"${AGENT_SETTINGS_MARKER.name}":"plot","PLOT_AGENT_SETTINGS_INSTALL":7}}`)).toBeNull();
+  });
+
+  it('blocks a session only where the recorded install no longer exists', () => {
+    expect(agentSettingsBlock({ install: DIR, installExists: false })).toBe(AGENT_SETTINGS_STALE_REASON);
+    expect(agentSettingsBlock({ install: DIR, installExists: true })).toBe('');
+    expect(agentSettingsBlock({ install: null, installExists: false })).toBe('');
+  });
+
+  it('disables an available action with the reason, and leaves every other one as it is', () => {
+    const gone = { install: DIR, installExists: false };
+    expect(agentSessionAvailability({ available: true, reason: '' }, gone)).toEqual({ available: false, reason: AGENT_SETTINGS_STALE_REASON });
+    expect(agentSessionAvailability({ available: false, reason: 'bound to a public interface' }, gone)).toEqual({ available: false, reason: 'bound to a public interface' });
+    expect(agentSessionAvailability({ available: true, reason: '' }, { install: DIR, installExists: true })).toEqual({ available: true, reason: '' });
+    expect(agentSessionAvailability({ available: true, reason: '', extra: 1 }, gone)).toEqual({ available: false, reason: AGENT_SETTINGS_STALE_REASON, extra: 1 });
   });
 
   it('rewrites a file Plot wrote for another install, naming the text it replaces', () => {

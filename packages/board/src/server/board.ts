@@ -25,7 +25,7 @@ import { cachedPlanMetas, cachedRefs, freshWalkCache, readRefSnapshot, snapshotO
 import type { RefState } from '@plot-pm/domain/ports/refs';
 import { listRecordBlobs, readRecordFindings, resolveRecordRef, type RecordSource } from '@plot-pm/domain/workflows/record-listing';
 import { licensedSpike, spikeOf } from '@plot-pm/domain/rules/spike';
-import { agentSettingsRefresh } from '@plot-pm/domain/rules/adoption';
+import { agentSettingsInstall, type AgentSettingsReading } from '@plot-pm/domain/rules/adoption';
 import { unrecordedSlicePrs } from '@plot-pm/domain/rules/unrecorded-slice-prs';
 import { sliceRecordedPrs } from '@plot-pm/domain/rules/recorded-slice-prs';
 import { withClaimLines } from '@plot-pm/domain/rules/cross-repo-reference';
@@ -391,11 +391,9 @@ export const scriptsFor = (opts: BuildBoardOptions): Scripts => configFor(opts);
  * assigns it to the environment those agents inherit.
  *
  * Reads the `Agent settings` key through {@link readConfigAsync}, resolves a
- * relative value against `opts.repoRoot`, and checks that the file exists.
- * Where the file carries Plot's marker and was written for another scripts
- * directory or another version, it rewrites the file for `opts.scriptsDir`
- * through {@link agentSettingsRefresh}; a file with no marker is never
- * written. On success it assigns the absolute path to `PLOT_AGENT_SETTINGS`. Every agent
+ * relative value against `opts.repoRoot`, and checks that the file exists. On
+ * success it assigns the absolute path to `PLOT_AGENT_SETTINGS`. It never
+ * writes the file: only `/plot-init` does. Every agent
  * command interpolates `${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"}`,
  * and every agent spawn inherits this process's environment, so no spawn site
  * reads the key itself.
@@ -408,9 +406,8 @@ export const scriptsFor = (opts: BuildBoardOptions): Scripts => configFor(opts);
  *
  * @param opts - where the repository and the scripts are.
  * @param env - the environment to assign into; defaults to this process's.
- * @param log - where a resolved path and a rewrite are announced.
- * @param warn - where a declared path with no file, a failed read, or a failed rewrite is named. A failed
- *   rewrite still assigns the path.
+ * @param log - where a resolved path is announced.
+ * @param warn - where a declared path with no file, or a failed read, is named.
  * @returns the resolved absolute path, or undefined when none travels.
  */
 export const primeAgentSettings = async (
@@ -427,21 +424,35 @@ export const primeAgentSettings = async (
       warn(`[board] agents start without a settings file: Agent settings names ${resolved}, and no file is there`);
       return undefined;
     }
-    const refreshed = agentSettingsRefresh(fs.readFileSync(resolved, 'utf8'), path.resolve(opts.scriptsDir));
-    if (refreshed !== null) {
-      try {
-        fs.writeFileSync(resolved, refreshed);
-        log(`[board] agent settings rewritten for the scripts in ${path.resolve(opts.scriptsDir)}: ${resolved}`);
-      } catch (err: unknown) {
-        warn(`[board] agent settings not rewritten, and agents start with the file as it is: ${String(err)}`);
-      }
-    }
     env.PLOT_AGENT_SETTINGS = resolved;
     log(`[board] agents start with settings: ${resolved}`);
     return resolved;
   } catch (err: unknown) {
     warn(`[board] could not resolve the agent settings file: ${String(err)}`);
     return undefined;
+  }
+};
+
+/**
+ * Reads the install that the declared `Agent settings` file records, and
+ * whether it exists on this machine.
+ *
+ * Reads the `Agent settings` key through {@link readConfigAsync}, resolves it
+ * against `opts.repoRoot`, and reads the file. Writes nothing and never throws.
+ *
+ * @param opts - where the repository and the scripts are.
+ * @returns the recorded scripts directory and whether it exists; `install` is
+ *   `null` where no key is declared, the file is missing or unreadable, or it
+ *   records no install.
+ */
+export const readAgentSettings = async (opts: BuildBoardOptions): Promise<AgentSettingsReading> => {
+  try {
+    const declared = await readConfigAsync(opts, 'Agent settings', '');
+    if (declared === '') return { install: null, installExists: false };
+    const install = agentSettingsInstall(fs.readFileSync(path.resolve(opts.repoRoot, declared), 'utf8'));
+    return { install, installExists: install !== null && fs.existsSync(install) };
+  } catch {
+    return { install: null, installExists: false };
   }
 };
 
