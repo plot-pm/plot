@@ -13,6 +13,7 @@
 - **Shape:** I — two small changes to how the board orders and labels rows; little complexity in any layer
 - **Approved:** 2026-12-20, jwloka, plan-PR #4342 merged
 - **Started:** 2026-12-20, Jan Wloka, `feature/the-board-orders-plans-by-age`
+- **Started:** 2026-12-20, Jan Wloka, `feature/the-board-shows-the-moscow-tier`
 
 ## Changelog
 
