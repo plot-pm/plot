@@ -37,7 +37,7 @@ Each slice is as the path plan's panel and review left it; the slice lines below
 
 ### Board order by age
 
-- `feature/the-board-orders-plans-by-age` — the board orders plans and stories by age, as it orders tickets (#4251) <!-- builds: the order rule in the domain --> <!-- tests: fails first. Two plans changed in the opposite order of their creation sort by creation -->
+- `feature/the-board-orders-plans-by-age` — the board orders plans and stories by age, as it orders tickets (#4251) <!-- builds: the order rule in the domain --> <!-- tests: fails first. Two plans changed in the opposite order of their creation sort by creation --> → #4345
 
 ### MoSCoW tier on the board
 
