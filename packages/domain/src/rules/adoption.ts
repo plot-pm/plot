@@ -74,6 +74,8 @@ export interface ConfigKey {
    * re-running the probe.
    */
   readonly evidence: string;
+  /** A comment line written above the key; absent where none is written. */
+  readonly note?: string;
 }
 
 /** What adoption decided to write, and what it could not answer. */
@@ -579,29 +581,130 @@ export const AGENT_SETTINGS_PATH = '.plot/agent-settings.json';
 export const BOARD_SESSION_QUESTION = 'May the board start a Claude Code session?';
 
 /** The `PLOT-UNASKED:` line an unattended adoption prints for {@link BOARD_SESSION_QUESTION}. */
-export const BOARD_SESSION_UNASKED = `PLOT-UNASKED: ${BOARD_SESSION_QUESTION} — refused — a session runs commands on the operator's machine; no Idea command or Implement command written, declare them in ## Plot Config`;
+export const BOARD_SESSION_UNASKED = `PLOT-UNASKED: ${BOARD_SESSION_QUESTION} — refused — a session runs commands on the operator's machine; no Idea, Implement, Story, Interrogate, Brief, Verify or Design command written, declare them in ## Plot Config`;
+
+/** The note written above the agent command keys that only an installed extension reads. */
+export const EXTENSION_KEYS_NOTE = 'The keys below are read by an installed extension';
 
 /**
- * The command the board's Create plan and Start work buttons run.
+ * The agent command keys a yes writes, each with the model its session runs on.
+ *
+ * `Idea command`, `Implement command`, `Story command` and `Interrogate command`
+ * are read by the board's buttons. `Brief command`, `Verify command` and
+ * `Design command` are read by an installed extension and are written under
+ * {@link EXTENSION_KEYS_NOTE}.
+ */
+export const AGENT_COMMANDS: readonly { readonly key: string; readonly model: 'opus' | 'sonnet'; readonly extension: boolean }[] = [
+  { key: 'Idea command', model: 'sonnet', extension: false },
+  { key: 'Implement command', model: 'opus', extension: false },
+  { key: 'Story command', model: 'sonnet', extension: false },
+  { key: 'Interrogate command', model: 'sonnet', extension: false },
+  { key: 'Brief command', model: 'sonnet', extension: true },
+  { key: 'Verify command', model: 'opus', extension: true },
+  { key: 'Design command', model: 'sonnet', extension: true },
+];
+
+/**
+ * The command one agent key runs.
  *
  * `acceptEdits` with an allow list, never `bypassPermissions`: a command outside
- * the list stops the session.
+ * the list stops the session. `--settings` names the file in
+ * `PLOT_AGENT_SETTINGS`, which the board resolves from `Agent settings` at its
+ * start; where the variable is unset the shell drops the flag.
  *
- * @param settings - the settings file path, relative to the repository root.
- * @returns the one-prompt command; the board appends the prompt.
+ * @param model - the model the session runs on.
+ * @returns the one-prompt command; the runner appends the prompt.
  */
-export const boardSessionCommand = (settings: string): string =>
-  `PLOT_UNATTENDED=1 claude -p --permission-mode acceptEdits --settings ${settings}`;
+export const boardSessionCommand = (model: string): string =>
+  `PLOT_UNATTENDED=1 claude -p --model ${model} \${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"} --permission-mode acceptEdits`;
 
 /**
- * The permission rules a board-started session needs: `git`, `gh`, and Plot's shipped scripts and bundles.
+ * The `git` and `gh` commands a Create plan or Start work session runs, read
+ * from `skills/plot-idea/SKILL.md` and `skills/plot-implement/SKILL.md`, in
+ * Claude Code's `Bash(<pattern>)` form.
+ */
+const AGENT_GIT_RULES: readonly string[] = [
+  'Bash(git status)',
+  'Bash(git status *)',
+  'Bash(git diff)',
+  'Bash(git diff *)',
+  'Bash(git log)',
+  'Bash(git log *)',
+  'Bash(git show *)',
+  'Bash(git cat-file *)',
+  'Bash(git ls-tree *)',
+  'Bash(git ls-remote *)',
+  'Bash(git rev-parse *)',
+  'Bash(git merge-base *)',
+  'Bash(git config --get *)',
+  'Bash(git config user.name)',
+  'Bash(git config user.email)',
+  'Bash(git fetch)',
+  'Bash(git fetch *)',
+  'Bash(git checkout *)',
+  'Bash(git switch *)',
+  'Bash(git worktree add *)',
+  'Bash(git worktree list)',
+  'Bash(git worktree remove *)',
+  'Bash(git add *)',
+  'Bash(git commit *)',
+  'Bash(git push *)',
+  'Bash(gh pr view *)',
+  'Bash(gh issue view *)',
+];
+
+/**
+ * The rules that refuse what an allow pattern cannot exclude: a forced or
+ * deleting push, a hard reset, a discarding checkout, a forced worktree
+ * removal, a branch delete, any `gh repo` or `gh api` call, and any `gh` delete.
+ */
+const AGENT_DENY_RULES: readonly string[] = [
+  'Bash(git push --force*)',
+  'Bash(git push -f*)',
+  'Bash(git push * --force*)',
+  'Bash(git push * -f*)',
+  'Bash(git push *+*)',
+  'Bash(git push --delete*)',
+  'Bash(git push -d*)',
+  'Bash(git push * --delete*)',
+  'Bash(git push * -d*)',
+  'Bash(git push * :*)',
+  'Bash(git push --mirror*)',
+  'Bash(git push * --mirror*)',
+  'Bash(git reset --hard*)',
+  'Bash(git reset * --hard*)',
+  'Bash(git checkout -f*)',
+  'Bash(git checkout * -f*)',
+  'Bash(git checkout -- *)',
+  'Bash(git checkout * -- *)',
+  'Bash(git checkout .)',
+  'Bash(git switch -f*)',
+  'Bash(git switch * -f*)',
+  'Bash(git switch --discard-changes*)',
+  'Bash(git switch * --discard-changes*)',
+  'Bash(git worktree remove --force*)',
+  'Bash(git worktree remove -f*)',
+  'Bash(git worktree remove * --force*)',
+  'Bash(git worktree remove * -f*)',
+  'Bash(git branch -D*)',
+  'Bash(git branch -d*)',
+  'Bash(git branch --delete*)',
+  'Bash(gh repo *)',
+  'Bash(gh api *)',
+  'Bash(gh * delete*)',
+];
+
+/**
+ * The permission rules a board-started session runs under.
  *
  * @param scriptsDir - the absolute path of Plot's shipped scripts directory.
- * @returns the `permissions.allow` entries, in Claude Code's `Bash(<pattern>)` form.
+ * @returns `allow`: the `git` and `gh` commands the sessions run, and Plot's
+ *   shipped scripts and bundles; `deny`: the forced, destructive and deleting
+ *   forms, which win over `allow`.
  */
-export const agentAllowList = (scriptsDir: string): readonly string[] => {
+export const agentPermissions = (scriptsDir: string): { readonly allow: readonly string[]; readonly deny: readonly string[] } => {
   const dir = scriptsDir.replace(/\/+$/, '');
-  return ['Bash(git *)', 'Bash(gh *)', `Bash(${dir}/*)`, `Bash(node ${dir}/*)`];
+  return { allow: [...AGENT_GIT_RULES, `Bash(${dir}/*)`, `Bash(node ${dir}/*)`], deny: AGENT_DENY_RULES };
 };
 
 /**
@@ -611,15 +714,15 @@ export const agentAllowList = (scriptsDir: string): readonly string[] => {
  * @returns the JSON document, ending in a newline.
  */
 export const agentSettingsContent = (scriptsDir: string): string =>
-  `${JSON.stringify({ permissions: { allow: agentAllowList(scriptsDir) } }, null, 2)}\n`;
+  `${JSON.stringify({ permissions: agentPermissions(scriptsDir) }, null, 2)}\n`;
 
 /**
  * The agent command keys, the settings file, and what is said where they are not written.
  *
  * @param input - everything adoption decides by.
- * @returns the keys (none, or `Idea command`, `Implement command` and
- *   `Agent settings`), the files to create, the gap line or `''`, and the
- *   `PLOT-UNASKED:` line or `''`.
+ * @returns the keys (none, or the four board keys, `Agent settings`, and the
+ *   three extension keys under {@link EXTENSION_KEYS_NOTE}), the files to
+ *   create, the gap line or `''`, and the `PLOT-UNASKED:` line or `''`.
  */
 const agentCommandKeys = (
   input: AdoptionInput,
@@ -631,20 +734,21 @@ const agentCommandKeys = (
     return {
       keys: [],
       files: [],
-      gap: "no Idea command or Implement command written — Plot's scripts directory did not resolve, so the settings file could not allow its scripts",
+      gap: "no agent command written — Plot's scripts directory did not resolve, so the settings file could not allow its scripts",
       unasked: '',
     };
   }
-  const command = boardSessionCommand(AGENT_SETTINGS_PATH);
+  const commandKey = (c: (typeof AGENT_COMMANDS)[number]): ConfigKey => ({ key: c.key, value: boardSessionCommand(c.model), evidence: 'confirmed' });
+  const extensions = AGENT_COMMANDS.filter((c) => c.extension).map(commandKey);
   return {
     keys: [
-      { key: 'Idea command', value: command, evidence: 'confirmed' },
-      { key: 'Implement command', value: command, evidence: 'confirmed' },
+      ...AGENT_COMMANDS.filter((c) => !c.extension).map(commandKey),
       { key: 'Agent settings', value: AGENT_SETTINGS_PATH, evidence: 'confirmed' },
+      ...extensions.map((k, i) => (i === 0 ? { ...k, note: EXTENSION_KEYS_NOTE } : k)),
     ],
     files: input.agent.settingsPresent ? [] : [{ path: AGENT_SETTINGS_PATH, content: agentSettingsContent(scriptsDir) }],
     gap: input.agent.settingsPresent
-      ? `Agent settings: ${AGENT_SETTINGS_PATH} exists and is kept — check that its permissions.allow admits git, gh and ${scriptsDir}`
+      ? `Agent settings: ${AGENT_SETTINGS_PATH} exists and is kept — check that its permissions admit the git commands, the gh reads and ${scriptsDir}`
       : '',
     unasked: '',
   };
@@ -728,7 +832,6 @@ export const composeAdoption = (input: AdoptionInput): AdoptionResult => {
   if (mainBranch.key !== null) keys.push(mainBranch.key);
   keys.push({ key: 'Worktree root', value: root, evidence: '' });
   if (people.key !== null) keys.push(people.key);
-  keys.push(...agent.keys);
 
   const commit = input.proposal.commitStyle;
   if (commit.style !== null) {
@@ -738,6 +841,8 @@ export const composeAdoption = (input: AdoptionInput): AdoptionResult => {
       evidence: `${commit.matched} of ${commit.outOf} subjects`,
     });
   }
+  // LAST, because the note above the extension keys says "the keys below".
+  keys.push(...agent.keys);
 
   return {
     outcome: 'decided',

@@ -1,6 +1,7 @@
 // Contract test for /plot-init's board-session question: `plot-write-config.sh`
-// writing `Idea command`, `Implement command`, `Agent settings` and
-// `.plot/agent-settings.json` on a yes, and none of them otherwise.
+// writing the seven agent command keys, `Agent settings` and
+// `.plot/agent-settings.json` on a yes, and none of them otherwise; and the
+// board resolving `Agent settings` into `--settings <absolute path>`.
 //
 // THE BOARD'S ROUTES ARE THE ORACLE, NOT A STRING MATCH. Each case reads the
 // written config back through `handleIdea` and `handleImplement`, which refuse
@@ -18,14 +19,27 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { handleIdea } from '../../packages/board/src/server/idea.ts';
 import { handleImplement } from '../../packages/board/src/server/implement.ts';
-import { readConfig } from '../../packages/board/src/server/board.ts';
+import { primeAgentSettings, readConfig } from '../../packages/board/src/server/board.ts';
+import { agentRunFor } from '../../packages/board/src/server/role-run-for.ts';
+import { storyCommand } from '../../packages/board/src/server/story.ts';
+import { interrogateAvailability } from '../../packages/board/src/server/interrogate.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.join(here, '..', '..');
 const scripts = path.join(repo, 'skills', 'plot', 'scripts');
 const SETTINGS = '.plot/agent-settings.json';
 const UNASKED =
-  "PLOT-UNASKED: May the board start a Claude Code session? — refused — a session runs commands on the operator's machine; no Idea command or Implement command written, declare them in ## Plot Config";
+  "PLOT-UNASKED: May the board start a Claude Code session? — refused — a session runs commands on the operator's machine; no Idea, Implement, Story, Interrogate, Brief, Verify or Design command written, declare them in ## Plot Config";
+const MODELS: Record<string, string> = {
+  'Idea command': 'sonnet',
+  'Implement command': 'opus',
+  'Story command': 'sonnet',
+  'Interrogate command': 'sonnet',
+  'Brief command': 'sonnet',
+  'Verify command': 'opus',
+  'Design command': 'sonnet',
+};
+const COMMANDS = Object.keys(MODELS);
 
 const made: string[] = [];
 after(() => {
@@ -109,51 +123,159 @@ const startWork = async (root: string) => {
 
 const config = (root: string) => fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8');
 
-/** Whether a Claude Code `Bash(<pattern>)` rule admits `command`; `*` matches any run of characters. */
-const admits = (rule: string, command: string): boolean => {
+/** Whether a Claude Code `Bash(<pattern>)` rule matches `command`; `*` matches any run of characters. */
+const matches = (rule: string, command: string): boolean => {
   const m = /^Bash\((.*)\)$/.exec(rule);
   if (m === null) return false;
   const pattern = m[1]!.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*');
   return new RegExp(`^${pattern}$`).test(command);
 };
 
-const allowList = (root: string): string[] =>
-  (JSON.parse(fs.readFileSync(path.join(root, SETTINGS), 'utf8')) as { permissions: { allow: string[] } }).permissions.allow;
+const permissions = (root: string): { allow: string[]; deny: string[] } =>
+  (JSON.parse(fs.readFileSync(path.join(root, SETTINGS), 'utf8')) as { permissions: { allow: string[]; deny: string[] } }).permissions;
 
-test('init agent: yes writes both commands with acceptEdits and no bypassPermissions', () => {
+/** Whether the settings let `command` run: an allow rule matches it and no deny rule does. */
+const permits = (root: string, command: string): boolean => {
+  const { allow, deny } = permissions(root);
+  return allow.some((rule) => matches(rule, command)) && !deny.some((rule) => matches(rule, command));
+};
+
+/** A directory holding a `claude` that prints its arguments, which a run's log then holds. */
+const stubClaude = (): string => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-init-agent-claude-')));
+  made.push(dir);
+  fs.writeFileSync(path.join(dir, 'claude'), '#!/bin/sh\nprintf \'claude %s\\n\' "$*"\n', { mode: 0o755 });
+  return dir;
+};
+
+/** What one configured agent command passes to `claude` when the board runs it with this environment. */
+const boardRun = async (root: string, key: string, runEnv: Record<string, string>): Promise<string> => {
+  const choice = await agentRunFor(opts(root), 'idea', key, readConfig);
+  assert.equal(choice.runner, 'command', choice.reason);
+  const log = path.join(path.dirname(root), `${key.replace(/ /g, '-')}.log`);
+  const result = await choice.agentRun!.run({
+    worktree: root,
+    prompt: 'the prompt',
+    resumeId: '',
+    role: 'idea',
+    harness: '',
+    model: '',
+    strictMcp: false,
+    effort: '',
+    maxTurns: 0,
+    maxSpendUsd: 0,
+    boundSeconds: 30,
+    contextWindow: 0,
+    capabilities: [],
+    env: runEnv,
+    logFile: log,
+  });
+  assert.ok(result.ok, `the ${key} run did not start`);
+  return fs.readFileSync(log, 'utf8');
+};
+
+test('init agent: yes writes all seven commands with their model, acceptEdits and no bypassPermissions', () => {
   const root = sandbox('yes-keys');
   writeConfig(root, { boardSession: true });
-  const idea = readConfig(opts(root), 'Idea command', '');
-  const implement = readConfig(opts(root), 'Implement command', '');
-  assert.match(idea, /--permission-mode acceptEdits/);
-  assert.equal(implement, idea);
+  for (const key of COMMANDS) {
+    const value = readConfig(opts(root), key, '');
+    assert.match(value, new RegExp(`--model ${MODELS[key]} `), key);
+    assert.match(value, /--permission-mode acceptEdits$/, key);
+    assert.match(value, /\$\{PLOT_AGENT_SETTINGS:\+--settings "\$PLOT_AGENT_SETTINGS"\}/, key);
+  }
   assert.doesNotMatch(config(root), /bypassPermissions/);
-  const settings = readConfig(opts(root), 'Agent settings', '');
-  assert.equal(settings, SETTINGS);
-  const named = /--settings (\S+)/.exec(idea)?.[1];
-  assert.ok(named !== undefined && fs.existsSync(path.resolve(root, named)), `--settings names ${named}, which does not resolve to a file`);
+  assert.equal(readConfig(opts(root), 'Agent settings', ''), SETTINGS);
+  assert.match(config(root), /<!-- The keys below are read by an installed extension -->\n- \*\*Brief command:\*\*/);
 });
 
-test('init agent: yes writes a settings file that admits git, gh and a Plot script', () => {
-  const root = sandbox('yes-file');
+test('init agent: a board with Agent settings starts Create plan and Start work with --settings <absolute path>', async () => {
+  const root = sandbox('yes-settings');
   writeConfig(root, { boardSession: true });
-  const allow = allowList(root);
-  for (const command of ['git status', 'gh pr view 1', `${scripts}/plot-config.sh get "Plan directory"`, `node ${scripts}/board/plot-ask.mjs board`]) {
-    assert.ok(allow.some((rule) => admits(rule, command)), `no rule in ${JSON.stringify(allow)} admits ${command}`);
+  const primed: Record<string, string | undefined> = {};
+  const absolute = path.join(root, SETTINGS);
+  assert.equal(await primeAgentSettings(opts(root), primed, () => {}, (s) => assert.fail(s)), absolute);
+  assert.equal(primed.PLOT_AGENT_SETTINGS, absolute);
+  const runEnv = { PATH: `${stubClaude()}:${process.env.PATH}`, PLOT_AGENT_SETTINGS: absolute };
+  for (const key of ['Idea command', 'Implement command']) {
+    const out = await boardRun(root, key, runEnv);
+    assert.match(out, new RegExp(`^claude -p --model ${MODELS[key]} --settings ${absolute} --permission-mode acceptEdits the prompt$`, 'm'), `${key}: ${out}`);
   }
 });
 
-test('init agent: yes enables Create plan and Start work', async () => {
+test('init agent: a declared Agent settings path with no file is named in the warning, and no variable is set', async () => {
+  const root = sandbox('settings-missing');
+  writeConfig(root, { boardSession: true });
+  fs.rmSync(path.join(root, SETTINGS));
+  const primed: Record<string, string | undefined> = {};
+  const warned: string[] = [];
+  assert.equal(await primeAgentSettings(opts(root), primed, () => {}, (s) => warned.push(s)), undefined);
+  assert.equal(primed.PLOT_AGENT_SETTINGS, undefined);
+  assert.equal(warned.length, 1);
+  assert.ok(warned[0]!.includes(path.join(root, SETTINGS)), warned[0]);
+  const out = await boardRun(root, 'Idea command', { PATH: `${stubClaude()}:${process.env.PATH}`, PLOT_AGENT_SETTINGS: primed.PLOT_AGENT_SETTINGS ?? '' });
+  assert.doesNotMatch(out, /--settings/);
+});
+
+test('init agent: the settings file allows what the two skills run and denies forced and deleting commands', () => {
+  const root = sandbox('yes-file');
+  writeConfig(root, { boardSession: true });
+  const allowed = [
+    'git fetch origin',
+    'git status',
+    'git diff --stat',
+    'git log --oneline -5',
+    'git show origin/main:docs/plans/a.md',
+    'git cat-file -e origin/main:docs/plans/a.md',
+    'git ls-tree origin/main docs/plans/',
+    'git ls-remote --heads origin feature/a',
+    'git config user.name',
+    'git checkout -b idea/a-plan origin/main',
+    'git switch feature/a',
+    'git worktree add /tmp/wt origin/main',
+    'git worktree remove /tmp/wt',
+    'git add docs/plans/a.md',
+    'git commit -m "plot: a"',
+    'git push -u origin idea/a-plan',
+    'git push -u origin HEAD',
+    'gh pr view 12',
+    'gh issue view 7',
+    `${scripts}/plot-config.sh get "Plan directory"`,
+    `node ${scripts}/board/plot-ask.mjs board`,
+  ];
+  for (const command of allowed) assert.ok(permits(root, command), `the settings refuse ${command}`);
+  const denied = [
+    'git push --force',
+    'git push -f origin main',
+    'git push origin main --force',
+    'git push --force-with-lease origin feature/a',
+    'git push origin +main',
+    'git push origin --delete feature/a',
+    'git push origin :feature/a',
+    'git reset --hard origin/main',
+    'git checkout -- .',
+    'git branch -D feature/a',
+    'git worktree remove --force /tmp/wt',
+    'gh repo delete plot-pm/plot',
+    'gh api -X DELETE repos/plot-pm/plot',
+    'gh pr create --fill',
+    'git clean -fdx',
+  ];
+  for (const command of denied) assert.equal(permits(root, command), false, `the settings permit ${command}`);
+});
+
+test('init agent: yes enables Create plan, Start work, Create story and Interrogate', async () => {
   const root = sandbox('yes-buttons');
   writeConfig(root, { boardSession: true });
   assert.equal((await createPlan(root)).reason, 'already-planned');
   assert.equal((await startWork(root)).reason, 'nothing-startable');
+  assert.notEqual(storyCommand(opts(root)), '');
+  assert.deepEqual(await interrogateAvailability('localhost', opts(root)), { available: true, reason: '' });
 });
 
-test('init agent: no writes neither key and no file, and both buttons name the missing key', async () => {
+test('init agent: no writes no agent key and no file, and both buttons name the missing key', async () => {
   const root = sandbox('no');
   writeConfig(root, { boardSession: false });
-  assert.doesNotMatch(config(root), /Idea command|Implement command|Agent settings/);
+  assert.doesNotMatch(config(root), /(Idea|Implement|Story|Interrogate|Brief|Verify|Design) command|Agent settings/);
   assert.equal(fs.existsSync(path.join(root, SETTINGS)), false);
   const plan = await createPlan(root);
   assert.equal(plan.reason, 'no-idea-command');
@@ -161,12 +283,14 @@ test('init agent: no writes neither key and no file, and both buttons name the m
   const work = await startWork(root);
   assert.equal(work.reason, 'no-implement-command');
   assert.match(String(work.detail), /Implement command/);
+  assert.equal(storyCommand(opts(root)), '');
+  assert.match((await interrogateAvailability('localhost', opts(root))).reason, /Interrogate command/);
 });
 
 test('init agent: unattended asks nothing, writes no key and no file, and prints the PLOT-UNASKED line', () => {
   const root = sandbox('unattended');
   const out = writeConfig(root, { boardSession: true }, { PLOT_UNATTENDED: '1' });
-  assert.doesNotMatch(config(root), /Idea command|Implement command|Agent settings/);
+  assert.doesNotMatch(config(root), /(Idea|Implement|Story|Interrogate|Brief|Verify|Design) command|Agent settings/);
   assert.equal(fs.existsSync(path.join(root, SETTINGS)), false);
   const answer = JSON.parse(out.trim().split('\n').at(-1)!) as { unasked: string[] };
   assert.ok(answer.unasked.includes(UNASKED), JSON.stringify(answer.unasked));

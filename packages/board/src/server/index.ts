@@ -4,7 +4,7 @@ import path from 'node:path';
 import { inspect } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { installObjectsReader } from '@plot-pm/domain/adapters';
-import { planStoreFor, scriptsFor, primeAgentSettings, readConfigAsync, renderPlanPage, renderStoryPage, renderDesignDocPage, documentRootOf, type BuildBoardOptions } from './board.ts';
+import { planStoreFor, primeAgentSettings, readConfigAsync, renderPlanPage, renderStoryPage, renderDesignDocPage, documentRootOf, type BuildBoardOptions } from './board.ts';
 import { releaseViewReadingFor } from './release-view-reading.ts';
 import { boardAnswer } from './controllers/board-answer.ts';
 import { estateFromEnv } from './estate.ts';
@@ -203,7 +203,7 @@ primeWorktreeRoot(opts.repoRoot, (key, fallback) =>
  * one answer must not have half its agents settle under the other, which is
  * why this is read once here rather than consulted per spawn.
  */
-void primeAgentSettings(scriptsFor(opts));
+void primeAgentSettings(opts);
 
 /**
  * The board extensions, loaded and started once at start from the root that

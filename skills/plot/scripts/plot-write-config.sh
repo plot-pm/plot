@@ -156,7 +156,7 @@ let s = "";
 process.stdin.on("data", (d) => (s += d)).on("end", () => {
   const decided = JSON.parse(s);
   const lines = ["## Plot Config", ""];
-  for (const k of decided.keys) lines.push(`- **${k.key}:** ${k.value}`);
+  for (const k of decided.keys) lines.push(...(k.note ? [`<!-- ${k.note} -->`] : []), `- **${k.key}:** ${k.value}`);
   const measured = decided.keys.filter((k) => k.evidence !== "");
   if (measured.length > 0 || decided.gaps.length > 0) {
     lines.push("", "<!-- Written by /plot-init.");
