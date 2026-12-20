@@ -4,12 +4,13 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** bug
 - **Issue:** #4305, #4340
 - **Review:** pr
 - **Impl:** own branches
 - **Shape:** I — two small refusals in the board's server: a passkey that cannot be replaced, and session routes that start with stale settings
+- **Approved:** 2026-12-20, jwloka, plan-PR #4343 merged
 
 ## Changelog
 
