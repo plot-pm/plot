@@ -659,7 +659,11 @@ reading as English — leave the template's wording alone.
 
 **The `People` entry names the person adopting**, so the first approval in the repository names its reviewer. The command reads it and the answers file carries nothing for it: the handle is the host login (`plot-host.sh account`, through the host port) and the spelling is `git config user.name`. The entry is `<handle> = <Name>`, the format `plot-config.sh` documents.
 
-**A login that does not read writes no entry.** `composeAdoption` then puts the reason in `gaps` and a `PLOT-UNASKED:` line in `unasked`; print each `unasked` line as it stands. Never invent a handle: approve accepts a `People` handle as `--who`, so an invented one names a person who never approved. On Bitbucket, `plot-host.sh account` has no answer without an API request, so the gap is the normal result there; the person adds the entry by hand.
+**A login that does not read writes no entry.** `composeAdoption` then puts the reason in `gaps` and an unasked line in `unasked`; print each `unasked` line as it stands:
+
+> `PLOT-UNASKED: Which host login and name identify you? — refused — <reason>; no People entry written, add '<handle> = <Name>' to ## Plot Config`
+
+Never invent a handle: approve accepts a `People` handle as `--who`, so an invented one names a person who never approved. On Bitbucket, `plot-host.sh account` has no answer without an API request, so the gap is the normal result there; the person adds the entry by hand.
 
 **Init writes no runtime.** It writes no `Worker command` key, no `.plot/worker-prompt.sh` and no role definitions under `.claude/agents/`. A single developer and one agent use none of them. `plot-install-prompt.sh` and `plot-adopt.mjs roles` stay in the scripts directory for a repository that adds a fleet later; init does not call them.
 
@@ -887,7 +891,7 @@ node ../plot/scripts/board/plot-board-offer.mjs --answer yes   # or --answer no
   add and where, then continue.
 - **Never invent a Definition of Done.** The probe finds candidates; only a
   human knows which gate a merge.
-- **Never start the board without a yes.** Step 6 asks once; unattended, the entry prints `PLOT-UNASKED:` and starts nothing.
+- **Never start the board without a yes.** Step 6 asks once; unattended, the entry prints the step's unasked line and starts nothing.
 - **Never invent a `People` handle.** A login that does not read writes no entry, and the gap is reported.
 - **Never claim a detected value is certain.** Everything from the probe is a
   proposal.
