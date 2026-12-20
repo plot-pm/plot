@@ -428,7 +428,7 @@ export const openSlicePr = (
     outcome: 'decided',
     head: readings.branch,
     base: readings.base,
-    title: planless ? (reason.split('\n')[0] ?? reason).trim() : slicePrTitle(readings.planTitle, readings.sliceName),
+    title: planless ? reason.split('\n', 1).join('').trim() : slicePrTitle(readings.planTitle, readings.sliceName),
     body: planless ? planlessBodyFor(readings, reason, notice, closedPrs) : bodyFor(readings, notice, closedPrs),
     draft: input.draft,
     notice,

@@ -289,6 +289,20 @@ describe('openSlicePr', () => {
       expect(empty.reason).toBe('branch-empty');
     });
 
+    it('takes the first line of a multi-line reason as the title, and names a closed PR and a marker-only branch in the body', () => {
+      const result = openSlicePr(planless({ carriedWork: false, prs: [{ number: 1089, state: 'CLOSED' }] }), {
+        draft: false,
+        reason: `${reason}\nThe nightly run takes 24 minutes.`,
+      });
+
+      if (isSlicePrRefusal(result)) throw new Error(`expected a decision, got ${result.reason}`);
+      expect(result.title).toBe(reason);
+      expect(result.notice).toBe('marker-only');
+      expect(result.closedPrs).toEqual([1089]);
+      expect(result.body).toContain('#1089');
+      expect(result.body).toContain(MARKER_ONLY_NOTICE);
+    });
+
     it('ignores the reason for a branch a plan names', () => {
       const result = openSlicePr(readings({ branch: 'infra/x', branchPrefixes: ['infra'] }), { draft: false, reason });
 
