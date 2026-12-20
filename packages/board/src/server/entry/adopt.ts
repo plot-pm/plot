@@ -89,13 +89,26 @@ const textOf = (target: string): string | null => {
 };
 
 /**
- * Read what the repository's settings file holds.
+ * The directory that holds the shipped scripts: `PLOT_SCRIPTS_DIR` where it is
+ * set, otherwise the parent of the bundle's own directory.
+ *
+ * @returns the directory, as given or resolved from the bundle's path.
+ */
+export const shippedScriptsDir = (): string => process.env.PLOT_SCRIPTS_DIR ?? resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/**
+ * Read where the scripts are installed and what the repository's settings file holds.
  *
  * @param repoRoot the repository's root
- * @returns the file's text, `null` where no file exists, or `''` where it
- *   exists and does not read — which the rule keeps as a file that does not parse
+ * @param scriptsDir the directory that holds the shipped scripts
+ * @returns `scriptsDir` made absolute, and the settings file's text: `null`
+ *   where no file exists, or `''` where it exists and does not read — which
+ *   the rule keeps as a file that does not parse
  */
-export const readAgent = (repoRoot: string): AgentReadings => ({ settings: textOf(join(repoRoot, AGENT_SETTINGS_PATH)) });
+export const readAgent = (repoRoot: string, scriptsDir: string = shippedScriptsDir()): AgentReadings => ({
+  scriptsDir: resolve(scriptsDir),
+  settings: textOf(join(repoRoot, AGENT_SETTINGS_PATH)),
+});
 
 /**
  * Read agent readings from a request.
@@ -106,7 +119,10 @@ export const readAgent = (repoRoot: string): AgentReadings => ({ settings: textO
 const agentFrom = (value: unknown): AgentReadings | null => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const given = value as Record<string, unknown>;
-  return { settings: typeof given.settings === 'string' ? given.settings : null };
+  return {
+    scriptsDir: typeof given.scriptsDir === 'string' ? given.scriptsDir : '',
+    settings: typeof given.settings === 'string' ? given.settings : null,
+  };
 };
 
 /** The reading a request carries where nobody read the person. */
@@ -257,7 +273,7 @@ export const decide = (request: Request): AdoptionResult => {
     answers: request.answers,
     unattended: request.unattended,
     person: request.person ?? UNREAD_PERSON,
-    agent: request.agent ?? { settings: null },
+    agent: request.agent ?? { scriptsDir: '', settings: null },
   };
   return composeAdoption(input);
 };

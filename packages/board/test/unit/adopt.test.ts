@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -336,8 +336,13 @@ describe('the person adopting', () => {
 });
 
 describe('run creates the agent settings file', () => {
+  const DIR = '/opt/plot/3.1.0/skills/plot/scripts';
   const made: string[] = [];
+  beforeEach(() => {
+    vi.stubEnv('PLOT_SCRIPTS_DIR', DIR);
+  });
   afterEach(() => {
+    vi.unstubAllEnvs();
     for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
   });
   const repo = (): string => {
@@ -346,7 +351,7 @@ describe('run creates the agent settings file', () => {
     return dir;
   };
   const yes = (over: Record<string, unknown> = {}): string =>
-    request({ answers: { definitionOfDone: ['test'], boardSession: true }, agent: { settings: null }, ...over });
+    request({ answers: { definitionOfDone: ['test'], boardSession: true }, agent: { scriptsDir: DIR, settings: null }, ...over });
   const fromDisk = (): string => request({ answers: { definitionOfDone: ['test'], boardSession: true } });
   const settings = (root: string): string => join(root, '.plot', 'agent-settings.json');
   const place = (root: string, text: string): void => {
@@ -358,17 +363,13 @@ describe('run creates the agent settings file', () => {
     expect(run(body, (s) => (out += s), null, root)).toBe(0);
     return JSON.parse(out) as Record<string, unknown>;
   };
-  /** The file the earlier `/plot-init` wrote, for scripts at `dir`. */
-  const earlier = (dir: string): string =>
-    readFileSync(new URL('../../../domain/test/fixtures/agent-settings-4333.json', import.meta.url), 'utf8').replaceAll(
-      '/Users/ada/.claude/plugins/cache/plot/plot/3.1.0/skills/plot/scripts',
-      dir,
-    );
+  /** The file #4333's `/plot-init` wrote, which carries no marker. */
+  const unmarked = (): string => readFileSync(new URL('../../../domain/test/fixtures/agent-settings-4333.json', import.meta.url), 'utf8');
 
-  it('creates the file on yes and lists it as created', () => {
+  it('creates the file for the install in PLOT_SCRIPTS_DIR on yes and lists it as created', () => {
     const root = repo();
-    expect(runIn(root, yes()).created).toEqual(['.plot/agent-settings.json']);
-    expect(readFileSync(settings(root), 'utf8')).toBe(agentSettingsContent());
+    expect(runIn(root, fromDisk()).created).toEqual(['.plot/agent-settings.json']);
+    expect(readFileSync(settings(root), 'utf8')).toBe(agentSettingsContent(DIR));
   });
 
   it('creates nothing on a dry run', () => {
@@ -388,23 +389,20 @@ describe('run creates the agent settings file', () => {
     expect((second.gaps as string[]).some((g) => g.startsWith('Agent settings:'))).toBe(false);
   });
 
-  it('rewrites a file the earlier /plot-init wrote', () => {
+  it('rewrites a file Plot wrote for another install', () => {
     const root = repo();
-    place(root, earlier('/Users/ada/.claude/plugins/cache/plot/plot/3.0.0/skills/plot/scripts'));
+    place(root, agentSettingsContent('/opt/plot/3.0.0/skills/plot/scripts'));
     expect(runIn(root, fromDisk()).created).toEqual(['.plot/agent-settings.json']);
-    expect(readFileSync(settings(root), 'utf8')).toBe(agentSettingsContent());
+    expect(readFileSync(settings(root), 'utf8')).toBe(agentSettingsContent(DIR));
   });
 
-  it('keeps an earlier file with one rule a person added, and names it in the gaps', () => {
+  it('keeps a file with no marker, the #4333 file included, and names it in the gaps', () => {
     const root = repo();
-    const added = JSON.parse(earlier('/opt/plot/skills/plot/scripts')) as { permissions: { allow: string[] } };
-    added.permissions.allow.push('Bash(make test)');
-    const text = `${JSON.stringify(added, null, 2)}\n`;
-    place(root, text);
+    place(root, unmarked());
     const decided = runIn(root, fromDisk());
     expect(decided.created).toEqual([]);
-    expect((decided.gaps as string[]).some((g) => g.includes('differs from what /plot-init writes, and is kept'))).toBe(true);
-    expect(readFileSync(settings(root), 'utf8')).toBe(text);
+    expect((decided.gaps as string[]).some((g) => g.includes('carries no PLOT_AGENT_SETTINGS_WRITER marker, and is kept'))).toBe(true);
+    expect(readFileSync(settings(root), 'utf8')).toBe(unmarked());
   });
 
   it('keeps a file that does not parse, and names it in the gaps', () => {
@@ -416,10 +414,10 @@ describe('run creates the agent settings file', () => {
     expect(readFileSync(settings(root), 'utf8')).toBe('{ "permissions": ');
   });
 
-  it('keeps a file that changed after the reading, even where the reading was an earlier file', () => {
+  it('keeps a file that changed after the reading, even where the reading was a file Plot wrote', () => {
     const root = repo();
     place(root, '{"marker":true}\n');
-    const decided = runIn(root, yes({ agent: { settings: earlier('/opt/plot/skills/plot/scripts') } }));
+    const decided = runIn(root, yes({ agent: { scriptsDir: DIR, settings: agentSettingsContent('/opt/plot/3.0.0/skills/plot/scripts') } }));
     expect(decided.created).toEqual([]);
     expect(readFileSync(settings(root), 'utf8')).toBe('{"marker":true}\n');
   });

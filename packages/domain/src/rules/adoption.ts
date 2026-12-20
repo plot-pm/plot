@@ -224,11 +224,13 @@ export interface AdoptionAnswers {
 }
 
 /**
- * What the repository's settings file holds.
+ * Where Plot's scripts are installed, and what the repository's settings file holds.
  *
- * The entry reads it; the rule decides by it and reads nothing.
+ * The entry reads both; the rule decides by them and reads nothing.
  */
 export interface AgentReadings {
+  /** The absolute directory that holds the shipped scripts, or `''` where it is not known. */
+  readonly scriptsDir: string;
   /** The text of {@link AGENT_SETTINGS_PATH}, or `null` where no file exists. */
   readonly settings: string | null;
 }
@@ -700,31 +702,43 @@ const AGENT_DENY_RULES: readonly string[] = [
 /**
  * The script calls a Create plan, Start work, Create story or Interrogate
  * session runs, read from `skills/plot-idea/SKILL.md`,
- * `skills/plot-implement/SKILL.md`, `skills/story-tracking/SKILL.md` and
- * `skills/challenge-the-plan/SKILL.md`. Each starts with `*` and names the
- * script, and its subcommand where the script has one, so it matches the
- * script in whatever directory holds it. {@link callRules} allows each call
- * with no further argument and with any.
+ * `skills/plot-implement/SKILL.md`, `skills/story-tracking/SKILL.md`,
+ * `skills/challenge-the-plan/SKILL.md` and `skills/plot-panel/SKILL.md`. Each
+ * names the script by its path under the scripts directory, and its subcommand
+ * where the script has one. {@link scriptCallRules} puts the absolute scripts
+ * directory in front of each and allows it with no further argument and with any.
  */
-const AGENT_SCRIPT_CALLS: readonly string[] = [
-  '*/plot-host.sh backend',
-  '*/plot-host.sh default-branch',
-  '*/plot-host.sh pr-list',
-  '*/plot-host.sh pr-merged',
-  '*/plot-host.sh pr-create',
-  '*/plot-config.sh get',
-  '*/plot-update-board.sh',
-  '*/plot-plan-state.sh',
-  '*/plot-plan-meta.sh',
-  '*/plot-deliverable-search.sh',
-  '*/plot-open-pr.sh',
-  'node */board/plot-state-cut.mjs --land',
-  'node */board/plot-plan-checks.mjs duplicate-builds',
-  'node */board/plot-plan-checks.mjs blind',
-  'node */board/plot-plan-checks.mjs shape-tally',
-  'node */board/plot-ask.mjs spike',
-  'node */board/plot-ask.mjs shape-drift',
+const AGENT_SCRIPT_CALLS: readonly { readonly node: boolean; readonly call: string }[] = [
+  { node: false, call: 'plot-host.sh backend' },
+  { node: false, call: 'plot-host.sh default-branch' },
+  { node: false, call: 'plot-host.sh pr-list' },
+  { node: false, call: 'plot-host.sh pr-merged' },
+  { node: false, call: 'plot-host.sh pr-create' },
+  { node: false, call: 'plot-config.sh get' },
+  { node: false, call: 'plot-update-board.sh' },
+  { node: false, call: 'plot-plan-state.sh' },
+  { node: false, call: 'plot-plan-meta.sh' },
+  { node: false, call: 'plot-deliverable-search.sh' },
+  { node: false, call: 'plot-open-pr.sh' },
+  { node: true, call: 'board/plot-state-cut.mjs --land' },
+  { node: true, call: 'board/plot-plan-checks.mjs duplicate-builds' },
+  { node: true, call: 'board/plot-plan-checks.mjs blind' },
+  { node: true, call: 'board/plot-plan-checks.mjs shape-tally' },
+  { node: true, call: 'board/plot-ask.mjs spike' },
+  { node: true, call: 'board/plot-ask.mjs shape-drift' },
+  { node: true, call: 'board/plot-panel.mjs check' },
+  { node: true, call: 'board/plot-panel.mjs reconcile' },
 ];
+
+/**
+ * The allow rules for every call in {@link AGENT_SCRIPT_CALLS} under one scripts directory.
+ *
+ * @param scriptsDir - the absolute directory that holds the shipped scripts.
+ * @returns per call, `Bash(<dir>/<call>)` and `Bash(<dir>/<call> *)`, with
+ *   `node ` in front for a bundle. No rule starts with a wildcard.
+ */
+const scriptCallRules = (scriptsDir: string): readonly string[] =>
+  AGENT_SCRIPT_CALLS.flatMap(({ node, call }) => callRules(`${node ? 'node ' : ''}${scriptsDir}/${call}`));
 
 /**
  * The script subcommands that merge, close, hold or release, by name. The
@@ -781,83 +795,106 @@ const AGENT_DENY_SCRIPTS: readonly string[] = [
  */
 const callRules = (call: string): readonly string[] => [`Bash(${call})`, `Bash(${call} *)`];
 
-/** The permission rules a board-started session runs under. */
-const AGENT_PERMISSIONS: { readonly allow: readonly string[]; readonly deny: readonly string[] } = {
-  allow: [...AGENT_GIT_RULES, ...AGENT_SCRIPT_CALLS.flatMap(callRules)],
-  deny: [
-    ...AGENT_DENY_RULES,
-    ...AGENT_SCRIPT_DENY_CALLS.flatMap(callRules),
-    ...AGENT_DENY_SCRIPTS.map((pattern) => `Bash(${pattern})`),
-  ],
+/** The deny rules a board-started session runs under, for every install. */
+const AGENT_DENY: readonly string[] = [
+  ...AGENT_DENY_RULES,
+  ...AGENT_SCRIPT_DENY_CALLS.flatMap(callRules),
+  ...AGENT_DENY_SCRIPTS.map((pattern) => `Bash(${pattern})`),
+];
+
+/**
+ * The `env` entry that marks a settings file as written by Plot. Only a file
+ * that carries it is rewritten; a session started with the file sees it as an
+ * environment variable.
+ */
+export const AGENT_SETTINGS_MARKER: { readonly name: string; readonly value: string } = {
+  name: 'PLOT_AGENT_SETTINGS_WRITER',
+  value: 'plot',
 };
 
 /**
- * The permission rules a board-started session runs under. They name no
- * install path, so they hold after a plugin update and in every checkout.
+ * The permission rules a board-started session runs under.
  *
+ * @param scriptsDir - the absolute directory that holds the shipped scripts.
  * @returns `allow`: the `git` and `gh` commands the sessions run, and each
- *   shipped script call by its name and subcommand; `deny`: the forced,
- *   destructive and deleting `git` and `gh` forms, and every script or bundle
- *   that merges, deletes a ref, releases or books a state. Deny wins over allow.
+ *   shipped script call by its absolute path and subcommand; `deny`: the
+ *   forced, destructive and deleting `git` and `gh` forms, and every script or
+ *   bundle that merges, deletes a ref, releases or books a state, in any
+ *   directory. Deny wins over allow.
  */
-export const agentPermissions = (): { readonly allow: readonly string[]; readonly deny: readonly string[] } => AGENT_PERMISSIONS;
+export const agentPermissions = (scriptsDir: string): { readonly allow: readonly string[]; readonly deny: readonly string[] } => ({
+  allow: [...AGENT_GIT_RULES, ...scriptCallRules(scriptsDir)],
+  deny: AGENT_DENY,
+});
 
 /**
- * The content of {@link AGENT_SETTINGS_PATH}.
+ * The content of {@link AGENT_SETTINGS_PATH} for one install.
  *
- * @returns the JSON document, ending in a newline.
+ * @param scriptsDir - the absolute directory that holds the shipped scripts.
+ * @returns the JSON document with {@link AGENT_SETTINGS_MARKER} under `env`
+ *   and {@link agentPermissions} under `permissions`, ending in a newline.
  */
-export const agentSettingsContent = (): string => `${JSON.stringify({ permissions: agentPermissions() }, null, 2)}\n`;
+export const agentSettingsContent = (scriptsDir: string): string =>
+  `${JSON.stringify({ env: { [AGENT_SETTINGS_MARKER.name]: AGENT_SETTINGS_MARKER.value }, permissions: agentPermissions(scriptsDir) }, null, 2)}\n`;
 
 /**
- * What an existing {@link AGENT_SETTINGS_PATH} is.
+ * What an existing {@link AGENT_SETTINGS_PATH} is, for one install.
  *
- * - `current`: it holds exactly the permissions {@link agentSettingsContent} writes.
- * - `earlier`: it holds exactly the permissions the earlier `/plot-init` wrote —
- *   the same `git` and `gh` allow rules, `Bash(<dir>/*)` and `Bash(node <dir>/*)`
- *   for one absolute `<dir>`, and the `git` and `gh` deny rules.
- * - `person`: it parses as JSON and is neither.
+ * - `current`: it is exactly what {@link agentSettingsContent} writes for `scriptsDir`.
+ * - `plot`: it carries {@link AGENT_SETTINGS_MARKER} and is not `current`.
+ * - `person`: it parses as JSON and carries no marker.
  * - `unreadable`: it does not parse as JSON.
  *
  * @param text - the file's whole text.
+ * @param scriptsDir - the absolute directory that holds the shipped scripts.
  * @returns the kind.
  */
-export const agentSettingsKind = (text: string): 'current' | 'earlier' | 'person' | 'unreadable' => {
+export const agentSettingsKind = (text: string, scriptsDir: string): 'current' | 'plot' | 'person' | 'unreadable' => {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
     return 'unreadable';
   }
-  const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
-  if (same(parsed, { permissions: AGENT_PERMISSIONS })) return 'current';
-  const permissions = (parsed as { permissions?: { allow?: unknown } } | null)?.permissions;
-  const allow = Array.isArray(permissions?.allow) ? (permissions.allow as unknown[]) : [];
-  const dirRule = allow[AGENT_GIT_RULES.length];
-  const dir = typeof dirRule === 'string' ? /^Bash\((\/.*)\/\*\)$/.exec(dirRule)?.[1] : undefined;
-  if (dir === undefined) return 'person';
-  const earlier = { permissions: { allow: [...AGENT_GIT_RULES, `Bash(${dir}/*)`, `Bash(node ${dir}/*)`], deny: AGENT_DENY_RULES } };
-  return same(parsed, earlier) ? 'earlier' : 'person';
+  if (text === agentSettingsContent(scriptsDir)) return 'current';
+  const env = (parsed as { env?: Record<string, unknown> } | null)?.env;
+  return env?.[AGENT_SETTINGS_MARKER.name] === AGENT_SETTINGS_MARKER.value ? 'plot' : 'person';
 };
+
+/**
+ * The text to write over {@link AGENT_SETTINGS_PATH}, where Plot wrote the
+ * file for another install or another version.
+ *
+ * @param text - the file's whole text.
+ * @param scriptsDir - the absolute directory that holds the shipped scripts.
+ * @returns {@link agentSettingsContent} for `scriptsDir` where the file is
+ *   `plot`; `null` where it is `current`, a person's, or unreadable.
+ */
+export const agentSettingsRefresh = (text: string, scriptsDir: string): string | null =>
+  agentSettingsKind(text, scriptsDir) === 'plot' ? agentSettingsContent(scriptsDir) : null;
 
 /**
  * The settings file to write, and the gap line, for what {@link AGENT_SETTINGS_PATH} holds now.
  *
- * @param settings - the existing file's text, or `null` where no file exists.
- * @returns no file where it holds the current rules or a person's file; the
- *   file where none exists; the file with `replaces` where the earlier
- *   `/plot-init` wrote it. The gap names a kept file, or `''`.
+ * @param agent - the scripts directory and the existing file's text.
+ * @returns the file where none exists; the file with `replaces` where Plot
+ *   wrote it for another install; nothing where it is current. A person's
+ *   file, an unreadable file and an unknown scripts directory write nothing
+ *   and name the gap.
  */
-const agentSettingsFile = (settings: string | null): { files: readonly AdoptionFile[]; gap: string } => {
-  const file: AdoptionFile = { path: AGENT_SETTINGS_PATH, content: agentSettingsContent() };
+const agentSettingsFile = ({ scriptsDir, settings }: AgentReadings): { files: readonly AdoptionFile[]; gap: string } => {
+  if (scriptsDir === '') {
+    return { files: [], gap: `Agent settings: ${AGENT_SETTINGS_PATH} not written — the directory of Plot's scripts is not known` };
+  }
+  const file: AdoptionFile = { path: AGENT_SETTINGS_PATH, content: agentSettingsContent(scriptsDir) };
   if (settings === null) return { files: [file], gap: '' };
-  const kind = agentSettingsKind(settings);
+  const kind = agentSettingsKind(settings, scriptsDir);
   if (kind === 'current') return { files: [], gap: '' };
-  if (kind === 'earlier') return { files: [{ ...file, replaces: settings }], gap: '' };
-  const why = kind === 'unreadable' ? 'does not parse as JSON' : 'differs from what /plot-init writes';
+  if (kind === 'plot') return { files: [{ ...file, replaces: settings }], gap: '' };
+  const why = kind === 'unreadable' ? 'does not parse as JSON' : `carries no ${AGENT_SETTINGS_MARKER.name} marker`;
   return {
     files: [],
-    gap: `Agent settings: ${AGENT_SETTINGS_PATH} exists, ${why}, and is kept — check that its permissions admit the git commands, the gh reads and Plot's scripts by name`,
+    gap: `Agent settings: ${AGENT_SETTINGS_PATH} exists, ${why}, and is kept — check that its permissions admit the git commands, the gh reads and Plot's scripts by their path`,
   };
 };
 
@@ -882,7 +919,7 @@ const agentCommandKeys = (
       { key: 'Agent settings', value: AGENT_SETTINGS_PATH, evidence: 'confirmed' },
       ...extensions.map((k, i) => (i === 0 ? { ...k, note: EXTENSION_KEYS_NOTE } : k)),
     ],
-    ...agentSettingsFile(input.agent.settings),
+    ...agentSettingsFile(input.agent),
     unasked: '',
   };
 };

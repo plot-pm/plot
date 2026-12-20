@@ -25,6 +25,7 @@ import { cachedPlanMetas, cachedRefs, freshWalkCache, readRefSnapshot, snapshotO
 import type { RefState } from '@plot-pm/domain/ports/refs';
 import { listRecordBlobs, readRecordFindings, resolveRecordRef, type RecordSource } from '@plot-pm/domain/workflows/record-listing';
 import { licensedSpike, spikeOf } from '@plot-pm/domain/rules/spike';
+import { agentSettingsRefresh } from '@plot-pm/domain/rules/adoption';
 import { unrecordedSlicePrs } from '@plot-pm/domain/rules/unrecorded-slice-prs';
 import { sliceRecordedPrs } from '@plot-pm/domain/rules/recorded-slice-prs';
 import { withClaimLines } from '@plot-pm/domain/rules/cross-repo-reference';
@@ -390,8 +391,11 @@ export const scriptsFor = (opts: BuildBoardOptions): Scripts => configFor(opts);
  * assigns it to the environment those agents inherit.
  *
  * Reads the `Agent settings` key through {@link readConfigAsync}, resolves a
- * relative value against `opts.repoRoot`, and checks that the file exists. On
- * success it assigns the absolute path to `PLOT_AGENT_SETTINGS`. Every agent
+ * relative value against `opts.repoRoot`, and checks that the file exists.
+ * Where the file carries Plot's marker and was written for another scripts
+ * directory or another version, it rewrites the file for `opts.scriptsDir`
+ * through {@link agentSettingsRefresh}; a file with no marker is never
+ * written. On success it assigns the absolute path to `PLOT_AGENT_SETTINGS`. Every agent
  * command interpolates `${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"}`,
  * and every agent spawn inherits this process's environment, so no spawn site
  * reads the key itself.
@@ -404,8 +408,9 @@ export const scriptsFor = (opts: BuildBoardOptions): Scripts => configFor(opts);
  *
  * @param opts - where the repository and the scripts are.
  * @param env - the environment to assign into; defaults to this process's.
- * @param log - where a resolved path is announced.
- * @param warn - where a declared path with no file, or a failed read, is named.
+ * @param log - where a resolved path and a rewrite are announced.
+ * @param warn - where a declared path with no file, a failed read, or a failed rewrite is named. A failed
+ *   rewrite still assigns the path.
  * @returns the resolved absolute path, or undefined when none travels.
  */
 export const primeAgentSettings = async (
@@ -421,6 +426,15 @@ export const primeAgentSettings = async (
     if (!fs.statSync(resolved, { throwIfNoEntry: false })?.isFile()) {
       warn(`[board] agents start without a settings file: Agent settings names ${resolved}, and no file is there`);
       return undefined;
+    }
+    const refreshed = agentSettingsRefresh(fs.readFileSync(resolved, 'utf8'), path.resolve(opts.scriptsDir));
+    if (refreshed !== null) {
+      try {
+        fs.writeFileSync(resolved, refreshed);
+        log(`[board] agent settings rewritten for the scripts in ${path.resolve(opts.scriptsDir)}: ${resolved}`);
+      } catch (err: unknown) {
+        warn(`[board] agent settings not rewritten, and agents start with the file as it is: ${String(err)}`);
+      }
     }
     env.PLOT_AGENT_SETTINGS = resolved;
     log(`[board] agents start with settings: ${resolved}`);

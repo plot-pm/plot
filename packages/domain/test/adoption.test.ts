@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  AGENT_SETTINGS_MARKER,
   AGENT_SETTINGS_PATH,
   BOARD_SESSION_UNASKED,
   EXTENSION_KEYS_NOTE,
   agentSettingsContent,
   agentSettingsKind,
+  agentSettingsRefresh,
   DEFAULT_WORKTREE_ROOT,
   composeAdoption,
   ignoreLineFor,
@@ -117,13 +119,16 @@ const measuring = (prefix: string, count = 38): StackProposal =>
     hostDefaultBranchAsked: true,
   });
 
+/** The scripts directory of the install these tests adopt from. */
+const DIR = '/opt/plot/3.1.0/skills/plot/scripts';
+
 const input = (over: Partial<AdoptionInput> = {}): AdoptionInput => ({
   readings: readings(),
   proposal: bare(),
   answers: answers(),
   unattended: false,
   person: { handle: 'ada', name: 'Ada Lovelace', why: '' },
-  agent: { settings: null },
+  agent: { scriptsDir: DIR, settings: null },
   ...over,
 });
 
@@ -814,15 +819,24 @@ describe('the agent commands the board runs', () => {
     expect(EXTENSION_KEYS_NOTE).toBe('The keys below are read by an installed extension');
   });
 
-  it('creates the settings file with the git rules, each script by name and subcommand, and the deny list', () => {
+  it('creates the settings file with the marker, the git rules, each script by its path and subcommand, and the deny list', () => {
     const result = decided({ answers: answers({ boardSession: true }) });
-    expect(result.files).toEqual([{ path: AGENT_SETTINGS_PATH, content: agentSettingsContent() }]);
+    expect(result.files).toEqual([{ path: AGENT_SETTINGS_PATH, content: agentSettingsContent(DIR) }]);
+    expect((JSON.parse(result.files[0]!.content) as { env: Record<string, string> }).env).toEqual({ [AGENT_SETTINGS_MARKER.name]: 'plot' });
     const { allow, deny } = settings(result.files[0]!.content);
     expect(allow).not.toContain('Bash(git *)');
     expect(allow).not.toContain('Bash(gh *)');
     expect(allow).toContain('Bash(git push *)');
-    expect(allow).toEqual(expect.arrayContaining(['Bash(*/plot-host.sh pr-merged *)', 'Bash(*/plot-config.sh get *)', 'Bash(node */board/plot-ask.mjs spike *)']));
-    expect(allow.some((rule) => /^Bash\(\*\/plot-host\.sh( \*)?\)$/.test(rule))).toBe(false);
+    expect(allow).toEqual(
+      expect.arrayContaining([
+        `Bash(${DIR}/plot-host.sh pr-merged *)`,
+        `Bash(${DIR}/plot-config.sh get *)`,
+        `Bash(node ${DIR}/board/plot-ask.mjs spike *)`,
+        `Bash(node ${DIR}/board/plot-panel.mjs check *)`,
+        `Bash(node ${DIR}/board/plot-panel.mjs reconcile)`,
+      ]),
+    );
+    expect(allow.some((rule) => /plot-host\.sh( \*)?\)$/.test(rule))).toBe(false);
     expect(deny).toEqual(
       expect.arrayContaining([
         'Bash(git push --force*)',
@@ -837,58 +851,71 @@ describe('the agent commands the board runs', () => {
     );
   });
 
-  it('names no absolute path in the settings file', () => {
-    const { allow, deny } = settings(agentSettingsContent());
-    for (const rule of [...allow, ...deny]) expect(rule).not.toMatch(/^Bash\(\/|\/opt\/|\/Users\//);
+  it('starts no allow rule with a wildcard: each script rule names the install path', () => {
+    const { allow } = settings(agentSettingsContent(DIR));
+    for (const rule of allow) expect(rule).not.toMatch(/^Bash\((node )?\*/);
+    for (const rule of allow.filter((r) => r.includes('plot-'))) expect(rule.startsWith(`Bash(${DIR}/`) || rule.startsWith(`Bash(node ${DIR}/`)).toBe(true);
   });
 
-  /** The file the earlier `/plot-init` wrote, for scripts at `dir`. */
-  const earlier = (dir: string): string =>
-    readFileSync(new URL('./fixtures/agent-settings-4333.json', import.meta.url), 'utf8').replaceAll(
-      '/Users/ada/.claude/plugins/cache/plot/plot/3.1.0/skills/plot/scripts',
-      dir,
-    );
+  it('writes no file and names the gap where the scripts directory is not known', () => {
+    const result = decided({ answers: answers({ boardSession: true }), agent: { scriptsDir: '', settings: null } });
+    expect(result.files).toEqual([]);
+    expect(result.gaps).toContain(`Agent settings: ${AGENT_SETTINGS_PATH} not written — the directory of Plot's scripts is not known`);
+  });
+
+  /** The file #4333's `/plot-init` wrote, which carries no marker. */
+  const unmarked = readFileSync(new URL('./fixtures/agent-settings-4333.json', import.meta.url), 'utf8');
 
   it('reads a settings file by what it holds', () => {
-    expect(agentSettingsKind(agentSettingsContent())).toBe('current');
-    expect(agentSettingsKind(JSON.stringify(JSON.parse(agentSettingsContent())))).toBe('current');
-    expect(agentSettingsKind(earlier('/opt/plot/skills/plot/scripts'))).toBe('earlier');
-    expect(agentSettingsKind(earlier('/Users/ada/plot/3.0.0/skills/plot/scripts'))).toBe('earlier');
-    const added = JSON.parse(earlier('/opt/plot/skills/plot/scripts')) as { permissions: { allow: string[] } };
-    added.permissions.allow.push('Bash(make test)');
-    expect(agentSettingsKind(JSON.stringify(added))).toBe('person');
-    const mixed = earlier('/opt/plot/skills/plot/scripts').replace('Bash(node /opt/plot/', 'Bash(node /srv/plot/');
-    expect(agentSettingsKind(mixed)).toBe('person');
-    expect(agentSettingsKind('{"marker":"mine"}')).toBe('person');
-    expect(agentSettingsKind('null')).toBe('person');
-    expect(agentSettingsKind('{ not json')).toBe('unreadable');
-    expect(agentSettingsKind('')).toBe('unreadable');
+    const other = '/opt/plot/3.2.0/skills/plot/scripts';
+    expect(agentSettingsKind(agentSettingsContent(DIR), DIR)).toBe('current');
+    expect(agentSettingsKind(agentSettingsContent(other), DIR)).toBe('plot');
+    expect(agentSettingsKind(JSON.stringify(JSON.parse(agentSettingsContent(DIR))), DIR)).toBe('plot');
+    const edited = JSON.parse(agentSettingsContent(DIR)) as { permissions: { allow: string[] } };
+    edited.permissions.allow.push('Bash(make test)');
+    expect(agentSettingsKind(JSON.stringify(edited), DIR)).toBe('plot');
+    expect(agentSettingsKind(unmarked, DIR)).toBe('person');
+    expect(agentSettingsKind(`{"env":{"${AGENT_SETTINGS_MARKER.name}":"mine"}}`, DIR)).toBe('person');
+    expect(agentSettingsKind('{"marker":"mine"}', DIR)).toBe('person');
+    expect(agentSettingsKind('null', DIR)).toBe('person');
+    expect(agentSettingsKind('{ not json', DIR)).toBe('unreadable');
+    expect(agentSettingsKind('', DIR)).toBe('unreadable');
   });
 
-  it('rewrites a file the earlier /plot-init wrote, naming the text it replaces', () => {
-    const old = earlier('/opt/plot/skills/plot/scripts');
-    const result = decided({ answers: answers({ boardSession: true }), agent: { settings: old } });
-    expect(result.files).toEqual([{ path: AGENT_SETTINGS_PATH, content: agentSettingsContent(), replaces: old }]);
+  it('refreshes a file Plot wrote for another install, and no other file', () => {
+    const other = '/opt/plot/3.2.0/skills/plot/scripts';
+    expect(agentSettingsRefresh(agentSettingsContent(other), DIR)).toBe(agentSettingsContent(DIR));
+    expect(agentSettingsRefresh(agentSettingsContent(DIR), DIR)).toBeNull();
+    expect(agentSettingsRefresh(unmarked, DIR)).toBeNull();
+    expect(agentSettingsRefresh('{ not json', DIR)).toBeNull();
+  });
+
+  it('rewrites a file Plot wrote for another install, naming the text it replaces', () => {
+    const old = agentSettingsContent('/opt/plot/3.0.0/skills/plot/scripts');
+    const result = decided({ answers: answers({ boardSession: true }), agent: { scriptsDir: DIR, settings: old } });
+    expect(result.files).toEqual([{ path: AGENT_SETTINGS_PATH, content: agentSettingsContent(DIR), replaces: old }]);
     expect(result.gaps.some((g) => g.startsWith('Agent settings:'))).toBe(false);
   });
 
   it('writes nothing and says nothing where the file holds the current rules', () => {
-    const result = decided({ answers: answers({ boardSession: true }), agent: { settings: agentSettingsContent() } });
+    const result = decided({ answers: answers({ boardSession: true }), agent: { scriptsDir: DIR, settings: agentSettingsContent(DIR) } });
     expect(result.files).toEqual([]);
     expect(result.gaps.some((g) => g.startsWith('Agent settings:'))).toBe(false);
   });
 
-  it("keeps a person's settings file and names it in the gaps", () => {
-    const result = decided({ answers: answers({ boardSession: true }), agent: { settings: '{"marker":"mine"}\n' } });
-    expect(result.files).toEqual([]);
-    expect(valueOf(result, 'Idea command')).toBeDefined();
-    expect(result.gaps).toContain(
-      `Agent settings: ${AGENT_SETTINGS_PATH} exists, differs from what /plot-init writes, and is kept — check that its permissions admit the git commands, the gh reads and Plot's scripts by name`,
-    );
+  it("keeps a person's settings file, the unmarked #4333 file included, and names it in the gaps", () => {
+    for (const text of ['{"marker":"mine"}\n', unmarked]) {
+      const result = decided({ answers: answers({ boardSession: true }), agent: { scriptsDir: DIR, settings: text } });
+      expect(result.files).toEqual([]);
+      expect(valueOf(result, 'Idea command')).toBeDefined();
+      expect(result.gaps).toContain(
+        `Agent settings: ${AGENT_SETTINGS_PATH} exists, carries no ${AGENT_SETTINGS_MARKER.name} marker, and is kept — check that its permissions admit the git commands, the gh reads and Plot's scripts by their path`,
+      );
+    }
   });
 
   it('keeps a settings file that does not parse and names it in the gaps', () => {
-    const result = decided({ answers: answers({ boardSession: true }), agent: { settings: '{ not json' } });
+    const result = decided({ answers: answers({ boardSession: true }), agent: { scriptsDir: DIR, settings: '{ not json' } });
     expect(result.files).toEqual([]);
     expect(result.gaps.some((g) => g.startsWith(`Agent settings: ${AGENT_SETTINGS_PATH} exists, does not parse as JSON, and is kept`))).toBe(true);
   });
