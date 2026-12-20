@@ -7,7 +7,8 @@ import { agentLogPath } from './agent-log.ts';
 import type { Refs, Trees } from '@plot-pm/domain';
 import { isPlanFile, namesPlan } from '@plot-pm/domain/rules/plan-pr';
 import { planSourceOf } from '@plot-pm/domain/rules/plan-source';
-import { hostFor, readConfig, readConfigAsync, refsFor, treesFor, type BuildBoardOptions } from './board.ts';
+import { hostFor, readAgentSettings, readConfig, readConfigAsync, refsFor, treesFor, type BuildBoardOptions } from './board.ts';
+import { agentSettingsBlock } from '@plot-pm/domain/rules/adoption';
 import { choosePlanPr, unreadPrsLine, type UnreadPr } from './entry/open-prs.ts';
 import { markBoardRun, readRunState, startBoardRun, STOPPED_RECORD } from './board-run.ts';
 import { isSameOrigin, readJsonBody, SLUG_RE } from './http.ts';
@@ -89,6 +90,8 @@ const interrogateStatePath = (repoRoot: string, slug: string): string =>
 export type InterrogateRefusal =
   /** No usable `Interrogate command` is configured. */
   | 'no-interrogate-command'
+  /** The agent settings record an install that does not exist, so a session would refuse every script call. */
+  | 'agent-settings-stale'
   /** The plan could not be found or its phase could not be read. */
   | 'plan-unreadable'
   /** The plan is past Design. */
@@ -399,6 +402,7 @@ export interface InterrogateDeps {
  * |---|---|---|
  * | 403 | — | the request is cross-origin |
  * | 409 | `no-interrogate-command` | the key is absent or `none` |
+ * | 409 | `agent-settings-stale` | the agent settings record an install that no longer exists |
  * | 409 | `plan-unreadable` | the plan or its phase cannot be read |
  * | 409 | `pr-head-unheld` | git does not hold the head of the plan PR |
  * | 409 | `pr-carries-no-plan` | `idea/<slug>`'s PR changes no plan file of the slug |
@@ -452,6 +456,13 @@ export const handleInterrogate = async (
       slug,
       `no \`${INTERROGATE_COMMAND_KEY}\` in Plot Config — interrogating a plan runs /plot-panel, which no script can do; add the key or run /plot-panel yourself`,
     );
+    return;
+  }
+
+  // Read on every request, so an install removed after the page loaded refuses here.
+  const stale = agentSettingsBlock(await readAgentSettings(opts));
+  if (stale !== '') {
+    refuse('agent-settings-stale', slug, stale);
     return;
   }
 
