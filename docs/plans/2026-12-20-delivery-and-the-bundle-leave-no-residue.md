@@ -42,7 +42,7 @@ Each slice is as the path plan's panel and review left it; the slice lines below
 
 ### Bundled dependencies without advisories
 
-- `infra/bundled-dependencies-without-advisories` — the board bundle carries `fast-uri` and `zod` versions with no published advisory (#4267) <!-- builds: updated dependencies; main rebuilds the bundles --> <!-- tests: the audit step reports no advisory for the bundled copies -->
+- `infra/bundled-dependencies-without-advisories` — the board bundle carries `fast-uri` and `zod` versions with no published advisory (#4267) <!-- builds: updated dependencies; main rebuilds the bundles --> <!-- tests: the audit step reports no advisory for the bundled copies --> → #4349
 
 ## Notes
 
