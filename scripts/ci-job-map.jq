@@ -40,7 +40,7 @@ else
     contracts: ($contract or ($estate | length > 0)),
     contracts_tests: (if $all then "" else (($contracts + $estate) | unique | join(" ")) end),
     board: $board,
-    delivery: ($all or any($paths[]; under("packages/board/src/app") or under("packages/board/test/catalogue") or under("docs/superpowers/specs/2026-11-16-delivery-tab-mockups"))),
+    delivery: ($all or any($paths[]; under("packages/board/src/app") or under("packages/board/test/catalogue") or under("docs/internal/superpowers/specs/2026-11-16-delivery-tab-mockups"))),
     domain: ($all or $domain),
     e2e: ($all or $contract or $board or $domain),
     macos: ($all or any($paths[]; endswith(".sh")) or any($contracts[]; test("^test/reconcile/[^/]*gate[^/]*[.]test[.](mjs|ts)$"))),

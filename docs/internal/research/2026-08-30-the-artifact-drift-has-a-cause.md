@@ -1,6 +1,6 @@
 # The artifact drift has a cause
 
-**Finding for** [`docs/plans/2026-08-29-the-artifact-builds-the-same-everywhere.md`](../plans/2026-08-29-the-artifact-builds-the-same-everywhere.md),
+**Finding for** [`docs/plans/2026-08-29-the-artifact-builds-the-same-everywhere.md`](../../plans/2026-08-29-the-artifact-builds-the-same-everywhere.md),
 Measuring slice. Measured 2026-08-30.
 
 ## The finding

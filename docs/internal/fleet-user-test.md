@@ -2,7 +2,7 @@
 
 > Since 3.1.0 this repository ships the planning core only. The fleet, `/plot-fleet`, `/plot-dispatch` and `/plot-merge-queue` that this protocol tests are not part of this repository; an extension provides them. The protocol stays as the dated record of that run.
 
-> This protocol is dated 2026-08-14. Since then `/plot-pulse` took the report that `/plot-fleet` gave, `## Branches` became `## Slices`, and the plugin ships the fleet. Treat the commands in section 0 as the manual route, and read [`docs/automation-spectrum.md`](automation-spectrum.md) for what runs by itself.
+> This protocol is dated 2026-08-14. Since then `/plot-pulse` took the report that `/plot-fleet` gave, `## Branches` became `## Slices`, and the plugin ships the fleet. Treat the commands in section 0 as the manual route, and read [`docs/automation-spectrum.md`](../automation-spectrum.md) for what runs by itself.
 
 A guided first run of the parallel-agent fleet (`/plot-fleet`,
 `/plot-dispatch`, `/plot-merge-queue`) in a **real project**, before the
@@ -279,7 +279,7 @@ if they hurt more than expected:
 |---|---|
 | `Worker command` must be written by you | Plot hardcodes no agent tooling (Principle 5) |
 | Worktrees are not cleaned up automatically | Deleting directories is the kind of write this design avoids |
-| No merge by a worker | Workers open a pull request and stop; the merge is a person's, or fleetd's merge arm ([`docs/automation-spectrum.md`](automation-spectrum.md)) |
+| No merge by a worker | Workers open a pull request and stop; the merge is a person's, or fleetd's merge arm ([`docs/automation-spectrum.md`](../automation-spectrum.md)) |
 | Annotations must sit on the branch line | Parser contract; documented in the templates |
 | A stale claim gets no delete command | A slow worker and a dead one look identical; only you can tell |
 

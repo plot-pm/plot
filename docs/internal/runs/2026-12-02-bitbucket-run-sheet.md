@@ -1,6 +1,6 @@
 # Bitbucket run sheet
 
-Ralph runs Plot's [adoption guide](../adoption-guide.md) in `quatico/axsy-integrationlayer` in the week of 2026-12-02, from a clean install to one merged slice pull request, and saves the output of every step. The run answers six open questions of plan [`plot-runs-in-a-bitbucket-code-repository`](../plans/2026-12-02-plot-runs-in-a-bitbucket-code-repository.md), and each failed step becomes a fix in slice `bug/fixes-from-the-bitbucket-run`. Follow the guide as written: when a step fails, record it and go on where you can, and do not repair Plot by hand.
+Ralph runs Plot's [adoption guide](../../adoption-guide.md) in `quatico/axsy-integrationlayer` in the week of 2026-12-02, from a clean install to one merged slice pull request, and saves the output of every step. The run answers six open questions of plan [`plot-runs-in-a-bitbucket-code-repository`](../../plans/2026-12-02-plot-runs-in-a-bitbucket-code-repository.md), and each failed step becomes a fix in slice `bug/fixes-from-the-bitbucket-run`. Follow the guide as written: when a step fails, record it and go on where you can, and do not repair Plot by hand.
 
 ## Before you start
 

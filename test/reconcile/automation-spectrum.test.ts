@@ -1,13 +1,14 @@
 // Contract test for docs/automation-spectrum.md, the page that maps each
-// station from an approved plan to a release onto the key that decides whether
-// a person or the fleet acts.
+// station from an approved plan to a release onto how a person runs it and the
+// keys that change it, in Plot's planning core.
 //
 // The page is kept by hand, so this test holds it to the code in both
 // directions: a key the page names must exist in the code, and a key the code
 // reads must be on the page or named in EXCLUDED_KEYS with a reason. It also
-// compares each documented default with the constant it comes from, counts the
-// station rows and cells, greps the fixed phrases of the plan's Acceptance, and
-// resolves the relative links of the six files that link the page.
+// compares each documented default with the source it comes from, counts the
+// station rows and cells, refuses the words of the agent runtime that left the
+// repository, and resolves the relative links of the six files that link the
+// page.
 //
 // It reads the repository and writes nothing, so it creates no temp entry.
 import { test } from 'node:test';
@@ -61,7 +62,7 @@ const section = (title: string) => {
 
 const splitRow = (line: string) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c: string) => c.trim());
 
-const tableLines = section('The fleet').split('\n').filter((l) => l.startsWith('|'));
+const tableLines = section('The stations').split('\n').filter((l) => l.startsWith('|'));
 const header = splitRow(tableLines[0]);
 const stationRows = tableLines.slice(2).map(splitRow);
 const column = (name: string) => {
@@ -74,37 +75,19 @@ const row = (n: string|number) => {
   assert.ok(r, `the station table has no row ${n}`);
   return r;
 };
-const cell = (n: number, name: string) => row(n)[column(name)];
 
-const leverText = (name: string) => {
-  const m = section('The fleet').match(new RegExp(`^- \\*\\*${name}\\.\\*\\*.*$`, 'm'));
-  assert.ok(m, `the lever "${name}" is missing`);
-  return m[0];
-};
-
-test('the first two sections are the two tiers, and the hand-back section exists', () => {
-  assert.deepEqual(h2.slice(0, 2), ['Plot without a fleet', 'The fleet']);
-  assert.ok(h2.includes('Where the fleet hands back to you'), `sections: ${h2.join(', ')}`);
+test('the first two sections are the hand path and the station table', () => {
+  assert.deepEqual(h2.slice(0, 2), ['Plot by hand', 'The stations']);
 });
 
-test('each tier states what it needs, in its own section', () => {
-  assert.ok(
-    section('Plot without a fleet').includes(
-      'needs the plugin and a `## Plot Config` section, and no supervisor, role agent or `Worker command`',
-    ),
-  );
-  assert.ok(section('The fleet').includes('needs a supervisor, role agents and an operator who runs them'));
+test('the hand path states what it needs', () => {
+  assert.ok(section('Plot by hand').includes('needs the plugin and a `## Plot Config` section'));
 });
 
-test('the page states the bundle and the Bitbucket reading', () => {
-  assert.ok(page.includes('no switch of their own while the supervisor runs'));
-  assert.ok(page.includes('on Bitbucket no key holds the merge arm'));
-});
-
-test('the station table has 14 rows, numbered 0 to 13, with no empty cell where a cell is owed', () => {
-  assert.deepEqual(stationRows.map((r) => r[0]), Array.from({ length: 14 }, (_, i) => String(i)));
+test('the station table has 9 rows, numbered 0 to 8, with no empty cell where a cell is owed', () => {
+  assert.deepEqual(stationRows.map((r) => r[0]), Array.from({ length: 9 }, (_, i) => String(i)));
   for (const r of stationRows) assert.equal(r.length, header.length, `row ${r[0]} has ${r.length} cells, the header ${header.length}`);
-  for (const name of ['Switch', 'Default', "Plot's own", 'Agent run and spend cap']) {
+  for (const name of ['A person does it', 'Keys', 'Default', "Plot's own"]) {
     for (const r of stationRows) {
       const value = r[column(name)];
       assert.ok(value !== '' && !/^[-–—]$/.test(value), `row ${r[0]} has an empty "${name}" cell`);
@@ -112,35 +95,23 @@ test('the station table has 14 rows, numbered 0 to 13, with no empty cell where 
   }
 });
 
-test('the spend-cap column names every cap key that exists on main', () => {
-  const capCells = stationRows.map((r) => r[column('Agent run and spend cap')]).join('\n');
-  for (const key of ['Worker bound', 'Correction budget', 'Agent runner', 'Agent max spend', 'Slice max spend', 'Slice max runs', 'Slice max tokens']) {
-    assert.ok(capCells.includes(`\`${key}\``), `the column "Agent run and spend cap" does not name \`${key}\``);
-  }
-});
-
-test('the rows and levers carry their fixed phrases', () => {
+test('the merge and release rows carry their fixed phrases', () => {
   const wanted = {
-    7: ['HIGH', 'red head', 'conflict'],
-    8: ['plot/main', 'ruleset', 'release-waiting'],
-    12: ['waiting-scope', 'Release hold: auto'],
-    13: ['PLOT_BOARD_ORIGINS', 'Book as Released'],
-    6: ['fleetScopeRow'],
+    5: ['plot-ask.mjs merge', '`Merger app`', '`gh` identity', '`Review app`'],
+    8: ['PLOT_BOARD_ORIGINS', 'Book as Released', '--match-head-commit'],
   };
   for (const [n, phrases] of Object.entries(wanted)) {
     const text = row(n).join(' | ');
     for (const phrase of phrases) assert.ok(text.includes(phrase), `row ${n} does not hold "${phrase}"`);
   }
-  for (const n of [7, 8]) {
-    const own = cell(n, "Plot's own");
-    for (const phrase of ['fleet scope', '`Merger app`', '`Merge checks: validate`']) {
-      assert.ok(own.includes(phrase), `the "Plot's own" cell of row ${n} does not name ${phrase}`);
-    }
-  }
-  const scope = leverText('Scope');
-  assert.ok(scope.includes('`fleetScopeRow`'), 'the Scope lever does not name `fleetScopeRow`');
-  assert.ok(scope.includes('`sprintScopeRef`'), 'the Scope lever does not name `sprintScopeRef`');
-  leverText('Back to a person');
+});
+
+// The agent runtime left this repository (infra/remove-the-agent-runtime), and
+// no public text names what it moved.
+const RUNTIME_WORDS = ['fleetd', 'Delivery tab', 'Worker command', '--start-agents', 'fleet-controls.json', '/plot-dispatch', '/plot-merge-queue', '/plot-fleet'];
+
+test('the page names nothing the agent runtime took with it', () => {
+  assert.deepEqual(RUNTIME_WORDS.filter((word) => page.includes(word)), []);
 });
 
 test('the page names no renamed file and cites no changelog line', () => {
@@ -152,7 +123,7 @@ test('the page names no renamed file and cites no changelog line', () => {
 // Keys: page to code
 // ---------------------------------------------------------------------------
 
-// A backticked key of the Switch and spend-cap columns: a capitalised word
+// A backticked key of the Keys column: a capitalised word
 // with lowercase words after it (`Worker bound`, `Auto-dispatch`, `CI`), with
 // any `: value` dropped, or a `--flag`. Code names, paths and constants are
 // not keys.
@@ -169,17 +140,10 @@ const keysInCells = (names: string[]) =>
 const occursInCode = (key: string) =>
   tsSources.some(({ text }) => text.includes(key)) || shellSources.some(({ text }) => text.includes(key));
 
-// Keys the page still names whose only reader left with the agent runtime
-// (infra/remove-the-agent-runtime). docs/docs-describe-the-planning-core
-// rewrites the page; each entry must stay absent from the code.
-const LEFT_WITH_THE_RUNTIME = ['--start-agents'];
-
-test('every key in the Switch and spend-cap columns occurs in the code', () => {
-  const keys = keysInCells(['Switch', 'Agent run and spend cap']);
-  assert.ok(keys.length >= 20, `only ${keys.length} keys read from the table: ${keys.join(', ')}`);
-  const missing = keys.filter((key) => !occursInCode(key) && !LEFT_WITH_THE_RUNTIME.includes(key));
-  assert.deepEqual(missing, [], `keys on the page that no source in packages/*/src or skills/plot/scripts names`);
-  assert.deepEqual(LEFT_WITH_THE_RUNTIME.filter(occursInCode), [], 'a key LEFT_WITH_THE_RUNTIME names is read again');
+test('every key in the Keys column occurs in the code', () => {
+  const keys = keysInCells(['Keys']);
+  assert.ok(keys.length >= 12, `only ${keys.length} keys read from the table: ${keys.join(', ')}`);
+  assert.deepEqual(keys.filter((key) => !occursInCode(key)), [], `keys on the page that no source in packages/*/src or skills/plot/scripts names`);
 });
 
 // ---------------------------------------------------------------------------
@@ -236,8 +200,8 @@ const keysReadByCode = () => {
   return { keys: [...keys].sort(), unresolved };
 };
 
-const PAGE_REASON_LAYOUT = 'a layout key of the repository; it moves no station between a person and the fleet';
-const PAGE_REASON_BOARD = 'a setting of the board or its hosting; it moves no station between a person and the fleet';
+const PAGE_REASON_LAYOUT = 'a layout key of the repository; it changes no station';
+const PAGE_REASON_BOARD = 'a setting of the board or its hosting; it changes no station';
 
 // A key the code reads that the page or the plot-config.sh header does not
 // name. `page` and `header` each carry the one-line reason for that half.
@@ -247,9 +211,10 @@ const EXCLUDED_KEYS: Record<string, { page?: string; header?: string }> = {
   'Board command': { page: PAGE_REASON_BOARD },
   'Board port': { page: PAGE_REASON_BOARD },
   'Branch prefixes': { page: PAGE_REASON_LAYOUT },
+  'Checks wait': { page: 'named only in the plot-config.sh header; no reader in the planning core decides with it' },
   'Default branch job': { page: 'names the Jenkins job of the default branch; `CI` and `Default branch checks` are its station-level keys' },
   'Delivered index': { page: PAGE_REASON_LAYOUT },
-  'Host rate limit': { page: 'a budget of host requests; it moves no station between a person and the fleet' },
+  'Host rate limit': { page: 'a budget of host requests; it changes no station' },
   'Jenkins instance': { page: 'names the Jenkins instance that `CI: jenkins` reads; it moves no station' },
   'Main branch': { page: PAGE_REASON_LAYOUT },
   People: { page: 'maps handles to names for the board; it moves no station' },
@@ -320,9 +285,8 @@ const sourceValue = (rel: string, pattern: RegExp) => {
 type DocumentedDefault = { what: string; value: () => string; doc: string; text: string }
   & ({ row: number; section?: undefined } | { section: string; row?: undefined });
 
-// `DEFAULT_SLICE_MAX_RUNS` left with the autonomous rules, so the default of `Slice max runs` is not compared.
 const DEFAULTS: DocumentedDefault[] = [
-  { what: 'FIXER_ATTEMPTS_BUDGET', value: () => sourceValue('packages/domain/src/rules/attempt-budget.ts', /FIXER_ATTEMPTS_BUDGET = (\d+);/), doc: '2', row: 7, text: '`FIXER_ATTEMPTS_BUDGET` = 2' },
+  { what: 'Claim stale after', value: () => sourceValue('skills/plot/scripts/plot-reconcile-scan.sh', /cfg "Claim stale after" "(\d+)"/), doc: '24', row: 6, text: '`Claim stale after` 24 hours' },
 ];
 
 for (const d of DEFAULTS) {
@@ -337,7 +301,7 @@ for (const d of DEFAULTS) {
 // Links
 // ---------------------------------------------------------------------------
 
-const LINKED_FILES = ['README.md', PAGE, 'docs/fleet-user-test.md', 'skills/plot/README.md', 'skills/plot/docs/quickstart.md', 'skills/plot/MANIFESTO.md'];
+const LINKED_FILES = ['README.md', PAGE, 'docs/internal/fleet-user-test.md', 'skills/plot/README.md', 'skills/plot/docs/quickstart.md', 'skills/plot/MANIFESTO.md'];
 
 test('every relative link of the six files resolves to a file in the repository', () => {
   const broken = [];

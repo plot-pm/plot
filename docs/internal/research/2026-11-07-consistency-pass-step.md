@@ -1,6 +1,6 @@
 # Consistency pass: the step
 
-A person runs this step by hand on a plan after the plan's review and before `/plot-approve`. One agent checks every claim the plan takes from a source outside itself against that source, and writes each contradiction into the plan's `### Open Questions`. The plan is [a-consistency-pass-checks-the-plan-against-its-sources](../plans/2026-11-07-a-consistency-pass-checks-the-plan-against-its-sources.md); this document is the trial's working copy of the step. Each run is logged in [the run record](2026-11-07-consistency-pass-run-record.md).
+A person runs this step by hand on a plan after the plan's review and before `/plot-approve`. One agent checks every claim the plan takes from a source outside itself against that source, and writes each contradiction into the plan's `### Open Questions`. The plan is [a-consistency-pass-checks-the-plan-against-its-sources](../../plans/2026-11-07-a-consistency-pass-checks-the-plan-against-its-sources.md); this document is the trial's working copy of the step. Each run is logged in [the run record](2026-11-07-consistency-pass-run-record.md).
 
 ## Inputs
 
