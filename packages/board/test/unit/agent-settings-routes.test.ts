@@ -205,7 +205,7 @@ describe.each(ROUTES)('POST /api/$name', (route) => {
     await appears(f.marker);
     await boardRunsSettled();
     const install = JSON.parse(fs.readFileSync(path.join(f.repoRoot, SETTINGS), 'utf8')).env.PLOT_AGENT_SETTINGS_INSTALL;
-    fs.rmSync(install, { recursive: true });
+    rmTree(install);
     const got = await route.post(f);
     assert.equal(got.status, 409, JSON.stringify(got.body));
     assert.equal(got.body.reason, 'agent-settings-stale');
