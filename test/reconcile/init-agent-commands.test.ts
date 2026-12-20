@@ -240,7 +240,8 @@ test('init agent: the settings file allows what the two skills run and denies fo
     'gh pr view 12',
     'gh issue view 7',
     `${scripts}/plot-config.sh get "Plan directory"`,
-    `node ${scripts}/board/plot-ask.mjs board`,
+    `${scripts}/plot-host.sh pr-merged feat/x`,
+    `node ${scripts}/board/plot-ask.mjs spike a-plan`,
   ];
   for (const command of allowed) assert.ok(permits(root, command), `the settings refuse ${command}`);
   const denied = [
@@ -302,7 +303,7 @@ test('init agent: an existing settings file survives a yes', () => {
   fs.writeFileSync(path.join(root, SETTINGS), '{"marker":"mine"}\n');
   const out = writeConfig(root, { boardSession: true });
   assert.equal(fs.readFileSync(path.join(root, SETTINGS), 'utf8'), '{"marker":"mine"}\n');
-  assert.match(out, /exists and is kept/);
+  assert.match(out, /differs from what \/plot-init writes, and is kept/);
 });
 
 test('init agent: a dry run creates no settings file', () => {
@@ -312,4 +313,100 @@ test('init agent: a dry run creates no settings file', () => {
   const out = execFileSync(path.join(scripts, 'plot-write-config.sh'), ['--answers', file, '--repo', root, '--dry-run'], { encoding: 'utf8', env: env() });
   assert.match(out, /Idea command/);
   assert.equal(fs.existsSync(path.join(root, SETTINGS)), false);
+});
+
+/** Two install paths of one plugin, before and after an update. */
+const INSTALL_A = '/Users/ada/.claude/plugins/cache/plot/plot/3.1.0/skills/plot/scripts';
+const INSTALL_B = '/Users/ada/.claude/plugins/cache/plot/plot/3.2.0/skills/plot/scripts';
+
+/** The commands no board-started session may run, at scripts directory `dir`. */
+const refused = (dir: string): string[] => [
+  `${dir}/plot-host.sh pr-merge 12 --match-head abc`,
+  `${dir}/plot-host.sh pr-merge 12 --squash --delete-branch`,
+  `${dir}/plot-host.sh pr-close 12`,
+  `node ${dir}/board/plot-ask.mjs merge 12 abc`,
+  `node ${dir}/board/plot-ask.mjs release-finish 3.2.0`,
+  `node ${dir}/board/plot-ask.mjs pr-hold 12`,
+  `${dir}/plot-deliver.sh a-plan`,
+  `node ${dir}/board/plot-deliver.mjs --release 3.2.0 a-plan`,
+  `node ${dir}/board/plot-approve-command.mjs --spike --who ada a-plan`,
+  `${dir}/plot-sprint-release.sh`,
+  `${dir}/plot-release-refs.sh 3.2.0`,
+  `node ${dir}/board/plot-ask.mjs board`,
+  `${dir}/plot-host.sh pr-review 12`,
+];
+
+/** The commands every board-started session needs, at scripts directory `dir`. */
+const needed = (dir: string): string[] => [
+  `${dir}/plot-host.sh pr-merged feat/x`,
+  `${dir}/plot-host.sh default-branch`,
+  `${dir}/plot-config.sh get "Plan directory"`,
+  `${dir}/plot-open-pr.sh --draft`,
+  `node ${dir}/board/plot-plan-checks.mjs duplicate-builds`,
+];
+
+test('init agent: the settings file refuses what merges, closes, holds, delivers or releases, and allows the reads', () => {
+  const root = sandbox('narrow');
+  writeConfig(root, { boardSession: true });
+  for (const command of refused(INSTALL_A)) assert.equal(permits(root, command), false, `the settings permit ${command}`);
+  for (const command of needed(INSTALL_A)) assert.ok(permits(root, command), `the settings refuse ${command}`);
+});
+
+test('init agent: the settings file names no absolute path, so a moved install keeps every answer', () => {
+  const root = sandbox('moved');
+  writeConfig(root, { boardSession: true }, { PLOT_SCRIPTS_DIR: INSTALL_A });
+  const text = fs.readFileSync(path.join(root, SETTINGS), 'utf8');
+  for (const absolute of ['/opt/', '/Users/', scripts, INSTALL_A]) assert.ok(!text.includes(absolute), `the settings name ${absolute}`);
+  const { allow, deny } = permissions(root);
+  for (const rule of [...allow, ...deny]) assert.doesNotMatch(rule, /^Bash\(\//, rule);
+  for (const commands of [needed, refused]) {
+    const before = commands(INSTALL_A).map((c) => permits(root, c));
+    const after = commands(INSTALL_B).map((c) => permits(root, c));
+    assert.deepEqual(after, before);
+  }
+});
+
+/**
+ * Every script call the four board-started sessions' skills write, at `dir`.
+ *
+ * A call is `../plot/scripts/<path>` and the word after it, with `node` before
+ * a bundle. `plot-approve-command.mjs` is excluded: `/plot-implement` names it
+ * as advice to the person, and the session never runs it.
+ */
+const skillCalls = (dir: string): string[] => {
+  const skills = ['plot-idea', 'plot-implement', 'story-tracking', 'challenge-the-plan'];
+  const calls = new Set<string>();
+  for (const skill of skills) {
+    const text = fs.readFileSync(path.join(repo, 'skills', skill, 'SKILL.md'), 'utf8');
+    for (const m of text.matchAll(/\.\.\/plot\/scripts\/([\w./-]+)[ \t]*(\S*)/g)) {
+      const script = m[1]!;
+      if (script.endsWith('plot-approve-command.mjs')) continue;
+      const word = m[2]!.replace(/[`):;.,]+$/, '');
+      const argument = word === '' || /^[|#\\&;]/.test(word) ? '' : ` ${word} x`;
+      calls.add(`${script.endsWith('.mjs') ? 'node ' : ''}${dir}/${script}${argument}`);
+    }
+  }
+  return [...calls];
+};
+
+test('init agent: the settings file allows every script call the four sessions\' skills write', () => {
+  const root = sandbox('skills');
+  writeConfig(root, { boardSession: true });
+  const calls = skillCalls(INSTALL_B);
+  assert.ok(calls.length >= 15, `read only ${calls.length} calls from the skills`);
+  for (const command of calls) assert.ok(permits(root, command), `the settings refuse ${command}`);
+});
+
+test('init agent: a settings file the earlier init wrote is rewritten to rules that name no path', () => {
+  const root = sandbox('earlier');
+  const earlier = fs
+    .readFileSync(path.join(repo, 'packages', 'domain', 'test', 'fixtures', 'agent-settings-4333.json'), 'utf8')
+    .replaceAll(INSTALL_A, scripts);
+  fs.mkdirSync(path.join(root, '.plot'));
+  fs.writeFileSync(path.join(root, SETTINGS), earlier);
+  const first = JSON.parse(writeConfig(root, { boardSession: true }).trim().split('\n').at(-1)!) as { created: string[] };
+  assert.deepEqual(first.created, [SETTINGS]);
+  const rewritten = fs.readFileSync(path.join(root, SETTINGS), 'utf8');
+  assert.ok(!rewritten.includes(scripts), 'the rewritten settings still name the scripts directory');
+  for (const command of refused(scripts)) assert.equal(permits(root, command), false, `the settings permit ${command}`);
 });

@@ -12,7 +12,7 @@ import {
   run,
   runRoles,
 } from '../../src/server/entry/adopt.ts';
-import { isAdoptionRefusal } from '@plot-pm/domain/rules/adoption';
+import { agentSettingsContent, isAdoptionRefusal } from '@plot-pm/domain/rules/adoption';
 
 /**
  * THE ENTRY IS AN ADAPTER AND THESE TEST THE ADAPTATION.
@@ -336,7 +336,6 @@ describe('the person adopting', () => {
 });
 
 describe('run creates the agent settings file', () => {
-  const SCRIPTS = '/opt/plot/skills/plot/scripts';
   const made: string[] = [];
   afterEach(() => {
     for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
@@ -347,36 +346,81 @@ describe('run creates the agent settings file', () => {
     return dir;
   };
   const yes = (over: Record<string, unknown> = {}): string =>
-    request({ answers: { definitionOfDone: ['test'], boardSession: true }, agent: { scriptsDir: SCRIPTS, settingsPresent: false }, ...over });
+    request({ answers: { definitionOfDone: ['test'], boardSession: true }, agent: { settings: null }, ...over });
+  const fromDisk = (): string => request({ answers: { definitionOfDone: ['test'], boardSession: true } });
   const settings = (root: string): string => join(root, '.plot', 'agent-settings.json');
+  const place = (root: string, text: string): void => {
+    mkdirSync(join(root, '.plot'), { recursive: true });
+    writeFileSync(settings(root), text);
+  };
+  const runIn = (root: string, body: string): Record<string, unknown> => {
+    let out = '';
+    expect(run(body, (s) => (out += s), null, root)).toBe(0);
+    return JSON.parse(out) as Record<string, unknown>;
+  };
+  /** The file the earlier `/plot-init` wrote, for scripts at `dir`. */
+  const earlier = (dir: string): string =>
+    readFileSync(new URL('../../../domain/test/fixtures/agent-settings-4333.json', import.meta.url), 'utf8').replaceAll(
+      '/Users/ada/.claude/plugins/cache/plot/plot/3.1.0/skills/plot/scripts',
+      dir,
+    );
 
   it('creates the file on yes and lists it as created', () => {
     const root = repo();
-    let out = '';
-    expect(run(yes(), (s) => (out += s), null, root)).toBe(0);
-    expect(JSON.parse(out).created).toEqual(['.plot/agent-settings.json']);
-    const allow = (JSON.parse(readFileSync(settings(root), 'utf8')) as { permissions: { allow: string[] } }).permissions.allow;
-    expect(allow).toContain(`Bash(${SCRIPTS}/*)`);
+    expect(runIn(root, yes()).created).toEqual(['.plot/agent-settings.json']);
+    expect(readFileSync(settings(root), 'utf8')).toBe(agentSettingsContent());
   });
 
   it('creates nothing on a dry run', () => {
     const root = repo();
-    let out = '';
-    expect(run(yes({ dryRun: true }), (s) => (out += s), null, root)).toBe(0);
-    expect(JSON.parse(out).created).toEqual([]);
-    expect(JSON.parse(out).files).toHaveLength(1);
+    const decided = runIn(root, yes({ dryRun: true }));
+    expect(decided.created).toEqual([]);
+    expect(decided.files).toHaveLength(1);
     expect(existsSync(settings(root))).toBe(false);
   });
 
-  it('keeps a file that exists, reading it from disk where the request carries no reading', () => {
+  it('writes once when it runs twice on a fresh repository', () => {
     const root = repo();
-    mkdirSync(join(root, '.plot'));
-    writeFileSync(settings(root), '{"marker":true}\n');
-    let out = '';
-    expect(run(request({ answers: { definitionOfDone: ['test'], boardSession: true } }), (s) => (out += s), null, root)).toBe(0);
-    const decided = JSON.parse(out);
+    expect(runIn(root, fromDisk()).created).toEqual(['.plot/agent-settings.json']);
+    const second = runIn(root, fromDisk());
+    expect(second.created).toEqual([]);
+    expect(second.files).toEqual([]);
+    expect((second.gaps as string[]).some((g) => g.startsWith('Agent settings:'))).toBe(false);
+  });
+
+  it('rewrites a file the earlier /plot-init wrote', () => {
+    const root = repo();
+    place(root, earlier('/Users/ada/.claude/plugins/cache/plot/plot/3.0.0/skills/plot/scripts'));
+    expect(runIn(root, fromDisk()).created).toEqual(['.plot/agent-settings.json']);
+    expect(readFileSync(settings(root), 'utf8')).toBe(agentSettingsContent());
+  });
+
+  it('keeps an earlier file with one rule a person added, and names it in the gaps', () => {
+    const root = repo();
+    const added = JSON.parse(earlier('/opt/plot/skills/plot/scripts')) as { permissions: { allow: string[] } };
+    added.permissions.allow.push('Bash(make test)');
+    const text = `${JSON.stringify(added, null, 2)}\n`;
+    place(root, text);
+    const decided = runIn(root, fromDisk());
     expect(decided.created).toEqual([]);
-    expect(decided.gaps.some((g: string) => g.includes('exists and is kept'))).toBe(true);
+    expect((decided.gaps as string[]).some((g) => g.includes('differs from what /plot-init writes, and is kept'))).toBe(true);
+    expect(readFileSync(settings(root), 'utf8')).toBe(text);
+  });
+
+  it('keeps a file that does not parse, and names it in the gaps', () => {
+    const root = repo();
+    place(root, '{ "permissions": ');
+    const decided = runIn(root, fromDisk());
+    expect(decided.created).toEqual([]);
+    expect((decided.gaps as string[]).some((g) => g.includes('does not parse as JSON, and is kept'))).toBe(true);
+    expect(readFileSync(settings(root), 'utf8')).toBe('{ "permissions": ');
+  });
+
+  it('keeps a file that changed after the reading, even where the reading was an earlier file', () => {
+    const root = repo();
+    place(root, '{"marker":true}\n');
+    const decided = runIn(root, yes({ agent: { settings: earlier('/opt/plot/skills/plot/scripts') } }));
+    expect(decided.created).toEqual([]);
     expect(readFileSync(settings(root), 'utf8')).toBe('{"marker":true}\n');
   });
 
