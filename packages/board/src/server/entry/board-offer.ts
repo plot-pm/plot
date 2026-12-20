@@ -1,6 +1,7 @@
-import { scriptsShell, type ShellContext } from '@plot-pm/domain/adapters';
+import { boardControlShell, type ShellContext } from '@plot-pm/domain/adapters';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
-import type { Scripts } from '@plot-pm/domain/ports/scripts';
+import type { BoardControl } from '@plot-pm/domain/ports/board-control';
+import type { PortResult } from '@plot-pm/domain';
 import {
   BOARD_OFFER_UNASKED,
   BOARD_START_ATTEMPTS,
@@ -33,26 +34,28 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  * 1 where the board did not answer; 2 on an unreadable argument.
  */
 
-/** The scripts this entry runs: the board probe and board control. */
-export type BoardScripts = Pick<Scripts, 'awaited'>;
-
-/** How long one `plot-boardctl.sh --start` may take: its 20 s bind wait, its 30 s fetch, and headroom. */
-const START_TIMEOUT_MS = 120_000;
-
 /** The URL a successful `plot-boardctl.sh --start` prints. */
 const BOARD_URL = /https?:\/\/localhost:\d+/;
 
 /**
- * Reads the board URL from one `plot-boardctl.sh --start` run.
+ * Reads the board URL from one start.
  *
- * @param run - the run's exit code and stdout.
- * @returns the URL where the run exited 0 and proved this repository's board,
- *   or `''` where it did not.
+ * @param run - the start's answer.
+ * @returns the URL where the start answered and proved this repository's
+ *   board, or `''` where it did not.
  */
-export const startedUrl = (run: { code: number; stdout: string }): string => {
-  if (run.code !== 0 || run.stdout.includes('WARNING: that is not this repository')) return '';
-  return BOARD_URL.exec(run.stdout)?.[0] ?? '';
+export const startedUrl = (run: PortResult<string>): string => {
+  if (!run.ok || run.value.includes('WARNING: that is not this repository')) return '';
+  return BOARD_URL.exec(run.value)?.[0] ?? '';
 };
+
+/**
+ * The text a port answer carries: the value, or the refusal's reason.
+ *
+ * @param result - the answer.
+ * @returns the text, `''` where a refusal named no reason.
+ */
+const textOf = (result: PortResult<string>): string => (result.ok ? result.value : (result.reason ?? ''));
 
 /**
  * Reads one field of the board probe's JSON.
@@ -94,13 +97,13 @@ export const prerequisite = (source: string): string =>
 /**
  * Parses the probe's stdout.
  *
- * @param run - the probe run.
+ * @param run - the probe's answer.
  * @returns the JSON object, or `null` where the probe failed or printed no object.
  */
-const parsedProbe = (run: { code: number; stdout: string }): Record<string, unknown> | null => {
-  if (run.code !== 0) return null;
+const parsedProbe = (run: PortResult<string>): Record<string, unknown> | null => {
+  if (!run.ok) return null;
   try {
-    const parsed: unknown = JSON.parse(run.stdout);
+    const parsed: unknown = JSON.parse(run.value);
     return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
       ? (parsed as Record<string, unknown>)
       : null;
@@ -123,7 +126,7 @@ const indented = (text: string): string[] =>
  *
  * @param argv - the arguments after the script name.
  * @param unattended - whether `PLOT_UNATTENDED=1` is set.
- * @param scripts - runs the board probe and board control.
+ * @param board - probes, starts and reports on the board.
  * @param write - where each line goes.
  * @returns the process exit code: 0 the board answers, or nothing was to start;
  *   1 the board did not answer after {@link BOARD_START_ATTEMPTS} attempts;
@@ -132,7 +135,7 @@ const indented = (text: string): string[] =>
 export const run = async (
   argv: readonly string[],
   unattended: boolean,
-  scripts: BoardScripts,
+  board: BoardControl,
   write: (line: string) => void = (line) => process.stdout.write(`${line}\n`),
 ): Promise<number> => {
   let answer = '';
@@ -151,7 +154,7 @@ export const run = async (
     return 0;
   }
 
-  const probe = parsedProbe(await scripts.awaited('plot-board-probe.sh', []));
+  const probe = parsedProbe(await board.probe());
   const source = field(probe, 'artifact_source');
 
   if (action === 'declined') {
@@ -172,7 +175,7 @@ export const run = async (
   }
 
   const proved: boolean[] = [];
-  let last = { code: 1, stdout: '', stderr: '' };
+  let last: PortResult<string> = { ok: false, why: 'failed' };
   for (;;) {
     const verdict = boardStartVerdict(proved);
     if (verdict.verdict === 'answers') {
@@ -181,14 +184,13 @@ export const run = async (
     }
     if (verdict.verdict === 'broken') {
       write(`The board did not answer /api/board (run ${verdict.run} of ${BOARD_START_ATTEMPTS}):`);
-      for (const line of indented(`${last.stdout}\n${last.stderr}`)) write(line);
-      const status = await scripts.awaited('plot-boardctl.sh', ['--status']);
+      for (const line of indented(textOf(last))) write(line);
       write('/plot-board --status says:');
-      for (const line of indented(`${status.stdout}\n${status.stderr}`)) write(line);
+      for (const line of indented(textOf(await board.status()))) write(line);
       write('Retry: /plot-board --start');
       return 1;
     }
-    last = await scripts.awaited('plot-boardctl.sh', ['--start'], { timeoutMs: START_TIMEOUT_MS });
+    last = await board.start();
     proved.push(startedUrl(last) !== '');
   }
 };
@@ -200,5 +202,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
     repoRoot: process.cwd(),
     scriptDir: process.env.PLOT_SCRIPTS_DIR ?? path.resolve(here, '..'),
   };
-  void endEntry(await run(process.argv.slice(2), process.env.PLOT_UNATTENDED === '1', scriptsShell(context)));
+  void endEntry(await run(process.argv.slice(2), process.env.PLOT_UNATTENDED === '1', boardControlShell(context)));
 }

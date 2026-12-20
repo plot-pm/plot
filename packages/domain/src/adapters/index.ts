@@ -101,6 +101,8 @@ export { clockSystem, clockFixed, clockManual } from './clock/clock-system.ts';
 
 export { writeProbeShell, type WriteProbeShellOptions } from './write-probe/write-probe-shell.ts';
 
+export { boardControlShell } from './board-control/board-control-shell.ts';
+
 // THE PR HOLD'S FILE ADAPTER. One file per PR under `.plot/state/pr-hold/`, local
 // to the machine, written by the pr-hold and pr-hold-lift controllers only.
 export { prHoldPersonAt, prHoldPersonDir, prHoldPersonFile } from './pr-hold-person/pr-hold-person-file.ts';
