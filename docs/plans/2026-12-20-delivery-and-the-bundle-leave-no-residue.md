@@ -37,7 +37,7 @@ Each slice is as the path plan's panel and review left it; the slice lines below
 
 ### Delivery moves the dated link
 
-- `bug/delivery-moves-the-dated-active-link` — delivery moves an `active/` link whose name carries a date prefix, so a delivered plan is linked in one index only (#4253) <!-- builds: the link rule reading dated names --> <!-- tests: fails first. Delivering a plan whose active link is dated leaves no link in active/ and one in delivered/ -->
+- `bug/delivery-moves-the-dated-active-link` — delivery moves an `active/` link whose name carries a date prefix, so a delivered plan is linked in one index only (#4253) <!-- builds: the link rule reading dated names --> <!-- tests: fails first. Delivering a plan whose active link is dated leaves no link in active/ and one in delivered/ --> → #4347
 
 ### Bundled dependencies without advisories
 
