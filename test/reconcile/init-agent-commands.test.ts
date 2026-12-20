@@ -10,7 +10,7 @@
 // next one, which a stub answers; nothing is spawned.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import type http from 'node:http';
@@ -23,11 +23,27 @@ import { primeAgentSettings, readConfig } from '../../packages/board/src/server/
 import { agentRunFor } from '../../packages/board/src/server/role-run-for.ts';
 import { storyCommand } from '../../packages/board/src/server/story.ts';
 import { interrogateAvailability } from '../../packages/board/src/server/interrogate.ts';
+import { agentSessionActions } from '../../packages/board/src/server/controllers/board-answer.ts';
+import { AGENT_SETTINGS_STALE_REASON } from '../../packages/domain/src/rules/adoption.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.join(here, '..', '..');
 const scripts = path.join(repo, 'skills', 'plot', 'scripts');
 const SETTINGS = '.plot/agent-settings.json';
+/**
+ * Two install paths of one plugin, before and after an update. Each is a link
+ * to this checkout's scripts, so the board reads its config through either.
+ */
+const installs = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-init-agent-installs-')));
+const install = (version: string): string => {
+  const dir = path.join(installs, version, 'skills', 'plot');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.symlinkSync(scripts, path.join(dir, 'scripts'));
+  return path.join(dir, 'scripts');
+};
+const INSTALL_A = install('3.1.0');
+const INSTALL_B = install('3.2.0');
+
 const UNASKED =
   "PLOT-UNASKED: May the board start a Claude Code session? — refused — a session runs commands on the operator's machine; no Idea, Implement, Story, Interrogate, Brief, Verify or Design command written, declare them in ## Plot Config";
 const MODELS: Record<string, string> = {
@@ -41,7 +57,7 @@ const MODELS: Record<string, string> = {
 };
 const COMMANDS = Object.keys(MODELS);
 
-const made: string[] = [];
+const made: string[] = [installs];
 after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -240,7 +256,8 @@ test('init agent: the settings file allows what the two skills run and denies fo
     'gh pr view 12',
     'gh issue view 7',
     `${scripts}/plot-config.sh get "Plan directory"`,
-    `node ${scripts}/board/plot-ask.mjs board`,
+    `${scripts}/plot-host.sh pr-merged feat/x`,
+    `node ${scripts}/board/plot-ask.mjs spike a-plan`,
   ];
   for (const command of allowed) assert.ok(permits(root, command), `the settings refuse ${command}`);
   const denied = [
@@ -296,13 +313,20 @@ test('init agent: unattended asks nothing, writes no key and no file, and prints
   assert.ok(answer.unasked.includes(UNASKED), JSON.stringify(answer.unasked));
 });
 
-test('init agent: an existing settings file survives a yes', () => {
+test("init agent: a person's settings file with no marker survives a yes and a board start", async () => {
   const root = sandbox('kept');
   fs.mkdirSync(path.join(root, '.plot'));
-  fs.writeFileSync(path.join(root, SETTINGS), '{"marker":"mine"}\n');
-  const out = writeConfig(root, { boardSession: true });
-  assert.equal(fs.readFileSync(path.join(root, SETTINGS), 'utf8'), '{"marker":"mine"}\n');
-  assert.match(out, /exists and is kept/);
+  const unmarked = fs.readFileSync(path.join(repo, 'packages', 'domain', 'test', 'fixtures', 'agent-settings-4333.json'), 'utf8');
+  for (const text of ['{"marker":"mine"}\n', unmarked]) {
+    fs.writeFileSync(path.join(root, SETTINGS), text);
+    const out = writeConfig(root, { boardSession: true });
+    assert.equal(fs.readFileSync(path.join(root, SETTINGS), 'utf8'), text);
+    assert.match(out, /carries no PLOT_AGENT_SETTINGS_WRITER marker, and is kept/);
+    const primed: Record<string, string | undefined> = {};
+    assert.equal(await primeAgentSettings({ ...opts(root), scriptsDir: INSTALL_B }, primed, () => {}, (s) => assert.fail(s)), path.join(root, SETTINGS));
+    assert.equal(fs.readFileSync(path.join(root, SETTINGS), 'utf8'), text);
+    fs.writeFileSync(path.join(root, 'CLAUDE.md'), '# t\n');
+  }
 });
 
 test('init agent: a dry run creates no settings file', () => {
@@ -312,4 +336,157 @@ test('init agent: a dry run creates no settings file', () => {
   const out = execFileSync(path.join(scripts, 'plot-write-config.sh'), ['--answers', file, '--repo', root, '--dry-run'], { encoding: 'utf8', env: env() });
   assert.match(out, /Idea command/);
   assert.equal(fs.existsSync(path.join(root, SETTINGS)), false);
+});
+
+/** The commands no board-started session may run, at scripts directory `dir`. */
+const refused = (dir: string): string[] => [
+  `${dir}/plot-host.sh pr-merge 12 --match-head abc`,
+  `${dir}/plot-host.sh pr-merge 12 --squash --delete-branch`,
+  `${dir}/plot-host.sh pr-close 12`,
+  `node ${dir}/board/plot-ask.mjs merge 12 abc`,
+  `node ${dir}/board/plot-ask.mjs release-finish 3.2.0`,
+  `node ${dir}/board/plot-ask.mjs pr-hold 12`,
+  `${dir}/plot-deliver.sh a-plan`,
+  `node ${dir}/board/plot-deliver.mjs --release 3.2.0 a-plan`,
+  `node ${dir}/board/plot-approve-command.mjs --spike --who ada a-plan`,
+  `${dir}/plot-sprint-release.sh`,
+  `${dir}/plot-release-refs.sh 3.2.0`,
+  `node ${dir}/board/plot-ask.mjs board`,
+  `${dir}/plot-host.sh pr-review 12`,
+];
+
+/** The commands every board-started session needs, at scripts directory `dir`. */
+const needed = (dir: string): string[] => [
+  `${dir}/plot-host.sh pr-merged feat/x`,
+  `${dir}/plot-host.sh default-branch`,
+  `${dir}/plot-config.sh get "Plan directory"`,
+  `${dir}/plot-open-pr.sh --draft`,
+  `node ${dir}/board/plot-plan-checks.mjs duplicate-builds`,
+];
+
+test('init agent: the settings file refuses what merges, closes, holds, delivers or releases, and allows the reads', () => {
+  const root = sandbox('narrow');
+  writeConfig(root, { boardSession: true }, { PLOT_SCRIPTS_DIR: INSTALL_A });
+  for (const command of refused(INSTALL_A)) assert.equal(permits(root, command), false, `the settings permit ${command}`);
+  for (const command of needed(INSTALL_A)) assert.ok(permits(root, command), `the settings refuse ${command}`);
+});
+
+test('init agent: no allow rule starts with a wildcard or matches a command that only ends with a script call', () => {
+  const root = sandbox('anchored');
+  writeConfig(root, { boardSession: true }, { PLOT_SCRIPTS_DIR: INSTALL_A });
+  const { allow } = permissions(root);
+  for (const rule of allow) assert.doesNotMatch(rule, /^Bash\((node )?\*/, rule);
+  for (const command of [
+    'rm -rf ~ /plot-config.sh get x',
+    "node -e '<code>' /board/plot-ask.mjs spike x",
+    `rm -rf ~ ${INSTALL_A}/plot-config.sh get x`,
+    `node -e '<code>' ${INSTALL_A}/board/plot-ask.mjs spike x`,
+    `/tmp/evil${INSTALL_A}/plot-config.sh get x`,
+  ]) {
+    assert.equal(
+      allow.some((rule) => matches(rule, command)),
+      false,
+      `an allow rule matches ${command}`,
+    );
+  }
+  for (const command of needed(INSTALL_B)) assert.equal(permits(root, command), false, `the settings for one install permit ${command}`);
+});
+
+test('init agent: a board whose scripts differ from the recorded install leaves the settings file unchanged', async () => {
+  const root = sandbox('moved');
+  writeConfig(root, { boardSession: true }, { PLOT_SCRIPTS_DIR: INSTALL_A });
+  const file = path.join(root, SETTINGS);
+  const before = fs.readFileSync(file, 'utf8');
+  assert.ok(before.includes(INSTALL_A), 'init wrote no rule for install A');
+  const primed: Record<string, string | undefined> = {};
+  assert.equal(await primeAgentSettings({ ...opts(root), scriptsDir: INSTALL_B }, primed, () => {}, (s) => assert.fail(s)), file);
+  assert.equal(primed.PLOT_AGENT_SETTINGS, file);
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+  const actions = await agentSessionActions({ ...opts(root), scriptsDir: INSTALL_B }, 'localhost');
+  for (const [name, action] of Object.entries(actions)) assert.deepEqual(action, { available: true, reason: '' }, name);
+});
+
+test('init agent: a recorded install that no longer exists disables the four session actions with the reason', async () => {
+  const root = sandbox('gone');
+  const gone = install('3.0.0');
+  writeConfig(root, { boardSession: true }, { PLOT_SCRIPTS_DIR: gone });
+  const file = path.join(root, SETTINGS);
+  const before = fs.readFileSync(file, 'utf8');
+  fs.unlinkSync(gone);
+  const actions = await agentSessionActions(opts(root), 'localhost');
+  assert.deepEqual(Object.keys(actions).sort(), ['idea', 'implement', 'interrogate', 'story']);
+  for (const [name, action] of Object.entries(actions)) assert.deepEqual(action, { available: false, reason: AGENT_SETTINGS_STALE_REASON }, name);
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+});
+
+test('init agent: plot-ask.mjs leaves the settings file unchanged', () => {
+  const root = sandbox('ask');
+  writeConfig(root, { boardSession: true }, { PLOT_SCRIPTS_DIR: INSTALL_A });
+  const file = path.join(root, SETTINGS);
+  const before = fs.readFileSync(file, 'utf8');
+  const result = spawnSync('node', [path.join(scripts, 'board', 'plot-ask.mjs'), 'board'], { cwd: root, encoding: 'utf8', env: env() });
+  assert.match(result.stderr, /agents start with settings: /, result.stderr);
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+});
+
+/** The four skills a board-started session runs: Create plan, Start work, Create story and Interrogate. */
+const SESSION_SKILLS = ['plot-idea', 'plot-implement', 'story-tracking', 'challenge-the-plan'];
+
+/**
+ * Linked skills a session does not run: each is a lifecycle step for a
+ * person, linked as a reference, and its scripts are on the deny list.
+ */
+const REFERENCE_ONLY = ['plot-approve', 'plot-deliver'];
+
+/** The session skills and every skill they link, transitively, apart from {@link REFERENCE_ONLY}. */
+const sessionSkills = (): string[] => {
+  const seen = new Set<string>();
+  const queue = [...SESSION_SKILLS];
+  while (queue.length > 0) {
+    const skill = queue.shift()!;
+    if (seen.has(skill) || REFERENCE_ONLY.includes(skill)) continue;
+    seen.add(skill);
+    const text = fs.readFileSync(path.join(repo, 'skills', skill, 'SKILL.md'), 'utf8');
+    for (const m of text.matchAll(/\]\(\.\.\/([\w-]+)\/SKILL\.md[#)]/g)) queue.push(m[1]!);
+  }
+  return [...seen];
+};
+
+/**
+ * Every script call the session skills write, at `dir`.
+ *
+ * A call is `../plot/scripts/<path>` and the word after it, with `node` before
+ * a bundle. A path whose inline code closes right after it names the script
+ * and is no call. `plot-approve-command.mjs` is excluded: `/plot-implement`
+ * names it as advice to the person, and the session never runs it.
+ */
+const skillCalls = (dir: string): string[] => {
+  const calls = new Set<string>();
+  for (const skill of sessionSkills()) {
+    const text = fs.readFileSync(path.join(repo, 'skills', skill, 'SKILL.md'), 'utf8');
+    for (const m of text.matchAll(/\.\.\/plot\/scripts\/([\w./-]+)[ \t]*(\S*)/g)) {
+      const script = m[1]!;
+      if (script.endsWith('plot-approve-command.mjs')) continue;
+      if (m[2]!.startsWith('`') && !/[ \t]/.test(m[0]!)) continue;
+      const word = m[2]!.replace(/[`):;.,]+$/, '');
+      const argument = word === '' || /^[|#\\&;"$]/.test(word) ? '' : ` ${word} x`;
+      calls.add(`${script.endsWith('.mjs') ? 'node ' : ''}${dir}/${script}${argument}`);
+    }
+  }
+  return [...calls];
+};
+
+test('init agent: the session skills include plot-panel and the skills the four sessions link', () => {
+  const skills = sessionSkills();
+  for (const skill of [...SESSION_SKILLS, 'plot-panel', 'feature-shapes']) assert.ok(skills.includes(skill), `${skill} is not read: ${skills.join(', ')}`);
+});
+
+test("init agent: the settings file allows every script call the sessions' skills write", () => {
+  const root = sandbox('skills');
+  writeConfig(root, { boardSession: true }, { PLOT_SCRIPTS_DIR: INSTALL_B });
+  const calls = skillCalls(INSTALL_B);
+  assert.ok(calls.length >= 15, `read only ${calls.length} calls from the skills`);
+  assert.ok(calls.includes(`node ${INSTALL_B}/board/plot-panel.mjs check x`), calls.join('\n'));
+  assert.ok(calls.includes(`node ${INSTALL_B}/board/plot-panel.mjs reconcile x`), calls.join('\n'));
+  for (const command of calls) assert.ok(permits(root, command), `the settings refuse ${command}`);
 });

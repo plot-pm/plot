@@ -6,6 +6,7 @@ import {
   type AdoptionReadings,
   type AdoptionResult,
   type AgentReadings,
+  type AdoptionFile,
   type PersonReading,
   AGENT_SETTINGS_PATH,
 } from '@plot-pm/domain/rules/adoption';
@@ -66,30 +67,47 @@ export interface Request {
   readonly unattended: boolean;
   /** Who is adopting, where the caller already read it; read through the ports otherwise. */
   readonly person: PersonReading | null;
-  /** Where Plot's scripts are and whether a settings file exists, where the caller already read them; read from disk otherwise. */
+  /** What the repository's settings file holds, where the caller already read it; read from disk otherwise. */
   readonly agent: AgentReadings | null;
   /** Whether `--dry-run` is set: the decision is printed and no file is created. */
   readonly dryRun: boolean;
 }
 
 /**
- * The shipped scripts directory: this bundle sits at `<plugin>/skills/plot/scripts/board/`.
+ * Read one file's text.
  *
- * @returns `PLOT_SCRIPTS_DIR` where it is set, the bundle's parent directory otherwise.
+ * @param target the file's absolute path
+ * @returns the text, `null` where no file exists, or `''` where it exists and does not read
  */
-export const shippedScriptsDir = (): string =>
-  process.env.PLOT_SCRIPTS_DIR ?? resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const textOf = (target: string): string | null => {
+  if (!existsSync(target)) return null;
+  try {
+    return readFileSync(target, 'utf8');
+  } catch {
+    return '';
+  }
+};
 
 /**
- * Read where Plot's scripts are, and whether the repository has a settings file.
+ * The directory that holds the shipped scripts: `PLOT_SCRIPTS_DIR` where it is
+ * set, otherwise the parent of the bundle's own directory.
+ *
+ * @returns the directory, as given or resolved from the bundle's path.
+ */
+export const shippedScriptsDir = (): string => process.env.PLOT_SCRIPTS_DIR ?? resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/**
+ * Read where the scripts are installed and what the repository's settings file holds.
  *
  * @param repoRoot the repository's root
- * @param scriptsDir the shipped scripts directory, absolute
- * @returns the readings
+ * @param scriptsDir the directory that holds the shipped scripts
+ * @returns `scriptsDir` made absolute, and the settings file's text: `null`
+ *   where no file exists, or `''` where it exists and does not read — which
+ *   the rule keeps as a file that does not parse
  */
-export const readAgent = (repoRoot: string, scriptsDir: string): AgentReadings => ({
+export const readAgent = (repoRoot: string, scriptsDir: string = shippedScriptsDir()): AgentReadings => ({
   scriptsDir: resolve(scriptsDir),
-  settingsPresent: existsSync(join(repoRoot, AGENT_SETTINGS_PATH)),
+  settings: textOf(join(repoRoot, AGENT_SETTINGS_PATH)),
 });
 
 /**
@@ -101,7 +119,10 @@ export const readAgent = (repoRoot: string, scriptsDir: string): AgentReadings =
 const agentFrom = (value: unknown): AgentReadings | null => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const given = value as Record<string, unknown>;
-  return { scriptsDir: stringOr(given.scriptsDir), settingsPresent: given.settingsPresent === true };
+  return {
+    scriptsDir: typeof given.scriptsDir === 'string' ? given.scriptsDir : '',
+    settings: typeof given.settings === 'string' ? given.settings : null,
+  };
 };
 
 /** The reading a request carries where nobody read the person. */
@@ -252,7 +273,7 @@ export const decide = (request: Request): AdoptionResult => {
     answers: request.answers,
     unattended: request.unattended,
     person: request.person ?? UNREAD_PERSON,
-    agent: request.agent ?? { scriptsDir: '', settingsPresent: false },
+    agent: request.agent ?? { scriptsDir: '', settings: null },
   };
   return composeAdoption(input);
 };
@@ -270,9 +291,10 @@ export const decide = (request: Request): AdoptionResult => {
  * would be re-deriving what the rule already answered.
  *
  * A DECIDED ADOPTION CREATES ITS FILES HERE, before it prints, unless the
- * request is a dry run. Each file is created with an exclusive write, so a file
- * that appeared after the reading is kept rather than overwritten, and the
- * answer's `files` lists the paths this run created.
+ * request is a dry run. A file is created with an exclusive write, so a file
+ * that appeared after the reading is kept rather than overwritten. A file that
+ * names the text it replaces is written only where the file still holds that
+ * text. The answer's `created` lists the paths this run wrote.
  *
  * @param text the whole of stdin
  * @param write where the answer goes
@@ -296,7 +318,7 @@ export const run = (
   const result = decide({
     ...request,
     person: request.person ?? person,
-    agent: request.agent ?? readAgent(repoRoot, shippedScriptsDir()),
+    agent: request.agent ?? readAgent(repoRoot),
   });
   if (isAdoptionRefusal(result)) {
     write(`${JSON.stringify(result)}\n`);
@@ -309,16 +331,22 @@ export const run = (
 };
 
 /**
- * Create each file that does not exist.
+ * Create each file that does not exist, and replace each file that still holds the text it replaces.
  *
  * @param repoRoot the repository root
  * @param files the files the rule decided
- * @returns the paths created; a path that exists is skipped
+ * @returns the paths written; a path that exists is skipped unless the file
+ *   names the text it replaces and the file still holds exactly that text
  * @throws on a write failure other than the file existing
  */
-const createFiles = (repoRoot: string, files: readonly { path: string; content: string }[]): string[] =>
+const createFiles = (repoRoot: string, files: readonly AdoptionFile[]): string[] =>
   files.flatMap((f) => {
     const target = join(repoRoot, f.path);
+    if (f.replaces !== undefined) {
+      if (textOf(target) !== f.replaces) return [];
+      writeFileSync(target, f.content);
+      return [f.path];
+    }
     mkdirSync(dirname(target), { recursive: true });
     try {
       writeFileSync(target, f.content, { flag: 'wx' });

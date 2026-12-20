@@ -25,6 +25,7 @@ import { cachedPlanMetas, cachedRefs, freshWalkCache, readRefSnapshot, snapshotO
 import type { RefState } from '@plot-pm/domain/ports/refs';
 import { listRecordBlobs, readRecordFindings, resolveRecordRef, type RecordSource } from '@plot-pm/domain/workflows/record-listing';
 import { licensedSpike, spikeOf } from '@plot-pm/domain/rules/spike';
+import { agentSettingsInstall, type AgentSettingsReading } from '@plot-pm/domain/rules/adoption';
 import { unrecordedSlicePrs } from '@plot-pm/domain/rules/unrecorded-slice-prs';
 import { sliceRecordedPrs } from '@plot-pm/domain/rules/recorded-slice-prs';
 import { withClaimLines } from '@plot-pm/domain/rules/cross-repo-reference';
@@ -391,7 +392,8 @@ export const scriptsFor = (opts: BuildBoardOptions): Scripts => configFor(opts);
  *
  * Reads the `Agent settings` key through {@link readConfigAsync}, resolves a
  * relative value against `opts.repoRoot`, and checks that the file exists. On
- * success it assigns the absolute path to `PLOT_AGENT_SETTINGS`. Every agent
+ * success it assigns the absolute path to `PLOT_AGENT_SETTINGS`. It never
+ * writes the file: only `/plot-init` does. Every agent
  * command interpolates `${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"}`,
  * and every agent spawn inherits this process's environment, so no spawn site
  * reads the key itself.
@@ -428,6 +430,29 @@ export const primeAgentSettings = async (
   } catch (err: unknown) {
     warn(`[board] could not resolve the agent settings file: ${String(err)}`);
     return undefined;
+  }
+};
+
+/**
+ * Reads the install that the declared `Agent settings` file records, and
+ * whether it exists on this machine.
+ *
+ * Reads the `Agent settings` key through {@link readConfigAsync}, resolves it
+ * against `opts.repoRoot`, and reads the file. Writes nothing and never throws.
+ *
+ * @param opts - where the repository and the scripts are.
+ * @returns the recorded scripts directory and whether it exists; `install` is
+ *   `null` where no key is declared, the file is missing or unreadable, or it
+ *   records no install.
+ */
+export const readAgentSettings = async (opts: BuildBoardOptions): Promise<AgentSettingsReading> => {
+  try {
+    const declared = await readConfigAsync(opts, 'Agent settings', '');
+    if (declared === '') return { install: null, installExists: false };
+    const install = agentSettingsInstall(fs.readFileSync(path.resolve(opts.repoRoot, declared), 'utf8'));
+    return { install, installExists: install !== null && fs.existsSync(install) };
+  } catch {
+    return { install: null, installExists: false };
   }
 };
 
