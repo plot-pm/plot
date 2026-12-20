@@ -42,7 +42,7 @@ Each slice is as the path plan's panel and review left it; the slice lines below
 
 ### MoSCoW tier on the board
 
-- `feature/the-board-shows-the-moscow-tier` — under a sprint filter, a row shows its MoSCoW tier as a one-letter prefix and rows sort by tier (#4295) <!-- builds: the tier property and its prefix --> <!-- tests: fails first. Under a sprint filter, a Must plan sorts before a Should plan and shows `M`; without a filter no prefix shows -->
+- `feature/the-board-shows-the-moscow-tier` — under a sprint filter, a row shows its MoSCoW tier as a one-letter prefix and rows sort by tier (#4295) <!-- builds: the tier property and its prefix --> <!-- tests: fails first. Under a sprint filter, a Must plan sorts before a Should plan and shows `M`; without a filter no prefix shows --> → #4348
 
 ## Notes
 
