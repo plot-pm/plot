@@ -38,7 +38,7 @@ and changes nothing.
 |-------|-----------|-------|
 | 1. Probe | Small | One script call, JSON out |
 | 2. Propose and confirm | Mid | Turning signals into a proposal is judgment. The thresholds and the default-branch comparison are `proposeStack`'s, and reading its answers is transcription |
-| 3. Write config and skeleton | Small | One script call: `plot-write-config.sh` owns the config section, the `People` entry and the `.gitignore` line. Composing the answers file from step 2 is transcription; every decision inside the write is `composeAdoption`'s |
+| 3. Write config and skeleton | Small | One question and one script call: `plot-write-config.sh` owns the config section, the `People` entry, the `.gitignore` line, and on a yes the agent commands and `.plot/agent-settings.json`. Composing the answers file from step 2 and the one answer is transcription; every decision inside the write is `composeAdoption`'s |
 | 2. The bb CLI | Small | Reading `bbCli` from the `plot-propose-stack.mjs` answer is transcription; the state is `proposeBbCli`'s. The install runs only on a yes, and `shadowed` runs nothing |
 | 2b. State branch | Mid | One script call, JSON out. Wording the proposal and the delete offer is judgment; every decision — restricted, unverified, non-branch warning — is `proposeStateBranch`'s, and an unverified answer is never read as unrestricted |
 | 4. Offer extensions | Mid | Deciding what the repo actually needs |
@@ -563,7 +563,8 @@ cat > /tmp/plot-answers.json <<'JSON'
   "ticketPrefixes": ["QUACDS", "QUAWEB"],
   "ci": "",
   "worktreeRoot": "",
-  "mainBranch": ""
+  "mainBranch": "",
+  "boardSession": false
 }
 JSON
 
@@ -655,7 +656,31 @@ touch docs/plans/active/.gitkeep docs/plans/delivered/.gitkeep
 `null` there means there was no hub doc to sample, which is not the same
 reading as English — leave the template's wording alone.
 
-**The `Implement command` is not written, and the report names it.** The board's Write brief and Start work run `/plot-implement <slug>` through this key, and with no key both actions refuse and name it. The key starts no automatic pass. Its value is an agent command that runs one prompt, the prompt appended as its last argument, so it names a harness, and Plot ships no harness-neutral command for one prompt. Tell the operator to declare it in `## Plot Config` with their own harness's one-prompt command. A repository that already declares it keeps its value.
+**The agent commands are asked once, and written only on a yes.** The board's Create plan runs `/plot-idea` through `Idea command`, Start work runs `/plot-implement <slug>` through `Implement command`, Create story reads `Story command`, and Interrogate reads `Interrogate command`. With no key, each button refuses and names the key. `Brief command`, `Verify command` and `Design command` are read by an installed extension. Ask the person once, before the write, for all seven: *May the board start a Claude Code session?* The default is no. Run the command with `--dry-run` first and show the person the values it would write:
+
+```
+- **Idea command:** PLOT_UNATTENDED=1 claude -p --model sonnet ${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"} --permission-mode acceptEdits
+- **Implement command:** PLOT_UNATTENDED=1 claude -p --model opus ${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"} --permission-mode acceptEdits
+- **Story command:** PLOT_UNATTENDED=1 claude -p --model sonnet ${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"} --permission-mode acceptEdits
+- **Interrogate command:** PLOT_UNATTENDED=1 claude -p --model sonnet ${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"} --permission-mode acceptEdits
+- **Agent settings:** .plot/agent-settings.json
+<!-- The keys below are read by an installed extension -->
+- **Brief command:** PLOT_UNATTENDED=1 claude -p --model sonnet ${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"} --permission-mode acceptEdits
+- **Verify command:** PLOT_UNATTENDED=1 claude -p --model opus ${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"} --permission-mode acceptEdits
+- **Design command:** PLOT_UNATTENDED=1 claude -p --model sonnet ${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"} --permission-mode acceptEdits
+```
+
+On a yes, put `"boardSession": true` in the answers file. The command then writes the eight keys and creates `.plot/agent-settings.json`. All seven commands share that file. At its start, the board reads `Agent settings`, resolves a relative path against the repository root, and sets `PLOT_AGENT_SETTINGS` to the absolute path when the file exists; each command passes it to `--settings`. Where the file is missing, the board logs a warning that names the path, and the sessions start without `--settings`. On a no, put `false`: the command writes none of the eight keys and no file, and every button keeps its refusal.
+
+**The settings file allows what the two skills run, and denies the rest by name.** Its `permissions.allow` list names the `git` subcommands that `/plot-idea` and `/plot-implement` run (`status`, `diff`, `log`, `show`, `cat-file`, `ls-tree`, `ls-remote`, `rev-parse`, `merge-base`, `fetch`, `checkout`, `switch`, `worktree add`, `worktree list`, `worktree remove`, `add`, `commit`, `push`, and the reads of `git config`), the reads `gh pr view` and `gh issue view`, and the scripts and bundles in Plot's shipped scripts directory, resolved from the installed plugin. Its `permissions.deny` list refuses a forced or deleting `git push`, `git reset --hard`, a discarding checkout or switch, a forced `git worktree remove`, `git branch -d` and `-D`, every `gh repo` and `gh api` call, and every `gh` delete. A deny rule wins over an allow rule. A Create plan session reads issue text that anyone can write on a public repository, so the list grants no command that destroys work. A `claude -p` session has no person to answer a permission prompt, so a command outside the list stops the session.
+
+**The permission mode is `acceptEdits`, never `bypassPermissions`.** `bypassPermissions` lets a session that a button started run any command, with no list to refuse from. Plot ships no harness-neutral command, so the values name `claude`. A person on another harness answers no and declares their own keys in `## Plot Config`.
+
+**An existing `.plot/agent-settings.json` is kept.** The command never overwrites it and names it in `gaps`; report that line. The JSON's `created` list names the files this run created.
+
+**Unattended, skip the question.** Put `false` in the answers file. The command writes none of the keys and no file, and its `unasked` list carries the line to print:
+
+> `PLOT-UNASKED: May the board start a Claude Code session? — refused — a session runs commands on the operator's machine; no Idea, Implement, Story, Interrogate, Brief, Verify or Design command written, declare them in ## Plot Config`
 
 **The `People` entry names the person adopting**, so the first approval in the repository names its reviewer. The command reads it and the answers file carries nothing for it: the handle is the host login (`plot-host.sh account`, through the host port) and the spelling is `git config user.name`. The entry is `<handle> = <Name>`, the format `plot-config.sh` documents.
 
@@ -893,6 +918,7 @@ node ../plot/scripts/board/plot-board-offer.mjs --answer yes   # or --answer no
   human knows which gate a merge.
 - **Never start the board without a yes.** Step 6 asks once; unattended, the entry prints the step's unasked line and starts nothing.
 - **Never invent a `People` handle.** A login that does not read writes no entry, and the gap is reported.
+- **Never write an agent command without a yes, and never with `bypassPermissions`.** Step 3 asks once and the default is no; unattended, nothing is written and the unasked line is printed. `acceptEdits` with the allow and deny lists in `.plot/agent-settings.json` is the only mode init writes.
 - **Never claim a detected value is certain.** Everything from the probe is a
   proposal.
 - **Never propose `Tracker` or `CI` without the evidence behind it.** A bare
@@ -951,6 +977,7 @@ node ../plot/scripts/board/plot-board-offer.mjs --answer yes   # or --answer no
 | Writing an ignore line for an absolute worktree root | The line matches nothing — the desks are outside the repository | Say no rule is needed and write none |
 | Printing the board URL from the start's exit code | The server exits 0 on a busy port, so a URL is printed for a board that never started | `plot-board-offer.mjs`; `plot-boardctl.sh --start` proves the start by fetching `/api/board` |
 | Writing `.plot/worker-prompt.sh`, role files or `Worker command` at adoption | A single developer gets files for a fleet the one-person path does not run | Init writes none of them; `plot-install-prompt.sh` and `plot-adopt.mjs roles` stay for a later fleet |
+| Writing an agent command with `bypassPermissions`, or with no settings file | A button starts a session that runs any command; or, under `acceptEdits` alone, the session stops at its first `git` call | Ask once; on a yes the command writes all seven commands, `acceptEdits`, and the allow and deny lists together |
 | Leaving `Tracker` at the default when a prefix recurs | The team gets `trackerNone`, which answers `unaskable` on every issue operation and reads the same as having no tracker | Propose `Tracker: jira` from the measured prefix, with its count |
 | Proposing `Tracker: jira` as a bare word | A reader cannot tell a measurement from a guess, so the whole proposal loses trust | Print the evidence: `jira (QUACDS in 38 of 80 subjects)` |
 | Asking which tracker when the prefix already recurs | Interrogates the user about something the probe read | Propose from the signal; ask only for the base URL |

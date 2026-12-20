@@ -2,7 +2,7 @@ import { readdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { scriptsFor, primeAgentSettings, refsFor, hostFor } from '../board.ts';
+import { primeAgentSettings, refsFor, hostFor } from '../board.ts';
 import { estateFromEnv } from '../estate.ts';
 import { loadAndStartExtensions, registerBoardReadings } from '../board-composition.ts';
 import { leaveBoardRunsToTheBoard } from '../board-run.ts';
@@ -519,7 +519,7 @@ export const run = async (
   // `process.env.PLOT_AGENT_SETTINGS` never reaches here, because this artifact
   // runs as its own `node`.
   //
-  // AWAITED, unlike the board's fire-and-forget assignment at `index.ts:131`.
+  // AWAITED, unlike the board's fire-and-forget assignment in `index.ts`.
   // There the process is long-lived and the first spawn is a request away; here
   // the dispatch happens INSIDE the `askOnce` below, so an unawaited resolve
   // would race the agents it is meant to configure and lose on a fast estate.
@@ -527,7 +527,7 @@ export const run = async (
   // STDOUT CARRIES THE ANSWER AND NOTHING ELSE. `plot-deliver.sh` and every
   // other caller parse it as one JSON document, so the announcement goes to
   // stderr; on stdout it turned a `deliverable: true` into a refusal.
-  await primeAgentSettings(scriptsFor(opts), process.env, (s) => console.error(s));
+  await primeAgentSettings(opts, process.env, (s) => console.error(s));
 
   // The extensions the board loads, so their readings (the pulse, the fleet
   // state) answer here as they answer there. Their log goes to stderr.

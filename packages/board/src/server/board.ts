@@ -389,59 +389,47 @@ export const scriptsFor = (opts: BuildBoardOptions): Scripts => configFor(opts);
  * Resolves the settings file every agent this process starts will receive, and
  * assigns it to the environment those agents inherit.
  *
- * Every agent-runner command is a `claude -p` session and inherits every
- * `SessionStart` hook the operator's plugins declare. Measured 2026-09-30, one
- * plugin's lockless sync ran three times at once at ~300% CPU each, the
- * 1-minute load reached 195, and the supervisor did not tick for 12 minutes. The
- * `Agent settings` key is how a project names what its agents start without.
+ * Reads the `Agent settings` key through {@link readConfigAsync}, resolves a
+ * relative value against `opts.repoRoot`, and checks that the file exists. On
+ * success it assigns the absolute path to `PLOT_AGENT_SETTINGS`. Every agent
+ * command interpolates `${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"}`,
+ * and every agent spawn inherits this process's environment, so no spawn site
+ * reads the key itself.
  *
- * **NO SPAWN SITE IS EDITED.** This sets `PLOT_AGENT_SETTINGS` once and the ten
- * agent-runner spawns inherit it: eight spread `process.env` into their `env`,
- * and two pass no `env` at all. Teaching each site to append `--settings` would
- * need a rule recognising `claude` inside `PLOT_UNATTENDED=1 claude -p …`,
- * `env …`, an absolute path, a wrapper and `npx`. A variable needs no
- * recognition, and each configured command interpolates
- * `${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"}` itself.
+ * The board calls it at startup, and `entry/main.ts` calls it again because
+ * `plot-ask.mjs fleet` dispatches agents from its own process.
  *
- * **ONE FUNCTION, TWO PROCESSES.** The board assigns it at startup and
- * `entry/main.ts` assigns it again, because `plot-ask.mjs fleet` runs
- * `maybeAutoDispatch` in its OWN node process which the board's `process.env`
- * never reaches. A second copy of this reading is what would drift.
+ * It never throws. An absent key, a missing file or a failed read leaves the
+ * variable unchanged, and the agents start without `--settings`.
  *
- * **It never throws.** A failed resolve is not fatal: the agents start without
- * the flag, exactly as they did before this existed.
- *
- * @param scripts - the Scripts port; its `agentSettings` operation names the resolver.
+ * @param opts - where the repository and the scripts are.
  * @param env - the environment to assign into; defaults to this process's.
  * @param log - where a resolved path is announced.
- * @param warn - where a refusal or a failure is named.
+ * @param warn - where a declared path with no file, or a failed read, is named.
  * @returns the resolved absolute path, or undefined when none travels.
  */
-export async function primeAgentSettings(
-  scripts: Scripts,
+export const primeAgentSettings = async (
+  opts: BuildBoardOptions,
   env: Record<string, string | undefined> = process.env,
   log: (s: string) => void = (s) => console.log(s),
   warn: (s: string) => void = (s) => console.warn(s),
-): Promise<string | undefined> {
+): Promise<string | undefined> => {
   try {
-    const { stdout, stderr, code } = await scripts.agentSettings();
-    const resolved = stdout.trim();
-    // EXIT 3 IS A REFUSAL; EXIT 0 WITH NO PATH IS AN ABSENT KEY. Reading stdout's
-    // emptiness alone cannot tell them apart, and only the first belongs in a log.
-    if (code === 0 && resolved !== '') {
-      env.PLOT_AGENT_SETTINGS = resolved;
-      log(`[board] agents start with settings: ${resolved}`);
-      return resolved;
+    const declared = await readConfigAsync(opts, 'Agent settings', '');
+    if (declared === '') return undefined;
+    const resolved = path.resolve(opts.repoRoot, declared);
+    if (!fs.statSync(resolved, { throwIfNoEntry: false })?.isFile()) {
+      warn(`[board] agents start without a settings file: Agent settings names ${resolved}, and no file is there`);
+      return undefined;
     }
-    if (code !== 0) {
-      warn(`[board] agents start without a settings file: ${stderr.trim()}`);
-    }
-    return undefined;
+    env.PLOT_AGENT_SETTINGS = resolved;
+    log(`[board] agents start with settings: ${resolved}`);
+    return resolved;
   } catch (err: unknown) {
     warn(`[board] could not resolve the agent settings file: ${String(err)}`);
     return undefined;
   }
-}
+};
 
 /**
  * The host reader for these options — the caller's, or this repository's.

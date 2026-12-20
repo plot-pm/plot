@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AGENT_SETTINGS_PATH,
+  BOARD_SESSION_UNASKED,
+  EXTENSION_KEYS_NOTE,
+  agentSettingsContent,
   DEFAULT_WORKTREE_ROOT,
   composeAdoption,
   ignoreLineFor,
@@ -37,6 +41,7 @@ const answers = (over: Partial<AdoptionAnswers> = {}): AdoptionAnswers => ({
   // writes no `Main branch` key, and the two that are about this question say so
   // explicitly rather than relying on the default.
   mainBranch: '',
+  boardSession: false,
   ...over,
 });
 
@@ -116,6 +121,7 @@ const input = (over: Partial<AdoptionInput> = {}): AdoptionInput => ({
   answers: answers(),
   unattended: false,
   person: { handle: 'ada', name: 'Ada Lovelace', why: '' },
+  agent: { scriptsDir: '/opt/plot/skills/plot/scripts', settingsPresent: false },
   ...over,
 });
 
@@ -758,5 +764,93 @@ describe('composeAdoption — the bb CLI gap', () => {
     expect(fromWire).toEqual(asked);
     if (isAdoptionRefusal(asked)) throw new Error(asked.detail);
     expect(bbGaps(asked.gaps)).toEqual([]);
+  });
+});
+
+describe('the agent commands the board runs', () => {
+  const decided = (over: Partial<AdoptionInput>) => {
+    const result = composeAdoption(input(over));
+    if (isAdoptionRefusal(result)) throw new Error(`refused: ${result.detail}`);
+    return result;
+  };
+  const COMMANDS = ['Idea command', 'Implement command', 'Story command', 'Interrogate command', 'Brief command', 'Verify command', 'Design command'];
+  const KEYS = [...COMMANDS, 'Agent settings'];
+  const settings = (content: string) => (JSON.parse(content) as { permissions: { allow: string[]; deny: string[] } }).permissions;
+
+  it('writes none of the eight keys and no file where nobody said yes', () => {
+    const result = decided({});
+    expect(result.keys.filter((k) => KEYS.includes(k.key))).toEqual([]);
+    expect(result.files).toEqual([]);
+    expect(result.unasked).toEqual([]);
+  });
+
+  it('writes all seven commands with their model, --settings from PLOT_AGENT_SETTINGS and acceptEdits, never bypassPermissions', () => {
+    const result = decided({ answers: answers({ boardSession: true }) });
+    const command = (model: string) =>
+      `PLOT_UNATTENDED=1 claude -p --model ${model} \${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"} --permission-mode acceptEdits`;
+    expect(Object.fromEntries(COMMANDS.map((key) => [key, valueOf(result, key)]))).toEqual({
+      'Idea command': command('sonnet'),
+      'Implement command': command('opus'),
+      'Story command': command('sonnet'),
+      'Interrogate command': command('sonnet'),
+      'Brief command': command('sonnet'),
+      'Verify command': command('opus'),
+      'Design command': command('sonnet'),
+    });
+    expect(valueOf(result, 'Agent settings')).toBe(AGENT_SETTINGS_PATH);
+    expect(result.keys.some((k) => k.value.includes('bypassPermissions'))).toBe(false);
+  });
+
+  it('writes the three extension keys last, under the note that names no extension', () => {
+    const result = decided({ answers: answers({ boardSession: true }) });
+    expect(result.keys.slice(-4).map((k) => [k.key, k.note])).toEqual([
+      ['Agent settings', undefined],
+      ['Brief command', EXTENSION_KEYS_NOTE],
+      ['Verify command', undefined],
+      ['Design command', undefined],
+    ]);
+    expect(EXTENSION_KEYS_NOTE).toBe('The keys below are read by an installed extension');
+  });
+
+  it('creates the settings file with the narrowed allow list and the deny list', () => {
+    const result = decided({ answers: answers({ boardSession: true }) });
+    expect(result.files.map((f) => f.path)).toEqual([AGENT_SETTINGS_PATH]);
+    const { allow, deny } = settings(result.files[0]!.content);
+    expect(allow).not.toContain('Bash(git *)');
+    expect(allow).not.toContain('Bash(gh *)');
+    expect(allow).toContain('Bash(git push *)');
+    expect(allow.slice(-2)).toEqual(['Bash(/opt/plot/skills/plot/scripts/*)', 'Bash(node /opt/plot/skills/plot/scripts/*)']);
+    expect(deny).toEqual(expect.arrayContaining(['Bash(git push --force*)', 'Bash(git reset --hard*)', 'Bash(gh repo *)', 'Bash(gh api *)']));
+    expect(agentSettingsContent('/opt/plot/skills/plot/scripts/')).toBe(result.files[0]!.content);
+  });
+
+  it('keeps an existing settings file and names it in the gaps', () => {
+    const result = decided({
+      answers: answers({ boardSession: true }),
+      agent: { scriptsDir: '/opt/plot/skills/plot/scripts', settingsPresent: true },
+    });
+    expect(result.files).toEqual([]);
+    expect(valueOf(result, 'Idea command')).toBeDefined();
+    expect(result.gaps.some((g) => g.startsWith(`Agent settings: ${AGENT_SETTINGS_PATH} exists and is kept`))).toBe(true);
+  });
+
+  it('writes no key where the scripts directory did not resolve, and names the gap', () => {
+    const result = decided({
+      answers: answers({ boardSession: true }),
+      agent: { scriptsDir: '', settingsPresent: false },
+    });
+    expect(result.keys.filter((k) => KEYS.includes(k.key))).toEqual([]);
+    expect(result.files).toEqual([]);
+    expect(result.gaps.some((g) => g.startsWith('no agent command written'))).toBe(true);
+  });
+
+  it('asks nothing unattended: no key, no file, and the PLOT-UNASKED line, even beside a yes', () => {
+    const result = decided({ unattended: true, answers: answers({ boardSession: true }) });
+    expect(result.keys.filter((k) => KEYS.includes(k.key))).toEqual([]);
+    expect(result.files).toEqual([]);
+    expect(result.unasked).toContain(BOARD_SESSION_UNASKED);
+    expect(BOARD_SESSION_UNASKED).toBe(
+      "PLOT-UNASKED: May the board start a Claude Code session? — refused — a session runs commands on the operator's machine; no Idea, Implement, Story, Interrogate, Brief, Verify or Design command written, declare them in ## Plot Config",
+    );
   });
 });
