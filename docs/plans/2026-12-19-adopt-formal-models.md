@@ -83,7 +83,7 @@ The study in [`docs/domain/model/`](../domain/model/README.md) wrote four models
 
 ### The other bookings are read
 
-- `bug/the-other-bookings-are-read` — reads every caller of `commitAndPush` against `[decision-book-on-the-text-written-onto]`, and `approve`'s readings beyond the phase; fixes none of them: each caller of the same shape becomes a ticket labelled `ai-generated`; states the rule in `CLAUDE.md`; adds the gate that lists every caller with its scenario test or its ticket <!-- builds: the caller table in this plan's Notes, the rule in CLAUDE.md, the commitAndPush caller gate --> <!-- tests: fails first. The gate fails on a fixture caller of commitAndPush that the list does not name; the real callers pass -->
+- `bug/the-other-bookings-are-read` — reads every caller of `commitAndPush` against `[decision-book-on-the-text-written-onto]`, and `approve`'s readings beyond the phase; fixes none of them: each caller of the same shape becomes a ticket labelled `ai-generated`; states the rule in `CLAUDE.md`; adds the gate that lists every caller with its scenario test or its ticket <!-- builds: the caller table in this plan's Notes, the rule in CLAUDE.md, the commitAndPush caller gate --> <!-- tests: fails first. The gate fails on a fixture caller of commitAndPush that the list does not name; the real callers pass --> → #4331
 
 ### The skill's claim excludes
 
