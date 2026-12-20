@@ -42,7 +42,7 @@ Each slice is as the path plan's panel and review left it; the slice lines below
 
 ### Session routes refuse stale settings
 
-- `bug/the-session-routes-refuse-stale-settings` — `POST /api/idea`, `/api/story`, `/api/interrogate` and `/api/implement` refuse by name, before they start a session, when the agent settings point to an install that no longer exists; the refusal comes from the same domain property that disables the four buttons (#4340) <!-- builds: the refusal in the four route handlers, read from the board's agent-session property --> <!-- tests: fails first. Each of the four routes answers a named refusal and starts no session when the recorded install path is gone; each starts its session when the path exists -->
+- `bug/the-session-routes-refuse-stale-settings` — `POST /api/idea`, `/api/story`, `/api/interrogate` and `/api/implement` refuse by name, before they start a session, when the agent settings point to an install that no longer exists; the refusal comes from the same domain property that disables the four buttons (#4340) <!-- builds: the refusal in the four route handlers, read from the board's agent-session property --> <!-- tests: fails first. Each of the four routes answers a named refusal and starts no session when the recorded install path is gone; each starts its session when the path exists --> → #4350
 
 ## Notes
 
