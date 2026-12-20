@@ -337,7 +337,7 @@ for (const d of DEFAULTS) {
 // Links
 // ---------------------------------------------------------------------------
 
-const LINKED_FILES = ['README.md', PAGE, 'docs/fleet-user-test.md', 'skills/plot/README.md', 'skills/plot/docs/quickstart.md', 'skills/plot/MANIFESTO.md'];
+const LINKED_FILES = ['README.md', PAGE, 'docs/internal/fleet-user-test.md', 'skills/plot/README.md', 'skills/plot/docs/quickstart.md', 'skills/plot/MANIFESTO.md'];
 
 test('every relative link of the six files resolves to a file in the repository', () => {
   const broken = [];

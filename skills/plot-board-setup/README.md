@@ -3,7 +3,7 @@
 Board adoption for a project that already has Plot. `SKILL.md` is the
 agent-facing instruction; this file is why it looks the way it does.
 
-Design spec: `docs/superpowers/specs/2026-08-18-plot-board-setup-design.md`
+Design spec: `docs/internal/superpowers/specs/2026-08-18-plot-board-setup-design.md`
 
 ## Where `--start` went
 

@@ -76,7 +76,7 @@ for s in plot-approve plot-deliver plot-reap plot-release-refs plot-sprint-relea
 done
 ```
 
-**Six answer non-zero. `plot-sprint-release.sh` answers 0, and that is a known hole** — `scoreItem` exists in the domain with **no production caller**, while 12 lines of bash decide every sprint item's status. The two already disagree on an item with no plan. See [`a-sprint-item-has-one-scorer`](plans/2026-09-07-a-sprint-item-has-one-scorer.md).
+**Six answer non-zero. `plot-sprint-release.sh` answers 0, and that is a known hole** — `scoreItem` exists in the domain with **no production caller**, while 12 lines of bash decide every sprint item's status. The two already disagree on an item with no plan. See [`a-sprint-item-has-one-scorer`](../plans/2026-09-07-a-sprint-item-has-one-scorer.md).
 
 **This is the sprint's own goal, unmet in one place.** Decide explicitly whether 2.14.0 ships with it.
 
