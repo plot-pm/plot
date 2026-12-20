@@ -2,10 +2,17 @@ import { describe, it, expect } from 'vitest';
 import { COLUMN_LIMIT, truncateColumn } from '../../src/app/components/Board.tsx';
 import { phaseDateOf, leadingDate } from '../../src/server/board.ts';
 import { PlanMetaSchema, type Card, type Phase } from '../../src/contract/schema.ts';
+import { planCreated } from '@plot-pm/domain/rules/row-order';
 
-const card = (slug: string, phaseDate = '', phase: Phase = 'Released'): Card => ({
+const card = (slug: string, created = '', phase: Phase = 'Released', phaseDate = ''): Card => ({
   slug, title: slug, type: 'feature', phase, path: `docs/plans/${slug}.md`,
-  prs: [], phaseDate,
+  prs: [], phaseDate, created,
+});
+
+/** A card as the server builds it: its creation date read from the file name. */
+const planAt = (path: string, phaseDate: string): Card => ({
+  slug: path, title: path, type: 'feature', phase: 'Development', path,
+  prs: [], phaseDate, created: planCreated(path),
 });
 
 const meta = (over: Record<string, unknown> = {}) =>
@@ -83,7 +90,7 @@ describe('truncateColumn — what a long column shows', () => {
   });
 
   it('sorts a dateless card LAST rather than first', () => {
-    // "" means the plan records no date for its phase. Unknown must not
+    // "" means the plan's file name carries no date. Unknown must not
     // displace a known date out of the visible set — the same rule the fleet's
     // row sort follows for a null age: *we do not know* is not *newest*.
     const view = truncateColumn([card('nodate', ''), card('dated', '2026-01-01')], { limit: 1 });
@@ -120,6 +127,27 @@ describe('truncateColumn — what a long column shows', () => {
       expect(view.visible.length + view.hidden).toBe(n);
       expect(view.total).toBe(n);
     }
+  });
+});
+
+describe('truncateColumn — plans sort by age', () => {
+  it('orders two plans by creation when their phase dates say the opposite', () => {
+    // A was written first and moved phase last; B the other way round. An
+    // order by phase date puts A first, and an order by age puts B first.
+    const a = planAt('docs/plans/2026-12-01-a.md', '2026-12-19');
+    const b = planAt('docs/plans/2026-12-10-b.md', '2026-12-11');
+    expect(truncateColumn([a, b]).visible.map((c) => c.path)).toEqual([b.path, a.path]);
+  });
+
+  it('sorts a plan whose file name carries no date last among dated plans', () => {
+    const cards = [
+      planAt('docs/plans/no-date.md', '2026-12-19'),
+      planAt('docs/plans/2026-01-01-old.md', ''),
+      planAt('docs/plans/2026-06-01-newer.md', ''),
+    ];
+    expect(truncateColumn(cards).visible.map((c) => c.path))
+      .toEqual(['docs/plans/2026-06-01-newer.md', 'docs/plans/2026-01-01-old.md', 'docs/plans/no-date.md']);
+    expect(truncateColumn(cards, { limit: 2 }).visible.map((c) => c.path)).not.toContain('docs/plans/no-date.md');
   });
 });
 

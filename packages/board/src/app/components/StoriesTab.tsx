@@ -7,6 +7,7 @@ import { StoryItemCard } from './StoryItemCard.tsx';
 import { TicketItemCard } from './TicketItemCard.tsx';
 import { ColumnPager } from './ColumnPager.tsx';
 import { pageColumn, showNext } from '../lib/column-page.ts';
+import { rowOrderDate } from '@plot-pm/domain/rules/row-order';
 import { TicketModal } from './TicketModal.tsx';
 
 /** Lane metadata for display, in D7's order. */
@@ -305,7 +306,7 @@ export function StoriesTab({
             const key = `tickets:${lane}`;
             const page = pageColumn(rows, {
               shown: shown[key],
-              dateOf: (row) => (lane === 'done' ? row.closedAt : row.createdAt),
+              dateOf: (row) => rowOrderDate({ kind: 'ticket', lane, createdAt: row.createdAt, closedAt: row.closedAt }),
             });
             const visibleRows = page.visible;
             const unloaded = lane === 'done' ? filtered.tickets!.moreCount : 0;
@@ -380,7 +381,7 @@ export function StoriesTab({
           const key = `stories:${group.lane}`;
           const page = pageColumn(group.rows, {
             shown: shown[key],
-            dateOf: (story) => story.updated || story.created,
+            dateOf: (story) => rowOrderDate({ kind: 'story', created: story.created }),
           });
           const visibleStories = page.visible;
           return (
