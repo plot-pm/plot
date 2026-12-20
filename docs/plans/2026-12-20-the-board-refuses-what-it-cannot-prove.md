@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** one-person-one-agent-path
 - **Issue:** #4305, #4340
@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-20, jwloka, plan-PR #4343 merged
 - **Started:** 2026-12-20, Jan Wloka, `bug/a-lost-passkey-can-be-replaced`
 - **Started:** 2026-12-20, Jan Wloka, `bug/the-session-routes-refuse-stale-settings`
+- **Delivered:** 2026-12-20
 
 ## Changelog
 
