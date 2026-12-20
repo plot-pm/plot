@@ -20,6 +20,7 @@
 - **Started:** 2026-12-20, Jan Wloka, `feature/plot-init-offers-the-board`
 - **Started:** 2026-12-20, Jan Wloka, `bug/plot-init-writes-the-agent-commands`
 - **Started:** 2026-12-20, Jan Wloka, `docs/the-docs-index-serves-readers`
+- **Started:** 2026-12-20, Jan Wloka, `bug/the-agent-settings-name-their-scripts`
 
 ## Changelog
 
