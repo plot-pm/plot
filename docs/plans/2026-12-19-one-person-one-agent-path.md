@@ -7,7 +7,7 @@
 - **State:** Approved
 - **Type:** feature
 - **Sprint:** one-person-one-agent-path
-- **Issue:** #4288, #4289, #4290, #4249, #4253, #4251, #4295, #4301, #4305, #4267
+- **Issue:** #4288, #4289, #4290, #4249, #4253, #4251, #4295, #4301, #4305, #4267, #4335
 - **Review:** pr
 - **Impl:** own branches
 - **Rounds:** 1
@@ -99,6 +99,10 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 ### Docs serve readers
 
 - `docs/the-docs-index-serves-readers` — `docs/README.md` indexes the reader documentation and a Contributing section (`docs/domain/`, `docs/shell-and-domain.md`, `docs/definition-of-done.md`); every loose internal file moves to `docs/internal/` (release test lists, `sessionlogs/`, `runs/`, `research/`, `notes/`, `superpowers/`, `fleet-user-test.md` and the rest), with every link and test path updated; `docs/releases/` stays; `automation-spectrum.md` describes the planning core; the adoption guide follows the five-step path, names Node 22.18, and resolves #4301 <!-- builds: docs/README.md, the moves, the adoption guide, automation-spectrum.md --> <!-- tests: a link check over README.md, docs/, skills/, test/, CLAUDE.md and AGENTS.md finds no broken relative link; automation-spectrum.test.ts and the helper-table and plan-heading gates pass -->
+
+### Agent settings name their scripts
+
+- `bug/the-agent-settings-name-their-scripts` — the settings file `/plot-init` writes for board-started sessions replaces `Bash(<scriptsDir>/*)` and `Bash(node <scriptsDir>/*)` with the scripts a Create plan, Create story, Interrogate or Start work session runs, and denies every script that merges, deletes a branch or releases (`plot-host.sh pr-merge` among them); the rules do not depend on the machine's install path, so a plugin update or another checkout keeps them valid; `/plot-init` rewrites a settings file it wrote earlier and keeps one a person wrote; resolves #4335 <!-- builds: agentSettingsContent and agentPermissions, the init step that writes them --> <!-- tests: fails first. A test fails where the generated settings allow plot-host.sh pr-merge or any script with any arguments, or name an absolute install path; a test that a settings file written for one install path still allows the scripts after the path changes -->
 
 ### Path measurement
 
