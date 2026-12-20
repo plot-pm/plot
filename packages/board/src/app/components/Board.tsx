@@ -4,6 +4,7 @@ import type { Board, Card, StoryCard } from '../../contract/schema.ts';
 import { NO_STORY, passesFilter, passesSprintFilter, activeSprintMembership } from '../lib/filters.ts';
 import { boardLinksOf, checksUnaskableOn } from '../lib/plan.ts';
 import { COLUMN_STEP, pageColumn, showNext, type ColumnPage } from '../lib/column-page.ts';
+import { rowOrderDate } from '@plot-pm/domain/rules/row-order';
 import { ColumnPager } from './ColumnPager.tsx';
 import { PlanCard } from './PlanCard.tsx';
 import { PlanSourceLine } from './PlanSourceLine.tsx';
@@ -45,10 +46,9 @@ export type ColumnView = ColumnPage<Card>;
  * A column's cards, most recent first, cut to `limit` — with the remainder
  * counted rather than dropped.
  *
- * Recency is the card's `phaseDate`, picked per phase on the server, so
- * `Released` sorts by release and `Testing` by delivery. Cards that share a
- * date keep the order they arrived in, so they do not swap places between
- * polls. A dateless card sorts last: *we do not know* is not *newest*. The
+ * Recency is the plan's creation date, the card's `created`, read through the
+ * domain's `rowOrderDate`. Cards that share a date keep the order they arrived
+ * in, so they do not swap places between polls. A dateless card sorts last: *we do not know* is not *newest*. The
  * order holds whether or not anything is hidden.
  *
  * A highlighted card is never hidden, wherever it falls in the order: the board
@@ -67,7 +67,7 @@ export function truncateColumn(
 ): ColumnView {
   return pageColumn(cards, {
     shown: limit,
-    dateOf: (card) => card.phaseDate,
+    dateOf: (card) => rowOrderDate({ kind: 'plan', created: card.created }),
     pinned: highlight ? (card) => card.slug === highlight : undefined,
   });
 }
