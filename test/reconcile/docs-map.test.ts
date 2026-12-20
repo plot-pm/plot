@@ -57,8 +57,11 @@ const HTML_EXCEPTIONS: HtmlException[] = [
 ];
 
 // Code is not prose: fenced blocks and inline code spans are removed first, as
-// in docs-links.test.ts.
-const prose = (text: string) => text.replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, '').replace(/`[^`\n]*`/g, '');
+// in docs-links.test.ts, with two CommonMark cases that rule does not read: a
+// fence indented under a list item, and a code span that wraps onto the next
+// line of its paragraph.
+const prose = (text: string) =>
+  text.replace(/^([ \t]*)(```|~~~)[^\n]*\n[\s\S]*?^[ \t]*\2[^\n]*$/gm, '').replace(/`(?:[^`\n]|\n(?![ \t]*\n))*`/g, '');
 
 const targetsOf = (text: string) => {
   const body = prose(text);
@@ -233,6 +236,15 @@ describe('the docs map', () => {
         [MAP]: map('README.md', 'docs/span.md', 'docs/bare.md'),
       });
       assert.deepEqual(violations(root), ['raw HTML in docs/bare.md: <branch>']);
+    });
+
+    test('a placeholder in a fence indented under a list item or in a wrapped code span passes', () => {
+      const root = tree({
+        'README.md': '# R\n',
+        'docs/a.md': '# A\n\n1. Set it:\n\n   ```\n   - **Review app:** <app id>\n   ```\n\n   Read it with `gh api\n   repos/<owner>/<repo>`.\n',
+        [MAP]: map('README.md', 'docs/a.md'),
+      });
+      assert.deepEqual(violations(root), []);
     });
 
     test('an HTML exception allows each listed tag once and fails on a second use and on a stale entry', () => {
