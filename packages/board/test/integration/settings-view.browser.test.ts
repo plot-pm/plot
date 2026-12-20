@@ -53,4 +53,38 @@ describe('the settings view', () => {
       await page.close();
     }
   });
+
+  it('shows one Remove button per declared origin that holds a passkey, and the click removes it', async () => {
+    const TAILNET = 'https://zio.taile33394.ts.net';
+    let stored = [TAILNET];
+    const asked: unknown[] = [];
+    const page = await cat.open('an-empty-estate', {
+      tab: 'planning',
+      route: {
+        '**/api/passkey?origin=*': (route) => route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ registered: true, credentialId: 'cred-1', registeredAt: 'then', rpId: 'localhost', port: Number(new URL(route.request().url()).port), origins: [TAILNET], registeredOrigins: stored }),
+        }),
+        '**/api/passkey/remove': (route) => {
+          asked.push(route.request().postDataJSON());
+          stored = [];
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, origin: TAILNET, removed: true }) });
+        },
+      },
+    });
+    try {
+      await page.getByRole('button', { name: 'Settings' }).click();
+      const remove = page.getByTestId('passkey-remove');
+      await expect.poll(() => remove.count(), { timeout: 10_000 }).toBe(1);
+      expect(await remove.textContent()).toContain(TAILNET);
+      expect(await remove.isEnabled()).toBe(true);
+      await remove.click();
+      await expect.poll(() => page.getByTestId('passkey-message').textContent(), { timeout: 10_000 }).toContain('removed');
+      expect(asked).toEqual([{ origin: TAILNET }]);
+      await expect.poll(() => remove.count(), { timeout: 10_000 }).toBe(0);
+    } finally {
+      await page.close();
+    }
+  });
 });

@@ -1047,7 +1047,8 @@ const EXPECTED_FILES = 44;
 // 231 → 232 on 2026-12-18: the one `it(` in `release-pointer.browser.test.ts` (43 → 44 files): with a listed extension that replaces `release`, the Planning tab shows the pointer line and no Release section, and its link opens the extension's tab. Added, not moved.
 // 232 → 233 on 2026-12-19: the one `it(` added to `plan-card-grammar.browser.test.ts` (#4317): the plan window names State, Sprint, Issue and Shape in header order where the plan declares them, and a plan with an empty sprint shows no Sprint row. Added, not moved; no file was added.
 // 233 → 234 on 2026-12-20: the one `it(` added to `discovery-groups-toggle.browser.test.ts` (#4251): a story lane and a plan column show their rows newest-created first where the creation order disagrees with the activity or phase-date order. Added, not moved; no file was added.
-const EXPECTED_TESTS = 234;
+// 234 → 235 on 2026-12-20: the one `it(` added to `settings-view.browser.test.ts` (#4346): Settings on http://localhost:<port> show one Remove button per declared origin that holds a passkey, and the click removes it. Added, not moved; no file was added.
+const EXPECTED_TESTS = 235;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an

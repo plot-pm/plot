@@ -65,15 +65,33 @@ export const issueEnrolment = async (origin: string): Promise<string> => {
 };
 
 /**
+ * Asks `POST /api/passkey/remove` to delete the stored passkey of one declared origin.
+ *
+ * @param origin - the declared origin whose passkey goes.
+ * @returns the sentence to show the operator.
+ */
+export const removePasskey = async (origin: string): Promise<string> => {
+  const got = await post(boardUrl('/api/passkey/remove'), { origin });
+  if (got.status !== 200) return refusalWording(String(got.body.reason ?? ''), String(got.body.detail ?? ''));
+  return `Passkey for ${origin} removed.`;
+};
+
+/**
  * Registers a platform passkey for the page's origin, or replaces the one registered there.
  *
- * @param held - the registration answer for the page's origin; `registered` means replacing, which needs
- * an assertion from the registered credential first, and `rpId` is the relying party the credential binds to.
+ * @param held - the registration answer for the page's origin; `rpId` is the relying party the credential
+ * binds to.
+ * @param replaceProof - what a Replace sends as its proof, as `passkeySettings` decides it: `assertion`
+ * asks the registered credential to sign first; `code` and `null` ask for no assertion.
  * @param enrolment - the enrolment code a declared origin needs; ignored on `http://localhost:<port>`.
  * @returns the sentence to show the operator.
  */
-export const registerPasskey = async (held: PasskeyRegistration, enrolment?: string): Promise<string> => {
-  const replace = held.registered ? await assertWith(await challenge({ action: 'passkey-replace' })) : undefined;
+export const registerPasskey = async (
+  held: PasskeyRegistration,
+  replaceProof: 'code' | 'assertion' | null,
+  enrolment?: string,
+): Promise<string> => {
+  const replace = replaceProof === 'assertion' ? await assertWith(await challenge({ action: 'passkey-replace' })) : undefined;
   const created = (await navigator.credentials.create({
     publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
