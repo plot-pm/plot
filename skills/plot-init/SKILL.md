@@ -38,12 +38,12 @@ and changes nothing.
 |-------|-----------|-------|
 | 1. Probe | Small | One script call, JSON out |
 | 2. Propose and confirm | Mid | Turning signals into a proposal is judgment. The thresholds and the default-branch comparison are `proposeStack`'s, and reading its answers is transcription |
-| 3. Write config and skeleton | Small | Two script calls: `plot-write-config.sh` owns the config section and the `.gitignore` line, `plot-install-prompt.sh` owns the worker prompt. Composing the answers file from step 2 is transcription; every decision inside the write is `composeAdoption`'s |
-| 3b. Provide role files | Small | One script call: `plot-adopt.mjs roles` writes the absent role definitions and reports a differing copy `stale`. Every decision is `composeRoleFiles`'s; no question is asked |
+| 3. Write config and skeleton | Small | One script call: `plot-write-config.sh` owns the config section, the `People` entry and the `.gitignore` line. Composing the answers file from step 2 is transcription; every decision inside the write is `composeAdoption`'s |
 | 2. The bb CLI | Small | Reading `bbCli` from the `plot-propose-stack.mjs` answer is transcription; the state is `proposeBbCli`'s. The install runs only on a yes, and `shadowed` runs nothing |
 | 2b. State branch | Mid | One script call, JSON out. Wording the proposal and the delete offer is judgment; every decision — restricted, unverified, non-branch warning — is `proposeStateBranch`'s, and an unverified answer is never read as unrestricted |
 | 4. Offer extensions | Mid | Deciding what the repo actually needs |
 | 5. Verify and summarise | Small | Read back what landed |
+| 6. Offer the board | Small | One question and one script call: `plot-board-offer.mjs` probes, starts and proves the board. What the answer calls for and when a start is broken are `boardOfferAction`'s and `boardStartVerdict`'s |
 
 > **User interaction:** Use `AskUserQuestion` (Claude Code) / `ask_question` (Cursor).
 >
@@ -655,59 +655,17 @@ touch docs/plans/active/.gitkeep docs/plans/delivered/.gitkeep
 `null` there means there was no hub doc to sample, which is not the same
 reading as English — leave the template's wording alone.
 
-**Worker prompt** at `.plot/worker-prompt.sh`, written by the script rather
-than by hand:
-
-```bash
-../plot/scripts/plot-install-prompt.sh
-```
-
-It writes the shipped template where no file exists and **never overwrites
-one**. The file is what an agent's loop sources on every prompt of every
-agent, and until 2026-09-05 Plot shipped no template for it at all — every
-adopting project wrote it from a comment inside the loop, and this repo's own
-copy hardcoded `--session-id` until three agents failed their second slices
-simultaneously.
-
 **The `Implement command` is not written, and the report names it.** The board's Write brief and Start work run `/plot-implement <slug>` through this key, and with no key both actions refuse and name it. The key starts no automatic pass. Its value is an agent command that runs one prompt, the prompt appended as its last argument, so it names a harness, and Plot ships no harness-neutral command for one prompt. Tell the operator to declare it in `## Plot Config` with their own harness's one-prompt command. A repository that already declares it keeps its value.
 
-**Say what landed, and that the wording is theirs.** The template's
-instructions are short on purpose: only the session handling is Plot's, and
-what an agent is *told* belongs to the project. Point at the file and say it is
-meant to be rewritten.
+**The `People` entry names the person adopting**, so the first approval in the repository names its reviewer. The command reads it and the answers file carries nothing for it: the handle is the host login (`plot-host.sh account`, through the host port) and the spelling is `git config user.name`. The entry is `<handle> = <Name>`, the format `plot-config.sh` documents.
 
-**An existing file is OFFERED the update, never given it.** The script reports
-`stale` when the file hardcodes a session flag and `present` when it passes
-none — both exit 3, and both are answers rather than faults. Show what it said,
-show the template, and let the operator decide; a project's prompt wording is
-the project's, and a rewritten one is not out of date.
+**A login that does not read writes no entry.** `composeAdoption` then puts the reason in `gaps` and an unasked line in `unasked`; print each `unasked` line as it stands:
 
-> `.plot/worker-prompt.sh` already exists and hardcodes `--session-id`. The
-> loop decides that flag now — `--session-id` on an agent's first prompt,
-> `--resume` on every one after — so an agent handed a second slice cannot
-> start. The one line to change is the `session_args=(...)` assignment; the
-> shipped template at `skills/plot/templates/worker-prompt.sh` shows it, and
-> your wording stays yours.
+> `PLOT-UNASKED: Which host login and name identify you? — refused — <reason>; no People entry written, add '<handle> = <Name>' to ## Plot Config`
 
-> **Unattended (`PLOT_UNATTENDED=1`):** the write is mechanical and needs no
-> answer, so it happens. An existing file is reported and not touched.
-> `PLOT-UNASKED: Update the existing .plot/worker-prompt.sh from the template? — refused — the wording is the project's to keep; reported as <stale|present> and the file is untouched`
+Never invent a handle: approve accepts a `People` handle as `--who`, so an invented one names a person who never approved. On Bitbucket, `plot-host.sh account` has no answer without an API request, so the gap is the normal result there; the person adds the entry by hand.
 
-**Provide the role definitions, whether or not the config write refused.** The
-fleet starts a reviewer, fixer, unblocker and main-repair from
-`.claude/agents/<role>.md`, so an adopted repository needs those files. Run:
-
-```bash
-node ../plot/scripts/board/plot-adopt.mjs roles
-```
-
-The command writes each shipped file the repository lacks, keeps an identical
-one, and reports a differing one as `stale` in the printed JSON without touching
-it. A second run writes nothing. It asks no question, and an `already-adopted`
-refusal does not stop it — the two questions are independent. Report each
-`stale` path and each entry in `gaps`; `--dry-run` prints the decision and writes
-nothing. `composeRoleFiles` (`packages/domain/src/rules/adoption-roles.ts`)
-decides, and derives the file names from the declared roles.
+**Init writes no runtime.** It writes no `Worker command` key, no `.plot/worker-prompt.sh` and no role definitions under `.claude/agents/`. A single developer and one agent use none of them. `plot-install-prompt.sh` and `plot-adopt.mjs roles` stay in the scripts directory for a repository that adds a fleet later; init does not call them.
 
 Sprints and stories are **not** created by default. They are optional lenses;
 create them when asked.
@@ -725,7 +683,6 @@ justify**, and say what triggered the offer:
 | `has_settings: false` and Plot is used as a plugin | The `.claude/settings.json` block enabling the plugin | Merge into an existing file, never overwrite |
 | Repo has `docs/stories/` | Note that `story-tracking` pairs with it | It is a companion, not a spoke — it works standalone |
 | Repo has `docs/sessionlogs/` (or a session-wrap tool is in use) | A `## Session Wrap Up` section in the hub | Session-scoped tools write the log; Plot only supplies the plot-shaped facts |
-| Repo has a plan directory with plans in it | `/plot-board-setup` — a local Kanban view of those plans | The board is first-class and gated in the Definition of Done, but nothing else in adoption mentions it |
 | Repo dispatches agents (a `Worktree root` key, or `.plot/agents/`) | The `post-commit` commit record | Several writers to one plan estate is where a commit silently reverts a file it never edited; the record is what makes the next one diagnosable |
 | **Plot is being adopted at all** | **Plot's gates as `PreToolUse` hooks** | `hooks/hooks.json` is `${CLAUDE_PLUGIN_ROOT}`-relative, so any install that is not the plugin gets no gates and nothing says so |
 
@@ -883,35 +840,36 @@ Then orient (Principle 11): what exists now, what falls out next, and why.
 >
 > Deferred to you: <anything the user must add by hand>.
 
-**Then name the board.** Plot runs a local board, started by its own command. Read which prerequisite is missing:
+### 6. Offer the board
+
+Ask once, after the verify, with yes as the default:
+
+> Set up the board and start it now?
+
+Then run the entry with the answer:
 
 ```bash
-../plot/scripts/plot-board-probe.sh
+node ../plot/scripts/board/plot-board-offer.mjs --answer yes   # or --answer no
 ```
 
-`artifact_source` answers where `@plot-pm/board` lives — `plugin`, `npm`,
-`checkout`, or `none`. Print the block either way; the probe's answer changes
-the sentence after the dash, never whether there is a line:
+**Print what it prints, and read its exit code.** It performs `/plot-board-setup`'s steps and `/plot-board --start`, and decides nothing in this skill:
 
-> Next, when you have work in flight:
->
-> ```
-> /plot-board --start   — the local board; <prerequisite>
-> ```
->
-> `/plot-board-setup` adopts the board properly — it verifies that it serves.
+- **On yes** it runs `plot-board-probe.sh`, prints the artifact source, and names the git host's CLI where its sign-in failed (`Run \`gh auth login\``) or could not be read. It runs `plot-boardctl.sh --start`, which proves the start by fetching `/api/board`, and prints `Board: <url> (run <n> of 2)`. Exit 0. A board on the port that serves another checkout is a refusal naming that checkout; the entry never stops it.
+- **Where the board does not answer**, it retries the start once, because a cold first start can exceed the fetch bound. After the second failure it prints which run the report describes, the start's own output, what `plot-boardctl.sh --status` says, and `Retry: /plot-board --start`. Exit 1. A board that did not start does not fail the adoption: report the lines and continue.
+- **On no** it prints the two commands and starts nothing:
 
-Fill `<prerequisite>` from `artifact_source`: on `none`, *needs
-`@plot-pm/board` — `pnpm build:board` in a checkout, or install the package*;
-otherwise *ready, from the <source> artifact*.
+  > Next, when you have work in flight:
+  >   /plot-board --start   — the local board; <prerequisite>
+  > /plot-board-setup adopts the board properly — it verifies that it serves.
 
-**On Bitbucket, report `bb.auth` from the same probe run.** Read it from the answer that gave `artifact_source`; make no second `bb` call. On `failed`, name the login and do not run it:
+  The prerequisite comes from the probe's `artifact_source`.
 
-> `bb` is not signed in. Run `bb auth login` before the first host call.
+**The keys are already written.** `Git host` and `CI` are keys step 3 wrote, so the entry records none. `/plot-board-setup` stays the command for a later setup, and `/plot-board --start|--stop|--status` stay the commands for the process.
 
-**Never run `bb auth login`.** A login opens a browser tab for the operator, and `/plot-init` has no reason to spend one. On `unknown`, say that the sign-in could not be read; never report it as signed in. On `ok`, print nothing. Off Bitbucket, print no `bb` line.
+**Never run a login.** `gh auth login` and `bb auth login` open a browser tab. The entry names the command and runs none, and a failed sign-in never stops the board.
 
-**Name the command whether or not the artifact is present.** `/plot-init` runs in repositories that have no artifact, and offering only what works there says nothing at all. A missing prerequisite is a fact a reader can act on; silence is not.
+> **Unattended (`PLOT_UNATTENDED=1`):** ask nothing. The entry ignores the answer, starts nothing and prints:
+> `PLOT-UNASKED: Set up the board and start it now? — refused — a running process is a change to the operator's machine; nothing started, run /plot-board-setup then /plot-board --start`
 
 ## Guardrails
 
@@ -933,7 +891,8 @@ otherwise *ready, from the <source> artifact*.
   add and where, then continue.
 - **Never invent a Definition of Done.** The probe finds candidates; only a
   human knows which gate a merge.
-- **Never drop `/plot-board --start` from the summary because the artifact is absent.** The probe fills in what the command needs; it does not decide whether the command is mentioned.
+- **Never start the board without a yes.** Step 6 asks once; unattended, the entry prints the step's unasked line and starts nothing.
+- **Never invent a `People` handle.** A login that does not read writes no entry, and the gap is reported.
 - **Never claim a detected value is certain.** Everything from the probe is a
   proposal.
 - **Never propose `Tracker` or `CI` without the evidence behind it.** A bare
@@ -965,9 +924,6 @@ otherwise *ready, from the <source> artifact*.
 - **Never install a git hook without an answer.** `post-commit` runs on every
   commit on the operator's machine, and git ships no hooks on clone for that
   reason. The record is offered; it is never a side effect of adoption.
-- **Never overwrite `.plot/worker-prompt.sh`.** The installer refuses to; do
-  not work around it by hand. A project's prompt wording is the project's, and
-  an out-of-date invocation is one line inside it.
 - **Never write `.gitignore` without the confirmation from step 2**, and never
   rewrite it — append. Every tool the team uses reads that file.
 - **Never write the `Worktree root` key without the matching ignore line**, or
@@ -988,14 +944,13 @@ otherwise *ready, from the <source> artifact*.
 | Overwriting `.claude/settings.json` | Silently drops the user's hooks and permissions | Merge, or ask and continue |
 | Aborting when the settings file is unwritable | The whole adoption fails over the least important step | Print the block, continue |
 | Adding every posture key to the config | A new adopter faces settings they never chose | Defaults stay implicit |
-| Rewriting an existing `.plot/worker-prompt.sh` to match the template | Destroys instructions the project wrote for its own agents | Report what the script said and offer the one line |
 | Installing the `post-commit` record because adoption ran | A git hook changes every contributor's machine, and nothing in the probe asked for it | Offer it on the dispatch signal, and let the operator answer |
-| Treating `stale` or `present` as a failed adoption | An adoption stops over a file that runs correctly today | Both are reports; step 3 continues |
 | Writing `Worktree root` and printing the ignore line to paste | Every desk becomes untracked work; the next `git add -A` stages a whole checkout | Adoption writes both, on one confirmation |
 | Proposing `.worktrees` to a repo whose worktrees already live elsewhere | Adoption relocates a working arrangement nobody asked it to touch | Read `git worktree list` first; propose what is there |
 | Rewriting `.gitignore` rather than appending | Silently drops rules the team depends on | Append a block; create the file only when absent |
 | Writing an ignore line for an absolute worktree root | The line matches nothing — the desks are outside the repository | Say no rule is needed and write none |
-| Naming the board only where the artifact is present | The process a user must start stays invisible in exactly the fresh repository this command runs in | Print the line always; the probe writes the prerequisite, not the line |
+| Printing the board URL from the start's exit code | The server exits 0 on a busy port, so a URL is printed for a board that never started | `plot-board-offer.mjs`; `plot-boardctl.sh --start` proves the start by fetching `/api/board` |
+| Writing `.plot/worker-prompt.sh`, role files or `Worker command` at adoption | A single developer gets files for a fleet the one-person path does not run | Init writes none of them; `plot-install-prompt.sh` and `plot-adopt.mjs roles` stay for a later fleet |
 | Leaving `Tracker` at the default when a prefix recurs | The team gets `trackerNone`, which answers `unaskable` on every issue operation and reads the same as having no tracker | Propose `Tracker: jira` from the measured prefix, with its count |
 | Proposing `Tracker: jira` as a bare word | A reader cannot tell a measurement from a guess, so the whole proposal loses trust | Print the evidence: `jira (QUACDS in 38 of 80 subjects)` |
 | Asking which tracker when the prefix already recurs | Interrogates the user about something the probe read | Propose from the signal; ask only for the base URL |
@@ -1009,5 +964,4 @@ otherwise *ready, from the <source> artifact*.
 | Writing the `## Plot Config` block by hand | No rule can refuse an already-adopted repository, and nothing records which keys the repo was meant to get — the defect this step's own history is | `plot-write-config.sh --answers <file>`; the block is `composeAdoption`'s |
 | Appending a second `## Plot Config` beside an existing one | Every key has two answers and `plot-config.sh` reads the first, so half the config is silently the old one | The command refuses `already-adopted`; edit the section that is there |
 | Filling in a Definition of Done to get past the refusal unattended | A repository is adopted with gates nobody chose, and the wrong ones gate every later merge | An empty `definitionOfDone` refuses and prints `PLOT-UNASKED`; that is the answer |
-| Copying a role definition into the repository by hand, or overwriting a `stale` one | A customised role gate is replaced silently, or a copy drifts from the shipped one with nothing to flag it | `plot-adopt.mjs roles`; a `stale` file is reported and a person decides |
 | Reading the command's exit code and not its output | A write that landed with two open gaps reports as a clean adoption | The JSON carries `gaps`; report each one |

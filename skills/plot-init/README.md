@@ -168,6 +168,20 @@ blocks match and the imported one runs first. That is why no entry in that
 directory imports another; where two need ONE answer, the answer moves to a
 module with no main block.
 
+## The People entry is read, not asked
+
+`entry/adopt.ts` reads the person adopting through two adapters: the host port's `account()` gives the handle and the trees port's `userName()` gives the spelling. `composeAdoption` writes `People: <handle> = <Name>` from them, and writes no entry where either does not read or where one holds `;` or `=`, the characters the `People` format reserves. The missing entry is a gap and a `PLOT-UNASKED:` line, never an invented handle: approve accepts a `People` handle as `--who`.
+
+`account()` reads `gh`'s `hosts.yml` and makes no request. On Bitbucket it exits 4, because no signed-in user is known without an API request, so a Bitbucket adoption reports the gap unless `PLOT_BUDGET_ACCOUNT` names the login.
+
+## No runtime at adoption
+
+Adoption writes no `Worker command`, no `.plot/worker-prompt.sh` and no role definitions under `.claude/agents/`. A single developer with one agent uses none of them. `plot-install-prompt.sh` and `plot-adopt.mjs roles` stay in the scripts directory for a repository that adds a fleet; the skill does not call them.
+
+## The board is offered at the end
+
+Step 6 asks one question, yes by default, and runs `skills/plot/scripts/board/plot-board-offer.mjs`. The entry asks `boardOfferAction` what the answer calls for and `boardStartVerdict` whether a start is broken (`packages/domain/src/rules/board-offer.ts`). It reaches `plot-board-probe.sh` and `plot-boardctl.sh` through the scripts adapter. `plot-boardctl.sh --start` proves a start by fetching `/api/board`; the entry reads its exit code together with the absence of the `not this repository` warning, retries once, and names the run its report describes. Unattended, it starts nothing and prints a `PLOT-UNASKED:` line, because a running process is a change to the operator's machine.
+
 ## Additive, always
 
 Adoption never moves, rewrites, or deletes anything. A repo with four

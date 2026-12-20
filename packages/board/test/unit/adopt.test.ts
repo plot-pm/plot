@@ -7,6 +7,8 @@ import {
   answersFrom,
   decide,
   requestFrom,
+  personFrom,
+  readPerson,
   run,
   runRoles,
 } from '../../src/server/entry/adopt.ts';
@@ -276,5 +278,52 @@ describe('runRoles', () => {
     } finally {
       done();
     }
+  });
+});
+
+describe('the person adopting', () => {
+  const ok = <T>(value: T) => ({ ok: true as const, value });
+  const host = (login: { ok: true; value: string } | { ok: false; why: 'failed' | 'unaskable'; reason?: string }) =>
+    ({ account: async () => login }) as unknown as Parameters<typeof readPerson>[0];
+  const trees = (name: { ok: true; value: string } | { ok: false; why: 'failed' }) =>
+    ({ userName: async () => name }) as unknown as Parameters<typeof readPerson>[1];
+
+  it('reads the host login and git user.name', async () => {
+    expect(await readPerson(host(ok(' ada\n')), trees(ok('Ada Lovelace\n')), '/r')).toEqual({ handle: 'ada', name: 'Ada Lovelace', why: '' });
+  });
+
+  it('carries the reason where the login does not read, and invents no handle', async () => {
+    const got = await readPerson(host({ ok: false, why: 'failed', reason: 'exit 4\n' }), trees(ok('Ada')), '/r');
+    expect(got).toEqual({ handle: '', name: 'Ada', why: 'the host login did not read (failed: exit 4)' });
+  });
+
+  it('names an unset user.name', async () => {
+    expect((await readPerson(host(ok('ada')), trees({ ok: false, why: 'failed' }), '/r')).why).toBe('git config user.name is unset');
+  });
+
+  it('reads a request person field by field, and no person from anything else', () => {
+    expect(personFrom({ handle: 'ada', name: 3 })).toEqual({ handle: 'ada', name: '', why: '' });
+    expect(personFrom(null)).toBeNull();
+    expect(personFrom(['ada'])).toBeNull();
+  });
+
+  it('writes People from the person read through the ports', () => {
+    let out = '';
+    const request = JSON.stringify({ report: REPORT, answers: { definitionOfDone: ['test', 'lint'] }, unattended: false });
+    run(request, (s) => (out += s), { handle: 'ada', name: 'Ada Lovelace', why: '' });
+    const keys = JSON.parse(out).keys as { key: string; value: string }[];
+    expect(keys.find((k) => k.key === 'People')?.value).toBe('ada = Ada Lovelace');
+  });
+
+  it('a person in the request wins over the one read, and an unread person writes no People', () => {
+    let out = '';
+    const request = JSON.stringify({ report: REPORT, answers: { definitionOfDone: ['test', 'lint'] }, unattended: false, person: { handle: 'bob', name: 'Bob', why: '' } });
+    run(request, (s) => (out += s), { handle: 'ada', name: 'Ada', why: '' });
+    expect((JSON.parse(out).keys as { key: string; value: string }[]).find((k) => k.key === 'People')?.value).toBe('bob = Bob');
+    out = '';
+    run(JSON.stringify({ report: REPORT, answers: { definitionOfDone: ['test', 'lint'] }, unattended: false }), (s) => (out += s));
+    const decision = JSON.parse(out);
+    expect(decision.keys.some((k: { key: string }) => k.key === 'People')).toBe(false);
+    expect(decision.unasked[0]).toMatch(/^PLOT-UNASKED: .*the host login was not read/);
   });
 });

@@ -102,6 +102,11 @@ export interface AdoptionDecision {
    * `unaskable` for a reason nobody can see.
    */
   readonly gaps: readonly string[];
+  /**
+   * The `PLOT-UNASKED:` lines this decision owes a reader, one per reading that
+   * would have needed a person to supply it. Empty where every reading read.
+   */
+  readonly unasked: readonly string[];
 }
 
 /** What adoption answers: the keys it decided on, or the rule that stopped it. */
@@ -219,6 +224,24 @@ export interface AdoptionInput {
    * `PLOT-UNASKED` line, which is the disclosure `/plot-init` already prints.
    */
   readonly unattended: boolean;
+  /** Who is adopting: the host login and the `user.name` git reports. */
+  readonly person: PersonReading;
+}
+
+/**
+ * The person adopting a repository, as the host and git name them.
+ *
+ * Both fields are readings, never answers: `handle` is the host login and
+ * `name` is `git config user.name`. `''` in either means it did not read, and
+ * `why` then says what was asked and what it answered.
+ */
+export interface PersonReading {
+  /** The host login, or `''` where it did not read. */
+  readonly handle: string;
+  /** The `user.name` git reports, or `''` where none is configured. */
+  readonly name: string;
+  /** Why a field is empty, or `''` where both read. */
+  readonly why: string;
 }
 
 /**
@@ -230,16 +253,6 @@ export interface AdoptionInput {
  * leave the default implicit.
  */
 export const DEFAULT_WORKTREE_ROOT = '.worktrees';
-
-/**
- * The `Worker command` adoption writes: the worker loop, by its bare name.
- *
- * A plugin path carries a version and an absolute path carries a machine, so
- * the value names neither. `plot-dispatch.sh` puts its own directory first on
- * `PATH` when it launches the command, so the name resolves to the loop
- * shipped beside it.
- */
-export const ADOPTED_WORKER_COMMAND = 'PLOT_UNATTENDED=1 plot-worker-loop.sh';
 
 /** The keys every adopted repository gets, whatever the probe read. */
 const STRUCTURAL_KEYS: readonly ConfigKey[] = [
@@ -486,6 +499,43 @@ const resolveHub = (input: AdoptionInput): AdoptionRefusal | { hub: string; crea
 };
 
 /**
+ * The `People` entry for the person adopting, and the gap where it cannot be written.
+ *
+ * The entry is `<handle> = <name>`, the format `plot-config.sh` documents, so
+ * the first approval in a fresh repository names its reviewer. A handle that
+ * did not read writes no entry: an invented handle would be accepted as
+ * `--who` and name a person who never approved.
+ *
+ * @param person - the host login and the git `user.name`.
+ * @returns the key or `null`, the gap line or `''`, and the `PLOT-UNASKED:`
+ *   line or `''`.
+ */
+const peopleKey = (person: PersonReading): { key: ConfigKey | null; gap: string; unasked: string } => {
+  const handle = person.handle.trim();
+  const name = person.name.trim();
+  const unusable = /[;=]/.test(handle) || /[;=]/.test(name);
+  if (handle !== '' && name !== '' && !unusable) {
+    return {
+      key: { key: 'People', value: `${handle} = ${name}`, evidence: 'the host login and git config user.name' },
+      gap: '',
+      unasked: '',
+    };
+  }
+  const why = unusable
+    ? `'${handle} = ${name}' holds a ';' or '=', which the People format reserves`
+    : person.why !== ''
+      ? person.why
+      : handle === ''
+        ? 'the host login did not read'
+        : 'git config user.name is unset';
+  return {
+    key: null,
+    gap: `People: no entry written — ${why}; add '<handle> = <Name>' so approvals name their reviewer`,
+    unasked: `PLOT-UNASKED: Which host login and name identify you? — refused — ${why}; no People entry written, add '<handle> = <Name>' to ## Plot Config`,
+  };
+};
+
+/**
  * Decides the `## Plot Config` a repository gets, or refuses to write one.
  *
  * THE REFUSALS COME BEFORE THE COMPOSITION, in this order: an adopted
@@ -529,6 +579,7 @@ export const composeAdoption = (input: AdoptionInput): AdoptionResult => {
   const prefixes = ticketPrefixesKey(input);
   const ci = ciKey(input);
   const mainBranch = mainBranchKey(input);
+  const people = peopleKey(input.person);
   const root = input.answers.worktreeRoot.trim() === ''
     ? DEFAULT_WORKTREE_ROOT
     : input.answers.worktreeRoot.trim();
@@ -560,7 +611,7 @@ export const composeAdoption = (input: AdoptionInput): AdoptionResult => {
   // list is byte-identical to what it was.
   if (mainBranch.key !== null) keys.push(mainBranch.key);
   keys.push({ key: 'Worktree root', value: root, evidence: '' });
-  keys.push({ key: 'Worker command', value: ADOPTED_WORKER_COMMAND, evidence: '' });
+  if (people.key !== null) keys.push(people.key);
 
   const commit = input.proposal.commitStyle;
   if (commit.style !== null) {
@@ -577,6 +628,7 @@ export const composeAdoption = (input: AdoptionInput): AdoptionResult => {
     creates: hub.creates,
     keys,
     ignoreLine: ignoreLineFor(root),
-    gaps: [tracker.gap, prefixes.gap, ci.gap, mainBranch.gap, bbCliGap(input)].filter((g) => g !== ''),
+    gaps: [tracker.gap, prefixes.gap, ci.gap, mainBranch.gap, bbCliGap(input), people.gap].filter((g) => g !== ''),
+    unasked: people.unasked === '' ? [] : [people.unasked],
   };
 };

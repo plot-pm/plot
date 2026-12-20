@@ -5,6 +5,7 @@ import {
   type AdoptionInput,
   type AdoptionReadings,
   type AdoptionResult,
+  type PersonReading,
 } from '@plot-pm/domain/rules/adoption';
 import { proposeStack, type StackProposal } from '@plot-pm/domain/rules/stack';
 import { readingsFrom } from './probe-readings.ts';
@@ -13,6 +14,9 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
+import { hostShell, treesGit, type ShellContext } from '@plot-pm/domain/adapters';
+import type { Host } from '@plot-pm/domain/ports/host';
+import type { Trees } from '@plot-pm/domain/ports/trees';
 
 /**
  * The `node` entry point `plot-write-config.sh` runs, once per adoption.
@@ -33,8 +37,9 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * **IT ASKS `composeAdoption` AND STOPS ON ITS ANSWER.** An endpoint that only
  * spawned would be a shell — the plan measures three of those on the board
  * today, `{"available":true}` in front of a script with zero rule calls. This
- * one performs nothing at all: it decides, and `plot-write-config.sh` applies
- * what it decided.
+ * one writes nothing: it reads the person adopting through the host and trees
+ * ports (`plot-host.sh account`, `git config user.name`), decides, and
+ * `plot-write-config.sh` applies what it decided.
  *
  * **THE PROPOSALS ARE `proposeStack`'S.** The probe's report arrives whole and
  * `readingsFrom` — the module `plot-propose-stack.mjs` reads it from too — turns
@@ -57,7 +62,44 @@ export interface Request {
   readonly answers: AdoptionAnswers;
   /** Whether `PLOT_UNATTENDED=1` is set — it changes what a refusal says, never which fire. */
   readonly unattended: boolean;
+  /** Who is adopting, where the caller already read it; read through the ports otherwise. */
+  readonly person: PersonReading | null;
 }
+
+/** The reading a request carries where nobody read the person. */
+export const UNREAD_PERSON: PersonReading = { handle: '', name: '', why: 'the host login was not read' };
+
+/**
+ * Read a person from a request.
+ *
+ * @param value the request's `person` object, or anything else
+ * @returns the reading, or `null` where the request carries none
+ */
+export const personFrom = (value: unknown): PersonReading | null => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const given = value as Record<string, unknown>;
+  return { handle: stringOr(given.handle), name: stringOr(given.name), why: stringOr(given.why) };
+};
+
+/**
+ * Read the person adopting: the host login and the `user.name` git reports.
+ *
+ * @param host the host to ask for its signed-in login
+ * @param trees the checkout reader to ask for `user.name`
+ * @param repoRoot the repository's root, absolute
+ * @returns the reading; an empty field carries its reason in `why`
+ */
+export const readPerson = async (host: Host, trees: Trees, repoRoot: string): Promise<PersonReading> => {
+  const [login, name] = await Promise.all([host.account(), trees.userName(repoRoot)]);
+  const why: string[] = [];
+  if (!login.ok) why.push(`the host login did not read (${login.why}${login.reason ? `: ${login.reason.trim()}` : ''})`);
+  if (!name.ok) why.push('git config user.name is unset');
+  return {
+    handle: login.ok ? login.value.trim() : '',
+    name: name.ok ? name.value.trim() : '',
+    why: why.join('; '),
+  };
+};
 
 /**
  * Read one string from a request.
@@ -150,6 +192,7 @@ export const requestFrom = (text: string): Request => {
         : null,
     answers: answersFrom(body.answers),
     unattended: body.unattended === true,
+    person: personFrom(body.person),
   };
 };
 
@@ -165,6 +208,7 @@ export const decide = (request: Request): AdoptionResult => {
     proposal: request.proposal ?? proposeStack(readingsFrom(request.report)),
     answers: request.answers,
     unattended: request.unattended,
+    person: request.person ?? UNREAD_PERSON,
   };
   return composeAdoption(input);
 };
@@ -183,11 +227,13 @@ export const decide = (request: Request): AdoptionResult => {
  *
  * @param text the whole of stdin
  * @param write where the answer goes
+ * @param person the person read through the ports, used where the request carries none
  * @returns the process exit code — 0 decided, 1 refused, 2 unreadable input
  */
 export const run = (
   text: string,
   write: (s: string) => void = (s) => process.stdout.write(s),
+  person: PersonReading | null = null,
 ): number => {
   let request: Request;
   try {
@@ -196,7 +242,7 @@ export const run = (
     process.stderr.write(`plot-adopt: ${(err as Error).message}\n`);
     return 2;
   }
-  const result = decide(request);
+  const result = decide({ ...request, person: request.person ?? person });
   write(`${JSON.stringify(result)}\n`);
   if (isAdoptionRefusal(result)) {
     process.stderr.write(`${result.reason}\t${result.detail}\n`);
@@ -279,6 +325,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   } else {
     const chunks: Buffer[] = [];
     for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
-    void endEntry(run(Buffer.concat(chunks).toString('utf8')));
+    const context: ShellContext = {
+      repoRoot: process.cwd(),
+      scriptDir: process.env.PLOT_SCRIPTS_DIR ?? resolve(dirname(fileURLToPath(import.meta.url)), '..'),
+    };
+    const person = await readPerson(hostShell(context), treesGit(context), context.repoRoot);
+    void endEntry(run(Buffer.concat(chunks).toString('utf8'), undefined, person));
   }
 }
