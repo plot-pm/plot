@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
-import { readConfig, type BuildBoardOptions } from './board.ts';
+import { readAgentSettings, readConfig, type BuildBoardOptions } from './board.ts';
+import { agentSettingsBlock } from '@plot-pm/domain/rules/adoption';
 import { readRunState } from './board-run.ts';
 import {
   IMPLEMENT_COMMAND_KEY,
@@ -79,6 +80,8 @@ import { localCapability } from './controllers/caller.ts';
 export type ImplementRefusal =
   /** No `Implement command` is configured, so no agent can be started. */
   | 'no-implement-command'
+  /** The agent settings record an install that does not exist, so a session would refuse every script call. */
+  | 'agent-settings-stale'
   /** The plan's only unsettled branches wait on an open prerequisite. */
   | 'nothing-startable'
   /** The body names a branch the pulse does not show as startable for the plan. */
@@ -242,6 +245,7 @@ export const planHomeOf = (opts: BuildBoardOptions, slug: string, branch: string
  * | cross-origin | any page can POST to localhost; the binding cannot cover that |
  * | malformed slug | the value reaches a skill that finds a plan by it; a non-slug is a caller bug |
  * | `no-implement-command` | no script can do `/plot-implement`'s judgement; accepting the click and doing nothing is the silent failure |
+ * | `agent-settings-stale` | the agent settings record an install that no longer exists, so the session refuses every script call and stops; the same reading disables the button |
  */
 export async function handleImplement(
   req: http.IncomingMessage,
@@ -306,6 +310,13 @@ export async function handleImplement(
       slug,
       `no \`${IMPLEMENT_COMMAND_KEY}\` in Plot Config — preparing a plan runs the /plot-implement SKILL, which no script can do; add the key or run /plot-implement yourself`,
     );
+    return;
+  }
+
+  // Read on every request, so an install removed after the page loaded refuses here.
+  const stale = agentSettingsBlock(await readAgentSettings(opts));
+  if (stale !== '') {
+    refuse(409, 'agent-settings-stale', slug, stale);
     return;
   }
 
