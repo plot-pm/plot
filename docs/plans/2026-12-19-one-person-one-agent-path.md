@@ -7,7 +7,7 @@
 - **State:** Approved
 - **Type:** feature
 - **Sprint:** one-person-one-agent-path
-- **Issue:** #4288, #4289, #4290, #4249, #4301, #4335
+- **Issue:** #4288, #4289, #4290, #4249, #4301, #4335, #4351, #4352, #4353, #4354, #4355, #4356, #4357
 - **Review:** pr
 - **Impl:** own branches
 - **Rounds:** 1
@@ -114,6 +114,34 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 ### Path measurement
 
 - `docs/the-30-minute-path-is-measured` — walk the five-step path in a fresh GitHub test repository with Plot installed, timed from `/plot-init`, a person approving; record each step's command, time, expected and actual result, and every stop, in `docs/internal/path-measurements/2026-12-21.md`, including whether the test repository's branch protection or required checks stop the plan PR's merge; file an issue for each stop no slice below covers <!-- builds: the measurement record with one row per step and one entry per stop; an issue per uncovered stop --> <!-- tests: none (a record); the record names the Plot version, the host, the Node version and the total time --> → #4358
+
+### Init starts the board like plot-board
+
+- `bug/plot-init-starts-the-board-like-plot-board` — `/plot-init`'s board step runs the start route `/plot-board --start` runs, so a default port held by another project's board gives this project's board a free port and its URL; stop 1 of the measured path (#4351) <!-- builds: init's board step --> <!-- tests: fails first. With 7777 held by another checkout's board, init answering yes ends with this project's board answering /api/board on a free port -->
+
+### Init speaks to one person
+
+- `bug/plot-init-speaks-to-one-person` — on a repository with no signal for several agents, `/plot-init` writes no `Worktree root` key, no dispatch-worktree `.gitignore` entry and asks no commit-record question; with the signal present it still offers them; stop 2 of the measured path (#4352) <!-- builds: init's proposal and offers --> <!-- tests: fails first. A fresh single-person repository gets none of the three; a repository with an existing worktree root gets them -->
+
+### One approval record
+
+- `bug/an-approved-plan-holds-one-approval-record` — a new plan carries no placeholder `Approved:` line, and an approval leaves exactly one `Approved:` record (#4353) <!-- builds: the plan template and the approval write --> <!-- tests: fails first. Approving a plan created from the template leaves one Approved: line and no <date> placeholder -->
+
+### Approval dry run says already
+
+- `bug/the-approval-dry-run-says-already` — the approval script's dry run on an Approved plan answers `already` and announces no write (#4354) <!-- builds: the dry-run path of the approval script --> <!-- tests: fails first. Dry run on an Approved plan prints already and no write; on a Draft plan it prints the writes the real run makes -->
+
+### Board probe prefers its own install
+
+- `bug/the-board-probe-prefers-its-own-install` — with no `Board artifact` declared, the board probe answers the board beside the script asking, and the registry's plugin only when that board is missing (#4355) <!-- builds: plot-board-probe.sh and pluginArtifact --> <!-- tests: fails first. Probe from install A with the registry naming B answers A; with A's board absent it answers B -->
+
+### Board stop reads its own port
+
+- `bug/the-board-stop-reads-its-own-port` — `/plot-board --start` records the port it bound with the pid, and `--stop` and `--status` check that port (#4356) <!-- builds: plot-boardctl.sh start, stop and status --> <!-- tests: fails first. Board A on 7777 and board B on a free port: --stop in B's checkout stops B and leaves A; --status in B names B's port -->
+
+### Board respects a turned-off extension
+
+- `bug/the-board-respects-a-turned-off-extension` — the board loads an extension only where the project's `enabledPlugins` does not turn its plugin off (#4357) <!-- builds: applicableRoots and loadAndStartExtensions --> <!-- tests: fails first. A user-scope extension set to false in the project's local settings is not loaded; without that setting it is -->
 
 ### Path test
 
