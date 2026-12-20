@@ -106,26 +106,6 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 - `bug/the-agent-settings-name-their-scripts` — the settings file `/plot-init` writes for board-started sessions replaces `Bash(<scriptsDir>/*)` and `Bash(node <scriptsDir>/*)` with the scripts a Create plan, Create story, Interrogate or Start work session runs, and denies every script that merges, deletes a branch or releases (`plot-host.sh pr-merge` among them); the rules do not depend on the machine's install path, so a plugin update or another checkout keeps them valid; `/plot-init` rewrites a settings file it wrote earlier and keeps one a person wrote; resolves #4335 <!-- builds: agentSettingsContent and agentPermissions, the init step that writes them --> <!-- tests: fails first. A test fails where the generated settings allow plot-host.sh pr-merge or any script with any arguments, or name an absolute install path; a test that a settings file written for one install path still allows the scripts after the path changes --> → #4338
 
-### Path measurement
-
-- `docs/the-30-minute-path-is-measured` — walk the five-step path in a fresh GitHub test repository with Plot installed, timed from `/plot-init`, a person approving; record each step's command, time, expected and actual result, and every stop, in `docs/internal/path-measurements/2026-12-21.md`, including whether the test repository's branch protection or required checks stop the plan PR's merge; file an issue for each stop no slice below covers <!-- builds: the measurement record with one row per step and one entry per stop; an issue per uncovered stop --> <!-- tests: none (a record); the record names the Plot version, the host, the Node version and the total time -->
-
-### Path test
-
-- `infra/the-30-minute-path-is-tested` — an e2e suite runs the five-step path in a sandbox repository with a local bare remote and a stubbed host on the Node CI pins, driving each step through its scripts and bundles, the draft plan PR readied and approved through the approve command with a person identity, and asserts that `/api/board` shows the plan in Development with its starter <!-- builds: the e2e suite in test/e2e and its CI selection --> <!-- tests: the suite passes; run against the merge base before the path's fixes it fails, and that run's output is recorded in the PR body -->
-
-### README leads with the path
-
-- `docs/the-readme-leads-with-the-path` — the README states who Plot is for (one person and their coding agent), the prerequisites with a command that checks each (git, `gh` signed in, Node 22.18 or newer, the plugin installed), and the five steps with each command, its expected result, and what to do when the result differs; steps only a person can do (installing the plugin, approving) are marked so an agent hands them to the person; runtime mentions leave the README (its link titles included), the stories table and `skills/plot/intro-to-using-plot.md`; teams and several agents appear later as how it scales; the plugin and marketplace descriptions match; the one changeset, `'plot': minor` <!-- builds: README.md, skills/plot/intro-to-using-plot.md, .claude-plugin descriptions, the changeset --> <!-- tests: check-planning-core.sh rule 3 and the README skill-table check pass; a test reads each command and check the README's path names and finds its skill or script; a grep over the README and the reader docs finds no runtime skill name -->
-
-### Second measurement
-
-- `docs/the-30-minute-path-is-measured-again` — walk the path again in a fresh repository, following only the new README, timed; the slice is done when the record shows every step passing and a total time of 30 minutes or less; a stop found instead becomes an issue and a slice of this plan before delivery <!-- builds: docs/internal/path-measurements/<date>.md --> <!-- tests: none (a record); total time 30 minutes or less with no stop -->
-
-### Init asks who owns sprints
-
-- `feature/plot-init-asks-who-owns-sprints` — where the repository declares an external `Tracker`, `/plot-init` asks whether Plot owns its sprints and writes `Sprint owner: plot` on yes (#4290) <!-- builds: the question and the key --> <!-- tests: fails first. With an external Tracker and the answer yes, the written config makes the sprint-owner gate pass -->
-
 ### Plan state without hand steps
 
 - `bug/plan-state-leaves-no-hand-step` — plan state, reconcile and open-pr finish what they start, so the single-agent path needs no hand step between them (#4249) <!-- builds: each hand step named in #4249 done by its command --> <!-- tests: fails first. A contract test per hand step in #4249 shows the command completes it -->
@@ -149,6 +129,26 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 ### Bundled dependencies without advisories
 
 - `infra/bundled-dependencies-without-advisories` — the board bundle carries `fast-uri` and `zod` versions with no published advisory (#4267) <!-- builds: updated dependencies; main rebuilds the bundles --> <!-- tests: the audit step reports no advisory for the bundled copies -->
+
+### Path measurement
+
+- `docs/the-30-minute-path-is-measured` — walk the five-step path in a fresh GitHub test repository with Plot installed, timed from `/plot-init`, a person approving; record each step's command, time, expected and actual result, and every stop, in `docs/internal/path-measurements/2026-12-21.md`, including whether the test repository's branch protection or required checks stop the plan PR's merge; file an issue for each stop no slice below covers <!-- builds: the measurement record with one row per step and one entry per stop; an issue per uncovered stop --> <!-- tests: none (a record); the record names the Plot version, the host, the Node version and the total time -->
+
+### Path test
+
+- `infra/the-30-minute-path-is-tested` — an e2e suite runs the five-step path in a sandbox repository with a local bare remote and a stubbed host on the Node CI pins, driving each step through its scripts and bundles, the draft plan PR readied and approved through the approve command with a person identity, and asserts that `/api/board` shows the plan in Development with its starter <!-- builds: the e2e suite in test/e2e and its CI selection --> <!-- tests: the suite passes; run against the merge base before the path's fixes it fails, and that run's output is recorded in the PR body -->
+
+### README leads with the path
+
+- `docs/the-readme-leads-with-the-path` — the README states who Plot is for (one person and their coding agent), the prerequisites with a command that checks each (git, `gh` signed in, Node 22.18 or newer, the plugin installed), and the five steps with each command, its expected result, and what to do when the result differs; steps only a person can do (installing the plugin, approving) are marked so an agent hands them to the person; runtime mentions leave the README (its link titles included), the stories table and `skills/plot/intro-to-using-plot.md`; teams and several agents appear later as how it scales; the plugin and marketplace descriptions match; the one changeset, `'plot': minor` <!-- builds: README.md, skills/plot/intro-to-using-plot.md, .claude-plugin descriptions, the changeset --> <!-- tests: check-planning-core.sh rule 3 and the README skill-table check pass; a test reads each command and check the README's path names and finds its skill or script; a grep over the README and the reader docs finds no runtime skill name -->
+
+### Second measurement
+
+- `docs/the-30-minute-path-is-measured-again` — walk the path again in a fresh repository, following only the new README, timed; the slice is done when the record shows every step passing and a total time of 30 minutes or less; a stop found instead becomes an issue and a slice of this plan before delivery <!-- builds: docs/internal/path-measurements/<date>.md --> <!-- tests: none (a record); total time 30 minutes or less with no stop -->
+
+### Init asks who owns sprints
+
+- `feature/plot-init-asks-who-owns-sprints` — where the repository declares an external `Tracker`, `/plot-init` asks whether Plot owns its sprints and writes `Sprint owner: plot` on yes (#4290) <!-- builds: the question and the key --> <!-- tests: fails first. With an external Tracker and the answer yes, the written config makes the sprint-owner gate pass -->
 
 ## Notes
 
