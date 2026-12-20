@@ -5,7 +5,9 @@ import {
   type AdoptionInput,
   type AdoptionReadings,
   type AdoptionResult,
+  type AgentReadings,
   type PersonReading,
+  AGENT_SETTINGS_PATH,
 } from '@plot-pm/domain/rules/adoption';
 import { proposeStack, type StackProposal } from '@plot-pm/domain/rules/stack';
 import { readingsFrom } from './probe-readings.ts';
@@ -64,7 +66,43 @@ export interface Request {
   readonly unattended: boolean;
   /** Who is adopting, where the caller already read it; read through the ports otherwise. */
   readonly person: PersonReading | null;
+  /** Where Plot's scripts are and whether a settings file exists, where the caller already read them; read from disk otherwise. */
+  readonly agent: AgentReadings | null;
+  /** Whether `--dry-run` is set: the decision is printed and no file is created. */
+  readonly dryRun: boolean;
 }
+
+/**
+ * The shipped scripts directory: this bundle sits at `<plugin>/skills/plot/scripts/board/`.
+ *
+ * @returns `PLOT_SCRIPTS_DIR` where it is set, the bundle's parent directory otherwise.
+ */
+export const shippedScriptsDir = (): string =>
+  process.env.PLOT_SCRIPTS_DIR ?? resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/**
+ * Read where Plot's scripts are, and whether the repository has a settings file.
+ *
+ * @param repoRoot the repository's root
+ * @param scriptsDir the shipped scripts directory, absolute
+ * @returns the readings
+ */
+export const readAgent = (repoRoot: string, scriptsDir: string): AgentReadings => ({
+  scriptsDir: resolve(scriptsDir),
+  settingsPresent: existsSync(join(repoRoot, AGENT_SETTINGS_PATH)),
+});
+
+/**
+ * Read agent readings from a request.
+ *
+ * @param value the request's `agent` object, or anything else
+ * @returns the readings, or `null` where the request carries none
+ */
+const agentFrom = (value: unknown): AgentReadings | null => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const given = value as Record<string, unknown>;
+  return { scriptsDir: stringOr(given.scriptsDir), settingsPresent: given.settingsPresent === true };
+};
 
 /** The reading a request carries where nobody read the person. */
 export const UNREAD_PERSON: PersonReading = { handle: '', name: '', why: 'the host login was not read' };
@@ -163,6 +201,9 @@ export const answersFrom = (value: unknown): AdoptionAnswers => {
     // never put the question sends nothing, which writes no key — never the
     // proposal's own value, because that would make a proposal a write.
     mainBranch: stringOr(given.mainBranch),
+    // ONLY `true` IS A YES. A skipped question sends nothing, and nothing writes
+    // no agent command.
+    boardSession: given.boardSession === true,
   };
 };
 
@@ -193,6 +234,8 @@ export const requestFrom = (text: string): Request => {
     answers: answersFrom(body.answers),
     unattended: body.unattended === true,
     person: personFrom(body.person),
+    agent: agentFrom(body.agent),
+    dryRun: body.dryRun === true,
   };
 };
 
@@ -209,6 +252,7 @@ export const decide = (request: Request): AdoptionResult => {
     answers: request.answers,
     unattended: request.unattended,
     person: request.person ?? UNREAD_PERSON,
+    agent: request.agent ?? { scriptsDir: '', settingsPresent: false },
   };
   return composeAdoption(input);
 };
@@ -225,15 +269,22 @@ export const decide = (request: Request): AdoptionResult => {
  * `PLOT-UNASKED` lines, and a caller that had to scrape it out of a sentence
  * would be re-deriving what the rule already answered.
  *
+ * A DECIDED ADOPTION CREATES ITS FILES HERE, before it prints, unless the
+ * request is a dry run. Each file is created with an exclusive write, so a file
+ * that appeared after the reading is kept rather than overwritten, and the
+ * answer's `files` lists the paths this run created.
+ *
  * @param text the whole of stdin
  * @param write where the answer goes
  * @param person the person read through the ports, used where the request carries none
+ * @param repoRoot the repository the files are created in
  * @returns the process exit code — 0 decided, 1 refused, 2 unreadable input
  */
 export const run = (
   text: string,
   write: (s: string) => void = (s) => process.stdout.write(s),
   person: PersonReading | null = null,
+  repoRoot: string = process.cwd(),
 ): number => {
   let request: Request;
   try {
@@ -242,14 +293,41 @@ export const run = (
     process.stderr.write(`plot-adopt: ${(err as Error).message}\n`);
     return 2;
   }
-  const result = decide({ ...request, person: request.person ?? person });
-  write(`${JSON.stringify(result)}\n`);
+  const result = decide({
+    ...request,
+    person: request.person ?? person,
+    agent: request.agent ?? readAgent(repoRoot, shippedScriptsDir()),
+  });
   if (isAdoptionRefusal(result)) {
+    write(`${JSON.stringify(result)}\n`);
     process.stderr.write(`${result.reason}\t${result.detail}\n`);
     return 1;
   }
+  const created = request.dryRun ? [] : createFiles(repoRoot, result.files);
+  write(`${JSON.stringify({ ...result, created })}\n`);
   return 0;
 };
+
+/**
+ * Create each file that does not exist.
+ *
+ * @param repoRoot the repository root
+ * @param files the files the rule decided
+ * @returns the paths created; a path that exists is skipped
+ * @throws on a write failure other than the file existing
+ */
+const createFiles = (repoRoot: string, files: readonly { path: string; content: string }[]): string[] =>
+  files.flatMap((f) => {
+    const target = join(repoRoot, f.path);
+    mkdirSync(dirname(target), { recursive: true });
+    try {
+      writeFileSync(target, f.content, { flag: 'wx' });
+      return [f.path];
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'EEXIST') return [];
+      throw err;
+    }
+  });
 
 /**
  * Provide the role definitions to a repository.

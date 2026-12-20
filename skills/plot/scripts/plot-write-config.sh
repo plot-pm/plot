@@ -91,7 +91,7 @@ plot_tmpfile bundle_err write-config-err
 # input this script sees — `node`'s own `SyntaxError` dump names a line inside an
 # `-e` string the operator never wrote.
 set +e
-request=$(REPORT="$report" ANSWERS_FILE="$answers_file" UNATTENDED="$unattended" node -e '
+request=$(REPORT="$report" ANSWERS_FILE="$answers_file" UNATTENDED="$unattended" DRY_RUN="$dry_run" node -e '
 const fs = require("node:fs");
 const named = (what, file, err) => {
   process.stderr.write(`${what} (${file}) is not readable JSON: ${err.message}\n`);
@@ -105,7 +105,7 @@ catch (err) { named("the answers", process.env.ANSWERS_FILE, err); }
 process.stdout.write(JSON.stringify({
   report,
   answers,
-  unattended: process.env.UNATTENDED === "true",
+  unattended: process.env.UNATTENDED === "true", dryRun: process.env.DRY_RUN === "true",
 }));
 ' 2>"$req_err")
 req_rc=$?

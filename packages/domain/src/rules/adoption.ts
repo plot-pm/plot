@@ -107,6 +107,13 @@ export interface AdoptionDecision {
    * would have needed a person to supply it. Empty where every reading read.
    */
   readonly unasked: readonly string[];
+  /**
+   * The files to create, each only where it does not exist.
+   *
+   * Empty where nothing is owed. The performer creates each with an exclusive
+   * write and never overwrites.
+   */
+  readonly files: readonly AdoptionFile[];
 }
 
 /** What adoption answers: the keys it decided on, or the rule that stopped it. */
@@ -204,6 +211,26 @@ export interface AdoptionAnswers {
    * what it was reading anyway.
    */
   readonly mainBranch: string;
+  /**
+   * Whether the person said yes to *May the board start a Claude Code session?*
+   *
+   * `true` only on a yes. A question that was skipped or an answers file that
+   * carries no field reads `false`, and `false` writes no `Idea command`, no
+   * `Implement command`, no `Agent settings` key and no settings file.
+   */
+  readonly boardSession: boolean;
+}
+
+/**
+ * Where Plot is installed, and whether the repository already has a settings file.
+ *
+ * The entry reads both; the rule decides by them and reads nothing.
+ */
+export interface AgentReadings {
+  /** The absolute path of Plot's shipped scripts directory, or `''` where it did not resolve. */
+  readonly scriptsDir: string;
+  /** Whether {@link AGENT_SETTINGS_PATH} exists in the repository. */
+  readonly settingsPresent: boolean;
 }
 
 /** Everything adoption decides by. */
@@ -226,6 +253,16 @@ export interface AdoptionInput {
   readonly unattended: boolean;
   /** Who is adopting: the host login and the `user.name` git reports. */
   readonly person: PersonReading;
+  /** Where Plot's scripts are, and whether a settings file exists. */
+  readonly agent: AgentReadings;
+}
+
+/** One file adoption decided to write, relative to the repository root. */
+export interface AdoptionFile {
+  /** The path, relative to the repository root. */
+  readonly path: string;
+  /** The whole content. */
+  readonly content: string;
 }
 
 /**
@@ -535,6 +572,84 @@ const peopleKey = (person: PersonReading): { key: ConfigKey | null; gap: string;
   };
 };
 
+/** The settings file the board's agent commands pass to `claude --settings`. */
+export const AGENT_SETTINGS_PATH = '.plot/agent-settings.json';
+
+/** The question `/plot-init` puts once, spelled as its `PLOT-UNASKED:` line names it. */
+export const BOARD_SESSION_QUESTION = 'May the board start a Claude Code session?';
+
+/** The `PLOT-UNASKED:` line an unattended adoption prints for {@link BOARD_SESSION_QUESTION}. */
+export const BOARD_SESSION_UNASKED = `PLOT-UNASKED: ${BOARD_SESSION_QUESTION} — refused — a session runs commands on the operator's machine; no Idea command or Implement command written, declare them in ## Plot Config`;
+
+/**
+ * The command the board's Create plan and Start work buttons run.
+ *
+ * `acceptEdits` with an allow list, never `bypassPermissions`: a command outside
+ * the list stops the session.
+ *
+ * @param settings - the settings file path, relative to the repository root.
+ * @returns the one-prompt command; the board appends the prompt.
+ */
+export const boardSessionCommand = (settings: string): string =>
+  `PLOT_UNATTENDED=1 claude -p --permission-mode acceptEdits --settings ${settings}`;
+
+/**
+ * The permission rules a board-started session needs: `git`, `gh`, and Plot's shipped scripts and bundles.
+ *
+ * @param scriptsDir - the absolute path of Plot's shipped scripts directory.
+ * @returns the `permissions.allow` entries, in Claude Code's `Bash(<pattern>)` form.
+ */
+export const agentAllowList = (scriptsDir: string): readonly string[] => {
+  const dir = scriptsDir.replace(/\/+$/, '');
+  return ['Bash(git *)', 'Bash(gh *)', `Bash(${dir}/*)`, `Bash(node ${dir}/*)`];
+};
+
+/**
+ * The content of {@link AGENT_SETTINGS_PATH}.
+ *
+ * @param scriptsDir - the absolute path of Plot's shipped scripts directory.
+ * @returns the JSON document, ending in a newline.
+ */
+export const agentSettingsContent = (scriptsDir: string): string =>
+  `${JSON.stringify({ permissions: { allow: agentAllowList(scriptsDir) } }, null, 2)}\n`;
+
+/**
+ * The agent command keys, the settings file, and what is said where they are not written.
+ *
+ * @param input - everything adoption decides by.
+ * @returns the keys (none, or `Idea command`, `Implement command` and
+ *   `Agent settings`), the files to create, the gap line or `''`, and the
+ *   `PLOT-UNASKED:` line or `''`.
+ */
+const agentCommandKeys = (
+  input: AdoptionInput,
+): { keys: readonly ConfigKey[]; files: readonly AdoptionFile[]; gap: string; unasked: string } => {
+  if (input.unattended) return { keys: [], files: [], gap: '', unasked: BOARD_SESSION_UNASKED };
+  if (!input.answers.boardSession) return { keys: [], files: [], gap: '', unasked: '' };
+  const scriptsDir = input.agent.scriptsDir.trim();
+  if (scriptsDir === '') {
+    return {
+      keys: [],
+      files: [],
+      gap: "no Idea command or Implement command written — Plot's scripts directory did not resolve, so the settings file could not allow its scripts",
+      unasked: '',
+    };
+  }
+  const command = boardSessionCommand(AGENT_SETTINGS_PATH);
+  return {
+    keys: [
+      { key: 'Idea command', value: command, evidence: 'confirmed' },
+      { key: 'Implement command', value: command, evidence: 'confirmed' },
+      { key: 'Agent settings', value: AGENT_SETTINGS_PATH, evidence: 'confirmed' },
+    ],
+    files: input.agent.settingsPresent ? [] : [{ path: AGENT_SETTINGS_PATH, content: agentSettingsContent(scriptsDir) }],
+    gap: input.agent.settingsPresent
+      ? `Agent settings: ${AGENT_SETTINGS_PATH} exists and is kept — check that its permissions.allow admits git, gh and ${scriptsDir}`
+      : '',
+    unasked: '',
+  };
+};
+
 /**
  * Decides the `## Plot Config` a repository gets, or refuses to write one.
  *
@@ -580,6 +695,7 @@ export const composeAdoption = (input: AdoptionInput): AdoptionResult => {
   const ci = ciKey(input);
   const mainBranch = mainBranchKey(input);
   const people = peopleKey(input.person);
+  const agent = agentCommandKeys(input);
   const root = input.answers.worktreeRoot.trim() === ''
     ? DEFAULT_WORKTREE_ROOT
     : input.answers.worktreeRoot.trim();
@@ -612,6 +728,7 @@ export const composeAdoption = (input: AdoptionInput): AdoptionResult => {
   if (mainBranch.key !== null) keys.push(mainBranch.key);
   keys.push({ key: 'Worktree root', value: root, evidence: '' });
   if (people.key !== null) keys.push(people.key);
+  keys.push(...agent.keys);
 
   const commit = input.proposal.commitStyle;
   if (commit.style !== null) {
@@ -628,7 +745,8 @@ export const composeAdoption = (input: AdoptionInput): AdoptionResult => {
     creates: hub.creates,
     keys,
     ignoreLine: ignoreLineFor(root),
-    gaps: [tracker.gap, prefixes.gap, ci.gap, mainBranch.gap, bbCliGap(input), people.gap].filter((g) => g !== ''),
-    unasked: people.unasked === '' ? [] : [people.unasked],
+    gaps: [tracker.gap, prefixes.gap, ci.gap, mainBranch.gap, bbCliGap(input), people.gap, agent.gap].filter((g) => g !== ''),
+    unasked: [people.unasked, agent.unasked].filter((u) => u !== ''),
+    files: agent.files,
   };
 };

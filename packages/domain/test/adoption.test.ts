@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AGENT_SETTINGS_PATH,
+  BOARD_SESSION_UNASKED,
   DEFAULT_WORKTREE_ROOT,
   composeAdoption,
   ignoreLineFor,
@@ -37,6 +39,7 @@ const answers = (over: Partial<AdoptionAnswers> = {}): AdoptionAnswers => ({
   // writes no `Main branch` key, and the two that are about this question say so
   // explicitly rather than relying on the default.
   mainBranch: '',
+  boardSession: false,
   ...over,
 });
 
@@ -116,6 +119,7 @@ const input = (over: Partial<AdoptionInput> = {}): AdoptionInput => ({
   answers: answers(),
   unattended: false,
   person: { handle: 'ada', name: 'Ada Lovelace', why: '' },
+  agent: { scriptsDir: '/opt/plot/skills/plot/scripts', settingsPresent: false },
   ...over,
 });
 
@@ -758,5 +762,72 @@ describe('composeAdoption — the bb CLI gap', () => {
     expect(fromWire).toEqual(asked);
     if (isAdoptionRefusal(asked)) throw new Error(asked.detail);
     expect(bbGaps(asked.gaps)).toEqual([]);
+  });
+});
+
+describe('the agent commands the board runs', () => {
+  const decided = (over: Partial<AdoptionInput>) => {
+    const result = composeAdoption(input(over));
+    if (isAdoptionRefusal(result)) throw new Error(`refused: ${result.detail}`);
+    return result;
+  };
+  const KEYS = ['Idea command', 'Implement command', 'Agent settings'];
+
+  it('writes none of the three keys and no file where nobody said yes', () => {
+    const result = decided({});
+    expect(result.keys.filter((k) => KEYS.includes(k.key))).toEqual([]);
+    expect(result.files).toEqual([]);
+    expect(result.unasked).toEqual([]);
+  });
+
+  it('writes both commands with acceptEdits and the settings path, never bypassPermissions', () => {
+    const result = decided({ answers: answers({ boardSession: true }) });
+    const idea = valueOf(result, 'Idea command');
+    expect(idea).toBe(`PLOT_UNATTENDED=1 claude -p --permission-mode acceptEdits --settings ${AGENT_SETTINGS_PATH}`);
+    expect(valueOf(result, 'Implement command')).toBe(idea);
+    expect(valueOf(result, 'Agent settings')).toBe(AGENT_SETTINGS_PATH);
+    expect(idea).not.toMatch(/bypassPermissions/);
+  });
+
+  it('creates the settings file with an allow list naming git, gh and the scripts directory', () => {
+    const result = decided({ answers: answers({ boardSession: true }) });
+    expect(result.files.map((f) => f.path)).toEqual([AGENT_SETTINGS_PATH]);
+    const allow = (JSON.parse(result.files[0]!.content) as { permissions: { allow: string[] } }).permissions.allow;
+    expect(allow).toEqual([
+      'Bash(git *)',
+      'Bash(gh *)',
+      'Bash(/opt/plot/skills/plot/scripts/*)',
+      'Bash(node /opt/plot/skills/plot/scripts/*)',
+    ]);
+  });
+
+  it('keeps an existing settings file and names it in the gaps', () => {
+    const result = decided({
+      answers: answers({ boardSession: true }),
+      agent: { scriptsDir: '/opt/plot/skills/plot/scripts', settingsPresent: true },
+    });
+    expect(result.files).toEqual([]);
+    expect(valueOf(result, 'Idea command')).toBeDefined();
+    expect(result.gaps.some((g) => g.startsWith(`Agent settings: ${AGENT_SETTINGS_PATH} exists and is kept`))).toBe(true);
+  });
+
+  it('writes no key where the scripts directory did not resolve, and names the gap', () => {
+    const result = decided({
+      answers: answers({ boardSession: true }),
+      agent: { scriptsDir: '', settingsPresent: false },
+    });
+    expect(result.keys.filter((k) => KEYS.includes(k.key))).toEqual([]);
+    expect(result.files).toEqual([]);
+    expect(result.gaps.some((g) => g.startsWith('no Idea command or Implement command written'))).toBe(true);
+  });
+
+  it('asks nothing unattended: no key, no file, and the PLOT-UNASKED line, even beside a yes', () => {
+    const result = decided({ unattended: true, answers: answers({ boardSession: true }) });
+    expect(result.keys.filter((k) => KEYS.includes(k.key))).toEqual([]);
+    expect(result.files).toEqual([]);
+    expect(result.unasked).toContain(BOARD_SESSION_UNASKED);
+    expect(BOARD_SESSION_UNASKED).toBe(
+      "PLOT-UNASKED: May the board start a Claude Code session? — refused — a session runs commands on the operator's machine; no Idea command or Implement command written, declare them in ## Plot Config",
+    );
   });
 });

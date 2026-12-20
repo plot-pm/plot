@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { afterEach, describe, it, expect } from 'vitest';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -99,7 +99,14 @@ describe('answersFrom', () => {
       // answer field must cost a line here, because a field silently defaulting
       // to something other than *not answered* is how a proposal becomes a write.
       mainBranch: '',
+      // NOBODY SAID YES, so no agent command is written.
+      boardSession: false,
     });
+  });
+
+  it('reads the board-session answer only from an explicit `true`', () => {
+    expect(answersFrom({ boardSession: true }).boardSession).toBe(true);
+    expect(answersFrom({ boardSession: 'yes' }).boardSession).toBe(false);
   });
 
   it('reads a confirmed sprint owner', () => {
@@ -325,5 +332,61 @@ describe('the person adopting', () => {
     const decision = JSON.parse(out);
     expect(decision.keys.some((k: { key: string }) => k.key === 'People')).toBe(false);
     expect(decision.unasked[0]).toMatch(/^PLOT-UNASKED: .*the host login was not read/);
+  });
+});
+
+describe('run creates the agent settings file', () => {
+  const SCRIPTS = '/opt/plot/skills/plot/scripts';
+  const made: string[] = [];
+  afterEach(() => {
+    for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+  const repo = (): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'plot-adopt-settings-'));
+    made.push(dir);
+    return dir;
+  };
+  const yes = (over: Record<string, unknown> = {}): string =>
+    request({ answers: { definitionOfDone: ['test'], boardSession: true }, agent: { scriptsDir: SCRIPTS, settingsPresent: false }, ...over });
+  const settings = (root: string): string => join(root, '.plot', 'agent-settings.json');
+
+  it('creates the file on yes and lists it as created', () => {
+    const root = repo();
+    let out = '';
+    expect(run(yes(), (s) => (out += s), null, root)).toBe(0);
+    expect(JSON.parse(out).created).toEqual(['.plot/agent-settings.json']);
+    const allow = (JSON.parse(readFileSync(settings(root), 'utf8')) as { permissions: { allow: string[] } }).permissions.allow;
+    expect(allow).toContain(`Bash(${SCRIPTS}/*)`);
+  });
+
+  it('creates nothing on a dry run', () => {
+    const root = repo();
+    let out = '';
+    expect(run(yes({ dryRun: true }), (s) => (out += s), null, root)).toBe(0);
+    expect(JSON.parse(out).created).toEqual([]);
+    expect(JSON.parse(out).files).toHaveLength(1);
+    expect(existsSync(settings(root))).toBe(false);
+  });
+
+  it('keeps a file that exists, reading it from disk where the request carries no reading', () => {
+    const root = repo();
+    mkdirSync(join(root, '.plot'));
+    writeFileSync(settings(root), '{"marker":true}\n');
+    let out = '';
+    expect(run(request({ answers: { definitionOfDone: ['test'], boardSession: true } }), (s) => (out += s), null, root)).toBe(0);
+    const decided = JSON.parse(out);
+    expect(decided.created).toEqual([]);
+    expect(decided.gaps.some((g: string) => g.includes('exists and is kept'))).toBe(true);
+    expect(readFileSync(settings(root), 'utf8')).toBe('{"marker":true}\n');
+  });
+
+  it('keeps a file that appeared after the reading', () => {
+    const root = repo();
+    mkdirSync(join(root, '.plot'));
+    writeFileSync(settings(root), '{"marker":true}\n');
+    let out = '';
+    expect(run(yes(), (s) => (out += s), null, root)).toBe(0);
+    expect(JSON.parse(out).created).toEqual([]);
+    expect(readFileSync(settings(root), 'utf8')).toBe('{"marker":true}\n');
   });
 });
