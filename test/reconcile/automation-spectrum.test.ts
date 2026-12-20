@@ -75,7 +75,6 @@ const row = (n: string|number) => {
   assert.ok(r, `the station table has no row ${n}`);
   return r;
 };
-const cell = (n: number, name: string) => row(n)[column(name)];
 
 test('the first two sections are the hand path and the station table', () => {
   assert.deepEqual(h2.slice(0, 2), ['Plot by hand', 'The stations']);
