@@ -181,6 +181,13 @@ export interface SlicePrReadings {
    * report, and a record that could not be read is the same fact to the body.
    */
   readonly answers?: readonly SlicePrAnswer[];
+  /**
+   * The `Branch prefixes` config entries, without the trailing slash.
+   *
+   * Absent or empty reads as no configured prefix, so a branch no plan names
+   * refuses `plan-unknown` with or without a reason.
+   */
+  readonly branchPrefixes?: readonly string[];
   /** How many commits the branch holds that its base does not. */
   readonly commits: number;
   /**
@@ -198,7 +205,33 @@ export interface SlicePrReadings {
 export interface SlicePrInput {
   /** Whether to open the PR as a draft. */
   readonly draft: boolean;
+  /**
+   * Why a branch no plan names is opened, as a person stated it.
+   *
+   * Read only for a branch under {@link PLANLESS_PREFIX} where that prefix is
+   * configured; ignored for a branch a plan names. Blank reads as absent.
+   */
+  readonly reason?: string;
 }
+
+/**
+ * The `Branch prefixes` entry whose branches may open a PR with no plan.
+ *
+ * A branch under it carries a configuration change, which has no plan. The
+ * prefix opens a plan-less PR only where the repository configures it.
+ */
+export const PLANLESS_PREFIX = 'infra';
+
+/**
+ * Whether a branch sits under {@link PLANLESS_PREFIX} and the repository
+ * configures that prefix.
+ *
+ * @param branch - the head branch.
+ * @param prefixes - the `Branch prefixes` entries, without the trailing slash.
+ * @returns true where both hold.
+ */
+export const isPlanlessBranch = (branch: string, prefixes: readonly string[]): boolean =>
+  prefixes.includes(PLANLESS_PREFIX) && branch.startsWith(`${PLANLESS_PREFIX}/`);
 
 /**
  * The sentence a `marker-only` opening puts in its body.
@@ -291,6 +324,27 @@ const bodyFor = (
   return parts.join('\n\n');
 };
 
+/**
+ * Compose the body of a PR whose branch no plan names.
+ *
+ * @param readings - what the adapter measured about the branch.
+ * @param reason - the stated reason, trimmed and not empty.
+ * @param notice - what the branch's commits said about the work it carries.
+ * @param closedPrs - the PRs that carried this branch and were closed unmerged.
+ * @returns the body, as markdown: the reason first, then the notices.
+ */
+const planlessBodyFor = (
+  readings: SlicePrReadings,
+  reason: string,
+  notice: WorkNotice,
+  closedPrs: readonly number[],
+): string => {
+  const parts = [`Configuration change on \`${readings.branch}\`, with no plan. Reason: ${reason}`];
+  if (closedPrs.length > 0) parts.push(closedPrNotice(closedPrs));
+  if (notice === 'marker-only') parts.push(MARKER_ONLY_NOTICE);
+  return parts.join('\n\n');
+};
+
 const answersSection = (answers: readonly SlicePrAnswer[]): string =>
   [
     '## Answers given while this slice was built',
@@ -317,7 +371,12 @@ const answersSection = (answers: readonly SlicePrAnswer[]): string =>
  *
  * @param readings - what the adapter measured about the branch, its plan and
  *   its commits.
- * @param input - whether to open as a draft.
+ * A BRANCH NO PLAN NAMES OPENS IN ONE CASE: it sits under
+ * {@link PLANLESS_PREFIX}, `readings.branchPrefixes` configures that prefix,
+ * and `input.reason` is not blank. The reason is then the title's first line
+ * and the body's text.
+ *
+ * @param input - whether to open as a draft, and the reason for a plan-less branch.
  * @returns the PR to open, or a refusal naming the rule that fired:
  *   `plan-unknown`, `slice-unnamed`, `pr-exists` or `branch-empty`.
  */
@@ -325,14 +384,19 @@ export const openSlicePr = (
   readings: SlicePrReadings,
   input: SlicePrInput,
 ): SlicePrResult => {
-  if (readings.planSlug === '' || readings.planFile === '') {
+  const planless = readings.planSlug === '' || readings.planFile === '';
+  const reason = (input.reason ?? '').trim();
+  const planlessAllowed = isPlanlessBranch(readings.branch, readings.branchPrefixes ?? []);
+  if (planless && (reason === '' || !planlessAllowed)) {
     return {
       outcome: 'refused',
       reason: 'plan-unknown',
-      detail: `no plan names '${readings.branch}' — a slice PR states which plan it serves, so open it from a branch a plan's Branches section lists, or add the branch to the plan first`,
+      detail: planlessAllowed
+        ? `no plan names '${readings.branch}' — a configuration change under '${PLANLESS_PREFIX}/' opens with no plan only with a stated reason: pass --reason "<why>"`
+        : `no plan names '${readings.branch}' — a slice PR states which plan it serves, so open it from a branch a plan's Branches section lists, or add the branch to the plan first`,
     };
   }
-  if (readings.sliceName === '') {
+  if (!planless && readings.sliceName === '') {
     return {
       outcome: 'refused',
       reason: 'slice-unnamed',
@@ -364,8 +428,8 @@ export const openSlicePr = (
     outcome: 'decided',
     head: readings.branch,
     base: readings.base,
-    title: slicePrTitle(readings.planTitle, readings.sliceName),
-    body: bodyFor(readings, notice, closedPrs),
+    title: planless ? (reason.split('\n')[0] ?? reason).trim() : slicePrTitle(readings.planTitle, readings.sliceName),
+    body: planless ? planlessBodyFor(readings, reason, notice, closedPrs) : bodyFor(readings, notice, closedPrs),
     draft: input.draft,
     notice,
     closedPrs,
