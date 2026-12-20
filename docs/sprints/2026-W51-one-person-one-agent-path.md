@@ -17,6 +17,7 @@ Plot 3.1.0 is the planning core for one person and their coding agent. This spri
 ### Must Have
 - [ ] [one-person-one-agent-path] One person, one agent: the 30-minute path (#4288) <!-- pr: #4306, branch: bug/a-lost-passkey-can-be-replaced -->
 - [ ] [the-board-sorts-and-tiers-its-rows] The board sorts and tiers its rows (#4251) <!-- pr: #4342, branch: feature/the-board-orders-plans-by-age -->
+- [ ] [the-board-refuses-what-it-cannot-prove] The board refuses what it cannot prove (#4305) <!-- pr: #4343, branch: bug/a-lost-passkey-can-be-replaced -->
 
 
 ### Should Have
@@ -55,3 +56,4 @@ Plot 3.1.0 is the planning core for one person and their coding agent. This spri
 - 2026-12-19: Added [the-plan-header-names-its-status] to Could — jwloka asked for it in the 3.2.0 sprint as Could, 2026-12-19
 - 2026-12-19: Added [adopt-formal-models] to Should — #4303: reproduced bugs in the public planning core, two on the single-agent path; interrogated with jwloka 2026-12-19
 - 2026-12-20: Added [the-board-sorts-and-tiers-its-rows] to Must — split from the Must plan one-person-one-agent-path so its slices run in parallel; jwloka 2026-12-20
+- 2026-12-20: Added [the-board-refuses-what-it-cannot-prove] to Must — split from the Must plan one-person-one-agent-path so its slices run in parallel; jwloka 2026-12-20
