@@ -717,26 +717,31 @@ export const CardSchema = z.object({
    * One field rather than four, and that is the point: a `Released` card is
    * recent by its **release** date and a `Testing` card by its **delivery**
    * date, so "how recent is this card" has a different answer per column. The
-   * server picks the right record once (see `phaseDateOf`) and the client sorts
-   * on the answer — otherwise every consumer would carry its own copy of the
-   * phase→record mapping, and a column would quietly sort by the wrong clock.
+   * server picks the right record once (see `phaseDateOf`), so no consumer
+   * carries its own copy of the phase→record mapping. Columns do not sort on
+   * this field: they sort on `created`.
    *
    * Deliberately NOT a fallback chain down to the filename's date prefix. That
    * prefix is when the plan was *written*, which for the thirteen plans in
-   * `Released` today is months away from when they shipped — a plausible-looking
-   * order that is simply a different question's answer. "" is the honest reply,
-   * and a card carrying it sorts last rather than sorting wrong.
+   * `Released` today is months away from when they shipped. "" is the honest
+   * reply where the plan records no date for its phase.
    *
    * A DATE, not a timestamp: `Released: 2026-08-16, v2.3.0` is the finest
    * resolution Plot records, so several cards share a day and their relative
-   * order within it is undefined. Sorting must therefore be stable — see
-   * `truncateColumn`.
+   * order within it is undefined.
    *
-   * Defaulted so output from an older server still validates; such a board
-   * truncates by the order cards arrive in, which is worse than by date and far
-   * better than failing to parse.
+   * Defaulted so output from an older server still validates.
    */
   phaseDate: z.string().default(''),
+  /**
+   * The date the plan was created, as `YYYY-MM-DD`: the date prefix of its file
+   * name, read by the domain's `planCreated`. "" where the file name carries no
+   * date prefix. Every plan column orders its cards by this date, newest first,
+   * through the domain's `rowOrderDate`; a card carrying "" sorts last.
+   *
+   * Defaulted so output from an older server still validates.
+   */
+  created: z.string().default(''),
   /**
    * Whether this plan exists ONLY in the board's working tree — the ref the
    * plan estate was read from does not carry it.

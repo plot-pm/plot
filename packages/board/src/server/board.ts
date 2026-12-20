@@ -33,6 +33,7 @@ import { repoOfRemote } from '@plot-pm/domain/rules/slice-foreign-repo';
 import { newestChecklist } from '@plot-pm/domain/rules/release-checklist';
 import { branchPlanSet, cardBranchTips, divergedTips, type BranchPlanTree, type CardBranchTip } from '@plot-pm/domain/rules/branch-plans';
 import { panelDir } from '@plot-pm/domain/rules/panel';
+import { planCreated } from '@plot-pm/domain/rules/row-order';
 import { shapeGatesOf, type ShapeGates } from '@plot-pm/domain/rules/shape-gates';
 import { shapeReadingAt } from '@plot-pm/domain/rules/shape-reading';
 import { planShape, type ShapeLetter } from '@plot-pm/domain/rules/plan-shape';
@@ -3131,6 +3132,7 @@ async function buildBoardOver(
       // phase — and a truncating column must be able to tell that apart from a
       // card built by a server too old to have looked.
       phaseDate: phaseDateOf(controls.deliver ? 'delivered' : meta.phase, meta),
+      created: planCreated(relPath),
       // Filled beside `verification` below, from the same reading; `[]` wherever it is absent.
       refutedIssues: [],
     };

@@ -37,7 +37,7 @@ Each slice is as the path plan's panel and review left it; the slice lines below
 
 ### Replace a lost passkey
 
-- `bug/a-lost-passkey-can-be-replaced` — Replace on a declared origin accepts the enrolment code that `POST /api/passkey/enrol` issues to localhost, and the localhost settings offer Remove for each declared origin's credential (#4305) <!-- builds: Replace by enrolment code; Remove on localhost --> <!-- tests: fails first. With a stored credential no browser holds, an enrolment code replaces it; Replace without a valid code refuses; Remove deletes only the named origin's credential -->
+- `bug/a-lost-passkey-can-be-replaced` — Replace on a declared origin accepts the enrolment code that `POST /api/passkey/enrol` issues to localhost, and the localhost settings offer Remove for each declared origin's credential (#4305) <!-- builds: Replace by enrolment code; Remove on localhost --> <!-- tests: fails first. With a stored credential no browser holds, an enrolment code replaces it; Replace without a valid code refuses; Remove deletes only the named origin's credential --> → #4346
 
 ### Session routes refuse stale settings
 
