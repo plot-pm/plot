@@ -7,7 +7,7 @@
 - **State:** Approved
 - **Type:** feature
 - **Sprint:** one-person-one-agent-path
-- **Issue:** #4288, #4289, #4290, #4249, #4253, #4251, #4295, #4301, #4305, #4267, #4335
+- **Issue:** #4288, #4289, #4290, #4249, #4301, #4335
 - **Review:** pr
 - **Impl:** own branches
 - **Rounds:** 1
@@ -111,26 +111,6 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 - `bug/plan-state-leaves-no-hand-step` — plan state, reconcile and open-pr finish what they start, so the single-agent path needs no hand step between them (#4249) <!-- builds: each hand step named in #4249 done by its command --> <!-- tests: fails first. A contract test per hand step in #4249 shows the command completes it --> → #4341
 
-### Delivery moves the dated link
-
-- `bug/delivery-moves-the-dated-active-link` — delivery moves an `active/` link whose name carries a date prefix, so a delivered plan is linked in one index only (#4253) <!-- builds: the link rule reading dated names --> <!-- tests: fails first. Delivering a plan whose active link is dated leaves no link in active/ and one in delivered/ -->
-
-### Board order by age
-
-- `feature/the-board-orders-plans-by-age` — the board orders plans and stories by age, as it orders tickets (#4251) <!-- builds: the order rule in the domain --> <!-- tests: fails first. Two plans changed in the opposite order of their creation sort by creation -->
-
-### MoSCoW tier on the board
-
-- `feature/the-board-shows-the-moscow-tier` — under a sprint filter, a row shows its MoSCoW tier as a one-letter prefix and rows sort by tier (#4295) <!-- builds: the tier property and its prefix --> <!-- tests: fails first. Under a sprint filter, a Must plan sorts before a Should plan and shows `M`; without a filter no prefix shows -->
-
-### Replace a lost passkey
-
-- `bug/a-lost-passkey-can-be-replaced` — Replace on a declared origin accepts the enrolment code that `POST /api/passkey/enrol` issues to localhost, and the localhost settings offer Remove for each declared origin's credential (#4305) <!-- builds: Replace by enrolment code; Remove on localhost --> <!-- tests: fails first. With a stored credential no browser holds, an enrolment code replaces it; Replace without a valid code refuses; Remove deletes only the named origin's credential -->
-
-### Bundled dependencies without advisories
-
-- `infra/bundled-dependencies-without-advisories` — the board bundle carries `fast-uri` and `zod` versions with no published advisory (#4267) <!-- builds: updated dependencies; main rebuilds the bundles --> <!-- tests: the audit step reports no advisory for the bundled copies -->
-
 ### Path measurement
 
 - `docs/the-30-minute-path-is-measured` — walk the five-step path in a fresh GitHub test repository with Plot installed, timed from `/plot-init`, a person approving; record each step's command, time, expected and actual result, and every stop, in `docs/internal/path-measurements/2026-12-21.md`, including whether the test repository's branch protection or required checks stop the plan PR's merge; file an issue for each stop no slice below covers <!-- builds: the measurement record with one row per step and one entry per stop; an issue per uncovered stop --> <!-- tests: none (a record); the record names the Plot version, the host, the Node version and the total time -->
@@ -154,3 +134,4 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 ## Notes
 
 Design: approved by jwloka on 2026-12-19; its decisions are stated in this plan. Triage of the open tickets on 2026-12-19: the tickets in `Issue:` are this plan's; #4244 and #4247 left it after the panel (round 1); fleet and runtime tickets are tracked outside this repository; #4296, #4303 and #4241 are deferred; #2650, #2690, #2733, #2756 and #2801 close as stale.
+- 2026-12-20: the slices for #4251, #4253, #4267, #4295 and #4305 moved to three small plans (`the-board-sorts-and-tiers-its-rows`, `the-board-refuses-what-it-cannot-prove`, `delivery-and-the-bundle-leave-no-residue`) so they run in parallel; slices of one plan run one after another. Decided by jwloka.
