@@ -255,6 +255,12 @@ controller  →  domain  →  port  ←  adapter  →  script / git / process
 
 **A note on shape.** The domain takes **readings as values**, not ports — `allSlicesConfirmed(meta, pulse, complete)` takes the plan file and the slice readings it judges, not a port that reads them. No rule or workflow imports a port or awaits anything. That keeps the core synchronous and testable without mocks; the cost is that the caller decides what to read. It is a deliberate variant of ports-and-adapters, not a deviation from the rule above.
 
+## A Booking Decides On The Text It Writes Onto
+
+**A booking decides on the plan text it writes onto, not on the caller's checkout.** `commitAndPush` (`packages/board/src/server/entry/ladder.ts`) cuts the booking branch from `origin/<default>` and calls `reapply` on every cut, so the text it writes onto is the default branch's, which can be ahead of the checkout. Every reading that decides the write must be taken again in `reapply`, from the cut's text. A reading taken only from the checkout is an early refusal and nothing more. Measured 2026-12-19 (`docs/domain/model/README.md`, findings 1 and 2): a delivery from a clone that was not pulled booked a plan as Delivered over a slice that had not merged, and `needs-design` moved an Approved plan back to Design.
+
+**The gate is a list.** `test/reconcile/booking-callers.test.ts` names every `commitAndPush` call under `packages/*/src` by file and noun, each with the stale-checkout scenario test that shows it holds or the issue that owns its fix, and fails on a call the list does not name. The list states the verdict; the test proves only that the list is complete. A new caller gets its entry before it merges. The reading behind each entry is the caller table in `docs/plans/2026-12-19-adopt-formal-models.md`.
+
 ## A Shell Script Asks The Domain
 
 **The other direction, and it has its own contract:** [docs/shell-and-domain.md](docs/shell-and-domain.md). The layering rule above says a script is reached only from an adapter; this says how a **bash** script reaches a **rule**.
