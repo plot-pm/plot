@@ -744,32 +744,33 @@ const AGENT_SCRIPT_DENY_CALLS: readonly string[] = [
 
 /**
  * The scripts and bundles that merge, delete a ref, push to the default
- * branch, or book a lifecycle state, refused whatever their arguments.
+ * branch, or book a lifecycle state, refused whatever their arguments: each
+ * pattern matches any command that names the script.
  */
 const AGENT_DENY_SCRIPTS: readonly string[] = [
-  'plot-approve.sh',
-  'plot-approve.mjs',
-  'plot-approve-command.mjs',
-  'plot-deliver.sh',
-  'plot-deliver.mjs',
-  'plot-deliver-command.mjs',
-  'plot-undeliver.sh',
-  'plot-plan-undeliver.mjs',
-  'plot-release-gate.sh',
-  'plot-release-gate.mjs',
-  'plot-release-refs.sh',
-  'plot-sprint-release.sh',
-  'plot-sprint-release-gate.sh',
-  'plot-sprint-release-gate.mjs',
-  'plot-sprint-state.sh',
-  'plot-sprint-transition.mjs',
-  'plot-needs-design.mjs',
-  'plot-supersede.mjs',
-  'plot-story-status.mjs',
-  'plot-state-receipt.sh',
-  'plot-state-sync.mjs',
-  'plot-push-main.sh',
-  'plot-released-labels.mjs',
+  '*plot-approve.sh*',
+  '*plot-approve.mjs*',
+  '*plot-approve-command.mjs*',
+  '*plot-deliver.sh*',
+  '*plot-deliver.mjs*',
+  '*plot-deliver-command.mjs*',
+  '*plot-undeliver.sh*',
+  '*plot-plan-undeliver.mjs*',
+  '*plot-release-gate.sh*',
+  '*plot-release-gate.mjs*',
+  '*plot-release-refs.sh*',
+  '*plot-sprint-release.sh*',
+  '*plot-sprint-release-gate.sh*',
+  '*plot-sprint-release-gate.mjs*',
+  '*plot-sprint-state.sh*',
+  '*plot-sprint-transition.mjs*',
+  '*plot-needs-design.mjs*',
+  '*plot-supersede.mjs*',
+  '*plot-story-status.mjs*',
+  '*plot-state-receipt.sh*',
+  '*plot-state-sync.mjs*',
+  '*plot-push-main.sh*',
+  '*plot-released-labels.mjs*',
 ];
 
 /**
@@ -786,7 +787,7 @@ const AGENT_PERMISSIONS: { readonly allow: readonly string[]; readonly deny: rea
   deny: [
     ...AGENT_DENY_RULES,
     ...AGENT_SCRIPT_DENY_CALLS.flatMap(callRules),
-    ...AGENT_DENY_SCRIPTS.map((name) => `Bash(*${name}*)`),
+    ...AGENT_DENY_SCRIPTS.map((pattern) => `Bash(${pattern})`),
   ],
 };
 
