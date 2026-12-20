@@ -388,6 +388,8 @@ Ask the user what **Type** to use, presenting this reference:
 
 Always ask — don't infer from the title.
 
+A configuration change on an `infra/` branch can also go with no plan at all. Write no plan file; open the PR with `../plot/scripts/plot-open-pr.sh --reason "<why>"`. The opener accepts this only where `Branch prefixes` lists `infra/`, and the PR body carries the reason. With no reason, or on any other prefix, it refuses as `plan-unknown`.
+
 > **Unattended (`PLOT_UNATTENDED=1`):** stop unless the Type was given in
 > `$ARGUMENTS`. **Do not infer it from the title** — that is the one thing the
 > line above forbids, and being unattended is not a reason to start doing it.
