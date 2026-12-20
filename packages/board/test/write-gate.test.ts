@@ -99,6 +99,9 @@ const WRITE_ROUTES = [
   // The enrolment route issues the code a declared https:// origin needs to
   // register its own passkey, so it may answer only the board's own machine.
   { path: '/api/passkey/enrol', body: { origin: 'https://zio.taile33394.ts.net' } },
+  // The remove route deletes a declared origin's stored passkey, so it may
+  // answer only the board's own machine.
+  { path: '/api/passkey/remove', body: { origin: 'https://zio.taile33394.ts.net' } },
   // A PR hold and its lift write a person's act to one PR's hold record,
   // which every merge of that PR reads.
   { path: '/api/pr-hold', body: { pr: 1, reason: 'x' } },

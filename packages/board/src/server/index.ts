@@ -11,7 +11,7 @@ import { estateFromEnv } from './estate.ts';
 import { loadAndStartExtensions, registerBoardReadings } from './board-composition.ts';
 import { bindNext, type BindListen } from './bind-chain.ts';
 import { agentLogDir, migrateAgentLogs, primeWorktreeRoot } from './agent-log.ts';
-import { handlePasskeyChallenge, handlePasskeyEnrol, handlePasskeyRegister, handlePasskeyState, handleReleaseApprove } from './passkey.ts';
+import { handlePasskeyChallenge, handlePasskeyEnrol, handlePasskeyRegister, handlePasskeyRemove, handlePasskeyState, handleReleaseApprove } from './passkey.ts';
 import { handleTransition } from './transition.ts';
 import { refuseIfGated } from './write-gate.ts';
 import { appAssetAt } from './app-manifest.ts';
@@ -350,6 +350,9 @@ async function handleRequest(
     // https:// origin register its own passkey. Issued only to a request from
     // http://localhost:<port> with no forwarding header.
     { path: '/api/passkey/enrol', verb: 'issuing a passkey enrolment code', handle: handlePasskeyEnrol },
+    // POST /api/passkey/remove — deletes one declared origin's stored passkey.
+    // Answers only http://localhost:<port> with no forwarding header, as enrol does.
+    { path: '/api/passkey/remove', verb: 'removing a passkey', handle: handlePasskeyRemove },
     // POST /api/idea — an issue becomes a Draft plan.
     //
     // Allow-listed here beside the other three because it is the same class of
