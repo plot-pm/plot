@@ -13,6 +13,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { planningCloneGit } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
 import { BRIEFS_DIR } from '@plot-pm/domain/rules/state-sync';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
+import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
+import { DEFAULT_BRANCH_PREFIXES, parseBranchPrefixes } from '@plot-pm/domain/rules/cross-repo-reference';
 
 /**
  * The `node` entry point `plot-open-pr.sh` runs, once per slice PR.
@@ -41,8 +43,9 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * artifact that calls the script. Every reading about the branch, its plan and
  * its PRs arrives on stdin, taken by the shell that owns the git and host
  * calls. The entry takes one reading itself: the declared planning clone,
- * which names a plan and brief that live there. It passes no desk answers, so
- * the PR body carries no answers section.
+ * which names a plan and brief that live there, and the `Branch prefixes`
+ * config, which decides whether a plan-less branch may open with a reason. It
+ * passes no desk answers, so the PR body carries no answers section.
  *
  * **JSON IN, JSON OUT**, where the transition entries take tab-separated words:
  * the answer carries a multi-line markdown body, and a tab-separated wire would
@@ -55,6 +58,8 @@ export interface Request {
   readonly readings: SlicePrReadings;
   /** Whether to open the PR as a draft. */
   readonly draft: boolean;
+  /** Why a branch no plan names is opened, or `''` where none was stated. */
+  readonly reason: string;
 }
 
 /**
@@ -170,7 +175,7 @@ export const requestFrom = (text: string): Request => {
   if (typeof readings !== 'object' || readings === null || Array.isArray(readings)) {
     throw new Error("expected a 'readings' object — what the shell measured about the branch");
   }
-  return { readings: readingsFrom(readings), draft: body.draft === true };
+  return { readings: readingsFrom(readings), draft: body.draft === true, reason: stringOr(body.reason) };
 };
 
 /**
@@ -246,7 +251,20 @@ export const readPlace = async (repoRoot: string, scriptDir: string): Promise<Pl
  * @returns the domain's result — the PR to open, or the rule that refused.
  */
 export const decide = (request: Request): SlicePrResult =>
-  openSlicePr(request.readings, { draft: request.draft });
+  openSlicePr(request.readings, { draft: request.draft, reason: request.reason });
+
+/**
+ * The `Branch prefixes` entries the rule reads, from one config read.
+ *
+ * @param read - the config read of `Branch prefixes` with an empty fallback.
+ * @returns the configured entries; Plot's default list where the key is unset;
+ *   no entry where the read failed, so a plan-less branch refuses.
+ */
+export const configuredPrefixes = (read: { readonly ok: boolean; readonly value?: string }): readonly string[] => {
+  if (!read.ok) return [];
+  const parsed = parseBranchPrefixes(read.value ?? '');
+  return parsed.length > 0 ? parsed : DEFAULT_BRANCH_PREFIXES;
+};
 
 /**
  * Read stdin, print the decision.
@@ -263,6 +281,7 @@ export const decide = (request: Request): SlicePrResult =>
  * @param write - where the answer goes.
  * @param answers - the desk's answers, which the body reports.
  * @param place - the declared planning clone that may hold the plan.
+ * @param prefixes - the configured `Branch prefixes` entries, without the trailing slash.
  * @returns the process exit code — 0 decided, 1 refused, 2 unreadable input.
  */
 export const run = (
@@ -270,6 +289,7 @@ export const run = (
   write: (s: string) => void = (s) => process.stdout.write(s),
   answers: readonly SlicePrAnswer[] = [],
   place?: PlanPlace,
+  prefixes: readonly string[] = [],
 ): number => {
   let request: Request;
   try {
@@ -278,7 +298,7 @@ export const run = (
     process.stderr.write(`plot-slice-pr: ${(err as Error).message}\n`);
     return 2;
   }
-  const result = decide({ ...request, readings: { ...placedReadings(request.readings, place), answers } });
+  const result = decide({ ...request, readings: { ...placedReadings(request.readings, place), answers, branchPrefixes: prefixes } });
   write(`${JSON.stringify(result)}\n`);
   if (isSlicePrRefusal(result)) {
     process.stderr.write(`${result.reason}\t${result.detail}\n`);
@@ -305,5 +325,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   const repoRoot = process.env.PLOT_REPO_ROOT ?? process.cwd();
   const scriptDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const place = await readPlace(repoRoot, scriptDir);
-  void endEntry(run(text, (s) => process.stdout.write(s), [], place));
+  const prefixes = configuredPrefixes(await scriptsShell({ repoRoot, scriptDir }).config('Branch prefixes', ''));
+  void endEntry(run(text, (s) => process.stdout.write(s), [], place, prefixes));
 }

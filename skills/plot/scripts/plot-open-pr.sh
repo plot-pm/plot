@@ -2,7 +2,11 @@
 # The mechanical half of opening a slice's pull request: take the readings, ask
 # the domain what to open, then open exactly that.
 #
-#   plot-open-pr.sh [<branch>] [--draft] [--dry-run] [--base <branch>]
+#   plot-open-pr.sh [<branch>] [--draft] [--dry-run] [--base <branch>] [--reason <text>]
+#
+# A BRANCH NO PLAN NAMES opens only under the `infra/` entry of `Branch
+# prefixes` and only with `--reason`: a configuration change has no plan, and
+# the reason becomes its title and body. `openSlicePr` decides it.
 #
 # THE ACTION THAT HAD NO CONTROLLER. Measured 2026-09-08 against the nine
 # endpoints the board exposes: four lifecycle actions were performed by hand
@@ -40,7 +44,7 @@ bundle="$script_dir/board/plot-slice-pr.mjs"
 lookup="$script_dir/board/plot-plan-for-branch.mjs"
 
 usage() {
-  echo "usage: plot-open-pr.sh [<branch>] [--draft] [--dry-run] [--base <branch>]" >&2
+  echo "usage: plot-open-pr.sh [<branch>] [--draft] [--dry-run] [--base <branch>] [--reason <text>]" >&2
 }
 
 # EVERY BUNDLE IS TRACKED IN GIT, so this refusal fires on a broken installation
@@ -52,6 +56,7 @@ done
 
 branch=""
 base=""
+reason=""
 draft=0
 dry_run=0
 while [ $# -gt 0 ]; do
@@ -59,6 +64,7 @@ while [ $# -gt 0 ]; do
     --draft) draft=1; shift ;;
     --dry-run) dry_run=1; shift ;;
     --base) base="${2:-}"; shift 2 ;;
+    --reason) reason="${2:-}"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     -*) usage; exit 2 ;;
     *) branch="$1"; shift ;;
@@ -181,27 +187,10 @@ plan_link="${plan_file#"$repo_root"/}"
 
 # ASK THE DOMAIN. JSON in, JSON out: the answer carries a markdown body, and a
 # tab-separated wire would mean re-assembling a shape the rule just composed.
-request=$(PLOT_BRANCH="$branch" PLOT_BASE="$base" PLOT_SLUG="$plan_slug" \
-  PLOT_FILE="$plan_link" PLOT_TITLE="$plan_title" PLOT_SLICE="$slice_name" PLOT_BRIEF="$brief_file" \
-  PLOT_PRS="$pr_list" PLOT_COMMITS="$commits" PLOT_WORK="$carried_work" \
-  PLOT_DRAFT="$draft" node -e '
-    const e = process.env;
-    process.stdout.write(JSON.stringify({
-      draft: e.PLOT_DRAFT === "1",
-      readings: {
-        branch: e.PLOT_BRANCH,
-        base: e.PLOT_BASE,
-        planSlug: e.PLOT_SLUG,
-        planFile: e.PLOT_FILE,
-        planTitle: e.PLOT_TITLE,
-        sliceName: e.PLOT_SLICE,
-        briefFile: e.PLOT_BRIEF,
-        prs: JSON.parse(e.PLOT_PRS),
-        commits: Number(e.PLOT_COMMITS),
-        carriedWork: JSON.parse(e.PLOT_WORK),
-      },
-    }));
-  ')
+request=$(jq -nc --arg branch "$branch" --arg base "$base" --arg slug "$plan_slug" --arg file "$plan_link" \
+  --arg title "$plan_title" --arg slice "$slice_name" --arg brief "$brief_file" --argjson prs "$pr_list" \
+  --argjson commits "$commits" --argjson work "$carried_work" --arg draft "$draft" --arg reason "$reason" \
+  '{draft: ($draft == "1"), reason: $reason, readings: {branch: $branch, base: $base, planSlug: $slug, planFile: $file, planTitle: $title, sliceName: $slice, briefFile: $brief, prs: $prs, commits: $commits, carriedWork: $work}}')
 
 answer=$(printf '%s' "$request" | node "$bundle" 2>"$err_file")
 rc=$?
@@ -250,4 +239,5 @@ printf '%s\n' "$url"
 # deliverable, a retry would meet `pr-exists`, and `/plot-deliver` back-fills.
 pr=$(printf '%s' "$url" | grep -oE '[0-9]+$')
 [ -n "$pr" ] || { echo "plot-open-pr: pr-create printed no PR number — the plan records nothing" >&2; exit 0; }
+[ -n "$plan_file" ] || exit 0  # a plan-less infra/ PR has no plan to record it
 node "$script_dir/board/plot-record-pr.mjs" "$branch" "$pr" >&2 || echo "plot-open-pr: PR #$pr is open and its plan does not record it" >&2
