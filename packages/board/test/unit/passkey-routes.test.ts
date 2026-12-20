@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { actionReceiptPath } from '../../src/server/action-receipt.ts';
 import { challengeStore } from '../../src/server/passkey-challenges.ts';
 import { handMergePortsFor } from '../../src/server/entry/hand-merge-ports.ts';
-import { handlePasskeyChallenge, handlePasskeyEnrol, handlePasskeyRegister, handlePasskeyState, handleReleaseApprove, type PasskeyDeps, type ReleaseApproveLift } from '../../src/server/passkey.ts';
+import { handlePasskeyChallenge, handlePasskeyEnrol, handlePasskeyRegister, handlePasskeyRemove, handlePasskeyState, handleReleaseApprove, type PasskeyDeps, type ReleaseApproveLift } from '../../src/server/passkey.ts';
 import { passkeyFile, passkeyPath } from '@plot-pm/domain/adapters/passkey/passkey-file';
 
 // Wraps the real merge ports so a test can assert that no merge port was built.
@@ -482,6 +482,130 @@ describe('the passkey routes', () => {
         const { res, out } = response();
         await handlePasskeyEnrol(localEnrol(LOCAL), res, opts, deps);
         expect(out).toMatchObject({ status: 400, body: { reason: 'enrolment-origin' } });
+      });
+    });
+
+    describe('a Replace there by enrolment code', () => {
+      // The credential a browser no longer holds: stored for the tailnet origin before the test asks.
+      beforeEach(async () => {
+        await passkeyFile(root).register(TAILNET_RP, { credentialId: 'cred-lost', publicKey: zioKey, signCount: 0, registeredAt: 'then', origin: TAILNET });
+      });
+      const replaceThere = async (enrolment?: string, extra: Record<string, unknown> = {}) => {
+        const { res, out } = response();
+        await handlePasskeyRegister(request({ credentialId: 'cred-new', publicKey: zioKey, alg: -7, enrolment, ...extra }, TAILNET), res, opts, deps);
+        return out;
+      };
+
+      it('replaces the stored credential with a valid code and no assertion, and keeps the localhost one', async () => {
+        expect(await replaceThere(await codeFor())).toMatchObject({ status: 200, body: { ok: true, credentialId: 'cred-new', replaced: true } });
+        expect(await zioEntry()).toMatchObject({ credentialId: 'cred-new', origin: TAILNET });
+        const held = await passkeyFile(root).read();
+        expect(held.ok && held.value?.credentials.localhost?.credentialId).toBe('cred-1');
+      });
+
+      it.each([
+        ['no code', async () => undefined],
+        ['a wrong code', async () => 'made-up'],
+        ['a spent code', async () => {
+          const code = await codeFor();
+          // Spent by a registration that failed later, on its malformed body.
+          await handlePasskeyRegister(request({ enrolment: code }, TAILNET), response().res, opts, deps);
+          return code;
+        }],
+        ['a code bound to another origin', async () => {
+          const other = `${TAILNET}:7778`;
+          process.env.PLOT_BOARD_ORIGINS = `${TAILNET},${other}`;
+          return codeFor(other);
+        }],
+      ])('refuses %s as enrolment-refused and keeps the stored credential', async (_name, code) => {
+        expect(await replaceThere(await code())).toMatchObject({ status: 403, body: { reason: 'enrolment-refused' } });
+        expect(await zioEntry()).toMatchObject({ credentialId: 'cred-lost' });
+      });
+
+      it('still verifies an assertion sent with the code', async () => {
+        const forged = { credentialId: 'cred-lost', authenticatorData: 'AAAA', clientDataJSON: 'AAAA', signature: 'AAAA' };
+        expect(await replaceThere(await codeFor(), { assertion: forged })).toMatchObject({ status: 403, body: { reason: 'passkey-refused' } });
+        expect(await zioEntry()).toMatchObject({ credentialId: 'cred-lost' });
+      });
+
+      it('refuses a code over a credential another origin of the same host stored', async () => {
+        const other = `${TAILNET}:7778`;
+        process.env.PLOT_BOARD_ORIGINS = `${TAILNET},${other}`;
+        await passkeyFile(root).remove(TAILNET_RP);
+        await passkeyFile(root).register(TAILNET_RP, { credentialId: 'cred-other', publicKey: zioKey, signCount: 0, registeredAt: 'then', origin: other });
+        expect(await replaceThere(await codeFor())).toMatchObject({ status: 409, body: { reason: 'passkey-exists' } });
+        expect(await zioEntry()).toMatchObject({ credentialId: 'cred-other' });
+      });
+
+      it('on http://localhost:<port> a Replace still needs the assertion', async () => {
+        const { res, out } = response();
+        await handlePasskeyRegister(request({ credentialId: 'cred-2', publicKey: 'AAAA', alg: -7, enrolment: 'made-up' }, LOCAL), res, opts, deps);
+        expect(out).toMatchObject({ status: 409, body: { reason: 'passkey-exists' } });
+        const held = await passkeyFile(root).read();
+        expect(held.ok && held.value?.credentials.localhost?.credentialId).toBe('cred-1');
+      });
+    });
+
+    describe('POST /api/passkey/remove', () => {
+      const OTHER = 'https://board.example.net';
+      beforeEach(async () => {
+        process.env.PLOT_BOARD_ORIGINS = `${TAILNET},${OTHER},${PLAIN}`;
+        await passkeyFile(root).register(TAILNET_RP, { credentialId: 'cred-zio', publicKey: zioKey, signCount: 0, registeredAt: 'then', origin: TAILNET });
+        await passkeyFile(root).register('board.example.net', { credentialId: 'cred-b', publicKey: zioKey, signCount: 0, registeredAt: 'then', origin: OTHER });
+      });
+      const removeFrom = async (req: http.IncomingMessage) => {
+        const { res, out } = response();
+        await handlePasskeyRemove(req, res, opts, deps);
+        return out;
+      };
+      const stored = async () => {
+        const held = await passkeyFile(root).read();
+        return held.ok ? Object.keys(held.value?.credentials ?? {}).sort() : 'failed';
+      };
+
+      it('deletes the named origin\'s credential and keeps localhost and the other origin', async () => {
+        expect(await removeFrom(localEnrol(TAILNET))).toMatchObject({ status: 200, body: { ok: true, origin: TAILNET, removed: true } });
+        expect(await stored()).toEqual(['board.example.net', 'localhost']);
+      });
+
+      it.each([
+        ['the declared Origin', request({ origin: TAILNET }, TAILNET, { host: TAILNET_RP })],
+        ['no Origin header', request({ origin: TAILNET }, undefined, { host: `localhost:${PORT}` })],
+        ['a forged local Origin and Host through tailscale serve', request({ origin: TAILNET }, LOCAL, {
+          host: `localhost:${PORT}`, 'x-forwarded-for': '100.78.92.75',
+        })],
+      ])('refuses %s as remove-not-local and removes nothing', async (_name, req) => {
+        expect(await removeFrom(req)).toMatchObject({ status: 403, body: { reason: 'remove-not-local' } });
+        expect(await stored()).toEqual(['board.example.net', 'localhost', TAILNET_RP]);
+      });
+
+      it.each([
+        ['localhost', LOCAL],
+        ['an origin that is not declared', 'https://elsewhere.example.net'],
+        ['a declared http:// origin', PLAIN],
+      ])('refuses %s as remove-origin and removes nothing', async (_name, origin) => {
+        expect(await removeFrom(localEnrol(origin))).toMatchObject({ status: 400, body: { reason: 'remove-origin' } });
+        expect(await stored()).toEqual(['board.example.net', 'localhost', TAILNET_RP]);
+      });
+
+      it('answers passkey-unregistered for a declared origin with no stored credential', async () => {
+        await removeFrom(localEnrol(TAILNET));
+        expect(await removeFrom(localEnrol(TAILNET))).toMatchObject({ status: 404, body: { reason: 'passkey-unregistered' } });
+      });
+
+      it('answers 500 where the store does not read', async () => {
+        const broken: PasskeyDeps = { ...deps, passkey: { ...passkeyFile(root), read: async () => ({ ok: false as const, why: 'failed' as const }) } };
+        const { res, out } = response();
+        await handlePasskeyRemove(localEnrol(TAILNET), res, opts, broken);
+        expect(out.status).toBe(500);
+        expect(await stored()).toEqual(['board.example.net', 'localhost', TAILNET_RP]);
+      });
+
+      it('GET /api/passkey names the declared origins that hold a credential', async () => {
+        const req = { url: '/api/passkey', headers: {}, method: 'GET' } as unknown as http.IncomingMessage;
+        const { res, out } = response();
+        await handlePasskeyState(req, res, opts, deps);
+        expect(out.body).toMatchObject({ registeredOrigins: [TAILNET, OTHER] });
       });
     });
 

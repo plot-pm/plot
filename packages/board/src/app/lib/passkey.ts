@@ -13,6 +13,8 @@ export const refusalWording = (reason: string, detail?: string): string => {
     'enrolment-refused': 'Not registered: the enrolment code is missing, spent, expired or for another origin.',
     'enrolment-not-local': 'Refused: an enrolment code is issued only on http://localhost on the board\'s machine.',
     'enrolment-origin': 'Refused: that origin carries no passkey of its own.',
+    'remove-not-local': 'Refused: a passkey is removed only on http://localhost on the board\'s machine.',
+    'remove-origin': 'Refused: that origin carries no passkey of its own to remove.',
   };
   const head = base[reason] ?? `Not approved: ${reason}.`;
   return detail ? `${head} ${detail}` : head;

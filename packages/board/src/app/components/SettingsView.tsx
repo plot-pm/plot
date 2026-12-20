@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { passkeySettings, type PasskeyRegistration } from '@plot-pm/domain/rules/passkey-settings';
-import { issueEnrolment, readRegistration, registerPasskey } from '../lib/passkey-client.ts';
+import { issueEnrolment, readRegistration, registerPasskey, removePasskey } from '../lib/passkey-client.ts';
 
 /**
- * The board's settings: passkey registration, its state and its one action.
+ * The board's settings: passkey registration, its state, its one action, and the removal of a declared
+ * origin's passkey.
  *
  * The domain decides every word and the action label (`passkeySettings`); this
  * component renders the answer and runs the registration flow. A page on an
@@ -28,7 +29,7 @@ export const SettingsView = ({ held, onRegistration, onClose }: {
     setBusy(true);
     setMessage('');
     try {
-      setMessage(await registerPasskey(held, shown.code?.state === 'enabled' ? code : undefined));
+      setMessage(await registerPasskey(held, shown.replaceProof, shown.code?.state === 'enabled' ? code : undefined));
       setCode('');
     } catch (err) {
       setMessage(err instanceof Error ? err.message : String(err));
@@ -48,6 +49,20 @@ export const SettingsView = ({ held, onRegistration, onClose }: {
       setMessage(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const remove = async (origin: string) => {
+    if (busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      setMessage(await removePasskey(origin));
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+      onRegistration(await readRegistration());
     }
   };
 
@@ -95,6 +110,19 @@ export const SettingsView = ({ held, onRegistration, onClose }: {
               className="block rounded border px-2 py-1"
             >
               Issue an enrolment code for {b.origin}
+            </button>
+          ))}
+          {shown.remove.map((b) => (
+            <button
+              key={b.origin}
+              type="button"
+              data-testid="passkey-remove"
+              disabled={busy || b.state === 'disabled'}
+              title={b.reason}
+              onClick={() => void remove(b.origin)}
+              className="block rounded border px-2 py-1"
+            >
+              Remove the passkey for {b.origin}
             </button>
           ))}
         </>
