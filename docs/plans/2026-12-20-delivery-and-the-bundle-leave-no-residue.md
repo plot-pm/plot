@@ -4,12 +4,13 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** bug
 - **Issue:** #4253, #4267
 - **Review:** pr
 - **Impl:** own branches
 - **Shape:** I — two small fixes: one link rule in delivery, and two dependency updates in the board bundle
+- **Approved:** 2026-12-20, jwloka, plan-PR #4344 merged
 
 ## Changelog
 
