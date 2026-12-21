@@ -214,15 +214,6 @@ const branchHeadChecksOf = (stdout: string): BranchHeadChecks | 'unaskable' => {
 };
 
 /**
- * Asks `plot-host.sh` for the default branch and the checks on its head.
- *
- * @param scripts - the script port.
- * @returns the head and its checks; `unaskable` where either answer failed, was empty or did not parse.
- */
-export const defaultBranchChecks = async (scripts: Pick<Scripts, 'hostSaid'>): Promise<BranchHeadChecks | 'unaskable'> =>
-  (await defaultBranchReadings({ scripts }, false)).checks;
-
-/**
  * Asks for the default branch, the checks on its head and, where `withCi`,
  * whether the repository declares CI.
  *
