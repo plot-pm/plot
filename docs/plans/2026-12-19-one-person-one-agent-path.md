@@ -7,7 +7,7 @@
 - **State:** Approved
 - **Type:** feature
 - **Sprint:** one-person-one-agent-path
-- **Issue:** #4288, #4289, #4290, #4249, #4301, #4335, #4351, #4352, #4353, #4354, #4355, #4356, #4357, #4359, #4360
+- **Issue:** #4288, #4289, #4290, #4249, #4301, #4335, #4351, #4352, #4353, #4354, #4355, #4356, #4357, #4359, #4360, #4381
 - **Review:** pr
 - **Impl:** own branches
 - **Rounds:** 1
@@ -173,7 +173,11 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Second measurement
 
-- `docs/the-30-minute-path-is-measured-again` — walk the path again in a fresh repository, following only the new README, timed; the slice is done when the record shows every step passing and a total time of 30 minutes or less; a stop found instead becomes an issue and a slice of this plan before delivery <!-- builds: docs/internal/path-measurements/<date>.md --> <!-- tests: none (a record); total time 30 minutes or less with no stop --> → #4382
+- `docs/the-30-minute-path-is-measured-again` — walk the path again in a fresh repository, following only the new README, timed; the slice is done when the record shows every step passing and a total time of 30 minutes or less; a stop found instead becomes an issue and a slice of this plan before delivery <!-- builds: docs/internal/path-measurements/<date>.md --> <!-- tests: none (a record); total time 30 minutes or less with no stop --> → #4382 — accepted by jwloka on 2026-12-21 with one stop: 17m39s, every finding of the first measurement fixed, and the one stop (#4381, no CI) covered by the slice below (`docs/internal/path-measurements/2026-12-21-second.md`)
+
+### Merge without CI
+
+- `bug/plot-ask-merges-without-ci` — in a repository that declares no CI (no `CI` key and no workflow on the default branch), `plot-ask.mjs merge` merges on the person's request with the host's own protection as the gate and says so, and the README names what changes once CI exists; a repository with CI still refuses `no checks`; the stop of the second measurement (#4381) <!-- builds: the merge's check reading and the README's merge step --> <!-- tests: fails first. A fixture repository with no CI merges a PR through plot-ask merge; a fixture with CI and no reported checks refuses no-checks -->
 
 ### Init asks who owns sprints
 
