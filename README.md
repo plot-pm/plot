@@ -2,18 +2,22 @@
 
 # Plot
 
-**Planning for one person and their coding agent.**
+**Plot is a Claude Code plugin for planning work with a coding agent.** Plans are markdown files in your repository — written, reviewed and versioned like source code. They live on branches and merge through pull requests. No database, no sync API, no second place where the truth might be.
 
-Plans are markdown files in your repository — written, reviewed and versioned like source code. They live on branches and merge through pull requests. No database, no sync API, no second place where the truth might be.
+---
+
+## Why Plot
+
+- **An agent does what you approved, and you can check it.** Without a record, an agent's work drifts from what you agreed, and nobody can say later what was agreed. Plot freezes the plan at approval. A delivery checks that every branch the plan names has merged, so the plan and the merged code can be compared months later.
+- **You see every piece of work and its state in one place.** With several branches and agents at once, it is hard to know what is in design, in progress or waiting for you. The board shows each plan in its phase — Discovery, Design, Development, Testing, Released — read from git, and lists the items that wait on you.
+- **You decide; the agent does the rest.** You approve a plan, merge, and approve a release. The agent writes the plan, opens the branches, records each state change and delivers. On 2026-12-21 one person and their agent took an existing project to a plan in Development in 7 min 21 s ([the measurement](docs/internal/path-measurements/2026-12-21.md)).
+- **You can stop at any time.** Every step is something you could do by hand: a claim is a `git push`, a status is a line in the plan file. Without Plot, your plans are still markdown and your claims are still branches.
 
 ---
 
 ## Who Plot is for
 
 Plot is for one person who works with a coding agent. You decide what gets built and you approve it; the agent writes the plan, books the records and does the work. Plot puts its weight on the moments you decide and stays out of the way everywhere else.
-
-- **What you approved is what ships.** The plan freezes at approval and stays in the repository, so anyone can compare what was agreed with what merged, months later.
-- **Every step is something you could do by hand.** A claim is a `git push`. A workspace is a `git worktree add`. A status is a line in the plan file. Stop using Plot and your plans are still markdown and your claims are still branches. There is nothing to migrate.
 
 Plot's commands run in Claude Code. Teams and several agents use the same files and commands; [How Plot scales](#how-plot-scales) describes what changes.
 
