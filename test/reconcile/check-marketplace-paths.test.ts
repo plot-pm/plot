@@ -111,6 +111,14 @@ test('marketplace gate: the explanatory sentence exempts itself, not the rest of
   assert.match(got.stdout, /docs\/adoption-guide\.md:1:/);
 });
 
+test('marketplace gate: it scans the guide, which holds the install path', () => {
+  const got = gateOver({
+    'docs/guide.md': 'Set `PLOT_SCRIPTS=~/.claude/plugins/marketplaces/m/skills/plot/scripts`.\n',
+  });
+  assert.equal(got.status, 1, got.stdout);
+  assert.match(got.stdout, /docs\/guide\.md:1:/);
+});
+
 test('marketplace gate: the allowlisted rule passes, and the same line elsewhere fails', () => {
   const line = "const MARKETPLACES = join(pluginRoot, 'marketplaces');\n";
   const allowed = gateOver({ 'packages/domain/src/rules/plugin-install.ts': line });

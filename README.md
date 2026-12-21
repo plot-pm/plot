@@ -160,7 +160,7 @@ Guardrails are enforced, not suggested: you cannot approve an unreviewed draft, 
 
 Sprints (`/plot-sprint`) are orthogonal — they group plans by schedule, not by phase. A plan belongs to exactly one story and sits in no sprint or one.
 
-[From install to the first release](docs/adoption-guide.md) lists every step to a release, each with a `Do:` and a `Check:` line. [Intro to Using Plot](skills/plot/intro-to-using-plot.md) walks the lifecycle once with real commands.
+[The Plot guide](docs/guide.md) lists every step to a release, each with a `Do:` and a `Check:` line, and the everyday use of Plot after it.
 
 ---
 
@@ -195,7 +195,7 @@ Everything shown is derived from git on a timer, so the board never becomes a se
 
 A hand merge, `plot-ask.mjs merge <pr> <sha>`, re-asks the host and merges pinned to `<sha>`. It refuses a PR a person holds, failing or pending checks, a red or pending default branch, and, where a `Review app` is configured, a head with no passing `plot/review`. The conditions of every station are in [what runs by itself](docs/automation-spectrum.md).
 
-Start with [Working several branches at once](skills/plot/intro-to-using-plot.md#working-several-branches-at-once).
+Start with [Working several branches at once](docs/guide.md#working-several-branches-at-once).
 
 ---
 

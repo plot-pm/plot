@@ -7,6 +7,11 @@
 // file the map does not name, on a map row whose path is absent, on raw HTML or
 // front matter in a reader-facing file, and on an absolute link in one.
 //
+// It also holds the one home of the path: docs/guide.md. The three files that
+// held the path before it (POINTERS) keep their title and a link to the guide and
+// nothing else, and the lifecycle and install headings (GUIDE_HOME) exist in the
+// guide and in no other reader-facing file.
+//
 // The fixture tests build trees in mkdtempSync directories and remove each by
 // the exact name mkdtempSync returned.
 import { after, describe, test } from 'node:test';
@@ -145,6 +150,65 @@ const violations = (root: string, exceptions: HtmlException[] = []): string[] =>
   return out;
 };
 
+// The one home of the lifecycle and of the install, and the files that point to it.
+const GUIDE = 'docs/guide.md';
+const POINTERS = ['docs/adoption-guide.md', 'skills/plot/intro-to-using-plot.md', 'skills/plot/docs/quickstart.md'];
+// A pointer holds its title and at most two lines of text.
+const POINTER_MAX_LINES = 3;
+// The headings that make the guide the one home, by topic.
+const GUIDE_HOME: Record<string, string[]> = {
+  lifecycle: ['Plans and their states', 'The five steps', 'Working several branches at once', 'Finish the plan'],
+  install: ['Prepare the machine', 'Install from a clone'],
+};
+
+const headingRe = /^#{1,6}[ \t]+(.+?)[ \t#]*$/;
+
+/** The heading texts of a markdown text outside code, with a leading step number and code marks removed. */
+const headingsOf = (text: string) =>
+  text
+    .replace(/^([ \t]*)(```|~~~)[^\n]*\n[\s\S]*?^[ \t]*\2[^\n]*$/gm, '')
+    .split('\n')
+    .map((line) => headingRe.exec(line)?.[1])
+    .filter((h): h is string => h !== undefined)
+    .map((h) => h.replace(/^\d+\.\s+/, '').replace(/`/g, '').trim().toLowerCase());
+
+/** Every way the pointer files under `root` hold more than a title and a link to the guide; empty where each is a pointer. */
+const pointerViolations = (root: string, pointers = POINTERS, guide = GUIDE): string[] =>
+  pointers.flatMap((file) => {
+    const abs = path.join(root, file);
+    if (!existsSync(abs)) return [`absent pointer: ${file}`];
+    const lines = readFileSync(abs, 'utf8').split('\n').filter((l) => l.trim() !== '');
+    const out: string[] = [];
+    if (!/^# \S/.test(lines[0] ?? '')) out.push(`${file} does not open with its title`);
+    if (lines.length > POINTER_MAX_LINES) out.push(`${file} holds ${lines.length} lines, more than a pointer's ${POINTER_MAX_LINES}`);
+    for (const l of lines.slice(1)) if (headingRe.test(l)) out.push(`${file} keeps a section: ${l}`);
+    const targets = targetsOf(lines.join('\n')).map((t) => path.posix.normalize(path.posix.join(path.posix.dirname(file), t.replace(/#.*$/, ''))));
+    if (targets.length === 0) out.push(`${file} links nothing`);
+    for (const t of targets) {
+      if (t !== guide) out.push(`${file} links ${t}, not ${guide}`);
+      else if (!existsSync(path.join(root, t))) out.push(`${file} links ${t}, which does not exist`);
+    }
+    return out;
+  });
+
+/** Every GUIDE_HOME heading the guide lacks or another reader-facing file holds; empty where the guide is the one home. */
+const homeViolations = (root: string, home = GUIDE_HOME, guide = GUIDE): string[] => {
+  const abs = path.join(root, guide);
+  if (!existsSync(abs)) return [`absent: ${guide}`];
+  const own = headingsOf(readFileSync(abs, 'utf8'));
+  const others = readerFacing(root)
+    .filter((f) => f !== guide && !f.endsWith('/'))
+    .map((f) => ({ file: f, headings: headingsOf(readFileSync(path.join(root, f), 'utf8')) }));
+  const out: string[] = [];
+  for (const [topic, headings] of Object.entries(home)) {
+    for (const h of headings) {
+      if (!own.includes(h.toLowerCase())) out.push(`${guide} lacks the ${topic} heading "${h}"`);
+      for (const o of others) if (o.headings.includes(h.toLowerCase())) out.push(`${o.file} holds the ${topic} heading "${h}"`);
+    }
+  }
+  return out;
+};
+
 describe('the docs map', () => {
   test('the reader-facing set holds at least the 19 files measured on 2026-12-20', () => {
     const files = readerFacing(repoRoot).filter((f) => !f.endsWith('/'));
@@ -153,6 +217,23 @@ describe('the docs map', () => {
 
   test('the map names every reader-facing file, and the files hold plain CommonMark with relative links', () => {
     assert.deepEqual(violations(repoRoot, HTML_EXCEPTIONS), []);
+  });
+
+  test(`${GUIDE} is the one home of the lifecycle and of the install`, () => {
+    assert.deepEqual(homeViolations(repoRoot), []);
+  });
+
+  test('each file that held the path before the guide is a pointer to it', () => {
+    assert.deepEqual(pointerViolations(repoRoot), []);
+  });
+
+  test('the map names the guide as the one home and each pointer as a pointer', () => {
+    const rows = mapRows(repoRoot);
+    assert.ok(rows !== 'absent');
+    const guide = rows.find((r) => r.path === GUIDE);
+    assert.ok(guide, `the map has no row for ${GUIDE}`);
+    assert.match(guide.topic, /one home of the lifecycle and of the install/);
+    for (const p of POINTERS) assert.match(rows.find((r) => r.path === p)?.topic ?? '', /^A pointer to/, `the map does not mark ${p} as a pointer`);
   });
 
   test('each HTML exception is dated and names the slice that removes it', () => {
@@ -247,6 +328,34 @@ describe('the docs map', () => {
       assert.deepEqual(violations(twice, [exception]), ['raw HTML in README.md: <br>']);
       const gone = tree({ 'README.md': '# R\n', [MAP]: map('README.md') });
       assert.deepEqual(violations(gone, [exception]), ['stale HTML exception for README.md: <br> is gone, so delete the entry']);
+    });
+
+    const pointer = (title: string, target: string) => `# ${title}\n\n[The guide](${target}) holds this.\n`;
+
+    test('a pointer that holds its title and a link to the guide passes', () => {
+      const root = tree({ 'docs/guide.md': '# G\n', 'docs/old.md': pointer('Old', 'guide.md#a-heading') });
+      assert.deepEqual(pointerViolations(root, ['docs/old.md']), []);
+    });
+
+    test('a pointer that keeps a section is named', () => {
+      const root = tree({ 'docs/guide.md': '# G\n', 'docs/old.md': `${pointer('Old', 'guide.md')}\n## Kept\n\nText.\n` });
+      assert.deepEqual(pointerViolations(root, ['docs/old.md']), ['docs/old.md holds 4 lines, more than a pointer\'s 3', 'docs/old.md keeps a section: ## Kept']);
+    });
+
+    test('a pointer to a guide that does not exist is named, and so is an absent pointer', () => {
+      const root = tree({ 'docs/old.md': pointer('Old', 'guide.md') });
+      assert.deepEqual(pointerViolations(root, ['docs/old.md', 'docs/gone.md']), ['docs/old.md links docs/guide.md, which does not exist', 'absent pointer: docs/gone.md']);
+    });
+
+    test('a pointer that links elsewhere or links nothing is named', () => {
+      const root = tree({ 'docs/guide.md': '# G\n', 'docs/a.md': pointer('A', 'other.md'), 'docs/b.md': '# B\n\nSee the guide.\n' });
+      assert.deepEqual(pointerViolations(root, ['docs/a.md', 'docs/b.md']), ['docs/a.md links docs/other.md, not docs/guide.md', 'docs/b.md links nothing']);
+    });
+
+    test('a home heading in another reader-facing file is named, and so is one the guide lacks', () => {
+      const home = { install: ['Prepare the machine'], lifecycle: ['The five steps'] };
+      const root = tree({ 'README.md': '# R\n\n### Prepare the machine\n', 'docs/guide.md': '# G\n\n## Prepare the machine\n\n```\n## The five steps\n```\n' });
+      assert.deepEqual(homeViolations(root, home), ['README.md holds the install heading "Prepare the machine"', 'docs/guide.md lacks the lifecycle heading "The five steps"']);
     });
 
     test('a walk that finds nothing fails', () => {

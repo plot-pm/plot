@@ -55,7 +55,7 @@ const TEACH_SLICES = [
   'skills/plot-implement/SKILL.md',
   'skills/plot-reconcile/SKILL.md',
   'skills/plot/templates/plan.md',
-  'skills/plot/intro-to-using-plot.md',
+  'docs/guide.md',
   'skills/tracer-bullets/README.md',
 ];
 
@@ -95,13 +95,14 @@ test('plot-deliver stays TOLERANT — it gains Slices and keeps Branches', () =>
 
 test('the Slice/Wave distinction is stated ONCE, where a reader meets it', () => {
   // Stating it in all nine skills is what the plan forbids. It belongs in the
-  // intro, two lines above where waves are introduced, because that is the
+  // guide, two lines above where waves are introduced, because that is the
   // first place a reader is asked to tell the two apart. Before this it lived
   // only in a script comment, invisible to the person writing a plan.
-  const intro = read('skills/plot/intro-to-using-plot.md');
-  assert.ok(
-    intro.includes('A slice is not a wave.'),
-    'the Slice/Wave distinction is not stated in intro-to-using-plot.md',
+  const guide = read('docs/guide.md');
+  assert.equal(
+    guide.split('A slice is not a wave.').length - 1,
+    1,
+    'the Slice/Wave distinction is not stated exactly once in docs/guide.md',
   );
 
   const others = [
@@ -110,6 +111,7 @@ test('the Slice/Wave distinction is stated ONCE, where a reader meets it', () =>
     'skills/plot-deliver/SKILL.md',
     'skills/plot-implement/SKILL.md',
       'skills/plot-reconcile/SKILL.md',
+      'skills/plot/intro-to-using-plot.md',
     ];
   for (const rel of others) {
     assert.ok(
