@@ -12,6 +12,7 @@
 - **Shape:** V — the reader-facing interface of the docs: where a person or an agent finds each topic, on unchanged product behaviour; acceptance from the outside (a reader finds each topic in one place, every link resolves)
 - **Approved:** 2026-12-19, jwloka, plan-PR #4312 merged
 - **Started:** 2026-12-20, Jan Wloka, `docs/the-docs-have-a-map`
+- **Started:** 2026-12-21, Jan Wloka, `docs/one-guide-walks-the-path`
 
 ## Changelog
 
