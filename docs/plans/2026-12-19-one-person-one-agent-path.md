@@ -158,7 +158,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Init ignores Plot's runtime state
 
-- `bug/plot-init-ignores-the-runtime-state` — `/plot-init`'s `.gitignore` write covers every path Plot writes as machine-local runtime state (`.plot/state/` and the like), so starting the board and an in-session approval leave `git status` clean (#4360) <!-- builds: init's ignore list --> <!-- tests: fails first. After init, the paths the board and the approval write are ignored -->
+- `bug/plot-init-ignores-the-runtime-state` — `/plot-init`'s `.gitignore` write covers every path Plot writes as machine-local runtime state (`.plot/state/` and the like), so starting the board and an in-session approval leave `git status` clean (#4360) <!-- builds: init's ignore list --> <!-- tests: fails first. After init, the paths the board and the approval write are ignored --> → #4373
 
 ### Path test
 
