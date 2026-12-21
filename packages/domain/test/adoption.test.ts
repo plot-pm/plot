@@ -16,10 +16,13 @@ import {
   ignoreAppend,
   RUNTIME_IGNORES,
   isAdoptionRefusal,
+  sprintOwnerQuestion,
+  sprintOwnerUnasked,
   type AdoptionAnswers,
   type AdoptionInput,
   type AdoptionReadings,
 } from '../src/rules/adoption.ts';
+import { sprintOwner } from '../src/rules/issue-source.ts';
 import {
   BB_INSTALL,
   proposeBbCli,
@@ -495,6 +498,68 @@ describe('composeAdoption — a Jira key in branch names only', () => {
     if (isAdoptionRefusal(result)) throw new Error(result.detail);
     expect(result.keys.find((k) => k.key === 'Tracker')?.evidence)
       .toBe('QUACDS in 38 of 80 subjects');
+  });
+});
+
+describe('composeAdoption — the Sprint owner question', () => {
+  const decided = (over: Partial<AdoptionInput>) => {
+    const result = composeAdoption(input(over));
+    if (isAdoptionRefusal(result)) throw new Error(result.detail);
+    return result;
+  };
+
+  it('writes Sprint owner: plot beside an external tracker on a yes, and the gate reads Plot', () => {
+    const result = decided({ answers: answers({ tracker: 'github-issues', sprintOwner: 'plot' }) });
+    expect(valueOf(result, 'Sprint owner')).toBe('plot');
+    expect(result.sprintOwnerQuestion).toBe('');
+    expect(sprintOwner(valueOf(result, 'Sprint owner') ?? '', valueOf(result, 'Tracker') ?? '')).toEqual({ owns: 'plot' });
+  });
+
+  it('writes no key where nobody answered, names the question, and the gate reads the tracker', () => {
+    const result = decided({ answers: answers({ tracker: 'github-issues' }) });
+    expect(valueOf(result, 'Sprint owner')).toBeUndefined();
+    expect(result.sprintOwnerQuestion).toBe('Who owns sprints in this repository, Plot or github-issues?');
+    expect(result.unasked).toEqual([]);
+    expect(sprintOwner(valueOf(result, 'Sprint owner') ?? '', valueOf(result, 'Tracker') ?? '')).toEqual({
+      owns: 'external',
+      scheme: 'github-issues',
+    });
+  });
+
+  it('writes no key for an answer other than plot', () => {
+    const result = decided({ answers: answers({ tracker: 'linear', sprintOwner: 'linear' }) });
+    expect(valueOf(result, 'Sprint owner')).toBeUndefined();
+  });
+
+  it('names the tracker by its scheme, not its URL', () => {
+    const result = decided({ answers: answers({ tracker: 'jira', trackerUrl: 'https://acme.atlassian.net' }) });
+    expect(result.sprintOwnerQuestion).toBe(sprintOwnerQuestion('jira'));
+  });
+
+  it('writes no key and asks nothing with no external tracker, whatever the answer says', () => {
+    for (const tracker of ['', 'plot']) {
+      const result = decided({ answers: answers({ tracker, sprintOwner: 'plot' }) });
+      expect(valueOf(result, 'Sprint owner')).toBeUndefined();
+      expect(result.sprintOwnerQuestion).toBe('');
+    }
+  });
+
+  it('unattended writes no key and prints the PLOT-UNASKED line', () => {
+    const result = decided({ unattended: true, answers: answers({ tracker: 'github-issues' }) });
+    expect(valueOf(result, 'Sprint owner')).toBeUndefined();
+    expect(result.unasked).toContain(sprintOwnerUnasked('github-issues'));
+    expect(sprintOwnerUnasked('github-issues')).toBe(
+      'PLOT-UNASKED: Who owns sprints, Plot or github-issues? — default — wrote no Sprint owner; /plot-sprint refuses until Sprint owner: plot is added',
+    );
+  });
+
+  it('asks nothing a second time on the branch-name route, which answered plot', () => {
+    const result = decided({
+      proposal: { ...showing('jenkins'), branchTicket: proposeTicket('QUACDS', 5, 40) },
+      answers: answers({ tracker: 'jira', sprintOwner: 'plot' }),
+    });
+    expect(result.sprintOwnerQuestion).toBe('');
+    expect(result.keys.filter((k) => k.key === 'Sprint owner')).toHaveLength(1);
   });
 });
 
