@@ -183,7 +183,16 @@ describe('run', () => {
     const decided = JSON.parse(out);
     expect(decided.outcome).toBe('decided');
     expect(decided.hub).toBe('CLAUDE.md');
-    expect(decided.ignoreLine).toBe('.worktrees/');
+    expect(decided.ignoreLine).toBe('');
+    expect(decided.keys.map((k: { key: string }) => k.key)).not.toContain('Worktree root');
+  });
+
+  it('prints the worktree root and its ignore line where the answers name one', () => {
+    let out = '';
+    expect(run(request({ answers: { definitionOfDone: ['test'], worktreeRoot: 'trees' } }), (s) => (out += s))).toBe(0);
+    const decided = JSON.parse(out);
+    expect(decided.keys.find((k: { key: string }) => k.key === 'Worktree root')?.value).toBe('trees');
+    expect(decided.ignoreLine).toBe('trees/');
   });
 
   it('prints a refusal as JSON too, and exits 1', () => {

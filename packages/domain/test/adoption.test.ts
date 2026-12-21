@@ -11,7 +11,6 @@ import {
   agentSettingsInstall,
   agentSessionAvailability,
   AGENT_SETTINGS_STALE_REASON,
-  DEFAULT_WORKTREE_ROOT,
   composeAdoption,
   ignoreLineFor,
   isAdoptionRefusal,
@@ -654,10 +653,24 @@ describe('composeAdoption — the CI key', () => {
 });
 
 describe('composeAdoption — the worktree root and its ignore line', () => {
-  it('proposes `.worktrees` with the matching ignore line', () => {
+  it('writes neither the key nor the ignore line where no root was answered', () => {
     const result = composeAdoption(input());
     if (isAdoptionRefusal(result)) throw new Error(result.detail);
-    expect(valueOf(result, 'Worktree root')).toBe(DEFAULT_WORKTREE_ROOT);
+    expect(result.keys.map((k) => k.key)).not.toContain('Worktree root');
+    expect(result.ignoreLine).toBe('');
+  });
+
+  it('reads a blank answer as no answer', () => {
+    const result = composeAdoption(input({ answers: answers({ worktreeRoot: '  ' }) }));
+    if (isAdoptionRefusal(result)) throw new Error(result.detail);
+    expect(result.keys.map((k) => k.key)).not.toContain('Worktree root');
+    expect(result.ignoreLine).toBe('');
+  });
+
+  it('writes `.worktrees` with the matching ignore line where that root was answered', () => {
+    const result = composeAdoption(input({ answers: answers({ worktreeRoot: '.worktrees' }) }));
+    if (isAdoptionRefusal(result)) throw new Error(result.detail);
+    expect(valueOf(result, 'Worktree root')).toBe('.worktrees');
     expect(result.ignoreLine).toBe('.worktrees/');
   });
 

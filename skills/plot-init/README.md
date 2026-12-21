@@ -231,7 +231,17 @@ size of the write.
 
 ## The absent-key default
 
-With no `Worktree root` key, `deskRoot` answers `<repo>/.worktrees`, the same location adoption proposes. A relative value resolves inside the repository and desks carry no prefix. Writing the key states the location in the config a person reads, and the ignore line comes with it.
+With no `Worktree root` key, `deskRoot` answers `<repo>/.worktrees`, and the board writes the exclusion for a desk it creates there to `.git/info/exclude`. A relative value resolves inside the repository and desks carry no prefix. Where the key is written, it states the location in the config a person reads, and the ignore line comes with it.
+
+## The key is written only on a signal for several agents
+
+Adoption proposes a worktree root only where the repository shows a signal for several agents: a `Worktree root` key on a re-run, a worktree besides the main checkout in `git worktree list`, or a `.plot/agents/` directory. With no signal, the answers file carries an empty `worktreeRoot`, and `composeAdoption` writes no key and returns an empty `ignoreLine`, so `plot-write-config.sh` appends nothing to `.gitignore`. The commit-record offer in step 4 keys on the same signals, so a key adoption itself wrote no longer triggers it.
+
+A failed `git worktree list` reads as no signal. Writing no key is the safe direction, because the absent-key default resolves to the same `.worktrees` location.
+
+The skill does not read installed plugins as a signal. The board decides which plugin installs apply to a repository (`applicableRoots` in `packages/board/src/server/extensions.ts`), but no reading names an extension that reads the `Worktree root` key, and the skill does not add a second reading of `enabledPlugins`.
+
+Measured 2026-12-21 (#4352): a fresh repository with one person and one session got `Worktree root: .worktrees`, a worktree `.gitignore` entry, and the commit-record question.
 
 ## A repo with its own convention keeps it
 
