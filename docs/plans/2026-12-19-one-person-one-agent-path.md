@@ -28,6 +28,7 @@
 - **Started:** 2026-12-21, Jan Wloka, `bug/the-approval-dry-run-says-already`
 - **Started:** 2026-12-21, Jan Wloka, `bug/the-board-probe-prefers-its-own-install`
 - **Started:** 2026-12-21, Jan Wloka, `bug/the-board-stop-reads-its-own-port`
+- **Started:** 2026-12-21, Jan Wloka, `bug/the-board-respects-a-turned-off-extension`
 
 ## Changelog
 
