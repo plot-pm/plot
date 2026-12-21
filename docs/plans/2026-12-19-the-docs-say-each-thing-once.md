@@ -14,6 +14,7 @@
 - **Started:** 2026-12-20, Jan Wloka, `docs/the-docs-have-a-map`
 - **Started:** 2026-12-21, Jan Wloka, `docs/one-guide-walks-the-path`
 - **Started:** 2026-12-21, Jan Wloka, `docs/one-reference-lists-commands-and-keys`
+- **Started:** 2026-12-21, Jan Wloka, `docs/the-skill-descriptions-say-what-each-command-does`
 
 ## Changelog
 
