@@ -53,7 +53,16 @@ after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-const stub = stubHost();
+// The host as `gh` answers for a repository with no PR and no issue: a list is
+// empty, and `pr view` exits 1 the way `gh` does. Every other call reads `{}`.
+const stub = stubHost(`
+  if (argv[0] === 'pr' && argv[1] === 'view') {
+    process.stderr.write('no pull requests found for branch "' + (argv[2] ?? '') + '"\\n');
+    process.exit(1);
+  }
+  const listing = (argv[0] === 'pr' || argv[0] === 'issue') && argv[1] === 'list';
+  process.stdout.write(listing || (argv[0] === 'api' && /\\/pulls\\?/.test(argv[1] ?? '')) ? '[]' : '{}');
+`);
 made.push(stub.dir);
 const sb = makeSandbox({ name: 'path' });
 made.push(sb.root);
@@ -121,9 +130,9 @@ const boardAt = async (port: number): Promise<Payload> =>
   (await (await fetch(`http://127.0.0.1:${port}/api/board`)).json()) as Payload;
 
 // What each step hands to the next.
-const walk: { port: number | null; decoyPort: number | null } = { port: null, decoyPort: null };
+const walk: { declared: number | null; port: number | null } = { declared: null, port: null };
 
-test('path 1: adopt — the config, the skeleton and a board on a free port while another checkout holds the declared one', async () => {
+test('path 1: adopt — the config and the skeleton, committed on the default branch', async () => {
   // A small project with no Plot config: makeSandbox's hub doc carries an empty
   // `## Plot Config`, which adoption would refuse as `already-adopted`.
   git(work, 'config', 'user.name', NAME);
@@ -136,8 +145,43 @@ test('path 1: adopt — the config, the skeleton and a board on a free port whil
   git(work, 'commit', '-qm', 'tally: the first version');
   git(work, 'push', '-q', 'origin', 'main');
 
+  // The config, through the command /plot-init step 3 names. The answers file
+  // lives outside the work clone, so it cannot show in `git status`.
+  const answers = path.join(root, 'answers.json');
+  fs.writeFileSync(answers, JSON.stringify({
+    hub: '', definitionOfDone: ['test'], tracker: '', trackerUrl: '', sprintOwner: '', ticketPrefixes: [],
+    ci: '', worktreeRoot: '', mainBranch: '', boardSession: false,
+  }));
+  const wrote = run(path.join(SCRIPTS, 'plot-write-config.sh'), ['--answers', answers, '--repo', work], work, { PLOT_BUDGET_ACCOUNT: HANDLE });
+
+  // The keys /plot-init leaves to a second edit: the board this checkout runs,
+  // and the port it is told to use, which another checkout's board holds in
+  // the next test.
+  walk.declared = await freePort();
+  fs.appendFileSync(path.join(work, 'CLAUDE.md'), `- **Board artifact:** ${artifact}\n- **Board port:** ${walk.declared}\n`);
+
+  // The skeleton, as /plot-init step 3 writes it, and the commit that adopts.
+  for (const dir of ['active', 'delivered']) {
+    fs.mkdirSync(path.join(work, 'docs', 'plans', dir), { recursive: true });
+    fs.writeFileSync(path.join(work, 'docs', 'plans', dir, '.gitkeep'), '');
+  }
+  fs.mkdirSync(path.join(work, '.plot', 'templates'), { recursive: true });
+  fs.copyFileSync(TEMPLATE, path.join(work, '.plot', 'templates', 'plan.md'));
+  git(work, 'add', '-A');
+  git(work, 'commit', '-qm', 'Adopt Plot');
+  git(work, 'push', '-q', 'origin', 'main');
+
+  assert.equal(wrote.status, 0, wrote.out);
+  const hub = fs.readFileSync(path.join(work, 'CLAUDE.md'), 'utf8');
+  assert.match(hub, /^## Plot Config$/m, wrote.out);
+  assert.match(hub, new RegExp(`^- \\*\\*People:\\*\\* ${HANDLE} = ${NAME}$`, 'm'), `adoption wrote no People entry, so the approval names no reviewer:\n${hub}`);
+});
+
+test('path 1: adopt — the board starts on a free port while another checkout\'s board holds the declared one', async () => {
+  const port = walk.declared;
+  assert.ok(port !== null, 'adoption declared no board port');
+
   // Another checkout's board holds the port this sandbox declares (#4351).
-  const port = await freePort();
   const decoy = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'plot-e2e-path-decoy-')));
   made.push(decoy);
   git(decoy, 'init', '-q', '-b', 'main');
@@ -153,38 +197,11 @@ test('path 1: adopt — the config, the skeleton and a board on a free port whil
   const held = run(boardctl, ['--start'], decoy);
   assert.equal(held.status, 0, `the decoy board did not start: ${held.out}`);
   assert.equal((await boardAt(port)).server?.repo, decoy, 'the decoy board does not serve the decoy checkout');
-  walk.decoyPort = port;
-
-  // The config, through the command /plot-init step 3 names. The answers file
-  // lives outside the work clone, so it cannot show in `git status`.
-  const answers = path.join(root, 'answers.json');
-  fs.writeFileSync(answers, JSON.stringify({
-    hub: '', definitionOfDone: ['test'], tracker: '', trackerUrl: '', sprintOwner: '', ticketPrefixes: [],
-    ci: '', worktreeRoot: '', mainBranch: '', boardSession: false,
-  }));
-  const wrote = run(path.join(SCRIPTS, 'plot-write-config.sh'), ['--answers', answers, '--repo', work], work, { PLOT_BUDGET_ACCOUNT: HANDLE });
-  assert.equal(wrote.status, 0, wrote.out);
-  const hub = fs.readFileSync(path.join(work, 'CLAUDE.md'), 'utf8');
-  assert.match(hub, /^## Plot Config$/m, wrote.out);
-  assert.match(hub, new RegExp(`^- \\*\\*People:\\*\\* ${HANDLE} = ${NAME}$`, 'm'), hub);
-
-  // The keys /plot-init leaves to a second edit: the board this checkout runs
-  // and the port it is told to use, which the decoy holds.
-  fs.appendFileSync(path.join(work, 'CLAUDE.md'), `- **Board artifact:** ${artifact}\n- **Board port:** ${port}\n`);
-
-  // The skeleton, as /plot-init step 3 writes it.
-  for (const dir of ['active', 'delivered']) {
-    fs.mkdirSync(path.join(work, 'docs', 'plans', dir), { recursive: true });
-    fs.writeFileSync(path.join(work, 'docs', 'plans', dir, '.gitkeep'), '');
-  }
-  fs.mkdirSync(path.join(work, '.plot', 'templates'), { recursive: true });
-  fs.copyFileSync(TEMPLATE, path.join(work, '.plot', 'templates', 'plan.md'));
-  git(work, 'add', '-A');
-  git(work, 'commit', '-qm', 'Adopt Plot');
-  git(work, 'push', '-q', 'origin', 'main');
 
   // The board, through the entry /plot-init step 6 names.
-  const offered = run(process.execPath, [path.join(BOARD, 'plot-board-offer.mjs'), '--answer', 'yes'], work);
+  const offer = path.join(BOARD, 'plot-board-offer.mjs');
+  assert.ok(fs.existsSync(offer), `adoption has no board step: ${offer} does not exist, so the board did not start at /plot-init (stop 1)`);
+  const offered = run(process.execPath, [offer, '--answer', 'yes'], work);
   const url = /^Board: http:\/\/localhost:(\d+) \(run [12] of 2\)$/m.exec(offered.out);
   if (url) boards.push({ root: work, port: Number(url[1]) });
   assert.equal(offered.status, 0, `the board did not start at adoption (#4351):\n${offered.out}`);
@@ -192,7 +209,7 @@ test('path 1: adopt — the config, the skeleton and a board on a free port whil
   const chosen = Number(url[1]);
   assert.notEqual(chosen, port, 'the offer named the port the other checkout holds');
   assert.equal((await boardAt(chosen)).server?.repo, work, `the board on ${chosen} does not serve the work clone`);
-  assert.equal((await boardAt(port)).server?.repo, decoy, 'the offer took the other checkout’s port');
+  assert.equal((await boardAt(port)).server?.repo, decoy, "the offer took the other checkout's port");
   walk.port = chosen;
 });
 
@@ -210,15 +227,15 @@ test('path 2: idea — the plan from the shipped template, its one slice under a
     .replace('<user-facing change description>', 'tally prints the median of a column.')
     .replace(/^### <Name>$/m, `### ${SLICE}`)
     .replace(/- `feature\/[^`]*` — <description>/, `- \`${BRANCH}\` — the median beside the sum and mean`);
-  assert.match(text, new RegExp(`^### ${SLICE}\\n\\n- \`${BRANCH}\``, 'm'),
-    'the shipped template gives the slice no `### ` heading, so /plot-approve refuses the plan /plot-idea writes (#4359)');
-
   git(work, 'checkout', '-qb', BRANCH);
   fs.writeFileSync(path.join(work, PLAN), text);
   fs.symlinkSync(`../${path.basename(PLAN)}`, path.join(work, 'docs', 'plans', 'active', `${SLUG}.md`));
   git(work, 'add', '-A');
   git(work, 'commit', '-qm', `plot: ${SLUG}`);
   git(work, 'push', '-qu', 'origin', BRANCH);
+
+  assert.match(text, new RegExp(`^### ${SLICE}\\n\\n- \`${BRANCH}\``, 'm'),
+    'the shipped template gives the slice no `### ` heading, so /plot-approve refuses the plan /plot-idea writes (#4359)');
 });
 
 test('path 3: approve — a person approves in session, and the plan holds one Approved record and no placeholder', () => {
