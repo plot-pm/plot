@@ -7,7 +7,7 @@
 - **State:** Approved
 - **Type:** feature
 - **Sprint:** one-person-one-agent-path
-- **Issue:** #4288, #4289, #4290, #4249, #4301, #4335, #4351, #4352, #4353, #4354, #4355, #4356, #4357
+- **Issue:** #4288, #4289, #4290, #4249, #4301, #4335, #4351, #4352, #4353, #4354, #4355, #4356, #4357, #4359, #4360
 - **Review:** pr
 - **Impl:** own branches
 - **Rounds:** 1
@@ -40,7 +40,7 @@ Plot 3.1.0 is the planning core only, but its README still argues from five agen
 
 ### Approach
 
-The path first: measure the path, fix what stops it, then rewrite the README around it, sort the docs, and lock the path with a test, so the README describes a path that works. The path is five steps: `/plot-init` with the board, `/plot-idea`, `/plot-approve`, `/plot-implement`, and the board shows the plan in Development. Readers are a developer and an agent (Claude or Codex) reading the README; Claude Code runs Plot, Codex only reads.
+The path first: measure the path, fix what stops it, then rewrite the README around it, sort the docs, and lock the path with a test, so the README describes a path that works. The path is five steps: `/plot-init` with the board, `/plot-idea`, `/plot-approve`, `/plot-implement`, and the board shows the plan in Development. **The measured path is the route `/plot-idea` recommends for a first small plan: review `in-session`, implementation on the same branch, so the plan travels with the work and no plan PR is opened** (jwloka, 2026-12-21, after both measured runs took that route; `docs/internal/path-measurements/2026-12-21.md`). The plan-PR route (a draft plan PR that `/plot-approve` readies and merges) is the second documented route, for a plan a team reviews before work starts; it is not the measured path. In a repository whose default branch requires a pull request, the adoption and the delivery each reach it through a pull request. Readers are a developer and an agent (Claude or Codex) reading the README; Claude Code runs Plot, Codex only reads.
 
 1. Fix the stops the panel and the plan review already found (the Node floor, the unpushed plan card, the approve skill text, `/plot-init` offering the board and writing the agent commands); jwloka moved the measurement behind them on 2026-12-19 so they start before the measured run on 2026-12-21.
 2. Measure the path in a fresh GitHub test repository, timed from `/plot-init` with the prerequisites installed, a person approving. Record every stop.
@@ -143,13 +143,21 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 - `bug/the-board-respects-a-turned-off-extension` — the board loads an extension only where the project's `enabledPlugins` does not turn its plugin off (#4357) <!-- builds: applicableRoots and loadAndStartExtensions --> <!-- tests: fails first. A user-scope extension set to false in the project's local settings is not loaded; without that setting it is -->
 
+### Idea writes an approvable plan
+
+- `bug/plot-idea-writes-an-approvable-plan` — `/plot-idea` writes every slice under a `### ` heading, so the plan it creates passes `/plot-approve`'s slice check; stop 3 of the measured path (#4359) <!-- builds: plot-idea's plan write --> <!-- tests: fails first. A one-slice plan created the way plot-idea does passes the approval script's slice check -->
+
+### Init ignores Plot's runtime state
+
+- `bug/plot-init-ignores-the-runtime-state` — `/plot-init`'s `.gitignore` write covers every path Plot writes as machine-local runtime state (`.plot/state/` and the like), so starting the board and an in-session approval leave `git status` clean (#4360) <!-- builds: init's ignore list --> <!-- tests: fails first. After init, the paths the board and the approval write are ignored -->
+
 ### Path test
 
-- `infra/the-30-minute-path-is-tested` — an e2e suite runs the five-step path in a sandbox repository with a local bare remote and a stubbed host on the Node CI pins, driving each step through its scripts and bundles, the draft plan PR readied and approved through the approve command with a person identity, and asserts that `/api/board` shows the plan in Development with its starter <!-- builds: the e2e suite in test/e2e and its CI selection --> <!-- tests: the suite passes; run against the merge base before the path's fixes it fails, and that run's output is recorded in the PR body -->
+- `infra/the-30-minute-path-is-tested` — an e2e suite runs the five-step path in a sandbox repository with a local bare remote and a stubbed host on the Node CI pins, driving each step through its scripts and bundles on the measured route (review `in-session`, same branch), the plan approved through the approve command with a person identity, and asserts that `/api/board` shows the plan in Development with its starter <!-- builds: the e2e suite in test/e2e and its CI selection --> <!-- tests: the suite passes; run against the merge base before the path's fixes it fails, and that run's output is recorded in the PR body -->
 
 ### README leads with the path
 
-- `docs/the-readme-leads-with-the-path` — the README states who Plot is for (one person and their coding agent), the prerequisites with a command that checks each (git, `gh` signed in, Node 22.18 or newer, the plugin installed), and the five steps with each command, its expected result, and what to do when the result differs; steps only a person can do (installing the plugin, approving) are marked so an agent hands them to the person; runtime mentions leave the README (its link titles included), the stories table and `skills/plot/intro-to-using-plot.md`; teams and several agents appear later as how it scales; the plugin and marketplace descriptions match; the one changeset, `'plot': minor` <!-- builds: README.md, skills/plot/intro-to-using-plot.md, .claude-plugin descriptions, the changeset --> <!-- tests: check-planning-core.sh rule 3 and the README skill-table check pass; a test reads each command and check the README's path names and finds its skill or script; a grep over the README and the reader docs finds no runtime skill name -->
+- `docs/the-readme-leads-with-the-path` — the README states who Plot is for (one person and their coding agent), the prerequisites with a command that checks each (git, `gh` signed in, Node 22.18 or newer, the plugin installed), and the five steps with each command, its expected result, and what to do when the result differs, on the measured route (review `in-session`, same branch); a short section names the plan-PR route as the second route and when to choose it, and what a repository that requires pull requests adds (the adoption PR, the state-sync PR at delivery); steps only a person can do (installing the plugin, approving) are marked so an agent hands them to the person; runtime mentions leave the README (its link titles included), the stories table and `skills/plot/intro-to-using-plot.md`; teams and several agents appear later as how it scales; the plugin and marketplace descriptions match; the one changeset, `'plot': minor` <!-- builds: README.md, skills/plot/intro-to-using-plot.md, .claude-plugin descriptions, the changeset --> <!-- tests: check-planning-core.sh rule 3 and the README skill-table check pass; a test reads each command and check the README's path names and finds its skill or script; a grep over the README and the reader docs finds no runtime skill name -->
 
 ### Second measurement
 
