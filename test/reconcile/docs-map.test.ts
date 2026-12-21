@@ -153,8 +153,9 @@ const violations = (root: string, exceptions: HtmlException[] = []): string[] =>
 // The one home of the lifecycle and of the install, and the files that point to it.
 const GUIDE = 'docs/guide.md';
 const POINTERS = ['docs/adoption-guide.md', 'skills/plot/intro-to-using-plot.md', 'skills/plot/docs/quickstart.md'];
-// A pointer holds its title and at most two lines of text.
-const POINTER_MAX_LINES = 3;
+// A pointer holds its title and one line of text, and that line is short.
+const POINTER_MAX_LINES = 2;
+const POINTER_MAX_CHARS = 200;
 // The headings that make the guide the one home, by topic.
 const GUIDE_HOME: Record<string, string[]> = {
   lifecycle: ['Plans and their states', 'The five steps', 'Working several branches at once', 'Finish the plan'],
@@ -172,6 +173,9 @@ const headingsOf = (text: string) =>
     .filter((h): h is string => h !== undefined)
     .map((h) => h.replace(/^\d+\.\s+/, '').replace(/`/g, '').trim().toLowerCase());
 
+/** The GitHub anchor of a heading text: lower case, punctuation removed, spaces as hyphens. */
+const anchorOf = (heading: string) => heading.toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replace(/ /g, '-');
+
 /** Every way the pointer files under `root` hold more than a title and a link to the guide; empty where each is a pointer. */
 const pointerViolations = (root: string, pointers = POINTERS, guide = GUIDE): string[] =>
   pointers.flatMap((file) => {
@@ -181,12 +185,20 @@ const pointerViolations = (root: string, pointers = POINTERS, guide = GUIDE): st
     const out: string[] = [];
     if (!/^# \S/.test(lines[0] ?? '')) out.push(`${file} does not open with its title`);
     if (lines.length > POINTER_MAX_LINES) out.push(`${file} holds ${lines.length} lines, more than a pointer's ${POINTER_MAX_LINES}`);
-    for (const l of lines.slice(1)) if (headingRe.test(l)) out.push(`${file} keeps a section: ${l}`);
-    const targets = targetsOf(lines.join('\n')).map((t) => path.posix.normalize(path.posix.join(path.posix.dirname(file), t.replace(/#.*$/, ''))));
+    for (const l of lines.slice(1)) {
+      if (headingRe.test(l)) out.push(`${file} keeps a section: ${l}`);
+      else if (l.length > POINTER_MAX_CHARS) out.push(`${file} holds a line of ${l.length} characters, more than a pointer's ${POINTER_MAX_CHARS}`);
+    }
+    const targets = targetsOf(lines.join('\n'));
     if (targets.length === 0) out.push(`${file} links nothing`);
-    for (const t of targets) {
+    for (const target of targets) {
+      const [rel, anchor] = target.split('#');
+      const t = path.posix.normalize(path.posix.join(path.posix.dirname(file), rel));
       if (t !== guide) out.push(`${file} links ${t}, not ${guide}`);
       else if (!existsSync(path.join(root, t))) out.push(`${file} links ${t}, which does not exist`);
+      else if (anchor !== undefined && !headingsOf(readFileSync(path.join(root, t), 'utf8')).map(anchorOf).includes(anchor)) {
+        out.push(`${file} links ${t}#${anchor}, and the guide has no such heading`);
+      }
     }
     return out;
   });
@@ -333,13 +345,30 @@ describe('the docs map', () => {
     const pointer = (title: string, target: string) => `# ${title}\n\n[The guide](${target}) holds this.\n`;
 
     test('a pointer that holds its title and a link to the guide passes', () => {
-      const root = tree({ 'docs/guide.md': '# G\n', 'docs/old.md': pointer('Old', 'guide.md#a-heading') });
+      const root = tree({ 'docs/guide.md': '# G\n\n## A heading\n', 'docs/old.md': pointer('Old', 'guide.md#a-heading') });
       assert.deepEqual(pointerViolations(root, ['docs/old.md']), []);
     });
 
     test('a pointer that keeps a section is named', () => {
       const root = tree({ 'docs/guide.md': '# G\n', 'docs/old.md': `${pointer('Old', 'guide.md')}\n## Kept\n\nText.\n` });
-      assert.deepEqual(pointerViolations(root, ['docs/old.md']), ['docs/old.md holds 4 lines, more than a pointer\'s 3', 'docs/old.md keeps a section: ## Kept']);
+      assert.deepEqual(pointerViolations(root, ['docs/old.md']), ['docs/old.md holds 4 lines, more than a pointer\'s 2', 'docs/old.md keeps a section: ## Kept']);
+    });
+
+    test('a pointer that keeps a paragraph with no heading is named, and so is one long line', () => {
+      const root = tree({
+        'docs/guide.md': '# G\n',
+        'docs/para.md': `${pointer('Old', 'guide.md')}\nA kept paragraph.\n`,
+        'docs/long.md': `# Old\n\n[The guide](guide.md) holds this. ${'Kept text. '.repeat(30)}\n`,
+      });
+      assert.deepEqual(pointerViolations(root, ['docs/para.md', 'docs/long.md']), [
+        'docs/para.md holds 3 lines, more than a pointer\'s 2',
+        `docs/long.md holds a line of 364 characters, more than a pointer's 200`,
+      ]);
+    });
+
+    test('a pointer whose anchor names no heading of the guide is named', () => {
+      const root = tree({ 'docs/guide.md': '# G\n\n## Working several branches at once\n', 'docs/old.md': pointer('Old', 'guide.md#gone') });
+      assert.deepEqual(pointerViolations(root, ['docs/old.md']), ['docs/old.md links docs/guide.md#gone, and the guide has no such heading']);
     });
 
     test('a pointer to a guide that does not exist is named, and so is an absent pointer', () => {

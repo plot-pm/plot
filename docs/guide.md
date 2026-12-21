@@ -38,7 +38,6 @@ This tier needs the plugin and `/plot-init`, and no GitHub App, key, ruleset or 
 
    Person: install what is missing. Sources: [the plot-board-setup skill](../skills/plot-board-setup/SKILL.md).
 
-
 2. **Install the plugin.**
 
    Do: in Claude Code, add the marketplace and install the plugin, as the README's [Prerequisites](../README.md#prerequisites) shows.
@@ -125,7 +124,7 @@ A linked install has no `/plugin` entry and no `cache/` copy. Set `PLOT_SCRIPTS`
 
    Person: implement the slice, or ask a coding agent to implement it from the brief.
 
-   One plan can name several branches, one per slice: `feature/<slug>`, `bug/<slug>`, `docs/<slug>` or `infra/<slug>`. Each branch merges on its own schedule. For one branch at a time, `/plot-implement <slug>` is all you run. [Working several branches at once](#working-several-branches-at-once) covers several.
+   One plan can name several slices, each with one branch such as `feature/<slug>`, `bug/<slug>`, `docs/<slug>` or `infra/<slug>`. Run `/plot-implement <slug>` again for the next slice once the one above it has merged. [Working several branches at once](#working-several-branches-at-once) covers the order and the claim.
 
 7. **See the plan in Development.**
 
@@ -165,11 +164,11 @@ Tier one ends here. The reader has plans, a board and a release, and a team can 
 
 ## Working several branches at once
 
-Several people or agents can share a plan when two questions have answers: which branches may run at the same time, and how one person takes a branch so that nobody else takes it too.
+Several people or agents can work at the same time when two questions have answers: which slice may start next, and how one person takes a branch so that nobody else takes it too.
 
 ### Slices and waves
 
-A slice is not a wave. A slice holds one branch and belongs to one plan: `## Slices` lists the slices, one line per branch. A wave is the group of slices that may run at the same time, and the `### ` headings under `## Slices` make the waves:
+A slice is not a wave. A slice holds one branch and belongs to one plan: `## Slices` lists the slices, and each slice has its own `### ` heading above its branch line. A wave is the group of eligible slices, across plans, that run at the same time:
 
 ```markdown
 ## Slices
@@ -177,28 +176,22 @@ A slice is not a wave. A slice holds one branch and belongs to one plan: `## Sli
 ### Tracer
 - `feature/checkout-tracer` — thinnest slice through all layers
 
-### Implementation
+### Checkout API
 - `feature/checkout-api` — endpoint and schema
+
+### Checkout form
 - `feature/checkout-ui` — form and validation
 ```
 
-Branches in the same wave may run at the same time. A wave opens when every branch in every earlier wave is merged. So the tracer proves the seam before the other branches start, and the plan template puts `### Tracer` before `### Implementation` for this reason.
+Heading order is the order rule. A slice becomes eligible when every slice above it has merged, so the tracer proves the seam before the other slices start. Within one plan, one slice is eligible at a time. A branch that waits on a branch outside that order, in this plan or in another plan, names it in a `waits:` annotation on its branch line. Slices of different plans can run at the same time, in different sessions, each on its own branch.
+
+`/plot` reports a heading that holds more than one branch as `unsliced_waves`. Split such a heading into one heading per branch.
 
 ### Claiming a branch
 
-To take a branch, push it, with an empty commit, before any work:
-
-```bash
-git checkout -b feature/checkout-ui origin/main
-git commit --allow-empty -m "plot: claim feature/checkout-ui"
-git push -u origin feature/checkout-ui     # this is the claim
-```
-
-The push is the lock. Two people who claim the same branch make two different commits, so git rejects the second push as non-fast-forward: one claim wins, and the other person takes a different branch. The empty commit makes this work: a branch that only points at `main` does not differ from it, and both pushes succeed. Nothing else needs configuration, and nothing can get out of sync: the branch exists on the remote or it does not.
+`/plot-implement` takes the first eligible slice and claims its branch before any work starts. The claim is an empty commit on top of the default branch, with the subject `plot: claim <branch>` and a `claim-id:` line, pushed with an empty lease (`--force-with-lease=refs/heads/<branch>:`). The remote accepts the push only where the branch does not exist yet. So two sessions that claim the same branch cannot both win: the second push is rejected, and that session takes the next eligible slice. Nothing else needs configuration, and nothing can get out of sync: the branch exists on the remote or it does not. [The plot-implement skill](../skills/plot-implement/SKILL.md) holds the exact commands.
 
 Claim before you work. A late claim lets two people spend an hour on the same branch before they find out.
-
-`/plot-implement` does all of this: it takes the first eligible slice, claims it and writes the brief.
 
 ### Merging what comes back
 
@@ -210,7 +203,7 @@ Each merge changes the base of the other open branches. A pull request that was 
 /plot-reconcile
 ```
 
-The sweep reports claimed branches with no work on them, and how long they sat there. It separates a branch that a person gave up, marked `<!-- deferred: … -->` in the plan, from a branch whose agent may have stopped. It never offers to delete the second kind, because a slow agent and a stopped agent look the same from outside.
+The sweep reports each claimed branch with no work on it as "needs judgment", and how long it sat there. A claim older than the `Claim stale after` key reads `stale, needs judgment`. The sweep never offers to delete a claim, because a slow agent and a stopped agent leave the same branch. Ask the person who claimed the branch before you decide.
 
 ## Everyday use
 
@@ -228,7 +221,7 @@ The dispatcher reads the git state: open plan pull requests, implementation pull
 /plot-sprint week-1: Ship auth improvements
 ```
 
-A sprint groups plans by schedule: a start date, an end date and MoSCoW tiers (Must, Should, Could, Won't). A sprint answers *when*; a plan answers *what*. Sprints live in the sprint directory, `docs/sprints/` by default, and are committed directly to the default branch. Add plan items (`[my-feature]`) and plain tasks to the tiers, then start and close the sprint as the time box moves. A plan belongs to no sprint or to one, and the states above apply either way.
+A sprint groups plans by schedule: a start date, an end date and MoSCoW tiers (Must, Should, Could, Won't). Use a sprint to set when work happens, and a plan to set what it is. Sprints live in the sprint directory, `docs/sprints/` by default, and are committed directly to the default branch. Add plan items (`[my-feature]`) and plain tasks to the tiers, then start and close the sprint as the time box moves. A plan belongs to no sprint or to one, and the states above apply either way.
 
 ### Plot and GitHub issues
 
@@ -238,12 +231,12 @@ Plot replaces the issue tracker for planned work: the work the team decided to b
 - **Feature requests from outside the team.** The issue is the place to discuss whether the request becomes a plan.
 - **User stories and business goals.** Goals that are not yet refined into deliverables.
 
-An issue is a signal; a plan is a commitment. An issue can become a plan, but no work is scheduled or done in the tracker: plans and sprints hold it.
+Keep the inbox in the tracker, and schedule and do the work in plans and sprints. An issue can become a plan.
 
 - **Use a plan when** the team decided to build it, and review and implementation come next.
 - **Use an issue when** you capture feedback that may or may not become work.
 
-### When to write a plan
+### Plan or pull request
 
 Not every change needs a plan. A typo, a dependency bump, a one-line fix or a spike that may be thrown away can go straight to a branch and a normal pull request. Write a plan when a future reader needs to know *why* the change was built, not only *what* changed. Otherwise, open a pull request.
 
