@@ -98,6 +98,30 @@ describe('plot-plugin-artifact entry', () => {
     expect(answerOf(['/work/repo', root]).out).toBe(`unread\t${market}\t-\t-\n`);
   });
 
+  it('prints the own board named as the third argument, over the installed artifact', () => {
+    const root = pluginRoot();
+    const installPath = join(root, 'cache', 'plot-marketplace', 'plot', '3.1.0');
+    artifactUnder(root, 'cache', 'plot-marketplace', 'plot', '3.1.0');
+    writeFileSync(
+      join(root, 'installed_plugins.json'),
+      JSON.stringify({ plugins: { 'plot@m': [{ scope: 'user', installPath, version: '3.1.0' }] } }),
+    );
+    const own = artifactUnder(pluginRoot(), 'checkout');
+    expect(answerOf(['/work/repo', root, own]).out).toBe(`own-install\t${own}\t-\t-\n`);
+  });
+
+  it('asks the registry where the own board named as the third argument is absent', () => {
+    const root = pluginRoot();
+    const installPath = join(root, 'cache', 'plot-marketplace', 'plot', '3.1.0');
+    const installed = artifactUnder(root, 'cache', 'plot-marketplace', 'plot', '3.1.0');
+    writeFileSync(
+      join(root, 'installed_plugins.json'),
+      JSON.stringify({ plugins: { 'plot@m': [{ scope: 'user', installPath, version: '3.1.0' }] } }),
+    );
+    const absent = join(pluginRoot(), 'board', 'board-server.mjs');
+    expect(answerOf(['/work/repo', root, absent]).out).toBe(`installed\t${installed}\t${installPath}\t3.1.0\n`);
+  });
+
   it('refuses a call naming no roots', () => {
     expect(answerOf([]).code).toBe(EXIT.usage);
     expect(answerOf(['/work/repo']).code).toBe(EXIT.usage);

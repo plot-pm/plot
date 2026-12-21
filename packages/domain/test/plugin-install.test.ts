@@ -143,6 +143,52 @@ describe('pluginArtifact', () => {
     expect(actual).toEqual({ artifact: MARKET, registry: 'no-install', installPath: '', version: '' });
   });
 
+  const SCRIPTS = '/checkout/skills/plot/scripts/board/board-server.mjs';
+
+  it('answers the own install over the install the registry names', () => {
+    const actual = pluginArtifact({
+      registry: registry([{ scope: 'user', installPath: USER, version: '2.45.0' }]),
+      repoRoot: REPO,
+      exists: exists([SCRIPTS, own]),
+      found: [marketplace],
+      ownInstall: SCRIPTS,
+    });
+    expect(actual).toEqual({ artifact: SCRIPTS, registry: 'own-install', installPath: '', version: '' });
+  });
+
+  it('answers the own install where the registry does not parse', () => {
+    const actual = pluginArtifact({
+      registry: null,
+      repoRoot: REPO,
+      exists: exists([SCRIPTS]),
+      found: [marketplace],
+      ownInstall: SCRIPTS,
+    });
+    expect(actual).toEqual({ artifact: SCRIPTS, registry: 'own-install', installPath: '', version: '' });
+  });
+
+  it('asks the registry where the own install is absent', () => {
+    const actual = pluginArtifact({
+      registry: registry([{ scope: 'user', installPath: USER, version: '2.45.0' }]),
+      repoRoot: REPO,
+      exists: exists([own]),
+      found: [marketplace],
+      ownInstall: SCRIPTS,
+    });
+    expect(actual).toEqual({ artifact: own, registry: 'installed', installPath: USER, version: '2.45.0' });
+  });
+
+  it('searches where the own install is absent and the registry does not parse', () => {
+    const actual = pluginArtifact({
+      registry: null,
+      repoRoot: REPO,
+      exists: exists([]),
+      found: [marketplace],
+      ownInstall: SCRIPTS,
+    });
+    expect(actual).toEqual({ artifact: MARKET, registry: 'unread', installPath: '', version: '' });
+  });
+
   it('answers no artifact where neither the install nor the search has one', () => {
     const actual = pluginArtifact({ registry: null, repoRoot: REPO, exists: exists([]), found: [] });
     expect(actual).toEqual({ artifact: '', registry: 'unread', installPath: '', version: '' });
