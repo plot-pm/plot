@@ -28,12 +28,15 @@ packages/domain/src/workflows/hand-merge.ts	238	['pr-merge', String(pr), '--matc
 skills/plot/scripts/plot-host.sh	3349	-f sha="$pin"	HandMerge: on GitHub the host compares the head
 skills/plot/scripts/plot-host.sh	3352	Bitbucket's merge endpoint takes no head precondition	HandMerge: on Bitbucket it cannot
 skills/plot/scripts/plot-host.sh	3355	bb "${args[@]}"	HandMerge: the script compares, then merges with no condition
-skills/plot-implement/SKILL.md	156	git push -u origin "$BRANCH"          # ← THE CLAIM	Claim: the skill's claim is a bare ref
-skills/plot-implement/SKILL.md	160	ref that already exists is rejected	Claim: the sentence that is false for that push
-docs/board-domain-model.md	149	The claim carries an EMPTY COMMIT	Claim: the model document says what the claim needs
-packages/domain/src/adapters/refs/refs-remote-git.ts	65	claimBranch: async (branch, baseSha) => {	Claim: the exclusive claim
-packages/domain/src/adapters/refs/refs-remote-git.ts	69	body carries a nonce	Claim: why the nonce
-packages/domain/src/adapters/refs/refs-remote-git.ts	82	if (pushed.code === 0) return answered<ClaimBranchOutcome>('won');	Claim: exit 0 is the answer
+skills/plot-implement/SKILL.md	156	-m "plot: claim $BRANCH" -m "claim-id: $(uuidgen)")	Claim: the skill builds a claim commit with a nonce
+skills/plot-implement/SKILL.md	157	git push --force-with-lease="refs/heads/$BRANCH:" origin	Claim: the skill pushes it as an exclusive create
+skills/plot-implement/SKILL.md	167	rejected, whatever commit the branch points at	Claim: the sentence that says which push is rejected
+docs/board-domain-model.md	150	The claim carries an EMPTY COMMIT	Claim: the model document says what the claim needs
+docs/board-domain-model.md	156	The push is an exclusive create.	Claim: the model document says the push needs an absent ref
+packages/domain/src/adapters/refs/refs-remote-git.ts	66	claimBranch: async (branch, baseSha) => {	Claim: the exclusive claim
+packages/domain/src/adapters/refs/refs-remote-git.ts	71	carries a nonce	Claim: why the nonce
+packages/domain/src/adapters/refs/refs-remote-git.ts	83	`--force-with-lease=${ref}:`	Claim: the claim push is an exclusive create
+packages/domain/src/adapters/refs/refs-remote-git.ts	84	if (pushed.code === 0) return answered<ClaimBranchOutcome>('won');	Claim: exit 0 is the answer
 packages/domain/src/rules/branch-state.ts	367	if (readings.refTip === readings.mainTip) {	Claim: a ref with no commit of its own reads open
 packages/domain/src/rules/eligible.ts	207	verdict === 'eligible' && state === 'open' && held === ''	Claim: an open branch of an eligible slice is claimable
 packages/board/src/server/entry/release-finish.ts	461	if (r.reason === 'already-released') {	CrashRerun: a rerun with nothing to book returns here
