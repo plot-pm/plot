@@ -2,7 +2,13 @@ import { pluginRegistryFile } from '@plot-pm/domain/adapters/plugin-registry/plu
 import { stateHomeAtSync } from '@plot-pm/domain/adapters/main-checkout';
 
 import { registerMockEstate } from './estate.ts';
-import { loadBoardExtensions, ownRootOf, startBoardExtensions, type LoadedExtension } from './extensions.ts';
+import {
+  loadBoardExtensions,
+  ownRootOf,
+  projectEnabledPlugins,
+  startBoardExtensions,
+  type LoadedExtension,
+} from './extensions.ts';
 import { mockEstate } from './mock-estate.ts';
 import { registerPlanningReadings } from './planning-readings.ts';
 
@@ -18,8 +24,9 @@ export const registerBoardReadings = (): void => {
 
 /**
  * Loads the board extensions of the root that ships `here` and of every
- * install the plugin registry names for `repoRoot`, then registers their
- * readings and starts them ({@link startBoardExtensions}).
+ * install the plugin registry names for `repoRoot` whose plugin the project's
+ * `enabledPlugins` does not turn off, then registers their readings and starts
+ * them ({@link startBoardExtensions}).
  *
  * @param repoRoot - the checkout the process serves; the loader reads its main checkout's root.
  * @param here - the directory that holds the running artifact.
@@ -32,11 +39,13 @@ export const loadAndStartExtensions = async (
   log: (line: string) => void,
 ): Promise<LoadedExtension[]> => {
   const home = stateHomeAtSync(repoRoot);
+  const root = 'home' in home ? home.home : repoRoot;
   const extensions = await loadBoardExtensions({
     registry: pluginRegistryFile(),
-    repoRoot: 'home' in home ? home.home : repoRoot,
+    repoRoot: root,
     ownRoot: ownRootOf(here),
     log,
+    enabledPlugins: projectEnabledPlugins(root, log),
   });
   await startBoardExtensions(extensions, log);
   return extensions;

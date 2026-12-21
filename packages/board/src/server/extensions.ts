@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 
 import type { PluginRegistry } from '@plot-pm/domain/ports/plugin-registry';
 import { applicablePlotInstall, type PluginInstallRecord } from '@plot-pm/domain/rules/plugin-install';
+import { PLUGIN_SWITCH_FILES, pluginTurnedOffBy, type ProjectEnabledPlugins } from '@plot-pm/domain/rules/plugin-switch';
 
 import {
   BOARD_EXTENSION_FILE,
@@ -74,6 +75,11 @@ export interface ExtensionSources {
   readonly log: (line: string) => void;
   /** How long one extension module may take to import, in ms; {@link EXTENSION_IMPORT_MS} where absent. */
   readonly importMs?: number;
+  /**
+   * The project's `enabledPlugins` objects ({@link projectEnabledPlugins}); where
+   * absent, no plugin is turned off.
+   */
+  readonly enabledPlugins?: ProjectEnabledPlugins;
 }
 
 /** How long one extension module may take to import before the loader skips it, in ms. */
@@ -116,18 +122,53 @@ export const ownRootOf = (here: string): string | null => {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** A registry plugin's key, `<name>@<marketplace>`, and the root of its install that applies. */
+export interface ApplicableRoot {
+  readonly key: string;
+  readonly root: string;
+}
+
 /**
- * The install root of every plugin in a parsed registry whose install applies
- * to the repository, in registry order: `local`, then `project`, then `user`,
- * per plugin key.
+ * The plugin key and install root of every plugin in a parsed registry whose
+ * install applies to the repository, in registry order: `local`, then
+ * `project`, then `user`, per plugin key.
  */
-export const applicableRoots = (registry: unknown, repoRoot: string): string[] => {
+export const applicableRoots = (registry: unknown, repoRoot: string): ApplicableRoot[] => {
   if (!isRecord(registry) || !isRecord(registry.plugins)) return [];
-  return Object.values(registry.plugins).flatMap((records) => {
+  return Object.entries(registry.plugins).flatMap(([key, records]) => {
     const list = Array.isArray(records) ? (records.filter(isRecord) as PluginInstallRecord[]) : [];
     const install = applicablePlotInstall(list, repoRoot);
-    return install === null ? [] : [install.installPath];
+    return install === null ? [] : [{ key, root: install.installPath }];
   });
+};
+
+/**
+ * Reads `enabledPlugins` from the project's `.claude/settings.local.json` and
+ * `.claude/settings.json` under `repoRoot`.
+ *
+ * @param repoRoot - the repository's main checkout root.
+ * @param log - where a file that exists and does not parse is named.
+ * @returns each file's `enabledPlugins` value; `undefined` for a file that is
+ *   absent, unreadable or does not parse, and for a file without the key.
+ */
+export const projectEnabledPlugins = (repoRoot: string, log: (line: string) => void): ProjectEnabledPlugins => {
+  const read = (relative: string): unknown => {
+    const file = path.join(repoRoot, relative);
+    let text: string;
+    try {
+      text = readFileSync(file, 'utf8');
+    } catch {
+      return undefined;
+    }
+    try {
+      const parsed: unknown = JSON.parse(text);
+      return isRecord(parsed) ? parsed.enabledPlugins : undefined;
+    } catch (err) {
+      log(`[board] project settings unreadable: ${file}: ${message(err)}; its enabledPlugins excludes no plugin`);
+      return undefined;
+    }
+  };
+  return { local: read(PLUGIN_SWITCH_FILES.local), project: read(PLUGIN_SWITCH_FILES.project) };
 };
 
 const realOrSelf = (p: string): string => {
@@ -194,7 +235,9 @@ export const takesOver = (held: LoadedExtension, next: LoadedExtension): boolean
  *
  * The roots are the running board's own plugin root, then the root of every
  * install the plugin registry names for this repository. A registry that is
- * absent or does not parse adds no root. A root without `board-extension.json`
+ * absent or does not parse adds no root. A registry plugin whose key the
+ * project's `enabledPlugins` turns off ({@link pluginTurnedOffBy}) adds no root
+ * and is named in the log; the running board's own root is never turned off. A root without `board-extension.json`
  * adds nothing; a malformed file, a module that does not load or does not
  * match the contract, and a module whose import takes longer than `importMs`
  * are each named in the log and skipped. A second extension with an id already
@@ -208,7 +251,12 @@ export const takesOver = (held: LoadedExtension, next: LoadedExtension): boolean
  */
 export const loadBoardExtensions = async (sources: ExtensionSources): Promise<LoadedExtension[]> => {
   const reading = sources.registry.read();
-  const registryRoots = reading.ok ? applicableRoots(reading.value, sources.repoRoot) : [];
+  const registryRoots = (reading.ok ? applicableRoots(reading.value, sources.repoRoot) : []).flatMap(({ key, root }) => {
+    const off = sources.enabledPlugins === undefined ? null : pluginTurnedOffBy(key, sources.enabledPlugins);
+    if (off === null) return [root];
+    sources.log(`[board] board extension skipped: plugin '${key}' turned off in ${PLUGIN_SWITCH_FILES[off]}`);
+    return [];
+  });
   const seen = new Set<string>();
   const roots = [...(sources.ownRoot === null ? [] : [sources.ownRoot]), ...registryRoots].filter((root) => {
     const key = realOrSelf(root);
