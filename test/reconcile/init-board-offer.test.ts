@@ -18,11 +18,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { signalRecorded } from './own-process.ts';
 import { execFailure } from './exec-failure.ts';
+import { ANOTHER_CHECKOUT_REFUSAL, heldByAnotherCheckout } from '../../packages/domain/src/rules/board-offer.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.join(here, '..', '..');
 const scripts = path.join(repo, 'skills', 'plot', 'scripts');
 const offer = path.join(scripts, 'board', 'plot-board-offer.mjs');
+const boardctl = path.join(scripts, 'plot-boardctl.sh');
 const artifact = path.join(scripts, 'board', 'board-server.mjs');
 const UNASKED =
   "PLOT-UNASKED: Set up the board and start it now? — refused — a running process is a change to the operator's machine; nothing started, run /plot-board-setup then /plot-board --start";
@@ -32,7 +34,16 @@ const UNASKED =
 const made: string[] = [];
 const started: string[] = [];
 const children: ChildProcess[] = [];
+// Boards started on a port the key does not name, stopped by that port.
+const moved: { root: string; port: number }[] = [];
 after(() => {
+  for (const { root, port } of moved) {
+    try {
+      execFileSync(boardctl, ['--stop', '--port', String(port)], { cwd: root, stdio: 'ignore', env: env() });
+    } catch {
+      /* already stopped */
+    }
+  }
   for (const root of started) {
     try {
       execFileSync(path.join(scripts, 'plot-boardctl.sh'), ['--stop'], { cwd: root, stdio: 'ignore', env: env() });
@@ -143,6 +154,51 @@ test('init offer: a port held by a foreign process prints the reason, the status
   assert.match(r.out, /\/plot-board --status says:/);
   assert.match(r.out, /^Retry: \/plot-board --start$/m);
   assert.equal(holder.exitCode, null, 'the entry stopped the process that held the port');
+});
+
+/** Which checkout the board on `port` serves, read from `/api/board`. */
+const servedOn = async (port: number) =>
+  ((await (await fetch(`http://127.0.0.1:${port}/api/board`)).json()) as { server?: { repo?: string } }).server?.repo;
+
+test("init offer: a port held by another checkout's board starts this board on a free port and leaves the holder", async () => {
+  const port = await freePort();
+  const a = sandbox('holder', port);
+  started.push(a);
+  execFileSync(boardctl, ['--start'], { cwd: a, encoding: 'utf8', env: env(), timeout: 120_000 });
+  const aPid = Number(fs.readFileSync(path.join(a, '.plot', 'state', 'board.pid'), 'utf8').trim());
+  assert.equal(await servedOn(port), a);
+
+  const b = sandbox('mover', port);
+  started.push(b);
+  const r = runOffer(b, ['--answer', 'yes']);
+  const url = /^Board: http:\/\/localhost:(\d+) \(run [12] of 2\)$/m.exec(r.out);
+  if (url) moved.push({ root: b, port: Number(url[1]) });
+  assert.equal(r.status, 0, r.out);
+  assert.ok(url, r.out);
+  const chosen = Number(url[1]);
+  assert.notEqual(chosen, port, 'the Board: line names the held port');
+  assert.match(r.out, new RegExp(`^Pass --port ${chosen} to /plot-board --status and --stop\\.$`, 'm'));
+  assert.equal(await servedOn(chosen), b, 'the board on the chosen port does not serve this checkout');
+
+  assert.doesNotThrow(() => process.kill(aPid, 0), "the entry stopped the other checkout's board");
+  assert.equal(await servedOn(port), a, "the held port no longer serves the other checkout");
+
+  const bPid = fs.readFileSync(path.join(b, '.plot', 'state', 'board.pid'), 'utf8').trim();
+  const again = runOffer(b, ['--answer', 'yes']);
+  assert.equal(again.status, 0, again.out);
+  assert.match(again.out, new RegExp(`^Board: http://localhost:${chosen} \\(run 1 of 2\\)$`, 'm'));
+  assert.equal(fs.readFileSync(path.join(b, '.plot', 'state', 'board.pid'), 'utf8').trim(), bPid, 'a second yes started a second board');
+});
+
+test("init offer: the rule reads the sentence plot-boardctl.sh prints for another checkout's board", () => {
+  // The line the script prints just before it refuses to stop a board it did not start.
+  const lines = fs.readFileSync(boardctl, 'utf8').split('\n');
+  const refusal = lines.findIndex((line) => line.includes('Never stop a board you did not start'));
+  const printed = /echo "([^"]*)"/.exec(lines[refusal - 1] ?? '')?.[1] ?? '';
+  assert.ok(
+    printed.includes(ANOTHER_CHECKOUT_REFUSAL) && heldByAnotherCheckout(printed),
+    `rule="${ANOTHER_CHECKOUT_REFUSAL}" script="${printed}"`,
+  );
 });
 
 test('init offer: unattended starts nothing, writes no pidfile, and prints the PLOT-UNASKED line', async () => {
