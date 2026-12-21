@@ -42,7 +42,26 @@ Plot 3.1.0 is the planning core for one person and their coding agent. This spri
 
 ## Retrospective
 
-<!-- Filled during /plot-sprint close: What went well / What could improve / Action items -->
+### What Went Well
+
+- The goal holds: the second path measurement (`docs/internal/path-measurements/2026-12-21-second.md`) reached a plan in Development in 17m39s against the 30-minute target, with one stop. #4387 fixed that stop (`plot-ask merge` refused a repository with no CI) on the same day.
+- All 10 items, 4 Must, 4 Should and 2 Could, shipped in 3.2.0 on 2026-12-21, 7 days before the planned end.
+- The Must plan `one-person-one-agent-path` was split on 2026-12-20 into four plans, so their slices ran in parallel. The plan itself carried 23 slices, #4319 to #4388, and all 23 merged.
+- The release approval on the board merged #4316, booked the 10 plans as Released and closed this sprint in one commit (`df390c38e`).
+
+### What Could Improve
+
+- The first measurement stopped three times: the board did not start at `/plot-init`, and approval refused a slice with no `### ` heading. Each stop cost a person's time before a fix existed.
+- The delivery of `one-person-one-agent-path` (`a620a43bf`) was pushed to `main` under the person's account, and GitHub waived the pull-request rule and both required checks. The commit landed before CI ran on it.
+- The `cc-plugin-privacy` hook refused three controller calls from the agent: `plot-review`, `plot-ask merge` and `plot-deliver-command`. The person ran the delivery by hand with `!`.
+- After the release merged, the boards on ani and jyn showed the approve button disabled with "no open release PR into the default branch" and no line that the release had merged. Jyn's board also reported "Fleet scan blind: the git host could not be reached" while `gh` on jyn read the PR.
+
+### Action Items
+
+- Find which read in the controller scripts trips the privacy hook, and let the person supply the author through an environment variable.
+- Make the deliver command push through the Writer app, as `plot-push-main.sh` does, so a delivery does not bypass branch protection.
+- Make the release cell say "Released" once its PR has merged, instead of the disabled approve reason.
+- Find why jyn's board reads the git host as unreachable while `gh` works in the person's shell.
 
 ## Notes
 
