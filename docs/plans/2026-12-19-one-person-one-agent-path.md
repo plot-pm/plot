@@ -123,7 +123,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Init speaks to one person
 
-- `bug/plot-init-speaks-to-one-person` — on a repository with no signal for several agents, `/plot-init` writes no `Worktree root` key, no dispatch-worktree `.gitignore` entry and asks no commit-record question; with the signal present it still offers them; stop 2 of the measured path (#4352) <!-- builds: init's proposal and offers --> <!-- tests: fails first. A fresh single-person repository gets none of the three; a repository with an existing worktree root gets them -->
+- `bug/plot-init-speaks-to-one-person` — on a repository with no signal for several agents, `/plot-init` writes no `Worktree root` key, no dispatch-worktree `.gitignore` entry and asks no commit-record question; with the signal present it still offers them; stop 2 of the measured path (#4352) <!-- builds: init's proposal and offers --> <!-- tests: fails first. A fresh single-person repository gets none of the three; a repository with an existing worktree root gets them --> → #4366
 
 ### One approval record
 
