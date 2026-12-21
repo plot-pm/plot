@@ -128,7 +128,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### One approval record
 
-- `bug/an-approved-plan-holds-one-approval-record` — a new plan carries no placeholder `Approved:` line, and an approval leaves exactly one `Approved:` record (#4353) <!-- builds: the plan template and the approval write --> <!-- tests: fails first. Approving a plan created from the template leaves one Approved: line and no <date> placeholder -->
+- `bug/an-approved-plan-holds-one-approval-record` — a new plan carries no placeholder `Approved:` line, and an approval leaves exactly one `Approved:` record (#4353) <!-- builds: the plan template and the approval write --> <!-- tests: fails first. Approving a plan created from the template leaves one Approved: line and no <date> placeholder --> → #4367
 
 ### Approval dry run says already
 
