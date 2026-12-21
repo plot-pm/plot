@@ -44,7 +44,7 @@ The simplest install is via Claude Code's plugin system:
 /plugin install plot@plot-marketplace
 ```
 
-Then add a `## Plot Config` section to your project's `CLAUDE.md` describing your branch prefixes and plan/sprint directories. Plot reads that config rather than enforcing hardcoded paths. See the [README](../../README.md#installation) for other install methods and a config template.
+Then add a `## Plot Config` section to your project's `CLAUDE.md` describing your branch prefixes and plan/sprint directories. Plot reads that config rather than enforcing hardcoded paths. `/plot-init` proposes that section from what your repository already is. See the [README](../../README.md#prerequisites) for the prerequisites and the five-step path.
 
 ## Creating a plan
 
@@ -59,6 +59,8 @@ Plot asks for a short title, then does three things:
 1. Creates an `idea/<slug>` branch from main.
 2. Writes a plan file at `docs/plans/YYYY-MM-DD-<slug>.md` with a template (Context, Recommendation, Files, Verification, Out-of-scope sections).
 3. Opens a **draft** pull request linking the plan.
+
+This is the plan-PR route: `/plot-idea` takes it when you answer `pr` to its review question. For a small change it recommends review `in-session` with implementation on the same branch: the plan then rides the work branch, you approve it in the session, and no plan pull request opens. The [README's five-step path](../../README.md#the-five-step-path) walks that route.
 
 You then edit the plan file the same way you'd edit any code: commits, pushes, PR review. The draft PR is the workspace for refinement. When the plan reads well and the team agrees with the approach, mark the PR ready (`gh pr ready`).
 
@@ -88,7 +90,7 @@ Two questions have to be answered before several people or agents can share a pl
 
 > **A slice is not a wave.** A **slice** holds one branch and belongs to one
 > plan — that is what `## Slices` lists, one line per branch. A **wave** is the
-> cohort that runs together, and the fleet's waves span plans. So a plan names
+> cohort of slices that may run together. So a plan names
 > its slices, and grouping them under `### ` headings is what says which may run
 > at the same time.
 
@@ -107,23 +109,7 @@ Branches in the same wave may run concurrently. A wave becomes eligible once eve
 
 A plan with no subheadings is a single wave: every branch eligible at once. That is what every plan written before waves existed does, and it still works exactly as before.
 
-**Claiming** answers the second, and it is simpler than it sounds:
-
-```
-/plot-pulse
-```
-
-shows which waves are complete, eligible, or blocked, and which branches are already taken:
-
-```
-  Tracer — complete
-      feature/checkout-tracer — merged
-  Implementation — eligible
-      feature/checkout-api — claimed (2026-08-14T10:22Z, session-3)
-      feature/checkout-ui — open
-```
-
-Taking a branch means pushing it — empty, before doing any work:
+**Claiming** answers the second, and it is simpler than it sounds. Taking a branch means pushing it — empty, before doing any work:
 
 ```bash
 git checkout -b feature/checkout-ui origin/main
@@ -137,46 +123,9 @@ Claim **before** you work, not after. Claiming late means two people spend an ho
 
 `/plot-implement` does all of this for you: it asks which branch is next, claims it, and hands you the brief.
 
-### Letting agents do it
-
-If your branches are independent enough to hand to agents:
-
-```
-/plot-dispatch <slug>
-```
-
-creates one git worktree per eligible branch — as siblings of your repo, `../plot-wt-<name>` — claims each one, and starts a worker in it. It shows you a dry run and asks how many to start first; starting four agents means four pull requests someone has to review.
-
-Starting workers needs one line of config. `/plot-init` writes it, and `/plot-dispatch` offers it where it is missing:
-
-```markdown
-- **Worker command:** PLOT_UNATTENDED=1 plot-worker-loop.sh
-```
-
-The loop is Plot's own script, and it runs your `.plot/worker-prompt.sh` once per slice. That file holds the call to your agent, because Plot does not assume which agent you use; `/plot-init` writes it from a template. Without the key, `/plot-dispatch` still prepares and claims the worktrees and you start them yourself — which is a perfectly good way to work.
-
-A worker given a branch runs any command. Free agents — `/plot-dispatch --start` and `/plot-fleet --start` — hold no branch until the registry hands them one, so they need the loop, and `--start` refuses any other command and names the loop as the repair.
-
-`--session-id` passes on the id dispatch minted, so the runtime writes its transcript under the id the manifest records. That is what lets the board show an agent's transcript and lets a correction resume the same conversation. Leave it out and the worker still runs; only the attribution is lost.
-
-Workers run **detached**, so the fleet outlives your session: start it, close the laptop, come back later. Check on them with:
-
-```
-/plot-dispatch --status          # who is running, and their last log line
-/plot-dispatch --stop <branch>   # stop one
-```
-
 ### Merging what comes back
 
-When several branches finish at once, each merge invalidates the others' bases — the second pull request was green when it opened and is broken by the time you reach it.
-
-```
-/plot-merge-queue <slug>
-```
-
-tells you the safe order, and which branches will collide with a branch **ahead of them in the queue** (not with `main` — each of them merges into main cleanly on its own, which is exactly why the problem is invisible without this).
-
-It does not merge anything. You merge in the order it gives, re-running it after each merge, or you let fleetd merge (see [`docs/automation-spectrum.md`](../../docs/automation-spectrum.md)).
+When several branches finish at once, each merge changes the base of the others: the second pull request was green when it opened and can be broken by the time you reach it. Merge one pull request at a time, and let each remaining branch catch up with `main` and pass its checks again before you merge it.
 
 ### If something goes quiet
 
@@ -184,7 +133,7 @@ It does not merge anything. You merge in the order it gives, re-running it after
 /plot-reconcile
 ```
 
-reports claimed branches with no work on them, and how long they have sat there. It distinguishes a branch someone deliberately gave up (annotated `<!-- deferred: … -->` in the plan) from one whose worker may have died — and it never offers to delete the second kind, because a slow worker and a dead one look identical from outside.
+reports claimed branches with no work on them, and how long they have sat there. It distinguishes a branch someone deliberately gave up (annotated `<!-- deferred: … -->` in the plan) from one whose agent may have stopped — and it never offers to delete the second kind, because a slow agent and a stopped one look identical from outside.
 
 To check progress at any point, run:
 
