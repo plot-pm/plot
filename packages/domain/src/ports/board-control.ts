@@ -22,10 +22,22 @@ export interface BoardControl {
    * A board already serving this repository answers; a port held by anything
    * else is refused with the holder named, and the holder is left running.
    *
+   * @param port - the port to start on; absent, the `Board port` key or the
+   *   default gives it.
    * @returns the start's output, which names the URL; or `failed` with the
    *   output that says why the board did not answer.
    */
-  start(): Promise<PortResult<string>>;
+  start(port?: number): Promise<PortResult<string>>;
+
+  /**
+   * Chooses the port for a board that cannot take the port the key or the
+   * default gives it.
+   *
+   * @returns the port this repository's recorded board already listens on,
+   *   else a port free on 127.0.0.1 at the time of asking; `failed` where
+   *   neither can be read.
+   */
+  secondPort(): Promise<PortResult<number>>;
 
   /**
    * Reports the recorded pid, the holder of the port, and whether `/api/board`
