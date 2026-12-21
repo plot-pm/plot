@@ -88,7 +88,7 @@ A later docs site may render the reader homes without a rewrite (panel on PR #39
 
 ### How Plot fits
 
-- `docs/how-plot-fits-ci-and-review` — `docs/how-plot-fits.md` explains how Plot sits beside CI, the review status and a release, merged from `docs/automation-spectrum.md`, `docs/plot-in-the-pipeline.md` and `docs/review-status-rollout.md`; the three become pointers, and `test/reconcile/automation-spectrum.test.ts` reads the new page <!-- builds: docs/how-plot-fits.md, three pointers, the test path --> <!-- tests: the link check and automation-spectrum.test.ts pass against the new page -->
+- `docs/how-plot-fits-ci-and-review` — `docs/how-plot-fits.md` explains how Plot sits beside CI, the review status and a release, merged from `docs/automation-spectrum.md`, `docs/plot-in-the-pipeline.md` and `docs/review-status-rollout.md`; the three become pointers, and `test/reconcile/automation-spectrum.test.ts` reads the new page <!-- builds: docs/how-plot-fits.md, three pointers, the test path --> <!-- tests: the link check and automation-spectrum.test.ts pass against the new page --> → #4379
 
 ### Each thing once
 
