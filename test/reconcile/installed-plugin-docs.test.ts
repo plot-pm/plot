@@ -1,4 +1,4 @@
-// The adoption guide points a reader at the
+// The guide, docs/guide.md, points a reader at the
 // installed plugin, `~/.claude/plugins/cache/<marketplace>/plot/<version>/`.
 // `~/.claude/plugins/marketplaces/<marketplace>/` is the marketplace's git
 // checkout and can carry unreleased commits, so a `marketplaces/` path may
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-const DOCS = ['docs/adoption-guide.md'];
+const DOCS = ['docs/guide.md'];
 
 /** The sentences of a text, split at a full stop followed by white space, and at blank lines. */
 const sentencesOf = (text: string) => text.split(/(?<=\.)\s+|\n\s*\n/);
@@ -27,7 +27,7 @@ for (const doc of DOCS) {
   });
 }
 
-test('the adoption guide points PLOT_SCRIPTS at the installed copy under cache/', () => {
-  const text = fs.readFileSync(path.join(root, 'docs/adoption-guide.md'), 'utf8');
+test('the guide points PLOT_SCRIPTS at the installed copy under cache/', () => {
+  const text = fs.readFileSync(path.join(root, 'docs/guide.md'), 'utf8');
   assert.match(text, /PLOT_SCRIPTS=~\/\.claude\/plugins\/cache\/plot-marketplace\/plot\/<version>\/skills\/plot\/scripts/);
 });
