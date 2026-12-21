@@ -193,7 +193,7 @@ Everything shown is derived from git on a timer, so the board never becomes a se
 | **A person's act** | **Merging** | Plot merges only when a person asks. |
 | **Never accelerate** | Approving a plan, deciding to release | Each multiplies what follows it. |
 
-A hand merge, `plot-ask.mjs merge <pr> <sha>`, re-asks the host and merges pinned to `<sha>`. It refuses a PR a person holds, failing or pending checks, a red or pending default branch, and, where a `Review app` is configured, a head with no passing `plot/review`. The conditions of every station are in [what runs by itself](docs/automation-spectrum.md).
+A hand merge, `plot-ask.mjs merge <pr> <sha>`, re-asks the host and merges pinned to `<sha>`. It refuses a PR a person holds, failing or pending checks, a red or pending default branch, and, where a `Review app` is configured, a head with no passing `plot/review`. The conditions of every station are in [how Plot fits](docs/how-plot-fits.md#the-stations).
 
 Start with [Working several branches at once](docs/guide.md#working-several-branches-at-once).
 

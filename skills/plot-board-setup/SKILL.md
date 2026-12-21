@@ -653,7 +653,7 @@ State what landed, how to start the board (`/plot-board --start`), and every
 remediation command still outstanding. If anything reads `unknown`, say which check could not be
 completed rather than presenting a clean bill of health.
 
-**On GitHub, name the `Merger app` key too.** A merge through `plot-host.sh pr-merge` runs as that App where the key is declared, and as the signed-in `gh` identity where it is not. Point at the setup steps in [docs/review-status-rollout.md](../../docs/review-status-rollout.md); this command creates no App and writes no key.
+**On GitHub, name the `Merger app` key too.** A merge through `plot-host.sh pr-merge` runs as that App where the key is declared, and as the signed-in `gh` identity where it is not. Point at the setup steps in [docs/how-plot-fits.md](../../docs/how-plot-fits.md#setting-up-the-writer-app-and-the-merger-app); this command creates no App and writes no key.
 
 ## Failure modes
 
