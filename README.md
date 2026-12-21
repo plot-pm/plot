@@ -203,19 +203,7 @@ Start with [Working several branches at once](docs/guide.md#working-several-bran
 
 Plot hardcodes no paths. It reads a `## Plot Config` section in your `CLAUDE.md` and adapts to whatever conventions your project already has — `/plot-init` proposes that block for you.
 
-The keys cover plan and sprint directories, branch prefixes, git host and CI, the tracker you read issues from, and the commands that start each agent. [The configuration reference](docs/reference/configuration.md) lists every key with its default and its meaning. [`plot-config.sh`](skills/plot/scripts/plot-config.sh) is the parser that reads them.
-
-### Which stacks Plot drives
-
-`Git host`, `Tracker` and `CI` are declared independently — a repository whose code lives with one vendor and whose tickets live with another is the normal case, not an exception.
-
-| Key | Values that reach a service | What an undeclared or unsupported value does |
-|---|---|---|
-| `Git host` | `github`, `bitbucket` | An unrecognised word **refuses** (exit 4) and names itself. It is never silently treated as GitHub. |
-| `Tracker` | `github`, `jira` | No tracker declared answers `unaskable` on every operation, including the one write. |
-| `CI` | `github-actions`, `jenkins` | Anything else resolves to a connector that reaches nothing and says so. |
-
-`CI: jenkins` reads builds through the Jenkins client, in process in the board and through `jen` in the shell scripts; `Jenkins instance` names the instance.
+The keys cover plan and sprint directories, branch prefixes, git host and CI, the tracker you read issues from, and the commands that start each agent. [The configuration reference](docs/reference/configuration.md) lists every key with its default and its meaning. [`plot-config.sh`](skills/plot/scripts/plot-config.sh) is the parser that reads them. [Which stacks Plot drives](docs/reference/configuration.md#which-stacks-plot-drives) names the values of `Git host`, `Tracker` and `CI` that reach a service.
 
 ---
 

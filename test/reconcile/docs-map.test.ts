@@ -7,12 +7,14 @@
 // file the map does not name, on a map row whose path is absent, on raw HTML or
 // front matter in a reader-facing file, and on an absolute link in one.
 //
-// It also holds the one home of the path: docs/guide.md. The three files that
-// held the path before it (POINTERS) keep their title and a link to the guide and
-// nothing else, and the lifecycle and install headings (GUIDE_HOME) exist in the
-// guide and in no other reader-facing file. The three pages that held how Plot
-// fits beside CI, review and a release (FITS_POINTERS) are pointers to
-// docs/how-plot-fits.md in the same shape.
+// It also holds the one home of each reader topic. HOMES names, for each topic,
+// the one file that is its home, the headings that identify the topic, and the
+// files that held the topic before and now point to the home. A heading of a
+// topic exists in its home and in no other reader-facing file. A pointer keeps
+// its title and a link to its home and nothing else. The map agrees with HOMES:
+// each home has a map row that calls it "The one home of", and each pointer row
+// of the map is a pointer of exactly one topic and names that topic's home.
+// docs/README.md links each home once.
 //
 // The fixture tests build trees in mkdtempSync directories and remove each by
 // the exact name mkdtempSync returned.
@@ -153,20 +155,39 @@ const violations = (root: string, exceptions: HtmlException[] = []): string[] =>
   return out;
 };
 
-// The one home of the lifecycle and of the install, and the files that point to it.
 const GUIDE = 'docs/guide.md';
-const POINTERS = ['docs/adoption-guide.md', 'skills/plot/intro-to-using-plot.md', 'skills/plot/docs/quickstart.md'];
-// The one home of how Plot fits beside CI, review and a release, and the files that point to it.
 const FITS = 'docs/how-plot-fits.md';
-const FITS_POINTERS = ['docs/automation-spectrum.md', 'docs/plot-in-the-pipeline.md', 'docs/review-status-rollout.md'];
+const COMMANDS = 'docs/reference/commands.md';
+const CONFIGURATION = 'docs/reference/configuration.md';
+const INDEX = 'docs/README.md';
 // A pointer holds its title and one line of text, and that line is short.
 const POINTER_MAX_LINES = 2;
 const POINTER_MAX_CHARS = 200;
-// The headings that make the guide the one home, by topic.
-const GUIDE_HOME: Record<string, string[]> = {
-  lifecycle: ['Plans and their states', 'The five steps', 'Working several branches at once', 'Finish the plan'],
-  install: ['Prepare the machine', 'Install from a clone'],
+
+// The one home of each reader topic, the headings that identify the topic, and
+// the files that point to the home. A pointer belongs to one topic only.
+type Home = { file: string; headings: string[]; pointers?: string[] };
+const HOMES: Record<string, Home> = {
+  lifecycle: {
+    file: GUIDE,
+    headings: ['Plans and their states', 'The five steps', 'Working several branches at once', 'Finish the plan'],
+    pointers: ['docs/adoption-guide.md', 'skills/plot/intro-to-using-plot.md', 'skills/plot/docs/quickstart.md'],
+  },
+  install: { file: GUIDE, headings: ['Prepare the machine', 'Install from a clone'] },
+  'how Plot fits': {
+    file: FITS,
+    headings: ['The three layers', 'Hand-off contracts', 'The stations', 'Where a setting lives', 'What writes the status today', 'One-time setup, for a repository adopting the gate', 'Setting up the Writer App and the Merger App', 'The plot/main check'],
+    pointers: ['docs/automation-spectrum.md', 'docs/plot-in-the-pipeline.md', 'docs/review-status-rollout.md'],
+  },
+  stacks: { file: CONFIGURATION, headings: ['Which stacks Plot drives'] },
+  commands: { file: COMMANDS, headings: ['Lifecycle and board', 'Companions'] },
+  'configuration keys': {
+    file: CONFIGURATION,
+    headings: ['Plans and layout', 'Ceremony and approval', 'Git host, tracker and CI', 'Board', 'Review identities', 'Agent commands', 'Local checks', 'Keys an installed extension reads'],
+  },
 };
+const POINTERS = HOMES.lifecycle.pointers ?? [];
+const FITS_POINTERS = HOMES['how Plot fits'].pointers ?? [];
 
 const headingRe = /^#{1,6}[ \t]+(.+?)[ \t#]*$/;
 
@@ -209,20 +230,65 @@ const pointerViolations = (root: string, pointers = POINTERS, guide = GUIDE): st
     return out;
   });
 
-/** Every GUIDE_HOME heading the guide lacks or another reader-facing file holds; empty where the guide is the one home. */
-const homeViolations = (root: string, home = GUIDE_HOME, guide = GUIDE): string[] => {
-  const abs = path.join(root, guide);
-  if (!existsSync(abs)) return [`absent: ${guide}`];
-  const own = headingsOf(readFileSync(abs, 'utf8'));
-  const others = readerFacing(root)
-    .filter((f) => f !== guide && !f.endsWith('/'))
-    .map((f) => ({ file: f, headings: headingsOf(readFileSync(path.join(root, f), 'utf8')) }));
+/** Every topic heading its home lacks or another reader-facing file holds; empty where each topic has one home. */
+const homeViolations = (root: string, homes: Record<string, Home> = HOMES): string[] => {
+  const files = readerFacing(root).filter((f) => !f.endsWith('/'));
+  const headings = new Map<string, string[]>();
+  const headingsAt = (file: string) => {
+    if (!headings.has(file)) headings.set(file, headingsOf(readFileSync(path.join(root, file), 'utf8')));
+    return headings.get(file) ?? [];
+  };
   const out: string[] = [];
-  for (const [topic, headings] of Object.entries(home)) {
-    for (const h of headings) {
-      if (!own.includes(h.toLowerCase())) out.push(`${guide} lacks the ${topic} heading "${h}"`);
-      for (const o of others) if (o.headings.includes(h.toLowerCase())) out.push(`${o.file} holds the ${topic} heading "${h}"`);
+  for (const [topic, home] of Object.entries(homes)) {
+    if (!existsSync(path.join(root, home.file))) {
+      out.push(`absent: ${home.file}, the home of the ${topic}`);
+      continue;
     }
+    for (const h of home.headings) {
+      if (!headingsAt(home.file).includes(h.toLowerCase())) out.push(`${home.file} lacks the ${topic} heading "${h}"`);
+      for (const f of files) if (f !== home.file && headingsAt(f).includes(h.toLowerCase())) out.push(`${f} holds the ${topic} heading "${h}"`);
+    }
+  }
+  return out;
+};
+
+const ONE_HOME = /^The one home of /;
+const POINTER_ROW = /^A pointer to `([^`]+)`/;
+
+/** Every way the map and HOMES disagree under `root`; empty where they agree. */
+const mapHomeViolations = (root: string, homes: Record<string, Home> = HOMES): string[] => {
+  const rows = mapRows(root);
+  if (rows === 'absent') return [`absent: ${MAP}`];
+  const out: string[] = [];
+  const homeFiles = [...new Set(Object.values(homes).map((h) => h.file))];
+  for (const file of homeFiles) {
+    const row = rows.find((r) => r.path === file);
+    if (!row) out.push(`the map has no row for the home ${file}`);
+    else if (!ONE_HOME.test(row.topic)) out.push(`the map does not call ${file} "The one home of" its topics`);
+  }
+  for (const row of rows) {
+    if (ONE_HOME.test(row.topic) && !homeFiles.includes(row.path)) out.push(`the map calls ${row.path} a home, and no topic names it`);
+    const pointer = POINTER_ROW.exec(row.topic);
+    if (!pointer) continue;
+    const owners = Object.entries(homes).filter(([, h]) => (h.pointers ?? []).includes(row.path));
+    if (owners.length !== 1) out.push(`the map's pointer ${row.path} is a pointer of ${owners.length} topics, not one`);
+    else if (owners[0][1].file !== pointer[1]) out.push(`the map points ${row.path} to ${pointer[1]}, and the ${owners[0][0]} home is ${owners[0][1].file}`);
+  }
+  for (const [topic, home] of Object.entries(homes)) {
+    for (const p of home.pointers ?? []) if (!POINTER_ROW.test(rows.find((r) => r.path === p)?.topic ?? '')) out.push(`the map does not mark ${p}, a pointer of the ${topic}, as a pointer`);
+  }
+  return out;
+};
+
+/** Every home that the docs index links other than once; empty where the index links each home once. */
+const indexViolations = (root: string, homes: Record<string, Home> = HOMES): string[] => {
+  const abs = path.join(root, INDEX);
+  if (!existsSync(abs)) return [`absent: ${INDEX}`];
+  const targets = targetsOf(readFileSync(abs, 'utf8')).map((t) => path.posix.normalize(path.posix.join(path.posix.dirname(INDEX), t.split('#')[0])));
+  const out: string[] = [];
+  for (const file of [...new Set(Object.values(homes).map((h) => h.file))]) {
+    const count = targets.filter((t) => t === file).length;
+    if (count !== 1) out.push(`${INDEX} links the home ${file} ${count} times, not once`);
   }
   return out;
 };
@@ -237,8 +303,16 @@ describe('the docs map', () => {
     assert.deepEqual(violations(repoRoot, HTML_EXCEPTIONS), []);
   });
 
-  test(`${GUIDE} is the one home of the lifecycle and of the install`, () => {
+  test('each topic has one home: its headings are in the home and in no other reader-facing file', () => {
     assert.deepEqual(homeViolations(repoRoot), []);
+  });
+
+  test('the map and the table of homes agree', () => {
+    assert.deepEqual(mapHomeViolations(repoRoot), []);
+  });
+
+  test(`${INDEX} links each home once`, () => {
+    assert.deepEqual(indexViolations(repoRoot), []);
   });
 
   test('each file that held the path before the guide is a pointer to it', () => {
@@ -249,13 +323,10 @@ describe('the docs map', () => {
     assert.deepEqual(pointerViolations(repoRoot, FITS_POINTERS, FITS), []);
   });
 
-  test('the map names the guide as the one home and each pointer as a pointer', () => {
+  test('the map names the guide as the one home of the lifecycle and of the install', () => {
     const rows = mapRows(repoRoot);
     assert.ok(rows !== 'absent');
-    const guide = rows.find((r) => r.path === GUIDE);
-    assert.ok(guide, `the map has no row for ${GUIDE}`);
-    assert.match(guide.topic, /one home of the lifecycle and of the install/);
-    for (const p of [...POINTERS, ...FITS_POINTERS]) assert.match(rows.find((r) => r.path === p)?.topic ?? '', /^A pointer to/, `the map does not mark ${p} as a pointer`);
+    assert.match(rows.find((r) => r.path === GUIDE)?.topic ?? '', /one home of the lifecycle and of the install/);
   });
 
   test('each HTML exception is dated and names the slice that removes it', () => {
@@ -397,9 +468,76 @@ describe('the docs map', () => {
     });
 
     test('a home heading in another reader-facing file is named, and so is one the guide lacks', () => {
-      const home = { install: ['Prepare the machine'], lifecycle: ['The five steps'] };
+      const home = { install: { file: GUIDE, headings: ['Prepare the machine'] }, lifecycle: { file: GUIDE, headings: ['The five steps'] } };
       const root = tree({ 'README.md': '# R\n\n### Prepare the machine\n', 'docs/guide.md': '# G\n\n## Prepare the machine\n\n```\n## The five steps\n```\n' });
       assert.deepEqual(homeViolations(root, home), ['README.md holds the install heading "Prepare the machine"', 'docs/guide.md lacks the lifecycle heading "The five steps"']);
+    });
+
+    // Each home file holds its own headings, and the README holds its "Lifecycle" overview.
+    const realShape = () => {
+      const files: Record<string, string> = { 'README.md': '# Plot\n\n## Lifecycle\n\n## Configuration\n' };
+      for (const home of Object.values(HOMES)) files[home.file] = `${files[home.file] ?? '# Home\n'}${home.headings.map((h) => `\n## ${h}\n`).join('')}`;
+      return files;
+    };
+
+    test('a tree with one home per topic passes, and the README "Lifecycle" heading is not a topic heading', () => {
+      assert.deepEqual(homeViolations(tree(realShape())), []);
+    });
+
+    test('the lifecycle explained under two homes fails and names the second', () => {
+      const files = realShape();
+      files[FITS] += '\n## The five steps\n';
+      assert.deepEqual(homeViolations(tree(files)), [`${FITS} holds the lifecycle heading "The five steps"`]);
+    });
+
+    test('the stack table in the README and in the configuration reference fails and names the README', () => {
+      const files = realShape();
+      files['README.md'] += '\n### Which stacks Plot drives\n';
+      assert.deepEqual(homeViolations(tree(files)), ['README.md holds the stacks heading "Which stacks Plot drives"']);
+    });
+
+    test('an absent home is named', () => {
+      const files = realShape();
+      delete files[COMMANDS];
+      assert.deepEqual(homeViolations(tree(files)), [`absent: ${COMMANDS}, the home of the commands`]);
+    });
+
+    const homeMap = (rows: [string, string][]) =>
+      ['# Map', '', '| Path | Audience | Topic |', '|---|---|---|', ...rows.map(([p, t]) => `| [${p}](../../${p}) | reader | ${t} |`), ''].join('\n');
+    const twoHomes = { a: { file: 'docs/a.md', headings: ['A'], pointers: ['docs/old.md'] }, b: { file: 'docs/b.md', headings: ['B'] } };
+
+    test('a map that agrees with the table of homes passes', () => {
+      const root = tree({ [MAP]: homeMap([['docs/a.md', 'The one home of a'], ['docs/b.md', 'The one home of b'], ['docs/old.md', 'A pointer to `docs/a.md`: the title and one link']]) });
+      assert.deepEqual(mapHomeViolations(root, twoHomes), []);
+    });
+
+    test('a home with no map row, a home row no topic names, and a pointer row of no topic or the wrong home are named', () => {
+      const root = tree({
+        [MAP]: homeMap([
+          ['docs/a.md', 'Something about a'],
+          ['docs/c.md', 'The one home of c'],
+          ['docs/old.md', 'A pointer to `docs/b.md`: the title and one link'],
+          ['docs/stray.md', 'A pointer to `docs/a.md`: the title and one link'],
+        ]),
+      });
+      assert.deepEqual(mapHomeViolations(root, twoHomes), [
+        'the map does not call docs/a.md "The one home of" its topics',
+        'the map has no row for the home docs/b.md',
+        'the map calls docs/c.md a home, and no topic names it',
+        'the map points docs/old.md to docs/b.md, and the a home is docs/a.md',
+        "the map's pointer docs/stray.md is a pointer of 0 topics, not one",
+      ]);
+    });
+
+    test('a pointer two topics claim is named', () => {
+      const homes = { ...twoHomes, b: { file: 'docs/b.md', headings: ['B'], pointers: ['docs/old.md'] } };
+      const root = tree({ [MAP]: homeMap([['docs/a.md', 'The one home of a'], ['docs/b.md', 'The one home of b'], ['docs/old.md', 'A pointer to `docs/a.md`: the title and one link']]) });
+      assert.deepEqual(mapHomeViolations(root, homes), ["the map's pointer docs/old.md is a pointer of 2 topics, not one"]);
+    });
+
+    test('the index that links a home twice or not at all is named', () => {
+      const root = tree({ [INDEX]: '# Docs\n\n- [A](a.md)\n- [A again](a.md#x)\n' });
+      assert.deepEqual(indexViolations(root, twoHomes), [`${INDEX} links the home docs/a.md 2 times, not once`, `${INDEX} links the home docs/b.md 0 times, not once`]);
     });
 
     test('a walk that finds nothing fails', () => {

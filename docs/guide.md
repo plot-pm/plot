@@ -2,7 +2,7 @@
 
 This guide is the one home of the path through Plot: from the plugin install to the first release, and the everyday use of Plot after it. Each step has a `Do:` line with the command or the settings page, and a `Check:` line that shows the step worked. The README's [five-step path](../README.md#the-five-step-path) is the short form of steps 3 to 7.
 
-The guide covers GitHub with Claude Code on macOS or Linux. Bitbucket is covered only by [the Bitbucket section](#a-bitbucket-code-repository), which one person ran on Bitbucket on 2026-12-03, from install to one merged slice pull request. Jira is out of scope, and Jenkins is covered only as that section's `CI` source. [Which stacks Plot drives](../README.md#which-stacks-plot-drives) names what Plot supports there. Windows, WSL and Cursor are out of scope. The guide is not yet run end to end by a second person: each blockquote that starts with "Open question:" marks a step that a second operator still has to prove.
+The guide covers GitHub with Claude Code on macOS or Linux. Bitbucket is covered only by [the Bitbucket section](#a-bitbucket-code-repository), which one person ran on Bitbucket on 2026-12-03, from install to one merged slice pull request. Jira is out of scope, and Jenkins is covered only as that section's `CI` source. [Which stacks Plot drives](reference/configuration.md#which-stacks-plot-drives) names what Plot supports there. Windows, WSL and Cursor are out of scope. The guide is not yet run end to end by a second person: each blockquote that starts with "Open question:" marks a step that a second operator still has to prove.
 
 > Open question: How long does the path take from install to the first release? Tier two adds the Apps, the ruleset and the passkey. (`question-path-duration`)
 
