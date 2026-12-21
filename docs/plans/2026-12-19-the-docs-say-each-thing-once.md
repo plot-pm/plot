@@ -83,7 +83,7 @@ A later docs site may render the reader homes without a rewrite (panel on PR #39
 
 ### Skill descriptions
 
-- `docs/the-skill-descriptions-say-what-each-command-does` — the one-line `description` in each `skills/*/SKILL.md` front matter, which a person and an agent read in the command list, says what the command does for one person and their coding agent, in the words the README and the reference use, and promises nothing this repository does not ship; `docs/reference/commands.md` reads these lines <!-- builds: the description lines of every skill, the plugin and marketplace descriptions checked against them --> <!-- tests: fails first. A test fails where a skill's description names a command or component this repository does not ship, exceeds the length the command list shows, or differs from its row in commands.md -->
+- `docs/the-skill-descriptions-say-what-each-command-does` — the one-line `description` in each `skills/*/SKILL.md` front matter, which a person and an agent read in the command list, says what the command does for one person and their coding agent, in the words the README and the reference use, and promises nothing this repository does not ship; `docs/reference/commands.md` reads these lines <!-- builds: the description lines of every skill, the plugin and marketplace descriptions checked against them --> <!-- tests: fails first. A test fails where a skill's description names a command or component this repository does not ship, exceeds the length the command list shows, or differs from its row in commands.md --> → #4378
 
 ### How Plot fits
 
