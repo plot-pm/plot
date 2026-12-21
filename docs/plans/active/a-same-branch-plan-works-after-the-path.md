@@ -1,0 +1,1 @@
+../2026-12-21-a-same-branch-plan-works-after-the-path.md
