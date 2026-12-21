@@ -88,7 +88,7 @@ The study in [`docs/domain/model/`](../domain/model/README.md) wrote four models
 
 ### The skill's claim excludes
 
-- `bug/the-skills-claim-excludes` — the implement skill claims with an empty commit and a nonce, its sentence about rejection becomes true, and `Refs.claimBranch` answers `lost` for a branch that exists <!-- builds: the claim code block of skills/plot-implement/SKILL.md --> <!-- waits: docs/the-30-minute-path-is-measured -->
+- `bug/the-skills-claim-excludes` — the implement skill claims with an empty commit and a nonce, its sentence about rejection becomes true, and `Refs.claimBranch` answers `lost` for a branch that exists <!-- builds: the claim code block of skills/plot-implement/SKILL.md --> <!-- waits: docs/the-30-minute-path-is-measured --> → #4364
 
 ## Notes
 
