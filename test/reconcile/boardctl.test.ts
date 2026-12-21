@@ -528,3 +528,113 @@ test('port: a key that is not a number is refused, and --port still runs', () =>
   assert.equal(flagged.status, 0, flagged.out);
   assert.match(flagged.out, /port:\s+7802\b/);
 });
+
+// ── The recorded port: `--stop` and `--status` ask the port `--start` bound ───
+//
+// MEASURED 2026-12-21 (#4356): `--start --port 7778` bound a board beside
+// another checkout's on 7777, and `--stop` then asked 7777, found the other
+// board there, and refused forever. Board A stands on a free port that BOTH
+// sandboxes declare as their key, so before the fix B's `--stop` asks A's port.
+
+const portRecord = (root: string) => path.join(root, '.plot', 'state', 'board.port');
+
+/** Board A on the declared key port, and board B in a second sandbox on another port. */
+const twoBoards = async (label: string) => {
+  const a = sandbox(`${label}-a`);
+  const b = sandbox(`${label}-b`);
+  const declared = await freePort();
+  const other = await freePort();
+  for (const s of [a, b]) { declarePort(s.root, declared); standInBoard(s.root); }
+  const startedA = run(a.ctl, ['--start'], a.root, NO_OTHER_ARTIFACT);
+  assert.equal(startedA.status, 0, startedA.out);
+  const startedB = run(b.ctl, ['--start', '--port', String(other)], b.root, NO_OTHER_ARTIFACT);
+  assert.equal(startedB.status, 0, startedB.out);
+  return { a, b, declared, other };
+};
+
+test('record: --stop in B stops B on its recorded port and leaves A answering', async () => {
+  const { a, b, declared, other } = await twoBoards('rec-stop');
+  try {
+    assert.equal(fs.readFileSync(portRecord(b.root), 'utf8').trim(), String(other));
+    const stopped = run(b.ctl, ['--stop'], b.root);
+    assert.equal(stopped.status, 0, stopped.out);
+    assert.equal(await boundPort(other), null, "B's port is still held after --stop");
+    assert.equal(await boundPort(declared), declared, "B's --stop took A down");
+    assert.equal(fs.existsSync(portRecord(b.root)), false, 'a successful --stop left the port record');
+    assert.equal(fs.existsSync(path.join(b.root, '.plot', 'state', 'board.pid')), false);
+  } finally {
+    reap(b.root);
+    reap(a.root);
+  }
+});
+
+test('record: --status in B names B\'s port, where it came from, and THIS repository', async () => {
+  const { a, b, other } = await twoBoards('rec-status');
+  try {
+    const status = run(b.ctl, ['--status'], b.root);
+    assert.equal(status.status, 0, status.out);
+    assert.match(status.out, new RegExp(`^port: ${other} \\(from the record at .*board\\.port\\)`, 'm'));
+    assert.match(status.out, new RegExp(`^port ${other}: pid \\d+ listening`, 'm'));
+    assert.match(status.out, /serving THIS repository/);
+  } finally {
+    reap(b.root);
+    reap(a.root);
+  }
+});
+
+test('record: --port N wins over the recorded port', async () => {
+  const { a, b, declared } = await twoBoards('rec-flag');
+  try {
+    const status = run(b.ctl, ['--status', '--port', String(declared)], b.root);
+    assert.match(status.out, new RegExp(`^port: ${declared} \\(from --port\\)`, 'm'));
+    assert.match(status.out, /serving ANOTHER checkout/);
+  } finally {
+    reap(b.root);
+    reap(a.root);
+  }
+});
+
+test('record: a deleted or non-numeric port record falls back to the key', async () => {
+  const { root, ctl } = sandbox('rec-fallback');
+  const declared = await freePort();
+  declarePort(root, declared);
+  fs.mkdirSync(path.dirname(portRecord(root)), { recursive: true });
+  for (const content of [null, 'seventy\n', '']) {
+    if (content === null) fs.rmSync(portRecord(root), { force: true });
+    else fs.writeFileSync(portRecord(root), content);
+    const status = run(ctl, ['--status'], root);
+    assert.match(status.out, new RegExp(`^port: ${declared} \\(from the Board port key\\)`, 'm'), `record ${JSON.stringify(content)}`);
+  }
+});
+
+test('record: a --stop refusal keeps the pid and the port record', async () => {
+  const { root, ctl } = sandbox('rec-refuse');
+  const port = await freePort();
+  const holder = await listener(port);
+  const idle = spawn('sleep', ['60'], { stdio: 'ignore' });
+  try {
+    writePid(root, pidOf(idle));
+    fs.writeFileSync(portRecord(root), `${port}\n`);
+    const r = run(ctl, ['--stop'], root);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, new RegExp(`port ${port}: pid \\d+, which does not descend`));
+    assert.equal(fs.existsSync(portRecord(root)), true, 'a refusal removed the port record');
+    assert.equal(fs.existsSync(path.join(root, '.plot', 'state', 'board.pid')), true);
+  } finally {
+    stop(holder);
+    stop(idle);
+  }
+});
+
+test('record: a start that does not come up leaves no port record', async () => {
+  const { root, ctl } = sandbox('rec-failstart');
+  const port = await freePort();
+  const dir = path.join(root, 'skills', 'plot', 'scripts', 'board');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'board-server.mjs'), 'process.exit(1);\n');
+  const r = run(ctl, ['--start', '--port', String(port)], root, NO_OTHER_ARTIFACT);
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /exited during start/);
+  assert.equal(fs.existsSync(portRecord(root)), false, 'a failed start left the port record');
+  assert.equal(fs.existsSync(path.join(root, '.plot', 'state', 'board.pid')), false);
+});
