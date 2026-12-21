@@ -626,6 +626,21 @@ export interface Host {
   branchRestrictions(branch: string): Promise<PortResult<readonly string[]>>;
 
   /**
+   * The CI workflow files the host holds on a branch: `.github/workflows/*.yml`
+   * and `*.yaml` on GitHub, `bitbucket-pipelines.yml` on Bitbucket.
+   *
+   * An empty list is a reading: the host was asked and the branch holds no
+   * workflow file. A host that could not be asked answers `unaskable` or
+   * `failed`, and a caller must not read either as an empty list.
+   *
+   * @param branch - the branch to read, short name.
+   * @returns the workflow file paths, sorted; empty where the branch holds none.
+   *   `unaskable` where this host cannot be asked; `failed` where the call did
+   *   not answer, with the reason in {@link lastRefusal}.
+   */
+  ciWorkflows(branch: string): Promise<PortResult<readonly string[]>>;
+
+  /**
    * Why the most recent call did not answer, or null where it did.
    *
    * THE SENTENCE `PortResult` CANNOT CARRY, and the reason it is a second

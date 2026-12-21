@@ -61,7 +61,7 @@ Answer yes to *Set up the board and start it now?*, and yes to *May the board st
 - *The board did not answer /api/board … a board already holds port 7777 … it serves ANOTHER checkout.* Another project's board holds the port, and init does not try a free one (#4351). Start the board on a free port: `/plot-board --start --port 7778`.
 - Init asks about the `Worktree root` key and offers a post-commit commit record because "several desks may write to one plan estate". One person can answer no (#4352).
 - `git status` still lists init's files. Commit and push them to the default branch before step 2.
-- The default branch requires a pull request. Init commits the adoption on a branch of its own and opens a pull request. Merge it (**Person only**) before step 2.
+- The default branch requires a pull request. Init commits the adoption on a branch of its own and opens a pull request. Merge it (**Person only**) with `plot-ask.mjs merge <pr> <sha>` before step 2. In a repository with no CI, the merge rests on the host's protection. Once a workflow is on the default branch, the same command requires green checks.
 
 ### 2. Write the first plan
 
@@ -193,7 +193,7 @@ Everything shown is derived from git on a timer, so the board never becomes a se
 | **A person's act** | **Merging** | Plot merges only when a person asks. |
 | **Never accelerate** | Approving a plan, deciding to release | Each multiplies what follows it. |
 
-A hand merge, `plot-ask.mjs merge <pr> <sha>`, re-asks the host and merges pinned to `<sha>`. It refuses a PR a person holds, failing or pending checks, a red or pending default branch, and, where a `Review app` is configured, a head with no passing `plot/review`. The conditions of every station are in [how Plot fits](docs/how-plot-fits.md#the-stations).
+A hand merge, `plot-ask.mjs merge <pr> <sha>`, re-asks the host and merges pinned to `<sha>`. It refuses a PR a person holds, failing or pending checks, a red or pending default branch, and, where a `Review app` is configured, a head with no passing `plot/review`. A repository with no CI has no checks to read: where the `CI` key is empty and the default branch holds no workflow, a PR and a default branch head with no checks do not refuse, the merge rests on the host's protection, and the command says so. Once a workflow is on the default branch, the same command requires green checks on the PR and on the default branch head. The conditions of every station are in [how Plot fits](docs/how-plot-fits.md#the-stations).
 
 Start with [Working several branches at once](docs/guide.md#working-several-branches-at-once).
 
