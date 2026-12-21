@@ -26,6 +26,7 @@
 - **Started:** 2026-12-21, Jan Wloka, `bug/plot-init-speaks-to-one-person`
 - **Started:** 2026-12-21, Jan Wloka, `bug/an-approved-plan-holds-one-approval-record`
 - **Started:** 2026-12-21, Jan Wloka, `bug/the-approval-dry-run-says-already`
+- **Started:** 2026-12-21, Jan Wloka, `bug/the-board-probe-prefers-its-own-install`
 
 ## Changelog
 
