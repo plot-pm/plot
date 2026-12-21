@@ -88,7 +88,7 @@ Plot dog-foods its own config mechanism. Helpers read these via `skills/plot/scr
      `plot-board-builder`, and is NOT on main's ruleset bypass list. Main's
      ruleset 24412719 requires `plot/review` from this App since
      2026-10-15. One-time setup for this repository and for a repository
-     adopting the gate: docs/review-status-rollout.md.
+     adopting the gate: docs/how-plot-fits.md.
 
      Where `Review app` is configured, the hand merge (`plot-ask.mjs merge`)
      and the release approval refuse a head with no passing `plot/review`.

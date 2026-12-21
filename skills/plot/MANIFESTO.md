@@ -179,7 +179,7 @@ The meta-principle: **don't over-complicate because AI doesn't feel friction.** 
 
 This is why every part of the fleet — claiming, dispatching, reaping, ordering, merging — is a thing a human could do by hand with `git push`, `git worktree add`, `gh pr merge` and a list. The tooling makes that faster. Whether it also makes it automatic is a team's choice, station by station.
 
-> **Corrected 2026-11-30.** This paragraph read *"This is why the fleet has no autonomous merger."* Since v2.30.0 fleetd merges a slice pull request whose `plot/review` passes on its current head, inside the active sprint's scope, as the Merger App; the decision is recorded in `docs/stories/archived/the-fleet-delivers-a-scope-alone/DESIGN-delivery-loop.md` ("Only the release waits for a person"). The principle stands: every step stays possible by hand, and a repository that declares no Merger app on GitHub keeps merging as a person's act. The stations and their switches are in [`docs/automation-spectrum.md`](../../docs/automation-spectrum.md).
+> **Corrected 2026-11-30.** This paragraph read *"This is why the fleet has no autonomous merger."* Since v2.30.0 fleetd merges a slice pull request whose `plot/review` passes on its current head, inside the active sprint's scope, as the Merger App; the decision is recorded in `docs/stories/archived/the-fleet-delivers-a-scope-alone/DESIGN-delivery-loop.md` ("Only the release waits for a person"). The principle stands: every step stays possible by hand, and a repository that declares no Merger app on GitHub keeps merging as a person's act. The stations and their switches are in [`docs/how-plot-fits.md`](../../docs/how-plot-fits.md#the-stations).
 
 ## Sprints
 

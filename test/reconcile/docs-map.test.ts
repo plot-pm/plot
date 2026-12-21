@@ -10,7 +10,9 @@
 // It also holds the one home of the path: docs/guide.md. The three files that
 // held the path before it (POINTERS) keep their title and a link to the guide and
 // nothing else, and the lifecycle and install headings (GUIDE_HOME) exist in the
-// guide and in no other reader-facing file.
+// guide and in no other reader-facing file. The three pages that held how Plot
+// fits beside CI, review and a release (FITS_POINTERS) are pointers to
+// docs/how-plot-fits.md in the same shape.
 //
 // The fixture tests build trees in mkdtempSync directories and remove each by
 // the exact name mkdtempSync returned.
@@ -154,6 +156,9 @@ const violations = (root: string, exceptions: HtmlException[] = []): string[] =>
 // The one home of the lifecycle and of the install, and the files that point to it.
 const GUIDE = 'docs/guide.md';
 const POINTERS = ['docs/adoption-guide.md', 'skills/plot/intro-to-using-plot.md', 'skills/plot/docs/quickstart.md'];
+// The one home of how Plot fits beside CI, review and a release, and the files that point to it.
+const FITS = 'docs/how-plot-fits.md';
+const FITS_POINTERS = ['docs/automation-spectrum.md', 'docs/plot-in-the-pipeline.md', 'docs/review-status-rollout.md'];
 // A pointer holds its title and one line of text, and that line is short.
 const POINTER_MAX_LINES = 2;
 const POINTER_MAX_CHARS = 200;
@@ -177,7 +182,7 @@ const headingsOf = (text: string) =>
 /** The GitHub anchor of a heading text: lower case, punctuation removed, spaces as hyphens. */
 const anchorOf = (heading: string) => heading.toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replace(/ /g, '-');
 
-/** Every way the pointer files under `root` hold more than a title and a link to the guide; empty where each is a pointer. */
+/** Every way the pointer files under `root` hold more than a title and a link to their home (the guide by default); empty where each is a pointer. */
 const pointerViolations = (root: string, pointers = POINTERS, guide = GUIDE): string[] =>
   pointers.flatMap((file) => {
     const abs = path.join(root, file);
@@ -198,7 +203,7 @@ const pointerViolations = (root: string, pointers = POINTERS, guide = GUIDE): st
       if (t !== guide) out.push(`${file} links ${t}, not ${guide}`);
       else if (!existsSync(path.join(root, t))) out.push(`${file} links ${t}, which does not exist`);
       else if (anchor !== undefined && !headingsOf(readFileSync(path.join(root, t), 'utf8')).map(anchorOf).includes(anchor)) {
-        out.push(`${file} links ${t}#${anchor}, and the guide has no such heading`);
+        out.push(`${file} links ${t}#${anchor}, and ${t} has no such heading`);
       }
     }
     return out;
@@ -240,13 +245,17 @@ describe('the docs map', () => {
     assert.deepEqual(pointerViolations(repoRoot), []);
   });
 
+  test(`each file that held how Plot fits before ${FITS} is a pointer to it`, () => {
+    assert.deepEqual(pointerViolations(repoRoot, FITS_POINTERS, FITS), []);
+  });
+
   test('the map names the guide as the one home and each pointer as a pointer', () => {
     const rows = mapRows(repoRoot);
     assert.ok(rows !== 'absent');
     const guide = rows.find((r) => r.path === GUIDE);
     assert.ok(guide, `the map has no row for ${GUIDE}`);
     assert.match(guide.topic, /one home of the lifecycle and of the install/);
-    for (const p of POINTERS) assert.match(rows.find((r) => r.path === p)?.topic ?? '', /^A pointer to/, `the map does not mark ${p} as a pointer`);
+    for (const p of [...POINTERS, ...FITS_POINTERS]) assert.match(rows.find((r) => r.path === p)?.topic ?? '', /^A pointer to/, `the map does not mark ${p} as a pointer`);
   });
 
   test('each HTML exception is dated and names the slice that removes it', () => {
@@ -369,12 +378,17 @@ describe('the docs map', () => {
 
     test('a pointer whose anchor names no heading of the guide is named', () => {
       const root = tree({ 'docs/guide.md': '# G\n\n## Working several branches at once\n', 'docs/old.md': pointer('Old', 'guide.md#gone') });
-      assert.deepEqual(pointerViolations(root, ['docs/old.md']), ['docs/old.md links docs/guide.md#gone, and the guide has no such heading']);
+      assert.deepEqual(pointerViolations(root, ['docs/old.md']), ['docs/old.md links docs/guide.md#gone, and docs/guide.md has no such heading']);
     });
 
     test('a pointer to a guide that does not exist is named, and so is an absent pointer', () => {
       const root = tree({ 'docs/old.md': pointer('Old', 'guide.md') });
       assert.deepEqual(pointerViolations(root, ['docs/old.md', 'docs/gone.md']), ['docs/old.md links docs/guide.md, which does not exist', 'absent pointer: docs/gone.md']);
+    });
+
+    test('a pointer checks its own home: a link to that home passes, and a link to the guide is named', () => {
+      const root = tree({ 'docs/guide.md': '# G\n', 'docs/home.md': '# H\n\n## The stations\n', 'docs/a.md': pointer('A', 'home.md#the-stations'), 'docs/b.md': pointer('B', 'guide.md') });
+      assert.deepEqual(pointerViolations(root, ['docs/a.md', 'docs/b.md'], 'docs/home.md'), ['docs/b.md links docs/guide.md, not docs/home.md']);
     });
 
     test('a pointer that links elsewhere or links nothing is named', () => {

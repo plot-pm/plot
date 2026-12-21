@@ -4,7 +4,7 @@ Plot reads its settings from a `## Plot Config` section in the repository's `CLA
 
 `skills/plot/scripts/plot-config.sh` is the parser: `plot-config.sh get <key> [default]` prints the value or the default. Its header comment describes each key for a maintainer. This page is the list for a person who sets Plot up. The two are separate texts, and `test/reconcile/docs-reference.test.ts` holds this page to the code: it fails where the code reads a key that has no row here, and where a row names a key that no code reads.
 
-The keys that switch a station between a person and an agent are also in [what runs by itself](../automation-spectrum.md), with the value that Plot's own repository sets. [The commands reference](commands.md) lists the commands that read these keys.
+The keys that switch a station between a person and an agent are also in [the stations](../how-plot-fits.md#the-stations), with the value that Plot's own repository sets. [The commands reference](commands.md) lists the commands that read these keys.
 
 ## Reading the tables
 
@@ -86,7 +86,7 @@ The keys that switch a station between a person and an agent are also in [what r
 
 ## Review identities
 
-The setup of the review gate, with the GitHub Apps and their keys, is in [rolling out the `plot/review` required check](../review-status-rollout.md).
+The setup of the review gate, with the GitHub Apps and their keys, is in [how Plot fits](../how-plot-fits.md#one-time-setup-for-a-repository-adopting-the-gate).
 
 | Key | Default | Meaning | Read by |
 |---|---|---|---|

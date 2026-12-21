@@ -6,7 +6,7 @@ The guide covers GitHub with Claude Code on macOS or Linux. Bitbucket is covered
 
 > Open question: How long does the path take from install to the first release? Tier two adds the Apps, the ruleset and the passkey. (`question-path-duration`)
 
-The steps fall into two tiers. Each tier has one merge route, named in its merge step. This guide owns only the order of the steps and their checks. [Rolling out the `plot/review` required check](review-status-rollout.md) owns the App permissions, the key resolution and the refusals.
+The steps fall into two tiers. Each tier has one merge route, named in its merge step. This guide owns only the order of the steps and their checks. [How Plot fits](how-plot-fits.md#one-time-setup-for-a-repository-adopting-the-gate) owns the App permissions, the key resolution and the refusals.
 
 ## Plans and their states
 
@@ -242,9 +242,9 @@ Not every change needs a plan. A typo, a dependency bump, a one-line fix or a sp
 
 ## Tier two: the review gate (operator)
 
-This tier adds the GitHub Apps, the passkey and the branch ruleset. The operator administers the repository's settings (the Apps and the ruleset) and opens the board on the machine that holds the passkey. One person can hold both roles. Plot's planning core starts no agent and merges nothing by itself: a person runs every merge. [What runs by itself](automation-spectrum.md) names who runs each station and the keys that change it.
+This tier adds the GitHub Apps, the passkey and the branch ruleset. The operator administers the repository's settings (the Apps and the ruleset) and opens the board on the machine that holds the passkey. One person can hold both roles. Plot's planning core starts no agent and merges nothing by itself: a person runs every merge. [The stations](how-plot-fits.md#the-stations) names who runs each station and the keys that change it.
 
-**The gate needs a writer of `plot/review` on every kind of pull request it gates.** Once `Review app` is set, `plot-ask.mjs merge` refuses `review-not-passed` for every head without a passing `plot/review`, and release approval refuses `review-missing`. The planning core writes `plot/review` on a plan pull request only, through `/plot-approve` ([What writes the status today](review-status-rollout.md#what-writes-the-status-today)). A slice pull request and a release pull request need a writer that an extension provides.
+**The gate needs a writer of `plot/review` on every kind of pull request it gates.** Once `Review app` is set, `plot-ask.mjs merge` refuses `review-not-passed` for every head without a passing `plot/review`, and release approval refuses `review-missing`. The planning core writes `plot/review` on a plan pull request only, through `/plot-approve` ([What writes the status today](how-plot-fits.md#what-writes-the-status-today)). A slice pull request and a release pull request need a writer that an extension provides.
 
 **A reader without such a writer stays in tier one.** Do not declare `Review app`, and do not add the ruleset of step 14. Keep tier one's merge routes of steps 8 and 9. A required status that nothing writes blocks the merges it was meant to admit.
 
@@ -252,25 +252,25 @@ This tier adds the GitHub Apps, the passkey and the branch ruleset. The operator
 
 10. **Create the three GitHub Apps.**
 
-    Do: for each of the Review, Writer and Merger Apps, open GitHub's settings (Developer settings, GitHub Apps, New GitHub App). Set the permissions that the rollout page names in [One-time setup](review-status-rollout.md#one-time-setup-for-a-repository-adopting-the-gate) for the Review App and in [Setting up the Writer App and the Merger App](review-status-rollout.md#setting-up-the-writer-app-and-the-merger-app) for the other two. Clear the webhook, and install each App on this repository only.
+    Do: for each of the Review, Writer and Merger Apps, open GitHub's settings (Developer settings, GitHub Apps, New GitHub App). Set the permissions that How Plot fits names in [One-time setup](how-plot-fits.md#one-time-setup-for-a-repository-adopting-the-gate) for the Review App and in [Setting up the Writer App and the Merger App](how-plot-fits.md#setting-up-the-writer-app-and-the-merger-app) for the other two. Clear the webhook, and install each App on this repository only.
 
     Check: each App's installation page lists this repository, and the Merger App's id differs from the Writer App's.
 
     Person: all of it.
 
-    > Open question: What does GitHub's "New GitHub App" form need besides the permissions and no webhook? The rollout page gives permissions only. The homepage URL and the "Where can this App be installed" choice are not stated. (`question-app-form-fields`)
+    > Open question: What does GitHub's "New GitHub App" form need besides the permissions and no webhook? That page gives permissions only. The homepage URL and the "Where can this App be installed" choice are not stated. (`question-app-form-fields`)
 
     > Open question: Can a personal account own the Apps for an organization's repository, and who must install them? (`question-app-owner`)
 
 11. **Store the keys and record the ids.**
 
-    Do: for each App, generate a private key in the App's settings. Save it as `~/.config/plot/plot-<role>.<app id>.private-key.pem`, where `<role>` is `review`, `writer` or `merger`, and run `chmod 600` on it. Add `Review app: <app id>`, `Writer app: <app id>` and `Merger app: <app id>` to `## Plot Config`, each as a bold list item like the other keys. The rollout page owns the key resolution and its refusals ([One-time setup](review-status-rollout.md#one-time-setup-for-a-repository-adopting-the-gate), step 3).
+    Do: for each App, generate a private key in the App's settings. Save it as `~/.config/plot/plot-<role>.<app id>.private-key.pem`, where `<role>` is `review`, `writer` or `merger`, and run `chmod 600` on it. Add `Review app: <app id>`, `Writer app: <app id>` and `Merger app: <app id>` to `## Plot Config`, each as a bold list item like the other keys. How Plot fits owns the key resolution and its refusals ([One-time setup](how-plot-fits.md#one-time-setup-for-a-repository-adopting-the-gate), step 3).
 
     Check: `$PLOT_SCRIPTS/plot-config.sh get "Review app"` echoes the id. This check does not prove the keys: only step 12 proves each key.
 
     Person: keep every key outside the repository.
 
-    > Open question: Does a repository need the Writer App, or is `State branch: plot/state` enough when the default branch is protected? [The plot-init skill](../skills/plot-init/SKILL.md) offers `State branch` where the default branch restricts pushes, and [the rollout page](review-status-rollout.md#setting-up-the-writer-app-and-the-merger-app) calls the Writer App the one that legitimately bypasses branch protection. Which one does a new adopter choose, and can both exist? (`question-writer-app-or-state-branch`)
+    > Open question: Does a repository need the Writer App, or is `State branch: plot/state` enough when the default branch is protected? [The plot-init skill](../skills/plot-init/SKILL.md) offers `State branch` where the default branch restricts pushes, and [How Plot fits](how-plot-fits.md#setting-up-the-writer-app-and-the-merger-app) calls the Writer App the one that legitimately bypasses branch protection. Which one does a new adopter choose, and can both exist? (`question-writer-app-or-state-branch`)
 
 12. **Prove each App before gating anything.**
 
@@ -292,11 +292,11 @@ This tier adds the GitHub Apps, the passkey and the branch ruleset. The operator
 
 14. **Add the branch ruleset, last.**
 
-    Do this only after every kind of pull request that the ruleset will gate carries a `plot/review` status. A reader without a writer for slice and release pull requests skips this step and stays in tier one, as the start of this tier says ([One-time setup](review-status-rollout.md#one-time-setup-for-a-repository-adopting-the-gate), steps 5 and 6).
+    Do this only after every kind of pull request that the ruleset will gate carries a `plot/review` status. A reader without a writer for slice and release pull requests skips this step and stays in tier one, as the start of this tier says ([One-time setup](how-plot-fits.md#one-time-setup-for-a-repository-adopting-the-gate), steps 5 and 6).
 
-    Do: in the repository's Settings, Rules, Rulesets, New branch ruleset, target the default branch. Require a pull request. Require the status check `plot/review`, pinned to the Review App, and the repository's own CI check. Block deletion and non-fast-forward. Add the repository admin role, for break-glass merges ([One-time setup](review-status-rollout.md#one-time-setup-for-a-repository-adopting-the-gate), step 7), and the Writer App to the bypass list. Do not add the Merger App or the Review App to the bypass list: a bypass-listed Merger App repeats incident #1730, a pull request merged four seconds after it opened with no `validate` run and no `plot/review` status ([Setting up the Writer App and the Merger App](review-status-rollout.md#setting-up-the-writer-app-and-the-merger-app)).
+    Do: in the repository's Settings, Rules, Rulesets, New branch ruleset, target the default branch. Require a pull request. Require the status check `plot/review`, pinned to the Review App, and the repository's own CI check. Block deletion and non-fast-forward. Add the repository admin role, for break-glass merges ([One-time setup](how-plot-fits.md#one-time-setup-for-a-repository-adopting-the-gate), step 7), and the Writer App to the bypass list. Do not add the Merger App or the Review App to the bypass list: a bypass-listed Merger App repeats incident #1730, a pull request merged four seconds after it opened with no `validate` run and no `plot/review` status ([Setting up the Writer App and the Merger App](how-plot-fits.md#setting-up-the-writer-app-and-the-merger-app)).
 
-    Check: read the rules back with `gh api repos/<owner>/<repo>/rulesets`. Open a scratch pull request with green CI and no `plot/review` status, and confirm that the merge button stays blocked. `/plot-reconcile` reports no unexplained bypass in its section 20a ([the bypass-detection report](review-status-rollout.md#plot-reconciles-bypass-detection-report)).
+    Check: read the rules back with `gh api repos/<owner>/<repo>/rulesets`. Open a scratch pull request with green CI and no `plot/review` status, and confirm that the merge button stays blocked. `/plot-reconcile` reports no unexplained bypass in its section 20a ([the bypass-detection report](how-plot-fits.md#plot-reconciles-bypass-detection-report)).
 
     Person: all of it.
 
@@ -381,7 +381,7 @@ Check: `$PLOT_SCRIPTS/plot-config.sh get "State branch"` echoes `plot/state`.
 
 ### The `plot/review` status
 
-Bitbucket has no Review App. `plot-host.sh commit-status` writes the `plot/review` status on Bitbucket as a build status, through the status credential above, as the dedicated account and not as the identity `bb` is signed in as. That account is a Bitbucket user that the team creates for Plot's statuses, with write access to the repository, so a status names that account and not a person. A Bitbucket merge check that requires the status is untested ([Rolling out the `plot/review` required check](review-status-rollout.md#bitbucket), section "Bitbucket").
+Bitbucket has no Review App. `plot-host.sh commit-status` writes the `plot/review` status on Bitbucket as a build status, through the status credential above, as the dedicated account and not as the identity `bb` is signed in as. That account is a Bitbucket user that the team creates for Plot's statuses, with write access to the repository, so a status names that account and not a person. A Bitbucket merge check that requires the status is untested ([How Plot fits](how-plot-fits.md#bitbucket), section "Bitbucket").
 
 Do: create the account, give it write access to the repository, and set the status credential to its name and App password.
 
