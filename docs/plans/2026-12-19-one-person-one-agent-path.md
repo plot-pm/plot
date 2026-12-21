@@ -183,7 +183,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Init asks who owns sprints
 
-- `feature/plot-init-asks-who-owns-sprints` — where the repository declares an external `Tracker`, `/plot-init` asks whether Plot owns its sprints and writes `Sprint owner: plot` on yes (#4290) <!-- builds: the question and the key --> <!-- tests: fails first. With an external Tracker and the answer yes, the written config makes the sprint-owner gate pass -->
+- `feature/plot-init-asks-who-owns-sprints` — where the repository declares an external `Tracker`, `/plot-init` asks whether Plot owns its sprints and writes `Sprint owner: plot` on yes (#4290) <!-- builds: the question and the key --> <!-- tests: fails first. With an external Tracker and the answer yes, the written config makes the sprint-owner gate pass --> → #4388
 
 ## Notes
 
