@@ -138,3 +138,39 @@ test('the parser still reads all three spellings, and this change did not touch 
     "the parser's recorded measurement was rewritten — it must keep both words to stay true",
   );
 });
+
+/** Step 6 of plot-idea, from its heading to the next `### ` step heading. */
+const plotIdeaStep6 = () => {
+  const lines = read('skills/plot-idea/SKILL.md').split('\n');
+  const start = lines.findIndex((l) => /^### 6\. /.test(l));
+  assert.ok(start >= 0, 'skills/plot-idea/SKILL.md has no step 6');
+  const end = lines.findIndex((l, i) => i > start && /^### \d+\. /.test(l));
+  return lines.slice(start, end < 0 ? lines.length : end);
+};
+
+test('plot-idea step 6 tells the agent to write a `### ` heading for every slice', () => {
+  const prose = plotIdeaStep6().join(' ').replace(/\s+/g, ' ');
+  assert.match(
+    prose,
+    /every slice under a `### <Name>` heading, including a plan with only one/i,
+    'step 6 does not tell the agent to write a heading above each branch line',
+  );
+});
+
+test('plot-idea step 6 shows every branch line under a `### ` heading', () => {
+  // An indented example block is the shape the agent copies. A branch line
+  // with no heading above it in the same block teaches the unnamed slice that
+  // the approval refuses.
+  const step = plotIdeaStep6();
+  const branchLines = step.map((l, i) => ({ l, i })).filter(({ l }) => /^\s+- `feature\/<slug>`/.test(l));
+  assert.ok(branchLines.length > 0, 'step 6 shows no branch-line example');
+  for (const { l, i } of branchLines) {
+    const above = step.slice(0, i).reverse();
+    const blockEnd = above.findIndex((x) => x.trim() !== '' && !/^\s{4}/.test(x));
+    const block = blockEnd < 0 ? above : above.slice(0, blockEnd);
+    assert.ok(
+      block.some((x) => /^\s{4}### \S/.test(x)),
+      `step 6 shows a branch line with no \`### \` heading above it:\n${l}`,
+    );
+  }
+});

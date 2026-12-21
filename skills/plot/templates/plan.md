@@ -44,6 +44,13 @@
 
 ## Slices
 
+<!-- EVERY slice gets a `### <Name>` heading, including a plan with only one.
+     The heading text is the slice's name on the board and its PR title, so
+     name what the slice is FOR, not its branch. /plot-approve refuses a plan
+     that names a branch under no heading (`slice-unnamed`): a nameless slice
+     renders as an empty cell on the board, and its PR takes its title from a
+     commit subject. Replace `<Name>` below. -->
+
 <!-- Optional: define a tracer bullet (thin vertical slice) first. -->
 <!-- See the tracer-bullets skill for guidance. -->
 <!-- ### Tracer -->
@@ -100,6 +107,8 @@
      `owner/repo@branch` is not a form: `@` already means a commit (above). -->
 
 <!-- Spike: mark the slice that proves the design by writing the word spike as an HTML comment on its branch line, beside deferred:/claimed:/waits:. Optional; a plan marking none has no spike. -->
+
+### <Name>
 
 - `feature/<slug>` — <description>
 

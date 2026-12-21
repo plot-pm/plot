@@ -12,7 +12,7 @@
 // fails on the other.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -94,18 +94,61 @@ const parseFromTemplate = (rel: string) => {
   }
 };
 
-// Captured from both templates on origin/main before the rewrite, with the
-// same two slices appended. `feature/<slug>` is a branch line the template
-// itself carries outside any comment.
+// Both templates with the same two slices appended. `feature/<slug>` is a
+// branch line the template itself carries outside any comment, under its own
+// `### <Name>` heading.
 test('templates: plot-plan-meta.sh parses a plan from each template with the same branches as before', () => {
   for (const rel of TEMPLATES) {
     const meta = parseFromTemplate(rel);
     assert.deepEqual(meta.branches, ['docs/fixture-second', 'docs/fixture-tracer', 'feature/<slug>'], rel);
     assert.deepEqual(
       meta.waves.map((w: { name: any; branches: any[]; }) => [w.name, w.branches.map((b: { branch: any; }) => b.branch)]),
-      [['', ['feature/<slug>']], ['Tracer', ['docs/fixture-tracer']], ['Second', ['docs/fixture-second']]],
+      [['<Name>', ['feature/<slug>']], ['Tracer', ['docs/fixture-tracer']], ['Second', ['docs/fixture-second']]],
       rel,
     );
     assert.deepEqual(meta.waves[2].branches[0].waits_on, ['docs/other'], rel);
+  }
+});
+
+test('templates: the Slices guidance gives every slice a heading, a single slice included', () => {
+  for (const rel of TEMPLATES) {
+    assert.match(
+      slicesProse(rel),
+      /EVERY slice gets a `### <Name>` heading, including a plan with only one/,
+      `${rel} does not say that a single slice needs a heading`,
+    );
+  }
+});
+
+const transition = path.join(repoRoot, 'skills', 'plot', 'scripts', 'board', 'plot-transition.mjs');
+
+/**
+ * Fill one template the way `/plot-idea` step 6 does: substitute `<title>` and
+ * `<slug>`, name the slice, and describe its branch. No slice is appended, so
+ * the result holds only what the template itself teaches.
+ */
+const fillLikePlotIdea = (rel: string) =>
+  read(rel)
+    .replaceAll('<title>', 'Tally median')
+    .replaceAll('<slug>', 'tally-median')
+    .replaceAll('### <Name>', '### Median of a tally')
+    .replace(/^(- `feature\/tally-median`) — <description>$/m, '$1 — report the median of a tally');
+
+// The approval's slice check: `plot-plan-meta.sh` reads the plan and
+// `plot-transition.mjs --check-slices` answers it, exit 0 for every branch
+// under a heading and 1 for a branch under none.
+test('templates: a one-slice plan filled the way plot-idea does passes the approval slice check', () => {
+  for (const rel of TEMPLATES) {
+    const dir = mkdtempSync(path.join(tmpdir(), 'plot-templates-say-slice-'));
+    try {
+      const f = path.join(dir, '2026-12-21-tally-median.md');
+      writeFileSync(f, fillLikePlotIdea(rel));
+      const meta = execFileSync('bash', [parser, f], { encoding: 'utf8' });
+      assert.deepEqual(JSON.parse(meta).branches, ['feature/tally-median'], rel);
+      const check = spawnSync('node', [transition, '--check-slices', 'tally-median'], { input: meta, encoding: 'utf8' });
+      assert.equal(check.status, 0, `${rel}: the approval refuses the plan plot-idea writes:\n${check.stderr}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
 });

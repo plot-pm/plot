@@ -74,7 +74,9 @@
      parses as one — but a nameless slice renders as an empty cell on the board,
      where the reader cannot tell "this slice has no name" from "this field is
      blank". A single slice still earns a name: it says what the slice is FOR,
-     which is the one thing a branch list does not. -->
+     which is the one thing a branch list does not. /plot-approve refuses a
+     plan that names a branch under no heading (`slice-unnamed`). Replace
+     `<Name>` below. -->
 
 <!-- Optional: define a tracer bullet (thin vertical slice) first. -->
 <!-- See the tracer-bullets skill for guidance. -->
@@ -123,6 +125,8 @@
      written where `reviewer` is declared stays dispatchable where it is not. -->
 
 <!-- Spike: mark the slice that proves the design by writing the word spike as an HTML comment on its branch line, beside deferred:/claimed:/waits:. Optional; a plan marking none has no spike. -->
+
+### <Name>
 
 - `feature/<slug>` — <description>
 
