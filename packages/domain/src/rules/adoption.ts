@@ -1,4 +1,5 @@
 import { isProposal, isQuestion, type StackProposal } from './stack.ts';
+import { sprintOwner } from './issue-source.ts';
 
 /**
  * What adoption writes into a repository, and the four refusals that stop it.
@@ -111,6 +112,14 @@ export interface AdoptionDecision {
    */
   readonly unasked: readonly string[];
   /**
+   * The sprint-owner question a person owes before the write, or `''` where
+   * none is owed.
+   *
+   * It is non-empty where the confirmed tracker owns sprints and `sprintOwner`
+   * is not `plot`. A `--dry-run` reads it to decide whether to ask.
+   */
+  readonly sprintOwnerQuestion: string;
+  /**
    * The files to create, each only where it does not exist.
    *
    * Empty where nothing is owed. The performer creates each with an exclusive
@@ -178,9 +187,9 @@ export interface AdoptionAnswers {
   /**
    * The `Sprint owner` confirmed, or `''` where nobody confirmed one.
    *
-   * `''` writes no key. `plot` keeps `/plot-sprint` running beside an external
-   * `Tracker`, which is the pair a Bitbucket repository with a Jira key in its
-   * branch names is proposed.
+   * Only `plot` beside an external `Tracker` writes a key: it keeps
+   * `/plot-sprint` running there. Any other value, and `plot` beside the
+   * `Tracker: plot` fallback, writes none.
    */
   readonly sprintOwner: string;
   /**
@@ -641,6 +650,48 @@ const peopleKey = (person: PersonReading): { key: ConfigKey | null; gap: string;
   };
 };
 
+/**
+ * The question `/plot-init` puts where the confirmed tracker owns sprints.
+ *
+ * @param scheme - the tracker's scheme, as `sprintOwner` reads it.
+ * @returns the question, naming the tracker.
+ */
+export const sprintOwnerQuestion = (scheme: string): string =>
+  `Who owns sprints in this repository, Plot or ${scheme}?`;
+
+/**
+ * The `PLOT-UNASKED:` line an unattended adoption prints for {@link sprintOwnerQuestion}.
+ *
+ * @param scheme - the tracker's scheme, as `sprintOwner` reads it.
+ * @returns the line.
+ */
+export const sprintOwnerUnasked = (scheme: string): string =>
+  `PLOT-UNASKED: Who owns sprints, Plot or ${scheme}? — default — wrote no Sprint owner; /plot-sprint refuses until Sprint owner: plot is added`;
+
+/**
+ * The `Sprint owner` key adoption writes, and the question it owes where it writes none.
+ *
+ * The written `Tracker` decides whether the question applies, read through
+ * `sprintOwner`: with no external tracker the key decides nothing, so none is
+ * written and nothing is asked.
+ *
+ * @param input - everything adoption decides by.
+ * @returns the key or `null`, the question or `''`, and the `PLOT-UNASKED:`
+ *   line or `''` (unattended only).
+ */
+const sprintOwnerKey = (input: AdoptionInput): { key: ConfigKey | null; question: string; unasked: string } => {
+  const owner = sprintOwner('', input.answers.tracker);
+  if (owner.owns === 'plot') return { key: null, question: '', unasked: '' };
+  if (input.answers.sprintOwner.trim().toLowerCase() === 'plot') {
+    return { key: { key: 'Sprint owner', value: 'plot', evidence: 'confirmed' }, question: '', unasked: '' };
+  }
+  return {
+    key: null,
+    question: sprintOwnerQuestion(owner.scheme),
+    unasked: input.unattended ? sprintOwnerUnasked(owner.scheme) : '',
+  };
+};
+
 /** The settings file the board's agent commands pass to `claude --settings`. */
 export const AGENT_SETTINGS_PATH = '.plot/agent-settings.json';
 
@@ -1086,6 +1137,7 @@ export const composeAdoption = (input: AdoptionInput): AdoptionResult => {
   }
 
   const tracker = trackerKey(input);
+  const owner = sprintOwnerKey(input);
   const prefixes = ticketPrefixesKey(input);
   const ci = ciKey(input);
   const mainBranch = mainBranchKey(input);
@@ -1105,9 +1157,7 @@ export const composeAdoption = (input: AdoptionInput): AdoptionResult => {
     keys.push({ key: 'Git host', value: input.readings.gitHost, evidence: 'the remote' });
   }
   keys.push(tracker.key);
-  if (input.answers.sprintOwner !== '') {
-    keys.push({ key: 'Sprint owner', value: input.answers.sprintOwner, evidence: 'confirmed' });
-  }
+  if (owner.key !== null) keys.push(owner.key);
   // BESIDE `Tracker:`, WHICH IS THE KEY IT SCOPES. It is not beside `Branch
   // prefixes` despite the shared word — that one holds `idea/, feature/` and is
   // structural, and the config's own docstring answers the collision. Putting
@@ -1143,7 +1193,8 @@ export const composeAdoption = (input: AdoptionInput): AdoptionResult => {
       ...RUNTIME_IGNORES,
     ],
     gaps: [tracker.gap, prefixes.gap, ci.gap, mainBranch.gap, bbCliGap(input), people.gap, agent.gap].filter((g) => g !== ''),
-    unasked: [people.unasked, agent.unasked].filter((u) => u !== ''),
+    unasked: [people.unasked, agent.unasked, owner.unasked].filter((u) => u !== ''),
+    sprintOwnerQuestion: owner.question,
     files: agent.files,
   };
 };

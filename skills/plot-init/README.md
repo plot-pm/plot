@@ -104,6 +104,10 @@ missing. A half-configured tracker that announces its gap beats one that fails
 later saying nothing. Two CI signals refuse the key outright, because a wrong
 `CI:` is worse than an absent one.
 
+## Who owns sprints is asked beside an external tracker
+
+With an external `Tracker` (`github-issues`, `jira`, `linear`), `/plot-sprint` refuses unless the config carries `Sprint owner: plot`, because `sprintOwner` (`rules/issue-source.ts`) answers `external` for every scheme other than `plot`. Step 2 asks the question once, after the person confirmed the tracker. `composeAdoption` decides whether it applies: it reads the answers' `tracker` through `sprintOwner`, and its `sprintOwnerQuestion` names the question where the tracker is external and `sprintOwner` is not `plot`, `""` otherwise. The skill reads that field from a `--dry-run`, so the skill holds no list of tracker words. The rule writes `Sprint owner: plot` only beside an external tracker and only for the answer `plot`; any other value, and `plot` beside the `Tracker: plot` fallback, writes no key. The Bitbucket branch-name proposal already carries `plot`, so the question is not asked a second time there. Unattended, the rule writes no key and returns `PLOT-UNASKED: Who owns sprints, Plot or <tracker>? …` in `unasked`. The default the question shows (`Plot` for `github-issues`, none for a tracker with sprints) is the skill's proposal and is never written on its own. `test/reconcile/init-sprint-owner.test.ts` writes the config through `plot-write-config.sh` and runs `plot-sprint-release-gate.sh --stdin` in the adopted repository: exit 0 on a yes, exit 3 with no answer (#4290).
+
 ## The config is written by a controller, not composed by prose
 
 **Step 3 stated the whole `## Plot Config` block as markdown until 2026-09-09.**
