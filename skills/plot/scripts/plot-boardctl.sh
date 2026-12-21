@@ -12,8 +12,10 @@
 #             running. Refuses when `artifact_source` is `none`.
 #   --stop    stop the board's process TREE, and only when the pidfile and the
 #             port agree about which tree that is.
-#   --port N  which port to ask about; it wins over the `Board port` key in
-#             `## Plot Config`, and the key wins over the default, 7777.
+#   --port N  which port to ask about. `--start` binds `--port N`, else the
+#             `Board port` key in `## Plot Config`, else 7777, and records the
+#             port it bound in `.plot/state/board.port`. `--stop` and `--status`
+#             ask `--port N`, else that recorded port, else the key, else 7777.
 #   --wait S  seconds to wait for the tree to exit before escalating to KILL
 #             (default 10).
 #   --dry-run with --start: report the artifact, the port and the command; start
@@ -88,6 +90,11 @@ repo_root=$(git rev-parse --show-toplevel)
 # clone that its board is running.
 state_dir="$repo_root/.plot/state"
 pidfile="$state_dir/board.pid"
+# THE PORT `--start` BOUND, in a file of its own because `recorded_pid` reads
+# every digit of `board.pid`. A board started with `--port 7778` beside another
+# checkout's board on 7777 was unstoppable while `--stop` asked the key's port
+# (2026-12-21, #4356). The listener on it must still descend from the pid.
+portfile="$state_dir/board.port"
 logfile="$repo_root/.plot/logs/board.log"
 
 # ---------------------------------------------------------------------------
@@ -209,13 +216,25 @@ board_repo() {
   # 10 s ceiling turns a healthy board into a reported failure on a loaded
   # machine.
   board_body=$(curl -sf --max-time 30 "http://localhost:$port/api/board" 2>/dev/null) || return 1
-  served=$(printf '%s' "$board_body" | node -e '
+  served=$(json_field server.repo "$board_body")
+}
+
+# One dotted field of a JSON document, or empty: json_field <a.b> <json>.
+json_field() {
+  printf '%s' "$2" | node -e '
     let s = "";
     process.stdin.on("data", d => (s += d)).on("end", () => {
-      try { process.stdout.write(String(JSON.parse(s)?.server?.repo ?? "")); }
+      try { process.stdout.write(String(process.argv[1].split(".").reduce((o, k) => o?.[k], JSON.parse(s)) ?? "")); }
       catch { process.exitCode = 1; }
     });
-  ' 2>/dev/null)
+  ' "$1" 2>/dev/null
+}
+
+# Is the board's `server.repo` this checkout? Sets `$here` and `$there`.
+serves_here() {
+  here=$(cd "$repo_root" && pwd -P)
+  there=$(cd "$served" 2>/dev/null && pwd -P) || there="$served"
+  [ "$here" = "$there" ]
 }
 
 # ---------------------------------------------------------------------------
@@ -227,8 +246,9 @@ mode=""
 # per-worktree.
 # `plot-config.sh` answers the default for an absent or empty key; a helper
 # that cannot run at all reads the same way, since absent is not a value.
-port=$(PLOT_REPO_ROOT="$repo_root" "$script_dir/plot-config.sh" get "Board port" "$DEFAULT_PORT" 2>/dev/null) || port=""
-[ -n "$port" ] || port="$DEFAULT_PORT"
+port=$(PLOT_REPO_ROOT="$repo_root" "$script_dir/plot-config.sh" get "Board port" 2>/dev/null) || port=""
+port_source="the Board port key"
+[ -n "$port" ] || { port="$DEFAULT_PORT"; port_source="the default"; }
 port_from_flag=0
 dry_run=0
 # TEN SECONDS, and a bound rather than a deadline. A board asked to stop closes
@@ -241,7 +261,7 @@ while [ $# -gt 0 ]; do
     # Two DIFFERENT mode flags refuse; the same flag twice is one mode.
     --status|--start|--stop) mode=${mode:-${1#--}}; [ "$mode" = "${1#--}" ] || { echo "plot-boardctl: --$mode and $1 are different modes; give one; nothing was done" >&2; exit 1; } ;;
     --port)   port="${2:?--port needs a value}"
-              port_from_flag=1
+              port_from_flag=1; port_source="--port"
               case "$port" in
                 ''|*[!0-9]*) echo "plot-boardctl: --port needs a number, got '$port'" >&2; exit 1 ;;
               esac
@@ -252,16 +272,26 @@ while [ $# -gt 0 ]; do
               esac
               shift ;;
     --dry-run) dry_run=1 ;;
-    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
     *) echo "plot-boardctl: unknown argument '$1'" >&2; exit 1 ;;
   esac
   shift
 done
 
+# THE RECORDED PORT, for `--stop` and `--status` only, read AFTER the flags so
+# `--port N` still wins. `--start` never reads it: it binds what it is told. A
+# missing, empty or non-numeric record is no record, and the key answers.
+recorded=$(tr -d '[:space:]' 2>/dev/null < "$portfile")
+case "$port_from_flag:$mode:$recorded" in
+  0:start:*|0:*:|0:*:*[!0-9]*|1:*) ;;
+  *) port="$recorded"; port_source="the record at $portfile" ;;
+esac
+
 # A KEY THAT IS NOT A NUMBER IS REFUSED, the way `--port` refuses one, and never
-# passed to the server. Checked after the flags, so an explicit `--port` still
-# runs where the key is wrong. An empty key already fell back to the default.
-if [ "$port_from_flag" = 0 ]; then
+# passed to the server. Checked after the flags, so an explicit `--port` or a
+# recorded port still runs where the key is wrong. An empty key already fell
+# back to the default.
+if [ "$port_source" = "the Board port key" ]; then
   case "$port" in
     ''|*[!0-9]*)
       echo "plot-boardctl: the 'Board port' key in ## Plot Config needs a number, got '$port'" >&2
@@ -280,7 +310,7 @@ fi
 # the estate is doing is /plot-pulse's question. Nothing is started: a status
 # that started what it was asked about could never report an absence.
 if [ "$mode" = "status" ]; then
-  echo "port: $port"
+  echo "port: $port (from $port_source)"
 
   rec=$(recorded_pid) || rec=""
   if [ -n "$rec" ]; then
@@ -315,9 +345,7 @@ if [ "$mode" = "status" ]; then
   # the checkout each serves.
   board_repo
   if [ -n "$served" ]; then
-    here=$(cd "$repo_root" && pwd -P)
-    there=$(cd "$served" 2>/dev/null && pwd -P) || there="$served"
-    if [ "$here" = "$there" ]; then
+    if serves_here; then
       echo "answers: yes — serving THIS repository ($served)"
     else
       echo "answers: yes — serving ANOTHER checkout ($served)"
@@ -341,19 +369,9 @@ if [ "$mode" = "start" ]; then
     echo "plot-boardctl: the board probe failed — cannot resolve an artifact" >&2
     exit 1
   }
-  read_field() {
-    printf '%s' "$probe" | node -e '
-      let s = "";
-      const key = process.argv[1];
-      process.stdin.on("data", d => (s += d)).on("end", () => {
-        try { process.stdout.write(String(JSON.parse(s)?.[key] ?? "")); }
-        catch { process.exitCode = 1; }
-      });
-    ' "$1" 2>/dev/null
-  }
-  artifact=$(read_field artifact)
-  artifact_source=$(read_field artifact_source)
-  cwd_is_root=$(read_field cwd_is_root)
+  artifact=$(json_field artifact "$probe")
+  artifact_source=$(json_field artifact_source "$probe")
+  cwd_is_root=$(json_field cwd_is_root "$probe")
 
   # REFUSAL — there is nothing to start. Reported, never repaired: a repo that
   # needs setup should be told to run setup.
@@ -399,9 +417,7 @@ if [ "$mode" = "start" ]; then
     board_repo
     echo "a board already holds port $port (pid $existing)"
     if [ -n "$served" ]; then
-      here=$(cd "$repo_root" && pwd -P)
-      there=$(cd "$served" 2>/dev/null && pwd -P) || there="$served"
-      if [ "$here" = "$there" ]; then
+      if serves_here; then
         echo "  it serves THIS repository — nothing to do: http://localhost:$port"
         exit 0
       fi
@@ -436,6 +452,7 @@ if [ "$mode" = "start" ]; then
   # child that binds — so a pidfile holding the listener would name a process
   # whose death is repaired by its own parent.
   printf '%s\n' "$root_pid" > "$pidfile"
+  printf '%s\n' "$port" > "$portfile"
 
   # WAIT FOR THE PORT, not for the process. Exit 0 is not evidence: the server
   # treats `EADDRINUSE` as a report and exits 0, so a start proved by its exit
@@ -452,7 +469,7 @@ if [ "$mode" = "start" ]; then
     echo "plot-boardctl: the board exited during start — it did not come up" >&2
     echo "  log: $logfile" >&2
     tail -20 "$logfile" 2>/dev/null >&2
-    rm -f "$pidfile"
+    rm -f "$pidfile" "$portfile"
     exit 1
   fi
 
@@ -463,12 +480,10 @@ if [ "$mode" = "start" ]; then
     exit 1
   fi
 
-  here=$(cd "$repo_root" && pwd -P)
-  there=$(cd "$served" 2>/dev/null && pwd -P) || there="$served"
   echo "Plot board: http://localhost:$port"
   echo "  started by this run (tree root pid $root_pid)"
   echo "  serving: $served"
-  [ "$here" = "$there" ] || echo "  WARNING: that is not this repository ($here)"
+  serves_here || echo "  WARNING: that is not this repository ($here)"
   echo "  pidfile: $pidfile"
   echo "  log:     $logfile"
   exit 0
@@ -504,7 +519,7 @@ if [ "$mode" = "stop" ]; then
       echo "  A pidfile outlives its process, and the pid may since have been recycled." >&2
     else
       echo "  Nothing is listening on port $port either: the board is already gone." >&2
-      echo "  Clear the record: rm $pidfile" >&2
+      echo "  Clear the record: rm $pidfile $portfile" >&2
     fi
     exit 1
   fi
@@ -560,11 +575,11 @@ if [ "$mode" = "stop" ]; then
 
   if alive "$rec"; then
     echo "plot-boardctl: pid $rec is still running after KILL" >&2
-    echo "  The pidfile is left in place: it is the evidence for a second attempt." >&2
+    echo "  The pidfile and the port record are left in place: they are the evidence for a second attempt." >&2
     exit 1
   fi
 
-  rm -f "$pidfile"
+  rm -f "$pidfile" "$portfile"
   still=$(listening_pid) || still=""
   if [ -n "$still" ]; then
     # THE PORT IS RE-ASKED, because the stop's success is a fact about the port
