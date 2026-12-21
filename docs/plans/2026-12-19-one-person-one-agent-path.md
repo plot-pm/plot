@@ -23,6 +23,7 @@
 - **Started:** 2026-12-20, Jan Wloka, `bug/the-agent-settings-name-their-scripts`
 - **Started:** 2026-12-20, Jan Wloka, `bug/plan-state-leaves-no-hand-step`
 - **Started:** 2026-12-21, Jan Wloka, `bug/plot-init-starts-the-board-like-plot-board`
+- **Started:** 2026-12-21, Jan Wloka, `bug/plot-init-speaks-to-one-person`
 
 ## Changelog
 
