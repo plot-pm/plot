@@ -30,6 +30,7 @@
 - **Started:** 2026-12-21, Jan Wloka, `bug/the-board-stop-reads-its-own-port`
 - **Started:** 2026-12-21, Jan Wloka, `bug/the-board-respects-a-turned-off-extension`
 - **Started:** 2026-12-21, Jan Wloka, `bug/plot-idea-writes-an-approvable-plan`
+- **Started:** 2026-12-21, Jan Wloka, `bug/plot-init-ignores-the-runtime-state`
 
 ## Changelog
 
