@@ -82,7 +82,7 @@ for (const scope of scopes) {
 const INDEX = 'docs/README.md';
 
 // Directories under docs/ that the index does not enter page by page.
-const INDEXED_DIRS = ['domain', 'internal', 'plans', 'releases', 'sprints', 'stories'];
+const INDEXED_DIRS = ['domain', 'internal', 'plans', 'reference', 'releases', 'sprints', 'stories'];
 
 const indexTargets = () =>
   new Set(linksOf(read(INDEX)).map((target) => path.posix.normalize(target.replace(/#.*$/, '')).replace(/\/$/, '')));
