@@ -173,7 +173,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Second measurement
 
-- `docs/the-30-minute-path-is-measured-again` — walk the path again in a fresh repository, following only the new README, timed; the slice is done when the record shows every step passing and a total time of 30 minutes or less; a stop found instead becomes an issue and a slice of this plan before delivery <!-- builds: docs/internal/path-measurements/<date>.md --> <!-- tests: none (a record); total time 30 minutes or less with no stop -->
+- `docs/the-30-minute-path-is-measured-again` — walk the path again in a fresh repository, following only the new README, timed; the slice is done when the record shows every step passing and a total time of 30 minutes or less; a stop found instead becomes an issue and a slice of this plan before delivery <!-- builds: docs/internal/path-measurements/<date>.md --> <!-- tests: none (a record); total time 30 minutes or less with no stop --> → #4382
 
 ### Init asks who owns sprints
 
