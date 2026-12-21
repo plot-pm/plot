@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** docs
 - **Sprint:** one-person-one-agent-path
 - **Review:** pr
@@ -17,6 +17,7 @@
 - **Started:** 2026-12-21, Jan Wloka, `docs/the-skill-descriptions-say-what-each-command-does`
 - **Started:** 2026-12-21, Jan Wloka, `docs/how-plot-fits-ci-and-review`
 - **Started:** 2026-12-21, Jan Wloka, `docs/the-docs-say-each-thing-once`
+- **Delivered:** 2026-12-21
 
 ## Changelog
 
