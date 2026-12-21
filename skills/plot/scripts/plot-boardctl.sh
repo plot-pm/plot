@@ -281,7 +281,7 @@ done
 # THE RECORDED PORT, for `--stop` and `--status` only, read AFTER the flags so
 # `--port N` still wins. `--start` never reads it: it binds what it is told. A
 # missing, empty or non-numeric record is no record, and the key answers.
-recorded=$(tr -d '[:space:]' 2>/dev/null < "$portfile") || recorded=""
+recorded=$(tr -d '[:space:]' 2>/dev/null < "$portfile")
 case "$port_from_flag:$mode:$recorded" in
   0:start:*|0:*:|0:*:*[!0-9]*|1:*) ;;
   *) port="$recorded"; port_source="the record at $portfile" ;;
