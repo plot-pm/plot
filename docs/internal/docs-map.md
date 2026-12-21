@@ -12,8 +12,10 @@ The audiences are:
 
 | Path | Audience | Topic |
 |---|---|---|
-| [README.md](../../README.md) | reader | What Plot is, who it is for, and the way in: install, the lifecycle, configuration and the skill list |
+| [README.md](../../README.md) | reader | What Plot is, who it is for, and the way in: install, the five-step path, the lifecycle, and pointers to the command and configuration references |
 | [docs/README.md](../README.md) | reader | The index of the documentation under `docs/` |
+| [docs/reference/commands.md](../reference/commands.md) | reader | Every command: what it does, and its arguments and flags |
+| [docs/reference/configuration.md](../reference/configuration.md) | operator | Every `## Plot Config` key: its default, its meaning, and whether Plot or an installed extension reads it |
 | [docs/guide.md](../guide.md) | reader | The one home of the lifecycle and of the install: every step from the plugin install to the first release, each with a `Do:` and a `Check:` line, working several branches at once, sprints, issues, the review gate and a Bitbucket repository |
 | [docs/adoption-guide.md](../adoption-guide.md) | reader | A pointer to `docs/guide.md`: the title and one link |
 | [docs/automation-spectrum.md](../automation-spectrum.md) | operator | For each station from an approved plan to a release, how a person runs it and the `## Plot Config` keys that change it |
@@ -50,7 +52,7 @@ Each overlap names the files that hold the same topic and the slice of the plan 
 
 - **How to use Plot, step by step** — merged by `docs/one-guide-walks-the-path`. `docs/guide.md` is the one home. `docs/adoption-guide.md`, `skills/plot/intro-to-using-plot.md` and `skills/plot/docs/quickstart.md` are pointers to it. The README keeps the five-step path and the "Lifecycle" overview, and links to the guide for the detail. `test/reconcile/docs-map.test.ts` fails where a pointer holds more than its title and its link, and where another reader-facing file holds a lifecycle heading of the guide.
 - **How to install Plot** — merged by `docs/one-guide-walks-the-path`. `docs/guide.md` is the one home, in "Prepare the machine" and "Install from a clone". The README keeps the plugin install under "Prerequisites" and the section "Other ways to install", and the guide links to both. `test/reconcile/docs-map.test.ts` fails where another reader-facing file holds an install heading of the guide.
-- **What each command and each config key does** — the README sections "Skills", "Configuration" and "Which stacks Plot drives". `skills/plot/docs/quickstart.md` held a "Plot Config" example until `docs/one-guide-walks-the-path` made it a pointer. `docs/one-reference-lists-commands-and-keys` merges them into `docs/reference/commands.md` and `docs/reference/configuration.md`.
+- **What each command and each config key does** — the README sections "Skills", "Configuration" and "Which stacks Plot drives". `skills/plot/docs/quickstart.md` held a "Plot Config" example until `docs/one-guide-walks-the-path` made it a pointer. `docs/one-reference-lists-commands-and-keys` merged them into `docs/reference/commands.md` and `docs/reference/configuration.md`: the README keeps a pointer to each and the stack table, and `test/reconcile/docs-reference.test.ts` holds both pages to the tree.
 - **The one-line description of each command** — the `description` in each `skills/*/SKILL.md` front matter and the README's "Skills" table. `docs/the-skill-descriptions-say-what-each-command-does` makes them say the same.
 - **How Plot sits beside CI, review and a release** — `docs/automation-spectrum.md`, `docs/plot-in-the-pipeline.md`, `docs/review-status-rollout.md`, the README section "Who merges, and who does not", and the tier-two steps of `docs/guide.md`. `docs/how-plot-fits-ci-and-review` merges them into `docs/how-plot-fits.md`.
 - **Where each topic lives** — `docs/README.md` links each home once after the merges above. `docs/the-docs-say-each-thing-once` adds that check to the docs-map test.

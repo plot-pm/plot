@@ -203,7 +203,7 @@ Start with [Working several branches at once](docs/guide.md#working-several-bran
 
 Plot hardcodes no paths. It reads a `## Plot Config` section in your `CLAUDE.md` and adapts to whatever conventions your project already has — `/plot-init` proposes that block for you.
 
-The keys cover plan and sprint directories, branch prefixes, git host and CI, the tracker you read issues from, and the commands that start each agent. **The full reference lives in [`plot-config.sh`](skills/plot/scripts/plot-config.sh)**, beside the parser that reads it, so it cannot drift from what is actually supported. The keys that switch automation on are listed with their defaults in [`docs/automation-spectrum.md`](docs/automation-spectrum.md).
+The keys cover plan and sprint directories, branch prefixes, git host and CI, the tracker you read issues from, and the commands that start each agent. [The configuration reference](docs/reference/configuration.md) lists every key with its default and its meaning. [`plot-config.sh`](skills/plot/scripts/plot-config.sh) is the parser that reads them.
 
 ### Which stacks Plot drives
 
@@ -221,32 +221,9 @@ The keys cover plan and sprint directories, branch prefixes, git host and CI, th
 
 ## Skills
 
-| Skill | Description |
-|-------|-------------|
-| [plot](skills/plot/) | Hub & dispatcher — reads git state, suggests next action |
-| [plot-init](skills/plot-init/) | Adopt Plot in a repo — probes your setup and proposes the config |
-| [plot-board-setup](skills/plot-board-setup/) | Adopt the local board — checks prerequisites, records config, proves it serves |
-| [plot-board](skills/plot-board/) | Board control — `--start`, `--stop`, `--status` over the local board that runs on this machine |
-| [plot-idea](skills/plot-idea/) | Create a plan with ceremony matched to the change: on the work branch, or on an idea branch with a draft PR |
-| [plot-approve](skills/plot-approve/) | Record the plan's approval through its declared review channel |
-| [plot-implement](skills/plot-implement/) | Start/resume implementation: preflight, branch setup, hand-off brief |
-| [plot-deliver](skills/plot-deliver/) | Verify implementation complete, deliver the plan |
-| [plot-reject](skills/plot-reject/) | Move a prematurely delivered plan back to Approved |
-| [plot-reconcile](skills/plot-reconcile/) | Read-only hygiene sweep — plan/branch drift with remediating commands |
-| [plot-release](skills/plot-release/) | Cut a versioned release from delivered plans |
-| [plot-sprint](skills/plot-sprint/) | Time-boxed sprint coordination with MoSCoW prioritization |
-| [plot-panel](skills/plot-panel/) | Question one plan with N lenses at once — verdict files, a commitment gate, a moderator |
+[The commands reference](docs/reference/commands.md) lists every command with what it does and its arguments and flags.
 
-### Companions
-
-Usable standalone — they are not lifecycle phases.
-
-- **[challenge-the-plan](skills/challenge-the-plan/)** — Deep plan interrogation via adaptive interviews. The design-phase companion: idea → **challenge** → optional tracer → approve. Works on any PLAN/SPEC/STORY file. An opt-in `consistency` mode checks the plan's claims against their sources at a commit.
-- **[story-tracking](skills/story-tracking/)** — Multi-session work tracking in markdown folders. Stories are the long-running umbrella (research, decisions, session narrative); plans are the approved, actionable units.
-- **[tracer-bullets](skills/tracer-bullets/)** — Thin vertical slice strategy, referenced by `/plot-approve` for work carrying technical uncertainty.
-- **[feature-shapes](skills/feature-shapes/)** — The slicing method: five feature shapes (V, A, H, I, O), the two tests that separate A from O, six slicing anti-patterns as checks, behaviour slicing, and a worked registration example.
-
-Both companions were adopted from [quatico-solutions/agent-skills](https://github.com/quatico-solutions/agent-skills).
+Four companions work without the lifecycle and are not lifecycle phases: [challenge-the-plan](skills/challenge-the-plan/), [story-tracking](skills/story-tracking/), [tracer-bullets](skills/tracer-bullets/) and [feature-shapes](skills/feature-shapes/). challenge-the-plan and story-tracking were adopted from [quatico-solutions/agent-skills](https://github.com/quatico-solutions/agent-skills).
 
 ### Other ways to install
 

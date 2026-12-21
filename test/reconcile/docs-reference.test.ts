@@ -106,7 +106,7 @@ const documents = (header: string, key: string) => {
 
 type Table = { header: string[]; rows: string[][] };
 
-const cellsOf = (line: string) => line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+const cellsOf = (line: string) => line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim());
 
 /** Every pipe table of a markdown text, outside fenced code. */
 const tablesOf = (text: string): Table[] => {

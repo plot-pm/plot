@@ -37,6 +37,7 @@ const READER_SET: SetRule[] = [
   { dir: 'docs' },
   { dir: 'docs/domain' },
   { dir: 'docs/domain/model', only: ['README.md'] },
+  { dir: 'docs/reference' },
   {
     dir: 'skills/plot',
     except: {
