@@ -138,7 +138,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Board probe prefers its own install
 
-- `bug/the-board-probe-prefers-its-own-install` — with no `Board artifact` declared, the board probe answers the board beside the script asking, and the registry's plugin only when that board is missing (#4355) <!-- builds: plot-board-probe.sh and pluginArtifact --> <!-- tests: fails first. Probe from install A with the registry naming B answers A; with A's board absent it answers B -->
+- `bug/the-board-probe-prefers-its-own-install` — with no `Board artifact` declared, the board probe answers the board beside the script asking, and the registry's plugin only when that board is missing (#4355) <!-- builds: plot-board-probe.sh and pluginArtifact --> <!-- tests: fails first. Probe from install A with the registry naming B answers A; with A's board absent it answers B --> → #4369
 
 ### Board stop reads its own port
 
