@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-19, jwloka, plan-PR #4312 merged
 - **Started:** 2026-12-20, Jan Wloka, `docs/the-docs-have-a-map`
 - **Started:** 2026-12-21, Jan Wloka, `docs/one-guide-walks-the-path`
+- **Started:** 2026-12-21, Jan Wloka, `docs/one-reference-lists-commands-and-keys`
 
 ## Changelog
 
