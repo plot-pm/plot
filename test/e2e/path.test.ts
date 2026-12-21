@@ -23,7 +23,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { makeSandbox, stubHost, sh, TEMPLATE, SCRIPTS, isExecFailure } from './helpers.ts';
+import { makeSandbox, stubHost, TEMPLATE, SCRIPTS, isExecFailure } from './helpers.ts';
 import { signalRecorded } from '../reconcile/own-process.ts';
 
 const BOARD = path.join(SCRIPTS, 'board');
