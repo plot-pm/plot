@@ -13,6 +13,8 @@ import {
   AGENT_SETTINGS_STALE_REASON,
   composeAdoption,
   ignoreLineFor,
+  ignoreAppend,
+  RUNTIME_IGNORES,
   isAdoptionRefusal,
   type AdoptionAnswers,
   type AdoptionInput,
@@ -651,26 +653,29 @@ describe('composeAdoption — the CI key', () => {
   });
 });
 
+const lines = (result: { ignoreLines: readonly { line: string }[] }): string[] => result.ignoreLines.map((e) => e.line);
+const RUNTIME = ['.plot/state/', '.plot/logs/', '.plot/agents/'];
+
 describe('composeAdoption — the worktree root and its ignore line', () => {
-  it('writes neither the key nor the ignore line where no root was answered', () => {
+  it('writes no key and no root line where no root was answered, and still the runtime-state lines', () => {
     const result = composeAdoption(input());
     if (isAdoptionRefusal(result)) throw new Error(result.detail);
     expect(result.keys.map((k) => k.key)).not.toContain('Worktree root');
-    expect(result.ignoreLine).toBe('');
+    expect(lines(result)).toEqual(RUNTIME);
   });
 
   it('reads a blank answer as no answer', () => {
     const result = composeAdoption(input({ answers: answers({ worktreeRoot: '  ' }) }));
     if (isAdoptionRefusal(result)) throw new Error(result.detail);
     expect(result.keys.map((k) => k.key)).not.toContain('Worktree root');
-    expect(result.ignoreLine).toBe('');
+    expect(lines(result)).toEqual(RUNTIME);
   });
 
   it('writes `.worktrees` with the matching ignore line where that root was answered', () => {
     const result = composeAdoption(input({ answers: answers({ worktreeRoot: '.worktrees' }) }));
     if (isAdoptionRefusal(result)) throw new Error(result.detail);
     expect(valueOf(result, 'Worktree root')).toBe('.worktrees');
-    expect(result.ignoreLine).toBe('.worktrees/');
+    expect(lines(result)).toEqual(['.worktrees/', ...RUNTIME]);
     const keys = result.keys.map((k) => k.key);
     expect(keys.indexOf('Worktree root')).toBe(keys.indexOf('People') - 1);
   });
@@ -679,13 +684,51 @@ describe('composeAdoption — the worktree root and its ignore line', () => {
     const result = composeAdoption(input({ answers: answers({ worktreeRoot: 'trees/' }) }));
     if (isAdoptionRefusal(result)) throw new Error(result.detail);
     expect(valueOf(result, 'Worktree root')).toBe('trees/');
-    expect(result.ignoreLine).toBe('trees/');
+    expect(lines(result)).toEqual(['trees/', ...RUNTIME]);
   });
 
-  it('writes no ignore line for a root outside the repository', () => {
+  it('writes no root line for a root outside the repository, and still the runtime-state lines', () => {
     const result = composeAdoption(input({ answers: answers({ worktreeRoot: '/srv/desks' }) }));
     if (isAdoptionRefusal(result)) throw new Error(result.detail);
-    expect(result.ignoreLine).toBe('');
+    expect(lines(result)).toEqual(RUNTIME);
+  });
+
+  it('ignores the runtime directories and none of the project content under `.plot/`', () => {
+    expect(RUNTIME_IGNORES.map((e) => e.line)).toEqual(RUNTIME);
+    for (const e of RUNTIME_IGNORES) expect(e.comment.length).toBeGreaterThan(0);
+  });
+});
+
+describe('ignoreAppend', () => {
+  const entries = [
+    { line: 'a/', comment: ['first'] },
+    { line: 'b/', comment: ['second', 'more'] },
+  ];
+
+  it('creates the whole block for an absent file, with no leading blank line', () => {
+    expect(ignoreAppend(null, entries)).toBe('# first\na/\n\n# second\n# more\nb/\n');
+  });
+
+  it('separates the block from a file that ends in a newline by one blank line', () => {
+    expect(ignoreAppend('x\n', entries)).toBe('\n# first\na/\n\n# second\n# more\nb/\n');
+  });
+
+  it('ends a file that lacks a final newline before the block', () => {
+    expect(ignoreAppend('x', [entries[0]!])).toBe('\n\n# first\na/\n');
+  });
+
+  it('skips an entry whose line the file already holds as a whole line', () => {
+    expect(ignoreAppend('a/\n', entries)).toBe('\n# second\n# more\nb/\n');
+    expect(ignoreAppend('# a/\nxa/\n', [entries[0]!])).toBe('\n# first\na/\n');
+  });
+
+  it('answers `’’` where every line is present, so a second run appends nothing', () => {
+    const once = 'x\n' + ignoreAppend('x\n', entries);
+    expect(ignoreAppend(once, entries)).toBe('');
+  });
+
+  it('reads an empty file as a file with no lines', () => {
+    expect(ignoreAppend('', [entries[0]!])).toBe('# first\na/\n');
   });
 });
 

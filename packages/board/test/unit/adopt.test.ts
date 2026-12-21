@@ -183,7 +183,7 @@ describe('run', () => {
     const decided = JSON.parse(out);
     expect(decided.outcome).toBe('decided');
     expect(decided.hub).toBe('CLAUDE.md');
-    expect(decided.ignoreLine).toBe('');
+    expect(decided.ignoreLines.map((e: { line: string }) => e.line)).toEqual(['.plot/state/', '.plot/logs/', '.plot/agents/']);
     expect(decided.keys.map((k: { key: string }) => k.key)).not.toContain('Worktree root');
   });
 
@@ -192,7 +192,21 @@ describe('run', () => {
     expect(run(request({ answers: { definitionOfDone: ['test'], worktreeRoot: 'trees' } }), (s) => (out += s))).toBe(0);
     const decided = JSON.parse(out);
     expect(decided.keys.find((k: { key: string }) => k.key === 'Worktree root')?.value).toBe('trees');
-    expect(decided.ignoreLine).toBe('trees/');
+    expect(decided.ignoreLines[0].line).toBe('trees/');
+  });
+
+  it('prints the text that appends the ignore lines the repository’s .gitignore lacks', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'plot-adopt-ignore-'));
+    try {
+      writeFileSync(join(dir, '.gitignore'), 'node_modules/\n.plot/state/\n');
+      let out = '';
+      expect(run(request({ dryRun: true }), (s) => (out += s), null, dir)).toBe(0);
+      const append: string = JSON.parse(out).ignoreAppend;
+      expect(append.split('\n').filter((l) => !l.startsWith('#') && l !== '')).toEqual(['.plot/logs/', '.plot/agents/']);
+      expect(readFileSync(join(dir, '.gitignore'), 'utf8')).toBe('node_modules/\n.plot/state/\n');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('prints a refusal as JSON too, and exits 1', () => {

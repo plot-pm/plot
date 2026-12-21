@@ -38,7 +38,7 @@ and changes nothing.
 |-------|-----------|-------|
 | 1. Probe | Small | One script call, JSON out |
 | 2. Propose and confirm | Mid | Turning signals into a proposal is judgment. The thresholds and the default-branch comparison are `proposeStack`'s, and reading its answers is transcription |
-| 3. Write config and skeleton | Small | One question and one script call: `plot-write-config.sh` owns the config section, the `People` entry, the `.gitignore` line, and on a yes the agent commands and `.plot/agent-settings.json`. Composing the answers file from step 2 and the one answer is transcription; every decision inside the write is `composeAdoption`'s |
+| 3. Write config and skeleton | Small | One question and one script call: `plot-write-config.sh` owns the config section, the `People` entry, the `.gitignore` lines, and on a yes the agent commands and `.plot/agent-settings.json`. Composing the answers file from step 2 and the one answer is transcription; every decision inside the write is `composeAdoption`'s |
 | 2. The bb CLI | Small | Reading `bbCli` from the `plot-propose-stack.mjs` answer is transcription; the state is `proposeBbCli`'s. The install runs only on a yes, and `shadowed` runs nothing |
 | 2b. State branch | Mid | One script call, JSON out. Wording the proposal and the delete offer is judgment; every decision — restricted, unverified, non-branch warning — is `proposeStateBranch`'s, and an unverified answer is never read as unrestricted |
 | 4. Offer extensions | Mid | Deciding what the repo actually needs |
@@ -109,6 +109,18 @@ the user corrects rather than composes:
 > `idea/ feature/ bug/ docs/ infra/`, Definition of Done = those three gates,
 > tracker `jira` (from `QUACDS` in 38 of 80 subjects), CI `jenkins` (from the
 > `Jenkinsfile`), git host `github`.
+>
+> `.gitignore` gains `.plot/state/`, `.plot/logs/` and `.plot/agents/`, each
+> with a comment: the board's pid, port and log, the in-session approval log
+> and the agent registry are machine-local runtime state.
+
+**The runtime-state lines are part of every proposal**, whether or not a
+worktree root is proposed. Name them in the `.gitignore` preview, so the one
+confirmation covers them. Without them, starting the board and one in-session
+approval leave untracked files in `git status`, and the next `git add -A`
+commits a pid and a console log. The rest of `.plot/` (briefs, templates,
+panels, the review hold, `agent-settings.json`) is project content, and the
+command does not ignore it.
 
 Then ask only what the probe **could not** answer:
 
@@ -128,7 +140,7 @@ Then ask only what the probe **could not** answer:
   like it might have one elsewhere (e.g. a Jira URL in the hub doc).
 - **What is canonical** — only when `existing_systems` shows other planning
   systems. Ask which stays authoritative; **never propose moving files.**
-- **The worktree root** — where the desks sit, one git worktree for each branch in work. Propose it **only where the repository shows a signal for several agents**, and put `worktreeRoot` in the answers file only then. A person with one repository and one session uses no worktree root, so with no signal the proposal names no worktree root, no `.gitignore` line, and no commit record (step 4). Do not ask the person whether they run several agents: the repository already shows it.
+- **The worktree root** — where the desks sit, one git worktree for each branch in work. Propose it **only where the repository shows a signal for several agents**, and put `worktreeRoot` in the answers file only then. A person with one repository and one session uses no worktree root, so with no signal the proposal names no worktree root, no worktree-root `.gitignore` line, and no commit record (step 4). Do not ask the person whether they run several agents: the repository already shows it.
 
   Read the signals, in this order:
 
@@ -576,7 +588,7 @@ JSON
 
 **Every field is what step 2 confirmed, and `""` means *nobody answered*.** An
 empty `hub` lets the command read the probe's own list — one doc is not a
-question; two are, and it refuses. An empty `worktreeRoot` writes no key and no ignore line: it is the answer where step 2 read no signal for several agents. An empty `definitionOfDone` is **not** an
+question; two are, and it refuses. An empty `worktreeRoot` writes no key and no worktree-root ignore line: it is the answer where step 2 read no signal for several agents. An empty `definitionOfDone` is **not** an
 empty Definition: it is the unanswered question, and the command refuses. An
 empty `ticketPrefixes` is a **declined** proposal and refuses nothing: no
 `Ticket prefixes` key is written and the inbox stays instance-wide. An empty
@@ -600,7 +612,8 @@ that writes into a repository Plot does not own, which makes a wrong write the
 most expensive one Plot performs.
 
 **Read what it printed and say it.** The JSON on stdout carries the keys that
-landed, the `.gitignore` line, and a `gaps` list — a `Tracker:` with no base
+landed, the `.gitignore` entries (`ignoreLines`) and the text appended for them
+(`ignoreAppend`, empty where the file held every line), and a `gaps` list — a `Tracker:` with no base
 URL, a `CI:` refused because both signals were found. Those are what the
 adopted repository has to announce; report each one.
 
@@ -613,8 +626,9 @@ adopted repository has to announce; report each one.
 | `answer-missing` | the Definition of Done is unanswered | put the gates in `definitionOfDone` |
 | unreadable input | the answers file is not JSON | it names the file and the parse error |
 
-A refusal writes nothing at all — not the section, not the `.gitignore` line.
-`--dry-run` prints both without writing either.
+A refusal writes nothing at all — not the section, not the `.gitignore` lines.
+`--dry-run` prints both, the `.gitignore` text under `--- would append to
+.gitignore:`, without writing either.
 
 **The posture keys are still yours to add** (`Plan PRs`, `Implementation
 home`, `Hosts plans`), and only where the answers are not the default: an
@@ -623,8 +637,11 @@ command writes the keys the rule decides and no others, so these are a
 deliberate second edit rather than a gap.
 
 **The `.gitignore` line comes with the `Worktree root`** and the command writes
-it — the half of that decision that cannot be skipped. It appends and never
-rewrites, skips a line already there, and writes none at all for an absolute
+it — the half of that decision that cannot be skipped. The runtime-state lines
+(`.plot/state/`, `.plot/logs/`, `.plot/agents/`) come with every adoption,
+with or without a root. It appends and never
+rewrites, skips a line already there, ends a last line that has no newline
+before it appends, and writes no root line at all for an absolute
 root, which lies outside the repository and needs no rule.
 
 **THIS IS A FILE ADOPTION HAS NEVER TOUCHED**, and it is worth pausing on.
