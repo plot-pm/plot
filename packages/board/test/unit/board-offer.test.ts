@@ -13,14 +13,16 @@ const PROBE = JSON.stringify({
 });
 const STARTED = answered('Plot board: http://localhost:7781\n');
 const TIMED_OUT = failed<string>('plot-boardctl: the board did not answer /api/board\n');
+const ANOTHER = failed<string>('a board already holds port 7781 (pid 9)\n  it serves ANOTHER checkout (/elsewhere), not /here\n');
 const STATUS = failed<string>('port: 7781\npidfile: none\nanswers: no\n');
 
-/** A board that answers the probe and status as given and every start from `starts`, in order. */
-const fake = (starts: PortResult<string>[], probe: PortResult<string> = answered(PROBE)) => {
+/** A board that answers the probe and status as given, every start from `starts` and every port choice from `ports`, in order. */
+const fake = (starts: PortResult<string>[], probe: PortResult<string> = answered(PROBE), ports: PortResult<number>[] = []) => {
   const calls: string[] = [];
   const scripts: BoardControl = {
     probe: async () => (calls.push('probe'), probe),
-    start: async () => (calls.push('start'), starts.shift() ?? TIMED_OUT),
+    start: async (port) => (calls.push(port === undefined ? 'start' : `start ${port}`), starts.shift() ?? TIMED_OUT),
+    secondPort: async () => (calls.push('secondPort'), ports.shift() ?? failed<number>('no port')),
     status: async () => (calls.push('status'), STATUS),
   };
   return { scripts, calls };
@@ -98,16 +100,48 @@ describe('run', () => {
   });
 
   it('broken: prints the reason, the status and the retry line after two failed starts', async () => {
-    const foreign = failed<string>('port 7781 is in use: it serves ANOTHER checkout (/elsewhere)\n');
+    const foreign = failed<string>('a board already holds port 7781 (pid 9)\n  it did not answer /api/board, so whose it is cannot be told\n');
     const { scripts, calls } = fake([foreign, foreign]);
     const got = await drive(['--answer', 'yes'], false, scripts);
     expect(got.code).toBe(1);
     expect(got.lines).toContain('The board did not answer /api/board (run 2 of 2):');
-    expect(got.lines).toContain('  port 7781 is in use: it serves ANOTHER checkout (/elsewhere)');
+    expect(got.lines).toContain('    it did not answer /api/board, so whose it is cannot be told');
     expect(got.lines).toContain('/plot-board --status says:');
     expect(got.lines).toContain('  answers: no');
     expect(got.lines.at(-1)).toBe('Retry: /plot-board --start');
     expect(calls).toEqual(['probe', 'start', 'start', 'status']);
+  });
+
+  it("another checkout's board: starts on the chosen port in the same attempt and names it", async () => {
+    const { scripts, calls } = fake([ANOTHER, answered('Plot board: http://localhost:7790\n')], answered(PROBE), [answered(7790)]);
+    const got = await drive(['--answer', 'yes'], false, scripts);
+    expect(got.code).toBe(0);
+    expect(got.lines.slice(1)).toEqual([
+      'Board: http://localhost:7790 (run 1 of 2)',
+      "Another checkout's board holds the configured port, so this board runs on port 7790.",
+      'Pass --port 7790 to /plot-board --status and --stop.',
+    ]);
+    expect(calls).toEqual(['probe', 'start', 'secondPort', 'start 7790']);
+  });
+
+  it('a move that fails is retried as the second attempt, choosing the port again', async () => {
+    const { scripts, calls } = fake(
+      [ANOTHER, TIMED_OUT, ANOTHER, answered('Plot board: http://localhost:7792\n')],
+      answered(PROBE),
+      [answered(7791), answered(7792)],
+    );
+    const got = await drive(['--answer', 'yes'], false, scripts);
+    expect(got.code).toBe(0);
+    expect(got.lines).toContain('Board: http://localhost:7792 (run 2 of 2)');
+    expect(calls).toEqual(['probe', 'start', 'secondPort', 'start 7791', 'start', 'secondPort', 'start 7792']);
+  });
+
+  it('no port to move to keeps the refusal', async () => {
+    const { scripts, calls } = fake([ANOTHER, ANOTHER]);
+    const got = await drive(['--answer', 'yes'], false, scripts);
+    expect(got.code).toBe(1);
+    expect(got.lines).toContain('    it serves ANOTHER checkout (/elsewhere), not /here');
+    expect(calls).toEqual(['probe', 'start', 'secondPort', 'start', 'secondPort', 'status']);
   });
 
   it('names a failed sign-in with the login command, and runs none', async () => {

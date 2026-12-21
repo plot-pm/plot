@@ -7,6 +7,7 @@ import {
   BOARD_START_ATTEMPTS,
   boardOfferAction,
   boardStartVerdict,
+  heldByAnotherCheckout,
 } from '@plot-pm/domain/rules/board-offer';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -26,9 +27,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  * `PLOT-UNASKED:` line and starts nothing (`boardOfferAction`). On yes it runs
  * `plot-board-probe.sh` and reports the artifact and the git host's sign-in,
  * then runs `plot-boardctl.sh --start`, which proves a start by fetching
- * `/api/board`. A failed start is retried once (`boardStartVerdict`); after the
- * second failure it prints `plot-boardctl.sh --status` and the command to
- * retry.
+ * `/api/board`. Where that start refuses because another checkout's board
+ * holds the port (`heldByAnotherCheckout`), the same attempt starts again on
+ * the port `BoardControl.secondPort` chooses and names that port. A failed
+ * attempt is retried once (`boardStartVerdict`); after the second failure it
+ * prints `plot-boardctl.sh --status` and the command to retry.
  *
  * Exits 0 where the board answers, the person declined, or nobody was present;
  * 1 where the board did not answer; 2 on an unreadable argument.
@@ -122,6 +125,22 @@ const indented = (text: string): string[] =>
   text.split('\n').filter((l) => l.trim() !== '').map((l) => `  ${l}`);
 
 /**
+ * Runs one start attempt: the start on the configured port, and where another
+ * checkout's board holds that port, a second start on the port the board
+ * control chooses.
+ *
+ * @param board - starts the board.
+ * @returns the last start's answer, and the port it was given where it moved.
+ */
+const attempt = async (board: BoardControl): Promise<{ last: PortResult<string>; moved?: number }> => {
+  const first = await board.start();
+  if (first.ok || !heldByAnotherCheckout(textOf(first))) return { last: first };
+  const port = await board.secondPort();
+  if (!port.ok) return { last: first };
+  return { last: await board.start(port.value), moved: port.value };
+};
+
+/**
  * Answers the board question.
  *
  * @param argv - the arguments after the script name.
@@ -176,10 +195,15 @@ export const run = async (
 
   const proved: boolean[] = [];
   let last: PortResult<string> = { ok: false, why: 'failed' };
+  let moved: number | undefined;
   for (;;) {
     const verdict = boardStartVerdict(proved);
     if (verdict.verdict === 'answers') {
       write(`Board: ${startedUrl(last)} (run ${verdict.run} of ${BOARD_START_ATTEMPTS})`);
+      if (moved !== undefined) {
+        write(`Another checkout's board holds the configured port, so this board runs on port ${moved}.`);
+        write(`Pass --port ${moved} to /plot-board --status and --stop.`);
+      }
       return 0;
     }
     if (verdict.verdict === 'broken') {
@@ -190,7 +214,7 @@ export const run = async (
       write('Retry: /plot-board --start');
       return 1;
     }
-    last = await board.start();
+    ({ last, moved } = await attempt(board));
     proved.push(startedUrl(last) !== '');
   }
 };

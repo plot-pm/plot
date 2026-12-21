@@ -65,3 +65,21 @@ export const boardStartVerdict = (proved: readonly boolean[]): BoardStartVerdict
   if (proved.length < BOARD_START_ATTEMPTS) return { verdict: 'retry', run: proved.length + 1 };
   return { verdict: 'broken', run: proved.length };
 };
+
+/**
+ * The sentence `plot-boardctl.sh --start` prints where the port it would use
+ * is held by a board that serves a different checkout.
+ */
+export const ANOTHER_CHECKOUT_REFUSAL = 'it serves ANOTHER checkout';
+
+/**
+ * Whether a refused start names another checkout's board as the holder of its port.
+ *
+ * Only that holder earns a start on another port. A holder that answers no
+ * `/api/board`, this checkout's own board, and a reason that cannot be read
+ * all answer `false`.
+ *
+ * @param reason - the refused start's output, `''` where it named none.
+ * @returns `true` where the output names another checkout's board.
+ */
+export const heldByAnotherCheckout = (reason: string): boolean => reason.includes(ANOTHER_CHECKOUT_REFUSAL);

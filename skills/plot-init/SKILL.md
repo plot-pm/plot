@@ -43,7 +43,7 @@ and changes nothing.
 | 2b. State branch | Mid | One script call, JSON out. Wording the proposal and the delete offer is judgment; every decision — restricted, unverified, non-branch warning — is `proposeStateBranch`'s, and an unverified answer is never read as unrestricted |
 | 4. Offer extensions | Mid | Deciding what the repo actually needs |
 | 5. Verify and summarise | Small | Read back what landed |
-| 6. Offer the board | Small | One question and one script call: `plot-board-offer.mjs` probes, starts and proves the board. What the answer calls for and when a start is broken are `boardOfferAction`'s and `boardStartVerdict`'s |
+| 6. Offer the board | Small | One question and one script call: `plot-board-offer.mjs` probes, starts and proves the board. What the answer calls for, when a start is broken and whether another checkout's board holds the port are `boardOfferAction`'s, `boardStartVerdict`'s and `heldByAnotherCheckout`'s |
 
 > **User interaction:** Use `AskUserQuestion` (Claude Code) / `ask_question` (Cursor).
 >
@@ -879,8 +879,8 @@ node ../plot/scripts/board/plot-board-offer.mjs --answer yes   # or --answer no
 
 **Print what it prints, and read its exit code.** It performs `/plot-board-setup`'s steps and `/plot-board --start`, and decides nothing in this skill:
 
-- **On yes** it runs `plot-board-probe.sh`, prints the artifact source, and names the git host's CLI where its sign-in failed (`Run \`gh auth login\``) or could not be read. It runs `plot-boardctl.sh --start`, which proves the start by fetching `/api/board`, and prints `Board: <url> (run <n> of 2)`. Exit 0. A board on the port that serves another checkout is a refusal naming that checkout; the entry never stops it.
-- **Where the board does not answer**, it retries the start once, because a cold first start can exceed the fetch bound. After the second failure it prints which run the report describes, the start's own output, what `plot-boardctl.sh --status` says, and `Retry: /plot-board --start`. Exit 1. A board that did not start does not fail the adoption: report the lines and continue.
+- **On yes** it runs `plot-board-probe.sh`, prints the artifact source, and names the git host's CLI where its sign-in failed (`Run \`gh auth login\``) or could not be read. It runs `plot-boardctl.sh --start`, which proves the start by fetching `/api/board`, and prints `Board: <url> (run <n> of 2)`. Exit 0. Where the port is held by a board that serves another checkout, the same attempt starts this checkout's board on another port: the port this checkout's recorded board already listens on, else a free port on 127.0.0.1. The entry never stops the other board, and it does not rewrite `Board port`. It then prints the line `Pass --port <N> to /plot-board --status and --stop.`; report that line, because both commands read the key and the default and answer about the other board without it.
+- **Where the board does not answer**, it retries the start once, because a cold first start can exceed the fetch bound. A start on another port is a second call of the same attempt, not a third attempt. A port held by a process that answers no `/api/board` keeps its refusal: whose process it is cannot be told. After the second failure it prints which run the report describes, the start's own output, what `plot-boardctl.sh --status` says, and `Retry: /plot-board --start`. Exit 1. A board that did not start does not fail the adoption: report the lines and continue.
 - **On no** it prints the two commands and starts nothing:
 
   > Next, when you have work in flight:
