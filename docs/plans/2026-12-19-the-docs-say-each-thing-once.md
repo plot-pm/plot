@@ -73,7 +73,7 @@ A later docs site may render the reader homes without a rewrite (panel on PR #39
 
 ### One guide
 
-- `docs/one-guide-walks-the-path` — `docs/guide.md` holds the path in depth and the everyday use of Plot (plans, slices, approving, implementing, delivering, releasing, sprints, issues, the review gate as tier two, a Bitbucket repository), merged from `docs/adoption-guide.md`, `skills/plot/intro-to-using-plot.md` and `skills/plot/docs/quickstart.md`, each told once; those three files become pointers to it; the README's "Lifecycle" and "New to Plot?" link to it <!-- builds: docs/guide.md, three pointer files, README links --> <!-- tests: the link check passes; the docs-map test names guide.md as the one home of the lifecycle; a test fails where a pointer file holds more than its pointer --> <!-- waits: docs/the-readme-leads-with-the-path -->
+- `docs/one-guide-walks-the-path` — `docs/guide.md` holds the path in depth and the everyday use of Plot (plans, slices, approving, implementing, delivering, releasing, sprints, issues, the review gate as tier two, a Bitbucket repository), merged from `docs/adoption-guide.md`, `skills/plot/intro-to-using-plot.md` and `skills/plot/docs/quickstart.md`, each told once; those three files become pointers to it; the README's "Lifecycle" and "New to Plot?" link to it <!-- builds: docs/guide.md, three pointer files, README links --> <!-- tests: the link check passes; the docs-map test names guide.md as the one home of the lifecycle; a test fails where a pointer file holds more than its pointer --> <!-- waits: docs/the-readme-leads-with-the-path --> → #4376
 
 ### One reference
 
