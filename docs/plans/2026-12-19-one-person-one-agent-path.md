@@ -118,7 +118,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Init starts the board like plot-board
 
-- `bug/plot-init-starts-the-board-like-plot-board` — `/plot-init`'s board step runs the start route `/plot-board --start` runs, so a default port held by another project's board gives this project's board a free port and its URL; stop 1 of the measured path (#4351) <!-- builds: init's board step --> <!-- tests: fails first. With 7777 held by another checkout's board, init answering yes ends with this project's board answering /api/board on a free port -->
+- `bug/plot-init-starts-the-board-like-plot-board` — `/plot-init`'s board step runs the start route `/plot-board --start` runs, so a default port held by another project's board gives this project's board a free port and its URL; stop 1 of the measured path (#4351) <!-- builds: init's board step --> <!-- tests: fails first. With 7777 held by another checkout's board, init answering yes ends with this project's board answering /api/board on a free port --> → #4365
 
 ### Init speaks to one person
 
