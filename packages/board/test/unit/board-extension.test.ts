@@ -6,6 +6,7 @@ import { Readable } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { PluginRegistry } from '@plot-pm/domain/ports/plugin-registry';
+import type { ProjectEnabledPlugins } from '@plot-pm/domain/rules/plugin-switch';
 
 import { deliveryReadings } from '../../src/server/delivery-readings.ts';
 import {
@@ -14,6 +15,7 @@ import {
   handleExtensionRequest,
   loadBoardExtensions,
   ownRootOf,
+  projectEnabledPlugins,
   type LoadedExtension,
 } from '../../src/server/extensions.ts';
 import { registerPlanningReadings } from '../../src/server/planning-readings.ts';
@@ -397,5 +399,112 @@ describe('an extension declares the views it replaces', () => {
     const { extensions, lines } = await load(registryOf([outside]), own);
     expect(lines).toEqual([]);
     expect(extensionListing(extensions)).toEqual([{ id: 'delivery', label: 'Outside', client: true, replaces: ['release'] }]);
+  });
+});
+
+describe("the project's enabledPlugins turns a plugin's extension off", () => {
+  /** An extension module with the id `id` and no client. */
+  const moduleOf = (id: string): string => `export const id = '${id}';\nexport const label = '${id}';\nexport const routes = [];\n`;
+
+  /** A plugin root whose extension has the id `id`. */
+  const extensionRoot = (id: string): string => pluginRoot({ 'board-extension.json': '{"module":"ext.ts"}', 'ext.ts': moduleOf(id) });
+
+  /** A registry naming each root under `fixture-<i>@market`, installed at `scope` for `/repo`. */
+  const scopedRegistryOf = (roots: readonly string[], scope: 'user' | 'project' | 'local'): PluginRegistry => ({
+    read: () => ({
+      ok: true,
+      value: {
+        version: 2,
+        plugins: Object.fromEntries(
+          roots.map((root, i) => [`fixture-${i}@market`, [{ scope, installPath: root, ...(scope === 'user' ? {} : { projectPath: '/repo' }) }]]),
+        ),
+      },
+    }),
+  });
+
+  const loadWith = async (registry: PluginRegistry, enabledPlugins: ProjectEnabledPlugins, ownRoot: string | null = null) => {
+    const lines: string[] = [];
+    const extensions = await loadBoardExtensions({ registry, repoRoot: '/repo', ownRoot, log: (line) => lines.push(line), enabledPlugins });
+    return { ids: extensions.map((e) => e.id), lines };
+  };
+
+  it('does not load a user-scope extension set to false in the local settings, and loads its neighbour', async () => {
+    const registry = registryOf([extensionRoot('off'), extensionRoot('on')]);
+    const { ids, lines } = await loadWith(registry, { local: { 'fixture-0@market': false } });
+    expect(ids).toEqual(['on']);
+    expect(lines).toEqual(["[board] board extension skipped: plugin 'fixture-0@market' turned off in .claude/settings.local.json"]);
+  });
+
+  it('loads the same extension where no settings name it', async () => {
+    const registry = registryOf([extensionRoot('off'), extensionRoot('on')]);
+    expect((await loadWith(registry, {})).ids).toEqual(['off', 'on']);
+    expect((await load(registry)).extensions.map((e) => e.id)).toEqual(['off', 'on']);
+  });
+
+  it('names the project settings file where it turns the plugin off', async () => {
+    const { ids, lines } = await loadWith(registryOf([extensionRoot('off')]), { project: { 'fixture-0@market': false } });
+    expect(ids).toEqual([]);
+    expect(lines).toEqual(["[board] board extension skipped: plugin 'fixture-0@market' turned off in .claude/settings.json"]);
+  });
+
+  it('lets the local settings decide over the project settings', async () => {
+    const registry = registryOf([extensionRoot('one')]);
+    expect((await loadWith(registry, { local: { 'fixture-0@market': true }, project: { 'fixture-0@market': false } })).ids).toEqual(['one']);
+    expect((await loadWith(registry, { local: { 'fixture-0@market': false }, project: { 'fixture-0@market': true } })).ids).toEqual([]);
+  });
+
+  it('excludes a project- or local-scope install the same way', async () => {
+    for (const scope of ['project', 'local'] as const) {
+      const registry = scopedRegistryOf([extensionRoot('off'), extensionRoot('on')], scope);
+      expect((await loadWith(registry, {})).ids).toEqual(['off', 'on']);
+      expect((await loadWith(registry, { local: { 'fixture-0@market': false } })).ids).toEqual(['on']);
+    }
+  });
+
+  it("does not filter the running board's own root", async () => {
+    const own = extensionRoot('own');
+    const { ids } = await loadWith(registryOf([extensionRoot('other')]), { local: { 'fixture-0@market': false } }, own);
+    expect(ids).toEqual(['own']);
+  });
+});
+
+describe("projectEnabledPlugins reads the project's two settings files", () => {
+  const read = (files: Record<string, string>) => {
+    const repo = pluginRoot(files);
+    const lines: string[] = [];
+    return { repo, reading: projectEnabledPlugins(repo, (line) => lines.push(line)), lines };
+  };
+
+  it('reads enabledPlugins of both files', () => {
+    const { reading, lines } = read({
+      '.claude/settings.local.json': JSON.stringify({ enabledPlugins: { 'a@m': false } }),
+      '.claude/settings.json': JSON.stringify({ enabledPlugins: { 'b@m': true } }),
+    });
+    expect(reading).toEqual({ local: { 'a@m': false }, project: { 'b@m': true } });
+    expect(lines).toEqual([]);
+  });
+
+  it('reads nothing and logs nothing where both files are absent', () => {
+    const { reading, lines } = read({ 'README.md': 'no settings\n' });
+    expect(reading).toEqual({ local: undefined, project: undefined });
+    expect(lines).toEqual([]);
+  });
+
+  it('names an unparseable file once in the log and reads nothing from it', () => {
+    const { repo, reading, lines } = read({
+      '.claude/settings.local.json': '{"enabledPlugins": ',
+      '.claude/settings.json': JSON.stringify({ enabledPlugins: { 'a@m': false } }),
+    });
+    expect(reading).toEqual({ local: undefined, project: { 'a@m': false } });
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain(path.join(repo, '.claude', 'settings.local.json'));
+    expect(lines[0]).toContain('excludes no plugin');
+  });
+
+  it('loads an extension whose local settings file does not parse', async () => {
+    const { reading } = read({ '.claude/settings.local.json': '{' });
+    const root = pluginRoot({ 'board-extension.json': '{"module":"ext/index.ts"}', 'ext/index.ts': MODULE, 'client.mjs': CLIENT });
+    const extensions = await loadBoardExtensions({ registry: registryOf([root]), repoRoot: '/repo', ownRoot: null, log: () => {}, enabledPlugins: reading });
+    expect(extensions.map((e) => e.id)).toEqual(['release']);
   });
 });
