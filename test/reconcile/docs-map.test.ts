@@ -46,15 +46,7 @@ const READER_SET: SetRule[] = [
 // Raw HTML the test allows, by file and exact tag. Each tag allows one use; a
 // second use fails, and so does an entry whose tag the file no longer holds.
 type HtmlException = { file: string; tags: string[]; since: string; reason: string; removedBy: string };
-const HTML_EXCEPTIONS: HtmlException[] = [
-  {
-    file: 'README.md',
-    tags: ['<p align="center">', '<img src="assets/logo.svg" alt="Plot logo" width="160">', '</p>'],
-    since: '2026-12-20',
-    reason: 'the logo block; the README is owned by a slice in flight and this branch does not edit it',
-    removedBy: 'docs/the-readme-leads-with-the-path',
-  },
-];
+const HTML_EXCEPTIONS: HtmlException[] = [];
 
 // Code is not prose: fenced blocks and inline code spans are removed first, as
 // in docs-links.test.ts, with two CommonMark cases that rule does not read: a
