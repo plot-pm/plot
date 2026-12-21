@@ -153,7 +153,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Idea writes an approvable plan
 
-- `bug/plot-idea-writes-an-approvable-plan` — `/plot-idea` writes every slice under a `### ` heading, so the plan it creates passes `/plot-approve`'s slice check; stop 3 of the measured path (#4359) <!-- builds: plot-idea's plan write --> <!-- tests: fails first. A one-slice plan created the way plot-idea does passes the approval script's slice check -->
+- `bug/plot-idea-writes-an-approvable-plan` — `/plot-idea` writes every slice under a `### ` heading, so the plan it creates passes `/plot-approve`'s slice check; stop 3 of the measured path (#4359) <!-- builds: plot-idea's plan write --> <!-- tests: fails first. A one-slice plan created the way plot-idea does passes the approval script's slice check --> → #4372
 
 ### Init ignores Plot's runtime state
 
