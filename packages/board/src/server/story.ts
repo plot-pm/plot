@@ -3,7 +3,8 @@ import http from 'node:http';
 import path from 'node:path';
 import { MAIN_CHECKOUT_WRITER_ENV } from '@plot-pm/domain/rules/main-checkout-write';
 import { agentLogPath } from './agent-log.ts';
-import { readConfig, type BuildBoardOptions } from './board.ts';
+import { readAgentSettings, readConfig, type BuildBoardOptions } from './board.ts';
+import { agentSettingsBlock } from '@plot-pm/domain/rules/adoption';
 import { markBoardRun, readRunState, startBoardRun } from './board-run.ts';
 import { isSameOrigin, readJsonBody } from './http.ts';
 import { usableCommand, readIssue, lastLines, BODY_MAX, type IssueDetail } from './idea.ts';
@@ -136,6 +137,8 @@ function storyStatePath(repoRoot: string, number: number): string {
 export type StoryRefusal =
   /** No `Story command` is configured, so no agent can be started. */
   | 'no-story-command'
+  /** The agent settings record an install that does not exist, so a session would refuse every script call. */
+  | 'agent-settings-stale'
   /** Several homes are DECLARED, and which one is a question nobody answered. */
   | 'several-story-homes'
   /** This host has no issue read at all (Bitbucket) — see `plot-host.sh` exit 4. */
@@ -352,6 +355,7 @@ export interface StoryDeps {
  * | not localhost | it spawns an agent that writes to this disk |
  * | cross-origin | any page can POST to localhost; the binding cannot cover that |
  * | `no-story-command` | no script can do `/story-tracking`'s job; accepting the click and doing nothing is the silent failure |
+ * | `agent-settings-stale` | the agent settings record an install that no longer exists, so the session refuses every script call and stops; the same reading disables the button |
  * | `several-story-homes` | a missing story is recoverable; a story in the wrong home is referenced from elsewhere before anyone notices |
  * | `tracker-unsupported` | a host with no issue read cannot answer, and an action that cannot work must not be offered |
  * | `issue-unreadable` | an outage is not an answer — writing a story about a body nobody returned is the failure this repo keeps removing |
@@ -417,6 +421,13 @@ export async function handleStory(
       number,
       `no \`${STORY_COMMAND_KEY}\` in Plot Config — creating a story runs the /story-tracking SKILL, which no script can do; add the key or run /story-tracking yourself`,
     );
+    return;
+  }
+
+  // Read on every request, so an install removed after the page loaded refuses here.
+  const stale = agentSettingsBlock(await readAgentSettings(opts));
+  if (stale !== '') {
+    refuse(409, 'agent-settings-stale', number, stale);
     return;
   }
 

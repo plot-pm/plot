@@ -17,7 +17,7 @@ reproductions and all rows were checked again at `c8cd939b1`.
 Run:
 
 ```bash
-bash docs/domain/model/check.sh             # all 38 rows of cfg.tsv, three to four minutes; needs tools/tla2tools.jar, see tools/PIN.md
+bash docs/domain/model/check.sh             # all 37 rows of cfg.tsv, three to four minutes; needs tools/tla2tools.jar, see tools/PIN.md
 bash docs/domain/model/check.sh claim       # only the rows whose name starts with "claim"
 bash docs/domain/model/trace.sh booking-rule-design-redecides   # a stored counterexample, one line per step
 bash docs/domain/model/repro-booking.sh     # findings 1, 2 and 10 against the shipped bundles, in a sandbox; needs node
@@ -50,7 +50,6 @@ of row:
 - **caught**: one rule is switched, and each named property must be violated, each in a run of its own. A row
   named `…-today-…` switches to what the code does. A row named `…-rule-…` takes away a rule the code has, to show
   that the property depends on it. A row named `…-cost-…` shows a property that the target does not give either.
-  One row is none of the three: `claim-mixed-…` puts the code's two ways of claiming side by side.
 - **holds**: a named property that must hold in a switched config. It backs one sentence of this file.
 - **pass**: the target. No violation of any safety property of the spec, or of its liveness property.
 
@@ -69,9 +68,9 @@ Ten, in the order of the specs. "Confidence" is about the claim on the code, not
 | 1 | **A delivery checks the slices of the caller's checkout and writes onto the plan that the default branch holds.** A slice that reached the default branch after the checkout was last pulled is delivered unchecked. No race is needed, only a checkout that is behind. **Fixed:** `bookDelivery` (`packages/board/src/server/entry/deliver.ts:375`) asks whether the slices of the plan text in the booking worktree merged, on the first cut and on every retry (`:575`); the check on the checkout (`:493`) remains as the early refusal. Contract test: `test/reconcile/deliver-checks-the-booked-plan.test.ts`. | `booking-rule-deliver-checks-booking` | `packages/board/src/server/entry/deliver.ts:426` reads the plan from the caller's checkout, `:464` asks whether its slices merged; `:355` in the booking worktree decides the phase only; `:546` on a retry the same | high: reproduced, see below; fixed |
 | 2 | **`needs-design` decides from the checkout and replays its write onto whatever `State:` the default branch holds.** A plan that was approved, or delivered, on the default branch after the checkout was last pulled goes back to Design. **Fixed:** the booking asks `planNeedsDesign` again on the plan text of each cut (`packages/board/src/server/entry/needs-design.ts:287`), on the first cut and on every retry (`:523`); only a Draft plan moves, and the decision on the checkout (`:478`) remains as the early refusal. Contract test: `test/reconcile/needs-design-decides-on-the-booked-plan.test.ts`. | `booking-rule-design-redecides` (`LegalMoves`) | `entry/needs-design.ts:435` decides on the checkout's copy; `:471` cuts the booking at `origin/<default>`; `:478` applies the decided writes, on the first cut and on every retry; `:203` and `packages/domain/src/workflows/rendering.ts:162` overwrite any state value; `:247` checks only that the result reads `design` | high: reproduced, also from Delivered; fixed |
 | 10 | **The same replay puts the placeholder over a Spec section it never saw.** Where the checkout's plan has no Spec, the decided writes include "replace the Spec section with the placeholder"; onto a plan whose Spec was written since, that deletes it. The move itself is a legal Draft to Design, so nothing about the state looks wrong. **Fixed** with finding 2: the Spec reading comes from the text of each cut, so the placeholder goes only into an empty Spec. Same contract test. | `booking-rule-design-redecides` (`NoLostEdit`) | `packages/domain/src/workflows/needs-design.ts:234`-`:235` adds the section write when the read Spec is empty; `rendering.ts:121` replaces the section | high: reproduced. Found by the independent review; fixed |
-| 3 | **The claim that the implement skill teaches does not exclude.** It pushes a branch with no commit of its own. Two sessions that push the same commit both get exit 0, and so does a session that pushes a newer default-branch commit over the first one's ref. The skill says "pushing a ref that already exists is rejected"; `docs/board-domain-model.md` says why that is false for exactly this push. | `claim-today-bare-ref`, `claim-today-bare-ref-same-commit`, `claim-today-bare-ref-newer-commit`; `claim-push.sh` lines 2 and 3 | `skills/plot-implement/SKILL.md:155`-`:156` (the push), `:159`-`:160` (the sentence); `docs/board-domain-model.md:149`-`:153`; the exclusive form `Refs.claimBranch` (`packages/domain/src/adapters/refs/refs-remote-git.ts:65`) has no caller in this repository | high: run on git 2.56 |
-| 4 | **A slice claimed that way does not read as claimed.** While the ref sits at the default branch's tip it reads `open`, and an eligible slice with an `open` branch is claimable. Once the default branch has moved on, the ref is behind it and the host's answer decides; with no host to ask it reads `merged`. | `claim-today-bare-ref` (`OwnedIsNotFree`), for the first case | `packages/domain/src/rules/branch-state.ts:367` (`open`), `:378` (`merged`); `packages/domain/src/rules/eligible.ts:207` | high, by reading |
-| 5 | **`Refs.claimBranch` answers `won` over a branch that exists but has no commit of its own.** The claim commit is a fast-forward of a bare ref. It matters once the two ways of claiming meet. | `claim-mixed-claim-over-bare-ref`; `claim-push.sh` line 4 | `refs-remote-git.ts:82` | high: run on git; low impact while it has no caller |
+| 3 | **The claim that the implement skill teaches does not exclude.** It pushes a branch with no commit of its own. Two sessions that push the same commit both get exit 0, and so does a session that pushes a newer default-branch commit over the first one's ref. The skill says "pushing a ref that already exists is rejected"; `docs/board-domain-model.md` says why that is false for exactly this push. **Fixed** in #4364: the skill's block builds an empty `plot: claim <branch>` commit with a `claim-id:` nonce, which is what `Refs.claimBranch` builds, and pushes it with an empty lease (`skills/plot-implement/SKILL.md:155`-`:157`); its sentence says which push is rejected (`:167`). Contract test: `test/reconcile/skill-prose.test.ts`. | `claim-rule-commit`, `claim-rule-commit-same-base`, `claim-rule-commit-newer-base`; `claim-push.sh` lines 2 and 3 | before the fix: `skills/plot-implement/SKILL.md:155`-`:156` (the push), `:159`-`:160` (the sentence); `docs/board-domain-model.md:149`-`:153` | high: run on git 2.56; fixed |
+| 4 | **A slice claimed that way does not read as claimed.** While the ref sits at the default branch's tip it reads `open`, and an eligible slice with an `open` branch is claimable. Once the default branch has moved on, the ref is behind it and the host's answer decides; with no host to ask it reads `merged`. | `claim-rule-commit` (`OwnedIsNotFree`), for the first case | `packages/domain/src/rules/branch-state.ts:367` (`open`), `:378` (`merged`); `packages/domain/src/rules/eligible.ts:207` | high, by reading |
+| 5 | **`Refs.claimBranch` answers `won` over a branch that exists but has no commit of its own.** The claim commit is a fast-forward of a bare ref. It matters once the two ways of claiming meet. **Fixed** in #4364: the push carries `--force-with-lease=<ref>:`, so the remote refuses it wherever the branch exists (`refs-remote-git.ts:83`). The row `claim-mixed-claim-over-bare-ref` is removed: both builders now build the claim commit. Tests: `packages/domain/test/refs-remote-tip.test.ts`, a bare ref at the base and at an older base. | `claim-push.sh` line 4 | before the fix: `refs-remote-git.ts:82` | high: run on git; fixed |
 | 6 | **On Bitbucket the merge is not tied to the head that was checked.** The script reads the head, compares, and then merges with no condition; a push in between is merged unreviewed. The code says so itself: the host's merge endpoint takes no head. | `merge-today-bitbucket-rereads` | `skills/plot/scripts/plot-host.sh:3344`-`:3347`; on GitHub the host compares (`:3341`) | high; a known limit, here with its trace |
 | 7 | **A hold written while a merge run is between its read and its merge call does not stop it.** The run reads the hold once. Reading it a second time narrows the window and does not close it: only the host could refuse at the moment of the merge. The same holds for a default branch that turns red. | `merge-cost-held-at-merge`, `merge-cost-held-at-merge-read-twice`, `merge-holds-host-enforces-hold`, `merge-cost-red-at-merge` | `packages/domain/src/workflows/hand-merge.ts:214` (the one read of the hold), `:232` (only the head is read again), `:238` (the merge call) | high; a limit of any rule that reads a file, not a slip |
 | 8 | **A release finish that dies after its push does not tell the tracker when it is run again.** The rerun finds nothing left to book, answers `already-released` and returns before the tracker step. A delivery in the same position does run its later steps again. A repair exists, one plan at a time: `plot-deliver.mjs --release <version> <slug>` accepts a Released plan and reaches its tracker step. Nothing found in the release skill sends a person there. | `rerun-today-release-finish`, `rerun-live-today-release-finish` | `packages/board/src/server/entry/release-finish.ts:461`-`:464` returns; `:488` is the tracker step; `entry/deliver.ts:585` (delivery) and `:1050` (per-plan release) are reached after a push with nothing to commit | medium: by reading, not run |
@@ -229,21 +228,22 @@ What this spec shows:
 
 The remote holds the default branch, which moves, and the slice's branch ref. A starter fetches, builds a commit
 for the branch and pushes it; exit 0 is the whole answer it gets. Git takes a push when the ref is absent or the
-new commit descends from the one the ref points at. [`claim-push.sh`](claim-push.sh) checks the seven cases the
-model uses on real git.
+new commit descends from the one the ref points at. [`claim-push.sh`](claim-push.sh) checks nine cases on real git.
+The code pushes the claim with an empty lease, which git takes only where the ref is absent (line 4). The spec keeps
+the plain rule for a claim commit; the two differ only for a claim over a bare ref, and no remaining row has a bare
+ref and a claim commit together.
 
 | Property | Says | Fails in |
 |---|---|---|
-| `OneOwner` | At most one session believes it owns the slice. | the skill's bare ref (finding 3); a bare ref and a claim commit together (finding 5); a claim commit with no nonce |
-| `OwnedIsNotFree` | A slice someone owns does not read as free on the board. | the skill's bare ref (finding 4) |
+| `OneOwner` | At most one session believes it owns the slice. | a bare ref (finding 3, fixed); a claim commit with no nonce |
+| `OwnedIsNotFree` | A slice someone owns does not read as free on the board. | a bare ref (finding 4) |
 
 | Row | Switched against the target | TLC | States |
 |---|---|---|---|
 | `claim-witness` | nothing; 4 "never" invariants | all violated | 26 |
-| `claim-today-bare-ref` | the branch points at the default branch's commit (the skill) | `OneOwner`, `OwnedIsNotFree` | 13 |
-| `claim-today-bare-ref-same-commit` | the same, and the default branch does not move | `OneOwner` | 11 |
-| `claim-today-bare-ref-newer-commit` | the same; the property allows two owners of one commit | `OwnersShareACommit` | 86 |
-| `claim-mixed-claim-over-bare-ref` | one starter pushes a bare ref, the other a claim commit | `OneOwner` | 12 |
+| `claim-rule-commit` | the branch points at the default branch's commit (the skill before finding 3 was fixed) | `OneOwner`, `OwnedIsNotFree` | 13 |
+| `claim-rule-commit-same-base` | the same, and the default branch does not move | `OneOwner` | 11 |
+| `claim-rule-commit-newer-base` | the same; the property allows two owners of one commit | `OwnersShareACommit` | 86 |
 | `claim-rule-nonce` | a claim commit carries no nonce | `OneOwner` | 73 |
 | `claim-holds-without-the-look` | no starter looks for the branch before it pushes; three starters | both **hold** | 717 |
 | **`claim-target`** | — (`Refs.claimBranch`, and the starter looks first); three starters | **no violation** | 1 077 |
@@ -252,19 +252,20 @@ model uses on real git.
 
 What this spec shows:
 
-1. **The repository holds both the wrong claim and the right one.** The skill's code block is the bare ref
-   (finding 3). `docs/board-domain-model.md:149` describes the failure in the skill's own words ("both
-   dispatchers believe they own the branch") and says the claim carries an empty commit. `Refs.claimBranch` is
-   that commit, with a nonce, and nothing in this repository calls it. The target is the code that exists.
+1. **The skill and `Refs.claimBranch` build one claim.** Until #4364 the skill's code block was the bare ref
+   (finding 3), while `docs/board-domain-model.md:150` described that failure ("both dispatchers believe they own
+   the branch") and `Refs.claimBranch` built the claim commit with a nonce. Both now build and push the same
+   commit. The target is that code.
 2. **Two bare-ref traces, and the second is the one people do not expect**
-   (`trace.sh claim-today-bare-ref-newer-commit`, 7 states): a pull request merges between the two fetches, the
+   (`trace.sh claim-rule-commit-newer-base`, 7 states): a pull request merges between the two fetches, the
    second starter pushes the *newer* commit, and the push is a fast-forward. So even "the second push is from a
    different commit" does not save the bare ref.
 3. **Looking first is not the lock.** The look and the push are two steps, so with the bare ref both starters
    look, see nothing, and push. With the claim commit the look is not needed for safety
    (`claim-holds-without-the-look`); it is only what turns "lost" into "resume this branch".
 4. **The nonce is needed** (`claim-rule-nonce`): without it two claims built from one base are the same commit,
-   and a push of a commit the remote holds succeeds. The comment at `refs-remote-git.ts:69` says so; the row is
+   and a push of a commit the remote holds succeeds. The comment at `refs-remote-git.ts:71` says so, and `claim-push.sh` line 9
+   checks the push; the row is
    that sentence checked.
 
 `OwnedIsNotFree` is close to a definition: it says how the board reads a ref, and it is in the list because the
@@ -335,7 +336,7 @@ two steps.
 | A host with no answer is neither merged nor unmerged | safety | a failed host call | `deliverability.ts:359` | `Booking` |
 | The merged commit is the reviewed commit | safety | a push during the merge | the host's head condition on GitHub (`plot-host.sh:3341`) | `HandMerge` |
 | A held pull request is not merged | safety | a hold written during a merge run | `hand-merge.ts:129`, read once | `HandMerge` |
-| One owner per slice branch | safety | two sessions, two machines | the push of a commit the remote does not have | `Claim` |
+| One owner per slice branch | safety | two sessions, two machines | the push of a commit the remote does not have, to a ref that is absent | `Claim` |
 | A crashed command can be finished by running it again | liveness | a crash between two steps | per command | `CrashRerun` |
 | A `State:` change reaches a commit only through its owning command | safety | a hand edit; a receipt left over from an earlier run | the state gate and its receipts (`skills/plot/scripts/plot-state-receipt.sh`: a receipt is a path and a value, with no expiry and no tie to the text) | no: one machine, one step at a time; a test of the gate covers it better. Worth a second look: what spends the receipt a command leaves when it commits by itself |
 | A release is approved once, by a person, for one head | safety | a replayed proof; a second request | the challenge store (`packages/board/src/server/passkey-challenges.ts`) | no: a single-process map with a synchronous take; a unit test covers it |
@@ -369,7 +370,7 @@ reading of the code by one reader. That the code does what an action says is for
 ## What this costs to keep
 
 - **Tooling**: Java and one jar of 2.3 MB, pinned by checksum, not in git. No build, no package.
-- **Run time**: all 38 rows in three to four minutes on two workers (200 s on a clean clone); three rows of over three million states take most
+- **Run time**: all 37 rows in three to four minutes on two workers (200 s on a clean clone); three rows of over three million states take most
   of it. Nothing here belongs in CI yet: the specs do not read the code, so a green run says nothing about a
   change to the code.
 - **Drift**: a spec goes stale the moment the protocol it models changes. [`cites.tsv`](cites.tsv) lists the lines

@@ -1,11 +1,11 @@
 /**
- * The tier group of a Delivery tab Work items row, the label a row carries, and
+ * The tier group of a Delivery tab Work items row, the tier cell a row carries, and
  * the text of each tier group's heading, while the sprint filter is on.
  *
  * @concept sprint-tier
  */
 import type { ScopeTier } from './release-scope.ts';
-import { tierHeading, tierOfRow, type TierPlanReading, type TierSprint } from './sprint-tier.ts';
+import { tierCell, tierHeading, tierOfRow, type TierCell, type TierPlanReading, type TierSprint } from './sprint-tier.ts';
 
 /** A Work items tier group: one of the three tiers, or `no-tier` for a row the selected sprint gives no tier. */
 export type TierGroupKey = ScopeTier | 'no-tier';
@@ -13,36 +13,32 @@ export type TierGroupKey = ScopeTier | 'no-tier';
 /** The tier groups in the order the Work items section lists them. */
 export const TIER_GROUP_ORDER: readonly TierGroupKey[] = ['must', 'should', 'could', 'no-tier'];
 
-/** A row's tier label and its emphasis. A `secondary` label may hide where its row lacks room. */
-export interface TierLabel {
-  readonly text: string;
-  readonly emphasis: 'secondary';
-}
-
-const TIER_OF_WORD: Readonly<Record<string, ScopeTier>> = { Must: 'must', Should: 'should', Could: 'could' };
+/** A row's tier cell: its key, its letter, its label and its sort rank. */
+export type TierLabel = TierCell;
 
 /**
- * The tier label a row carries while the sprint filter is on.
+ * The tier cell a Work items row carries while the sprint filter is on.
+ *
+ * With exactly one sprint selected the row carries no cell, because its tier
+ * group heading names the tier. With two or more the label names the sprint
+ * that gives the tier: `Must — Sprint One`.
  *
  * @param plan - the row's plan slug; `''` for a row with no plan.
  * @param selected - the sprint slugs `deliveryScope` gives as its selection.
  * @param sprints - the Active sprints keyed by sprint slug.
- * @returns the text {@link tierOfRow} gives, marked `secondary`; `null` where `tierOfRow` gives none.
+ * @returns `null` where `selected` holds fewer than two sprints; otherwise the cell {@link tierOfRow} gives, empty where it gives no tier.
  */
 export const tierLabelOf = (
   plan: string,
   selected: readonly string[],
   sprints: ReadonlyMap<string, TierSprint>,
-): TierLabel | null => {
-  const text = tierOfRow(plan, selected, sprints);
-  return text === null ? null : { text, emphasis: 'secondary' };
-};
+): TierLabel | null =>
+  selected.length < 2 ? null : tierCell(tierOfRow(plan, selected, sprints), true);
 
 /**
  * The tier group a plan's rows land in, with exactly one sprint selected.
  *
- * The group is the tier {@link tierOfRow} names for the plan, so a row's group
- * and its label always agree.
+ * The group is the tier {@link tierOfRow} names for the plan.
  *
  * @param plan - the row's plan slug; `''` for a row with no plan.
  * @param selected - the sprint slugs `deliveryScope` gives as its selection.
@@ -55,8 +51,7 @@ export const tierGroupOf = (
   sprints: ReadonlyMap<string, TierSprint>,
 ): TierGroupKey => {
   if (selected.length !== 1) return 'no-tier';
-  const word = tierOfRow(plan, selected, sprints);
-  return (word === null ? undefined : TIER_OF_WORD[word]) ?? 'no-tier';
+  return tierOfRow(plan, selected, sprints)?.tier ?? 'no-tier';
 };
 
 /**

@@ -504,7 +504,7 @@ test('a Delivery-tab path selects delivery, and another board path does not', ()
   for (const file of [
     'packages/board/src/app/components/AgentList.tsx',
     'packages/board/test/catalogue/states.ts',
-    'docs/superpowers/specs/2026-11-16-delivery-tab-mockups/fleet-section-v3.html',
+    'docs/internal/superpowers/specs/2026-11-16-delivery-tab-mockups/fleet-section-v3.html',
   ]) {
     const out = map({ changed: `${file}\n`, selection: answer({ suites: ['.'], checks: [always] }) });
     assert.equal(out.delivery, 'true', file);

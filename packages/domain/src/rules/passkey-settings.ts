@@ -37,6 +37,8 @@ export interface PasskeyRegistration {
   rpId?: string | null;
   /** The declared `https://` origins that carry a passkey of their own. */
   origins?: string[];
+  /** The declared origins among `origins` that hold a stored credential. */
+  registeredOrigins?: string[];
 }
 
 /** A control's state: enabled, or disabled with the reason. */
@@ -48,6 +50,12 @@ export interface PasskeyControl {
 /** The button that issues an enrolment code for one declared origin. */
 export interface EnrolmentButton extends PasskeyControl {
   /** The declared origin the code lets register. */
+  readonly origin: string;
+}
+
+/** The button that removes the stored credential of one declared origin. */
+export interface RemoveButton extends PasskeyControl {
+  /** The declared origin whose credential the button removes. */
   readonly origin: string;
 }
 
@@ -67,6 +75,13 @@ export interface PasskeySettings {
   code: PasskeyControl | null;
   /** One button per declared origin that carries a passkey, issuing that origin's enrolment code. */
   enrol: EnrolmentButton[];
+  /**
+   * What a Replace sends as its proof: `code` where the enrolment code proves the person, `assertion`
+   * where the registered credential must sign, `null` while the action is not Replace.
+   */
+  replaceProof: 'code' | 'assertion' | null;
+  /** One button per declared origin that holds a stored credential, removing that credential. */
+  remove: RemoveButton[];
 }
 
 const SHORT_ID = 12;
@@ -83,16 +98,20 @@ const SHORT_ID = 12;
  * reason as the notice, no action and no marker. Only `registered: false` sets the marker.
  * On a declared origin the code field is enabled and every enrolment button is disabled, because only
  * `http://localhost:<port>` issues a code; on `http://localhost:<port>` the reverse holds.
+ * A Replace on a declared origin takes the enrolment code as its proof (`replaceProof: 'code'`); on
+ * `http://localhost:<port>` it takes an assertion from the registered credential.
+ * One remove button stands for each origin in both `held.registeredOrigins` and `held.origins`: enabled on
+ * `http://localhost:<port>`, disabled with the reason on a declared origin.
  * A credential id longer than 12 characters is cut to its first 12 followed by `…`.
  * `registeredAt` is shown in the reader's local time; a value that does not parse is shown as given.
  */
 export const passkeySettings = (held: PasskeyRegistration | null, origin: string): PasskeySettings => {
   if (held === null) {
-    return { line: 'Reading the registered passkey…', action: null, credential: null, marker: false, notice: null, code: null, enrol: [] };
+    return { line: 'Reading the registered passkey…', action: null, credential: null, marker: false, notice: null, code: null, enrol: [], replaceProof: null, remove: [] };
   }
   const origins = held.origins ?? [];
   const away = passkeyOriginReason(origin, held.port, origins);
-  if (away !== null) return { line: '', action: null, credential: null, marker: false, notice: away, code: null, enrol: [] };
+  if (away !== null) return { line: '', action: null, credential: null, marker: false, notice: away, code: null, enrol: [], replaceProof: null, remove: [] };
   const local = `http://localhost:${held.port}`;
   const remote = origins.includes(origin);
   const code: PasskeyControl = remote
@@ -101,8 +120,11 @@ export const passkeySettings = (held: PasskeyRegistration | null, origin: string
   const enrol = origins.map((o): EnrolmentButton => remote
     ? { origin: o, state: 'disabled', reason: `only ${local} on the board's machine issues an enrolment code` }
     : { origin: o, state: 'enabled', reason: `issues a single-use code, valid 120 s, that lets ${o} register its own passkey` });
+  const remove = (held.registeredOrigins ?? []).filter((o) => origins.includes(o)).map((o): RemoveButton => remote
+    ? { origin: o, state: 'disabled', reason: `only ${local} on the board's machine removes a passkey` }
+    : { origin: o, state: 'enabled', reason: `deletes the passkey stored for ${o}; every other passkey stays` });
   if (!held.registered) {
-    return { line: 'No passkey registered', action: 'Register', credential: null, marker: true, notice: null, code, enrol };
+    return { line: 'No passkey registered', action: 'Register', credential: null, marker: true, notice: null, code, enrol, replaceProof: null, remove };
   }
   const id = held.credentialId ?? '';
   const at = held.registeredAt ? new Date(held.registeredAt) : null;
@@ -115,5 +137,7 @@ export const passkeySettings = (held: PasskeyRegistration | null, origin: string
     notice: null,
     code,
     enrol,
+    replaceProof: remote ? 'code' : 'assertion',
+    remove,
   };
 };

@@ -25,6 +25,7 @@ import { cachedPlanMetas, cachedRefs, freshWalkCache, readRefSnapshot, snapshotO
 import type { RefState } from '@plot-pm/domain/ports/refs';
 import { listRecordBlobs, readRecordFindings, resolveRecordRef, type RecordSource } from '@plot-pm/domain/workflows/record-listing';
 import { licensedSpike, spikeOf } from '@plot-pm/domain/rules/spike';
+import { agentSettingsInstall, type AgentSettingsReading } from '@plot-pm/domain/rules/adoption';
 import { unrecordedSlicePrs } from '@plot-pm/domain/rules/unrecorded-slice-prs';
 import { sliceRecordedPrs } from '@plot-pm/domain/rules/recorded-slice-prs';
 import { withClaimLines } from '@plot-pm/domain/rules/cross-repo-reference';
@@ -32,6 +33,7 @@ import { repoOfRemote } from '@plot-pm/domain/rules/slice-foreign-repo';
 import { newestChecklist } from '@plot-pm/domain/rules/release-checklist';
 import { branchPlanSet, cardBranchTips, divergedTips, type BranchPlanTree, type CardBranchTip } from '@plot-pm/domain/rules/branch-plans';
 import { panelDir } from '@plot-pm/domain/rules/panel';
+import { planCreated } from '@plot-pm/domain/rules/row-order';
 import { shapeGatesOf, type ShapeGates } from '@plot-pm/domain/rules/shape-gates';
 import { shapeReadingAt } from '@plot-pm/domain/rules/shape-reading';
 import { planShape, type ShapeLetter } from '@plot-pm/domain/rules/plan-shape';
@@ -389,59 +391,71 @@ export const scriptsFor = (opts: BuildBoardOptions): Scripts => configFor(opts);
  * Resolves the settings file every agent this process starts will receive, and
  * assigns it to the environment those agents inherit.
  *
- * Every agent-runner command is a `claude -p` session and inherits every
- * `SessionStart` hook the operator's plugins declare. Measured 2026-09-30, one
- * plugin's lockless sync ran three times at once at ~300% CPU each, the
- * 1-minute load reached 195, and the supervisor did not tick for 12 minutes. The
- * `Agent settings` key is how a project names what its agents start without.
+ * Reads the `Agent settings` key through {@link readConfigAsync}, resolves a
+ * relative value against `opts.repoRoot`, and checks that the file exists. On
+ * success it assigns the absolute path to `PLOT_AGENT_SETTINGS`. It never
+ * writes the file: only `/plot-init` does. Every agent
+ * command interpolates `${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"}`,
+ * and every agent spawn inherits this process's environment, so no spawn site
+ * reads the key itself.
  *
- * **NO SPAWN SITE IS EDITED.** This sets `PLOT_AGENT_SETTINGS` once and the ten
- * agent-runner spawns inherit it: eight spread `process.env` into their `env`,
- * and two pass no `env` at all. Teaching each site to append `--settings` would
- * need a rule recognising `claude` inside `PLOT_UNATTENDED=1 claude -p …`,
- * `env …`, an absolute path, a wrapper and `npx`. A variable needs no
- * recognition, and each configured command interpolates
- * `${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"}` itself.
+ * The board calls it at startup, and `entry/main.ts` calls it again because
+ * `plot-ask.mjs fleet` dispatches agents from its own process.
  *
- * **ONE FUNCTION, TWO PROCESSES.** The board assigns it at startup and
- * `entry/main.ts` assigns it again, because `plot-ask.mjs fleet` runs
- * `maybeAutoDispatch` in its OWN node process which the board's `process.env`
- * never reaches. A second copy of this reading is what would drift.
+ * It never throws. An absent key, a missing file or a failed read leaves the
+ * variable unchanged, and the agents start without `--settings`.
  *
- * **It never throws.** A failed resolve is not fatal: the agents start without
- * the flag, exactly as they did before this existed.
- *
- * @param scripts - the Scripts port; its `agentSettings` operation names the resolver.
+ * @param opts - where the repository and the scripts are.
  * @param env - the environment to assign into; defaults to this process's.
  * @param log - where a resolved path is announced.
- * @param warn - where a refusal or a failure is named.
+ * @param warn - where a declared path with no file, or a failed read, is named.
  * @returns the resolved absolute path, or undefined when none travels.
  */
-export async function primeAgentSettings(
-  scripts: Scripts,
+export const primeAgentSettings = async (
+  opts: BuildBoardOptions,
   env: Record<string, string | undefined> = process.env,
   log: (s: string) => void = (s) => console.log(s),
   warn: (s: string) => void = (s) => console.warn(s),
-): Promise<string | undefined> {
+): Promise<string | undefined> => {
   try {
-    const { stdout, stderr, code } = await scripts.agentSettings();
-    const resolved = stdout.trim();
-    // EXIT 3 IS A REFUSAL; EXIT 0 WITH NO PATH IS AN ABSENT KEY. Reading stdout's
-    // emptiness alone cannot tell them apart, and only the first belongs in a log.
-    if (code === 0 && resolved !== '') {
-      env.PLOT_AGENT_SETTINGS = resolved;
-      log(`[board] agents start with settings: ${resolved}`);
-      return resolved;
+    const declared = await readConfigAsync(opts, 'Agent settings', '');
+    if (declared === '') return undefined;
+    const resolved = path.resolve(opts.repoRoot, declared);
+    if (!fs.statSync(resolved, { throwIfNoEntry: false })?.isFile()) {
+      warn(`[board] agents start without a settings file: Agent settings names ${resolved}, and no file is there`);
+      return undefined;
     }
-    if (code !== 0) {
-      warn(`[board] agents start without a settings file: ${stderr.trim()}`);
-    }
-    return undefined;
+    env.PLOT_AGENT_SETTINGS = resolved;
+    log(`[board] agents start with settings: ${resolved}`);
+    return resolved;
   } catch (err: unknown) {
     warn(`[board] could not resolve the agent settings file: ${String(err)}`);
     return undefined;
   }
-}
+};
+
+/**
+ * Reads the install that the declared `Agent settings` file records, and
+ * whether it exists on this machine.
+ *
+ * Reads the `Agent settings` key through {@link readConfigAsync}, resolves it
+ * against `opts.repoRoot`, and reads the file. Writes nothing and never throws.
+ *
+ * @param opts - where the repository and the scripts are.
+ * @returns the recorded scripts directory and whether it exists; `install` is
+ *   `null` where no key is declared, the file is missing or unreadable, or it
+ *   records no install.
+ */
+export const readAgentSettings = async (opts: BuildBoardOptions): Promise<AgentSettingsReading> => {
+  try {
+    const declared = await readConfigAsync(opts, 'Agent settings', '');
+    if (declared === '') return { install: null, installExists: false };
+    const install = agentSettingsInstall(fs.readFileSync(path.resolve(opts.repoRoot, declared), 'utf8'));
+    return { install, installExists: install !== null && fs.existsSync(install) };
+  } catch {
+    return { install: null, installExists: false };
+  }
+};
 
 /**
  * The host reader for these options — the caller's, or this repository's.
@@ -3118,6 +3132,7 @@ async function buildBoardOver(
       // phase — and a truncating column must be able to tell that apart from a
       // card built by a server too old to have looked.
       phaseDate: phaseDateOf(controls.deliver ? 'delivered' : meta.phase, meta),
+      created: planCreated(relPath),
       // Filled beside `verification` below, from the same reading; `[]` wherever it is absent.
       refutedIssues: [],
     };

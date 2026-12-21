@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** one-person-one-agent-path
 - **Issue:** #4303
@@ -17,6 +17,8 @@
 - **Started:** 2026-12-19, Jan Wloka, `bug/the-delivery-checks-the-plan-it-books`
 - **Started:** 2026-12-20, Jan Wloka, `bug/needs-design-decides-on-what-it-books`
 - **Started:** 2026-12-20, Jan Wloka, `bug/the-other-bookings-are-read`
+- **Started:** 2026-12-21, Jan Wloka, `bug/the-skills-claim-excludes`
+- **Delivered:** 2026-12-21
 
 ## Changelog
 
@@ -68,7 +70,7 @@ The study in [`docs/domain/model/`](../domain/model/README.md) wrote four models
 - [ ] `[question-slice-order]` The heading order makes the slices serial. Only the audit depends on the two fixes before it. Do the claim, the rerun and the docs slice get `waits:` annotations or a different order, so they are eligible at once?
 - [ ] `[question-cite-gate]` Does `docs/domain/model/cite.sh` join the `scripts/check-*.sh` gates? It reads 46 cited lines and fails when one moved. It needs no jar. It would fail on any change to a cited line, which is its purpose and also its cost.
 - [ ] `[question-host-side-hold]` Is a hold that the host enforces (a required commit status) worth having? The model shows that no rule that reads a record and then calls the host can promise "no merge while held".
-- [ ] `[question-approve-readings]` `approve` takes other readings once from the checkout and keeps them over every retry (who approves, the shape letters, whether the run is unattended). The review of the study read this as a possible fourth case of the same shape. It is not verified.
+- [x] `[question-approve-readings]` Answered 2026-12-20 by reading, not run: verified, a fourth case of the same shape, issue #4327. `approve` re-judges the phase on the cut's text (`packages/board/src/server/entry/approve.ts:662`) and keeps the shape (`:668`), the reviewer (`:1353`-`:1355`) and the unattended refusal (`:1296`) of the checkout. The sequence: a Draft plan with `Review: pr` and a merged plan PR is pulled into clone A; `needs-design` moves it to Design on the default branch; an approve from clone A under `PLOT_UNATTENDED=1` reads the arm `pr` (`packages/domain/src/rules/approval-arm.ts:108`) and skips the refusal; the booking re-runs `approve` on the Design text, where the arm is `person` (`:109`) and `packages/domain/src/transitions/plan.ts:353` asks only for a declared handle. With a declared handle in `PLOT_APPROVE_WHO` or `user.name` and no spike, the Design plan reads Approved, booked unattended. Row 1 of the caller table in `## Notes`.
 - [ ] `[question-fleet-round]` The claim take-up, the merge gate against a moving default branch and the holds of the fleet left this repository with `public-plot-narrows-to-planning`. They are the richest ground for a second round of models, where that code lives.
 
 ## Slices
@@ -83,14 +85,31 @@ The study in [`docs/domain/model/`](../domain/model/README.md) wrote four models
 
 ### The other bookings are read
 
-- `bug/the-other-bookings-are-read` — reads every caller of `commitAndPush` against `[decision-book-on-the-text-written-onto]`, and `approve`'s readings beyond the phase; fixes none of them: each caller of the same shape becomes a ticket labelled `ai-generated`; states the rule in `CLAUDE.md`; adds the gate that lists every caller with its scenario test or its ticket <!-- builds: the caller table in this plan's Notes, the rule in CLAUDE.md, the commitAndPush caller gate --> <!-- tests: fails first. The gate fails on a fixture caller of commitAndPush that the list does not name; the real callers pass -->
+- `bug/the-other-bookings-are-read` — reads every caller of `commitAndPush` against `[decision-book-on-the-text-written-onto]`, and `approve`'s readings beyond the phase; fixes none of them: each caller of the same shape becomes a ticket labelled `ai-generated`; states the rule in `CLAUDE.md`; adds the gate that lists every caller with its scenario test or its ticket <!-- builds: the caller table in this plan's Notes, the rule in CLAUDE.md, the commitAndPush caller gate --> <!-- tests: fails first. The gate fails on a fixture caller of commitAndPush that the list does not name; the real callers pass --> → #4331
 
 ### The skill's claim excludes
 
-- `bug/the-skills-claim-excludes` — the implement skill claims with an empty commit and a nonce, its sentence about rejection becomes true, and `Refs.claimBranch` answers `lost` for a branch that exists <!-- builds: the claim code block of skills/plot-implement/SKILL.md --> <!-- waits: docs/the-30-minute-path-is-measured -->
+- `bug/the-skills-claim-excludes` — the implement skill claims with an empty commit and a nonce, its sentence about rejection becomes true, and `Refs.claimBranch` answers `lost` for a branch that exists <!-- builds: the claim code block of skills/plot-implement/SKILL.md --> <!-- waits: docs/the-30-minute-path-is-measured --> → #4364
 
 ## Notes
 
 - The study, its independent review and what became of each review point: [`docs/domain/model/README.md`](../domain/model/README.md), section "The independent review".
 - This plan's pull request carries the plan and the model folder. It carries no fix.
 - Line numbers in this plan are those of `76bd0003b`; `docs/domain/model/cite.sh` checks the cited lines against the checkout it runs in.
+
+### The commitAndPush callers
+
+One row per call of `commitAndPush` outside `ladder.ts`, read against `[decision-book-on-the-text-written-onto]`. Line numbers in this table are those of `34acea998`, not `76bd0003b`. `test/reconcile/booking-callers.test.ts` holds the same list and fails on a call it does not name. All files are under `packages/board/src/server/entry/`.
+
+| Call | Noun | Read on the checkout | Decided on each cut | Verdict | Scenario or ticket |
+|---|---|---|---|---|---|
+| `approve.ts:1619` | `approval` | the phase (`:1029`), the shape (`:1225`), the arm (`:1233`), the unattended refusal (`:1296`), the reviewer (`:1353`-`:1355`), the spike readings (`:1248`) | the phase and the review channel: `approve(scratchPlan, …)` at `:662`, with the checkout's shape (`:668`) and reviewer | same shape | #4327 |
+| `deliver.ts:581` | `delivery` | the slices, as the early refusal | the slices and the phase: `bookDelivery` asks whether the slices of the cut's text merged, on every cut | holds | `test/reconcile/deliver-checks-the-booked-plan.test.ts` |
+| `deliver.ts:1052` | `release` | the PR rows from the checkout's `→ #` annotations (`:906`-`:919`) and the tag they resolve (`:984`, `:993`) | the phase only: `release(scratchPlan, …)` at `:834`; `reapply` (`:1044`) reuses the checkout's tag | same shape | #4328 |
+| `needs-design.ts:532` | `design move` | the decision, as the early refusal | the decision and the Spec reading: `planNeedsDesign` on the cut's text | holds | `test/reconcile/needs-design-decides-on-the-booked-plan.test.ts` |
+| `record-pr.ts:200` | `PR record` | the plan's home branch (`planHome`) | the annotation: `annotateSlicePr` in `reapply` | holds | #4329 (owns the scenario test) |
+| `release-finish.ts:469` | `release` | release facts: the tag, the merge commit, the shipped changesets | every plan and the sprint: `book(wt)` on each cut | holds | #4329 (owns the scenario test) |
+| `story-status-move.ts:208` | `story status` | nothing that decides | the move: `setStoryStatus` on the fetched default branch and again in `reapply` | holds | #4329 (owns the scenario test) |
+| `supersession.ts:421` | `supersession` | the successor's existence (`successorElsewhere`, which accepts the checkout or the default branch by design) | the state move: `supersede` on the cut's text in `bookSupersession` | holds | #4329 (owns the scenario test) |
+
+Two routes push a booking outside `commitAndPush`, and the gate does not read them: `state-cut.ts:93` (`plot-state-cut.mjs --land`, cut with `cutBooking` at `:133`) and `state-sync.ts:174`, both through `pushUnderLock`. The nouns `verification`, `brief booking` and `admission` in the `commitAndPush` signature have no caller under `packages/*/src`.

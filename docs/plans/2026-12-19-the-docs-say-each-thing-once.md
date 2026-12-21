@@ -11,6 +11,7 @@
 - **Impl:** own branches
 - **Shape:** V — the reader-facing interface of the docs: where a person or an agent finds each topic, on unchanged product behaviour; acceptance from the outside (a reader finds each topic in one place, every link resolves)
 - **Approved:** 2026-12-19, jwloka, plan-PR #4312 merged
+- **Started:** 2026-12-20, Jan Wloka, `docs/the-docs-have-a-map`
 
 ## Changelog
 
@@ -67,7 +68,7 @@ A later docs site may render the reader homes without a rewrite (panel on PR #39
 
 ### Docs map
 
-- `docs/the-docs-have-a-map` — `docs/internal/docs-map.md` lists every reader-facing markdown file (README, `docs/`, `skills/plot/*.md` that a reader opens) with its audience (reader, operator, contributor) and its one topic, and names each overlap the later slices remove; a contract test fails where a reader-facing file is missing from the map, where a reader-facing file holds raw HTML or front matter, or where a link between reader-facing files is absolute <!-- waits: docs/the-docs-index-serves-readers --> <!-- builds: docs/internal/docs-map.md, the contract test --> <!-- tests: fails first. The test lists the reader-facing files and fails on one the map does not name -->
+- `docs/the-docs-have-a-map` — `docs/internal/docs-map.md` lists every reader-facing markdown file (README, `docs/`, `skills/plot/*.md` that a reader opens) with its audience (reader, operator, contributor) and its one topic, and names each overlap the later slices remove; a contract test fails where a reader-facing file is missing from the map, where a reader-facing file holds raw HTML or front matter, or where a link between reader-facing files is absolute <!-- waits: docs/the-docs-index-serves-readers --> <!-- builds: docs/internal/docs-map.md, the contract test --> <!-- tests: fails first. The test lists the reader-facing files and fails on one the map does not name --> → #4337
 
 ### One guide
 

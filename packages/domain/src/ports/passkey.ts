@@ -29,6 +29,9 @@ export type PasskeyOutcome =
 /** What `register` answers: the credential was stored, or one is already registered. */
 export type PasskeyRegistered = 'registered' | 'exists';
 
+/** What `remove` answers: the credential was deleted, or none was stored for that relying party id. */
+export type PasskeyRemoved = 'removed' | 'absent';
+
 /**
  * Keeps one registered passkey per relying party id and verifies assertions
  * against them — one file per repository, local to the machine that wrote it.
@@ -60,6 +63,15 @@ export interface Passkey {
    * @param credential - the credential to store.
    */
   replace(rpId: string, credential: PasskeyCredential): Promise<PortResult<void>>;
+
+  /**
+   * Deletes the credential of one relying party id and keeps every other.
+   *
+   * @param rpId - the relying party id whose credential goes.
+   * @returns `removed`, or `absent` where no file exists or it holds no credential for `rpId`. A file
+   *   that exists and does not parse answers `failed` and stays as it is.
+   */
+  remove(rpId: string): Promise<PortResult<PasskeyRemoved>>;
 
   /**
    * Verifies an assertion against the credential the assertion names and, on a

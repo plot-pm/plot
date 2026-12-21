@@ -23,10 +23,9 @@ merge-holds-host-enforces-hold	HandMerge	Spec	holds	NotHeldAtMerge	HoldRead = "h
 merge-cost-red-at-merge	HandMerge	Spec	caught	MainGreenAtMerge	-	-
 merge-target	HandMerge	Spec	pass	-	-	-
 claim-witness	Claim	Spec	reached	NeverOwned,NeverLost,NeverResumed,NeverOldBase	-	-
-claim-today-bare-ref	Claim	Spec	caught	OneOwner,OwnedIsNotFree	ClaimRule = "bare"	-
-claim-today-bare-ref-same-commit	Claim	Spec	caught	OneOwner	ClaimRule = "bare"	MaxMain = 0
-claim-today-bare-ref-newer-commit	Claim	Spec	caught	OwnersShareACommit	ClaimRule = "bare"	-
-claim-mixed-claim-over-bare-ref	Claim	Spec	caught	OneOwner	ClaimRule = "mixed"	MaxMain = 0
+claim-rule-commit	Claim	Spec	caught	OneOwner,OwnedIsNotFree	ClaimRule = "bare"	-
+claim-rule-commit-same-base	Claim	Spec	caught	OneOwner	ClaimRule = "bare"	MaxMain = 0
+claim-rule-commit-newer-base	Claim	Spec	caught	OwnersShareACommit	ClaimRule = "bare"	-
 claim-rule-nonce	Claim	Spec	caught	OneOwner	Nonce = FALSE	-
 claim-holds-without-the-look	Claim	Spec	holds	OneOwner,OwnedIsNotFree	LooksFirst = FALSE	Starters = {a, b, c}
 claim-target	Claim	Spec	pass	-	-	Starters = {a, b, c}

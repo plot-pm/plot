@@ -152,14 +152,23 @@ ceremony questions now and record the answers first.
   Then **claim the branch before doing any work**:
 
   ```bash
-  git checkout -b "$BRANCH" "origin/$DEFAULT_BRANCH"
-  git push -u origin "$BRANCH"          # ← THE CLAIM
+  CLAIM=$(git commit-tree "origin/$DEFAULT_BRANCH^{tree}" -p "origin/$DEFAULT_BRANCH" \
+    -m "plot: claim $BRANCH" -m "claim-id: $(uuidgen)")
+  git push --force-with-lease="refs/heads/$BRANCH:" origin "$CLAIM:refs/heads/$BRANCH"   # ← THE CLAIM
+  git checkout -b "$BRANCH" --track "origin/$BRANCH"
   ```
 
-  The push is the claim, and it is the whole locking mechanism: pushing a
-  ref that already exists is rejected, so two sessions racing for the same
-  branch cannot both win. The loser takes the rejection, reads the next
-  eligible slice, and moves on. There is no lock manager and none is wanted.
+  The push is the claim, and it is the whole locking mechanism. The claim is
+  an empty commit on top of the default branch, with the subject
+  `plot: claim <branch>` and a `claim-id:` nonce. `Refs.claimBranch`
+  (`packages/domain/src/adapters/refs/refs-remote-git.ts`) builds the same
+  commit. The empty lease (`--force-with-lease=<ref>:`) tells the remote that
+  the branch must be absent, so a push to a branch that already exists is
+  rejected, whatever commit the branch points at. A second claim is a
+  different commit, because its nonce differs, so it cannot pass as the first
+  claim pushed again. Two sessions racing for the same branch cannot both win.
+  The loser takes the rejection, reads the next eligible slice, and moves on.
+  There is no lock manager and none is wanted.
 
   **Claim first, work second.** Claiming after an hour of work means two
   agents duplicate that hour before discovering the collision.

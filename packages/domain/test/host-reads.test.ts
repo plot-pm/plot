@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { BITBUCKET_NO_CREDENTIAL, type BitbucketApi, type BitbucketApiOptions } from '../src/adapters/host/bitbucket-api.ts';
 import type { GithubApi, GithubApiOptions, GithubRequest } from '../src/adapters/host/github-api.ts';
+import { BITBUCKET_LIST_FIELDS } from '../src/adapters/host/bitbucket-pr-listing.ts';
 import { hostFixture } from '../src/adapters/host/host-fixture.ts';
 import { hostReadsFor, hostWithListing } from '../src/adapters/host/host-reads.ts';
 import { hostShell } from '../src/adapters/host/host-shell.ts';
@@ -275,7 +276,7 @@ describe('the composed prsOfCommit', () => {
     });
     const reads = await hostReadsFor(context, { backend: 'bitbucket', ci: 'github-actions' }, { env: {}, shell: shellHost(), origin: async () => 'git@bitbucket.org:ws/repo.git', bitbucketClient: client });
     expect(await reads.host.prsOfCommit(sha)).toEqual({ ok: true, value: [] });
-    expect(paths).toEqual([`/repositories/{ws}/{repo}/commit/${sha}/pullrequests?pagelen=50`]);
+    expect(paths).toEqual([`/repositories/{ws}/{repo}/commit/${sha}/pullrequests?pagelen=50&fields=${BITBUCKET_LIST_FIELDS}`]);
   });
 
   it('answers unaskable on the shell transport, and asks no client', async () => {

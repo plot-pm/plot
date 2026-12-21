@@ -59,8 +59,8 @@ cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 # What an operator or agent runs from: the skills (scripts, SKILL.md,
 # README.md, the `units/` templates), the hooks, the adoption guide, this
 # repository's own tooling, and the package sources the bundles are built from.
-# Out of scope: `docs/plans/`, `docs/stories/`, `docs/runs/` and
-# `docs/superpowers/` are dated records, and test directories name the path on
+# Out of scope: `docs/plans/`, `docs/stories/` and `docs/internal/` are
+# dated records, and test directories name the path on
 # purpose as fixtures.
 ROOTS='skills hooks scripts packages docs/adoption-guide.md'
 

@@ -358,6 +358,17 @@ test('approve entry: a completed approval leaves the state receipt the gate read
     'a receipt clears one commit');
 });
 
+test('approve entry: an unattended approval of a draft plan PR readies the draft and merges it', () => {
+  const { repo } = makeRepo(PLAN(), { number: 42, state: 'OPEN', draft: true });
+  const r = spawnSync('bash', [path.join(SCRIPTS, 'plot-approve.sh'), 'approve-me'],
+    { cwd: repo, encoding: 'utf8', env: { ...childEnv(), PLOT_UNATTENDED: '1' } });
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  assert.match(planOnMain(repo), /\*\*Phase:\*\* Approved/);
+  const calls = mutatingCalls();
+  assert.match(calls[0] ?? '', /^gh pr ready\b/, hostCalls());
+  assert.match(calls[1] ?? '', /^gh api -X PUT .*pulls\/42\/merge/, hostCalls());
+});
+
 test('approve entry: the merge is pinned to the head the approval read', () => {
   const { repo } = makeRepo(PLAN(), { number: 42, state: 'OPEN', draft: false });
   const head = JSON.parse(fs.readFileSync(statePath, 'utf8')).headRefOid;

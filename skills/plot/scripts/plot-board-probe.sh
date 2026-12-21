@@ -54,14 +54,14 @@
 #                   so a dispatch desk resolves the same file as the checkout
 #                   rather than its own copy. A declared-but-missing file
 #                   answers `none` and does NOT fall back to the plugin.
-#   artifact_registry  what `installed_plugins.json` said about the plugin
-#                   route: `installed` (the applicable install's artifact is
-#                   the answer), `unread` (no registry, or unparseable),
-#                   `no-install` (no Plot install applies to this repository),
+#   artifact_registry  how the plugin route answered: `own-install` (the
+#                   board beside this script), `installed` (the install that
+#                   `installed_plugins.json` names), `unread` (no registry, or
+#                   unparseable), `no-install` (no Plot install applies here),
 #                   `install-missing-artifact` (it applies but lacks the file),
 #                   `not-asked` (a `Board artifact` is declared) or `unaskable`
-#                   (no `node`). Every word but `installed` and `not-asked`
-#                   means the plugin route answered from the search, so a copy
+#                   (no `node`). `unread`, `no-install` and the missing artifact
+#                   mean the plugin route answered from the search, so a copy
 #                   other than the installed one is never chosen silently.
 #   artifact_install the applicable install's `installPath`, or ""
 #   artifact_version the applicable install's `version` from the registry, or ""
@@ -288,10 +288,10 @@ fi
 
 plugin_root="${PLOT_PLUGIN_ROOT:-$HOME/.claude/plugins}"
 
-# THE PLUGIN ROUTE ASKS THE REGISTRY FIRST: `installed_plugins.json` names the
-# install that applies to this repository — a `local` or `project` entry whose
-# `projectPath` is the main checkout, else the `user` entry — and its
-# `<installPath>/skills/plot/scripts/board/board-server.mjs` is the answer.
+# THE PLUGIN ROUTE ASKS FOR ITS OWN BOARD FIRST: `$here/board/board-server.mjs`
+# is the tree this session loaded (#4355, 2026-12-21: `--plugin-dir <checkout>`
+# ran the registry's 3.1.0 board). Only then the registry's install for this
+# repository (`local`/`project` for the main checkout, else `user`) answers.
 #
 # This used to search `marketplaces/` first, on the claim that it "IS the
 # installed copy and `cache/<version>/` is history". That is wrong for Claude
@@ -321,7 +321,7 @@ if [ -z "$_declared" ]; then
 bundle="$here/board/plot-plugin-artifact.mjs"
 # `-` stands for an empty field: a tab is IFS whitespace, so two in a row would
 # collapse and shift the fields that follow.
-IFS=$'\t' read -r artifact_registry cand artifact_install artifact_version < <(node "$bundle" "$(plot_repo_root)" "$plugin_root" 2>/dev/null)
+IFS=$'\t' read -r artifact_registry cand artifact_install artifact_version < <(node "$bundle" "$(plot_repo_root)" "$plugin_root" "$here/board/board-server.mjs" 2>/dev/null)
 cand="${cand#-}"; artifact_install="${artifact_install#-}" artifact_version="${artifact_version#-}"
 if [ -n "$cand" ] && [ -f "$cand" ]; then
   artifact="$cand"; artifact_source="plugin"

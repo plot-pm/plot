@@ -285,6 +285,47 @@ test('open-pr: refuses a branch no plan names', () => {
   assert.equal(created(), null, 'a refusal opens nothing');
 });
 
+// --- a plan-less infra/ branch (G023, #4249) ----------------------------------
+
+const prefixesWithoutInfra = () => {
+  fs.writeFileSync(path.join(repo, 'CLAUDE.md'),
+    '## Plot Config\n\n- **Branch prefixes:** idea/, feature/, bug/, docs/\n- **Plan directory:** docs/plans/\n- **Active index:** docs/plans/active/\n');
+  git(repo, 'commit', '-qam', 'no infra prefix');
+};
+
+test('open-pr: a plan-less infra/ branch with --reason opens, and the body carries the reason', () => {
+  makeRepo({ branch: 'infra/x' });
+  run(['--reason', 'Raise the CI timeout to 30 minutes']);
+  const argv = created();
+  assert.ok(argv, `nothing was opened:\n${calls()}`);
+  assert.equal(argv[argv.indexOf('--title') + 1], 'Raise the CI timeout to 30 minutes');
+  assert.match(argv[argv.indexOf('--body') + 1], /Reason: Raise the CI timeout to 30 minutes/);
+});
+
+test('open-pr: a plan-less infra/ branch with no reason refuses: no plan names it', () => {
+  makeRepo({ branch: 'infra/x' });
+  const { err } = run([], { expectFail: true });
+  assert.match(err, /no plan names 'infra\/x'/);
+  assert.match(err, /--reason/);
+  assert.equal(created(), null, 'a refusal opens nothing');
+});
+
+test('open-pr: a plan-less feature/ branch with --reason still refuses: no plan names it', () => {
+  makeRepo({ branch: 'feature/x' });
+  const { err } = run(['--reason', 'no plan needed'], { expectFail: true });
+  assert.match(err, /no plan names 'feature\/x'/);
+  assert.doesNotMatch(err, /--reason/);
+  assert.equal(created(), null);
+});
+
+test('open-pr: an infra/ branch with --reason refuses where Branch prefixes lists no infra/', () => {
+  makeRepo({ branch: 'infra/x' });
+  prefixesWithoutInfra();
+  const { err } = run(['--reason', 'Raise the CI timeout'], { expectFail: true });
+  assert.match(err, /no plan names 'infra\/x'/);
+  assert.equal(created(), null);
+});
+
 test('open-pr: refuses a branch a PR already carries, naming the number', () => {
   makeRepo();
   setHostState({ prs: [{ number: 846, title: 'whatever', state: 'OPEN', head: 'feature/alpha' }] });

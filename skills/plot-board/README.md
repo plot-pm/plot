@@ -179,6 +179,8 @@ The code works once, for the one origin it names. The enrol route answers only a
 
 `.plot/state/board.pid` — machine-local and gitignored. A pid names a process on one laptop; a checked-in one would tell another clone that its board is running, and in the worst case name a pid that matches some unrelated process there.
 
+`.plot/state/board.port` holds the port `--start` bound, in a file of its own because `recorded_pid` reads every digit of `board.pid`. `--stop` and `--status` ask it after `--port N` and before the `Board port` key; `--start` never reads it. A missing, empty or non-numeric record reads as no record. The port is recorded rather than asked of `lsof` for the recorded pid, so it stays a fact independent of the pid: a recycled pid would otherwise agree with itself.
+
 The log goes to `.plot/logs/board.log`, which `.gitignore` excludes. Untracked and unignored is the worst of both: it shows up in `git status`, and a `git add -A` carries a console log into the repo.
 
 ## Environment and access
@@ -205,7 +207,9 @@ The log goes to `.plot/logs/board.log`, which `.gitignore` excludes. Untracked a
 
 `test/reconcile/boardctl.test.ts` drives the script against fabricated
 repositories: each of the four `--stop` disagreements, the ancestry rule against
-a real two-process tree, the artifact refusal, and `--status`'s exit code.
+a real two-process tree, the artifact refusal, `--status`'s exit code, and the
+recorded port: two stand-in boards, where `--stop` in the second checkout stops
+its own board and leaves the first one answering.
 
 **A test must never leave a server running**, which is why the suite starts no
 board of its own except one it stops in the same test, on an OS-chosen free

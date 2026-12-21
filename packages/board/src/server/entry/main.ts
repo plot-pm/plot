@@ -2,7 +2,7 @@ import { readdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { scriptsFor, primeAgentSettings, refsFor, hostFor } from '../board.ts';
+import { primeAgentSettings, refsFor, hostFor } from '../board.ts';
 import { estateFromEnv } from '../estate.ts';
 import { loadAndStartExtensions, registerBoardReadings } from '../board-composition.ts';
 import { leaveBoardRunsToTheBoard } from '../board-run.ts';
@@ -26,6 +26,7 @@ import { shapeReadingFrom } from './shape-reading-from.ts';
 import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
 import { BRANCH_NAME_REUSED, planDateOf, reusedSliceBranches } from '@plot-pm/domain/rules/branch-reuse';
 import { firstRefRefusal } from '@plot-pm/domain/rules/reapable';
+import { draftLandedAnswerOf, draftLandedReportOf, mergedHeadsFrom, stdinText } from './draft-landed.ts';
 import { answered, failed, type PortResult } from '@plot-pm/domain';
 
 /**
@@ -43,6 +44,7 @@ import { answered, failed, type PortResult } from '@plot-pm/domain';
  * node skills/plot/scripts/board/plot-ask.mjs spike <slug> [<plan-file>]
  * node skills/plot/scripts/board/plot-ask.mjs shape-drift <slug>
  * node skills/plot/scripts/board/plot-ask.mjs branch-reuse [--report]
+ * node skills/plot/scripts/board/plot-ask.mjs draft-landed --report <default> [--truncated 0|1]   (merged-PR heads on stdin)
  * node skills/plot/scripts/board/plot-ask.mjs ref-refusal
  * ```
  *
@@ -476,6 +478,25 @@ export const run = async (
     return report ? 0 : code;
   }
 
+  if (argv[0] === 'draft-landed') {
+    const [, report, defaultBranch, flag, value] = argv;
+    if (report !== '--report' || !defaultBranch || (flag !== undefined && (flag !== '--truncated' || !['0', '1'].includes(value ?? ''))) || argv.length > 5) {
+      process.stderr.write('usage: plot-ask.mjs draft-landed --report <default> [--truncated 0|1]\n');
+      return 2;
+    }
+    const { opts, planDir } = contextFrom(here);
+    const store = estateFromEnv(opts).planStore;
+    const answers = await draftLandedAnswerOf(
+      { listPlans: async () => planFilesIn(opts.repoRoot, planDir), readPlans: (files) => store.readPlans(files) },
+      (ref, paths) => refsFor(opts).entriesAt(ref, paths),
+      defaultBranch,
+      mergedHeadsFrom(await stdinText()),
+      value === '1',
+    );
+    for (const line of draftLandedReportOf(defaultBranch, answers)) write(`${line}\n`);
+    return 0;
+  }
+
   if (argv[0] === 'shape-drift') {
     const [, slug] = argv;
     if (!slug || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(slug) || argv.length > 2) {
@@ -491,7 +512,7 @@ export const run = async (
   const question = questionFrom(argv);
   if (!question) {
     process.stderr.write(
-      'usage: plot-ask.mjs <board|fleet (only where an extension registered fleet state)> | deliverable <slug> <plan-file> | merge <pr> <sha> | release-approve <pr> <sha> | release-finish <version> | pr-hold <pr> | pr-hold-lift <pr> | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse [--report] | ref-refusal\n',
+      'usage: plot-ask.mjs <board|fleet (only where an extension registered fleet state)> | deliverable <slug> <plan-file> | merge <pr> <sha> | release-approve <pr> <sha> | release-finish <version> | pr-hold <pr> | pr-hold-lift <pr> | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse [--report] | draft-landed --report <default> [--truncated 0|1] | ref-refusal\n',
     );
     return 2;
   }
@@ -519,7 +540,7 @@ export const run = async (
   // `process.env.PLOT_AGENT_SETTINGS` never reaches here, because this artifact
   // runs as its own `node`.
   //
-  // AWAITED, unlike the board's fire-and-forget assignment at `index.ts:131`.
+  // AWAITED, unlike the board's fire-and-forget assignment in `index.ts`.
   // There the process is long-lived and the first spawn is a request away; here
   // the dispatch happens INSIDE the `askOnce` below, so an unawaited resolve
   // would race the agents it is meant to configure and lose on a fast estate.
@@ -527,7 +548,7 @@ export const run = async (
   // STDOUT CARRIES THE ANSWER AND NOTHING ELSE. `plot-deliver.sh` and every
   // other caller parse it as one JSON document, so the announcement goes to
   // stderr; on stdout it turned a `deliverable: true` into a refusal.
-  await primeAgentSettings(scriptsFor(opts), process.env, (s) => console.error(s));
+  await primeAgentSettings(opts, process.env, (s) => console.error(s));
 
   // The extensions the board loads, so their readings (the pulse, the fleet
   // state) answer here as they answer there. Their log goes to stderr.

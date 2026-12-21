@@ -40,7 +40,7 @@ teaches the wrong command.
 | `--status` | Does a board answer, on which port, since when, whose checkout it serves. **Starts and stops nothing.** |
 | `--start` | Resolve the artifact, start the board, record the tree's root pid, prove it answers, print the URL. |
 | `--stop` | Stop the board's process TREE — only when the pidfile and the port agree about which tree that is. |
-| `--port N` | Which port to act on, for this run. Without it, the `Board port` key in `## Plot Config` (`CLAUDE.md`, else `AGENTS.md`); without the key, 7777. A key that is not a number is refused. |
+| `--port N` | Which port to act on, for this run. Without it, `--start` binds the `Board port` key in `## Plot Config` (`CLAUDE.md`, else `AGENTS.md`), and without the key 7777. `--start` records the port it bound in `.plot/state/board.port`, and `--stop` and `--status` ask that recorded port before the key. A key that is not a number is refused. |
 | `--wait S` | With `--stop`: seconds to wait before escalating to KILL (default 10). |
 | `--dry-run` | With `--start`: report the artifact, port, origins and command. Starts nothing. |
 
@@ -70,7 +70,9 @@ teaches the wrong command.
 ```
 
 **It starts nothing and stops nothing** — a status that started what it was
-asked about could never report an absence. Exit 0 means something is listening
+asked about could never report an absence. Its first line names the port it
+asked and where that port came from: `--port`, the record `--start` wrote, the
+`Board port` key, or the default. Exit 0 means something is listening
 on the port, 1 means nothing is, so a caller can gate on it without parsing
 prose.
 
@@ -128,6 +130,8 @@ why. The script warns and starts from the root.
 **Two facts must agree.** `--start` writes the pid; `--stop` reads it *and*
 asks the port who is listening. It stops only when the two describe the same
 process tree.
+
+**The port is the one `--start` bound.** `--start` writes it to `.plot/state/board.port` beside the pid, and `--stop` asks `--port N`, else that record, else the `Board port` key, else 7777. Measured 2026-12-21 (#4356): a board started with `--port 7778` beside another checkout's board on 7777 could not be stopped while `--stop` asked 7777. The listener on the recorded port must still be the recorded pid or descend from it. A successful stop removes both files; a refusal keeps both as the evidence for a second attempt.
 
 **Neither fact is sufficient alone.** A pidfile outlives its process, so a pid read from one needs `ps` beside it, and a recycled pid is the worse half of that. And the port alone finds whichever board
 answers, which on a machine running several is not necessarily this

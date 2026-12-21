@@ -18,6 +18,14 @@
  * the `user` entry. A `project` entry for ANOTHER repository does not apply —
  * that plugin is installed somewhere else, not here.
  *
+ * **THE OWN INSTALL ANSWERS BEFORE THE REGISTRY.** The board that ships beside
+ * the asking script is the tree the running session loaded: the cache copy for
+ * an installed plugin, the checkout for `claude --plugin-dir <checkout>`. The
+ * registry names the installed version whatever the session loaded, so it is
+ * asked only where that board is missing. Measured 2026-12-21 (#4355): with
+ * Plot loaded from a checkout of `main` and the installed 3.1.0 turned off for
+ * the project, the registry route started 3.1.0's board.
+ *
  * **THE SEARCH STAYS AS THE FALLBACK**, for a machine with no registry (Cursor,
  * an npm install, a copied plugin) and for an install whose artifact is
  * missing. It takes the newest copy under `cache/` and the `marketplaces/`
@@ -99,12 +107,15 @@ export const applicablePlotInstall = (
 /**
  * What the registry said about the plugin route.
  *
+ * - `own-install` — the board beside the asking script is the answer; the registry was not asked.
  * - `installed` — the applicable install's artifact is the answer.
  * - `unread` — no registry, or one that does not parse; the search answered.
  * - `no-install` — the registry names no Plot install for this repository; the search answered.
  * - `install-missing-artifact` — the applicable install carries no board artifact; the search answered.
  */
-export type RegistryReading = 'installed' | 'unread' | 'no-install' | 'install-missing-artifact';
+export type RegistryReading =
+  | 'own-install'
+  | 'installed' | 'unread' | 'no-install' | 'install-missing-artifact';
 
 /** One `board-server.mjs` the search found under the plugin root. */
 export interface FoundArtifact {
@@ -120,8 +131,13 @@ export interface PluginArtifactReadings {
   readonly registry: unknown;
   /** The repository's main checkout root. */
   readonly repoRoot: string;
-  /** Whether a file exists at a path; asked only of the applicable install's artifact. */
+  /** Whether a file exists at a path; asked of the own install's artifact and the applicable install's. */
   readonly exists: (path: string) => boolean;
+  /**
+   * The board that ships beside the asking script, or `''` where the caller
+   * names none. Where it exists it is the answer and the registry is not asked.
+   */
+  readonly ownInstall?: string;
   /** The search's findings, in the order the walk produced them. */
   readonly found: readonly FoundArtifact[];
 }
@@ -159,10 +175,16 @@ const searched = (found: readonly FoundArtifact[]): string => {
 /**
  * The board artifact the plugin route answers with.
  *
- * @param readings - the registry, the repository root, and the search's findings.
- * @returns the artifact, what the registry said, and the install it named.
+ * @param readings - the own install's artifact, the registry, the repository
+ *   root, and the search's findings.
+ * @returns the own install's artifact with `own-install` where it exists;
+ *   otherwise the artifact, what the registry said, and the install it named.
  */
 export const pluginArtifact = (readings: PluginArtifactReadings): PluginArtifact => {
+  const ownInstall = readings.ownInstall ?? '';
+  if (ownInstall !== '' && readings.exists(ownInstall)) {
+    return { artifact: ownInstall, registry: 'own-install', installPath: '', version: '' };
+  }
   if (readings.registry === null) {
     return { artifact: searched(readings.found), registry: 'unread', installPath: '', version: '' };
   }

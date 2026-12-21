@@ -1976,6 +1976,18 @@ else
 fi
 echo
 
+# 14b. A DRAFT PLAN THAT LANDED. `plot-ask.mjs draft-landed` names each Draft
+# plan that origin/$MAIN holds and a slice of which merged, read from this
+# scan's merged-PR heads, and prints the fix. Below the marker, so it never
+# gates; with no reliable merged list it asks nothing.
+echo "== 14b. Draft plans on $MAIN whose slice PRs merged (candidate /plot-approve) =="
+if [ "$pr_reliable" = 1 ]; then
+  printf '%s\n' "$merged_pr_heads" | node "$script_dir/board/plot-ask.mjs" draft-landed --report "$MAIN" --truncated "$MERGED_PR_TRUNCATED" 2>/dev/null || echo "  (not evaluated — plot-ask.mjs draft-landed failed)"
+else
+  echo "  (not evaluated — pr_source=$PR_SOURCE, and a merged slice asks the host)"
+fi
+echo
+
 echo "== 15. Stale interrogation rounds (a Draft or Design plan amended since its last round) =="
 rounds_out=""
 if [ -n "$plan_json" ]; then
