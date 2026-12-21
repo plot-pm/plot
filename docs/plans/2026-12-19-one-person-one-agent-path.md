@@ -143,7 +143,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Board stop reads its own port
 
-- `bug/the-board-stop-reads-its-own-port` — `/plot-board --start` records the port it bound with the pid, and `--stop` and `--status` check that port (#4356) <!-- builds: plot-boardctl.sh start, stop and status --> <!-- tests: fails first. Board A on 7777 and board B on a free port: --stop in B's checkout stops B and leaves A; --status in B names B's port -->
+- `bug/the-board-stop-reads-its-own-port` — `/plot-board --start` records the port it bound with the pid, and `--stop` and `--status` check that port (#4356) <!-- builds: plot-boardctl.sh start, stop and status --> <!-- tests: fails first. Board A on 7777 and board B on a free port: --stop in B's checkout stops B and leaves A; --status in B names B's port --> → #4370
 
 ### Board respects a turned-off extension
 
