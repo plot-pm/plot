@@ -6,7 +6,7 @@ license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: 0.12.2
+  version: 0.12.3
 compatibility: >-
   Designed for Claude Code and Cursor. Requires git; python3 improves
   detection. Works in an empty repo and in one with existing planning
