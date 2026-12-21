@@ -148,7 +148,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Board respects a turned-off extension
 
-- `bug/the-board-respects-a-turned-off-extension` — the board loads an extension only where the project's `enabledPlugins` does not turn its plugin off (#4357) <!-- builds: applicableRoots and loadAndStartExtensions --> <!-- tests: fails first. A user-scope extension set to false in the project's local settings is not loaded; without that setting it is -->
+- `bug/the-board-respects-a-turned-off-extension` — the board loads an extension only where the project's `enabledPlugins` does not turn its plugin off (#4357) <!-- builds: applicableRoots and loadAndStartExtensions --> <!-- tests: fails first. A user-scope extension set to false in the project's local settings is not loaded; without that setting it is --> → #4371
 
 ### Idea writes an approvable plan
 
