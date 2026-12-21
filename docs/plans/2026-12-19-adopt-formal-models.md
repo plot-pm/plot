@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** one-person-one-agent-path
 - **Issue:** #4303
@@ -18,6 +18,7 @@
 - **Started:** 2026-12-20, Jan Wloka, `bug/needs-design-decides-on-what-it-books`
 - **Started:** 2026-12-20, Jan Wloka, `bug/the-other-bookings-are-read`
 - **Started:** 2026-12-21, Jan Wloka, `bug/the-skills-claim-excludes`
+- **Delivered:** 2026-12-21
 
 ## Changelog
 
