@@ -19,11 +19,14 @@
 //
 // Measured 2026-09-06, which is why the slice exists: this skill named
 // `Worktree root` zero times and `.gitignore` zero times.
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { deskRoot } from '../../packages/domain/src/rules/desk-root.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
@@ -35,24 +38,41 @@ const skill = fs.readFileSync(skillPath, 'utf8');
 const rule = fs.readFileSync(rulePath, 'utf8');
 const performer = fs.readFileSync(performerPath, 'utf8');
 
-// ── Case 1: a fresh repository is offered the key AND the line ───────────────
+// ── Case 1: the key and the line are proposed only on a signal ───────────────
 
-test('init: proposes Worktree root with its default', () => {
+test('init: proposes Worktree root only on a signal for several agents', () => {
   assert.match(skill, /Worktree root/,
     'adoption must name the key it is proposing');
-  // THE KEY IS THE RULE'S, and the assertion moved with it. Step 3 stated the
-  // whole `## Plot Config` block as prose until 2026-09-09; `composeAdoption`
-  // now composes it and `DEFAULT_WORKTREE_ROOT` holds this value, so a markdown
-  // block in the skill would be a second answer rather than the contract.
-  assert.match(rule, /export const DEFAULT_WORKTREE_ROOT = '\.worktrees';/,
-    'the rule must hold the proposed default');
-  assert.match(skill, /An empty `worktreeRoot` takes `\.worktrees`/,
-    'the skill must say what an unanswered root proposes');
-  // In the proposal block, so a user sees it before confirming rather than
-  // discovering it in a diff afterwards.
+  // THE RULE WRITES NOTHING FOR AN EMPTY ANSWER, and the skill says so. A
+  // changed sentence without the rule change, or the reverse, fails here.
+  assert.match(rule, /if \(root !== ''\) keys\.push\(\{ key: 'Worktree root'/,
+    'the rule must write the key only for an answered root');
+  assert.match(rule, /ignoreLine: root === '' \? '' :/,
+    'the rule must return no ignore line for an unanswered root');
+  assert.doesNotMatch(rule, /DEFAULT_WORKTREE_ROOT/,
+    'the rule must hold no default it writes in place of an empty answer');
+  assert.match(skill, /An empty `worktreeRoot` writes no key and no ignore line/,
+    'the skill must say what an unanswered root writes');
   const proposal = skill.slice(0, skill.indexOf('### 3.'));
-  assert.match(proposal, /worktree root `\.worktrees`/,
-    'step 2 must name the worktree root in what it proposes');
+  assert.match(proposal, /only where the repository shows a signal for several agents/,
+    'step 2 must propose the root only on a signal');
+  assert.doesNotMatch(proposal, /worktree root `\.worktrees` \(with the/,
+    'the sample proposal must not offer a root to every repository');
+  for (const signal of [/a `Worktree root` key already in the config/, /`git worktree list` naming a worktree besides the main checkout/, /a `\.plot\/agents\/` directory/]) {
+    assert.match(proposal, signal, `step 2 must read the signal ${signal}`);
+  }
+  assert.match(proposal, /Read its exit code, not whether its output is empty/,
+    'an unreadable worktree list must read as no signal');
+});
+
+test('init: the commit-record offer keys on the signals, not on the key adoption wrote', () => {
+  const row = skill.split('\n').find((line) => line.includes('The `post-commit` commit record |'));
+  assert.ok(row, 'step 4 must keep the commit-record row');
+  assert.match(row, /a worktree besides the main checkout in `git worktree list`/,
+    'the row must fire on a second worktree');
+  assert.match(row, /`\.plot\/agents\/`/, 'the row must fire on the agents directory');
+  assert.match(row, /not a key this adoption just wrote/,
+    'the row must not fire on the key adoption itself wrote');
 });
 
 test('init: the key and the .gitignore line are ONE decision', () => {
@@ -100,6 +120,110 @@ test('init: says plainly that .gitignore is a new write surface', () => {
   // asked for that to be explicit rather than folded into the step.
   assert.match(skill, /THIS IS A FILE ADOPTION HAS NEVER TOUCHED/,
     'the skill must flag the new surface');
+});
+
+// ── Case 1, performed: a fresh repository and one with a second worktree ─────
+
+const scripts = path.join(repoRoot, 'skills', 'plot', 'scripts');
+const made: string[] = [];
+after(() => {
+  for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { encoding: 'utf8', cwd });
+
+const env = (): NodeJS.ProcessEnv => {
+  const base: NodeJS.ProcessEnv = { ...process.env, PLOT_BUDGET_ACCOUNT: 'ada' };
+  delete base.PLOT_UNATTENDED;
+  delete base.PLOT_SCRIPTS_DIR;
+  return base;
+};
+
+/** A repository with one commit, a hub doc with no `## Plot Config`, and a `.gitignore`. */
+const sandbox = (label: string): string => {
+  const parent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `plot-init-wt-${label}-`)));
+  made.push(parent);
+  const root = path.join(parent, 'repo');
+  fs.mkdirSync(root);
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'config', 'user.email', 'test@example.invalid');
+  git(root, 'config', 'user.name', 'Ada Lovelace');
+  fs.writeFileSync(path.join(root, 'CLAUDE.md'), '# t\n');
+  fs.writeFileSync(path.join(root, '.gitignore'), 'node_modules/\n');
+  git(root, 'add', '.');
+  git(root, 'commit', '-q', '-m', 'init');
+  return root;
+};
+
+/**
+ * The signals step 2 reads, as the skill names them: a configured key, a
+ * worktree besides the main checkout, and `.plot/agents/`. A failed
+ * `git worktree list` is no signal.
+ */
+const signals = (root: string): { worktrees: string[]; agents: boolean } => {
+  let listed = '';
+  try {
+    listed = git(root, 'worktree', 'list', '--porcelain');
+  } catch {
+    listed = '';
+  }
+  const worktrees = listed.split('\n').filter((l) => l.startsWith('worktree ')).map((l) => l.slice('worktree '.length)).slice(1);
+  return { worktrees, agents: fs.existsSync(path.join(root, '.plot', 'agents')) };
+};
+
+/** The `worktreeRoot` answer step 2 gives: the existing worktrees' parent, `.worktrees` on the agents signal alone, else empty. */
+const answerFor = (root: string): string => {
+  const read = signals(root);
+  if (read.worktrees.length > 0) return path.relative(root, path.dirname(read.worktrees[0]));
+  return read.agents ? '.worktrees' : '';
+};
+
+/** Runs `plot-write-config.sh` with the answer step 2 derives. */
+const adopt = (root: string): void => {
+  const file = path.join(path.dirname(root), 'answers.json');
+  fs.writeFileSync(file, JSON.stringify({ definitionOfDone: ['test'], worktreeRoot: answerFor(root) }));
+  execFileSync(path.join(scripts, 'plot-write-config.sh'), ['--answers', file, '--repo', root], { encoding: 'utf8', env: env() });
+};
+
+const configured = (root: string): string =>
+  execFileSync(path.join(scripts, 'plot-config.sh'), ['get', 'Worktree root', ''], { encoding: 'utf8', cwd: root, env: env() }).trim();
+
+test('init: a fresh single-person repository gets no key, no ignore line and no commit-record offer', () => {
+  const root = sandbox('fresh');
+  const before = fs.readFileSync(path.join(root, '.gitignore'));
+  adopt(root);
+  const config = fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8');
+  assert.match(config, /## Plot Config/, 'adoption must have written the section');
+  assert.doesNotMatch(config, /Worktree root/, 'a fresh repository gets no Worktree root key');
+  // BYTE-IDENTICAL, so a comment written with no line fails too.
+  assert.deepEqual(fs.readFileSync(path.join(root, '.gitignore')), before,
+    '.gitignore must be byte-identical');
+  // The commit-record row fires on these signals, and none is present.
+  const read = signals(root);
+  assert.deepEqual(read, { worktrees: [], agents: false }, 'the repository shows no signal for several agents');
+  // THE DEFAULT STILL RESOLVES with no key.
+  assert.equal(deskRoot({ configured: configured(root), repoRoot: root }), path.join(root, '.worktrees'));
+});
+
+test('init: a repository with a second worktree gets the key at its location, its ignore line and the offer', () => {
+  const root = sandbox('second');
+  git(root, 'worktree', 'add', '-q', '-b', 'feature/one', path.join(root, 'desks', 'one'));
+  adopt(root);
+  const config = fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8');
+  assert.match(config, /^- \*\*Worktree root:\*\* desks$/m, 'the key follows the existing worktree');
+  const ignore = fs.readFileSync(path.join(root, '.gitignore'), 'utf8');
+  assert.ok(ignore.startsWith('node_modules/\n'), 'the existing lines stay');
+  assert.match(ignore, /^desks\/$/m, 'the ignore line comes with the key');
+  assert.equal(signals(root).worktrees.length, 1, 'the commit-record row reads the second worktree');
+  assert.equal(deskRoot({ configured: configured(root), repoRoot: root }), path.join(root, 'desks'));
+});
+
+test('init: a repository with .plot/agents/ gets `.worktrees` and its ignore line', () => {
+  const root = sandbox('agents');
+  fs.mkdirSync(path.join(root, '.plot', 'agents'), { recursive: true });
+  adopt(root);
+  assert.match(fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8'), /^- \*\*Worktree root:\*\* \.worktrees$/m);
+  assert.match(fs.readFileSync(path.join(root, '.gitignore'), 'utf8'), /^\.worktrees\/$/m);
 });
 
 // ── Case 2: a repository that declines, or already has a convention ──────────

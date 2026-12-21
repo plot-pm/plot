@@ -108,8 +108,7 @@ the user corrects rather than composes:
 > Proposed Plot Config: plan directory `docs/plans/`, branch prefixes
 > `idea/ feature/ bug/ docs/ infra/`, Definition of Done = those three gates,
 > tracker `jira` (from `QUACDS` in 38 of 80 subjects), CI `jenkins` (from the
-> `Jenkinsfile`), git host `github`, worktree root `.worktrees` (with the
-> matching `.gitignore` line).
+> `Jenkinsfile`), git host `github`.
 
 Then ask only what the probe **could not** answer:
 
@@ -129,24 +128,28 @@ Then ask only what the probe **could not** answer:
   like it might have one elsewhere (e.g. a Jira URL in the hub doc).
 - **What is canonical** — only when `existing_systems` shows other planning
   systems. Ask which stays authoritative; **never propose moving files.**
-- **The worktree root** — where the desks sit, one git worktree for each branch in work. Propose `.worktrees` and say that the `.gitignore` line comes with it. Confirm both together: they are one decision, and the config key without the ignore rule is the defect this proposal exists to prevent.
+- **The worktree root** — where the desks sit, one git worktree for each branch in work. Propose it **only where the repository shows a signal for several agents**, and put `worktreeRoot` in the answers file only then. A person with one repository and one session uses no worktree root, so with no signal the proposal names no worktree root, no `.gitignore` line, and no commit record (step 4). Do not ask the person whether they run several agents: the repository already shows it.
 
-  **A repository with its own convention keeps it.** Read what is already
-  there before proposing:
+  Read the signals, in this order:
+
+  1. a `Worktree root` key already in the config (on a re-run);
+  2. `git worktree list` naming a worktree besides the main checkout;
+  3. a `.plot/agents/` directory.
 
   ```bash
   git worktree list
   ```
 
-  Where worktrees already sit somewhere — beside the checkout as `plot-wt-*`
-  siblings, or under a directory of their own — say how many were found and
-  where, and propose **that** location rather than `.worktrees`. The ignore
-  line then follows whatever the repo chose. Moving existing worktrees is
-  a person's job, never adoption's.
+  Read its exit code, not whether its output is empty. Where it fails (not a git worktree, no `git`), the answer is "no signal": absent is not a signal, and the desk root still resolves without the key.
+
+  Where a signal is present, propose the worktree root and say that the `.gitignore` line comes with it. Confirm both together: they are one decision, and the config key without the ignore rule is the defect this proposal exists to prevent.
+
+  **A repository with its own convention keeps it.** Where worktrees already sit somewhere — beside the checkout as `plot-wt-*` siblings, or under a directory of their own — say how many were found and where, and propose **that** location rather than `.worktrees`. The ignore line then follows whatever the repo chose. Moving existing worktrees is
+  a person's job, never adoption's. With only `.plot/agents/` as the signal, propose `.worktrees`.
 
   **The absent-key default is `.worktrees` too.** With no key, the desk root
   is `<repo>/.worktrees` — `deskRoot`'s answer, which every script and the
-  board ask. Writing the key still matters: it states the location in the
+  board ask, and the board keeps a desk it creates there out of `git status` through `.git/info/exclude`. So writing no key moves nothing. Where the key is written, it states the location in the
   config a person reads, and it comes with the `.gitignore` line. A relative
   value resolves inside the repo and desks carry no prefix.
 
@@ -573,8 +576,7 @@ JSON
 
 **Every field is what step 2 confirmed, and `""` means *nobody answered*.** An
 empty `hub` lets the command read the probe's own list — one doc is not a
-question; two are, and it refuses. An empty `worktreeRoot` takes `.worktrees`
-with the matching `.gitignore` line. An empty `definitionOfDone` is **not** an
+question; two are, and it refuses. An empty `worktreeRoot` writes no key and no ignore line: it is the answer where step 2 read no signal for several agents. An empty `definitionOfDone` is **not** an
 empty Definition: it is the unanswered question, and the command refuses. An
 empty `ticketPrefixes` is a **declined** proposal and refuses nothing: no
 `Ticket prefixes` key is written and the inbox stays instance-wide. An empty
@@ -708,7 +710,7 @@ justify**, and say what triggered the offer:
 | `has_settings: false` and Plot is used as a plugin | The `.claude/settings.json` block enabling the plugin | Merge into an existing file, never overwrite |
 | Repo has `docs/stories/` | Note that `story-tracking` pairs with it | It is a companion, not a spoke — it works standalone |
 | Repo has `docs/sessionlogs/` (or a session-wrap tool is in use) | A `## Session Wrap Up` section in the hub | Session-scoped tools write the log; Plot only supplies the plot-shaped facts |
-| Repo dispatches agents (a `Worktree root` key, or `.plot/agents/`) | The `post-commit` commit record | Several writers to one plan estate is where a commit silently reverts a file it never edited; the record is what makes the next one diagnosable |
+| Repo dispatches agents (a `Worktree root` key, a worktree besides the main checkout in `git worktree list`, or `.plot/agents/`) — the signals step 2 read, not a key this adoption just wrote | The `post-commit` commit record | Several writers to one plan estate is where a commit silently reverts a file it never edited; the record is what makes the next one diagnosable |
 | **Plot is being adopted at all** | **Plot's gates as `PreToolUse` hooks** | `hooks/hooks.json` is `${CLAUDE_PLUGIN_ROOT}`-relative, so any install that is not the plugin gets no gates and nothing says so |
 
 **The commit record**, when offered, is installed by the script and never by
@@ -972,6 +974,7 @@ node ../plot/scripts/board/plot-board-offer.mjs --answer yes   # or --answer no
 | Adding every posture key to the config | A new adopter faces settings they never chose | Defaults stay implicit |
 | Installing the `post-commit` record because adoption ran | A git hook changes every contributor's machine, and nothing in the probe asked for it | Offer it on the dispatch signal, and let the operator answer |
 | Writing `Worktree root` and printing the ignore line to paste | Every desk becomes untracked work; the next `git add -A` stages a whole checkout | Adoption writes both, on one confirmation |
+| Proposing a worktree root to a repo with no signal for several agents | A single person answers a question about desks, and gets a key and a `.gitignore` line the path never uses | Propose it only on a signal step 2 read; an empty `worktreeRoot` writes neither |
 | Proposing `.worktrees` to a repo whose worktrees already live elsewhere | Adoption relocates a working arrangement nobody asked it to touch | Read `git worktree list` first; propose what is there |
 | Rewriting `.gitignore` rather than appending | Silently drops rules the team depends on | Append a block; create the file only when absent |
 | Writing an ignore line for an absolute worktree root | The line matches nothing — the desks are outside the repository | Say no rule is needed and write none |

@@ -88,7 +88,8 @@ export interface AdoptionDecision {
   /** The keys, in the order they are written. */
   readonly keys: readonly ConfigKey[];
   /**
-   * The `.gitignore` line the worktree root calls for, or `''` where none does.
+   * The `.gitignore` line the worktree root calls for, or `''` where none does:
+   * where no `Worktree root` key is written, or where the root is absolute.
    *
    * An absolute root lies outside the repository and needs no ignore rule, so
    * `''` is a decision rather than an omission: writing a line that matches
@@ -194,7 +195,10 @@ export interface AdoptionAnswers {
   readonly ticketPrefixes: readonly string[];
   /** The CI system confirmed, or `''` where the question was not put. */
   readonly ci: string;
-  /** Where dispatched desks go, or `''` to take the proposal. */
+  /**
+   * Where dispatched desks go, or `''` where the repository shows no signal
+   * for several agents: no `Worktree root` key and no `.gitignore` line.
+   */
   readonly worktreeRoot: string;
   /**
    * The default branch confirmed, or `''` where nobody confirmed one.
@@ -287,16 +291,6 @@ export interface PersonReading {
   /** Why a field is empty, or `''` where both read. */
   readonly why: string;
 }
-
-/**
- * The worktree root adoption proposes where nobody named one.
- *
- * INSIDE THE REPOSITORY, because the absent-key default is not this: with no
- * key, dispatch uses the repository's PARENT with a `plot-wt-` prefix, so the
- * proposal CHANGES where desks go and that is the reason to make it rather than
- * leave the default implicit.
- */
-export const DEFAULT_WORKTREE_ROOT = '.worktrees';
 
 /** The keys every adopted repository gets, whatever the probe read. */
 const STRUCTURAL_KEYS: readonly ConfigKey[] = [
@@ -1029,9 +1023,7 @@ export const composeAdoption = (input: AdoptionInput): AdoptionResult => {
   const mainBranch = mainBranchKey(input);
   const people = peopleKey(input.person);
   const agent = agentCommandKeys(input);
-  const root = input.answers.worktreeRoot.trim() === ''
-    ? DEFAULT_WORKTREE_ROOT
-    : input.answers.worktreeRoot.trim();
+  const root = input.answers.worktreeRoot.trim();
 
   const keys: ConfigKey[] = [
     ...STRUCTURAL_KEYS,
@@ -1059,7 +1051,7 @@ export const composeAdoption = (input: AdoptionInput): AdoptionResult => {
   // confirmed a disagreement, so on every repository whose readings agree this
   // list is byte-identical to what it was.
   if (mainBranch.key !== null) keys.push(mainBranch.key);
-  keys.push({ key: 'Worktree root', value: root, evidence: '' });
+  if (root !== '') keys.push({ key: 'Worktree root', value: root, evidence: '' });
   if (people.key !== null) keys.push(people.key);
 
   const commit = input.proposal.commitStyle;
@@ -1078,7 +1070,7 @@ export const composeAdoption = (input: AdoptionInput): AdoptionResult => {
     hub: hub.hub,
     creates: hub.creates,
     keys,
-    ignoreLine: ignoreLineFor(root),
+    ignoreLine: root === '' ? '' : ignoreLineFor(root),
     gaps: [tracker.gap, prefixes.gap, ci.gap, mainBranch.gap, bbCliGap(input), people.gap, agent.gap].filter((g) => g !== ''),
     unasked: [people.unasked, agent.unasked].filter((u) => u !== ''),
     files: agent.files,
