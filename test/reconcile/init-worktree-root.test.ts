@@ -210,7 +210,7 @@ test('init: a repository with a second worktree gets the key at its location, it
   git(root, 'worktree', 'add', '-q', '-b', 'feature/one', path.join(root, 'desks', 'one'));
   adopt(root);
   const config = fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8');
-  assert.match(config, /Worktree root: desks\b/, 'the key follows the existing worktree');
+  assert.match(config, /^- \*\*Worktree root:\*\* desks$/m, 'the key follows the existing worktree');
   const ignore = fs.readFileSync(path.join(root, '.gitignore'), 'utf8');
   assert.ok(ignore.startsWith('node_modules/\n'), 'the existing lines stay');
   assert.match(ignore, /^desks\/$/m, 'the ignore line comes with the key');
@@ -222,7 +222,7 @@ test('init: a repository with .plot/agents/ gets `.worktrees` and its ignore lin
   const root = sandbox('agents');
   fs.mkdirSync(path.join(root, '.plot', 'agents'), { recursive: true });
   adopt(root);
-  assert.match(fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8'), /Worktree root: \.worktrees\b/);
+  assert.match(fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8'), /^- \*\*Worktree root:\*\* \.worktrees$/m);
   assert.match(fs.readFileSync(path.join(root, '.gitignore'), 'utf8'), /^\.worktrees\/$/m);
 });
 
