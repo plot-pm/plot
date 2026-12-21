@@ -89,6 +89,11 @@ export interface HostFixture {
   restrictions?: readonly string[];
   /** Makes `branchRestrictions` answer `unaskable`. */
   restrictionsUnaskable?: boolean;
+  /**
+   * What `ciWorkflows` answers: the workflow file paths, `[]` for a branch
+   * holding none. Absent reads as a failed read, as absent restrictions do.
+   */
+  ciWorkflows?: readonly string[];
   /** What `reviewWriter` answers: the trusted bot login, `''` (the default) for unchecked. */
   reviewWriter?: string;
   /** Makes `reviewWriter` answer `unaskable`. */
@@ -259,6 +264,9 @@ export const hostFixture = (fixture: HostFixture = {}): Host => {
       if (fixture.restrictionsUnaskable === true) return unaskable();
       return fixture.restrictions === undefined ? failed() : answered(fixture.restrictions);
     },
+
+    ciWorkflows: async (): Promise<PortResult<readonly string[]>> =>
+      fixture.ciWorkflows === undefined ? failed() : answered(fixture.ciWorkflows),
 
     reviewWriter: async (): Promise<PortResult<string>> => {
       if (fixture.reviewWriterUnaskable === true) return unaskable();

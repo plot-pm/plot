@@ -11,7 +11,7 @@ import type { Host } from '@plot-pm/domain/ports/host';
 import type { Refs } from '@plot-pm/domain/ports/refs';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import { askOnce, askOncePerEstate, newMemory, type Question } from './ask.ts';
-import { handMergeAt } from './merge.ts';
+import { handMergeAt, hostProtectionLine } from './merge.ts';
 import { releaseApproveAt } from './release-approve.ts';
 import { holdWho } from './hold-who.ts';
 import { prHoldAt, prHoldLiftAt, prHoldPortsFor } from './pr-hold.ts';
@@ -374,6 +374,7 @@ export const run = async (
     const { opts } = contextFrom(here);
     const result = await handMergeAt(await handMergePortsFor(opts), Number(pr), sha);
     write(`${JSON.stringify(result)}\n`);
+    if (result.merged && result.gate === 'host-protection') process.stderr.write(`${hostProtectionLine(result.pr)}\n`);
     return result.merged ? 0 : 1;
   }
 

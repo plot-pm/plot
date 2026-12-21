@@ -37,6 +37,42 @@ export interface BranchHeadChecks {
   readonly checks: 'green' | 'pending' | 'failing' | 'none';
 }
 
+/**
+ * Whether the repository declares CI: `undeclared` where the `CI` config key is
+ * empty and the default branch holds no CI workflow file, `declared` where
+ * either names one, `unaskable` where either read failed and neither names one.
+ */
+export type CiDeclaration = 'declared' | 'undeclared' | 'unaskable';
+
+/**
+ * Reads whether the repository declares CI from the `CI` config key and the
+ * workflow files on the default branch.
+ *
+ * @param key - the `CI` key's value; `unaskable` where the config did not read.
+ * @param workflows - the CI workflow files on the default branch; `unaskable` where the host did not answer.
+ * @returns `declared` where either answer names CI, `undeclared` where both
+ *   answered and name none, else `unaskable`.
+ */
+export const ciDeclarationOf = (
+  key: string | 'unaskable',
+  workflows: readonly string[] | 'unaskable',
+): CiDeclaration => {
+  if ((key !== 'unaskable' && key.trim() !== '') || (workflows !== 'unaskable' && workflows.length > 0)) return 'declared';
+  return key === 'unaskable' || workflows === 'unaskable' ? 'unaskable' : 'undeclared';
+};
+
+/** What a merge rested on: green checks, or the host's own protection where the repository declares no CI. */
+export type MergeGate = 'checks' | 'host-protection';
+
+/**
+ * The line a hand merge prints where it rested on the host's protection.
+ *
+ * @param pr - the merged PR's number.
+ * @returns the line, with no trailing newline.
+ */
+export const hostProtectionLine = (pr: number): string =>
+  `PR #${pr} merged with no CI declared (the CI key is empty and the default branch holds no workflow): the host's protection was the gate. Once a workflow is on the default branch, a merge needs green checks on the PR and on the default branch head.`;
+
 /** What {@link handMerge} reads. Every reading is the host's, asked for this call. */
 export interface HandMergeReadings {
   /** Who asks. Only a person merges by hand. */
@@ -51,6 +87,8 @@ export interface HandMergeReadings {
   readonly reviewWriter: string | 'unaskable';
   /** The PR's `plot/review` reading; read only where a Review app is configured. */
   readonly review?: PrReviewReading | 'unaskable';
+  /** Whether the repository declares CI; absent reads as `unaskable`. */
+  readonly ci?: CiDeclaration;
 }
 
 /** What the caller asks for. */
@@ -67,20 +105,20 @@ export interface HandMergeInput {
 
 /** A hand merge's decision: the PR's branch where it may merge, the refusal otherwise. */
 export type HandMergeVerdict =
-  | { readonly merge: true; readonly branch: string }
+  | { readonly merge: true; readonly branch: string; readonly gate: MergeGate }
   | { readonly merge: false; readonly reason: HandMergeRefusal; readonly detail: string };
 
 /** What {@link handMergeAt} reports. */
 export type HandMergeResult =
-  | { readonly merged: true; readonly pr: number; readonly sha: string; readonly branch: string }
+  | { readonly merged: true; readonly pr: number; readonly sha: string; readonly branch: string; readonly gate: MergeGate }
   | { readonly merged: false; readonly reason: HandMergeRefusal; readonly detail: string };
 
 /** The ports one hand merge needs. */
 export interface HandMergePorts {
   /** The git host: the PR, its review and the Review app's login. */
-  readonly host: Pick<Host, 'prState' | 'prReview' | 'reviewWriter' | 'backend'>;
-  /** `plot-host.sh`: the default branch, its head checks, and the merge. */
-  readonly scripts: Pick<Scripts, 'hostSaid'>;
+  readonly host: Pick<Host, 'prState' | 'prReview' | 'reviewWriter' | 'backend' | 'ciWorkflows'>;
+  /** `plot-host.sh`: the default branch, its head checks, and the merge; `config` reads the `CI` key. */
+  readonly scripts: Pick<Scripts, 'hostSaid' | 'config'>;
   /** The person hold records. */
   readonly prHold: Pick<PrHoldPersonStore, 'read'>;
   /** Who asks. */
@@ -102,6 +140,11 @@ const short = (sha: string | undefined): string => (sha === undefined || sha ===
  * default branch head, and `unaskable` where the host reports no check there;
  * and where a Review app is configured, `review-writer-unread`,
  * `review-foreign-writer` or `review-not-passed`.
+ *
+ * Where `readings.ci` is `undeclared` and `input.release` is not set, no check
+ * on the PR and no check on the default branch head do not refuse, and the
+ * verdict's `gate` is `host-protection`; failing and pending checks still
+ * refuse. Otherwise `gate` is `checks`.
  *
  * @param readings - the host's answers.
  * @param input - the PR, the head the caller read, and the sha floor.
@@ -134,11 +177,13 @@ export const handMerge = (readings: HandMergeReadings, input: HandMergeInput): H
   }
   if (checks === 'failing') return no('checks-failing', `the checks of PR #${n} fail on ${short(head)}; nothing was merged.`);
   if (checks === 'pending') return no('checks-pending', `the checks of PR #${n} still run on ${short(head)}; nothing was merged.`);
-  if (checks !== 'green') {
+  const noCi = readings.ci === 'undeclared' && input.release !== true;
+  const lifted = noCi && checks === 'none';
+  if (checks !== 'green' && !lifted) {
     return no('unaskable', `the host reported no checks for PR #${n} ('${checks}'). No checks are not green; nothing was merged.`);
   }
   const main = readings.defaultBranch;
-  if (main === 'unaskable' || main.checks === 'none') {
+  if (main === 'unaskable' || (main.checks === 'none' && !noCi)) {
     return no('unaskable', `the host reported no checks on the default branch head; nothing was merged.`);
   }
   if (main.checks === 'failing') return no('default-branch-red', `the default branch head ${short(main.sha)} is red; nothing was merged.`);
@@ -152,7 +197,8 @@ export const handMerge = (readings: HandMergeReadings, input: HandMergeInput): H
     const passes = reviewPasses(judged, head, { plain: 'review-not-passed', sameHead: (a, b) => sameCommit(a, b, input.minHexLen) });
     if (!passes.pass) return no(passes.reason, `${passes.seen} for PR #${n}; nothing was merged.`);
   }
-  return { merge: true, branch: pr.head };
+  const gate: MergeGate = lifted || main.checks === 'none' ? 'host-protection' : 'checks';
+  return { merge: true, branch: pr.head, gate };
 };
 
 const asked = <T>(result: PortResult<T>): T | 'unaskable' => (result.ok ? result.value : 'unaskable');
@@ -173,12 +219,36 @@ const branchHeadChecksOf = (stdout: string): BranchHeadChecks | 'unaskable' => {
  * @param scripts - the script port.
  * @returns the head and its checks; `unaskable` where either answer failed, was empty or did not parse.
  */
-export const defaultBranchChecks = async (scripts: Pick<Scripts, 'hostSaid'>): Promise<BranchHeadChecks | 'unaskable'> => {
-  const name = await scripts.hostSaid(['default-branch']);
+export const defaultBranchChecks = async (scripts: Pick<Scripts, 'hostSaid'>): Promise<BranchHeadChecks | 'unaskable'> =>
+  (await defaultBranchReadings({ scripts }, false)).checks;
+
+/**
+ * Asks for the default branch, the checks on its head and, where `withCi`,
+ * whether the repository declares CI.
+ *
+ * @param ports - the script port, with `config` for the `CI` key, and the host, with `ciWorkflows`.
+ * @param withCi - whether to read the CI declaration.
+ * @returns the head's checks and the declaration; without `withCi` the
+ *   declaration is `unaskable`, and so is every reading where the default branch did not read.
+ */
+const defaultBranchReadings = async (
+  ports: { readonly scripts: Pick<Scripts, 'hostSaid'> & Partial<Pick<Scripts, 'config'>>; readonly host?: Pick<Host, 'ciWorkflows'> },
+  withCi: boolean,
+): Promise<{ readonly checks: BranchHeadChecks | 'unaskable'; readonly ci: CiDeclaration }> => {
+  const name = await ports.scripts.hostSaid(['default-branch']);
   const branch = name.answer === 'answered' ? name.stdout.trim() : '';
-  if (branch === '') return 'unaskable';
-  const checks = await scripts.hostSaid(['branch-checks', branch]);
-  return checks.answer === 'answered' ? branchHeadChecksOf(checks.stdout.trim()) : 'unaskable';
+  if (branch === '') return { checks: 'unaskable', ci: 'unaskable' };
+  const { config } = ports.scripts;
+  const ciWorkflows = ports.host?.ciWorkflows;
+  const [checks, key, workflows] = await Promise.all([
+    ports.scripts.hostSaid(['branch-checks', branch]),
+    withCi && config !== undefined ? config('CI', '').then(asked) : Promise.resolve('unaskable' as const),
+    withCi && ciWorkflows !== undefined ? ciWorkflows(branch).then(asked) : Promise.resolve('unaskable' as const),
+  ]);
+  return {
+    checks: checks.answer === 'answered' ? branchHeadChecksOf(checks.stdout.trim()) : 'unaskable',
+    ci: ciDeclarationOf(key, workflows),
+  };
 };
 
 /**
@@ -186,7 +256,9 @@ export const defaultBranchChecks = async (scripts: Pick<Scripts, 'hostSaid'>): P
  *
  * Asks the host for the PR with its checks, the default branch head's checks,
  * the Review app's login and, where one is configured, the PR's review; reads
- * the PR's hold record; and decides through {@link handMerge}. It reads no
+ * the PR's hold record; outside the release approval, reads the `CI` key and
+ * the CI workflow files on the default branch; and decides through
+ * {@link handMerge}. It reads no
  * stored default-branch reading, no settled reading and no stack verdict.
  * Immediately before the merge it asks for the PR's head again and refuses
  * `head-moved` where it moved, then merges through `plot-host.sh pr-merge
@@ -212,7 +284,7 @@ export const handMergeAt = async (
     ports.host.backend(),
     ports.host.reviewWriter(),
     ports.prHold.read(pr),
-    defaultBranchChecks(ports.scripts),
+    defaultBranchReadings(ports, options.release !== true),
   ]);
   const reviewWriter = asked(writer);
   const review = reviewWriter === '' ? undefined : asked(await ports.host.prReview(pr));
@@ -222,7 +294,8 @@ export const handMergeAt = async (
       caller: ports.caller,
       pr: asked(state),
       prHold: asked(hold),
-      defaultBranch: main,
+      defaultBranch: main.checks,
+      ci: main.ci,
       reviewWriter,
       ...(review === undefined ? {} : { review }),
     },
@@ -241,5 +314,5 @@ export const handMergeAt = async (
     if (/head-moved/.test(said)) return refused('head-moved', `the host refused PR #${pr}: ${said}`);
     return refused('host-refused', `the host refused to merge PR #${pr}: ${said}`);
   }
-  return { merged: true, pr, sha, branch: verdict.branch };
+  return { merged: true, pr, sha, branch: verdict.branch, gate: verdict.gate };
 };
