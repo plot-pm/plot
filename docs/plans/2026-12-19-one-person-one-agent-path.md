@@ -33,6 +33,7 @@
 - **Started:** 2026-12-21, Jan Wloka, `bug/plot-init-ignores-the-runtime-state`
 - **Started:** 2026-12-21, Jan Wloka, `infra/the-30-minute-path-is-tested`
 - **Started:** 2026-12-21, Jan Wloka, `docs/the-readme-leads-with-the-path`
+- **Started:** 2026-12-21, Jan Wloka, `docs/the-30-minute-path-is-measured-again`
 
 ## Changelog
 
