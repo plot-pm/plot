@@ -133,7 +133,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Approval dry run says already
 
-- `bug/the-approval-dry-run-says-already` — the approval script's dry run on an Approved plan answers `already` and announces no write (#4354) <!-- builds: the dry-run path of the approval script --> <!-- tests: fails first. Dry run on an Approved plan prints already and no write; on a Draft plan it prints the writes the real run makes -->
+- `bug/the-approval-dry-run-says-already` — the approval script's dry run on an Approved plan answers `already` and announces no write (#4354) <!-- builds: the dry-run path of the approval script --> <!-- tests: fails first. Dry run on an Approved plan prints already and no write; on a Draft plan it prints the writes the real run makes --> → #4368
 
 ### Board probe prefers its own install
 
