@@ -715,6 +715,123 @@ const applyLocalWrites = async (ctx: Context, request: WriteRequest): Promise<Wr
   return { phase, record, holds, sprint: annotated.outcome, sprintFile: annotated.file };
 };
 
+/** The text a dry run reads where the booking would write. */
+interface BookingSource {
+  /** A file's text, or null where the source holds none. */
+  read: (rel: string) => Promise<string | null>;
+  /** The repo-relative paths of the `.md` files directly under `dir`. */
+  list: (dir: string) => Promise<readonly string[]>;
+  /** A plan file parsed, or undefined where the source holds none. */
+  plan: (rel: string) => Promise<PlanRecord | undefined>;
+}
+
+/** Reads the working tree under `root`: where an `Impl: same branch` approval books. */
+const checkoutSource = (ctx: Context, root: string): BookingSource => ({
+  read: async (rel) => {
+    const read = await ctx.planStore.readText(path.join(root, rel));
+    return read.ok ? read.value : null;
+  },
+  list: async (dir) => {
+    const listed = await ctx.planStore.listDir(path.join(root, dir));
+    return (listed.ok ? listed.value : []).filter((n) => n.endsWith('.md')).map((n) => path.join(dir, n));
+  },
+  plan: async (rel) => {
+    const read = await ctx.planStore.readPlan(path.join(root, rel));
+    return read.ok ? read.value : undefined;
+  },
+});
+
+/** Reads revision `ref`: `origin/<main>`, which the booking worktree is cut from. */
+const refSource = (ctx: Context, ref: string): BookingSource => ({
+  read: async (rel) => {
+    const shown = await ctx.refs.showFile(ref, rel);
+    return shown.ok ? shown.value : null;
+  },
+  list: async (dir) => {
+    const listed = await ctx.refs.listBlobs(ref, dir);
+    return (listed.ok ? listed.value : [])
+      .filter((blob) => blob.mode !== '120000' && blob.path.endsWith('.md') && path.dirname(blob.path) === path.normalize(dir).replace(/\/$/, ''))
+      .map((blob) => blob.path);
+  },
+  plan: (rel) => readPlanAt(ctx, ref, rel),
+});
+
+/** What {@link applyLocalWrites} would write, in the dry run's words: `would`, or the real run's word. */
+interface WritePreview {
+  /** `would` or `already`. */
+  phase: string;
+  /** `would` or `already`. */
+  record: string;
+  /** The `Approved:` record the write would fill. */
+  recordText: string;
+  /** `would`, or `0` where no hold entry names a plan branch. */
+  holds: string;
+  /** The plan branches whose hold entries the write would remove. */
+  heldBranches: readonly string[];
+  /** `would`, or the annotation's outcome: `none`, `already` or `missing`. */
+  sprint: string;
+  /** The sprint file the annotation would change; empty where none. */
+  sprintFile: string;
+}
+
+/**
+ * Reads what {@link applyLocalWrites} would write, and writes nothing. The
+ * phase and the record are the domain's answer, `approve()`'s
+ * `alreadyRecorded`, on the plan text the booking would write onto.
+ *
+ * @param source - where the booking would write.
+ * @param request - the write the real run would make.
+ * @param planHere - the plan as this run read it.
+ * @param lands - true where a merge still to come lands `planHere` on the
+ *   default branch; the source's copy is then not the one the booking reads.
+ * @throws Refused where the domain refuses the transition, as the real run does.
+ */
+const previewLocalWrites = async (
+  source: BookingSource,
+  request: WriteRequest,
+  planHere: PlanRecord,
+  lands: boolean,
+): Promise<WritePreview> => {
+  const read = lands ? planHere : (await source.plan(request.rel)) ?? planHere;
+  const scratchPlan = transitionPlanOf(request.slug, read);
+  const decision = approve(scratchPlan, {
+    on: request.today,
+    who: request.who,
+    channel: request.channel,
+    people: request.people,
+    slices: read.slices,
+    shape: request.shape,
+    ...request.confirm,
+  });
+  if (isRefusal(decision)) throw new Refused(decision.detail);
+  const phase = decision.alreadyRecorded || scratchPlan.phase === 'approved' ? 'already' : 'would';
+  const record = decision.alreadyRecorded || scratchPlan.approvedRecord.trim() !== '' ? 'already' : 'would';
+
+  const held = await source.read(HOLD_FILE);
+  const heldBranches = held === null ? [] : read.branches.filter((branch) => clearHolds(held, [branch]).removed > 0);
+
+  const sprints: SprintFile[] = [];
+  for (const file of await source.list(request.dirs.sprintDir.replace(/^\//, ''))) {
+    const content = await source.read(file);
+    if (content !== null) sprints.push({ file, content });
+  }
+  const membership = sprintOfPlan(request.slug, sprints);
+  const found = membership === null ? undefined : sprints.find((s) => s.file === membership.file);
+  const annotated = found === undefined
+    ? { outcome: 'none' }
+    : annotateSprintItem(found.content, request.slug, request.prNumber, read.branches[0] ?? '');
+
+  return {
+    phase,
+    record,
+    recordText: decision.record,
+    holds: heldBranches.length > 0 ? 'would' : '0',
+    heldBranches,
+    sprint: annotated.outcome === 'updated' ? 'would' : annotated.outcome,
+    sprintFile: annotated.outcome === 'updated' && found !== undefined ? found.file : '',
+  };
+};
+
 /**
  * Removes every `.plot/hold` entry naming one of `branches`.
  *
@@ -1354,7 +1471,6 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
     ? args.who
     : args.who || process.env.PLOT_APPROVE_WHO || (await userNameOf(ctx));
   const today = localDate();
-  const branches = plan.branches;
 
   if (args.dryRun && args.spike) {
     if (!inSession) {
@@ -1369,21 +1485,63 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
     return 0;
   }
 
+  const rel = realPlanPath(ctx.repoRoot, planFile);
+  if (rel === null) {
+    throw new Refused(`${planFile} is outside the repository root (${ctx.repoRoot}).\n  Move the plan under ${dirs.planDir} inside this checkout and re-run.`);
+  }
+  const channel = args.spike
+    ? spikeChannel
+    : person
+    ? 'in-session'
+    : sameBranch
+      ? `plan-PR #${pr.number} reviewed`
+      : `plan-PR #${pr.number} merged`;
+  const request = (root: string): WriteRequest => ({
+    root,
+    rel,
+    slug,
+    who,
+    today,
+    channel,
+    people,
+    shape,
+    prNumber: pr.number,
+    dirs,
+    ...(args.spike ? { spike: true } : {}),
+    ...(confirm === undefined ? {} : { confirm: { spikeMerged: confirm.spikeMerged, slicesPushed: confirm.slicesPushed } }),
+  });
+
   if (args.dryRun) {
-    if (inSession) {
-      write(`step: would flip Phase → Approved and fill Approved: ${today}, ${who}, in-session\n`);
-    } else {
+    if (!inSession) {
       if (pr.draft) write(`step: would mark PR #${pr.number} ready for review\n`);
       write(`step: would merge PR #${pr.number}\n`);
       if (landedDraft.length > 0) write(`step: the merge would also carry, in their own phase: ${landedDraft.join(' ')}\n`);
-      write(`step: would flip Phase → Approved and fill Approved: ${today}, ${who}, plan-PR #${pr.number} merged\n`);
     }
-    write(`step: would clear .plot/hold entries for: ${branches.join(' ')}\n`);
-    write(`step: would update the sprint annotation${sprint !== '' ? ` in ${dirs.sprintDir} (sprint ${sprint})` : ''}\n`);
-    if (inSession) write('step: would append a row to .plot/state/in-session-approvals.tsv\n');
-    write(homeLine);
-    if (target !== '') write(`step: would record the approval on ${target}\n`);
-    write(`summary: merged=${inSession ? 'skipped-in-session' : 'would'} phase=would record=would holds=would sprint=would push=would\n`);
+    const source = bookHere ? checkoutSource(ctx, ctx.repoRoot) : refSource(ctx, `origin/${main}`);
+    // A merge still to come lands the PR's copy of the plan; otherwise the
+    // booking writes onto the copy the source holds.
+    const lands = !inSession && !sameBranch && pr.state !== 'MERGED';
+    const preview = await previewLocalWrites(source, request(ctx.repoRoot), plan, lands);
+    if (preview.phase === 'would' && preview.record === 'would') {
+      write(`step: would flip Phase → Approved and fill Approved: ${preview.recordText}\n`);
+    } else if (preview.phase === 'would') {
+      write(`step: would flip Phase → Approved; the Approved: record is already filled\n`);
+    } else if (preview.record === 'would') {
+      write(`step: would fill Approved: ${preview.recordText}; the phase already reads Approved\n`);
+    } else {
+      write(`step: the plan already reads Approved with its Approved: record\n`);
+    }
+    if (preview.holds === 'would') write(`step: would clear .plot/hold entries for: ${preview.heldBranches.join(' ')}\n`);
+    if (preview.sprint === 'would') write(`step: would update the sprint annotation in ${preview.sprintFile}${sprint !== '' ? ` (sprint ${sprint})` : ''}\n`);
+    const writes = [preview.phase, preview.record, preview.holds, preview.sprint].includes('would');
+    if (writes) {
+      if (person) write('step: would append a row to .plot/state/in-session-approvals.tsv\n');
+      write(homeLine);
+      if (target !== '') write(`step: would record the approval on ${target}\n`);
+    } else {
+      write('step: nothing to commit — the approval is already recorded\n');
+    }
+    write(`summary: merged=${inSession ? 'skipped-in-session' : 'would'} phase=${preview.phase} record=${preview.record} holds=${preview.holds} sprint=${preview.sprint} push=${writes ? 'would' : 'nothing-to-commit'}\n`);
     return 0;
   }
 
@@ -1425,31 +1583,6 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
     }
   }
 
-  const rel = realPlanPath(ctx.repoRoot, planFile);
-  if (rel === null) {
-    throw new Refused(`${planFile} is outside the repository root (${ctx.repoRoot}).\n  Move the plan under ${dirs.planDir} inside this checkout and re-run.`);
-  }
-  const channel = args.spike
-    ? spikeChannel
-    : person
-    ? 'in-session'
-    : sameBranch
-      ? `plan-PR #${pr.number} reviewed`
-      : `plan-PR #${pr.number} merged`;
-  const request = (root: string): WriteRequest => ({
-    root,
-    rel,
-    slug,
-    who,
-    today,
-    channel,
-    people,
-    shape,
-    prNumber: pr.number,
-    dirs,
-    ...(args.spike ? { spike: true } : {}),
-    ...(confirm === undefined ? {} : { confirm: { spikeMerged: confirm.spikeMerged, slicesPushed: confirm.slicesPushed } }),
-  });
   // A batch PR's merge lands its other plans unapproved; the summary names them
   // so a reader approves each by its own slug.
   const carriedField = merged === 'yes' && landedDraft.length > 0 ? ` carried=${landedDraft.join(',')}` : '';

@@ -687,6 +687,111 @@ test('approve: --dry-run merges nothing, writes nothing, pushes nothing', () => 
   assert.equal(git(repo, 'status', '--porcelain').trim(), '');
 });
 
+// --- the dry run reports what the real run would write ----------------------
+//
+// Measured 2026-12-21: on a plan already approved in-session, `--dry-run` read
+// `phase=approved` and still announced the phase flip, the `Approved:` fill and
+// the in-session TSV row, while the real run reported `already`.
+
+/** The `summary:` line's `key=value` words, keyed by name. */
+const summaryOf = (out: string): Record<string, string> => {
+  const line = out.split('\n').find((l) => l.startsWith('summary: '));
+  assert.ok(line, `no summary line:\n${out}`);
+  return Object.fromEntries(line.slice('summary: '.length).split(' ').map((w) => w.split('=') as [string, string]));
+};
+
+/**
+ * What a real run's summary word says it wrote, in the dry run's words: a
+ * write the real run made reads `would`, anything else keeps its own word.
+ */
+const asDryWord = (key: string, word: string): string => {
+  if (key === 'phase') return word === 'flipped' ? 'would' : word;
+  if (key === 'record') return word === 'written' ? 'would' : word;
+  if (key === 'holds') return /^[1-9]\d*$/.test(word) ? 'would' : word;
+  if (key === 'sprint') return word === 'updated' ? 'would' : word;
+  if (key === 'push') return word === 'nothing-to-commit' ? word : 'would';
+  return word;
+};
+
+/** Asserts a dry run left the checkout clean and `origin/main` where it was. */
+const assertDryRunWroteNothing = (shaBefore: string) => {
+  refreshMain();
+  assert.equal(git(repo, 'rev-parse', 'origin/main').trim(), shaBefore, 'a dry run must push nothing');
+  assert.equal(git(repo, 'status', '--porcelain').trim(), '', 'a dry run must write nothing');
+};
+
+const WRITE_WORDS = ['phase', 'record', 'holds', 'sprint', 'push'];
+const ANNOUNCED_WRITES = [/would flip Phase/, /would fill/, /in-session-approvals\.tsv/];
+
+test('approve: --dry-run on an in-session plan already approved says already, like the real run', () => {
+  makeRepo(PLAN({ review: 'in-session' }));
+  run(['--who', 'jwloka', 'approve-me']);
+  refreshMain();
+  assert.match(planOnMain(), /- \*\*Phase:\*\* Approved/);
+
+  const real = run(['--who', 'jwloka', 'approve-me']);
+  // The real runs' in-session log is untracked; removing it lets the dry run's
+  // own writes show in `git status`.
+  fs.rmSync(path.join(repo, '.plot', 'state'), { recursive: true, force: true });
+  const shaBefore = git(repo, 'rev-parse', 'origin/main').trim();
+  const dry = run(['--dry-run', '--who', 'jwloka', 'approve-me']);
+  assertDryRunWroteNothing(shaBefore);
+
+  const realWords = summaryOf(real.out);
+  const dryWords = summaryOf(dry.out);
+  assert.equal(realWords.phase, 'already', real.out);
+  assert.equal(realWords.record, 'already', real.out);
+  assert.equal(dryWords.phase, realWords.phase, `the dry run must read the phase the real run reads:\n${dry.out}`);
+  assert.equal(dryWords.record, realWords.record, `the dry run must read the record the real run reads:\n${dry.out}`);
+  for (const announced of ANNOUNCED_WRITES) {
+    assert.doesNotMatch(dry.out, announced, `the dry run announced a write the real run does not make:\n${dry.out}`);
+  }
+});
+
+test('approve: --dry-run on an Approved plan with an empty Approved: record says it would fill the record', () => {
+  // `alreadyRecorded` is false here and the real run writes the record, so a
+  // dry run that tests the phase alone misreports this plan.
+  makeRepo(PLAN({ phase: 'Approved', review: 'in-session' }));
+  const shaBefore = git(repo, 'rev-parse', 'origin/main').trim();
+  const dry = run(['--dry-run', '--who', 'jwloka', 'approve-me']);
+  assertDryRunWroteNothing(shaBefore);
+  assert.match(dry.out, /would fill Approved: \d{4}-\d{2}-\d{2}, jwloka, in-session/, dry.out);
+  assert.doesNotMatch(dry.out, /would flip Phase/, dry.out);
+  const dryWords = summaryOf(dry.out);
+
+  const real = run(['--who', 'jwloka', 'approve-me']);
+  const realWords = summaryOf(real.out);
+  assert.equal(realWords.record, 'written', real.out);
+  for (const key of WRITE_WORDS) {
+    assert.equal(dryWords[key], asDryWord(key, realWords[key]), `${key}: dry\n${dry.out}\nreal\n${real.out}`);
+  }
+});
+
+test('approve: --dry-run on a Draft plan announces the writes the real run makes, in-session and by plan PR', () => {
+  const sprint = { 'docs/sprints/2026-W33-ship-it.md': '# Sprint\n\n### Must Have\n\n- [ ] [approve-me] the plan <!-- pr: none, status: draft, branch: none -->\n' };
+  for (const { review, args, files } of [
+    { review: 'in-session', args: ['--who', 'jwloka'], files: { '.plot/hold': 'feature/alpha review pending\n' } },
+    { review: 'in-session', args: ['--who', 'jwloka'], files: {} },
+    { review: 'pr', args: [], files: { ...sprint, '.plot/hold': 'feature/unrelated someone else\n' } },
+    { review: 'pr', args: [], files: { ...sprint, '.plot/hold': 'feature/beta review pending\n' } },
+  ]) {
+    makeRepo(PLAN({ review, sprint: 'w33-ship-it' }), files);
+    const shaBefore = git(repo, 'rev-parse', 'origin/main').trim();
+    const dry = run(['--dry-run', ...args, 'approve-me']);
+    assertDryRunWroteNothing(shaBefore);
+    const real = run([...args, 'approve-me']);
+    const dryWords = summaryOf(dry.out);
+    const realWords = summaryOf(real.out);
+    for (const key of WRITE_WORDS) {
+      assert.equal(dryWords[key], asDryWord(key, realWords[key]), `${review} ${key}: dry\n${dry.out}\nreal\n${real.out}`);
+    }
+    assert.match(dry.out, /would flip Phase → Approved and fill Approved:/, dry.out);
+    assert.equal(/would clear \.plot\/hold/.test(dry.out), dryWords.holds === 'would', `the hold line follows the holds word:\n${dry.out}`);
+    assert.equal(/would update the sprint annotation/.test(dry.out), dryWords.sprint === 'would', `the sprint line follows the sprint word:\n${dry.out}`);
+    assert.equal(/in-session-approvals\.tsv/.test(dry.out), review === 'in-session', `only a person's approval appends the row:\n${dry.out}`);
+  }
+});
+
 test('approve: the push verdict reaches the caller verbatim', () => {
   // plot-push-main.sh exists precisely because a protected-but-unenforced repo
   // exits 0 with only a stderr notice; swallowing that turns a missing CI run
