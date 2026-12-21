@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** one-person-one-agent-path
 - **Issue:** #4303
@@ -19,6 +19,7 @@
 - **Started:** 2026-12-20, Jan Wloka, `bug/the-other-bookings-are-read`
 - **Started:** 2026-12-21, Jan Wloka, `bug/the-skills-claim-excludes`
 - **Delivered:** 2026-12-21
+- **Released:** 2026-12-21, v3.2.0
 
 ## Changelog
 
