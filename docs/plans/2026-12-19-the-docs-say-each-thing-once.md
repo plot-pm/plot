@@ -78,7 +78,7 @@ A later docs site may render the reader homes without a rewrite (panel on PR #39
 
 ### One reference
 
-- `docs/one-reference-lists-commands-and-keys` — `docs/reference/commands.md` lists every public command with what it does and its key flags, read from each skill's front matter; `docs/reference/configuration.md` lists every `## Plot Config` key the public code reads, with its default and meaning, and marks the keys an installed extension reads; the README's "Skills" and "Configuration" sections shrink to a pointer and the stack table <!-- builds: the two reference pages, README pointers --> <!-- tests: fails first. A test fails where a skill under skills/ has no row in commands.md, or a key that plot-config.sh is asked for in public code has no row in configuration.md --> <!-- waits: docs/the-readme-leads-with-the-path -->
+- `docs/one-reference-lists-commands-and-keys` — `docs/reference/commands.md` lists every public command with what it does and its key flags, read from each skill's front matter; `docs/reference/configuration.md` lists every `## Plot Config` key the public code reads, with its default and meaning, and marks the keys an installed extension reads; the README's "Skills" and "Configuration" sections shrink to a pointer and the stack table <!-- builds: the two reference pages, README pointers --> <!-- tests: fails first. A test fails where a skill under skills/ has no row in commands.md, or a key that plot-config.sh is asked for in public code has no row in configuration.md --> <!-- waits: docs/the-readme-leads-with-the-path --> → #4377
 
 ### Skill descriptions
 
