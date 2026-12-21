@@ -4,10 +4,11 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** docs
 - **Review:** pr
 - **Impl:** same branch
+- **Approved:** 2026-12-22, Jan Wloka, plan-PR #4395 reviewed
 
 ## Changelog
 
