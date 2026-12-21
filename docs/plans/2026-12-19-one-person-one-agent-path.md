@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Sprint:** one-person-one-agent-path
 - **Issue:** #4288, #4289, #4290, #4249, #4301, #4335, #4351, #4352, #4353, #4354, #4355, #4356, #4357, #4359, #4360, #4381
@@ -36,6 +36,7 @@
 - **Started:** 2026-12-21, Jan Wloka, `docs/the-30-minute-path-is-measured-again`
 - **Started:** 2026-12-21, Jan Wloka, `bug/plot-ask-merges-without-ci`
 - **Started:** 2026-12-21, Jan Wloka, `feature/plot-init-asks-who-owns-sprints`
+- **Delivered:** 2026-12-21
 
 ## Changelog
 

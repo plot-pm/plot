@@ -15,7 +15,7 @@
 Plot 3.1.0 is the planning core for one person and their coding agent. This sprint makes that true for a first-time adopter: measure the 30-minute path (`/plot-init` with the board, `/plot-idea`, `/plot-approve`, `/plot-implement`, the plan in Development on the board), fix what stops it, lock it with a test, rewrite the README and the reader docs around it, and measure it again. Release 3.2.0.
 
 ### Must Have
-- [ ] [one-person-one-agent-path] One person, one agent: the 30-minute path (#4288) <!-- pr: #4306, branch: bug/a-lost-passkey-can-be-replaced -->
+- [x] [one-person-one-agent-path] One person, one agent: the 30-minute path (#4288) <!-- pr: #4306, branch: bug/a-lost-passkey-can-be-replaced -->
 - [x] [the-board-sorts-and-tiers-its-rows] The board sorts and tiers its rows (#4251) <!-- pr: #4342, branch: feature/the-board-orders-plans-by-age -->
 - [x] [the-board-refuses-what-it-cannot-prove] The board refuses what it cannot prove (#4305) <!-- pr: #4343, branch: bug/a-lost-passkey-can-be-replaced -->
 - [x] [delivery-and-the-bundle-leave-no-residue] Delivery and the bundle leave no residue (#4253) <!-- pr: #4344, branch: bug/delivery-moves-the-dated-active-link -->
