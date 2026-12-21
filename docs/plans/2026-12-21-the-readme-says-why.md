@@ -48,7 +48,7 @@ The draft text for steps 1 and 2 follows. Review it on this PR; the implementati
 ### Kept behaviour
 
 - The prerequisites table, the five-step path and the plan-PR route — `README.md`, `## Prerequisites` to `## The plan-PR route`. No text there changes.
-- The README anchors other pages link to (`#how-plot-scales`, `#the-plan-pr-route`, `#the-drift-check`) — `README.md`; `docs/guide.md` and `docs/README.md` link to them.
+- The README anchors other pages link to: `#prerequisites`, `#the-five-step-path`, `#the-plan-pr-route`, `#lifecycle`, `#other-ways-to-install` and the root `README.md#` links in `docs/guide.md` and `skills/plot-board/SKILL.md`. The new section adds an anchor and renames none.
 - The mirror check for generated docs — `./scripts/check-agents-md.sh`; it does not read `README.md`, and the plan adds no file it reads.
 
 ### Open Questions
