@@ -178,7 +178,7 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Merge without CI
 
-- `bug/plot-ask-merges-without-ci` — in a repository that declares no CI (no `CI` key and no workflow on the default branch), `plot-ask.mjs merge` merges on the person's request with the host's own protection as the gate and says so, and the README names what changes once CI exists; a repository with CI still refuses `no checks`; the stop of the second measurement (#4381) <!-- builds: the merge's check reading and the README's merge step --> <!-- tests: fails first. A fixture repository with no CI merges a PR through plot-ask merge; a fixture with CI and no reported checks refuses no-checks -->
+- `bug/plot-ask-merges-without-ci` — in a repository that declares no CI (no `CI` key and no workflow on the default branch), `plot-ask.mjs merge` merges on the person's request with the host's own protection as the gate and says so, and the README names what changes once CI exists; a repository with CI still refuses `no checks`; the stop of the second measurement (#4381) <!-- builds: the merge's check reading and the README's merge step --> <!-- tests: fails first. A fixture repository with no CI merges a PR through plot-ask merge; a fixture with CI and no reported checks refuses no-checks --> → #4387
 
 ### Init asks who owns sprints
 
