@@ -8,7 +8,7 @@ import type { Pr } from '../src/entities/pr.ts';
 import type { PrHoldReading } from '../src/entities/pr-hold-person.ts';
 import type { PrReviewReading } from '../src/ports/host.ts';
 import type { HostAnswer } from '../src/ports/scripts.ts';
-import { handMerge, handMergeAt, type HandMergePorts, type HandMergeReadings } from '../src/workflows/hand-merge.ts';
+import { ciDeclarationOf, handMerge, handMergeAt, hostProtectionLine, type HandMergePorts, type HandMergeReadings } from '../src/workflows/hand-merge.ts';
 
 const HEAD = 'a'.repeat(40);
 const MOVED = 'b'.repeat(40);
@@ -46,6 +46,8 @@ interface Fixture {
   branchChecks: HostAnswer;
   merge: HostAnswer;
   caller: 'person' | 'unattended' | 'fleetd';
+  ciKey: { ok: true; value: string } | { ok: false; why: 'failed' };
+  workflows: { ok: true; value: readonly string[] } | { ok: false; why: 'failed' | 'unaskable' };
 }
 
 const fixture = (backend: string, over: Partial<Fixture> = {}): Fixture => ({
@@ -58,8 +60,13 @@ const fixture = (backend: string, over: Partial<Fixture> = {}): Fixture => ({
   branchChecks: answered(JSON.stringify({ sha: MAIN, checks: 'green' })),
   merge: answered(''),
   caller: 'person',
+  ciKey: { ok: true, value: 'github-actions' },
+  workflows: { ok: true, value: ['.github/workflows/ci.yml'] },
   ...over,
 });
+
+/** The readings of a repository that declares no CI: the `CI` key empty and no workflow on the default branch. */
+const NO_CI: Partial<Fixture> = { ciKey: { ok: true, value: '' }, workflows: { ok: true, value: [] } };
 
 /** Ports over a fixture; `prs` answers in turn and its last answer repeats. */
 const portsOf = (f: Fixture) => {
@@ -72,8 +79,10 @@ const portsOf = (f: Fixture) => {
       prState: async () => { reads.push('prState'); return f.prs[Math.min(n++, f.prs.length - 1)]; },
       prReview: async () => { reads.push('prReview'); return f.review; },
       reviewWriter: async () => f.writer,
+      ciWorkflows: async (branch: string) => { reads.push(`ciWorkflows ${branch}`); return f.workflows; },
     },
     scripts: {
+      config: async (key: string) => { reads.push(`config ${key}`); return f.ciKey; },
       hostSaid: async (args: readonly string[]) => {
         calls.push([...args]);
         if (args[0] === 'default-branch') return f.defaultBranch;
@@ -99,7 +108,7 @@ for (const { backend, head } of HOSTS) {
   describe(`handMergeAt on ${backend}`, () => {
     it('merges pinned to the sha the person read', async () => {
       const { ports, merges } = portsOf(fixture(backend));
-      expect(await handMergeAt(ports, 7, HEAD)).toEqual({ merged: true, pr: 7, sha: HEAD, branch: head });
+      expect(await handMergeAt(ports, 7, HEAD)).toEqual({ merged: true, pr: 7, sha: HEAD, branch: head, gate: 'checks' });
       expect(merges()).toEqual([['pr-merge', '7', '--match-head', HEAD]]);
     });
 
@@ -156,6 +165,86 @@ for (const { backend, head } of HOSTS) {
       const { ports, merges } = portsOf(fixture(backend, { branchChecks: answered(JSON.stringify({ sha: MAIN, checks: 'none' })) }));
       expect(await handMergeAt(ports, 7, HEAD)).toMatchObject({ merged: false, reason: 'unaskable' });
       expect(merges()).toEqual([]);
+    });
+
+    describe('in a repository that declares no CI', () => {
+      const noChecks = { ok: true as const, value: openPr({ ciChecks: 'none', checks: 'none' }) };
+      const mainNone = answered(JSON.stringify({ sha: MAIN, checks: 'none' }));
+
+      it('asks for the CI key and the workflow files on the default branch', async () => {
+        const { ports, reads } = portsOf(fixture(backend, NO_CI));
+        await handMergeAt(ports, 7, HEAD);
+        expect(reads).toEqual(expect.arrayContaining(['config CI', 'ciWorkflows main']));
+      });
+
+      it('merges a PR with no checks over a default branch with no checks, resting on the host protection', async () => {
+        const { ports, merges } = portsOf(fixture(backend, { ...NO_CI, prs: [noChecks], branchChecks: mainNone }));
+        expect(await handMergeAt(ports, 7, HEAD)).toEqual({ merged: true, pr: 7, sha: HEAD, branch: head, gate: 'host-protection' });
+        expect(merges()).toEqual([['pr-merge', '7', '--match-head', HEAD]]);
+      });
+
+      it('merges the PR that adds the first workflow: green on the PR, no checks on the default branch', async () => {
+        const { ports, merges } = portsOf(fixture(backend, { ...NO_CI, branchChecks: mainNone }));
+        expect(await handMergeAt(ports, 7, HEAD)).toMatchObject({ merged: true, gate: 'host-protection' });
+        expect(merges()).toHaveLength(1);
+      });
+
+      it('merges with gate checks where both heads read green', async () => {
+        const { ports } = portsOf(fixture(backend, NO_CI));
+        expect(await handMergeAt(ports, 7, HEAD)).toMatchObject({ merged: true, gate: 'checks' });
+      });
+
+      const bad: Array<[string, Partial<Fixture>, string]> = [
+        ['failing PR checks', { prs: [{ ok: true, value: openPr({ ciChecks: 'failing', checks: 'failing' }) }], branchChecks: mainNone }, 'checks-failing'],
+        ['pending PR checks', { prs: [{ ok: true, value: openPr({ ciChecks: 'pending', checks: 'pending' }) }], branchChecks: mainNone }, 'checks-pending'],
+        ['a red default branch under green PR checks', { branchChecks: answered(JSON.stringify({ sha: MAIN, checks: 'failing' })) }, 'default-branch-red'],
+        ['a pending default branch under no PR checks', { prs: [noChecks], branchChecks: answered(JSON.stringify({ sha: MAIN, checks: 'pending' })) }, 'default-branch-pending'],
+        ['a default branch the host did not read', { prs: [noChecks], branchChecks: { answer: 'failed', said: 'HTTP 502' } }, 'unaskable'],
+      ];
+      for (const [name, over, reason] of bad) {
+        it(`still refuses ${name} as ${reason}`, async () => {
+          const { ports, merges } = portsOf(fixture(backend, { ...NO_CI, ...over }));
+          expect(await handMergeAt(ports, 7, HEAD)).toMatchObject({ merged: false, reason });
+          expect(merges()).toEqual([]);
+        });
+      }
+
+      it('keeps the refusal for the release approval', async () => {
+        const release = { ok: true as const, value: openPr({ head: 'changeset-release/main', ciChecks: 'none', checks: 'none' }) };
+        const { ports, merges, reads } = portsOf(fixture(backend, { ...NO_CI, prs: [release], branchChecks: mainNone }));
+        expect(await handMergeAt(ports, 7, HEAD, { release: true })).toMatchObject({ merged: false, reason: 'unaskable' });
+        expect(merges()).toEqual([]);
+        expect(reads).not.toContain('config CI');
+      });
+    });
+
+    describe('in a repository that declares CI or cannot tell', () => {
+      const noChecks = { ok: true as const, value: openPr({ ciChecks: 'none', checks: 'none' }) };
+      const mainNone = answered(JSON.stringify({ sha: MAIN, checks: 'none' }));
+      const readings: Array<[string, Partial<Fixture>]> = [
+        ['the CI key set and no workflow', { ciKey: { ok: true, value: 'github-actions' }, workflows: { ok: true, value: [] } }],
+        ['a workflow on the default branch and no CI key', { ciKey: { ok: true, value: '' }, workflows: { ok: true, value: ['.github/workflows/ci.yml'] } }],
+        ['the CI key empty and a workflow read that failed', { ciKey: { ok: true, value: '' }, workflows: { ok: false, why: 'failed' } }],
+        ['the CI key empty and a host that cannot read workflows', { ciKey: { ok: true, value: '' }, workflows: { ok: false, why: 'unaskable' } }],
+        ['a config read that failed and no workflow', { ciKey: { ok: false, why: 'failed' }, workflows: { ok: true, value: [] } }],
+      ];
+      for (const [name, over] of readings) {
+        it(`refuses no checks on the PR as unaskable with ${name}`, async () => {
+          const { ports, merges } = portsOf(fixture(backend, { ...over, prs: [noChecks], branchChecks: mainNone }));
+          const out = await handMergeAt(ports, 7, HEAD);
+          expect(out).toMatchObject({ merged: false, reason: 'unaskable' });
+          expect(out.merged === false && out.detail).toContain('no checks for PR #7');
+          expect(merges()).toEqual([]);
+        });
+
+        it(`refuses no checks on the default branch head as unaskable with ${name}`, async () => {
+          const { ports, merges } = portsOf(fixture(backend, { ...over, branchChecks: mainNone }));
+          const out = await handMergeAt(ports, 7, HEAD);
+          expect(out).toMatchObject({ merged: false, reason: 'unaskable' });
+          expect(out.merged === false && out.detail).toContain('no checks on the default branch head');
+          expect(merges()).toEqual([]);
+        });
+      }
     });
 
     const shapes: Array<[string, Partial<Fixture>]> = [
@@ -315,8 +404,40 @@ describe('handMerge — the rule on its readings', () => {
     expect(handMerge(readings({ caller: 'unattended' }), input)).toMatchObject({ merge: false, reason: 'unattended' });
   });
 
+  it('reads an absent CI declaration as unaskable, never as no CI', () => {
+    const none = openPr({ ciChecks: 'none', checks: 'none' });
+    expect(handMerge(readings({ pr: none }), input)).toMatchObject({ merge: false, reason: 'unaskable' });
+    expect(handMerge(readings({ pr: none, ci: 'undeclared' }), input)).toMatchObject({ merge: true, gate: 'host-protection' });
+    expect(handMerge(readings({ pr: none, ci: 'undeclared' }), { ...input, release: true })).toMatchObject({ merge: false, reason: 'unaskable' });
+  });
+
   it('reads a configured Review app with no review reading as unaskable, never as passed', () => {
     expect(handMerge(readings({ reviewWriter: WRITER }), input)).toMatchObject({ merge: false });
     expect(handMerge(readings({ reviewWriter: WRITER, review: 'unaskable' }), input)).toMatchObject({ merge: false });
+  });
+});
+
+describe('ciDeclarationOf — the CI key and the workflow files on the default branch', () => {
+  it.each([
+    ['', [], 'undeclared'],
+    ['  ', [], 'undeclared'],
+    ['github-actions', [], 'declared'],
+    ['', ['.github/workflows/ci.yml'], 'declared'],
+    ['github-actions', 'unaskable', 'declared'],
+    ['unaskable', ['bitbucket-pipelines.yml'], 'declared'],
+    ['', 'unaskable', 'unaskable'],
+    ['unaskable', [], 'unaskable'],
+    ['unaskable', 'unaskable', 'unaskable'],
+  ] as const)('reads key %j and workflows %j as %s', (key, workflows, expected) => {
+    expect(ciDeclarationOf(key, workflows)).toBe(expected);
+  });
+});
+
+describe('hostProtectionLine', () => {
+  it('names the PR, the missing CI and the host protection as the gate', () => {
+    const line = hostProtectionLine(4);
+    expect(line).toContain('PR #4');
+    expect(line).toContain('no CI declared');
+    expect(line).toContain("the host's protection was the gate");
   });
 });
