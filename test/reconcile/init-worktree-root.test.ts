@@ -47,11 +47,11 @@ test('init: proposes Worktree root only on a signal for several agents', () => {
   // changed sentence without the rule change, or the reverse, fails here.
   assert.match(rule, /if \(root !== ''\) keys\.push\(\{ key: 'Worktree root'/,
     'the rule must write the key only for an answered root');
-  assert.match(rule, /ignoreLine: root === '' \? '' :/,
-    'the rule must return no ignore line for an unanswered root');
+  assert.match(rule, /\.\.\.\(root === '' \|\| ignoreLineFor\(root\) === '' \? \[\] :/,
+    'the rule must return no root line for an unanswered root');
   assert.doesNotMatch(rule, /DEFAULT_WORKTREE_ROOT/,
     'the rule must hold no default it writes in place of an empty answer');
-  assert.match(skill, /An empty `worktreeRoot` writes no key and no ignore line/,
+  assert.match(skill, /An empty `worktreeRoot` writes no key and no worktree-root ignore line/,
     'the skill must say what an unanswered root writes');
   const proposal = skill.slice(0, skill.indexOf('### 3.'));
   assert.match(proposal, /only where the repository shows a signal for several agents/,
@@ -91,13 +91,12 @@ test('init: writes the .gitignore line rather than printing it to paste', () => 
   // that does not get added, and then every desk is untracked work.
   assert.match(skill, /Do not print it for the user to paste/,
     'the skill must forbid handing the line to the user');
-  // THE LINE AND ITS COMMENT MOVED INTO THE PERFORMER. An agent no longer
-  // composes them, so asserting them against the skill would assert prose that
-  // writes nothing; `plot-write-config.sh` is what appends them.
-  assert.match(performer, /printf '%s\\n' "\$ignore_line"/,
-    'the performer must write the line it was given');
+  // THE LINE AND ITS COMMENT MOVED INTO THE DOMAIN. `composeAdoption` decides
+  // them, the entry renders the append, and `plot-write-config.sh` appends it.
+  assert.match(performer, /printf '%s\\n' "\$ignore_append" >> \.gitignore/,
+    'the performer must append the text it was given');
   // The wording is this repo's own, copied deliberately.
-  assert.match(performer, /gathered here by the `Worktree root` key rather than/,
+  assert.match(rule, /gathered here by the `Worktree root` key rather than/,
     "the comment above the line must explain what it is");
 });
 
@@ -109,9 +108,9 @@ test('init: .gitignore is appended, never rewritten', () => {
   // AN APPEND TO AN ABSENT FILE IS A CREATE, and `>>` is what makes that true
   // without a branch — the property is the shell's redirection rather than a
   // sentence an agent has to follow.
-  assert.match(performer, /\} >> \.gitignore/,
+  assert.match(performer, />> \.gitignore/,
     'an absent file is a create, not a failure');
-  assert.match(performer, /grep -qxF "\$ignore_line" \.gitignore/,
+  assert.match(rule, /const missing = entries\.filter\(\(e\) => !present\.has\(e\.line\)\)/,
     'a line already there is not written twice');
 });
 
@@ -188,16 +187,15 @@ const adopt = (root: string): void => {
 const configured = (root: string): string =>
   execFileSync(path.join(scripts, 'plot-config.sh'), ['get', 'Worktree root', ''], { encoding: 'utf8', cwd: root, env: env() }).trim();
 
-test('init: a fresh single-person repository gets no key, no ignore line and no commit-record offer', () => {
+test('init: a fresh single-person repository gets no key, no worktree-root ignore line and no commit-record offer', () => {
   const root = sandbox('fresh');
-  const before = fs.readFileSync(path.join(root, '.gitignore'));
   adopt(root);
   const config = fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8');
   assert.match(config, /## Plot Config/, 'adoption must have written the section');
   assert.doesNotMatch(config, /Worktree root/, 'a fresh repository gets no Worktree root key');
-  // BYTE-IDENTICAL, so a comment written with no line fails too.
-  assert.deepEqual(fs.readFileSync(path.join(root, '.gitignore')), before,
-    '.gitignore must be byte-identical');
+  // THE ROOT'S COMMENT IS ABSENT TOO, so a comment written with no line fails.
+  const ignore = fs.readFileSync(path.join(root, '.gitignore'), 'utf8');
+  assert.doesNotMatch(ignore, /Worktree root|^\.worktrees\/$/m, '.gitignore must gain nothing about a worktree root');
   // The commit-record row fires on these signals, and none is present.
   const read = signals(root);
   assert.deepEqual(read, { worktrees: [], agents: false }, 'the repository shows no signal for several agents');
@@ -312,7 +310,7 @@ test('init: an absolute worktree root needs no ignore line', () => {
   // — so the dead rule cannot be written even by a caller that wanted one.
   assert.match(rule, /root\.startsWith\('\/'\) \? '' :/,
     'the rule must answer no line for an absolute root');
-  assert.match(skill, /writes none at all for an absolute\nroot/,
+  assert.match(skill, /writes no root line at all for an absolute\nroot/,
     'the skill must state the absolute case rather than writing a dead rule');
 });
 

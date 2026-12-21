@@ -235,7 +235,7 @@ With no `Worktree root` key, `deskRoot` answers `<repo>/.worktrees`, and the boa
 
 ## The key is written only on a signal for several agents
 
-Adoption proposes a worktree root only where the repository shows a signal for several agents: a `Worktree root` key on a re-run, a worktree besides the main checkout in `git worktree list`, or a `.plot/agents/` directory. With no signal, the answers file carries an empty `worktreeRoot`, and `composeAdoption` writes no key and returns an empty `ignoreLine`, so `plot-write-config.sh` appends nothing to `.gitignore`. The commit-record offer in step 4 keys on the same signals, so a key adoption itself wrote no longer triggers it.
+Adoption proposes a worktree root only where the repository shows a signal for several agents: a `Worktree root` key on a re-run, a worktree besides the main checkout in `git worktree list`, or a `.plot/agents/` directory. With no signal, the answers file carries an empty `worktreeRoot`, and `composeAdoption` writes no key and returns no worktree-root entry in `ignoreLines`, so `plot-write-config.sh` appends only the runtime-state lines (`.plot/state/`, `.plot/logs/`, `.plot/agents/`) to `.gitignore`, which every adoption gets. The commit-record offer in step 4 keys on the same signals, so a key adoption itself wrote no longer triggers it.
 
 A failed `git worktree list` reads as no signal. Writing no key is the safe direction, because the absent-key default resolves to the same `.worktrees` location.
 

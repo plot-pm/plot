@@ -88,14 +88,14 @@ export interface AdoptionDecision {
   /** The keys, in the order they are written. */
   readonly keys: readonly ConfigKey[];
   /**
-   * The `.gitignore` line the worktree root calls for, or `''` where none does:
-   * where no `Worktree root` key is written, or where the root is absolute.
+   * The `.gitignore` entries adoption writes, in the order they are written:
+   * the worktree root's line where a relative `Worktree root` is written, then
+   * {@link RUNTIME_IGNORES} on every adoption.
    *
-   * An absolute root lies outside the repository and needs no ignore rule, so
-   * `''` is a decision rather than an omission: writing a line that matches
-   * nothing is the reassuring-but-wrong direction this refuses to take.
+   * An absolute root lies outside the repository and gets no entry; the
+   * runtime-state entries do not depend on the root.
    */
-  readonly ignoreLine: string;
+  readonly ignoreLines: readonly IgnoreEntry[];
   /**
    * What was proposed but not written, each with the reason.
    *
@@ -299,6 +299,74 @@ const STRUCTURAL_KEYS: readonly ConfigKey[] = [
   { key: 'Active index', value: 'docs/plans/active/', evidence: '' },
   { key: 'Delivered index', value: 'docs/plans/delivered/', evidence: '' },
 ];
+
+/** One `.gitignore` line and the comment written above it. */
+export interface IgnoreEntry {
+  /** The pattern, written as one whole line. */
+  readonly line: string;
+  /** The comment lines above it, without their `# ` prefix. */
+  readonly comment: readonly string[];
+}
+
+/** The comment above a worktree root's line. */
+const WORKTREE_COMMENT: readonly string[] = [
+  'The dispatch worktrees, gathered here by the `Worktree root` key rather than',
+  'scattered beside the checkout. They are CHECKOUTS — every one is re-creatable',
+  'with `git worktree add`, and none of them is content this repo carries.',
+];
+
+/**
+ * The directories Plot writes machine-local runtime state into, ignored on
+ * every adoption. The rest of `.plot/` (briefs, templates, panels, the review
+ * hold, `agent-settings.json`) is project content and stays tracked.
+ */
+export const RUNTIME_IGNORES: readonly IgnoreEntry[] = [
+  {
+    line: '.plot/state/',
+    comment: [
+      'Machine-local Plot state: the board\'s pid and port, the in-session approval',
+      'log, state receipts and caches of THIS machine\'s refs and worktrees. The rest',
+      'of `.plot` (briefs, templates, the review hold) is project content and stays',
+      'committed.',
+    ],
+  },
+  {
+    line: '.plot/logs/',
+    comment: [
+      'The board\'s console log, written by `/plot-board --start`. A `git add -A`',
+      'would otherwise carry a console log into the repository.',
+    ],
+  },
+  {
+    line: '.plot/agents/',
+    comment: [
+      'The agent registry: one manifest per dispatched worker, each holding a pid',
+      'and an absolute worktree path that are true only on the machine that wrote',
+      'them. The board reads the directory, never git.',
+    ],
+  },
+];
+
+/**
+ * The text that appends the entries a `.gitignore` lacks.
+ *
+ * An entry counts as present where the file holds its line as one whole line,
+ * the test `grep -qxF` applies. A file that does not end in a newline gets one
+ * before the first entry.
+ *
+ * @param existing - the file's text, or `null` where no file exists.
+ * @param entries - the entries adoption decided.
+ * @returns the text to append, ending in a newline, or `''` where every entry
+ *   is present.
+ */
+export const ignoreAppend = (existing: string | null, entries: readonly IgnoreEntry[]): string => {
+  const present = new Set((existing ?? '').split('\n'));
+  const missing = entries.filter((e) => !present.has(e.line));
+  if (missing.length === 0) return '';
+  const text = existing ?? '';
+  const lead = text === '' ? '' : text.endsWith('\n') ? '\n' : '\n\n';
+  return lead + missing.map((e) => [...e.comment.map((c) => `# ${c}`), e.line].join('\n')).join('\n\n') + '\n';
+};
 
 /**
  * The `.gitignore` line a worktree root calls for.
@@ -1070,7 +1138,10 @@ export const composeAdoption = (input: AdoptionInput): AdoptionResult => {
     hub: hub.hub,
     creates: hub.creates,
     keys,
-    ignoreLine: root === '' ? '' : ignoreLineFor(root),
+    ignoreLines: [
+      ...(root === '' || ignoreLineFor(root) === '' ? [] : [{ line: ignoreLineFor(root), comment: WORKTREE_COMMENT }]),
+      ...RUNTIME_IGNORES,
+    ],
     gaps: [tracker.gap, prefixes.gap, ci.gap, mainBranch.gap, bbCliGap(input), people.gap, agent.gap].filter((g) => g !== ''),
     unasked: [people.unasked, agent.unasked].filter((u) => u !== ''),
     files: agent.files,

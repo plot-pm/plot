@@ -1,5 +1,6 @@
 import {
   composeAdoption,
+  ignoreAppend,
   isAdoptionRefusal,
   type AdoptionAnswers,
   type AdoptionInput,
@@ -26,7 +27,7 @@ import type { Trees } from '@plot-pm/domain/ports/trees';
  *
  * ```
  * node plot-adopt.mjs < request.json
- * {"outcome":"decided","hub":"CLAUDE.md","keys":[…],"ignoreLine":".worktrees/"}
+ * {"outcome":"decided","hub":"CLAUDE.md","keys":[…],"ignoreLines":[{"line":".plot/state/","comment":[…]},…],"ignoreAppend":"…","created":[]}
  * ```
  *
  * **THE CONTROLLER FOR THE ONE COMMAND THAT WRITES INTO A REPOSITORY PLOT DOES
@@ -296,6 +297,11 @@ export const decide = (request: Request): AdoptionResult => {
  * names the text it replaces is written only where the file still holds that
  * text. The answer's `created` lists the paths this run wrote.
  *
+ * THE `.gitignore` IS READ HERE AND WRITTEN BY THE CALLER. The answer's
+ * `ignoreAppend` is the text that appends the `ignoreLines` the repository's
+ * `.gitignore` lacks, `''` where it lacks none; `plot-write-config.sh` appends
+ * it after it writes the section.
+ *
  * @param text the whole of stdin
  * @param write where the answer goes
  * @param person the person read through the ports, used where the request carries none
@@ -326,7 +332,8 @@ export const run = (
     return 1;
   }
   const created = request.dryRun ? [] : createFiles(repoRoot, result.files);
-  write(`${JSON.stringify({ ...result, created })}\n`);
+  const append = ignoreAppend(textOf(join(repoRoot, '.gitignore')), result.ignoreLines);
+  write(`${JSON.stringify({ ...result, ignoreAppend: append, created })}\n`);
   return 0;
 };
 
