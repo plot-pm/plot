@@ -1,11 +1,6 @@
 ---
 name: plot-idea
-description: >-
-  Create a plan with ceremony matched to the change: answer the two
-  ceremony questions (review channel, implementation home) within the
-  repo's declared bounds, then create the plan file — on an idea branch
-  with a draft PR, on the work branch, or directly on the default branch.
-  Part of the Plot workflow. Use on /plot-idea.
+description: Creates a plan. It answers the two ceremony questions (the review channel and the implementation home) within the bounds the repository declares, then writes the plan file on an idea branch with a draft pull request, on the work branch, or on the default branch.
 globs: []
 license: CC0-1.0
 metadata:

@@ -24,9 +24,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 
 const COMMANDS = 'docs/reference/commands.md';
-// The longest description kept on 2026-12-21 is challenge-the-plan's, at 509
-// characters: its 252-character row and its trigger clause.
-const MAX_DESCRIPTION = 509;
+// Measured 2026-12-21: the longest description kept is challenge-the-plan's, at
+// 407 characters, its 190-character row and its trigger clause. Before the
+// rewrite the same description ran 475 characters.
+const MAX_DESCRIPTION = 407;
 const TRIGGER = ' Use when ';
 const PLUGIN_FILES = ['.claude-plugin/plugin.json', 'package.json'] as const;
 const MARKETPLACE = '.claude-plugin/marketplace.json';

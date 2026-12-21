@@ -1,8 +1,6 @@
 ---
 name: plot-sprint
-description: >-
-  Manage time-boxed sprints with MoSCoW prioritization.
-  Part of the Plot workflow. Use on /plot-sprint.
+description: Manages a time-boxed sprint with MoSCoW priorities. It creates the sprint, commits its contents, starts it, changes its scope and closes it.
 globs: []
 license: CC0-1.0
 metadata:

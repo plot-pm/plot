@@ -1,10 +1,6 @@
 ---
 name: plot-board-setup
-description: >-
-  Set the Plot board up in a project that already has Plot: probe the
-  prerequisites, record the git-host and CI configuration, and prove the board
-  serves. Adoption only — starting the board is /plot-board. Use on
-  /plot-board-setup.
+description: Sets up the board in a repository that already uses Plot. It probes the prerequisites, records the git host and CI keys, and proves that the board serves. It does not start the board.
 globs: []
 license: CC0-1.0
 metadata:

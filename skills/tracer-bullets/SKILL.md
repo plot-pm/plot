@@ -1,10 +1,6 @@
 ---
 name: tracer-bullets
-description: >-
-  Use when facing technical uncertainty, unproven architecture, or building a large
-  feature where agents or humans risk getting lost in details before confirming the
-  architecture works. Prevents horizontal layer-by-layer building that delays
-  integration feedback.
+description: Builds one thin slice through every layer first, to prove an uncertain architecture before the work spreads out layer by layer. Use when the technology is uncertain, the architecture is unproven, or a large feature can get lost in details before the architecture works.
 globs: []
 license: CC0-1.0
 metadata:

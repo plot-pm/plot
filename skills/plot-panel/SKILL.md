@@ -1,10 +1,6 @@
 ---
 name: plot-panel
-description: >-
-  Question one plan with N agents reading it through different lenses, each
-  writing a verdict file that must name a committed position, reconciled by a
-  moderator that names disagreements rather than averaging them. A mechanism
-  other reviews call; not a lifecycle step. Use on /plot-panel.
+description: Lets N agents question one plan, each through a different lens. Each agent writes a verdict file that must name a position, and a moderator lists the disagreements. It moves no plan between phases.
 globs: []
 license: CC0-1.0
 metadata:

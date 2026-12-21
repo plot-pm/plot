@@ -1,6 +1,6 @@
 ---
 name: challenge-the-plan
-description: "Systematically interrogate implementation plans through adaptive depth interviews covering technical, domain, UX, and non-functional dimensions to uncover gaps and validate decisions. Use when: user wants to challenge, refine, or validate a plan, spec, or idea. Triggers: challenge the plan, challenge me, quiz me, interview me, refine plan, validate plan, review plan, interrogate plan, stress-test plan, challenge the spec, challenge the story, review spec, review story."
+description: Questions a plan, a specification or a story in rounds of an interview that cover the technical, domain, user experience and non-functional dimensions, to find gaps and to confirm decisions. Use when the user says "challenge the plan", "challenge me", "quiz me", "interview me", "refine plan", "validate plan", "review plan", "interrogate plan" or "stress-test plan", or asks the same for a spec or a story.
 globs: []
 license: CC0-1.0
 metadata:

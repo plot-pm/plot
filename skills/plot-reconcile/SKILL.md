@@ -1,9 +1,6 @@
 ---
 name: plot-reconcile
-description: >-
-  Plot/branch hygiene sweep — enumerate plan phase↔symlink drift,
-  merged-but-not-delivered plans, and stale branches. Read-only; prints
-  remediating commands, the human decides what to run. Use on /plot-reconcile.
+description: Lists the drift between plans and branches. It names each phase that disagrees with its index link, each merged plan that is not delivered, and each stale branch. It prints the commands that repair each item and runs none of them.
 globs: []
 license: CC0-1.0
 metadata:

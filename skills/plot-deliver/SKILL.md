@@ -1,8 +1,6 @@
 ---
 name: plot-deliver
-description: >-
-  Verify all implementation is done, then deliver the plan.
-  Part of the Plot workflow. Use on /plot-deliver.
+description: Checks that every implementation pull request of a plan has merged, also in other repositories, then moves the plan to Delivered.
 globs: []
 license: CC0-1.0
 metadata:
