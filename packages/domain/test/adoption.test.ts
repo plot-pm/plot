@@ -315,7 +315,6 @@ describe('composeAdoption — the keys', () => {
       'Definition of Done',
       'Git host',
       'Tracker',
-      'Worktree root',
       'People',
     ]);
     expect(valueOf(result, 'Definition of Done')).toBe('test, lint');
@@ -672,6 +671,8 @@ describe('composeAdoption — the worktree root and its ignore line', () => {
     if (isAdoptionRefusal(result)) throw new Error(result.detail);
     expect(valueOf(result, 'Worktree root')).toBe('.worktrees');
     expect(result.ignoreLine).toBe('.worktrees/');
+    const keys = result.keys.map((k) => k.key);
+    expect(keys.indexOf('Worktree root')).toBe(keys.indexOf('People') - 1);
   });
 
   it('keeps a repository’s own convention and ignores that instead', () => {
