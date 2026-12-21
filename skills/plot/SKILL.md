@@ -1,9 +1,6 @@
 ---
 name: plot
-description: >-
-  Git-native planning dispatcher. Analyzes current git state and suggests the next action.
-  Activates on /plot or when managing planned work through git branches and PRs.
-  Spoke commands: /plot-idea, /plot-approve, /plot-deliver, /plot-reject, /plot-reconcile, /plot-release, /plot-sprint.
+description: Reads the git state of plans, branches and pull requests, and suggests the next action. Use when the user manages planned work through git branches and pull requests.
 globs: []
 license: CC0-1.0
 metadata:

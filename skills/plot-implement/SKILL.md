@@ -1,11 +1,6 @@
 ---
 name: plot-implement
-description: >-
-  Start (or resume) implementation of an approved plan: staleness
-  preflight, branch setup per the plan's recorded ceremony answers, a
-  hand-off brief that pre-answers the mechanics, and a Started record.
-  Prepares and records — never implements. Part of the Plot workflow.
-  Use on /plot-implement.
+description: Starts or resumes the implementation of an approved plan. It checks the plan for staleness, sets up the branches that the plan's ceremony answers ask for, and writes a hand-off brief and a `Started:` record. It does not write the implementation.
 globs: []
 license: CC0-1.0
 metadata:

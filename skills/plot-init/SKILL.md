@@ -1,9 +1,6 @@
 ---
 name: plot-init
-description: >-
-  Adopt Plot in a repository: probe what the repo already is, propose the
-  Plot Config from that, create the plan/story skeleton, and offer optional
-  extensions only where the repo shows it needs them. Use on /plot-init.
+description: Adopts Plot in a repository. It probes what the repository holds, proposes the `## Plot Config` block, creates the plan and story directories, and offers an optional extension only where the repository shows that it needs one.
 globs: []
 license: CC0-1.0
 metadata:

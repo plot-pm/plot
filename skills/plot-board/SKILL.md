@@ -1,9 +1,6 @@
 ---
 name: plot-board
-description: >-
-  Board control — start, stop and report on the local Kanban board that runs on
-  this machine. Finds the board by two facts that must agree, and refuses rather
-  than guessing. Use on /plot-board.
+description: Starts, stops and reports on the local board. It finds the board by the recorded process id and by the port, and refuses where the two disagree.
 globs: []
 license: CC0-1.0
 metadata:
