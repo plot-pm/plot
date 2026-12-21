@@ -42,7 +42,7 @@ The draft text for steps 1 and 2 follows. Review it on this PR; the implementati
 >
 > - **An agent does what you approved, and you can check it.** Without a record, an agent's work drifts from what you agreed, and nobody can say later what was agreed. Plot freezes the plan at approval. A delivery checks that every branch the plan names has merged, so the plan and the merged code can be compared months later.
 > - **You see every piece of work and its state in one place.** With several branches and agents at once, it is hard to know what is in design, in progress or waiting for you. The board shows each plan in its phase — Discovery, Design, Development, Testing, Released — read from git, and names the step that waits on you.
-> - **You decide; the agent does the rest.** You approve a plan, merge, and approve a release. The agent writes the plan, opens the branches, records each state change and delivers. On 2026-12-21 one person and their agent took a new plan from the first command to Development in 17 min 39 s ([the measurement](docs/internal/path-measurements/2026-12-21-second.md)).
+> - **You decide; the agent does the rest.** You approve a plan, merge, and approve a release. The agent writes the plan, opens the branches, records each state change and delivers. On 2026-12-21 one person and their agent took an existing project to a plan in Development in 7 min 21 s ([the measurement](docs/internal/path-measurements/2026-12-21.md)).
 > - **You can stop at any time.** Every step is something you could do by hand: a claim is a `git push`, a status is a line in the plan file. Without Plot, your plans are still markdown and your claims are still branches.
 
 ### Kept behaviour
@@ -53,7 +53,7 @@ The draft text for steps 1 and 2 follows. Review it on this PR; the implementati
 
 ### Open Questions
 
-- [ ] `[question-measurement-link]` The 17 min 39 s figure is from `docs/internal/path-measurements/2026-12-21-second.md`, and the five-step path cites 7 min 21 s and 8 min 3 s to step 5 from another file. Keep one figure for the README: the one the path section already cites, or this one.
+- [x] `[question-measurement-link]` The 17 min 39 s figure is from `docs/internal/path-measurements/2026-12-21-second.md`, and the five-step path cites 7 min 21 s and 8 min 3 s to step 5 from another file. Keep one figure for the README: the one the path section already cites, or this one. → 2026-12-22, jwloka: the README cites 7 min 21 s from `docs/internal/path-measurements/2026-12-21.md`, the figure the five-step path already cites.
 - [ ] `[question-board-claim]` Confirm that the board names the step that waits on a person for each phase before the README says so; where it does not, drop that clause.
 
 ## Slices
