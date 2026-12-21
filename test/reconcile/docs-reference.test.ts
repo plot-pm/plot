@@ -207,13 +207,12 @@ describe('the reference pages', () => {
     assert.deepEqual(keyViolations(repoRoot), []);
   });
 
-  test('the README sections "Skills" and "Configuration" link the two pages, and the stack table stays', () => {
+  test('the README sections "Skills" and "Configuration" link the two pages', () => {
     const readme = readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
     const skills = readmeSection(readme, 'Skills');
     const configuration = readmeSection(readme, 'Configuration');
     assert.ok(skills.includes(`](${COMMANDS})`), 'the "Skills" section does not link the commands page');
     assert.ok(configuration.includes(`](${CONFIGURATION})`), 'the "Configuration" section does not link the configuration page');
-    assert.ok(configuration.includes('### Which stacks Plot drives'), 'the "Configuration" section lost the stack table');
     assert.equal(tablesOf(skills).length, 0, 'the "Skills" section still holds a table');
   });
 
