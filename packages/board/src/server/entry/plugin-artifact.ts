@@ -13,9 +13,13 @@ import type { PluginRegistry } from '@plot-pm/domain/ports/plugin-registry';
  * per operator command.
  *
  * ```
- * node plot-plugin-artifact.mjs <main checkout root> <plugin root>
+ * node plot-plugin-artifact.mjs <main checkout root> <plugin root> [<own board>]
  * installed\t<plugin root>/cache/plot-marketplace/plot/2.45.0/skills/plot/scripts/board/board-server.mjs\t<installPath>\t2.45.0
  * ```
+ *
+ * The optional third argument is the board that ships beside the asking
+ * script; where it exists it is the answer, with `own-install`, and the
+ * registry is not asked. A call with two arguments names none.
  *
  * One line, four tab-separated fields: what the registry said, the artifact
  * (`-` where the plugin route has none), the applicable install's
@@ -73,12 +77,14 @@ const search = (pluginRoot: string): FoundArtifact[] => {
  * @param repoRoot - the repository's main checkout root.
  * @param pluginRoot - the plugin root, `PLOT_PLUGIN_ROOT` or `~/.claude/plugins`.
  * @param registry - the registry reader; `installed_plugins.json` under `pluginRoot` by default.
+ * @param ownInstall - the board beside the asking script, or `''` for none.
  * @returns the rule's answer.
  */
 export const answer = (
   repoRoot: string,
   pluginRoot: string,
   registry: PluginRegistry = pluginRegistryFile({ pluginRoot }),
+  ownInstall = '',
 ): PluginArtifact => {
   const reading = registry.read();
   return pluginArtifact({
@@ -86,11 +92,12 @@ export const answer = (
     repoRoot,
     exists: (path) => existsSync(path),
     found: search(pluginRoot),
+    ownInstall,
   });
 };
 
 /**
- * @param args - `<main checkout root> <plugin root>`.
+ * @param args - `<main checkout root> <plugin root> [<own board>]`.
  * @param write - where the answer goes.
  * @param registry - the registry reader; `installed_plugins.json` under the plugin root by default.
  * @returns the process exit code.
@@ -100,9 +107,9 @@ export const run = (
   write: (s: string) => void = (s) => process.stdout.write(s),
   registry?: PluginRegistry,
 ): number => {
-  const [repoRoot = '', pluginRoot = ''] = args;
+  const [repoRoot = '', pluginRoot = '', ownInstall = ''] = args;
   if (repoRoot.trim() === '' || pluginRoot.trim() === '') return EXIT.usage;
-  const a = answer(repoRoot, pluginRoot, registry);
+  const a = answer(repoRoot, pluginRoot, registry, ownInstall);
   write(`${a.registry}\t${a.artifact || '-'}\t${a.installPath || '-'}\t${a.version || '-'}\n`);
   return EXIT.ok;
 };
