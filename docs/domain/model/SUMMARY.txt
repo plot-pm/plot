@@ -23,10 +23,9 @@ merge-holds-host-enforces-hold     HandMerge  holds    no violation             
 merge-cost-red-at-merge            HandMerge  caught   MainGreenAtMerge                                  1648     8  ok
 merge-target                       HandMerge  pass     no violation                                     19044    18  ok
 claim-witness                      Claim      reached  NeverLost,NeverOldBase,NeverOwned,NeverResumed        26     5  ok
-claim-today-bare-ref               Claim      caught   OneOwner,OwnedIsNotFree                             13     4  ok
-claim-today-bare-ref-same-commit   Claim      caught   OneOwner                                            11     5  ok
-claim-today-bare-ref-newer-commit  Claim      caught   OwnersShareACommit                                  89     7  ok
-claim-mixed-claim-over-bare-ref    Claim      caught   OneOwner                                            12     5  ok
+claim-rule-commit                  Claim      caught   OneOwner,OwnedIsNotFree                             13     4  ok
+claim-rule-commit-same-base        Claim      caught   OneOwner                                            11     5  ok
+claim-rule-commit-newer-base       Claim      caught   OwnersShareACommit                                  89     7  ok
 claim-rule-nonce                   Claim      caught   OneOwner                                            70     6  ok
 claim-holds-without-the-look       Claim      holds    no violation                                       717     9  ok
 claim-target                       Claim      pass     no violation                                      1077     9  ok

@@ -134,7 +134,7 @@ stateDiagram-v2
 |---|---|---|---|
 | **plan** | `/plot-idea` | a file is written and committed | yes — slug collision is a hard gate |
 | **wave** | *a human typing `### `* | **no event** — it exists on write | **no** |
-| **branch** | `git push -u origin <branch>` | the **claim**, before any work | yes — the push is rejected if it exists |
+| **branch** | the claim push of an empty `plot: claim <branch>` commit | the **claim**, before any work | yes — the push is rejected if the branch exists |
 | **worklog** | `plot-dispatch.sh` | an agent is spawned | n/a |
 | **pr** | the implementing session | first real commit is pushed | by the host |
 | **build** | CI | a head sha appears | n/a |
@@ -142,19 +142,28 @@ stateDiagram-v2
 ### The claim is the only atomic creation
 
 ```
-git checkout -b "$BRANCH" "origin/$DEFAULT_BRANCH"
-git push -u origin "$BRANCH"          # ← THE CLAIM
+CLAIM=$(git commit-tree "origin/$DEFAULT_BRANCH^{tree}" -p "origin/$DEFAULT_BRANCH" \
+  -m "plot: claim $BRANCH" -m "claim-id: $(uuidgen)")
+git push --force-with-lease="refs/heads/$BRANCH:" origin "$CLAIM:refs/heads/$BRANCH"   # ← THE CLAIM
 ```
 
 **The claim carries an EMPTY COMMIT, and that is load-bearing.** A branch merely
 pointing at `origin/main` pushes as a no-op — the remote already has that commit,
 so the push succeeds with *"Everything up-to-date"* and **both** dispatchers
 believe they own the branch. Mutual exclusion needs a ref the remote does not
-already have.
+already have. The `claim-id:` nonce makes two claims from one base two commits.
+
+**The push is an exclusive create.** The empty lease (`--force-with-lease=<ref>:`)
+tells the remote that the branch must be absent, so the push is rejected where
+the branch exists, whatever commit it points at. Without the lease, a claim
+commit over a branch with no commit of its own is a fast-forward and succeeds.
+`skills/plot-implement/SKILL.md` and `Refs.claimBranch`
+(`packages/domain/src/adapters/refs/refs-remote-git.ts`) build and push the same
+commit; `docs/domain/model/claim-push.sh` checks each case on real git.
 
 That makes the branch the one entity whose creation is a lock. There is no lock
-manager and none is wanted: pushing a ref that already exists is rejected, so two
-sessions racing cannot both win. The loser asks `--next` for another branch.
+manager and none is wanted: two sessions racing cannot both win. The loser asks
+`--next` for another branch.
 
 ### A wave is born in prose, and that is the defect
 
