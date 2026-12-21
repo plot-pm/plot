@@ -93,7 +93,7 @@ A later docs site may render the reader homes without a rewrite (panel on PR #39
 
 ### Each thing once
 
-- `docs/the-docs-say-each-thing-once` — the docs index links each home once; the docs-map test also fails where two reader-facing files carry a heading for the same topic the map assigns to one home; a last read-through by an agent following only the README and the index finds each of the five reader questions answered in one place <!-- builds: the index's final links, the duplicate-topic check --> <!-- tests: fails first. A fixture with the lifecycle explained under two homes fails the check; the real docs pass -->
+- `docs/the-docs-say-each-thing-once` — the docs index links each home once; the docs-map test also fails where two reader-facing files carry a heading for the same topic the map assigns to one home; a last read-through by an agent following only the README and the index finds each of the five reader questions answered in one place <!-- builds: the index's final links, the duplicate-topic check --> <!-- tests: fails first. A fixture with the lifecycle explained under two homes fails the check; the real docs pass --> → #4380
 
 ## Notes
 
