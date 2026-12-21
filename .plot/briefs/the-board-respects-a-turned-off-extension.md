@@ -1,60 +1,69 @@
 ## Implementation brief — one-person-one-agent-path (slice: Board respects a turned-off extension)
 
-- **Plan (canonical):** `docs/plans/2026-12-19-one-person-one-agent-path.md` on `main`
+- **Plan (canonical):** `docs/plans/2026-12-19-one-person-one-agent-path.md` on `main`, slice `### Board respects a turned-off extension`
 - **Approved:** 2026-12-19, jwloka, plan-PR #4306 merged
 - **Branch:** `bug/the-board-respects-a-turned-off-extension` (base: `main`)
-- **Ends as:** one PR to `main`, opened with `skills/plot/scripts/plot-open-pr.sh`
-- **Review of the code:** per repo convention — the PR is reviewed as code; CI is the authority for e2e
+- **Ends as:** one PR to `main`
+- **Review of the code:** per repo convention (PR review; the Review app `plot/review` must pass before merge)
 
-This slice has no `waits:` line and no slice below it depends on it. It is stop 4 of the measured path (`docs/internal/path-measurements/2026-12-21.md`, finding #4357). It is independent of the other board slices (#4355 probe, #4356 stop); none of them edits `extensions.ts`.
+Slice order: this slice waits on none, and no slice waits on it. `bug/the-board-stop-reads-its-own-port` (#4370) is merged. The remaining slices touch init, the plan template, docs and the e2e suite, not `packages/board/src/server/extensions.ts`.
 
 ### What to build
 
-Measured 2026-12-21: a test project turned its installed plugins off in `.claude/settings.local.json` (`"enabledPlugins": { "<plugin>@<marketplace>": false }`). Its Claude Code session loaded none of them. Its board still loaded an installed board extension and showed the Delivery tab, the fleet controls and a "Fleet scan blind" banner, from the installed board and from a board started from `main`.
+A project that turns a plugin off still gets that plugin's board extension. Measured on 2026-12-21 in the 30-minute path run (`docs/internal/path-measurements/2026-12-21.md`, #4357): the test project set `"enabledPlugins": { "<extension plugin>": false }` in `.claude/settings.local.json`, and its Claude Code session loaded none of those plugins. Its board still showed the installed extension's Delivery tab, fleet controls and a "Fleet scan blind" banner, both from the installed board and from a board started from `main`.
 
-The cause is in `loadBoardExtensions` (`packages/board/src/server/extensions.ts:204`). It takes the registry's roots from `applicableRoots` (`extensions.ts:124`), which keeps one install per plugin key by scope (`local`, then `project`, then `user`). A `user`-scope install applies to every repository on the machine, and nothing reads the project's `enabledPlugins`. `loadAndStartExtensions` (`board-composition.ts:29`) is the one caller that builds the sources.
+The cause is in two places:
 
-Make the board load a registry extension only where Claude Code would enable its plugin for that project. A `false` for the plugin's key in `enabledPlugins` excludes it. The plan is canonical; this is orientation.
+- `applicableRoots` (`packages/board/src/server/extensions.ts`) walks `Object.values(registry.plugins)`, so it drops each plugin's registry key (`<name>@<marketplace>`) before it picks an install. A `user`-scope install applies to every repository on the machine, and nothing asks the project's settings.
+- `loadBoardExtensions` reads only the registry and the running board's `ownRoot`. No code in `packages/` reads `enabledPlugins`.
+
+The fix:
+
+- Carry the registry key through `applicableRoots`: `Object.entries`, not `Object.values`. The key is the string `enabledPlugins` uses, so no name mapping is needed.
+- Read `enabledPlugins` from the project's `.claude/settings.local.json` and `.claude/settings.json` under `repoRoot`, and skip a plugin whose key reads `false`. Settings precedence is Claude Code's: `local` over `project`. The first of the two files that names the key decides, so a `true` in the local file wins over a `false` in the shared one.
+- Put the decision in the domain as a rule that takes the two parsed `enabledPlugins` objects as values (a reading, not a port: the domain's shape rule). The board's `ExtensionSources` gains the read (a function or the two values) the way it already carries `registry` and `repoRoot`, so a unit test passes settings in without a filesystem. The rule is an arrow function with a TSDoc block that states the precedence and what absent means.
+- `loadAndStartExtensions` (`board-composition.ts`) passes the real read.
 
 ### Decisions the plan settles — do not re-derive them
 
-**The key is the registry's plugin key.** `installed_plugins.json` keys its `plugins` map by `<name>@<marketplace>`, and `enabledPlugins` uses the same string. `applicableRoots` reads `Object.values(registry.plugins)` today and drops the key; read `Object.entries` instead, so the key is at hand where the root is chosen. Match the whole key, never the part before `@`: a marketplace may serve a plugin under any name, as `plotInstallRecords` (`packages/domain/src/rules/plugin-install.ts`) already notes.
+**Only an explicit `false` excludes.** Absent is not false. A plugin with no entry, an entry of `true`, a non-boolean value, a missing settings file and a file that does not parse each load the extension. A file that exists and does not parse is named once in the log, and it excludes nothing. The test's second half pins this: without the setting, the extension loads.
 
-**Precedence is Claude Code's, and it is the scope order again.** Read `enabledPlugins` from `<repo>/.claude/settings.local.json`, then `<repo>/.claude/settings.json`, then the user's `~/.claude/settings.json`. The most specific file that names the key wins, so a `true` in the local file beats a `false` in the project file. The issue's expected behaviour names only the project's two files; the user file is the third layer of the same merge, and reading only two of three is the partial rule that goes wrong when a person turns a plugin off for every project. If you read only the two, say so in the PR body and name the third as the gap. Do not guess: write the precedence test first.
+**The running board's own root is not filtered.** `ownRoot` has no registry key. It is the plugin that ships the running board, and a project that turned Plot itself off does not stop its own board from starting. Do not invent a key for it.
 
-**A key no file names is enabled.** Absent is not false. A missing file, a file that does not parse, an `enabledPlugins` that is not an object and a value that is not the boolean `false` each leave the plugin loaded. Only a literal `false` excludes it. Log one line per excluded plugin, in the loader's existing `[board] board extension skipped: …` form, so a person who wonders why a tab is missing finds the reason.
+**The scope is the project's settings.** The plan names `enabledPlugins` in the project's two files. A `false` in `~/.claude/settings.json` is not built here, and neither is a managed-settings layer. Name that as a gap in the PR body; do not add it quietly.
 
-**The repository the settings belong to is the main checkout.** `loadAndStartExtensions` already resolves `repoRoot` through `stateHomeAtSync`, so a worktree reads the main checkout's `.claude/`. Reuse that value for the settings path. A `settings.local.json` is per checkout and is not committed, so reading a worktree's own copy would answer differently per worktree.
+**Do not filter by plugin name or by `board-extension.json` contents.** The registry key is the one identity Claude Code itself uses for the switch. A filter on the extension's `id` would pass a test that names the id and miss a plugin whose extension id differs from its key.
 
-**The running board's own root is not a registry plugin and stays.** `ownRoot` carries no `enabledPlugins` key and is the board's own plugin. Do not filter it. The trap is a registry root that equals `ownRoot` (the board runs from the installed plugin): `loadBoardExtensions` deduplicates by real path, so the root loads through `ownRoot` whatever the registry says. The test must use an extension root that differs from `ownRoot`. If you find that the measured stop needs `ownRoot` filtered as well, stop and report it rather than choose.
+**The registry's records are not changed.** `applicablePlotInstall` and `plugin-install.ts` stay as they are: they answer which install of one plugin applies, and the switch is a different question.
 
-**Layering.** The precedence rule is a domain rule that takes readings as values: the three parsed settings objects and the plugin key in, `enabled | disabled` out, in `packages/domain/src/rules/` as an arrow function, with a unit test beside it. The reading of the three files belongs where the registry is read (`adapters/plugin-registry/`), not in `extensions.ts` and not in the rule. The domain may import `zod` and nothing else outside `adapters/` (the Domain purity gate), so the rule parses nothing from disk. `applicableRoots` gains a parameter for the answer; it does not read a file.
-
-**Rules carried over unchanged:** absent is not false; read an error, never an empty answer, as a refusal to load; a registry that does not parse adds no root (already so, keep it).
-
-**Out of scope:** the probe (#4355) and `--stop` (#4356), the extension contract, `replaces`, what any extension does once loaded, and any change to which scope's install applies.
+**Exit code, not emptiness, and a log line, not silence.** Skipping a plugin names it once in the log with the reason (`turned off in .claude/settings.local.json`), the way the loader already names a skipped extension (`[board] board extension skipped: ...`). A loader that drops a plugin with no line is the failure that cost this measurement its hour.
 
 ### Done when
 
-The plan's slice line is the specification: the board loads an extension only where the project's `enabledPlugins` does not turn its plugin off. The test the plan names fails first: **a `user`-scope extension set to `false` in the project's local settings is not loaded; without that setting it is.** Lift these assertions, each because a naive fix passes without them:
+The plan's slice line is the specification: the board loads an extension only where the project's `enabledPlugins` does not turn its plugin off. Its test line says: fails first — a user-scope extension set to `false` in the project's local settings is not loaded; without that setting it is.
 
-- Drive `loadBoardExtensions` (or `loadAndStartExtensions`) with a registry holding a `user`-scope install whose root carries a real `board-extension.json`, as `packages/board/test/unit/board-extension.test.ts:76` does. Assert the extension is absent with `false` in the local file and present with no setting. A test that stubs `applicableRoots` passes with the filter in the wrong place.
-- Assert the same extension is present when the local file says `true` and the project file says `false`, and absent when the project file says `false` and the local file is missing. This catches a fix that reads one file only, or lets any `false` win.
-- Assert it is present for a missing settings file, a file holding invalid JSON, and an `enabledPlugins` that is an array. This catches a fix that treats unreadable as off.
-- Assert a plugin with the same name under another marketplace is not excluded by a `false` for the first. This catches a prefix match.
-- Assert the exclusion is logged by name, and that the board's own root still loads.
-- Keep the existing tests in `board-extension.test.ts` and `builtin-extensions.test.ts` green without editing their expectations.
+Assertions a naive implementation would pass without:
 
-Plus: add a changeset (description first, `bumps:` block last; package `'@plot-pm/board': patch`, plus `'plot': patch` only if the shipped bundle needs it — read `scripts/check-changeset-packages.sh`). Write each function you add as an arrow. Do not commit the rebuilt `board-server.mjs`. Run `node skills/plot/scripts/board/plot-local-checks.mjs` before each push and run what it prints; the suites in the `CI suites` config key run in CI, and a failure there comes back as a correction. Do not run `test:e2e` locally. The slice touches no `.sh` file, so `scripts/check-shell-lines.sh` is not at stake; if that changes, pay for the growth in the same change.
+- **The registry fixture needs the plugin key.** `registryOf` in `packages/board/test/unit/board-extension.test.ts` names plugins `fixture-<i>@market` with `scope: 'user'`. Set `false` under exactly that key, and assert that a second plugin in the same registry still loads. A fix that drops every extension, or drops by `scope`, fails the second half.
+- **Local wins over project.** A `false` in the shared file and a `true` in the local file loads the extension; the reverse excludes it. Without this case a fix that ORs the two files passes.
+- **Unparseable and absent files exclude nothing.** One case each, and the unparseable one asserts the log line.
+- **A `project`- or `local`-scope install is excluded the same way.** The switch applies to the plugin, whatever scope its install came from.
+- **The existing cases pass unchanged.** `load(...)` in that test file passes `repoRoot: '/repo'`, a directory with no settings files. Keep that call shape working: where `ExtensionSources` gains a field, it is optional or the helper supplies it.
+- **One integration reading.** Extend or add beside `packages/board/test/integration/board-tabs-follow-extensions.test.ts` so the served `/api/board` or the extension listing omits the turned-off extension. The domain rule carries the decision; this test proves the board shows it.
+- **Fails first:** run the new tests against the merge base of `extensions.ts` and record that output in the PR body.
+
+Plus the repo gates. Run `node skills/plot/scripts/board/plot-local-checks.mjs` before each push and run what it prints. The suites in the `CI suites` key run in CI, and a failure there comes back as a correction. Do not run `test:e2e` locally, and do not run board tests while an operator's board is open. Add a changeset under `.changeset/` (description first, the `bumps:` block last, package name `plot` or `@plot-pm/board`). Copy the shape of a recent changeset that changes `packages/board`.
+
+`packages/domain/src/**` runs the stricter style: arrow functions, factual TSDoc, no history in comments, and the domain imports `zod` and nothing else outside `adapters/`. If you add a reader for the two settings files, it is an adapter or lives in the board's `server/` code, never in `rules/`.
 
 ### Bookkeeping
 
-Open the PR with `skills/plot/scripts/plot-open-pr.sh` (`--draft` while the work moves), never `gh pr create`. It records `→ #<number>` on this branch's line under `### Board respects a turned-off extension` in the plan's `## Slices`; never edit the plan by hand. Push the first real commit as soon as it exists. Do not write `State:` or `Approved:` lines in any plan by hand: `plot-state-gate.sh` refuses it.
+Open the PR with `skills/plot/scripts/plot-open-pr.sh` (add `--draft` while the work moves). It records `→ #<number>` in the plan. Never run `gh pr create` and never edit the plan by hand. Push the first real commit as soon as it exists. Commit style: `plot-board: <description>`. The PR body names #4357.
 
 ### Scope guard
 
-Owned: `packages/board/src/server/extensions.ts` (`applicableRoots`, `loadBoardExtensions`), `packages/board/src/server/board-composition.ts` (`loadAndStartExtensions`), a new rule under `packages/domain/src/rules/` and its test, the settings reader beside `adapters/plugin-registry/`, and their tests.
+This branch owns: `packages/board/src/server/extensions.ts`, `packages/board/src/server/board-composition.ts`, one new rule and its test under `packages/domain/src/rules/` (and its test directory), `packages/board/test/unit/board-extension.test.ts`, one integration test under `packages/board/test/integration/`, and one changeset. It does not touch `skills/plot/scripts/board/` (generated bundles; `check-no-bundle-diff.sh` refuses a diff there), `rules/plugin-install.ts`, or the plugin-registry adapter.
 
-Other slices of this plan in flight, read from the plan's Status and Slices on `c1c5a0703`: `bug/the-board-probe-prefers-its-own-install` (#4355, `plot-board-probe.sh` and `pluginArtifact`) and `bug/the-board-stop-reads-its-own-port` (#4356, `plot-boardctl.sh`) own other files. `plugin-artifact.ts` reads the same registry for the probe: leave it alone, because the probe answers which board to start, not which extension to load.
+In flight at dispatch: the only other branch on `origin` under the plan's prefixes is `feature/board-origins-config`, which does not name these files. Other slices of this plan do not touch `extensions.ts`.
 
 If you find something the plan did not anticipate, report it rather than improvising outside scope.
