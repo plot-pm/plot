@@ -15,6 +15,7 @@
 - **Approved:** 2026-12-22, Jan Wloka, plan-PR #4385 merged
 - **Started:** 2026-12-22, Jan Wloka, `bug/approve-decides-on-the-booked-plan`
 - **Started:** 2026-12-22, Jan Wloka, `bug/release-resolves-its-tag-on-the-booked-plan`
+- **Started:** 2026-12-22, Jan Wloka, `bug/the-other-bookings-are-tested-from-a-stale-checkout`
 
 ## Changelog
 
