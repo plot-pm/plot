@@ -65,7 +65,7 @@ The plan walk already holds the host's words: `refusalSaid` in `packages/domain/
 
 ### Carry the words
 
-- `bug/a-blind-scan-names-its-error` — carry the host connector's masked words as `hostSaid` from the plan walk to the walk value and the terminal report, for a failed or unasked host <!-- builds: hostSaid, a scan summary field; maskSecrets, a domain rule -->
+- `bug/a-blind-scan-names-its-error` — carry the host connector's masked words as `hostSaid` from the plan walk to the walk value and the terminal report, for a failed or unasked host <!-- builds: hostSaid, a scan summary field; maskSecrets, a domain rule --> → #4400
 
 ## Notes
 
