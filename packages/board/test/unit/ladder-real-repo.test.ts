@@ -168,11 +168,14 @@ describe('commitAndPush against a real remote that moves during the first push',
   });
 
   it('releases from the plan text main holds after the move', async () => {
-    const { repo, wt, ctx } = estate('- **State:** Delivered\n- **Delivered:** 2026-10-02', appendNote);
+    // Every PR the plan names lives in another repository, so the tag is the
+    // named version, dated today, with no host call.
+    const foreignSlice = '\n## Slices\n\n### One\n- `feature/one` — the one → other/repo#5\n';
+    const { repo, wt, ctx } = estate('- **State:** Delivered\n- **Delivered:** 2026-10-02', appendNote, foreignSlice);
     expect((await ctx.trees.addBranch(wt, 'plot/release-p', 'origin/main')).ok).toBe(true);
-    const booking: ReleaseBooking = { rel: PLAN, slug: 'p', tagDate: '2026-10-10', tag: 'v1.2.3', caller: 'person' };
+    const booking: ReleaseBooking = { rel: PLAN, slug: 'p', version: '1.2.3', defaultBranch: 'main', caller: 'person' };
     const first = await bookRelease(ctx, wt, booking);
-    expect(first).toEqual({ phase: 'flipped', record: 'written' });
+    expect(first).toMatchObject({ phase: 'flipped', record: 'written', tag: 'v1.2.3' });
     const reapply = async (at: string): Promise<void> => {
       const again = await bookRelease(ctx, at, booking);
       if ('refused' in again) throw new Refused(again.refused);
@@ -184,7 +187,7 @@ describe('commitAndPush against a real remote that moves during the first push',
     git(repo, 'fetch', '-q', 'origin', 'main');
     const landed = onMain(repo, PLAN);
     expect(landed).toContain('- **State:** Released\n');
-    expect(landed).toMatch(/- \*\*Released:\*\* 2026-10-10, v1\.2\.3/);
+    expect(landed).toMatch(/- \*\*Released:\*\* \d{4}-\d{2}-\d{2}, v1\.2\.3/);
     expect(landed).toContain('- moved on main\n');
   });
 
