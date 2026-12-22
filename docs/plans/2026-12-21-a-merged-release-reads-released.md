@@ -65,7 +65,7 @@ Plan `2026-12-04-a-released-version-reads-released-on-its-card` built the `relea
 
 ### Released after merge
 
-- `bug/a-merged-release-reads-released` — read a card as released once its version's tag exists, on the targeted and the untargeted path, owe no approval for it, and keep it out of the slot, with the 2026-12-21 reading as the test <!-- builds: no new export; the tag reading in releaseCards -->
+- `bug/a-merged-release-reads-released` — read a card as released once its version's tag exists, on the targeted and the untargeted path, owe no approval for it, and keep it out of the slot, with the 2026-12-21 reading as the test <!-- builds: no new export; the tag reading in releaseCards --> → #4399
 
 ## Notes
 
