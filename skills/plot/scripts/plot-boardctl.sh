@@ -241,14 +241,6 @@ serves_here() {
   [ "$here" = "$there" ]
 }
 
-# WHETHER `$served` IS THIS CHECKOUT, compared as realpaths. Sets `$here` and
-# `$there` too, for the message that names both.
-serves_here() {
-  here=$(cd "$repo_root" && pwd -P)
-  there=$(cd "$served" 2>/dev/null && pwd -P) || there="$served"
-  [ "$here" = "$there" ]
-}
-
 # ---------------------------------------------------------------------------
 # Arguments
 # ---------------------------------------------------------------------------
@@ -416,10 +408,10 @@ if [ "$mode" = "start" ]; then
   # The npm path came from `command -v plot-board`, so it is an executable shim
   # that may be a wrapper script rather than the module — `node <wrapper>` fails
   # on that one.
-  case "$artifact_source" in
-    npm) cmd_desc="$artifact" ;;
-    *)   cmd_desc="node $artifact" ;;
-  esac
+  # `$runner` is empty for npm and expands to no word there.
+  runner=node
+  [ "$artifact_source" = "npm" ] && runner=""
+  cmd_desc="${runner:+$runner }$artifact"
 
   if [ "$dry_run" = 1 ]; then
     echo "would start the board"
@@ -463,11 +455,8 @@ if [ "$mode" = "start" ]; then
   # starting shell exits.
   (
     cd "$repo_root" || exit 1
-    if [ "$artifact_source" = "npm" ]; then
-      PLOT_BOARD_ORIGINS="${origins:-}" PORT="$port" exec "$artifact" >>"$logfile" 2>&1
-    else
-      PLOT_BOARD_ORIGINS="${origins:-}" PORT="$port" exec node "$artifact" >>"$logfile" 2>&1
-    fi
+    # shellcheck disable=SC2086 # an empty $runner must expand to no word
+    PLOT_BOARD_ORIGINS="${origins:-}" PORT="$port" exec $runner "$artifact" >>"$logfile" 2>&1
   ) &
   root_pid=$!
 
