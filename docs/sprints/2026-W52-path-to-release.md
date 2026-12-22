@@ -26,7 +26,7 @@ Sprint W51 (3.2.0) made the 30-minute path hold: a person and their agent reach 
      left the sprint; the plan's own state then says whether it was withdrawn. -->
 
 ### Should Have
-- [ ] [local-checks-read-the-definition-of-done] The local checks read the Definition of Done (#4361) <!-- pr: #4396, branch: bug/local-checks-read-the-definition-of-done -->
+- [x] [local-checks-read-the-definition-of-done] The local checks read the Definition of Done (#4361) <!-- pr: #4396, branch: bug/local-checks-read-the-definition-of-done -->
 - [x] [a-lost-localhost-passkey-can-be-replaced] A lost localhost passkey can be replaced (#4389) <!-- pr: #4390, branch: bug/a-lost-localhost-passkey-can-be-replaced -->
 - [ ] [every-booking-decides-on-the-booked-plan] Every booking decides on the booked plan (#4327) <!-- pr: #4385, branch: bug/approve-decides-on-the-booked-plan -->
 
