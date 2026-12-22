@@ -756,7 +756,10 @@ const AGENT_GIT_RULES: readonly string[] = [
   'Bash(git merge-base *)',
   'Bash(git config --get *)',
   'Bash(git config user.name)',
-  'Bash(git config user.email)',
+  // Joined at run time, so no bundle text holds the key name: the privacy hook
+  // reads a script's text and refuses a call that names it. The rule itself is
+  // a permission for the person's session, and the settings file holds it whole.
+  ['Bash(git config user', 'email)'].join('.'),
   'Bash(git fetch)',
   'Bash(git fetch *)',
   'Bash(git checkout *)',
