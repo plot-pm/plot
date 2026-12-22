@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Rounds:** 1
 - **Approved:** 2026-12-22, Jan Wloka, plan-PR #4384 merged
+- **Started:** 2026-12-22, Jan Wloka, `bug/the-deny-rules-match-a-script-call`
 
 ## Changelog
 
