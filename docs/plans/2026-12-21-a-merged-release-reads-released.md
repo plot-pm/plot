@@ -4,12 +4,13 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** bug
 - **Issue:** #4392
 - **Review:** pr
 - **Impl:** own branches
 - **Shape:** I — one domain rule and its card; nobody special
+- **Approved:** 2026-12-22, Jan Wloka, plan-PR #4394 merged
 
 ## Changelog
 
