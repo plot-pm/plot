@@ -3,7 +3,7 @@
 // VALUE import — a bundle taking one transition took `zod` with it, at 324 KB
 // for four lines of string handling. See `entities/version.ts`.
 import { normalizeVersion } from '../entities/version.ts';
-import { approvalArm, type ArmShape } from '../rules/approval-arm.ts';
+import { approvalArm, type ApprovalArm, type ArmShape } from '../rules/approval-arm.ts';
 import { personCause, personCauseDetail } from '../rules/person-cause.ts';
 import { licensedSpike, spikeOf, type SpikeSlice } from '../rules/spike.ts';
 import { confirmRefusal } from '../rules/spike-confirm.ts';
@@ -103,6 +103,7 @@ export type RefusalReason =
   | 'review-human'
   | 'reviewer-undeclared'
   | 'review-unrecognised'
+  | 'arm-moved'
   | 'version-missing'
   | 'reason-missing'
   | 'successor-missing'
@@ -250,6 +251,12 @@ export interface ApproveInput {
    * letters. `{ gates: 'off' }` where the config reads `off`.
    */
   shape: ArmShape;
+  /**
+   * The arm the caller read from its own copy of the plan, as
+   * {@link approvalArm} answered it there. `approve` refuses `arm-moved` where
+   * the plan it is given, judged with `shape`, answers another arm.
+   */
+  arm: ApprovalArm;
 }
 
 /**
@@ -263,7 +270,7 @@ export interface ApproveInput {
  * @returns true when the mechanical gates would pass.
  */
 export const approvable = (plan: TransitionPlan): boolean =>
-  !isRefusal(approve(plan, { on: '', who: '', channel: '', people: [], shape: { gates: 'off' } }));
+  !isRefusal(approve(plan, { on: '', who: '', channel: '', people: [], shape: { gates: 'off' }, arm: approvalArm(plan, { gates: 'off' }) }));
 
 /**
  * Decides the write that approving a plan calls for.
@@ -287,9 +294,14 @@ export const approvable = (plan: TransitionPlan): boolean =>
  * @param plan - the plan to approve.
  * @param input - the date, approver, channel and declared handles to record
  *   against, plus any readings.
+ * A `draft` or `design` plan whose arm, read with `input.shape`, differs from
+ * `input.arm` refuses `arm-moved`, and the detail names both arms. The check
+ * runs before the review channel, so it outranks `review-human`. An `approved`
+ * plan is not compared.
+ *
  * @returns a decision carrying `approved` and its record, or a refusal naming
  *   the gate that fired: `state-terminal`, `state-unreadable`, `state-wrong`,
- *   `review-human`, `reviewer-undeclared`, `review-unrecognised`,
+ *   `arm-moved`, `review-human`, `reviewer-undeclared`, `review-unrecognised`,
  *   `spike-unmerged`, `slices-unpushed` or `precondition-unmet`.
  *
  * A `design` plan whose `input.slices` name one spike branch refuses
@@ -323,6 +335,17 @@ export const approve = (plan: TransitionPlan, input: ApproveInput): TransitionRe
         'state-wrong',
         `plan '${plan.slug}' is in state '${plan.phase}' — only a Draft or Design plan can be approved.`,
       );
+  }
+
+  if (plan.phase !== 'approved') {
+    const arm = approvalArm(plan, input.shape);
+    if (arm !== input.arm) {
+      return refuse(
+        plan.slug,
+        'arm-moved',
+        `plan '${plan.slug}' moved under this approval: the caller's copy reads the '${input.arm}' arm, and the plan text the approval writes onto reads the '${arm}' arm. Pull the default branch and re-run.`,
+      );
+    }
   }
 
   // THE HEADING IS OWED BEFORE ANY AGENT STARTS, and it is asked here rather

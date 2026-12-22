@@ -100,7 +100,7 @@ describe('approve of a Design plan with a spike — the transition', () => {
     releasedRecord: '',
     spikeApprovedRecord,
   });
-  const base: TransitionInput = { on: '2026-10-13', who: 'jwloka', channel: 'plan-PR #42 merged', people: ['jwloka'], slices: SPIKE, shape: { gates: 'off' } };
+  const base: TransitionInput = { on: '2026-10-13', who: 'jwloka', channel: 'plan-PR #42 merged', people: ['jwloka'], slices: SPIKE, shape: { gates: 'off' }, arm: 'person' };
   const spikeOn = '2026-10-12, jwloka, in-session';
 
   it('refuses spike-unmerged without a merge reading', () => {
