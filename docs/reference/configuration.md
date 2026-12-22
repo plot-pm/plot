@@ -117,6 +117,7 @@ Each command key holds a shell command. The board appends the prompt as one argu
 | Key | Default | Meaning | Read by |
 |---|---|---|---|
 | `Local checks` | None | `<glob> = <command>` pairs, separated by `;`. `plot-local-checks.mjs` prints the command of each glob that a changed path matches. `{tests}` and `{changed}` expand to the selected files. | Plot |
+| `Definition of Done` | None | Gate names, separated by `,`, that `/plot-init` writes. Where `Local checks` declares no check, `plot-local-checks.mjs` prints `<manager> run <name>` for each name the root `package.json` defines as a script, and a `# not run:` line for each other name. The manager comes from the `packageManager` field, else from the lock file, else `npm`. | Plot |
 | `Local checks limit` | `20` | The number of test files above which `plot-local-checks.mjs` leaves a changed source to CI. | Plot |
 | `CI suites` | None | Commands, separated by `;`, that CI runs. `plot-local-checks.mjs` names them as CI's and does not print them as local checks. | Plot |
 
