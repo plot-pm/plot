@@ -338,6 +338,8 @@ const refused = (dir: string): string[] => [
   `node ${dir}/board/plot-ask.mjs merge 12 abc`,
   `node ${dir}/board/plot-ask.mjs release-finish 3.2.0`,
   `node ${dir}/board/plot-ask.mjs pr-hold 12`,
+  `node ${dir}/board/plot-ask.mjs passkey-remove`,
+  `node ${dir}/board/plot-ask.mjs passkey-remove --origin x`,
   `${dir}/plot-deliver.sh a-plan`,
   `node ${dir}/board/plot-deliver.mjs --release 3.2.0 a-plan`,
   `node ${dir}/board/plot-approve-command.mjs --spike --who ada a-plan`,

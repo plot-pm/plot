@@ -855,10 +855,10 @@ const scriptCallRules = (scriptsDir: string): readonly string[] =>
   AGENT_SCRIPT_CALLS.flatMap(({ node, call }) => callRules(`${node ? 'node ' : ''}${scriptsDir}${call}`));
 
 /**
- * The script subcommands that merge, close, hold or release, as
- * `<script> <subcommand>`. The allow list names none of them; the rules
- * {@link denyCallRules} builds from each refuse them where another settings
- * file allows more. `pr-merge` does not match `pr-merged`.
+ * The script subcommands that merge, close, hold, release or remove the
+ * `localhost` passkey, as `<script> <subcommand>`. The allow list names none
+ * of them; the rules {@link denyCallRules} builds from each refuse them where
+ * another settings file allows more. `pr-merge` does not match `pr-merged`.
  */
 const AGENT_SCRIPT_DENY_CALLS: readonly string[] = [
   'plot-host.sh pr-merge',
@@ -868,6 +868,7 @@ const AGENT_SCRIPT_DENY_CALLS: readonly string[] = [
   'plot-ask.mjs release-finish',
   'plot-ask.mjs pr-hold',
   'plot-ask.mjs pr-hold-lift',
+  'plot-ask.mjs passkey-remove',
 ];
 
 /**

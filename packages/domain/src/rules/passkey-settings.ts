@@ -82,7 +82,18 @@ export interface PasskeySettings {
   replaceProof: 'code' | 'assertion' | null;
   /** One button per declared origin that holds a stored credential, removing that credential. */
   remove: RemoveButton[];
+  /**
+   * The way out where the `localhost` credential is lost: a sentence that names the terminal command
+   * that removes it, shown under Replace. `null` unless the action is Replace with an assertion as its proof.
+   */
+  lostKey: string | null;
 }
+
+/** The command that removes the `localhost` credential, run in the board's repository on its machine. */
+export const PASSKEY_REMOVE_COMMAND = 'node skills/plot/scripts/board/plot-ask.mjs passkey-remove';
+
+/** The {@link PasskeySettings.lostKey} sentence. */
+export const LOST_KEY_HINT = `No browser on this machine holds the registered passkey? Run ${PASSKEY_REMOVE_COMMAND} in the board's repository on its machine. It removes the localhost passkey only, and the next Register here needs no proof, so register a new passkey at once.`;
 
 const SHORT_ID = 12;
 
@@ -102,16 +113,18 @@ const SHORT_ID = 12;
  * `http://localhost:<port>` it takes an assertion from the registered credential.
  * One remove button stands for each origin in both `held.registeredOrigins` and `held.origins`: enabled on
  * `http://localhost:<port>`, disabled with the reason on a declared origin.
+ * `lostKey` holds {@link LOST_KEY_HINT} only where the action is Replace on `http://localhost:<port>`, where a lost
+ * credential leaves no proof to give; it is `null` everywhere else.
  * A credential id longer than 12 characters is cut to its first 12 followed by `…`.
  * `registeredAt` is shown in the reader's local time; a value that does not parse is shown as given.
  */
 export const passkeySettings = (held: PasskeyRegistration | null, origin: string): PasskeySettings => {
   if (held === null) {
-    return { line: 'Reading the registered passkey…', action: null, credential: null, marker: false, notice: null, code: null, enrol: [], replaceProof: null, remove: [] };
+    return { line: 'Reading the registered passkey…', action: null, credential: null, marker: false, notice: null, code: null, enrol: [], replaceProof: null, remove: [], lostKey: null };
   }
   const origins = held.origins ?? [];
   const away = passkeyOriginReason(origin, held.port, origins);
-  if (away !== null) return { line: '', action: null, credential: null, marker: false, notice: away, code: null, enrol: [], replaceProof: null, remove: [] };
+  if (away !== null) return { line: '', action: null, credential: null, marker: false, notice: away, code: null, enrol: [], replaceProof: null, remove: [], lostKey: null };
   const local = `http://localhost:${held.port}`;
   const remote = origins.includes(origin);
   const code: PasskeyControl = remote
@@ -124,7 +137,7 @@ export const passkeySettings = (held: PasskeyRegistration | null, origin: string
     ? { origin: o, state: 'disabled', reason: `only ${local} on the board's machine removes a passkey` }
     : { origin: o, state: 'enabled', reason: `deletes the passkey stored for ${o}; every other passkey stays` });
   if (!held.registered) {
-    return { line: 'No passkey registered', action: 'Register', credential: null, marker: true, notice: null, code, enrol, replaceProof: null, remove };
+    return { line: 'No passkey registered', action: 'Register', credential: null, marker: true, notice: null, code, enrol, replaceProof: null, remove, lostKey: null };
   }
   const id = held.credentialId ?? '';
   const at = held.registeredAt ? new Date(held.registeredAt) : null;
@@ -138,6 +151,7 @@ export const passkeySettings = (held: PasskeyRegistration | null, origin: string
     code,
     enrol,
     replaceProof: remote ? 'code' : 'assertion',
+    lostKey: remote ? null : LOST_KEY_HINT,
     remove,
   };
 };

@@ -971,6 +971,8 @@ describe('the agent commands the board runs', () => {
         'Bash(/*plot-host.sh pr-merge)',
         'Bash(/*plot-host.sh pr-merge *)',
         'Bash(node *plot-ask.mjs merge *)',
+        'Bash(node *plot-ask.mjs passkey-remove)',
+        'Bash(/*plot-ask.mjs passkey-remove *)',
         'Bash(/*plot-deliver.sh)',
         'Bash(.*plot-release-refs.sh *)',
         'Bash(plot-sprint-release.sh)',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { passkeyOriginReason, passkeySettings } from '../src/rules/passkey-settings.ts';
+import { LOST_KEY_HINT, passkeyOriginReason, passkeySettings } from '../src/rules/passkey-settings.ts';
 
 const LOCAL = 'http://localhost:4173';
 
@@ -120,6 +120,27 @@ describe('passkeySettings', () => {
     it('shows none while the read is unanswered or the origin carries no passkey', () => {
       expect(passkeySettings(null, LOCAL).remove).toEqual([]);
       expect(passkeySettings({ ...held, registeredOrigins: [TAILNET] }, 'https://elsewhere.example.net').remove).toEqual([]);
+    });
+  });
+
+  describe('the lost-key hint', () => {
+    const TAILNET = 'https://zio.example.net';
+    const registered = { registered: true, credentialId: 'cred', registeredAt: '2026-12-21T09:00:00Z', port: 4173, origins: [TAILNET] };
+
+    it('names the passkey-remove command on http://localhost:<port> with a passkey registered', () => {
+      const s = passkeySettings(registered, LOCAL);
+      expect(s).toMatchObject({ action: 'Replace', replaceProof: 'assertion' });
+      expect(s.lostKey).toBe(LOST_KEY_HINT);
+      expect(s.lostKey).toContain('plot-ask.mjs passkey-remove');
+    });
+
+    it.each([
+      ['a declared origin with a passkey registered', registered, TAILNET],
+      ['no passkey registered', { ...registered, registered: false }, LOCAL],
+      ['the read pending', null, LOCAL],
+      ['an origin that carries no passkey', registered, 'https://elsewhere.example.net'],
+    ])('is null on %s', (_name, held, origin) => {
+      expect(passkeySettings(held, origin).lostKey).toBeNull();
     });
   });
 });
