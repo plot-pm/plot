@@ -1056,6 +1056,13 @@ describe('the agent commands the board runs', () => {
       expect(permitted(`${DIR}/plot-host.sh pr-merged 12`)).toBe(true);
     });
 
+    it('matches a whole command, reads `*` as any run of characters, and matches nothing for a rule that is not Bash(…)', () => {
+      expect(ruleMatches('Bash(git add *)', 'git add a.ts')).toBe(true);
+      expect(ruleMatches('Bash(git add *)', 'sudo git add a.ts')).toBe(false);
+      expect(ruleMatches('Bash(a.b)', 'axb')).toBe(false);
+      expect(ruleMatches('Read(*)', 'git add a.ts')).toBe(false);
+    });
+
     it('starts no deny rule with a wildcard', () => {
       for (const rule of deny) expect(rule).not.toMatch(/^Bash\(\*/);
     });
