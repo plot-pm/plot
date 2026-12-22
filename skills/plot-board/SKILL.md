@@ -221,6 +221,16 @@ A passkey binds to the origin that registered it. The board keeps one credential
 
 `POST /api/passkey/register` accepts the first credential for a relying-party id. Replacing a registered credential requires an assertion from it. `POST /api/passkey/challenge` issues a challenge when a passkey is registered and asks for no assertion. A credential verifies only on the origin that registered it.
 
+#### A lost localhost passkey
+
+Where no browser on the board's machine holds the `localhost` credential, Replace and release approval cannot complete on `http://localhost:<port>`, and `POST /api/passkey/remove` refuses `localhost` as `remove-origin`. Remove the credential from a terminal on the board's machine:
+
+1. Run `node skills/plot/scripts/board/plot-ask.mjs passkey-remove` in the board's repository. The command reads `.plot/state/passkey.json` under `PLOT_REPO_ROOT`, or under the working directory where that variable is unset, and names that path in its answer.
+2. Read the answer. `removed` and `absent` exit 0. `unaskable` exits 1 and leaves a file that does not parse as it is. `unattended` exits 1 under `PLOT_UNATTENDED=1`, before the command reads anything.
+3. Open Settings on `http://localhost:<port>` and register a new passkey at once. Until then the first registration from `localhost` needs no proof, as on a fresh install.
+
+The command removes the `localhost` credential only. The credential of a declared origin stays, and the Settings view on `http://localhost:<port>` removes it. No HTTP route removes the `localhost` credential, because every process on the machine reaches the board's write routes.
+
 ## Installing the board as an app
 
 A board installs as an app from the browser. The steps below need no change on the board's machine beyond the address in step 2. "Confirmed" names a device on which a person tried the step; every other statement comes from the board's code and is not confirmed on a device.
