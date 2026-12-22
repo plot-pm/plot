@@ -46,8 +46,8 @@ A reading of `main` at `fd2ede20f` gives two causes:
 
 ### Open Questions
 
-- [ ] `[question-run-form]` The issue expects `npm test`. The rule prints `<manager> run <name>` for every entry, so it prints `npm run test`. Both run the same script, and one form for every entry and every manager keeps the rule small. Accept `npm run test`, or special-case `test`.
-- [ ] `[question-non-node]` A project whose Definition of Done names gates outside `package.json` (a Maven or Gradle project) gets only `# not run:` lines. Confirm that this is enough for this plan, and that another plan owns a non-Node gate format.
+- [x] `[question-run-form]` The issue expects `npm test`. The rule prints `<manager> run <name>` for every entry, so it prints `npm run test`. Both run the same script, and one form for every entry and every manager keeps the rule small. Accept `npm run test`, or special-case `test`. → 2026-12-22, jwloka: accept `npm run test`; the rule prints `<manager> run <name>` for every entry.
+- [x] `[question-non-node]` A project whose Definition of Done names gates outside `package.json` (a Maven or Gradle project) gets only `# not run:` lines. Confirm that this is enough for this plan, and that another plan owns a non-Node gate format. → 2026-12-22, jwloka: `# not run:` lines are enough here; a later plan owns non-Node gates.
 
 ## Slices
 
