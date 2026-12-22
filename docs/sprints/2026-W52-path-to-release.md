@@ -15,7 +15,7 @@
 Sprint W51 (3.2.0) made the 30-minute path hold: a person and their agent reach a plan in Development in 17m39s. This sprint covers the rest of that plan's life: the agent implements it, the person delivers it and approves the release with the passkey, and nothing stops either of them. The items come from the second path measurement, the W51 retro and the open issues of 2026-12-21.
 
 ### Must Have
-- [ ] [controllers-read-no-email] A controller reads no email address (#4391) <!-- pr: #4394, branch: bug/controllers-read-no-email -->
+- [x] [controllers-read-no-email] A controller reads no email address (#4391) <!-- pr: #4394, branch: bug/controllers-read-no-email -->
 - [x] [a-merged-release-reads-released] A merged release reads Released on its card (#4392) <!-- pr: #4394, branch: bug/a-merged-release-reads-released -->
 - [x] [a-blind-scan-names-its-error] A blind scan names its error (#4393) <!-- pr: #4394, branch: bug/a-blind-scan-names-its-error -->
 

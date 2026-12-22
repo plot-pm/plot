@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** path-to-release
 - **Issue:** #4391
@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-22, Jan Wloka, plan-PR #4394 merged
 - **Rounds:** 1
 - **Started:** 2026-12-22, Jan Wloka, `bug/controllers-read-no-email`
+- **Delivered:** 2026-12-22
 
 ## Changelog
 
