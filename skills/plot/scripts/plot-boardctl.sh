@@ -77,6 +77,8 @@
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# `plot_ts` runs a shipped .ts script behind the Node floor check.
+. "$script_dir/plot-tmp.sh"
 
 # THE PORT THE BOARD BINDS: `--port N`, else the `Board port` key in
 # `## Plot Config`, else this default. Several worktrees run boards side by side
@@ -313,7 +315,7 @@ fi
 # every entry the board would ignore. A resolver that cannot run passes nothing
 # on, and the board then admits only loopback — the closed side.
 origins_key=$(PLOT_REPO_ROOT="$repo_root" "$script_dir/plot-config.sh" get "Board origins" "" 2>/dev/null) || origins_key=""
-IFS=$'\t' read -r origins_from origins < <(node "$script_dir/plot-board-origins.ts" "$repo_root" "$origins_key") || origins_from="no source: plot-board-origins.ts did not answer"
+IFS=$'\t' read -r origins_from origins < <(plot_ts "$script_dir/plot-board-origins.ts" "$repo_root" "$origins_key") || origins_from="no source: plot-board-origins.ts did not answer"
 
 # ---------------------------------------------------------------------------
 # --status: processes, not work
