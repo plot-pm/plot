@@ -268,7 +268,7 @@ export const HOST_SAID_LIMIT = 200;
  */
 const hostSaidOf = (hostReach: HostReach, said: string): { hostSaid?: string } => {
   if (hostReach !== 'failed' && hostReach !== 'unasked') return {};
-  const text = maskSecrets(said.split(/\r?\n/, 1)[0] ?? '').slice(0, HOST_SAID_LIMIT).trim();
+  const text = maskSecrets(said.replace(/[\r\n][\s\S]*/, '')).slice(0, HOST_SAID_LIMIT).trim();
   return text === '' ? {} : { hostSaid: text };
 };
 
