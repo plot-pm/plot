@@ -1,6 +1,7 @@
-// Contract test for docs/automation-spectrum.md, the page that maps each
-// station from an approved plan to a release onto how a person runs it and the
-// keys that change it, in Plot's planning core.
+// Contract test for docs/how-plot-fits.md, the page that maps each station
+// from an approved plan to a release onto how a person runs it and the keys
+// that change it, in Plot's planning core. docs/automation-spectrum.md, which
+// held the station table before it, is a pointer to that page.
 //
 // The page is kept by hand, so this test holds it to the code in both
 // directions: a key the page names must exist in the code, and a key the code
@@ -20,7 +21,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(here, '..', '..');
 const read = (rel: string) => readFileSync(path.join(repoRoot, rel), 'utf8');
-const PAGE = 'docs/automation-spectrum.md';
+const PAGE = 'docs/how-plot-fits.md';
 const page = read(PAGE);
 
 const walk = (dir: string, out: string[] = []): string[] => {
@@ -76,8 +77,10 @@ const row = (n: string|number) => {
   return r;
 };
 
-test('the first two sections are the hand path and the station table', () => {
-  assert.deepEqual(h2.slice(0, 2), ['Plot by hand', 'The stations']);
+test('the hand path comes directly before the station table', () => {
+  const at = h2.indexOf('Plot by hand');
+  assert.notEqual(at, -1, `${PAGE} has no section "Plot by hand"`);
+  assert.equal(h2[at + 1], 'The stations');
 });
 
 test('the hand path states what it needs', () => {

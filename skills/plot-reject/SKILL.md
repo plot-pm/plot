@@ -1,14 +1,12 @@
 ---
 name: plot-reject
-description: >-
-  Reverse a premature delivery — move plan from Delivered back to Approved.
-  Part of the Plot workflow. Use on /plot-reject.
+description: Moves a plan that was delivered too early from Delivered back to Approved.
 globs: []
 license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: 1.2.3
+  version: 1.2.4
 compatibility: Designed for Claude Code. Requires git and gh CLI.
 ---
 

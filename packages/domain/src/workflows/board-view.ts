@@ -106,6 +106,7 @@ export const walkValueOf = (
     origin: branches.origin,
     hostReach: branches.hostReach,
     ...(branches.hostCause === undefined ? {} : { hostCause: branches.hostCause }),
+    ...(branches.hostSaid === undefined ? {} : { hostSaid: branches.hostSaid }),
     merges: branches.merges.map((merge) => ({ ...merge })),
     added: Object.fromEntries(branches.added),
     branches: branches.branches.map((b) => ({ ...b })),

@@ -11,7 +11,7 @@ import type { Host } from '@plot-pm/domain/ports/host';
 import type { Refs } from '@plot-pm/domain/ports/refs';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import { askOnce, askOncePerEstate, newMemory, type Question } from './ask.ts';
-import { handMergeAt } from './merge.ts';
+import { handMergeAt, hostProtectionLine } from './merge.ts';
 import { releaseApproveAt } from './release-approve.ts';
 import { holdWho } from './hold-who.ts';
 import { prHoldAt, prHoldLiftAt, prHoldPortsFor } from './pr-hold.ts';
@@ -28,6 +28,8 @@ import { BRANCH_NAME_REUSED, planDateOf, reusedSliceBranches } from '@plot-pm/do
 import { firstRefRefusal } from '@plot-pm/domain/rules/reapable';
 import { draftLandedAnswerOf, draftLandedReportOf, mergedHeadsFrom, stdinText } from './draft-landed.ts';
 import { answered, failed, type PortResult } from '@plot-pm/domain';
+import { passkeyFile, passkeyPath } from '@plot-pm/domain/adapters/passkey/passkey-file';
+import { LOCAL_RP_ID } from '@plot-pm/domain/entities/passkey';
 
 /**
  * The `node` entry point a skill runs.
@@ -41,6 +43,7 @@ import { answered, failed, type PortResult } from '@plot-pm/domain';
  * node skills/plot/scripts/board/plot-ask.mjs release-finish <version>
  * node skills/plot/scripts/board/plot-ask.mjs pr-hold <pr> [--reason <text>] [--who <name>]
  * node skills/plot/scripts/board/plot-ask.mjs pr-hold-lift <pr> [--who <name>]
+ * node skills/plot/scripts/board/plot-ask.mjs passkey-remove
  * node skills/plot/scripts/board/plot-ask.mjs spike <slug> [<plan-file>]
  * node skills/plot/scripts/board/plot-ask.mjs shape-drift <slug>
  * node skills/plot/scripts/board/plot-ask.mjs branch-reuse [--report]
@@ -64,6 +67,14 @@ import { answered, failed, type PortResult } from '@plot-pm/domain';
  * {@link prHoldAt} and {@link prHoldLiftAt}, and print one JSON line; each
  * exits 0 on a write, 1 on a refusal and 2 on a usage error.
  * `PLOT_UNATTENDED=1` refuses before any read.
+ *
+ * **`passkey-remove` IS A PERSON'S WRITE OF THE SAME SHAPE.** It deletes the
+ * `localhost` credential from `.plot/state/passkey.json` through
+ * `Passkey.remove` and keeps every other relying party's entry. It prints one
+ * JSON line that names the store path: exit 0 on `removed` and on `absent`, 1
+ * on a refusal (`unattended`, `unaskable`) and 2 on a usage error.
+ * `PLOT_UNATTENDED=1` refuses before any read. No HTTP route removes the
+ * `localhost` credential, because every local process reaches the board.
  *
  * **A module can register more commands** through `registerAskCommand`
  * (`ask-commands.ts`). The bundle entry imports such a module ahead of this
@@ -374,6 +385,7 @@ export const run = async (
     const { opts } = contextFrom(here);
     const result = await handMergeAt(await handMergePortsFor(opts), Number(pr), sha);
     write(`${JSON.stringify(result)}\n`);
+    if (result.merged && result.gate === 'host-protection') process.stderr.write(`${hostProtectionLine(result.pr)}\n`);
     return result.merged ? 0 : 1;
   }
 
@@ -421,6 +433,33 @@ export const run = async (
       (s) => process.stderr.write(s),
     );
     return finishExitCode(outcome);
+  }
+
+  if (argv[0] === 'passkey-remove') {
+    // A PERSON'S COMMAND, refused unattended before it reads anything. It removes
+    // the `localhost` credential and no other; a declared origin's credential has
+    // its board route. Every line names the store path, because the store follows
+    // `PLOT_REPO_ROOT ?? cwd` and a run from another checkout reads another file.
+    const store = passkeyPath(process.env.PLOT_REPO_ROOT ?? process.cwd());
+    if (process.env.PLOT_UNATTENDED === '1') {
+      write(`${JSON.stringify({ ok: false, reason: 'unattended', rpId: LOCAL_RP_ID, store, detail: 'removing the passkey needs a person; PLOT_UNATTENDED=1 is set, so nothing is read or written' })}\n`);
+      return 1;
+    }
+    if (argv.length > 1) {
+      process.stderr.write('usage: plot-ask.mjs passkey-remove\n');
+      return 2;
+    }
+    const { opts } = contextFrom(here);
+    const result = await passkeyFile(opts.repoRoot).remove(LOCAL_RP_ID);
+    const at = passkeyPath(opts.repoRoot);
+    if (!result.ok) {
+      write(`${JSON.stringify({ ok: false, reason: 'unaskable', rpId: LOCAL_RP_ID, store: at, detail: 'the passkey file could not be read as a store or could not be written; it is left as it is' })}\n`);
+      return 1;
+    }
+    write(`${JSON.stringify(result.value === 'removed'
+      ? { ok: true, rpId: LOCAL_RP_ID, outcome: 'removed', store: at, next: 'open Settings on http://localhost:<port> of the board and register a new passkey at once: until then the first registration from localhost needs no proof' }
+      : { ok: true, rpId: LOCAL_RP_ID, outcome: 'absent', store: at })}\n`);
+    return 0;
   }
 
   if (argv[0] === 'pr-hold' || argv[0] === 'pr-hold-lift') {
@@ -512,7 +551,7 @@ export const run = async (
   const question = questionFrom(argv);
   if (!question) {
     process.stderr.write(
-      'usage: plot-ask.mjs <board|fleet (only where an extension registered fleet state)> | deliverable <slug> <plan-file> | merge <pr> <sha> | release-approve <pr> <sha> | release-finish <version> | pr-hold <pr> | pr-hold-lift <pr> | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse [--report] | draft-landed --report <default> [--truncated 0|1] | ref-refusal\n',
+      'usage: plot-ask.mjs <board|fleet (only where an extension registered fleet state)> | deliverable <slug> <plan-file> | merge <pr> <sha> | release-approve <pr> <sha> | release-finish <version> | pr-hold <pr> | pr-hold-lift <pr> | passkey-remove | spike <slug> [<plan-file>] | shape-drift <slug> | branch-reuse [--report] | draft-landed --report <default> [--truncated 0|1] | ref-refusal\n',
     );
     return 2;
   }

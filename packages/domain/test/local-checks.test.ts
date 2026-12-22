@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import {
   ciSelection,
   corpusGlobs,
+  definitionOfDoneChecks,
+  packageManager,
   corpusReadersCommand,
   estateReaders,
   globToRegExp,
@@ -718,5 +720,81 @@ describe('ESTATE_CORPUS_READERS', () => {
     for (const file of readers.filter((name) => !LEFT_OUT.includes(name))) {
       expect(ESTATE_CORPUS_READERS, file).toContain(file);
     }
+  });
+});
+
+describe('packageManager', () => {
+  it('takes the manager the packageManager field names, before its version', () => {
+    expect(packageManager('pnpm@10.27.0', ['yarn.lock'])).toBe('pnpm');
+    expect(packageManager('yarn@4.1.0', [])).toBe('yarn');
+    expect(packageManager('bun@1.1.0', [])).toBe('bun');
+    expect(packageManager('npm@10.0.0', ['pnpm-lock.yaml'])).toBe('npm');
+  });
+
+  it('ignores a field naming another manager and reads the lock files', () => {
+    expect(packageManager('deno@2.0.0', ['yarn.lock'])).toBe('yarn');
+    expect(packageManager('deno@2.0.0', [])).toBe('npm');
+  });
+
+  it('reads each lock file', () => {
+    expect(packageManager(null, ['pnpm-lock.yaml'])).toBe('pnpm');
+    expect(packageManager(null, ['yarn.lock'])).toBe('yarn');
+    expect(packageManager(null, ['bun.lock'])).toBe('bun');
+    expect(packageManager(null, ['bun.lockb'])).toBe('bun');
+  });
+
+  it('decides two lock files by the fixed order, not by the order given', () => {
+    expect(packageManager(null, ['yarn.lock', 'pnpm-lock.yaml'])).toBe('pnpm');
+    expect(packageManager(null, ['bun.lock', 'yarn.lock'])).toBe('yarn');
+  });
+
+  it('answers npm with no field and no lock file', () => {
+    expect(packageManager(null, [])).toBe('npm');
+  });
+});
+
+describe('definitionOfDoneChecks', () => {
+  it('prints one run command per defined entry and names each undefined entry', () => {
+    expect(definitionOfDoneChecks('test, lint', ['test', 'build'], 'npm')).toEqual({
+      commands: ['npm run test'],
+      notRun: ['lint'],
+    });
+  });
+
+  it('keeps the key order and uses the manager given', () => {
+    expect(definitionOfDoneChecks('typecheck, test', ['test', 'typecheck'], 'pnpm')).toEqual({
+      commands: ['pnpm run typecheck', 'pnpm run test'],
+      notRun: [],
+    });
+  });
+
+  it('runs no entry where package.json is missing, and names every entry', () => {
+    expect(definitionOfDoneChecks('test, lint', null, 'npm')).toEqual({ commands: [], notRun: ['test', 'lint'] });
+  });
+
+  it('trims entries and drops empty ones', () => {
+    expect(definitionOfDoneChecks('  test ,, lint  , ', ['test', 'lint'], 'yarn')).toEqual({
+      commands: ['yarn run test', 'yarn run lint'],
+      notRun: [],
+    });
+  });
+
+  it('keeps the first of a duplicate entry', () => {
+    expect(definitionOfDoneChecks('test, lint, test', ['test'], 'bun')).toEqual({
+      commands: ['bun run test'],
+      notRun: ['lint'],
+    });
+  });
+
+  it('answers nothing for an empty value', () => {
+    expect(definitionOfDoneChecks('', ['test'], 'npm')).toEqual({ commands: [], notRun: [] });
+    expect(definitionOfDoneChecks(' , ', ['test'], 'npm')).toEqual({ commands: [], notRun: [] });
+  });
+
+  it('quotes a script name the shell does not take literally', () => {
+    expect(definitionOfDoneChecks('test:unit, check all', ['test:unit', 'check all'], 'npm').commands).toEqual([
+      'npm run test:unit',
+      "npm run 'check all'",
+    ]);
   });
 });

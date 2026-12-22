@@ -1,17 +1,12 @@
 ---
 name: plot-idea
-description: >-
-  Create a plan with ceremony matched to the change: answer the two
-  ceremony questions (review channel, implementation home) within the
-  repo's declared bounds, then create the plan file — on an idea branch
-  with a draft PR, on the work branch, or directly on the default branch.
-  Part of the Plot workflow. Use on /plot-idea.
+description: Creates a plan. It answers the two ceremony questions (the review channel and the implementation home) within the bounds the repository declares, then writes the plan file on an idea branch with a draft pull request, on the work branch, or on the default branch.
 globs: []
 license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: 2.7.2
+  version: 2.7.3
 compatibility: Designed for Claude Code and Cursor. Requires git. Host operations (PRs, default branch) go through plot-host.sh (GitHub or Bitbucket).
 ---
 
@@ -328,6 +323,12 @@ DEFAULT_BRANCH=$(../plot/scripts/plot-host.sh default-branch)
 
 Resolve the plan template via the `Plan template` config key (repo-root-relative path; falls back to the shipped template). Write `docs/plans/${CREATE_DATE}-<slug>.md` from it, substituting `<title>` and `<slug>`, and fill the `Review:` and `Impl:` Status fields with the step-4 answers.
 
+**Write every slice under a `### <Name>` heading, including a plan with only one.** The heading goes on its own line above the slice's branch line in `## Slices`, and each branch gets its own heading. The heading text is the slice's name on the board and the title of its PR, so name what the slice is for, not its branch: `### Median of a tally`, not `### feature/tally-median`. `/plot-approve` refuses a plan that names a branch under no heading (`slice-unnamed`). Where the template carries a `### <Name>` placeholder, replace `<Name>`; where it carries none, add the heading:
+
+    ### <Name>
+
+    - `feature/<slug>` — <description>
+
 **If the step-5 answer is yes**, the file differs from the template in three
 places; the template files themselves stay `State: Draft`:
 
@@ -359,7 +360,9 @@ For an O plan, write the `- **Domain expert:**` line after the `Shape:` line, an
 Or write the one line the answer gave: `None: <reason>` where the plan touches no existing behaviour, `Not derived: <reason>` where the author could not derive the list. Where the template has no `### Kept behaviour` subsection, add it under `## Design`, after `### Approach`.
 
 **Record what each slice builds** — the deliverable named in step 3 — as a
-`builds:` annotation on that slice's branch line in `## Slices`:
+`builds:` annotation on that slice's branch line in `## Slices`. The heading stays above the branch line, and the annotation stays on the branch line:
+
+    ### Shared version helper
 
     - `feature/<slug>` — <description> <!-- builds: normalizeVersion, a shared version helper -->
 

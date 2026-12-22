@@ -4,10 +4,10 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Released
 - **Type:** feature
 - **Sprint:** one-person-one-agent-path
-- **Issue:** #4288, #4289, #4290, #4249, #4301, #4335, #4351, #4352, #4353, #4354, #4355, #4356, #4357, #4359, #4360
+- **Issue:** #4288, #4289, #4290, #4249, #4301, #4335, #4351, #4352, #4353, #4354, #4355, #4356, #4357, #4359, #4360, #4381
 - **Review:** pr
 - **Impl:** own branches
 - **Rounds:** 1
@@ -29,6 +29,15 @@
 - **Started:** 2026-12-21, Jan Wloka, `bug/the-board-probe-prefers-its-own-install`
 - **Started:** 2026-12-21, Jan Wloka, `bug/the-board-stop-reads-its-own-port`
 - **Started:** 2026-12-21, Jan Wloka, `bug/the-board-respects-a-turned-off-extension`
+- **Started:** 2026-12-21, Jan Wloka, `bug/plot-idea-writes-an-approvable-plan`
+- **Started:** 2026-12-21, Jan Wloka, `bug/plot-init-ignores-the-runtime-state`
+- **Started:** 2026-12-21, Jan Wloka, `infra/the-30-minute-path-is-tested`
+- **Started:** 2026-12-21, Jan Wloka, `docs/the-readme-leads-with-the-path`
+- **Started:** 2026-12-21, Jan Wloka, `docs/the-30-minute-path-is-measured-again`
+- **Started:** 2026-12-21, Jan Wloka, `bug/plot-ask-merges-without-ci`
+- **Started:** 2026-12-21, Jan Wloka, `feature/plot-init-asks-who-owns-sprints`
+- **Delivered:** 2026-12-21
+- **Released:** 2026-12-21, v3.2.0
 
 ## Changelog
 
@@ -148,31 +157,35 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Board respects a turned-off extension
 
-- `bug/the-board-respects-a-turned-off-extension` — the board loads an extension only where the project's `enabledPlugins` does not turn its plugin off (#4357) <!-- builds: applicableRoots and loadAndStartExtensions --> <!-- tests: fails first. A user-scope extension set to false in the project's local settings is not loaded; without that setting it is -->
+- `bug/the-board-respects-a-turned-off-extension` — the board loads an extension only where the project's `enabledPlugins` does not turn its plugin off (#4357) <!-- builds: applicableRoots and loadAndStartExtensions --> <!-- tests: fails first. A user-scope extension set to false in the project's local settings is not loaded; without that setting it is --> → #4371
 
 ### Idea writes an approvable plan
 
-- `bug/plot-idea-writes-an-approvable-plan` — `/plot-idea` writes every slice under a `### ` heading, so the plan it creates passes `/plot-approve`'s slice check; stop 3 of the measured path (#4359) <!-- builds: plot-idea's plan write --> <!-- tests: fails first. A one-slice plan created the way plot-idea does passes the approval script's slice check -->
+- `bug/plot-idea-writes-an-approvable-plan` — `/plot-idea` writes every slice under a `### ` heading, so the plan it creates passes `/plot-approve`'s slice check; stop 3 of the measured path (#4359) <!-- builds: plot-idea's plan write --> <!-- tests: fails first. A one-slice plan created the way plot-idea does passes the approval script's slice check --> → #4372
 
 ### Init ignores Plot's runtime state
 
-- `bug/plot-init-ignores-the-runtime-state` — `/plot-init`'s `.gitignore` write covers every path Plot writes as machine-local runtime state (`.plot/state/` and the like), so starting the board and an in-session approval leave `git status` clean (#4360) <!-- builds: init's ignore list --> <!-- tests: fails first. After init, the paths the board and the approval write are ignored -->
+- `bug/plot-init-ignores-the-runtime-state` — `/plot-init`'s `.gitignore` write covers every path Plot writes as machine-local runtime state (`.plot/state/` and the like), so starting the board and an in-session approval leave `git status` clean (#4360) <!-- builds: init's ignore list --> <!-- tests: fails first. After init, the paths the board and the approval write are ignored --> → #4373
 
 ### Path test
 
-- `infra/the-30-minute-path-is-tested` — an e2e suite runs the five-step path in a sandbox repository with a local bare remote and a stubbed host on the Node CI pins, driving each step through its scripts and bundles on the measured route (review `in-session`, same branch), the plan approved through the approve command with a person identity, and asserts that `/api/board` shows the plan in Development with its starter <!-- builds: the e2e suite in test/e2e and its CI selection --> <!-- tests: the suite passes; run against the merge base before the path's fixes it fails, and that run's output is recorded in the PR body -->
+- `infra/the-30-minute-path-is-tested` — an e2e suite runs the five-step path in a sandbox repository with a local bare remote and a stubbed host on the Node CI pins, driving each step through its scripts and bundles on the measured route (review `in-session`, same branch), the plan approved through the approve command with a person identity, and asserts that `/api/board` shows the plan in Development with its starter <!-- builds: the e2e suite in test/e2e and its CI selection --> <!-- tests: the suite passes; run against the merge base before the path's fixes it fails, and that run's output is recorded in the PR body --> → #4374
 
 ### README leads with the path
 
-- `docs/the-readme-leads-with-the-path` — the README states who Plot is for (one person and their coding agent), the prerequisites with a command that checks each (git, `gh` signed in, Node 22.18 or newer, the plugin installed), and the five steps with each command, its expected result, and what to do when the result differs, on the measured route (review `in-session`, same branch); a short section names the plan-PR route as the second route and when to choose it, and what a repository that requires pull requests adds (the adoption PR, the state-sync PR at delivery); steps only a person can do (installing the plugin, approving) are marked so an agent hands them to the person; runtime mentions leave the README (its link titles included), the stories table and `skills/plot/intro-to-using-plot.md`; teams and several agents appear later as how it scales; the plugin and marketplace descriptions match; the one changeset, `'plot': minor` <!-- builds: README.md, skills/plot/intro-to-using-plot.md, .claude-plugin descriptions, the changeset --> <!-- tests: check-planning-core.sh rule 3 and the README skill-table check pass; a test reads each command and check the README's path names and finds its skill or script; a grep over the README and the reader docs finds no runtime skill name -->
+- `docs/the-readme-leads-with-the-path` — the README states who Plot is for (one person and their coding agent), the prerequisites with a command that checks each (git, `gh` signed in, Node 22.18 or newer, the plugin installed), and the five steps with each command, its expected result, and what to do when the result differs, on the measured route (review `in-session`, same branch); a short section names the plan-PR route as the second route and when to choose it, and what a repository that requires pull requests adds (the adoption PR, the state-sync PR at delivery); steps only a person can do (installing the plugin, approving) are marked so an agent hands them to the person; runtime mentions leave the README (its link titles included), the stories table and `skills/plot/intro-to-using-plot.md`; teams and several agents appear later as how it scales; the plugin and marketplace descriptions match; the one changeset, `'plot': minor` <!-- builds: README.md, skills/plot/intro-to-using-plot.md, .claude-plugin descriptions, the changeset --> <!-- tests: check-planning-core.sh rule 3 and the README skill-table check pass; a test reads each command and check the README's path names and finds its skill or script; a grep over the README and the reader docs finds no runtime skill name --> → #4375
 
 ### Second measurement
 
-- `docs/the-30-minute-path-is-measured-again` — walk the path again in a fresh repository, following only the new README, timed; the slice is done when the record shows every step passing and a total time of 30 minutes or less; a stop found instead becomes an issue and a slice of this plan before delivery <!-- builds: docs/internal/path-measurements/<date>.md --> <!-- tests: none (a record); total time 30 minutes or less with no stop -->
+- `docs/the-30-minute-path-is-measured-again` — walk the path again in a fresh repository, following only the new README, timed; the slice is done when the record shows every step passing and a total time of 30 minutes or less; a stop found instead becomes an issue and a slice of this plan before delivery <!-- builds: docs/internal/path-measurements/<date>.md --> <!-- tests: none (a record); total time 30 minutes or less with no stop --> → #4382 — accepted by jwloka on 2026-12-21 with one stop: 17m39s, every finding of the first measurement fixed, and the one stop (#4381, no CI) covered by the slice below (`docs/internal/path-measurements/2026-12-21-second.md`)
+
+### Merge without CI
+
+- `bug/plot-ask-merges-without-ci` — in a repository that declares no CI (no `CI` key and no workflow on the default branch), `plot-ask.mjs merge` merges on the person's request with the host's own protection as the gate and says so, and the README names what changes once CI exists; a repository with CI still refuses `no checks`; the stop of the second measurement (#4381) <!-- builds: the merge's check reading and the README's merge step --> <!-- tests: fails first. A fixture repository with no CI merges a PR through plot-ask merge; a fixture with CI and no reported checks refuses no-checks --> → #4387
 
 ### Init asks who owns sprints
 
-- `feature/plot-init-asks-who-owns-sprints` — where the repository declares an external `Tracker`, `/plot-init` asks whether Plot owns its sprints and writes `Sprint owner: plot` on yes (#4290) <!-- builds: the question and the key --> <!-- tests: fails first. With an external Tracker and the answer yes, the written config makes the sprint-owner gate pass -->
+- `feature/plot-init-asks-who-owns-sprints` — where the repository declares an external `Tracker`, `/plot-init` asks whether Plot owns its sprints and writes `Sprint owner: plot` on yes (#4290) <!-- builds: the question and the key --> <!-- tests: fails first. With an external Tracker and the answer yes, the written config makes the sprint-owner gate pass --> → #4388
 
 ## Notes
 

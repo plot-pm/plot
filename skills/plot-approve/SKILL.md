@@ -1,16 +1,12 @@
 ---
 name: plot-approve
-description: >-
-  Record a plan's approval through its declared review channel (merge the
-  plan PR, record an in-session go, or tally a ballot) and stop — implementation
-  starts separately with /plot-implement. Part of the Plot workflow.
-  Use on /plot-approve.
+description: Records the approval of a plan through its declared review channel. It merges the plan pull request, records an approval given in the session, or counts a ballot. Then it stops.
 globs: []
 license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: 2.12.1
+  version: 2.12.2
 compatibility: Designed for Claude Code and Cursor. Requires git. Host operations go through plot-host.sh (GitHub or Bitbucket).
 ---
 

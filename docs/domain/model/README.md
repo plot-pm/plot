@@ -204,6 +204,8 @@ the head a person named, makes one round of reads and decides (`hand-merge.ts:11
 
 **Bounds.** 2 runs, 3 heads.
 
+**Scope.** The spec models a repository that declares CI. Where the `CI` key is empty and the default branch holds no workflow, `handMerge` reads a head with no checks as passed on its checks, and `MergedHeadPassed` then rests on the review alone. That reading is taken in the one round of reads and needs no second actor, so the spec is unchanged.
+
 What this spec shows:
 
 1. **On GitHub the head pin does its job, and it is the host that does it.** The target passes with the two reads

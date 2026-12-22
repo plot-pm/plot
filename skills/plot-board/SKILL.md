@@ -1,15 +1,12 @@
 ---
 name: plot-board
-description: >-
-  Board control — start, stop and report on the local Kanban board that runs on
-  this machine. Finds the board by two facts that must agree, and refuses rather
-  than guessing. Use on /plot-board.
+description: Starts, stops and reports on the local board. It finds the board by the recorded process id and by the port, and refuses where the two disagree.
 globs: []
 license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: 0.6.0
+  version: 0.6.1
 compatibility: >-
   Designed for Claude Code and Cursor. Requires git, bash, curl, lsof and Node
   26. No git-host CLI is needed — the board reads plans from git, and only
@@ -225,6 +222,16 @@ A passkey binds to the origin that registered it. The board keeps one credential
 - **Any other origin**, `http://127.0.0.1:<port>`, an `http://` proxy origin and an IP origin included, carries no passkey. `POST /api/passkey/challenge`, `POST /api/passkey/register` and `POST /api/release-approve` refuse a request from it as `origin-not-local`, and the settings view names the limit.
 
 `POST /api/passkey/register` accepts the first credential for a relying-party id. Replacing a registered credential requires an assertion from it. `POST /api/passkey/challenge` issues a challenge when a passkey is registered and asks for no assertion. A credential verifies only on the origin that registered it.
+
+#### A lost localhost passkey
+
+Where no browser on the board's machine holds the `localhost` credential, Replace and release approval cannot complete on `http://localhost:<port>`, and `POST /api/passkey/remove` refuses `localhost` as `remove-origin`. Remove the credential from a terminal on the board's machine:
+
+1. Run `node ../plot/scripts/board/plot-ask.mjs passkey-remove` from the root of the board's repository. The command reads `.plot/state/passkey.json` under `PLOT_REPO_ROOT`, or under the working directory where that variable is unset, and names that path in its answer.
+2. Read the answer. `removed` and `absent` exit 0. `unaskable` exits 1 and leaves a file that does not parse as it is. `unattended` exits 1 under `PLOT_UNATTENDED=1`, before the command reads anything.
+3. Open Settings on `http://localhost:<port>` and register a new passkey at once. Until then the first registration from `localhost` needs no proof, as on a fresh install.
+
+The command removes the `localhost` credential only. The credential of a declared origin stays, and the Settings view on `http://localhost:<port>` removes it. No HTTP route removes the `localhost` credential, because every process on the machine reaches the board's write routes.
 
 ## Installing the board as an app
 

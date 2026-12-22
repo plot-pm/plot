@@ -55,7 +55,7 @@ const TEACH_SLICES = [
   'skills/plot-implement/SKILL.md',
   'skills/plot-reconcile/SKILL.md',
   'skills/plot/templates/plan.md',
-  'skills/plot/intro-to-using-plot.md',
+  'docs/guide.md',
   'skills/tracer-bullets/README.md',
 ];
 
@@ -95,13 +95,14 @@ test('plot-deliver stays TOLERANT — it gains Slices and keeps Branches', () =>
 
 test('the Slice/Wave distinction is stated ONCE, where a reader meets it', () => {
   // Stating it in all nine skills is what the plan forbids. It belongs in the
-  // intro, two lines above where waves are introduced, because that is the
+  // guide, two lines above where waves are introduced, because that is the
   // first place a reader is asked to tell the two apart. Before this it lived
   // only in a script comment, invisible to the person writing a plan.
-  const intro = read('skills/plot/intro-to-using-plot.md');
-  assert.ok(
-    intro.includes('A slice is not a wave.'),
-    'the Slice/Wave distinction is not stated in intro-to-using-plot.md',
+  const guide = read('docs/guide.md');
+  assert.equal(
+    guide.split('A slice is not a wave.').length - 1,
+    1,
+    'the Slice/Wave distinction is not stated exactly once in docs/guide.md',
   );
 
   const others = [
@@ -110,6 +111,7 @@ test('the Slice/Wave distinction is stated ONCE, where a reader meets it', () =>
     'skills/plot-deliver/SKILL.md',
     'skills/plot-implement/SKILL.md',
       'skills/plot-reconcile/SKILL.md',
+      'skills/plot/intro-to-using-plot.md',
     ];
   for (const rel of others) {
     assert.ok(
@@ -137,4 +139,40 @@ test('the parser still reads all three spellings, and this change did not touch 
     parser.includes('`## Branches` to `## Slices`'),
     "the parser's recorded measurement was rewritten — it must keep both words to stay true",
   );
+});
+
+/** Step 6 of plot-idea, from its heading to the next `### ` step heading. */
+const plotIdeaStep6 = () => {
+  const lines = read('skills/plot-idea/SKILL.md').split('\n');
+  const start = lines.findIndex((l) => /^### 6\. /.test(l));
+  assert.ok(start >= 0, 'skills/plot-idea/SKILL.md has no step 6');
+  const end = lines.findIndex((l, i) => i > start && /^### \d+\. /.test(l));
+  return lines.slice(start, end < 0 ? lines.length : end);
+};
+
+test('plot-idea step 6 tells the agent to write a `### ` heading for every slice', () => {
+  const prose = plotIdeaStep6().join(' ').replace(/\s+/g, ' ');
+  assert.match(
+    prose,
+    /every slice under a `### <Name>` heading, including a plan with only one/i,
+    'step 6 does not tell the agent to write a heading above each branch line',
+  );
+});
+
+test('plot-idea step 6 shows every branch line under a `### ` heading', () => {
+  // An indented example block is the shape the agent copies. A branch line
+  // with no heading above it in the same block teaches the unnamed slice that
+  // the approval refuses.
+  const step = plotIdeaStep6();
+  const branchLines = step.map((l, i) => ({ l, i })).filter(({ l }) => /^\s+- `feature\/<slug>`/.test(l));
+  assert.ok(branchLines.length > 0, 'step 6 shows no branch-line example');
+  for (const { l, i } of branchLines) {
+    const above = step.slice(0, i).reverse();
+    const blockEnd = above.findIndex((x) => x.trim() !== '' && !/^\s{4}/.test(x));
+    const block = blockEnd < 0 ? above : above.slice(0, blockEnd);
+    assert.ok(
+      block.some((x) => /^\s{4}### \S/.test(x)),
+      `step 6 shows a branch line with no \`### \` heading above it:\n${l}`,
+    );
+  }
 });

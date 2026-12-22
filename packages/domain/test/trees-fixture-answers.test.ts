@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { gitIdentityFixture } from '../src/adapters/git-identity/git-identity-fixture.ts';
 import { treesFixture } from '../src/adapters/trees/trees-fixture.ts';
+import type { Trees } from '../src/ports/trees.ts';
 import { answered } from '../src/port-result.ts';
 
 const D = '/desk';
@@ -30,7 +32,6 @@ describe('treesFixture — reads', () => {
     mergeConflicts: { [D]: 'conflicting' },
     branches: { [D]: 'feature/a' },
     ahead: { [D]: 2 },
-    emails: { [D]: 'a@b' },
     statuses: { [D]: ' M x' },
     unpushed: { [D]: ['s1'] },
     unpushedPatches: { [D]: ['p1'] },
@@ -69,8 +70,6 @@ describe('treesFixture — reads', () => {
     expect(trees.currentBranchSync(OTHER).ok).toBe(false);
     expect(await trees.aheadOfUpstream(D)).toEqual(answered(2));
     expect((await trees.aheadOfUpstream(OTHER)).ok).toBe(false);
-    expect(await trees.userEmail(D)).toEqual(answered('a@b'));
-    expect((await trees.userEmail(OTHER)).ok).toBe(false);
     expect(await trees.unpushedCommits(D, [])).toEqual(answered(['s1']));
     expect((await trees.unpushedCommits(OTHER, [])).ok).toBe(false);
     expect(await trees.unpushedPatches(D, 'origin/main')).toEqual(answered(['p1']));
@@ -166,5 +165,22 @@ describe('treesFixture — writes', () => {
     expect((await no.commitAs(D, 'Ann', 'm')).ok).toBe(false);
     expect((await no.commitStaged(D, 'm')).ok).toBe(false);
     expect(await no.excludePath(D, '/x')).toEqual(answered(undefined));
+  });
+});
+
+describe('gitIdentityFixture — reads', () => {
+  it('answers a stated email, and an unstated path as failed', async () => {
+    const identity = gitIdentityFixture({ emails: { [D]: 'a@b' } });
+    expect(await identity.userEmail(D)).toEqual(answered('a@b'));
+    expect((await identity.userEmail(OTHER)).ok).toBe(false);
+  });
+});
+
+describe('Trees', () => {
+  it('names no userEmail operation, which only GitIdentity answers', () => {
+    // A compile-time assertion: the bundler keeps a `Trees` adapter whole, so a
+    // copy of the read left on the port would reach every controller bundle.
+    const noEmail: 'userEmail' extends keyof Trees ? false : true = true;
+    expect(noEmail).toBe(true);
   });
 });

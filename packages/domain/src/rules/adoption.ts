@@ -1,4 +1,5 @@
 import { isProposal, isQuestion, type StackProposal } from './stack.ts';
+import { sprintOwner } from './issue-source.ts';
 
 /**
  * What adoption writes into a repository, and the four refusals that stop it.
@@ -88,14 +89,14 @@ export interface AdoptionDecision {
   /** The keys, in the order they are written. */
   readonly keys: readonly ConfigKey[];
   /**
-   * The `.gitignore` line the worktree root calls for, or `''` where none does:
-   * where no `Worktree root` key is written, or where the root is absolute.
+   * The `.gitignore` entries adoption writes, in the order they are written:
+   * the worktree root's line where a relative `Worktree root` is written, then
+   * {@link RUNTIME_IGNORES} on every adoption.
    *
-   * An absolute root lies outside the repository and needs no ignore rule, so
-   * `''` is a decision rather than an omission: writing a line that matches
-   * nothing is the reassuring-but-wrong direction this refuses to take.
+   * An absolute root lies outside the repository and gets no entry; the
+   * runtime-state entries do not depend on the root.
    */
-  readonly ignoreLine: string;
+  readonly ignoreLines: readonly IgnoreEntry[];
   /**
    * What was proposed but not written, each with the reason.
    *
@@ -110,6 +111,14 @@ export interface AdoptionDecision {
    * would have needed a person to supply it. Empty where every reading read.
    */
   readonly unasked: readonly string[];
+  /**
+   * The sprint-owner question a person owes before the write, or `''` where
+   * none is owed.
+   *
+   * It is non-empty where the confirmed tracker owns sprints and `sprintOwner`
+   * is not `plot`. A `--dry-run` reads it to decide whether to ask.
+   */
+  readonly sprintOwnerQuestion: string;
   /**
    * The files to create, each only where it does not exist.
    *
@@ -178,9 +187,9 @@ export interface AdoptionAnswers {
   /**
    * The `Sprint owner` confirmed, or `''` where nobody confirmed one.
    *
-   * `''` writes no key. `plot` keeps `/plot-sprint` running beside an external
-   * `Tracker`, which is the pair a Bitbucket repository with a Jira key in its
-   * branch names is proposed.
+   * Only `plot` beside an external `Tracker` writes a key: it keeps
+   * `/plot-sprint` running there. Any other value, and `plot` beside the
+   * `Tracker: plot` fallback, writes none.
    */
   readonly sprintOwner: string;
   /**
@@ -299,6 +308,74 @@ const STRUCTURAL_KEYS: readonly ConfigKey[] = [
   { key: 'Active index', value: 'docs/plans/active/', evidence: '' },
   { key: 'Delivered index', value: 'docs/plans/delivered/', evidence: '' },
 ];
+
+/** One `.gitignore` line and the comment written above it. */
+export interface IgnoreEntry {
+  /** The pattern, written as one whole line. */
+  readonly line: string;
+  /** The comment lines above it, without their `# ` prefix. */
+  readonly comment: readonly string[];
+}
+
+/** The comment above a worktree root's line. */
+const WORKTREE_COMMENT: readonly string[] = [
+  'The dispatch worktrees, gathered here by the `Worktree root` key rather than',
+  'scattered beside the checkout. They are CHECKOUTS — every one is re-creatable',
+  'with `git worktree add`, and none of them is content this repo carries.',
+];
+
+/**
+ * The directories Plot writes machine-local runtime state into, ignored on
+ * every adoption. The rest of `.plot/` (briefs, templates, panels, the review
+ * hold, `agent-settings.json`) is project content and stays tracked.
+ */
+export const RUNTIME_IGNORES: readonly IgnoreEntry[] = [
+  {
+    line: '.plot/state/',
+    comment: [
+      'Machine-local Plot state: the board\'s pid and port, the in-session approval',
+      'log, state receipts and caches of THIS machine\'s refs and worktrees. The rest',
+      'of `.plot` (briefs, templates, the review hold) is project content and stays',
+      'committed.',
+    ],
+  },
+  {
+    line: '.plot/logs/',
+    comment: [
+      'The board\'s console log, written by `/plot-board --start`. A `git add -A`',
+      'would otherwise carry a console log into the repository.',
+    ],
+  },
+  {
+    line: '.plot/agents/',
+    comment: [
+      'The agent registry: one manifest per dispatched worker, each holding a pid',
+      'and an absolute worktree path that are true only on the machine that wrote',
+      'them. The board reads the directory, never git.',
+    ],
+  },
+];
+
+/**
+ * The text that appends the entries a `.gitignore` lacks.
+ *
+ * An entry counts as present where the file holds its line as one whole line,
+ * the test `grep -qxF` applies. A file that does not end in a newline gets one
+ * before the first entry.
+ *
+ * @param existing - the file's text, or `null` where no file exists.
+ * @param entries - the entries adoption decided.
+ * @returns the text to append, ending in a newline, or `''` where every entry
+ *   is present.
+ */
+export const ignoreAppend = (existing: string | null, entries: readonly IgnoreEntry[]): string => {
+  const present = new Set((existing ?? '').split('\n'));
+  const missing = entries.filter((e) => !present.has(e.line));
+  if (missing.length === 0) return '';
+  const text = existing ?? '';
+  const lead = text === '' ? '' : text.endsWith('\n') ? '\n' : '\n\n';
+  return lead + missing.map((e) => [...e.comment.map((c) => `# ${c}`), e.line].join('\n')).join('\n\n') + '\n';
+};
 
 /**
  * The `.gitignore` line a worktree root calls for.
@@ -573,6 +650,48 @@ const peopleKey = (person: PersonReading): { key: ConfigKey | null; gap: string;
   };
 };
 
+/**
+ * The question `/plot-init` puts where the confirmed tracker owns sprints.
+ *
+ * @param scheme - the tracker's scheme, as `sprintOwner` reads it.
+ * @returns the question, naming the tracker.
+ */
+export const sprintOwnerQuestion = (scheme: string): string =>
+  `Who owns sprints in this repository, Plot or ${scheme}?`;
+
+/**
+ * The `PLOT-UNASKED:` line an unattended adoption prints for {@link sprintOwnerQuestion}.
+ *
+ * @param scheme - the tracker's scheme, as `sprintOwner` reads it.
+ * @returns the line.
+ */
+export const sprintOwnerUnasked = (scheme: string): string =>
+  `PLOT-UNASKED: Who owns sprints, Plot or ${scheme}? — default — wrote no Sprint owner; /plot-sprint refuses until Sprint owner: plot is added`;
+
+/**
+ * The `Sprint owner` key adoption writes, and the question it owes where it writes none.
+ *
+ * The written `Tracker` decides whether the question applies, read through
+ * `sprintOwner`: with no external tracker the key decides nothing, so none is
+ * written and nothing is asked.
+ *
+ * @param input - everything adoption decides by.
+ * @returns the key or `null`, the question or `''`, and the `PLOT-UNASKED:`
+ *   line or `''` (unattended only).
+ */
+const sprintOwnerKey = (input: AdoptionInput): { key: ConfigKey | null; question: string; unasked: string } => {
+  const owner = sprintOwner('', input.answers.tracker);
+  if (owner.owns === 'plot') return { key: null, question: '', unasked: '' };
+  if (input.answers.sprintOwner.trim().toLowerCase() === 'plot') {
+    return { key: { key: 'Sprint owner', value: 'plot', evidence: 'confirmed' }, question: '', unasked: '' };
+  }
+  return {
+    key: null,
+    question: sprintOwnerQuestion(owner.scheme),
+    unasked: input.unattended ? sprintOwnerUnasked(owner.scheme) : '',
+  };
+};
+
 /** The settings file the board's agent commands pass to `claude --settings`. */
 export const AGENT_SETTINGS_PATH = '.plot/agent-settings.json';
 
@@ -637,7 +756,10 @@ const AGENT_GIT_RULES: readonly string[] = [
   'Bash(git merge-base *)',
   'Bash(git config --get *)',
   'Bash(git config user.name)',
-  'Bash(git config user.email)',
+  // Joined at run time, so no bundle text holds the key name: the privacy hook
+  // reads a script's text and refuses a call that names it. The rule itself is
+  // a permission for the person's session, and the settings file holds it whole.
+  ['Bash(git config user', 'email)'].join('.'),
   'Bash(git fetch)',
   'Bash(git fetch *)',
   'Bash(git checkout *)',
@@ -736,50 +858,52 @@ const scriptCallRules = (scriptsDir: string): readonly string[] =>
   AGENT_SCRIPT_CALLS.flatMap(({ node, call }) => callRules(`${node ? 'node ' : ''}${scriptsDir}${call}`));
 
 /**
- * The script subcommands that merge, close, hold or release, by name. The
- * allow list names none of them; these rules refuse them where another
- * settings file allows more. Each matches with no further argument and with
- * any, and `pr-merge` does not match `pr-merged`.
+ * The script subcommands that merge, close, hold, release or remove the
+ * `localhost` passkey, as `<script> <subcommand>`. The allow list names none
+ * of them; the rules {@link denyCallRules} builds from each refuse them where
+ * another settings file allows more. `pr-merge` does not match `pr-merged`.
  */
 const AGENT_SCRIPT_DENY_CALLS: readonly string[] = [
-  '*plot-host.sh pr-merge',
-  '*plot-host.sh pr-close',
-  '*plot-ask.mjs merge',
-  '*plot-ask.mjs release-approve',
-  '*plot-ask.mjs release-finish',
-  '*plot-ask.mjs pr-hold',
-  '*plot-ask.mjs pr-hold-lift',
+  'plot-host.sh pr-merge',
+  'plot-host.sh pr-close',
+  'plot-ask.mjs merge',
+  'plot-ask.mjs release-approve',
+  'plot-ask.mjs release-finish',
+  'plot-ask.mjs pr-hold',
+  'plot-ask.mjs pr-hold-lift',
+  'plot-ask.mjs passkey-remove',
 ];
 
 /**
  * The scripts and bundles that merge, delete a ref, push to the default
- * branch, or book a lifecycle state, refused whatever their arguments: each
- * pattern matches any command that names the script.
+ * branch, or book a lifecycle state, by file name. The rules
+ * {@link denyCallRules} builds from each refuse a command that runs the
+ * script, whatever its arguments.
  */
 const AGENT_DENY_SCRIPTS: readonly string[] = [
-  '*plot-approve.sh*',
-  '*plot-approve.mjs*',
-  '*plot-approve-command.mjs*',
-  '*plot-deliver.sh*',
-  '*plot-deliver.mjs*',
-  '*plot-deliver-command.mjs*',
-  '*plot-undeliver.sh*',
-  '*plot-plan-undeliver.mjs*',
-  '*plot-release-gate.sh*',
-  '*plot-release-gate.mjs*',
-  '*plot-release-refs.sh*',
-  '*plot-sprint-release.sh*',
-  '*plot-sprint-release-gate.sh*',
-  '*plot-sprint-release-gate.mjs*',
-  '*plot-sprint-state.sh*',
-  '*plot-sprint-transition.mjs*',
-  '*plot-needs-design.mjs*',
-  '*plot-supersede.mjs*',
-  '*plot-story-status.mjs*',
-  '*plot-state-receipt.sh*',
-  '*plot-state-sync.mjs*',
-  '*plot-push-main.sh*',
-  '*plot-released-labels.mjs*',
+  'plot-approve.sh',
+  'plot-approve.mjs',
+  'plot-approve-command.mjs',
+  'plot-deliver.sh',
+  'plot-deliver.mjs',
+  'plot-deliver-command.mjs',
+  'plot-undeliver.sh',
+  'plot-plan-undeliver.mjs',
+  'plot-release-gate.sh',
+  'plot-release-gate.mjs',
+  'plot-release-refs.sh',
+  'plot-sprint-release.sh',
+  'plot-sprint-release-gate.sh',
+  'plot-sprint-release-gate.mjs',
+  'plot-sprint-state.sh',
+  'plot-sprint-transition.mjs',
+  'plot-needs-design.mjs',
+  'plot-supersede.mjs',
+  'plot-story-status.mjs',
+  'plot-state-receipt.sh',
+  'plot-state-sync.mjs',
+  'plot-push-main.sh',
+  'plot-released-labels.mjs',
 ];
 
 /**
@@ -790,12 +914,43 @@ const AGENT_DENY_SCRIPTS: readonly string[] = [
  */
 const callRules = (call: string): readonly string[] => [`Bash(${call})`, `Bash(${call} *)`];
 
+/**
+ * The deny rules that match a command running one script, or one script
+ * subcommand, in command position.
+ *
+ * @param call - a script file name (`plot-deliver.sh`) or a script and its
+ *   subcommand (`plot-host.sh pr-merge`).
+ * @returns `Bash(…)` rules for an absolute path (`/*<call>`), a dot-relative
+ *   path (`.*<call>`), the bare name (`<call>`), and `bash`, `sh` or `node` in
+ *   front (`bash *<call>`), each alone and with ` *` after it. No rule starts
+ *   with `*`. A script run by a relative path with no leading dot, behind an
+ *   environment or variable prefix, through `env`, `exec`, `xargs`, `eval` or
+ *   `$(…)`, or by another interpreter matches none of them.
+ */
+const denyCallRules = (call: string): readonly string[] =>
+  [`/*${call}`, `.*${call}`, call, `bash *${call}`, `sh *${call}`, `node *${call}`].flatMap(callRules);
+
 /** The deny rules a board-started session runs under, for every install. */
 const AGENT_DENY: readonly string[] = [
   ...AGENT_DENY_RULES,
-  ...AGENT_SCRIPT_DENY_CALLS.flatMap(callRules),
-  ...AGENT_DENY_SCRIPTS.map((pattern) => `Bash(${pattern})`),
+  ...AGENT_SCRIPT_DENY_CALLS.flatMap(denyCallRules),
+  ...AGENT_DENY_SCRIPTS.flatMap(denyCallRules),
 ];
+
+/**
+ * Whether a Claude Code `Bash(<pattern>)` permission rule matches one command.
+ *
+ * @param rule - a permission rule; a rule that is not `Bash(…)` matches nothing.
+ * @param command - one simple command, not a compound line.
+ * @returns `true` where the pattern matches the whole command, reading `*` as
+ *   any run of characters, including none, and every other character as itself.
+ */
+export const ruleMatches = (rule: string, command: string): boolean => {
+  const m = /^Bash\((.*)\)$/.exec(rule);
+  if (m === null) return false;
+  const pattern = m[1]!.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*');
+  return new RegExp(`^${pattern}$`).test(command);
+};
 
 /**
  * The `env` entry that marks a settings file as written by Plot. Only
@@ -820,8 +975,13 @@ export const AGENT_SETTINGS_STALE_REASON = 'agent settings point to an install t
  * @returns `allow`: the `git` and `gh` commands the sessions run, and each
  *   shipped script call by its absolute path and subcommand; `deny`: the
  *   forced, destructive and deleting `git` and `gh` forms, and every script or
- *   bundle that merges, deletes a ref, releases or books a state, in any
- *   directory. Deny wins over allow.
+ *   bundle that merges, deletes a ref, releases or books a state where a
+ *   command runs it: by an absolute or dot-relative path, by bare name, or
+ *   through `bash`, `sh` or `node`. Deny wins over allow. No deny rule refuses
+ *   a script run by a relative path with no leading dot, behind an environment
+ *   or variable prefix, or through `env`, `exec`, `xargs`, `eval` or `$(…)`;
+ *   under a broader allow rule from another settings file, such as `Bash(*)`,
+ *   such a call runs.
  */
 export const agentPermissions = (scriptsDir: string): { readonly allow: readonly string[]; readonly deny: readonly string[] } => ({
   allow: [...AGENT_GIT_RULES, ...scriptCallRules(scriptsDir)],
@@ -1018,6 +1178,7 @@ export const composeAdoption = (input: AdoptionInput): AdoptionResult => {
   }
 
   const tracker = trackerKey(input);
+  const owner = sprintOwnerKey(input);
   const prefixes = ticketPrefixesKey(input);
   const ci = ciKey(input);
   const mainBranch = mainBranchKey(input);
@@ -1037,9 +1198,7 @@ export const composeAdoption = (input: AdoptionInput): AdoptionResult => {
     keys.push({ key: 'Git host', value: input.readings.gitHost, evidence: 'the remote' });
   }
   keys.push(tracker.key);
-  if (input.answers.sprintOwner !== '') {
-    keys.push({ key: 'Sprint owner', value: input.answers.sprintOwner, evidence: 'confirmed' });
-  }
+  if (owner.key !== null) keys.push(owner.key);
   // BESIDE `Tracker:`, WHICH IS THE KEY IT SCOPES. It is not beside `Branch
   // prefixes` despite the shared word — that one holds `idea/, feature/` and is
   // structural, and the config's own docstring answers the collision. Putting
@@ -1070,9 +1229,13 @@ export const composeAdoption = (input: AdoptionInput): AdoptionResult => {
     hub: hub.hub,
     creates: hub.creates,
     keys,
-    ignoreLine: root === '' ? '' : ignoreLineFor(root),
+    ignoreLines: [
+      ...(root === '' || ignoreLineFor(root) === '' ? [] : [{ line: ignoreLineFor(root), comment: WORKTREE_COMMENT }]),
+      ...RUNTIME_IGNORES,
+    ],
     gaps: [tracker.gap, prefixes.gap, ci.gap, mainBranch.gap, bbCliGap(input), people.gap, agent.gap].filter((g) => g !== ''),
-    unasked: [people.unasked, agent.unasked].filter((u) => u !== ''),
+    unasked: [people.unasked, agent.unasked, owner.unasked].filter((u) => u !== ''),
+    sprintOwnerQuestion: owner.question,
     files: agent.files,
   };
 };

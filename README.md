@@ -1,64 +1,136 @@
-<p align="center">
-  <img src="assets/logo.svg" alt="Plot logo" width="160">
-</p>
+![Plot logo](assets/logo.svg)
 
 # Plot
 
-**Git-native planning for teams working with AI agents.**
-
-Plans are markdown files — written, reviewed and versioned like source code. They live on branches, merge through pull requests, and never move. No database, no sync API, no second place where the truth might be.
+**Plot is a Claude Code plugin for planning work with a coding agent.** Plans are markdown files in your repository — written, reviewed and versioned like source code. They live on branches and merge through pull requests. No database, no sync API, no second place where the truth might be.
 
 ---
 
-## Why
+## Why Plot
 
-One agent, one terminal, was easy. You watched it work. Who was doing what was not a question, because there was only one answer.
-
-Once five agents run at the same time, **the scarce resource is no longer execution — it is knowing what is happening.** Agents take branches on their own, run detached, and outlive your session. It becomes normal for nobody to be watching. And leverage cuts both ways: a vague plan used to cost a developer a day. Now it costs twelve parallel branches, twelve pull requests and twelve reviews.
-
-That shifts the bottleneck from hands to head. What limits delivery is no longer how fast anyone types, but **how many good decisions one person makes without losing the thread** — which is why Plot puts its weight on the moments a human decides, and gets out of the way everywhere else.
-
-Three things follow, and they are the whole design:
-
-- **What you approved is what ships.** The plan freezes at approval and stays in the repo, so what was agreed can be compared against what merged — months later, by anyone.
-- **Parallel work needs no supervision.** Agents claim branches through git itself. Two agents cannot quietly redo each other's work.
-- **Throughput never outruns review.** A slice merges only when its pull request carries a passing `plot/review` status on its current head. A person lands it with `plot-ask.mjs merge <pr> <sha>`, and the merge refuses a red or pending default branch ([what runs by itself](docs/automation-spectrum.md)).
-
-Every step is something you could do by hand. Claiming a branch is `git push`. Giving an agent a workspace is `git worktree add`. Checking what is in flight is reading refs. **That is also the exit:** stop using Plot and your plans are still markdown, your claims are still branches. There is nothing to migrate.
+- **An agent does what you approved, and you can check it.** Without a record, an agent's work drifts from what you agreed, and nobody can say later what was agreed. Plot freezes the plan at approval. A delivery checks that every branch the plan names has merged, so the plan and the merged code can be compared months later.
+- **You see every piece of work and its state in one place.** With several branches and agents at once, it is hard to know what is in design, in progress or waiting for you. The board shows each plan in its phase — Discovery, Design, Development, Testing, Released — read from git, and lists the items that wait on you.
+- **You decide; the agent does the rest.** You approve a plan, merge, and approve a release. The agent writes the plan, opens the branches, records each state change and delivers. On 2026-12-21 one person and their agent took an existing project to a plan in Development in 7 min 21 s ([the measurement](docs/internal/path-measurements/2026-12-21.md)).
+- **You can stop at any time.** Every step is something you could do by hand: a claim is a `git push`, a status is a line in the plan file. Without Plot, your plans are still markdown and your claims are still branches.
 
 ---
 
-## Start here
+## Who Plot is for
 
-Install as a Claude Code plugin:
+Plot is for one person who works with a coding agent. You decide what gets built and you approve it; the agent writes the plan, books the records and does the work. Plot puts its weight on the moments you decide and stays out of the way everywhere else.
+
+Plot's commands run in Claude Code. Teams and several agents use the same files and commands; [How Plot scales](#how-plot-scales) describes what changes.
+
+---
+
+## Prerequisites
+
+Check each one before step 1. Steps marked **Person only** are for you, not for your agent: an agent that reads this README hands them to you.
+
+| Prerequisite | Check | Expected |
+|---|---|---|
+| git | `git --version` | any recent version |
+| GitHub CLI, signed in | `gh auth status` | `Logged in to github.com` |
+| Node 22.18 or newer | `node --version` | `v22.18.0` or higher. The floor is `plot_node_floor` in [`plot-tmp.sh`](skills/plot/scripts/plot-tmp.sh) |
+| Claude Code | `claude --version` | a version number |
+| The Plot plugin (**Person only**) | `/plugin` in Claude Code | the list names `plot` |
+
+To install the plugin, type these two commands in Claude Code:
 
 ```
 /plugin marketplace add plot-pm/plot
 /plugin install plot@plot-marketplace
 ```
 
-Then, in the repo you want to use it in:
+---
+
+## The five-step path
+
+The path goes from an existing project to a plan in Development on the board. It was measured twice on 2026-12-21, at 7 min 21 s and 8 min 3 s to step 5 ([the measurement](docs/internal/path-measurements/2026-12-21.md)).
+
+The path uses the route `/plot-idea` recommends for a small change: review `in-session` and implementation on the `same branch`. The plan rides the work branch, you approve it in the conversation, and no plan pull request exists. [The plan-PR route](#the-plan-pr-route) is the second route.
+
+### 1. Adopt Plot and the board
 
 ```
 /plot-init
 ```
 
-`/plot-init` reads what your repository already is — its branch naming, its git host, its CI, its existing planning docs — and proposes a `## Plot Config` block for your `CLAUDE.md` from that. It asks rather than assumes, and creates the plan skeleton once you agree.
+Answer yes to *Set up the board and start it now?*, and yes to *May the board start a Claude Code session?* if you want the board's Create plan and Start work buttons.
 
-Your first plan:
+**Expected:** a `## Plot Config` block in `CLAUDE.md`, the plan directories, and the board running with its URL. A yes to the session question also writes the agent command keys and `.plot/agent-settings.json`.
+
+**When it differs:**
+
+- *The board did not answer /api/board … a board already holds port 7777 … it serves ANOTHER checkout.* Another project's board holds the port, and init does not try a free one (#4351). Start the board on a free port: `/plot-board --start --port 7778`.
+- Init asks about the `Worktree root` key and offers a post-commit commit record because "several desks may write to one plan estate". One person can answer no (#4352).
+- `git status` still lists init's files. Commit and push them to the default branch before step 2.
+- The default branch requires a pull request. Init commits the adoption on a branch of its own and opens a pull request. Merge it (**Person only**) with `plot-ask.mjs merge <pr> <sha>` before step 2. In a repository with no CI, the merge rests on the host's protection. Once a workflow is on the default branch, the same command requires green checks.
+
+### 2. Write the first plan
 
 ```
-/plot-idea      write it        →  a plan file on an idea branch, with a draft PR
-/plot-approve   agree to it     →  the plan merges and freezes
-/plot-implement build it        →  branches, worktrees, hand-off briefs
-/plot-deliver   check it landed →  every branch merged, plan delivered
+/plot-idea <one line that says what you want>
 ```
 
-Optional, and worth it once several branches are in flight: `/plot-board-setup` adopts a local board that shows what is waiting on you, and `/plot-board --start` runs it.
+For a one-slice plan, `/plot-idea` recommends review `in-session` and implementation on the `same branch`. Take the recommendation.
 
-[From install to the first autonomous run](docs/adoption-guide.md) lists every step in the order a person performs them.
+**Expected:** the plan file `docs/plans/<date>-<slug>.md`, committed and pushed on a work branch such as `feature/<slug>`. No pull request opens: with these answers, the one pull request at the end carries the plan and the code.
 
-**New to Plot?** [Intro to Using Plot](skills/plot/intro-to-using-plot.md) walks the whole lifecycle with real commands and output.
+**When it differs:** an `idea/<slug>` branch with a draft pull request means the review answer was `pr`. That is [the plan-PR route](#the-plan-pr-route); continue there.
+
+### 3. Approve the plan (**Person only**)
+
+Read the plan, then say "approve" in the session, or run:
+
+```
+/plot-approve <slug>
+```
+
+**Expected:** the plan's `## Status` holds `Approved: <date>, <you>, in-session`, and the plan is Approved. The approval commit can stay local until step 4 pushes it.
+
+**When it differs:**
+
+- `plot-approve: plan '<slug>' names a branch under no slice heading` (#4359). `/plot-idea` wrote the slice's branch line with no `### ` heading above it. Add `### <name> (Branch: feature/<slug>)` above the branch line under `## Slices`, as the refusal says, and approve again.
+- `/plot-approve` reports `already`: the in-session approval was recorded. Continue with step 4.
+
+### 4. Start the implementation
+
+```
+/plot-implement <slug>
+```
+
+You can also answer "yes, implement it" when the session asks after the approval.
+
+**Expected:** the hand-off brief under `.plot/briefs/` and a `Started:` record in the plan, both pushed. The session can go on to implement the change on the same branch.
+
+### 5. See the plan in Development
+
+Open the board URL from step 1. If no board runs, start it:
+
+```
+/plot-board --start
+```
+
+**Expected:** the plan's card in the Development column, with one slice being built.
+
+**When it differs:** `/plot-board --status` names the port, the pid and the checkout the board serves. Where the port serves another checkout, start this one with `--port <free port>`, as in step 1.
+
+After step 5, merge the pull request when the work is done (**Person only**), then run `/plot-deliver <slug>`. [Lifecycle](#lifecycle) shows the rest.
+
+---
+
+## The plan-PR route
+
+Choose this route when a team reviews the plan before work starts. Answer `pr` to the review question of `/plot-idea`:
+
+- `/plot-idea` puts the plan on an `idea/<slug>` branch and opens a draft pull request. The team reviews the plan there.
+- `/plot-approve <slug>` readies the draft pull request and merges it. The merge is the approval (**Person only**).
+- `/plot-implement <slug>` starts the implementation branches from the merged plan.
+
+This route is documented and not yet measured.
+
+A repository whose default branch requires a pull request adds two pull requests on either route: the adoption pull request after `/plot-init`, and a state-sync pull request after `/plot-deliver`, which carries the Delivered plan to the default branch. Measured on 2026-12-21, the path took three pull requests from adoption to delivery: the adoption, the implementation and the state sync.
 
 ---
 
@@ -67,23 +139,23 @@ Optional, and worth it once several branches are in flight: `/plot-board-setup` 
 Four states and an optional fifth, Design. Each transition is recorded in the plan itself — who, when, through which channel — so no state boundary needs a tool beside it to know where things stand.
 
 ```
-   Draft  ──────────  /plot-idea       plan file, idea branch, draft PR
+   Draft  ──────────  /plot-idea       plan file on a branch
      │
      │                challenge-the-plan (optional) — interrogate before agreeing
      │
      ├──────────────► Design  (optional) ── design work before approval
      │                  │
-     ├─ /plot-approve ◄─┘  ⏳ a human agrees. The plan freezes here.
+     ├─ /plot-approve ◄─┘  ⏳ a person agrees. The plan freezes here.
      ▼
- Approved ──────────  /plot-implement  branches, worktrees, briefs
+ Approved ──────────  /plot-implement  branch, brief, Started record
      │
-     │                agents work; you land what comes back
+     │                your agent builds it; you merge
      │
      ├─ /plot-deliver  every branch merged
      ▼
 Delivered ─────────── ⚡ ── /plot-reject moves it back if something was missed
      │
-     ├─ /plot-release  ⏳ a human decides to ship
+     ├─ /plot-release  ⏳ a person decides to ship
      ▼
  Released
 ```
@@ -92,39 +164,29 @@ Guardrails are enforced, not suggested: you cannot approve an unreviewed draft, 
 
 Sprints (`/plot-sprint`) are orthogonal — they group plans by schedule, not by phase. A plan belongs to exactly one story and sits in no sprint or one.
 
+[The Plot guide](docs/guide.md) lists every step to a release, each with a `Do:` and a `Check:` line, and the everyday use of Plot after it.
+
 ---
 
-## Several agents, one plan
+## How Plot scales
 
-An approved plan usually decomposes into several branches. Handing them to several agents at once raises two questions that hand-coordination answers badly: **which branches may run concurrently**, and **how does one agent take a branch without another taking it too**.
+The same plan files and commands hold when a team, or one person with several agents, shares a plan. This repository ships the planning: the plans, the claims, the board and the checks. It ships nothing that starts or supervises agents.
 
-Plot answers both without adding a database.
+**Slices and waves.** An approved plan can name several branches, one per slice. Slices grouped under a `### ` subheading may run at the same time; a wave opens once every branch in every earlier wave is merged. So a tracer bullet proves the risky seam, then the rest fan out. A plan with no subheadings is one wave.
 
-**Waves.** Branches grouped under a `### ` subheading may run at the same time; a wave opens once every branch in every earlier wave is merged. So a tracer bullet proves the risky seam, then the rest fan out — the dependency real work actually has, without a dependency graph nobody keeps accurate. A plan with no subheadings is one wave.
+**Claim-by-ref.** A person or an agent takes a branch by pushing a claim commit to it. Two independent claims diverge, so the second push is rejected as non-fast-forward and exactly one claim wins. **Git is the lock** — no lock manager, no lease, no coordination file. (The commit matters: a branch merely pointing at `main` does not diverge from it, so both pushes would succeed. Plot never force-pushes, which is the other half of why the lock holds.)
 
-**Claim-by-ref.** An agent takes a branch by pushing a claim commit to it. Two independent claims diverge, so the loser's push is rejected as non-fast-forward and exactly one agent wins. **Git is the lock** — no lock manager, no lease, no coordination file, nothing to fall out of sync. (The commit matters: a branch merely pointing at `main` does not diverge from it, so both pushes would succeed and both agents would think they held it. Plot never force-pushes, which is the other half of why the lock holds.)
-
-**No database is the feature, not the omission.** Orchestrators usually need one because their tickets have no home. Plot's plans *are* the work table and its branches *are* the claims — so there is no second store to fall out of sync with git, and no state that survives being wrong. A killed agent costs nothing: the next read re-derives the truth.
+**No database.** Plot's plans are the work table and its branches are the claims, so there is no second store to fall out of sync with git. A stopped agent costs nothing: the next read derives the state again.
 
 ### The drift check
 
-**`/plot-reconcile` — derived state is honest, but the estate still drifts.** A read-only sweep for phase/index disagreement, merged-but-undelivered work and stale branches. Prints the remediating commands; you decide what to run.
+**`/plot-reconcile`** is a read-only sweep for phase/index disagreement, merged-but-undelivered work and stale branches. It prints the remediating commands; you decide what to run.
 
-### The board sorts by whose turn it is
+### The board
 
-Each command above answers a question in a terminal, once, and the answer is gone when the scrollback rolls. The board (`pnpm board`) is where it stays — organised around a different question than a ticket board asks.
+Each command above answers a question in a terminal, once, and the answer is gone when the scrollback rolls. The board (`/plot-board --start`) is where it stays. Its columns are the workflow phases: by default Discovery, Design, Development, Testing and Released, and the `Workflow phases` key can declare others.
 
-| Section | What is in it | What it asks of you |
-|---------|---------------|---------------------|
-| **WAITING ON YOU** | Your actual queue | Act. The only section that needs you. |
-| **WORKING** | Agents implementing now | Nothing. Just look. |
-| **WAITING ON A MACHINE** | CI, merges, pushes in flight | Nothing — unless it is stuck. |
-| **NOT STARTED** | Approved, nobody has taken it | Start it, or decide it waits. |
-| **QUIET** / **DONE** | Idle, and finished | Nothing. |
-
-Only the top section carries your name. **The length of "waiting on you" is your real WIP limit** — not the number of open tickets, which stops measuring anything a human controls once agents do the implementing.
-
-Everything shown is derived from git on a timer, so the board never becomes a second source of truth. It can also act — approve, implement, deliver, merge — but each action runs the same skill you would have run in the terminal, and the write endpoints are bound to loopback.
+Everything shown is derived from git on a timer, so the board never becomes a second source of truth. It can also act — create a plan, approve, implement, deliver — but each action runs the same skill you would have run in the terminal, and the write endpoints are bound to loopback.
 
 ### Who merges, and who does not
 
@@ -132,12 +194,12 @@ Everything shown is derived from git on a timer, so the board never becomes a se
 |-------|-------------------|-----|
 | **Automate** | Creating branches, moving symlinks, cutting an RC tag, watching CI | Mechanical, no judgement. Waiting is waste. |
 | **Let it run** | Implementing a branch, writing a plan, working a checklist | Where the work happens. Not bottlenecks — the point. |
-| **A person's act** | **Merging** | Plot merges only when a person asks. An extension may add automation. |
+| **A person's act** | **Merging** | Plot merges only when a person asks. |
 | **Never accelerate** | Approving a plan, deciding to release | Each multiplies what follows it. |
 
-A hand merge, `plot-ask.mjs merge <pr> <sha>`, re-asks the host and merges pinned to `<sha>`. It refuses a PR a person holds, failing or pending checks, a red or pending default branch, and, where a `Review app` is configured, a head with no passing `plot/review`. Where a `Merger app` is configured, `plot-host.sh pr-merge` merges as that App. The conditions of every station are in [docs/automation-spectrum.md](docs/automation-spectrum.md).
+A hand merge, `plot-ask.mjs merge <pr> <sha>`, re-asks the host and merges pinned to `<sha>`. It refuses a PR a person holds, failing or pending checks, a red or pending default branch, and, where a `Review app` is configured, a head with no passing `plot/review`. A repository with no CI has no checks to read: where the `CI` key is empty and the default branch holds no workflow, a PR and a default branch head with no checks do not refuse, the merge rests on the host's protection, and the command says so. Once a workflow is on the default branch, the same command requires green checks on the PR and on the default branch head. The conditions of every station are in [how Plot fits](docs/how-plot-fits.md#the-stations).
 
-Start with [Working several branches at once](skills/plot/intro-to-using-plot.md#working-several-branches-at-once).
+Start with [Working several branches at once](docs/guide.md#working-several-branches-at-once).
 
 ---
 
@@ -145,50 +207,15 @@ Start with [Working several branches at once](skills/plot/intro-to-using-plot.md
 
 Plot hardcodes no paths. It reads a `## Plot Config` section in your `CLAUDE.md` and adapts to whatever conventions your project already has — `/plot-init` proposes that block for you.
 
-The keys cover plan and sprint directories, branch prefixes, git host and CI, the tracker you read issues from, and the commands that start each agent. **The full reference lives in [`plot-config.sh`](skills/plot/scripts/plot-config.sh)**, beside the parser that reads it, so it cannot drift from what is actually supported. The keys that switch automation on are listed with their defaults in [`docs/automation-spectrum.md`](docs/automation-spectrum.md).
-
-### Which stacks Plot drives
-
-`Git host`, `Tracker` and `CI` are declared independently — a repository whose code lives with one vendor and whose tickets live with another is the normal case, not an exception.
-
-| Key | Values that reach a service | What an undeclared or unsupported value does |
-|---|---|---|
-| `Git host` | `github`, `bitbucket` | An unrecognised word **refuses** (exit 4) and names itself. It is never silently treated as GitHub. |
-| `Tracker` | `github`, `jira` | No tracker declared answers `unaskable` on every operation, including the one write. |
-| `CI` | `github-actions`, `jenkins` | Anything else resolves to a connector that reaches nothing and says so. |
-
-`CI: jenkins` reads builds through the Jenkins client, in process in the board and through `jen` in the shell scripts; `Jenkins instance` names the instance.
+The keys cover plan and sprint directories, branch prefixes, git host and CI, the tracker you read issues from, and the commands that start each agent. [The configuration reference](docs/reference/configuration.md) lists every key with its default and its meaning. [`plot-config.sh`](skills/plot/scripts/plot-config.sh) is the parser that reads them. [Which stacks Plot drives](docs/reference/configuration.md#which-stacks-plot-drives) names the values of `Git host`, `Tracker` and `CI` that reach a service.
 
 ---
 
 ## Skills
 
-| Skill | Description |
-|-------|-------------|
-| [plot](skills/plot/) | Hub & dispatcher — reads git state, suggests next action |
-| [plot-init](skills/plot-init/) | Adopt Plot in a repo — probes your setup and proposes the config |
-| [plot-board-setup](skills/plot-board-setup/) | Adopt the local board — checks prerequisites, records config, proves it serves |
-| [plot-board](skills/plot-board/) | Board control — `--start`, `--stop`, `--status` over the local board that runs on this machine |
-| [plot-idea](skills/plot-idea/) | Create a plan: idea branch, plan file, draft PR |
-| [plot-approve](skills/plot-approve/) | Record the plan's approval through its declared review channel |
-| [plot-implement](skills/plot-implement/) | Start/resume implementation: preflight, branch setup, hand-off brief |
-| [plot-deliver](skills/plot-deliver/) | Verify implementation complete, deliver the plan |
-| [plot-reject](skills/plot-reject/) | Move a prematurely delivered plan back to Approved |
-| [plot-reconcile](skills/plot-reconcile/) | Read-only hygiene sweep — plan/branch drift with remediating commands |
-| [plot-release](skills/plot-release/) | Cut a versioned release from delivered plans |
-| [plot-sprint](skills/plot-sprint/) | Time-boxed sprint coordination with MoSCoW prioritization |
-| [plot-panel](skills/plot-panel/) | Question one plan with N lenses at once — verdict files, a commitment gate, a moderator |
+[The commands reference](docs/reference/commands.md) lists every command with what it does and its arguments and flags.
 
-### Companions
-
-Usable standalone — they are not lifecycle phases.
-
-- **[challenge-the-plan](skills/challenge-the-plan/)** — Deep plan interrogation via adaptive interviews. The design-phase companion: idea → **challenge** → optional tracer → approve. Works on any PLAN/SPEC/STORY file. An opt-in `consistency` mode checks the plan's claims against their sources at a commit.
-- **[story-tracking](skills/story-tracking/)** — Multi-session work tracking in markdown folders. Stories are the long-running umbrella (research, decisions, session narrative); plans are the approved, actionable units.
-- **[tracer-bullets](skills/tracer-bullets/)** — Thin vertical slice strategy, referenced by `/plot-approve` for work carrying technical uncertainty.
-- **[feature-shapes](skills/feature-shapes/)** — The slicing method: five feature shapes (V, A, H, I, O), the two tests that separate A from O, six slicing anti-patterns as checks, behaviour slicing, and a worked registration example.
-
-Both companions were adopted from [quatico-solutions/agent-skills](https://github.com/quatico-solutions/agent-skills).
+Four companions work without the lifecycle and are not lifecycle phases: [challenge-the-plan](skills/challenge-the-plan/), [story-tracking](skills/story-tracking/), [tracer-bullets](skills/tracer-bullets/) and [feature-shapes](skills/feature-shapes/). challenge-the-plan and story-tracking were adopted from [quatico-solutions/agent-skills](https://github.com/quatico-solutions/agent-skills).
 
 ### Other ways to install
 
@@ -210,23 +237,18 @@ Long-running work spanning several plans. Stories carry the intent and the decis
 
 | Story | Status | About |
 |-------|--------|-------|
-| [plot-board](docs/stories/archived/plot-board/STORY-plot-board.md) | done, archived 2026-10-29 | Making parallel work visible — the board, the fleet, and the agent view |
+| [plot-board](docs/stories/archived/plot-board/STORY-plot-board.md) | done, archived 2026-10-29 | Making parallel work visible — the board |
 | [plot-gates](docs/stories/archived/plot-gates/STORY-plot-gates.md) | done, archived 2026-10-29 | Rules that do not enforce themselves — converting Plot's stated requirements into checkable ones |
 | [plot-planning-model](docs/stories/archived/plot-planning-model/STORY-plot-planning-model.md) | done, archived 2026-10-29 | How Plot cuts work into pieces — stories, plans, waves, sprints and what each one answers |
 | [plot-in-a-customer-team](docs/stories/archived/plot-in-a-customer-team/STORY-plot-in-a-customer-team.md) | done, archived 2026-10-29 | The board sees one repository — a four-repo customer estate, and what it could not show |
-| [the-master-agent-holds-the-fleet](docs/stories/the-master-agent-holds-the-fleet/STORY-the-master-agent-holds-the-fleet.md) | done, archived 2026-10-29 | What a supervising agent has to know — headroom, worker liveness, what changed, and a board it does not compete with |
 | [the-domain-knows-what-plot-knows](docs/stories/archived/the-domain-knows-what-plot-knows/STORY-the-domain-knows-what-plot-knows.md) | done, archived 2026-09-15 | Every element a domain concept with a lifecycle a test enforces — 21 state enums, one transitions rule |
 | [plot-plan-economics](docs/stories/archived/plot-plan-economics/STORY-plot-plan-economics.md) | done, archived 2026-10-29 | What a plan costs, and what the approval was worth — measured cost against the value a human's interrogation records |
 | [the-board-is-blank-where-it-matters](docs/stories/archived/the-board-is-blank-where-it-matters/STORY-the-board-is-blank-where-it-matters.md) | done, archived 2026-10-12 | An enterprise team's ticket inbox and build status are empty — and empty reads as a fact about their work |
 | [setup-asks-what-the-repo-already-knows](docs/stories/archived/setup-asks-what-the-repo-already-knows/STORY-setup-asks-what-the-repo-already-knows.md) | done, archived 2026-09-15 | Setup asks what the origin URL and the Jenkinsfile already answer — then records a key nothing reads |
-| [the-supervisor-delivers-the-approved-scope](docs/stories/archived/the-supervisor-delivers-the-approved-scope/STORY-the-supervisor-delivers-the-approved-scope.md) | done, archived 2026-10-12 | With auto-dispatch on, the fleet supervisor fixes or escalates every stop in an approved plan |
-| [nothing-changed-nothing-runs](docs/stories/nothing-changed-nothing-runs/STORY-nothing-changed-nothing-runs.md) | active | The board and the fleet start no process unless something changed — measured at 90 new processes per second on 2026-11-05 |
-| [delivery-tab-reads-at-a-glance](docs/stories/delivery-tab-reads-at-a-glance/STORY-delivery-tab-reads-at-a-glance.md) | ready | A developer reads the Delivery tab in five seconds — release or sprint status, what they block, how the fleet does, where to act |
-| [the-fleet-delivers-a-scope-alone](docs/stories/archived/the-fleet-delivers-a-scope-alone/STORY-the-fleet-delivers-a-scope-alone.md) | done, archived 2026-11-09 | A person starts a sprint; fleetd carries every plan to Delivered and prepares the release, which waits for one approval |
-| [the-shell-holds-no-behavior](docs/stories/archived/the-shell-holds-no-behavior/STORY-the-shell-holds-no-behavior.md) | done, archived 2026-11-09 | Every `.sh` under `skills/plot/scripts/` is a launcher, and the fleet runs apart from the board |
-| [an-agent-is-declared-and-corrected](docs/stories/archived/an-agent-is-declared-and-corrected/STORY-an-agent-is-declared-and-corrected.md) | done, archived 2026-09-14 | An agent is declared as a kind of worker, and a failed gate becomes a correction rather than a halt |
-| [plot-works-in-five-phases](docs/stories/archived/plot-works-in-five-phases/STORY-plot-works-in-five-phases.md) | done, archived 2026-10-29 | The board's phases are a declared workflow: Discovery holds stories and tickets, plans pass through Design, Development, Testing and Released, and the fleet writes specs and verifies deliveries |
-| [feature-shapes](docs/stories/feature-shapes/STORY-feature-shapes.md) | active | Feature shapes (V, A, H, I, O) and slicing anti-patterns for agents — route each finding of a sprint, and let a factory complete a sprint without a person |
+| [nothing-changed-nothing-runs](docs/stories/nothing-changed-nothing-runs/STORY-nothing-changed-nothing-runs.md) | active | The board starts no process unless something changed — measured at 90 new processes per second on 2026-11-05 |
+| [the-shell-holds-no-behavior](docs/stories/archived/the-shell-holds-no-behavior/STORY-the-shell-holds-no-behavior.md) | done, archived 2026-11-09 | Every `.sh` under `skills/plot/scripts/` is a launcher |
+| [plot-works-in-five-phases](docs/stories/archived/plot-works-in-five-phases/STORY-plot-works-in-five-phases.md) | done, archived 2026-10-29 | The board's phases are a declared workflow: Discovery holds stories and tickets, plans pass through Design, Development, Testing and Released |
+| [feature-shapes](docs/stories/feature-shapes/STORY-feature-shapes.md) | active | Feature shapes (V, A, H, I, O) and slicing anti-patterns for agents — route each finding of a sprint |
 
 ---
 

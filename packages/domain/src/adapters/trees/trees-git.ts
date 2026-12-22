@@ -12,6 +12,9 @@ import { refFilesFs, type RefFiles } from '../refs/ref-files-fs.ts';
 import { asLines, asText, runProcess, runProcessSync, runScript, runScriptSync, type ScriptRun } from '../run-script.ts';
 import { scriptPath, type ShellContext } from '../scripts.ts';
 
+/** The email `mergeIn` records as author and committer. */
+const MERGE_EMAIL = 'plot@localhost';
+
 /** Thirty-two megabytes: 22 worktrees' porcelain and status in one reply. */
 const STATUS_MAX_BUFFER = 32 * 1024 * 1024;
 
@@ -361,10 +364,6 @@ export const treesGit = (
         },
         inRepo,
       ),
-
-    // `git config` exits 1 for an unset key, which is the `failed` answer.
-    userEmail: (path) =>
-      runScript('git', ['-C', path, 'config', '--get', 'user.email'], asText, inRepo),
 
     // `ls -1` hides dot entries, and an unreadable directory lists nothing.
     markers: async (path, prefix) => {
@@ -738,11 +737,16 @@ export const treesGit = (
     },
 
     mergeIn: async (path, ref, who): Promise<PortResult<readonly string[]>> => {
-      const run = await runProcess(
-        'git',
-        ['-C', path, '-c', `user.name=${who}`, '-c', 'user.email=plot@localhost', 'merge', '-q', '--no-edit', ref],
-        inRepo,
-      );
+      // The identity travels in the environment, which outranks every config level.
+      const run = await runProcess('git', ['-C', path, 'merge', '-q', '--no-edit', ref], {
+        ...inRepo,
+        env: {
+          GIT_AUTHOR_NAME: who,
+          GIT_COMMITTER_NAME: who,
+          GIT_AUTHOR_EMAIL: MERGE_EMAIL,
+          GIT_COMMITTER_EMAIL: MERGE_EMAIL,
+        },
+      });
       if (run.code === 0) return answered<readonly string[]>([]);
       const unmerged = await runProcess('git', ['-C', path, 'diff', '--name-only', '--diff-filter=U'], inRepo);
       const files = unmerged.code === 0 ? asText(unmerged.stdout).split('\n').filter((line) => line !== '') : [];

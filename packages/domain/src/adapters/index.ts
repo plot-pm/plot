@@ -96,6 +96,7 @@ export { refsFixture, type RefsFixture } from './refs/refs-fixture.ts';
 
 export { treesGit } from './trees/trees-git.ts';
 export { treesFixture, type TreesFixture } from './trees/trees-fixture.ts';
+export { gitIdentityFixture, type GitIdentityFixture } from './git-identity/git-identity-fixture.ts';
 
 export { clockSystem, clockFixed, clockManual } from './clock/clock-system.ts';
 

@@ -5,6 +5,7 @@ import {
   AGENT_SETTINGS_PATH,
   BOARD_SESSION_UNASKED,
   EXTENSION_KEYS_NOTE,
+  agentPermissions,
   agentSettingsContent,
   agentSettingsKind,
   agentSettingsBlock,
@@ -13,11 +14,17 @@ import {
   AGENT_SETTINGS_STALE_REASON,
   composeAdoption,
   ignoreLineFor,
+  ignoreAppend,
+  RUNTIME_IGNORES,
   isAdoptionRefusal,
+  ruleMatches,
+  sprintOwnerQuestion,
+  sprintOwnerUnasked,
   type AdoptionAnswers,
   type AdoptionInput,
   type AdoptionReadings,
 } from '../src/rules/adoption.ts';
+import { sprintOwner } from '../src/rules/issue-source.ts';
 import {
   BB_INSTALL,
   proposeBbCli,
@@ -496,6 +503,68 @@ describe('composeAdoption — a Jira key in branch names only', () => {
   });
 });
 
+describe('composeAdoption — the Sprint owner question', () => {
+  const decided = (over: Partial<AdoptionInput>) => {
+    const result = composeAdoption(input(over));
+    if (isAdoptionRefusal(result)) throw new Error(result.detail);
+    return result;
+  };
+
+  it('writes Sprint owner: plot beside an external tracker on a yes, and the gate reads Plot', () => {
+    const result = decided({ answers: answers({ tracker: 'github-issues', sprintOwner: 'plot' }) });
+    expect(valueOf(result, 'Sprint owner')).toBe('plot');
+    expect(result.sprintOwnerQuestion).toBe('');
+    expect(sprintOwner(valueOf(result, 'Sprint owner') ?? '', valueOf(result, 'Tracker') ?? '')).toEqual({ owns: 'plot' });
+  });
+
+  it('writes no key where nobody answered, names the question, and the gate reads the tracker', () => {
+    const result = decided({ answers: answers({ tracker: 'github-issues' }) });
+    expect(valueOf(result, 'Sprint owner')).toBeUndefined();
+    expect(result.sprintOwnerQuestion).toBe('Who owns sprints in this repository, Plot or github-issues?');
+    expect(result.unasked).toEqual([]);
+    expect(sprintOwner(valueOf(result, 'Sprint owner') ?? '', valueOf(result, 'Tracker') ?? '')).toEqual({
+      owns: 'external',
+      scheme: 'github-issues',
+    });
+  });
+
+  it('writes no key for an answer other than plot', () => {
+    const result = decided({ answers: answers({ tracker: 'linear', sprintOwner: 'linear' }) });
+    expect(valueOf(result, 'Sprint owner')).toBeUndefined();
+  });
+
+  it('names the tracker by its scheme, not its URL', () => {
+    const result = decided({ answers: answers({ tracker: 'jira', trackerUrl: 'https://acme.atlassian.net' }) });
+    expect(result.sprintOwnerQuestion).toBe(sprintOwnerQuestion('jira'));
+  });
+
+  it('writes no key and asks nothing with no external tracker, whatever the answer says', () => {
+    for (const tracker of ['', 'plot']) {
+      const result = decided({ answers: answers({ tracker, sprintOwner: 'plot' }) });
+      expect(valueOf(result, 'Sprint owner')).toBeUndefined();
+      expect(result.sprintOwnerQuestion).toBe('');
+    }
+  });
+
+  it('unattended writes no key and prints the PLOT-UNASKED line', () => {
+    const result = decided({ unattended: true, answers: answers({ tracker: 'github-issues' }) });
+    expect(valueOf(result, 'Sprint owner')).toBeUndefined();
+    expect(result.unasked).toContain(sprintOwnerUnasked('github-issues'));
+    expect(sprintOwnerUnasked('github-issues')).toBe(
+      'PLOT-UNASKED: Who owns sprints, Plot or github-issues? — default — wrote no Sprint owner; /plot-sprint refuses until Sprint owner: plot is added',
+    );
+  });
+
+  it('asks nothing a second time on the branch-name route, which answered plot', () => {
+    const result = decided({
+      proposal: { ...showing('jenkins'), branchTicket: proposeTicket('QUACDS', 5, 40) },
+      answers: answers({ tracker: 'jira', sprintOwner: 'plot' }),
+    });
+    expect(result.sprintOwnerQuestion).toBe('');
+    expect(result.keys.filter((k) => k.key === 'Sprint owner')).toHaveLength(1);
+  });
+});
+
 describe('composeAdoption — the `Ticket prefixes` key', () => {
   it('writes a confirmed one-element list WITH its gap named', () => {
     // THE GAP IS THE ASSERTION. A rule that wrote `PROJ-B` as though it were the
@@ -651,26 +720,29 @@ describe('composeAdoption — the CI key', () => {
   });
 });
 
+const lines = (result: { ignoreLines: readonly { line: string }[] }): string[] => result.ignoreLines.map((e) => e.line);
+const RUNTIME = ['.plot/state/', '.plot/logs/', '.plot/agents/'];
+
 describe('composeAdoption — the worktree root and its ignore line', () => {
-  it('writes neither the key nor the ignore line where no root was answered', () => {
+  it('writes no key and no root line where no root was answered, and still the runtime-state lines', () => {
     const result = composeAdoption(input());
     if (isAdoptionRefusal(result)) throw new Error(result.detail);
     expect(result.keys.map((k) => k.key)).not.toContain('Worktree root');
-    expect(result.ignoreLine).toBe('');
+    expect(lines(result)).toEqual(RUNTIME);
   });
 
   it('reads a blank answer as no answer', () => {
     const result = composeAdoption(input({ answers: answers({ worktreeRoot: '  ' }) }));
     if (isAdoptionRefusal(result)) throw new Error(result.detail);
     expect(result.keys.map((k) => k.key)).not.toContain('Worktree root');
-    expect(result.ignoreLine).toBe('');
+    expect(lines(result)).toEqual(RUNTIME);
   });
 
   it('writes `.worktrees` with the matching ignore line where that root was answered', () => {
     const result = composeAdoption(input({ answers: answers({ worktreeRoot: '.worktrees' }) }));
     if (isAdoptionRefusal(result)) throw new Error(result.detail);
     expect(valueOf(result, 'Worktree root')).toBe('.worktrees');
-    expect(result.ignoreLine).toBe('.worktrees/');
+    expect(lines(result)).toEqual(['.worktrees/', ...RUNTIME]);
     const keys = result.keys.map((k) => k.key);
     expect(keys.indexOf('Worktree root')).toBe(keys.indexOf('People') - 1);
   });
@@ -679,13 +751,51 @@ describe('composeAdoption — the worktree root and its ignore line', () => {
     const result = composeAdoption(input({ answers: answers({ worktreeRoot: 'trees/' }) }));
     if (isAdoptionRefusal(result)) throw new Error(result.detail);
     expect(valueOf(result, 'Worktree root')).toBe('trees/');
-    expect(result.ignoreLine).toBe('trees/');
+    expect(lines(result)).toEqual(['trees/', ...RUNTIME]);
   });
 
-  it('writes no ignore line for a root outside the repository', () => {
+  it('writes no root line for a root outside the repository, and still the runtime-state lines', () => {
     const result = composeAdoption(input({ answers: answers({ worktreeRoot: '/srv/desks' }) }));
     if (isAdoptionRefusal(result)) throw new Error(result.detail);
-    expect(result.ignoreLine).toBe('');
+    expect(lines(result)).toEqual(RUNTIME);
+  });
+
+  it('ignores the runtime directories and none of the project content under `.plot/`', () => {
+    expect(RUNTIME_IGNORES.map((e) => e.line)).toEqual(RUNTIME);
+    for (const e of RUNTIME_IGNORES) expect(e.comment.length).toBeGreaterThan(0);
+  });
+});
+
+describe('ignoreAppend', () => {
+  const entries = [
+    { line: 'a/', comment: ['first'] },
+    { line: 'b/', comment: ['second', 'more'] },
+  ];
+
+  it('creates the whole block for an absent file, with no leading blank line', () => {
+    expect(ignoreAppend(null, entries)).toBe('# first\na/\n\n# second\n# more\nb/\n');
+  });
+
+  it('separates the block from a file that ends in a newline by one blank line', () => {
+    expect(ignoreAppend('x\n', entries)).toBe('\n# first\na/\n\n# second\n# more\nb/\n');
+  });
+
+  it('ends a file that lacks a final newline before the block', () => {
+    expect(ignoreAppend('x', [entries[0]!])).toBe('\n\n# first\na/\n');
+  });
+
+  it('skips an entry whose line the file already holds as a whole line', () => {
+    expect(ignoreAppend('a/\n', entries)).toBe('\n# second\n# more\nb/\n');
+    expect(ignoreAppend('# a/\nxa/\n', [entries[0]!])).toBe('\n# first\na/\n');
+  });
+
+  it('answers `’’` where every line is present, so a second run appends nothing', () => {
+    const once = 'x\n' + ignoreAppend('x\n', entries);
+    expect(ignoreAppend(once, entries)).toBe('');
+  });
+
+  it('reads an empty file as a file with no lines', () => {
+    expect(ignoreAppend('', [entries[0]!])).toBe('# first\na/\n');
   });
 });
 
@@ -858,14 +968,106 @@ describe('the agent commands the board runs', () => {
       expect.arrayContaining([
         'Bash(git push --force*)',
         'Bash(gh api *)',
-        'Bash(*plot-host.sh pr-merge)',
-        'Bash(*plot-host.sh pr-merge *)',
-        'Bash(*plot-ask.mjs merge *)',
-        'Bash(*plot-deliver.sh*)',
-        'Bash(*plot-release-refs.sh*)',
-        'Bash(*plot-sprint-release.sh*)',
+        'Bash(/*plot-host.sh pr-merge)',
+        'Bash(/*plot-host.sh pr-merge *)',
+        'Bash(node *plot-ask.mjs merge *)',
+        'Bash(node *plot-ask.mjs passkey-remove)',
+        'Bash(/*plot-ask.mjs passkey-remove *)',
+        'Bash(/*plot-deliver.sh)',
+        'Bash(.*plot-release-refs.sh *)',
+        'Bash(plot-sprint-release.sh)',
+        'Bash(bash *plot-sprint-release.sh *)',
       ]),
     );
+  });
+
+  describe('the deny rules refuse a script where a command runs it, and permit a git command that names it', () => {
+    const { allow, deny } = agentPermissions(DIR);
+    /** Splits a line on `&&`, `||`, `;` and `|`, as Claude Code splits a compound command before it matches each part. */
+    const parts = (line: string): string[] => line.split(/&&|\|\||;|\|/).map((part) => part.trim()).filter((part) => part !== '');
+    const refused = (line: string): boolean => parts(line).some((part) => deny.some((rule) => ruleMatches(rule, part)));
+    const permitted = (line: string): boolean =>
+      parts(line).every((part) => allow.some((rule) => ruleMatches(rule, part)) && !deny.some((rule) => ruleMatches(rule, part)));
+    const SCRIPTS = [
+      'plot-approve.sh', 'plot-approve.mjs', 'plot-approve-command.mjs', 'plot-deliver.sh', 'plot-deliver.mjs',
+      'plot-deliver-command.mjs', 'plot-undeliver.sh', 'plot-plan-undeliver.mjs', 'plot-release-gate.sh',
+      'plot-release-gate.mjs', 'plot-release-refs.sh', 'plot-sprint-release.sh', 'plot-sprint-release-gate.sh',
+      'plot-sprint-release-gate.mjs', 'plot-sprint-state.sh', 'plot-sprint-transition.mjs', 'plot-needs-design.mjs',
+      'plot-supersede.mjs', 'plot-story-status.mjs', 'plot-state-receipt.sh', 'plot-state-sync.mjs',
+      'plot-push-main.sh', 'plot-released-labels.mjs',
+    ];
+    const CALLS = [
+      'plot-host.sh pr-merge', 'plot-host.sh pr-close', 'plot-ask.mjs merge', 'plot-ask.mjs release-approve',
+      'plot-ask.mjs release-finish', 'plot-ask.mjs pr-hold', 'plot-ask.mjs pr-hold-lift',
+    ];
+    const repoPath = (script: string) => `skills/plot/scripts/${script.endsWith('.mjs') ? 'board/' : ''}${script}`;
+    const forms = (call: string): string[] => {
+      const [script, ...rest] = call.split(' ');
+      const tail = rest.length > 0 ? ` ${rest.join(' ')}` : '';
+      const path = `/opt/x/${script!.endsWith('.mjs') ? 'board/' : ''}${script}`;
+      return [`${path}${tail}`, `./${script}${tail}`, `../plot/scripts/${script}${tail}`, `${script}${tail}`, `bash ${path}${tail}`, `sh ${path}${tail}`, `node ${path}${tail}`];
+    };
+
+    it.each([...SCRIPTS, ...CALLS].flatMap((call) => forms(call).flatMap((form) => [form, `${form} --release 1.0.0 s`])))('refuses %s', (command) => {
+      expect(refused(command)).toBe(true);
+      expect(refused(`cd /x && ${command}`)).toBe(true);
+      expect(permitted(`cd /x && ${command}`)).toBe(false);
+    });
+
+    it.each([
+      '/opt/x/plot-deliver.sh',
+      '../plot/scripts/plot-deliver.sh --release 1.0.0 s',
+      'bash /opt/x/plot-push-main.sh',
+      'node /opt/x/board/plot-deliver.mjs s',
+      'plot-sprint-state.sh',
+      '/opt/x/plot-host.sh pr-merge 12',
+      'node /opt/x/board/plot-ask.mjs merge 12 abc',
+      'cd /x && /opt/x/plot-deliver.sh s',
+      'cd /x; node /opt/x/board/plot-ask.mjs merge 12 abc',
+      'true || plot-sprint-state.sh',
+      'echo y | bash /opt/x/plot-push-main.sh',
+    ])('refuses the named call %s', (command) => {
+      expect(refused(command)).toBe(true);
+    });
+
+    it.each(
+      SCRIPTS.flatMap((script) => [
+        `git add ${repoPath(script)}`,
+        `git diff -- ${repoPath(script)}`,
+        `git log -- ${repoPath(script)}`,
+        `git show HEAD:${repoPath(script)}`,
+        `git commit -m "fix ${script}"`,
+      ]),
+    )('permits %s', (command) => {
+      expect(permitted(command)).toBe(true);
+    });
+
+    it.each([
+      'git add skills/plot/scripts/plot-deliver.sh',
+      'git diff -- skills/plot/scripts/plot-approve.sh',
+      'git commit -m "fix plot-host.sh pr-merge quoting"',
+      'git commit -m "plot-ask.mjs merge refuses a held PR"',
+    ])('permits the named command %s', (command) => {
+      expect(permitted(command)).toBe(true);
+    });
+
+    it('refuses pr-merge and not pr-merged', () => {
+      expect(refused('/opt/x/plot-host.sh pr-merge 12')).toBe(true);
+      expect(refused('/opt/x/plot-host.sh pr-merged 12')).toBe(false);
+      expect(refused(`${DIR}/plot-host.sh pr-merged 12`)).toBe(false);
+      expect(permitted(`${DIR}/plot-host.sh pr-merged 12`)).toBe(true);
+    });
+
+    it('matches a whole command, reads `*` as any run of characters, and matches nothing for a rule that is not Bash(…)', () => {
+      expect(ruleMatches('Bash(git add *)', 'git add a.ts')).toBe(true);
+      expect(ruleMatches('Bash(git add *)', 'sudo git add a.ts')).toBe(false);
+      expect(ruleMatches('Bash(a.b)', 'axb')).toBe(false);
+      expect(ruleMatches('Read(*)', 'git add a.ts')).toBe(false);
+    });
+
+    it('starts no deny rule with a wildcard', () => {
+      for (const rule of deny) expect(rule).not.toMatch(/^Bash\(\*/);
+    });
   });
 
   it('starts no allow rule with a wildcard: each script rule names the install path', () => {

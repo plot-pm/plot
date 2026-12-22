@@ -494,6 +494,8 @@ export interface PlanWalkHeader {
   host: string;
   /** The merge-detection word the report carries. */
   mergeDetect: string;
+  /** What the host connector said when it refused, masked and cut; absent where it said nothing. */
+  hostSaid?: string;
   /** The wall clock in epoch seconds, for `changed_at`. */
   nowSeconds: number;
 }

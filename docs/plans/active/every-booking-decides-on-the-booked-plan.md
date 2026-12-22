@@ -1,0 +1,1 @@
+../2026-12-21-every-booking-decides-on-the-booked-plan.md
