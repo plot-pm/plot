@@ -6,7 +6,7 @@
 
 - **State:** Approved
 - **Type:** bug
-- **Sprint:**
+- **Sprint:** path-to-release
 - **Issue:** #4327, #4328, #4329
 - **Assignee:** jwloka
 - **Review:** pr
