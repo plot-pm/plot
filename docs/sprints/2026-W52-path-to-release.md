@@ -17,7 +17,7 @@ Sprint W51 (3.2.0) made the 30-minute path hold: a person and their agent reach 
 ### Must Have
 - [ ] [controllers-read-no-email] A controller reads no email address (#4391) <!-- pr: #4394, branch: bug/controllers-read-no-email -->
 - [x] [a-merged-release-reads-released] A merged release reads Released on its card (#4392) <!-- pr: #4394, branch: bug/a-merged-release-reads-released -->
-- [ ] [a-blind-scan-names-its-error] A blind scan names its error (#4393) <!-- pr: #4394, branch: bug/a-blind-scan-names-its-error -->
+- [x] [a-blind-scan-names-its-error] A blind scan names its error (#4393) <!-- pr: #4394, branch: bug/a-blind-scan-names-its-error -->
 
 <!-- An item is `- [ ] <description>`. A leading `[<plan-slug>]` names the plan
      it commits to, and only a plan slug is read as one: `- [ ] [#123](url) …`

@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** path-to-release
 - **Issue:** #4393
@@ -14,6 +14,7 @@
 - **Approved:** 2026-12-22, Jan Wloka, plan-PR #4394 merged
 - **Rounds:** 1
 - **Started:** 2026-12-22, Jan Wloka, `bug/a-blind-scan-names-its-error`
+- **Delivered:** 2026-12-22
 
 ## Changelog
 
