@@ -13,6 +13,7 @@
 - **Shape:** I — one command beside an existing store operation; nobody special
 - **Approved:** 2026-12-22, Jan Wloka, plan-PR #4390 merged
 - **Rounds:** 1
+- **Started:** 2026-12-22, Jan Wloka, `bug/a-lost-localhost-passkey-can-be-replaced`
 
 ## Changelog
 
