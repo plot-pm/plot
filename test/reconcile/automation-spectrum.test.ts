@@ -212,6 +212,7 @@ const EXCLUDED_KEYS: Record<string, { page?: string; header?: string }> = {
   'Active index': { page: PAGE_REASON_LAYOUT },
   'Board artifact': { page: PAGE_REASON_BOARD },
   'Board command': { page: PAGE_REASON_BOARD },
+  'Board origins': { page: PAGE_REASON_BOARD },
   'Board port': { page: PAGE_REASON_BOARD },
   'Branch prefixes': { page: PAGE_REASON_LAYOUT },
   'Checks wait': { page: 'named only in the plot-config.sh header; no reader in the planning core decides with it' },

@@ -149,6 +149,14 @@ Two routes reach a loopback board from another machine:
 - **`tailscale serve`** proxies a tailnet address to the loopback port, and `PLOT_BOARD_ORIGINS` names the served origin (for example `https://machine.tailnet.ts.net`) so that the write endpoints admit the page's requests. This route trusts the tailnet's access rules: every device and user that the rules let reach the machine can write.
 - **An SSH tunnel**, `ssh -L <port>:localhost:<port> <machine>`, forwards a local port to the board, and the browser opens `http://localhost:<port>`. This route trusts the SSH account: whoever can log in as that account can write.
 
+`/plot-board --start` passes the board the origins of the first of these that is not empty:
+
+1. `PLOT_BOARD_ORIGINS` exported in the shell, for one run.
+2. A `PLOT_BOARD_ORIGINS=https://machine.tailnet.ts.net` line in `.env`, for this machine. The checkout's own `.env` is read first, then the main checkout's, so a worktree finds it. `.env` is gitignored, which keeps a machine's address out of the shared repository.
+3. The `Board origins` key in `## Plot Config`, for an origin every clone shares: `- **Board origins:** https://board.example.com`.
+
+An entry counts only where it equals the origin a browser reports: scheme and host in lower case, no default port, no path, no trailing slash. `--start` names an entry that does not, with the form that would count, and leaves it out, as the board would. `--status` prints the origins and their source.
+
 **`tailscale funnel` must not front the board.** It publishes the address to the internet, and a request through it reaches the loopback port like any other proxied request, so anyone who finds the URL can approve, deliver and release plans.
 
 ## A passkey from another machine
@@ -177,7 +185,7 @@ The log goes to `.plot/logs/board.log`, which `.gitignore` excludes. Untracked a
 
 ## Environment and access
 
-[`SKILL.md`](SKILL.md#environment-and-access) documents the board's address and access variables (`PORT`, `HOST`, `PLOT_BOARD_ORIGINS`, `PLOT_BOARD_ALLOW_REMOTE_WRITES`, `PLOT_BOARD_MOCK`, `PLOT_REPO_ROOT`, `PLOT_SCRIPTS_DIR`), the exposure of the write routes, the checks on a write request and the passkey limit per origin. The two sections above, [Writing from another machine](#writing-from-another-machine) and [A passkey from another machine](#a-passkey-from-another-machine), give the remote routes. The statements there come from `plot-boardctl.sh` and the `board` script of `package.json` (how each sets `PORT`) and from these files in `packages/board/src/server/`: `index.ts` (`PORT`, `HOST`, `PLOT_REPO_ROOT`, `PLOT_SCRIPTS_DIR`, the bind addresses, the `WRITE_ROUTES` table), `write-gate.ts` (the write gate and the refusal that names `PLOT_BOARD_ALLOW_REMOTE_WRITES`), `dispatch.ts` (`PLOT_BOARD_ORIGINS` and the same-origin check), `passkey.ts` (the passkey routes, the enrol route and the relying party per origin) and `estate.ts` (`PLOT_BOARD_MOCK`).
+[`SKILL.md`](SKILL.md#environment-and-access) documents the board's address and access variables (`PORT`, `HOST`, `PLOT_BOARD_ORIGINS`, `PLOT_BOARD_ALLOW_REMOTE_WRITES`, `PLOT_BOARD_MOCK`, `PLOT_REPO_ROOT`, `PLOT_SCRIPTS_DIR`), the exposure of the write routes, the checks on a write request and the passkey limit per origin. The two sections above, [Writing from another machine](#writing-from-another-machine) and [A passkey from another machine](#a-passkey-from-another-machine), give the remote routes. The statements there come from `plot-boardctl.sh` and the `board` script of `package.json` (how each sets `PORT`), `plot-board-origins.ts` (where `--start` takes `PLOT_BOARD_ORIGINS` from) and from these files in `packages/board/src/server/`: `index.ts` (`PORT`, `HOST`, `PLOT_REPO_ROOT`, `PLOT_SCRIPTS_DIR`, the bind addresses, the `WRITE_ROUTES` table), `write-gate.ts` (the write gate and the refusal that names `PLOT_BOARD_ALLOW_REMOTE_WRITES`), `dispatch.ts` (`PLOT_BOARD_ORIGINS` and the same-origin check), `passkey.ts` (the passkey routes, the enrol route and the relying party per origin) and `estate.ts` (`PLOT_BOARD_MOCK`).
 
 ## Installing the board as an app
 

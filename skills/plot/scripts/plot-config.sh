@@ -501,6 +501,13 @@
 # station between a person and the fleet):
 #   Board port          the port plot-boardctl.sh starts the board on, a
 #                       number. Default 7777 (`DEFAULT_PORT`).
+#   Board origins       comma-separated origins (`https://host[:port]`, as a
+#                       browser reports them) plot-boardctl.sh passes the board
+#                       it starts as `PLOT_BOARD_ORIGINS`, which admits writes
+#                       from them. An exported `PLOT_BOARD_ORIGINS` wins, then a
+#                       `PLOT_BOARD_ORIGINS=` line in the gitignored `.env`
+#                       (plot-board-origins.ts); a machine's own address belongs
+#                       there, not here. Absent = loopback only.
 #   Workflow phases     `<lane> = <plan states>` pairs, separated by `;`, that
 #                       map plan and story states onto the board's workflow
 #                       lanes (`declaredPhaseMap`, read in

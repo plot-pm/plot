@@ -720,6 +720,7 @@ jobs:
           files="
             test/reconcile/node-floor.test.ts
             test/reconcile/app-key-path.test.ts
+            test/reconcile/boardctl.test.ts
             test/reconcile/github-app-absent.test.ts
             test/reconcile/host-commit-status.test.ts
             test/reconcile/host-commit-status-corpus.test.ts
