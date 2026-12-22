@@ -13,6 +13,7 @@
 - **Shape:** I — the local-checks rule and its entry; nobody special
 - **Approved:** 2026-12-22, Jan Wloka, plan-PR #4396 merged
 - **Rounds:** 1
+- **Started:** 2026-12-22, Jan Wloka, `bug/local-checks-read-the-definition-of-done`
 
 ## Changelog
 
