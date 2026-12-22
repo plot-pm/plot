@@ -866,3 +866,71 @@ const corpusReach = (changed: readonly string[], files: readonly TestFile[]): Co
     reached,
   };
 };
+
+/** A package manager whose `run <script>` form {@link definitionOfDoneChecks} prints. */
+export type PackageManager = 'pnpm' | 'yarn' | 'bun' | 'npm';
+
+const MANAGERS: readonly PackageManager[] = ['pnpm', 'yarn', 'bun', 'npm'];
+
+/** The lock files that decide the manager, in the order they decide it, each with its manager. */
+export const LOCK_FILES: readonly (readonly [string, PackageManager])[] = [
+  ['pnpm-lock.yaml', 'pnpm'],
+  ['yarn.lock', 'yarn'],
+  ['bun.lock', 'bun'],
+  ['bun.lockb', 'bun'],
+];
+
+/**
+ * Decides the package manager of a repository.
+ *
+ * A `packageManager` field whose name before `@` is `pnpm`, `yarn`, `bun` or
+ * `npm` decides it. Any other field value is ignored. Else the first of
+ * {@link LOCK_FILES} present decides it, and with none present the answer is
+ * `npm`.
+ *
+ * @param field - the `packageManager` field of the root `package.json`, or
+ *   `null` where it is absent or `package.json` does not read.
+ * @param lockFiles - the names of the lock files present at the root.
+ * @returns the package manager.
+ */
+export const packageManager = (field: string | null, lockFiles: readonly string[]): PackageManager => {
+  const named = MANAGERS.find((manager) => field?.trim().split('@')[0] === manager);
+  if (named !== undefined) return named;
+  const present = new Set(lockFiles);
+  return LOCK_FILES.find(([file]) => present.has(file))?.[1] ?? 'npm';
+};
+
+/** What {@link definitionOfDoneChecks} answers. */
+export interface DefinitionOfDoneAnswer {
+  /** One `<manager> run <name>` command per entry `package.json` defines, in the key's order. */
+  readonly commands: readonly string[];
+  /** The entries `package.json` does not define, in the key's order. */
+  readonly notRun: readonly string[];
+}
+
+/**
+ * Turns the `Definition of Done` value into commands.
+ *
+ * The value is split on `,`; each entry is trimmed, an empty entry is dropped,
+ * and the first of each duplicate is kept. An entry that `scripts` names gives
+ * one `<manager> run <name>` command; any other entry is not run. With
+ * `scripts` `null`, every entry is not run.
+ *
+ * @param value - the `Definition of Done` config value.
+ * @param scripts - the script names of the root `package.json`, or `null`
+ *   where it is missing or does not parse.
+ * @param manager - the package manager, as {@link packageManager} answers it.
+ * @returns the commands and the entries not run.
+ */
+export const definitionOfDoneChecks = (
+  value: string,
+  scripts: readonly string[] | null,
+  manager: PackageManager,
+): DefinitionOfDoneAnswer => {
+  const names = [...new Set(value.split(',').map((entry) => entry.trim()).filter((entry) => entry !== ''))];
+  const defined = new Set(scripts ?? []);
+  return {
+    commands: names.filter((name) => defined.has(name)).map((name) => `${manager} run ${shellWord(name)}`),
+    notRun: names.filter((name) => !defined.has(name)),
+  };
+};
