@@ -13,6 +13,7 @@
 - **Shape:** I — one summary field from the plan walk; nobody special
 - **Approved:** 2026-12-22, Jan Wloka, plan-PR #4394 merged
 - **Rounds:** 1
+- **Started:** 2026-12-22, Jan Wloka, `bug/a-blind-scan-names-its-error`
 
 ## Changelog
 
