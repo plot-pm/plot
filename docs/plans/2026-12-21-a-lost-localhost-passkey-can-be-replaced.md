@@ -4,12 +4,13 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** bug
 - **Issue:** #4389
 - **Review:** pr
 - **Impl:** own branches
 - **Shape:** I — one command beside an existing store operation; nobody special
+- **Approved:** 2026-12-22, Jan Wloka, plan-PR #4390 merged
 
 ## Changelog
 
