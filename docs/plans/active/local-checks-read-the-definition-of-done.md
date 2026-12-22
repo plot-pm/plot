@@ -1,0 +1,1 @@
+../2026-12-22-local-checks-read-the-definition-of-done.md
