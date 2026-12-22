@@ -251,17 +251,6 @@ export interface Trees {
   currentBranchSync(path: string): PortResult<string>;
 
   /**
-   * Names the email git commits under in a checkout — its `user.email`.
-   *
-   * Asked by path because git resolves the value per checkout: an
-   * `includeIf` can set it for one directory and not another.
-   *
-   * @param path - the checkout's absolute path.
-   * @returns the email; `failed` where git has none configured.
-   */
-  userEmail(path: string): Promise<PortResult<string>>;
-
-  /**
    * Forgets the worktrees whose directories are gone.
    *
    * The one operation here that WRITES, and it writes only to git's own
@@ -636,7 +625,8 @@ export interface Trees {
    * Merges a ref into the checkout's branch with a merge commit where the
    * histories differ.
    *
-   * `git -C <path> -c user.name=<who> merge --no-edit <ref>`. On a conflict the
+   * `git -C <path> merge --no-edit <ref>`, with the author and committer set
+   * to `<who>` at `plot@localhost` through the environment. On a conflict the
    * merge is aborted, so the worktree is as it was, and the answer lists the
    * conflicting paths.
    *

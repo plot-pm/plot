@@ -67,6 +67,36 @@ describe('treesGit.fetchRef and treesGit.mergeIn', () => {
     expect(fs.existsSync(path.join(repo, 'side.md'))).toBe(true);
   });
 
+  it('records plot@localhost and the given name with no email configured at any level', async () => {
+    const { repo, trees } = estate();
+    git(repo, 'checkout', '-q', '-b', 'side');
+    fs.writeFileSync(path.join(repo, 'side.md'), 'side\n');
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'side');
+    git(repo, 'checkout', '-q', 'main');
+    fs.writeFileSync(path.join(repo, 'main.md'), 'main\n');
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'main');
+    // No global, system or local email, and no identity in the environment:
+    // the merge commit's identity can come only from what `mergeIn` sets.
+    const keys = ['GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM', 'GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'EMAIL'] as const;
+    const saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+    for (const key of keys) delete process.env[key];
+    process.env.GIT_CONFIG_GLOBAL = '/dev/null';
+    process.env.GIT_CONFIG_NOSYSTEM = '1';
+    try {
+      expect(await trees.mergeIn(repo, 'side', 'plot-merger')).toEqual({ ok: true, value: [] });
+    } finally {
+      for (const key of keys) {
+        const value = saved[key];
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+    expect(git(repo, 'rev-list', '--parents', '-n', '1', 'HEAD').trim().split(' ')).toHaveLength(3);
+    expect(git(repo, 'log', '-1', '--format=%ae|%ce|%an|%cn').trim()).toBe('plot@localhost|plot@localhost|plot-merger|plot-merger');
+  });
+
   it('names the conflicting files, aborts the merge and leaves the tree clean', async () => {
     const { repo, trees } = estate();
     git(repo, 'checkout', '-q', '-b', 'side');

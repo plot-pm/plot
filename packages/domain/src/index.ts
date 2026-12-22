@@ -471,6 +471,7 @@ export * from './rules/person-outcome.ts';
 export * from './rules/sprint-findings.ts';
 export * from './rules/refused-retry.ts';
 export type * from './ports/trees.ts';
+export type * from './ports/git-identity.ts';
 export type * from './ports/clock.ts';
 export type * from './ports/scripts.ts';
 export type * from './ports/detached.ts';

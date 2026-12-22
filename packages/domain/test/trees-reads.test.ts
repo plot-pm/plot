@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 import { treesGit } from '../src/adapters/trees/trees-git.ts';
 import { treesFixture } from '../src/adapters/trees/trees-fixture.ts';
+import { gitIdentityGit } from '../src/adapters/git-identity/git-identity-git.ts';
+import { gitIdentityFixture } from '../src/adapters/git-identity/git-identity-fixture.ts';
 import type { Trees } from '../src/ports/trees.ts';
 
 /**
@@ -151,8 +153,8 @@ describe('treesGit: the desks this machine holds', () => {
     // What the board's identity reading asks of a worktree. `user.email` is set
     // on `repo` in setup, and a linked worktree shares the common config, so
     // both answer the same address without either being asked to infer it.
-    expect(await trees().userEmail(repo)).toEqual({ ok: true, value: 'test@example.com' });
-    expect(await trees().userEmail(linked)).toEqual({ ok: true, value: 'test@example.com' });
+    expect(await gitIdentityGit(repo).userEmail(repo)).toEqual({ ok: true, value: 'test@example.com' });
+    expect(await gitIdentityGit(repo).userEmail(linked)).toEqual({ ok: true, value: 'test@example.com' });
   });
 
   it('reports an empty user.email as an empty answer, not as a failure', async () => {
@@ -171,7 +173,7 @@ describe('treesGit: the desks this machine holds', () => {
       // proves the adapter distinguishes *unset* from *set to nothing*.
       execFileSync('git', ['-C', bare, 'init', '-q'], { stdio: 'ignore' });
       execFileSync('git', ['-C', bare, 'config', 'user.email', ''], { stdio: 'ignore' });
-      const answer = await trees().userEmail(bare);
+      const answer = await gitIdentityGit(repo).userEmail(bare);
       expect(answer).toEqual({ ok: true, value: '' });
     } finally {
       fs.rmSync(bare, { recursive: true, force: true });
@@ -390,10 +392,7 @@ describe('treesFixture: the same port with no machine behind it', () => {
     // which is `failed`, never `''`. The fixture must be able to produce the
     // unset case without a checkout, or the rule that consumes it could only
     // be tested on a machine whose git happens to be unconfigured.
-    const port = treesFixture({
-      worktrees: [{ path: '/repo', branch: 'main' }, { path: '/repo-wt', branch: 'feature/x' }],
-      emails: { '/repo': 'someone@example.com' },
-    });
+    const port = gitIdentityFixture({ emails: { '/repo': 'someone@example.com' } });
     expect(await port.userEmail('/repo')).toEqual({ ok: true, value: 'someone@example.com' });
     const missing = await port.userEmail('/repo-wt');
     expect(missing.ok).toBe(false);

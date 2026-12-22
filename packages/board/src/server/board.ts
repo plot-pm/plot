@@ -1,4 +1,4 @@
-import type { Landed, StateHomeAnswer } from '@plot-pm/domain';
+import type { GitIdentity, Landed, StateHomeAnswer } from '@plot-pm/domain';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -189,6 +189,14 @@ export interface BuildBoardOptions {
    * the same confusion in a new place.
    */
   hostAdapter?: Host;
+  /**
+   * Where the reader's git email is read from. Absent means no reading, and
+   * `gitEmail` is `''`.
+   *
+   * No default is built here: this module reaches most entry bundles, and the
+   * board server's start-up alone constructs the git adapter.
+   */
+  gitIdentity?: GitIdentity;
 }
 
 /**
