@@ -4,12 +4,13 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** bug
 - **Issue:** #4393
 - **Review:** pr
 - **Impl:** own branches
 - **Shape:** I — one summary field from the plan walk; nobody special
+- **Approved:** 2026-12-22, Jan Wloka, plan-PR #4394 merged
 
 ## Changelog
 
