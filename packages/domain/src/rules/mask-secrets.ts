@@ -16,8 +16,8 @@ const SECRET_FORMS: ReadonlyArray<readonly [RegExp, string]> = [
   [/(\bAuthorization:\s*token\s+)\S+/gi, `$1${MASK}`],
   // `Bearer <value>`, inside an `Authorization:` header or not.
   [/(\bBearer\s+)\S+/gi, `$1${MASK}`],
-  // Any other `Authorization: <value>`.
-  [/(\bAuthorization:\s*)(?!(?:token|Bearer)\s)(?!\*\*\*)\S+/gi, `$1${MASK}`],
+  // Any other `Authorization: [<scheme>] <value>`, `Basic <base64>` included: the scheme word stays.
+  [/(\bAuthorization:\s*(?:[A-Za-z-]+\s+)?)\S+/gi, `$1${MASK}`],
 ];
 
 /**
@@ -25,9 +25,10 @@ const SECRET_FORMS: ReadonlyArray<readonly [RegExp, string]> = [
  *
  * Masks GitHub tokens (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`),
  * Atlassian API tokens (`ATATT…`), the secret of a URL credential
- * (`https://<user>:<secret>@`), the value after `Authorization:` and after
- * `Bearer `, and the value after `token ` inside `Authorization: token <value>`.
- * A scheme word (`token`, `Bearer`) stays; any other word stays.
+ * (`https://<user>:<secret>@`), the value after `Bearer `, and the value
+ * after `Authorization:` or after its scheme word (`Authorization: Basic
+ * <value>`, `Authorization: token <value>`). A scheme word (`token`, `Bearer`,
+ * `Basic`) stays; any other word stays.
  *
  * @param text - the text to mask.
  * @returns the text with each credential replaced by `***`.

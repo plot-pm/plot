@@ -18,10 +18,11 @@ describe('maskSecrets', () => {
     expect(maskSecrets('https://x-token-auth:abcDEF123@bitbucket.org/o/r.git')).toBe('https://x-token-auth:***@bitbucket.org/o/r.git');
   });
 
-  it('masks the value after Authorization:, Bearer and Authorization: token, and keeps the scheme word', () => {
+  it('masks the value after Authorization:, Bearer, Authorization: token and Authorization: Basic, and keeps the scheme word', () => {
     expect(maskSecrets('Authorization: token abc123 sent')).toBe('Authorization: token *** sent');
     expect(maskSecrets('Authorization: Bearer abc123 sent')).toBe('Authorization: Bearer *** sent');
     expect(maskSecrets('Authorization: abc123 sent')).toBe('Authorization: *** sent');
+    expect(maskSecrets('Authorization: Basic dXNlcjpBVEFUVC4uLg== sent')).toBe('Authorization: Basic *** sent');
     expect(maskSecrets('sent Bearer abc123')).toBe('sent Bearer ***');
   });
 

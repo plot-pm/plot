@@ -915,7 +915,7 @@ describe("readBranchReadings — the stage carries the host's words", () => {
     const lines = await stage({ kind: 'unread', said: 'first line\nsecond line ghp_abc', reach: 'failed' });
     expect(lines.hostSaid).toBe('first line');
     const secret = 'SuperSecretValue0123456789';
-    const said = `${'x'.repeat(190)} https://user:${secret}@example.com/repo.git`;
+    const said = `${'x'.repeat(180)} https://user:${secret}@example.com/repo.git`;
     const crossing = await stage({ kind: 'unread', said, reach: 'failed' });
     expect(crossing.hostSaid).toHaveLength(200);
     for (let n = 1; n <= secret.length; n += 1) expect(crossing.hostSaid).not.toContain(secret.slice(0, n));
