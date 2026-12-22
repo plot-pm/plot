@@ -14,6 +14,7 @@ import {
 import { realCommits } from '../rules/empty-claim.ts';
 import { bbThrottleCause, type BbThrottleCause } from '../rules/pr-status.ts';
 import { refusalKindOfWords } from '../rules/refusal.ts';
+import { maskSecrets } from '../rules/mask-secrets.ts';
 import { encodeListingKey, type CarriedPrStates, type ReportedListingRow } from '../rules/carried-states.ts';
 import { mergeDetectOf, mergedBySubject, type MergeDetect } from '../rules/merge-subject.ts';
 import { ownerOfRemote } from '../rules/remote-owner.ts';
@@ -234,6 +235,13 @@ export interface BranchStageReadings {
    * `bbThrottleCause`; absent where `hostReach` is not `throttled`.
    */
   hostCause?: BbThrottleCause;
+  /**
+   * What the host connector said when the PR list was refused: the first line
+   * of its words, credentials masked, cut to {@link HOST_SAID_LIMIT}
+   * characters. Present only where `hostReach` is `failed` or `unasked` and the
+   * words are not empty.
+   */
+  hostSaid?: string;
   /** The merge commits the subject lookup walked, newest first. */
   merges: ReadonlyArray<{ sha: string; subject: string }>;
   /** Each plan file to the commit that first added it, for the plans that have one. */
@@ -246,6 +254,23 @@ export interface BranchStageReadings {
    */
   listing?: { rows: readonly ReportedListingRow[]; complete: boolean; tracked: number };
 }
+
+/** The longest `hostSaid` the stage carries, in characters. */
+export const HOST_SAID_LIMIT = 200;
+
+/**
+ * The `hostSaid` entry for a reach: the first line of the refusal's words,
+ * masked, then cut.
+ *
+ * @param hostReach - how far the PR list reached.
+ * @param said - what the connector said.
+ * @returns `{ hostSaid }` for a `failed` or `unasked` reach with words, `{}` otherwise.
+ */
+const hostSaidOf = (hostReach: HostReach, said: string): { hostSaid?: string } => {
+  if (hostReach !== 'failed' && hostReach !== 'unasked') return {};
+  const text = maskSecrets(said.split(/\r?\n/, 1)[0] ?? '').slice(0, HOST_SAID_LIMIT).trim();
+  return text === '' ? {} : { hostSaid: text };
+};
 
 /**
  * Classifies a failed host list call into the reach the branch rule takes.
@@ -726,6 +751,7 @@ export const readBranchReadings = async (
     origin,
     hostReach,
     ...(hostReach === 'throttled' ? { hostCause: bbThrottleCause(refusalSaid) } : {}),
+    ...hostSaidOf(hostReach, refusalSaid),
     merges: merges.value,
     added: addedByPlan,
     branches,

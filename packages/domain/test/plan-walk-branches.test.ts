@@ -872,6 +872,56 @@ describe('readBranchReadings — the stage carries its host reach', () => {
   });
 });
 
+describe("readBranchReadings — the stage carries the host's words", () => {
+  const stage = async (prs: BranchStageInput['prs'], refusal: { kind: string; said: string } | null = null, over: Partial<BranchStageInput> = {}) => {
+    const base = hostFixture({ backend: 'github' });
+    const host: Host = refusal === null && prs === undefined ? { ...base, prList: async () => failed(), lastRefusal: () => null } : refusal === null ? base : { ...base, prList: async () => failed(), lastRefusal: () => refusal as never };
+    const answer = await readBranchReadings(world(), host, estateOf(line('feature/here')), { ...INPUT, prs, ...over });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    return answer.value;
+  };
+
+  it('carries the words for a failed and an unasked refusal of the PR list, and none for a throttled one', async () => {
+    const failedList = await stage(undefined, { kind: 'failed', said: 'HTTP 502: Bad Gateway (pr list)' });
+    expect([failedList.hostReach, failedList.hostSaid]).toEqual(['failed', 'HTTP 502: Bad Gateway (pr list)']);
+    const auth = await stage(undefined, { kind: 'auth', said: 'GitHub refused the token from gh auth token (HTTP 401: Bad credentials)' });
+    expect([auth.hostReach, auth.hostSaid]).toEqual(['unasked', 'GitHub refused the token from gh auth token (HTTP 401: Bad credentials)']);
+    const throttled = await stage(undefined, { kind: 'throttled', said: 'HTTP 429: Too Many Requests' });
+    expect(throttled.hostReach).toBe('throttled');
+    expect('hostSaid' in throttled).toBe(false);
+  });
+
+  it('carries the words of a handed-in unread listing for failed and unasked, and none for throttled', async () => {
+    const failedList = await stage({ kind: 'unread', said: 'connection reset', reach: 'failed' });
+    expect(failedList.hostSaid).toBe('connection reset');
+    const auth = await stage({ kind: 'unread', said: 'gh: not logged in', reach: 'unasked' });
+    expect(auth.hostSaid).toBe('gh: not logged in');
+    const throttled = await stage({ kind: 'unread', said: 'API rate limit exceeded', reach: 'throttled' });
+    expect('hostSaid' in throttled).toBe(false);
+  });
+
+  it('carries no words where the host said none, was not asked, or answered', async () => {
+    expect('hostSaid' in (await stage({ kind: 'unread' }))).toBe(false);
+    expect('hostSaid' in (await stage({ kind: 'unread', said: '  \n' }))).toBe(false);
+    expect('hostSaid' in (await stage(undefined))).toBe(false);
+    expect('hostSaid' in (await stage(undefined, { kind: 'failed', said: '' }))).toBe(false);
+    const offline = await stage({ kind: 'unread', said: 'never read' }, null, { offline: true });
+    expect(offline.hostReach).toBe('unasked');
+    expect('hostSaid' in offline).toBe(false);
+    expect('hostSaid' in (await stage({ kind: 'listed', listing: { states: new Map(), complete: true, rows: [] } }))).toBe(false);
+  });
+
+  it('carries only the first line, masks it, and then cuts it to 200 characters', async () => {
+    const lines = await stage({ kind: 'unread', said: 'first line\nsecond line ghp_abc', reach: 'failed' });
+    expect(lines.hostSaid).toBe('first line');
+    const secret = 'SuperSecretValue0123456789';
+    const said = `${'x'.repeat(190)} https://user:${secret}@example.com/repo.git`;
+    const crossing = await stage({ kind: 'unread', said, reach: 'failed' });
+    expect(crossing.hostSaid).toHaveLength(200);
+    for (let n = 1; n <= secret.length; n += 1) expect(crossing.hostSaid).not.toContain(secret.slice(0, n));
+  });
+});
+
 describe('readBranchConflicts — which branches are asked', () => {
   const candidate = (branch: string, state: string, refHeld = true, changedPaths: string[] = ['src/x.ts']) =>
     ({ branch, state, refHeld, changedPaths });
