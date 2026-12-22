@@ -15,6 +15,9 @@
 Sprint W51 (3.2.0) made the 30-minute path hold: a person and their agent reach a plan in Development in 17m39s. This sprint covers the rest of that plan's life: the agent implements it, the person delivers it and approves the release with the passkey, and nothing stops either of them. The items come from the second path measurement, the W51 retro and the open issues of 2026-12-21.
 
 ### Must Have
+- [ ] [controllers-read-no-email] A controller reads no email address (#4391) <!-- pr: #4394, branch: bug/controllers-read-no-email -->
+- [ ] [a-merged-release-reads-released] A merged release reads Released on its card (#4392) <!-- pr: #4394, branch: bug/a-merged-release-reads-released -->
+- [ ] [a-blind-scan-names-its-error] A blind scan names its error (#4393) <!-- pr: #4394, branch: bug/a-blind-scan-names-its-error -->
 
 <!-- An item is `- [ ] <description>`. A leading `[<plan-slug>]` names the plan
      it commits to, and only a plan slug is read as one: `- [ ] [#123](url) …`
@@ -23,6 +26,7 @@ Sprint W51 (3.2.0) made the 30-minute path hold: a person and their agent reach 
      left the sprint; the plan's own state then says whether it was withdrawn. -->
 
 ### Should Have
+- [ ] [local-checks-read-the-definition-of-done] The local checks read the Definition of Done (#4361) <!-- pr: #4396, branch: bug/local-checks-read-the-definition-of-done -->
 
 <!-- add items here -->
 

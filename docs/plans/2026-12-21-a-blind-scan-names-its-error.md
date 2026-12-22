@@ -6,6 +6,7 @@
 
 - **State:** Approved
 - **Type:** bug
+- **Sprint:** path-to-release
 - **Issue:** #4393
 - **Review:** pr
 - **Impl:** own branches
