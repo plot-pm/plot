@@ -42,7 +42,7 @@ interface Caller {
  * or the issue that owns its fix.
  */
 const CALLERS: readonly Caller[] = [
-  { file: 'packages/board/src/server/entry/approve.ts', noun: 'approval', ticket: 4327 },
+  { file: 'packages/board/src/server/entry/approve.ts', noun: 'approval', scenario: 'test/reconcile/approve-decides-on-the-booked-plan.test.ts' },
   { file: 'packages/board/src/server/entry/deliver.ts', noun: 'delivery', scenario: 'test/reconcile/deliver-checks-the-booked-plan.test.ts' },
   { file: 'packages/board/src/server/entry/deliver.ts', noun: 'release', ticket: 4328 },
   { file: 'packages/board/src/server/entry/needs-design.ts', noun: 'design move', scenario: 'test/reconcile/needs-design-decides-on-the-booked-plan.test.ts' },
