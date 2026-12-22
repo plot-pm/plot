@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Rounds:** 1
 - **Approved:** 2026-12-22, Jan Wloka, plan-PR #4385 merged
+- **Started:** 2026-12-22, Jan Wloka, `bug/approve-decides-on-the-booked-plan`
 
 ## Changelog
 
