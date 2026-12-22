@@ -60,7 +60,7 @@ Replace on `http://localhost:<port>` first asks the registered credential for an
 
 ### Remove the localhost passkey
 
-- `bug/a-lost-localhost-passkey-can-be-replaced` — `plot-ask.mjs passkey-remove` removes the localhost credential and refuses `unattended`; the localhost Settings view names the command; the plot-board skill states it (#4389) <!-- builds: plot-ask passkey-remove command --> <!-- tests: fails first. With a stored localhost credential and a declared-origin credential, the command removes only the localhost one; under PLOT_UNATTENDED=1 it refuses and the store is unchanged; with no localhost credential it answers absent and exits 0; passkeySettings on localhost names the command; the removed answer carries the store path and a next field that names the Settings page; an adoption's settings file denies plot-ask.mjs passkey-remove with and without arguments -->
+- `bug/a-lost-localhost-passkey-can-be-replaced` — `plot-ask.mjs passkey-remove` removes the localhost credential and refuses `unattended`; the localhost Settings view names the command; the plot-board skill states it (#4389) <!-- builds: plot-ask passkey-remove command --> <!-- tests: fails first. With a stored localhost credential and a declared-origin credential, the command removes only the localhost one; under PLOT_UNATTENDED=1 it refuses and the store is unchanged; with no localhost credential it answers absent and exits 0; passkeySettings on localhost names the command; the removed answer carries the store path and a next field that names the Settings page; an adoption's settings file denies plot-ask.mjs passkey-remove with and without arguments --> → #4401
 
 ## Notes
 

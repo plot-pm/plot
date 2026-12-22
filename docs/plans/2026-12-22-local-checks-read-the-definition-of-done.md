@@ -72,7 +72,7 @@ A reading of `main` at `fd2ede20f` gives two causes:
 
 ### Definition of Done fallback
 
-- `bug/local-checks-read-the-definition-of-done` — the rule, the entry fallback, the untracked filter and their tests <!-- builds: definitionOfDoneChecks and packageManager, rules in rules/local-checks.ts -->
+- `bug/local-checks-read-the-definition-of-done` — the rule, the entry fallback, the untracked filter and their tests <!-- builds: definitionOfDoneChecks and packageManager, rules in rules/local-checks.ts --> → #4405
 
 ## Notes
 

@@ -33,7 +33,7 @@ Sprint W51 (3.2.0) made the 30-minute path hold: a person and their agent reach 
 <!-- add items here -->
 
 ### Could Have
-- [ ] [the-deny-rules-match-a-script-call] The deny rules match a script call (#4339) <!-- pr: #4384, branch: bug/the-deny-rules-match-a-script-call -->
+- [x] [the-deny-rules-match-a-script-call] The deny rules match a script call (#4339) <!-- pr: #4384, branch: bug/the-deny-rules-match-a-script-call -->
 
 <!-- add items here -->
 

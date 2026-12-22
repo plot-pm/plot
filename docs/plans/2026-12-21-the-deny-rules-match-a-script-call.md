@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** path-to-release
 - **Issue:** #4339
@@ -14,6 +14,7 @@
 - **Rounds:** 1
 - **Approved:** 2026-12-22, Jan Wloka, plan-PR #4384 merged
 - **Started:** 2026-12-22, Jan Wloka, `bug/the-deny-rules-match-a-script-call`
+- **Delivered:** 2026-12-22
 
 ## Changelog
 
@@ -56,7 +57,7 @@ Verified on `origin/main` at `f7fb68d3b` on 2026-12-21. No commit since PR #4338
 
 ### The deny rules match a script call
 
-- `bug/the-deny-rules-match-a-script-call` — the 30 deny patterns for scripts and script calls match the script in command position, the domain exports the rule matcher both tests use, one table test holds the refused calls and the permitted `git` commands, and the `/plot-init` docs and the `agentPermissions` TSDoc state the reach and the accepted gaps <!-- builds: the invocation-form mapping and ruleMatches in packages/domain/src/rules/adoption.ts, AGENT_DENY over both lists, the matcher import in test/reconcile/init-agent-commands.test.ts, the deny paragraph in skills/plot-init/SKILL.md and README.md, the agentPermissions TSDoc --> <!-- tests: tests that fail before the change. packages/domain/test/adoption.test.ts: under agentPermissions(DIR) and ruleMatches, `git add skills/plot/scripts/plot-deliver.sh`, `git diff -- skills/plot/scripts/plot-approve.sh`, `git commit -m "fix plot-host.sh pr-merge quoting"` and a `git add` of each of the 23 scripts are permitted (fails before: each matches a `*S*` or `*S sub *` deny rule); `/opt/x/plot-deliver.sh`, `../plot/scripts/plot-deliver.sh --release 1.0.0 s`, `bash /opt/x/plot-push-main.sh`, `node /opt/x/board/plot-deliver.mjs s`, `plot-sprint-state.sh`, `/opt/x/plot-host.sh pr-merge 12` and `node /opt/x/board/plot-ask.mjs merge 12 abc` are refused; `/opt/x/plot-host.sh pr-merged 12` is not refused by a deny rule; no deny rule starts with `*`. test/reconcile/init-agent-commands.test.ts: the session skills' script calls still match an allow rule and no deny rule under the imported matcher --> → TBD
+- `bug/the-deny-rules-match-a-script-call` — the 30 deny patterns for scripts and script calls match the script in command position, the domain exports the rule matcher both tests use, one table test holds the refused calls and the permitted `git` commands, and the `/plot-init` docs and the `agentPermissions` TSDoc state the reach and the accepted gaps <!-- builds: the invocation-form mapping and ruleMatches in packages/domain/src/rules/adoption.ts, AGENT_DENY over both lists, the matcher import in test/reconcile/init-agent-commands.test.ts, the deny paragraph in skills/plot-init/SKILL.md and README.md, the agentPermissions TSDoc --> <!-- tests: tests that fail before the change. packages/domain/test/adoption.test.ts: under agentPermissions(DIR) and ruleMatches, `git add skills/plot/scripts/plot-deliver.sh`, `git diff -- skills/plot/scripts/plot-approve.sh`, `git commit -m "fix plot-host.sh pr-merge quoting"` and a `git add` of each of the 23 scripts are permitted (fails before: each matches a `*S*` or `*S sub *` deny rule); `/opt/x/plot-deliver.sh`, `../plot/scripts/plot-deliver.sh --release 1.0.0 s`, `bash /opt/x/plot-push-main.sh`, `node /opt/x/board/plot-deliver.mjs s`, `plot-sprint-state.sh`, `/opt/x/plot-host.sh pr-merge 12` and `node /opt/x/board/plot-ask.mjs merge 12 abc` are refused; `/opt/x/plot-host.sh pr-merged 12` is not refused by a deny rule; no deny rule starts with `*`. test/reconcile/init-agent-commands.test.ts: the session skills' script calls still match an allow rule and no deny rule under the imported matcher --> → TBD → #4403
 
 ## Notes
 

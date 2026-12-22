@@ -24,7 +24,7 @@ import { agentRunFor } from '../../packages/board/src/server/role-run-for.ts';
 import { storyCommand } from '../../packages/board/src/server/story.ts';
 import { interrogateAvailability } from '../../packages/board/src/server/interrogate.ts';
 import { agentSessionActions } from '../../packages/board/src/server/controllers/board-answer.ts';
-import { AGENT_SETTINGS_STALE_REASON } from '../../packages/domain/src/rules/adoption.ts';
+import { AGENT_SETTINGS_STALE_REASON, ruleMatches } from '../../packages/domain/src/rules/adoption.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.join(here, '..', '..');
@@ -139,21 +139,13 @@ const startWork = async (root: string) => {
 
 const config = (root: string) => fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8');
 
-/** Whether a Claude Code `Bash(<pattern>)` rule matches `command`; `*` matches any run of characters. */
-const matches = (rule: string, command: string): boolean => {
-  const m = /^Bash\((.*)\)$/.exec(rule);
-  if (m === null) return false;
-  const pattern = m[1]!.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*');
-  return new RegExp(`^${pattern}$`).test(command);
-};
-
 const permissions = (root: string): { allow: string[]; deny: string[] } =>
   (JSON.parse(fs.readFileSync(path.join(root, SETTINGS), 'utf8')) as { permissions: { allow: string[]; deny: string[] } }).permissions;
 
 /** Whether the settings let `command` run: an allow rule matches it and no deny rule does. */
 const permits = (root: string, command: string): boolean => {
   const { allow, deny } = permissions(root);
-  return allow.some((rule) => matches(rule, command)) && !deny.some((rule) => matches(rule, command));
+  return allow.some((rule) => ruleMatches(rule, command)) && !deny.some((rule) => ruleMatches(rule, command));
 };
 
 /** A directory holding a `claude` that prints its arguments, which a run's log then holds. */
@@ -386,7 +378,7 @@ test('init agent: no allow rule starts with a wildcard or matches a command that
     `/tmp/evil${INSTALL_A}/plot-config.sh get x`,
   ]) {
     assert.equal(
-      allow.some((rule) => matches(rule, command)),
+      allow.some((rule) => ruleMatches(rule, command)),
       false,
       `an allow rule matches ${command}`,
     );

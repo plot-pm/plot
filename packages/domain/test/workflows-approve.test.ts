@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { approvalArm } from '../src/rules/approval-arm.ts';
 import {
   approve,
   decided,
@@ -401,7 +402,7 @@ describe('the two approve rules agree about a reviewer', () => {
         deliveredRecord: '',
         releasedRecord: '',
       },
-      { on: '2026-08-30', who, channel: 'in-session', people, shape: { gates: 'off' } },
+      { on: '2026-08-30', who, channel: 'in-session', people, shape: { gates: 'off' }, arm: approvalArm({ phase: 'draft', review }, { gates: 'off' }) },
     );
     const workflow = approve(
       ready({
@@ -1072,7 +1073,7 @@ describe('approve — an O plan names its domain expert and examples', () => {
   it('answers the shape-o sentence from the transition for an empty who', () => {
     const out = transitionApprove(
       { slug: 'a-plan', phase: 'draft', review: 'pr', approvedRecord: '', deliveredRecord: '', releasedRecord: '' },
-      { on: '2026-08-30', who: '', channel: '', people: ['jwloka'], shape: { gates: 'all', reading: reading('O', 'O', EXPERT), head: '1a2b3c4d' } },
+      { on: '2026-08-30', who: '', channel: '', people: ['jwloka'], shape: { gates: 'all', reading: reading('O', 'O', EXPERT), head: '1a2b3c4d' }, arm: 'person' },
     );
     expect(isTransitionRefusal(out) && out.reason).toBe('review-human');
     expect(isTransitionRefusal(out) && out.detail).toContain('author O, juror O on 1a2b3c4');
