@@ -40,7 +40,7 @@ The plan walk already holds the host's words: `refusalSaid` in `packages/domain/
 
 ### Open Questions
 
-- [ ] `[question-secret-mask]` Which patterns does the mask cover? A `gh` error can echo a URL with a token; reuse a mask the host adapter already has, if one exists.
+- [x] `[question-secret-mask]` Which patterns does the mask cover? A `gh` error can echo a URL with a token; reuse a mask the host adapter already has, if one exists. → 2026-12-22: no mask exists to reuse. A search of `packages/*/src` and `skills/plot/scripts` on `fd2ede20f` finds no redaction helper; the only `mask` reads are `maskCode` in `rules/plan-shape.ts`, which masks code spans in plan lines. The slice adds `maskSecrets` to the domain beside the summary rule. It replaces with `***` the GitHub token forms (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_` followed by token characters), the credentials in a URL (`https://<user>:<secret>@`), and the value after `Authorization:`, `Bearer ` and `token `. A unit test holds one example of each.
 
 ## Slices
 

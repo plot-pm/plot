@@ -49,7 +49,7 @@ The board keeps its `gitEmail` reading: it is the board's process, which a perso
 ### Open Questions
 
 - [ ] `[question-hook-pattern]` Which text does the hook match: `user.email`, an email-shaped literal such as `plot@localhost`, or both? Measure before slice 1 merges: name a bundle built without each in a Bash call and read the hook's answer. Where `plot@localhost` alone triggers it, step 2 takes a value with no `@`-shape or reads it from an environment variable.
-- [ ] `[question-review-bundle]` `plot-review.mjs` is not under `skills/plot/scripts/board/`. Find where it lives and whether the same read reaches it.
+- [x] `[question-review-bundle]` `plot-review.mjs` is not under `skills/plot/scripts/board/`. Find where it lives and whether the same read reaches it. → 2026-12-22: `plot-review.mjs` ships in the extension outside this repository, not under `skills/plot/scripts/board/`. A Bash call that named it ran on 2026-12-22 (the review of PR #4395) and the privacy hook did not refuse it, so its text holds no `user.email` read. This plan changes no file outside this repository.
 
 ## Slices
 
