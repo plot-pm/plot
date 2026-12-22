@@ -225,7 +225,7 @@ A passkey binds to the origin that registered it. The board keeps one credential
 
 Where no browser on the board's machine holds the `localhost` credential, Replace and release approval cannot complete on `http://localhost:<port>`, and `POST /api/passkey/remove` refuses `localhost` as `remove-origin`. Remove the credential from a terminal on the board's machine:
 
-1. Run `node skills/plot/scripts/board/plot-ask.mjs passkey-remove` in the board's repository. The command reads `.plot/state/passkey.json` under `PLOT_REPO_ROOT`, or under the working directory where that variable is unset, and names that path in its answer.
+1. Run `node ../plot/scripts/board/plot-ask.mjs passkey-remove` from the root of the board's repository. The command reads `.plot/state/passkey.json` under `PLOT_REPO_ROOT`, or under the working directory where that variable is unset, and names that path in its answer.
 2. Read the answer. `removed` and `absent` exit 0. `unaskable` exits 1 and leaves a file that does not parse as it is. `unattended` exits 1 under `PLOT_UNATTENDED=1`, before the command reads anything.
 3. Open Settings on `http://localhost:<port>` and register a new passkey at once. Until then the first registration from `localhost` needs no proof, as on a fresh install.
 
