@@ -67,7 +67,7 @@ The board keeps its `gitEmail` reading: it is the board's process, which a perso
 
 ### Move the read
 
-- `bug/controllers-read-no-email` — move `userEmail` to a `GitIdentity` port the board server alone constructs, give `mergeIn` its identity through the environment, rewrite the adoption literal, and add the bundle gate <!-- builds: check-bundle-identity-reads.sh, a gate on bundle text -->
+- `bug/controllers-read-no-email` — move `userEmail` to a `GitIdentity` port the board server alone constructs, give `mergeIn` its identity through the environment, rewrite the adoption literal, and add the bundle gate <!-- builds: check-bundle-identity-reads.sh, a gate on bundle text --> → #4402
 
 ## Notes
 
