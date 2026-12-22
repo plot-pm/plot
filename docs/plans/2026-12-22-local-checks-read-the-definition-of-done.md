@@ -4,12 +4,13 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** bug
 - **Issue:** #4361
 - **Review:** pr
 - **Impl:** own branches
 - **Shape:** I — the local-checks rule and its entry; nobody special
+- **Approved:** 2026-12-22, Jan Wloka, plan-PR #4396 merged
 
 ## Changelog
 
