@@ -5,6 +5,7 @@ import {
   AGENT_SETTINGS_PATH,
   BOARD_SESSION_UNASKED,
   EXTENSION_KEYS_NOTE,
+  agentPermissions,
   agentSettingsContent,
   agentSettingsKind,
   agentSettingsBlock,
@@ -16,6 +17,7 @@ import {
   ignoreAppend,
   RUNTIME_IGNORES,
   isAdoptionRefusal,
+  ruleMatches,
   sprintOwnerQuestion,
   sprintOwnerUnasked,
   type AdoptionAnswers,
@@ -966,14 +968,97 @@ describe('the agent commands the board runs', () => {
       expect.arrayContaining([
         'Bash(git push --force*)',
         'Bash(gh api *)',
-        'Bash(*plot-host.sh pr-merge)',
-        'Bash(*plot-host.sh pr-merge *)',
-        'Bash(*plot-ask.mjs merge *)',
-        'Bash(*plot-deliver.sh*)',
-        'Bash(*plot-release-refs.sh*)',
-        'Bash(*plot-sprint-release.sh*)',
+        'Bash(/*plot-host.sh pr-merge)',
+        'Bash(/*plot-host.sh pr-merge *)',
+        'Bash(node *plot-ask.mjs merge *)',
+        'Bash(/*plot-deliver.sh)',
+        'Bash(.*plot-release-refs.sh *)',
+        'Bash(plot-sprint-release.sh)',
+        'Bash(bash *plot-sprint-release.sh *)',
       ]),
     );
+  });
+
+  describe('the deny rules refuse a script where a command runs it, and permit a git command that names it', () => {
+    const { allow, deny } = agentPermissions(DIR);
+    /** Splits a line on `&&`, `||`, `;` and `|`, as Claude Code splits a compound command before it matches each part. */
+    const parts = (line: string): string[] => line.split(/&&|\|\||;|\|/).map((part) => part.trim()).filter((part) => part !== '');
+    const refused = (line: string): boolean => parts(line).some((part) => deny.some((rule) => ruleMatches(rule, part)));
+    const permitted = (line: string): boolean =>
+      parts(line).every((part) => allow.some((rule) => ruleMatches(rule, part)) && !deny.some((rule) => ruleMatches(rule, part)));
+    const SCRIPTS = [
+      'plot-approve.sh', 'plot-approve.mjs', 'plot-approve-command.mjs', 'plot-deliver.sh', 'plot-deliver.mjs',
+      'plot-deliver-command.mjs', 'plot-undeliver.sh', 'plot-plan-undeliver.mjs', 'plot-release-gate.sh',
+      'plot-release-gate.mjs', 'plot-release-refs.sh', 'plot-sprint-release.sh', 'plot-sprint-release-gate.sh',
+      'plot-sprint-release-gate.mjs', 'plot-sprint-state.sh', 'plot-sprint-transition.mjs', 'plot-needs-design.mjs',
+      'plot-supersede.mjs', 'plot-story-status.mjs', 'plot-state-receipt.sh', 'plot-state-sync.mjs',
+      'plot-push-main.sh', 'plot-released-labels.mjs',
+    ];
+    const CALLS = [
+      'plot-host.sh pr-merge', 'plot-host.sh pr-close', 'plot-ask.mjs merge', 'plot-ask.mjs release-approve',
+      'plot-ask.mjs release-finish', 'plot-ask.mjs pr-hold', 'plot-ask.mjs pr-hold-lift',
+    ];
+    const repoPath = (script: string) => `skills/plot/scripts/${script.endsWith('.mjs') ? 'board/' : ''}${script}`;
+    const forms = (call: string): string[] => {
+      const [script, ...rest] = call.split(' ');
+      const tail = rest.length > 0 ? ` ${rest.join(' ')}` : '';
+      const path = `/opt/x/${script!.endsWith('.mjs') ? 'board/' : ''}${script}`;
+      return [`${path}${tail}`, `./${script}${tail}`, `../plot/scripts/${script}${tail}`, `${script}${tail}`, `bash ${path}${tail}`, `sh ${path}${tail}`, `node ${path}${tail}`];
+    };
+
+    it.each([...SCRIPTS, ...CALLS].flatMap((call) => forms(call).flatMap((form) => [form, `${form} --release 1.0.0 s`])))('refuses %s', (command) => {
+      expect(refused(command)).toBe(true);
+      expect(refused(`cd /x && ${command}`)).toBe(true);
+      expect(permitted(`cd /x && ${command}`)).toBe(false);
+    });
+
+    it.each([
+      '/opt/x/plot-deliver.sh',
+      '../plot/scripts/plot-deliver.sh --release 1.0.0 s',
+      'bash /opt/x/plot-push-main.sh',
+      'node /opt/x/board/plot-deliver.mjs s',
+      'plot-sprint-state.sh',
+      '/opt/x/plot-host.sh pr-merge 12',
+      'node /opt/x/board/plot-ask.mjs merge 12 abc',
+      'cd /x && /opt/x/plot-deliver.sh s',
+      'cd /x; node /opt/x/board/plot-ask.mjs merge 12 abc',
+      'true || plot-sprint-state.sh',
+      'echo y | bash /opt/x/plot-push-main.sh',
+    ])('refuses the named call %s', (command) => {
+      expect(refused(command)).toBe(true);
+    });
+
+    it.each(
+      SCRIPTS.flatMap((script) => [
+        `git add ${repoPath(script)}`,
+        `git diff -- ${repoPath(script)}`,
+        `git log -- ${repoPath(script)}`,
+        `git show HEAD:${repoPath(script)}`,
+        `git commit -m "fix ${script}"`,
+      ]),
+    )('permits %s', (command) => {
+      expect(permitted(command)).toBe(true);
+    });
+
+    it.each([
+      'git add skills/plot/scripts/plot-deliver.sh',
+      'git diff -- skills/plot/scripts/plot-approve.sh',
+      'git commit -m "fix plot-host.sh pr-merge quoting"',
+      'git commit -m "plot-ask.mjs merge refuses a held PR"',
+    ])('permits the named command %s', (command) => {
+      expect(permitted(command)).toBe(true);
+    });
+
+    it('refuses pr-merge and not pr-merged', () => {
+      expect(refused('/opt/x/plot-host.sh pr-merge 12')).toBe(true);
+      expect(refused('/opt/x/plot-host.sh pr-merged 12')).toBe(false);
+      expect(refused(`${DIR}/plot-host.sh pr-merged 12`)).toBe(false);
+      expect(permitted(`${DIR}/plot-host.sh pr-merged 12`)).toBe(true);
+    });
+
+    it('starts no deny rule with a wildcard', () => {
+      for (const rule of deny) expect(rule).not.toMatch(/^Bash\(\*/);
+    });
   });
 
   it('starts no allow rule with a wildcard: each script rule names the install path', () => {
