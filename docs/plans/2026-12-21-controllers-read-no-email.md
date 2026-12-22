@@ -4,12 +4,13 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** bug
 - **Issue:** #4391
 - **Review:** pr
 - **Impl:** own branches
 - **Shape:** I — the bundle boundary of one adapter; nobody special
+- **Approved:** 2026-12-22, Jan Wloka, plan-PR #4394 merged
 
 ## Changelog
 
