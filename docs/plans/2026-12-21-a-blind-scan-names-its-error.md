@@ -1,6 +1,6 @@
 # A blind scan names its error
 
-> Where the fleet scan cannot reach the git host, its summary carries what the host call said, so the board's note names the failed command and its error.
+> Where the fleet scan cannot reach the git host, its summary carries what the host connector said, so the board's note shows the host's error.
 
 ## Status
 
@@ -12,12 +12,13 @@
 - **Impl:** own branches
 - **Shape:** I — one summary field from the plan walk; nobody special
 - **Approved:** 2026-12-22, Jan Wloka, plan-PR #4394 merged
+- **Rounds:** 1
 
 ## Changelog
 
-- When the scan cannot read any PR from the git host, its summary carries the host call's error, and the board's note shows it instead of only "the git host could not be reached".
+- When the scan cannot read any PR from the git host, its summary carries what the host connector said, with secrets masked, and the terminal report prints it under the note "the git host could not be reached".
 
-<!-- Board impact: the scan summary gains one optional field; readers that do not know it ignore it. -->
+<!-- Board impact: the walk value gains one optional field, `branches.hostSaid`; readers that do not know it ignore it. The board's note shows it once the extension outside this repository renders it. -->
 
 ## Motivation
 
@@ -29,27 +30,46 @@ The plan walk already holds the host's words: `refusalSaid` in `packages/domain/
 
 ### Approach
 
-1. Add `hostSaid` to the plan walk's summary where the host reach is `failed` or `unasked`: the first line of `refusalSaid`, at most 200 characters, with any token-shaped value masked.
-2. Add the field to the summary schema as optional, so an older reader ignores it.
-3. The note that renders `host=failed` appends `hostSaid` where it is present. That note is in a board extension outside this repository, which takes the field in its own change.
-4. Measure jyn: read the board process's `PATH`, `HOME` and `GH_CONFIG_DIR`, and record what `hostSaid` shows. Where it names a cause in Plot, file it.
+1. **The carrier.** Add `hostSaid?: string` to `BranchStageReadings` (`plan-walk-branches.ts`), beside `hostCause`. `walkValueOf` (`board-view.ts:108`) copies it, and `WalkValueSchema.branches` (`view-readings.ts:115`) declares `hostSaid: z.string().optional().catch(undefined)`, so an older reader ignores it and a cached walk value with no field still parses.
+2. **When it is set.** `hostSaid` is the first line of `refusalSaid`, masked, then cut to 200 characters, where the host reach is `failed` or `unasked`. It is absent, never `''`, where `refusalSaid` is empty (line 384, `unread` with no `said`, a null `lastRefusal`), and for `ok`, `partial`, `throttled` and `secondary`.
+3. **The mask.** Add `maskSecrets` to the domain beside the summary rule. It replaces with `***`:
+   - the GitHub token forms `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_` and `github_pat_` followed by token characters;
+   - Atlassian API tokens (`ATATT` followed by token characters);
+   - credentials in a URL (`https://<user>:<secret>@`, including `x-token-auth:<secret>@`);
+   - the value after `Authorization:` and after `Bearer `, and after `token ` only in `Authorization: token <value>`.
+
+   It masks before the cut, so a credential across character 200 leaks nothing.
+4. **The terminal report.** Add `hostSaid` to `PlanWalkHeader` and have `reportNotes` (`plan-walk-report.ts`) append it as one line after the unchanged `failed` note, as it appends `fetchError`. Where the reach is `unasked` and `hostSaid` is present, print the same line after the `unasked` note. `summary:` gains no key.
+5. **The board.** The note that renders `host=failed` on the board is in the extension outside this repository. It takes `branches.hostSaid` in its own change; link that change by issue in this plan's slice line before the slice merges. That change also passes `prs.said` on `unread`, or the field stays absent for that reach.
+6. **Tests.** Each fails before the change:
+   - `readBranchReadings` with a `failed`, an `unasked` and a `throttled` refusal that carry words: the field is present, present and absent.
+   - The same with an empty `refusalSaid`: the field is absent.
+   - A `walkValueOf` round trip that keeps `hostSaid`, and a schema parse of a value with no `hostSaid`.
+   - A `reportNotes` assertion for the appended line.
+   - `maskSecrets`: one example of each form, a URL credential that crosses character 200, and the texts at `github-api.ts:271` and `:308`, which keep their words.
 
 ### Kept behaviour
 
-- The host reach words `throttled`, `secondary`, `failed`, `partial` and `unasked`, and `hostCause` for a throttled host — `packages/domain/src/workflows/plan-walk-branches.ts`, `reachOfRefusal` and the summary at line 728.
-- The text notes for each reach in the terminal report — `packages/domain/src/workflows/plan-walk-report.ts`, `HOST_NOTES`.
+- The host reach words `throttled`, `secondary`, `failed`, `partial` and `unasked`, and `hostCause` for a throttled, secondary or failed host — `packages/domain/src/workflows/plan-walk-branches.ts`, `reachOfRefusal` and the summary at line 728.
+- The text of each note in the terminal report — `packages/domain/src/workflows/plan-walk-report.ts`, `HOST_NOTES`. The host's words are appended as a new line; no existing note changes.
+- `walkValueOf` and the cached walk value keep every field they carry today.
 - A branch reads `unknown`, never `open`, while the host is not read — `plan-walk-branches.ts`.
+- The `summary:` line's keys.
 
 ### Open Questions
 
-- [x] `[question-secret-mask]` Which patterns does the mask cover? A `gh` error can echo a URL with a token; reuse a mask the host adapter already has, if one exists. → 2026-12-22: no mask exists to reuse. A search of `packages/*/src` and `skills/plot/scripts` on `fd2ede20f` finds no redaction helper; the only `mask` reads are `maskCode` in `rules/plan-shape.ts`, which masks code spans in plan lines. The slice adds `maskSecrets` to the domain beside the summary rule. It replaces with `***` the GitHub token forms (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_` followed by token characters), the credentials in a URL (`https://<user>:<secret>@`), and the value after `Authorization:`, `Bearer ` and `token `. A unit test holds one example of each.
+- [x] `[question-secret-mask]` Which patterns does the mask cover? A `gh` error can echo a URL with a token; reuse a mask the host adapter already has, if one exists. → 2026-12-22: no mask exists to reuse. A search of `packages/*/src` and `skills/plot/scripts` on `fd2ede20f` finds no redaction helper; the only `mask` reads are `maskCode` in `rules/plan-shape.ts`, which masks code spans in plan lines. The slice adds `maskSecrets` to the domain beside the summary rule, with the forms Approach step 3 names.
 
 ## Slices
 
 ### Carry the words
 
-- `bug/a-blind-scan-names-its-error` — add `hostSaid` to the scan summary for a failed or unasked host, and show it in the terminal report's note <!-- builds: hostSaid, a scan summary field -->
+- `bug/a-blind-scan-names-its-error` — carry the host connector's masked words as `hostSaid` from the plan walk to the walk value and the terminal report, for a failed or unasked host <!-- builds: hostSaid, a scan summary field; maskSecrets, a domain rule -->
 
 ## Notes
 
 Found in the W51 retro (`docs/sprints/2026-W51-one-person-one-agent-path.md`).
+
+Follow-up after the slice merges: on jyn, read the board process's `PATH`, `HOME` and `GH_CONFIG_DIR`, and record what `hostSaid` shows. Where it names a cause in Plot, file it.
+
+Panel round 1, 2026-12-22 (`.plot/panels/2026-12-21-a-blind-scan-names-its-error/`): unanimous amend. This text holds the amendments.
