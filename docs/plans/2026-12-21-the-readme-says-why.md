@@ -4,12 +4,13 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** docs
 - **Review:** pr
 - **Impl:** same branch
 - **Approved:** 2026-12-22, Jan Wloka, plan-PR #4395 reviewed
 - **Started:** 2026-12-22, Jan Wloka, `docs/the-readme-says-why`
+- **Delivered:** 2026-12-22
 
 ## Changelog
 
