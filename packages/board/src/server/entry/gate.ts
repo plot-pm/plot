@@ -2,37 +2,35 @@ import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, readlink
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { MANAGED_PROCESS_MARKERS, controllerHttpAction, controllerInvocation } from '@plot-pm/domain/rules/ci-suite';
+import { MANAGED_PROCESS_MARKERS, controllerHttpAction, controllerInvocation, unreadableWord } from '@plot-pm/domain/rules/ci-suite';
 import {
   carriesSpikeFlag,
   controllerGateArm,
   controllerRefusal,
   finalControllerRefusal,
+  hasNoReceipt,
+  isFinalHttpAction,
+  isWorkAction,
   mayRunController,
   mergeTargets,
   prHoldMergeRefusal,
   prHoldUnreadRefusal,
-  unpinnedMergeRefusal,
-  unpinnedMerges,
   withoutMessageSinks,
   withoutQuotedHeredocs,
   type ControllerGateReadings,
 } from '@plot-pm/domain/rules/controller-gate';
-import { briefPushRefusal, gatesBriefPush, pushesBriefBranch } from '@plot-pm/domain/rules/brief-push';
 import {
   commitDirs,
   gatesMainCheckout,
   gatesStrandingReset,
   gitWriteDirs,
-  mainCheckoutWriteRefusal,
+  mainCheckoutRefusalText,
   makesCommit,
   mutatesGitState,
   strandingResetRefusal,
   strandsTree,
   treeStrandingResetDirs,
 } from '@plot-pm/domain/rules/main-checkout-write';
-import { SPAWN_CONTRACT, spawnContractReading } from '@plot-pm/domain/rules/spawn-contract';
-import { gateInsideTree, gateInsideTreeRefusal, roleDeniesCommand, roleDeniesPath, roleOwnBranch, writesReviewStatus } from '@plot-pm/domain/rules/role-gate';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 import { licensedSpike, type LicensedSpike } from '@plot-pm/domain/rules/spike';
 import type { PlanRecord } from '@plot-pm/domain/ports/plan-store';
@@ -42,7 +40,7 @@ import { prPersonHold } from '@plot-pm/domain/rules/pr-hold-person';
 
 /**
  * The `node` entry point `plot-gates.sh` launches: one PreToolUse hook that
- * answers every Plot gate for a Bash call.
+ * answers every public Plot gate for a Bash call.
  *
  * ```
  * echo '{"tool_input":{"command":"git commit -m x"}}' | plot-gate.mjs --all
@@ -109,7 +107,7 @@ export interface Gate {
  * @param scriptDir - the script directory passed to `refsGit`.
  * @param gateName - the gate naming an unplaced entry on stderr.
  */
-const commitRootsFor = async (command: string, cwd: string, scriptDir: string, gateName: string): Promise<readonly string[]> => {
+export const commitRootsFor = async (command: string, cwd: string, scriptDir: string, gateName: string): Promise<readonly string[]> => {
   const { refsGit } = await import('@plot-pm/domain/adapters/refs/refs-git');
   const roots = new Set<string>();
   const dirs = commitDirs(command);
@@ -133,7 +131,7 @@ const commitRootsFor = async (command: string, cwd: string, scriptDir: string, g
  * `wants` is a pure string test — no adapter loads for a command with no
  * `git commit` in it. `ask` asks once per distinct repository root among the
  * committing calls `command` makes ({@link commitRootsFor}); within a root it
- * reads that root's `packages/board/build.mjs` (a repository with none builds
+ * reads that root's `packages/board/build.ts` (a repository with none builds
  * no bundle, so it allows), the staged paths and, only when one of them is in
  * the declared set, the merge base the commit will have against
  * `origin/main` (over every `MERGE_HEAD` during a merge) and the (mode, sha)
@@ -155,7 +153,7 @@ const bundleCommitGate: Gate = {
     for (const root of roots) {
       const refs = refsGit({ repoRoot: root, scriptDir });
 
-      const buildFile = join(root, 'packages/board/build.mjs');
+      const buildFile = join(root, 'packages/board/build.ts');
       if (!existsSync(buildFile)) continue;
       const generated = shippedPathsOf(readFileSync(buildFile, 'utf8'));
       if (generated.length === 0) continue;
@@ -189,95 +187,6 @@ const bundleCommitGate: Gate = {
         mainTip: mainTip.ok ? mainTip.value : null,
         merging: heads.length > 0,
       });
-      if (refusal !== null) return refusal;
-    }
-    return null;
-  },
-  onError: 'allow',
-};
-
-/**
- * `brief-name`: refuses a commit that adds or renames a hand-off brief to
- * `.plot/briefs/<prefix>-<slug>.md` when no branch has that path as its
- * `briefPath`.
- *
- * `wants` is a pure string test. `ask` reads; `briefNameRefusal` decides. It
- * reads the `Branch prefixes` config, the index, and — for a `git add` or
- * `git mv` chained in the same command, which runs after this hook — the
- * untracked files that `git add` would stage and the working directory's
- * offset from the repository root. Only for a path `briefNameCandidates`
- * names does it read more: whether `HEAD` holds it, its text, whether its
- * computed path exists, and the branch names. A failed config read throws,
- * which `onError: 'allow'` reports as UNVERIFIED; a failed git read allows.
- */
-const briefNameGate: Gate = {
-  name: 'brief-name',
-  wants: (command) => command.includes('git commit') || makesCommit(command),
-  ask: async (command) => {
-    const { refsGit } = await import('@plot-pm/domain/adapters/refs/refs-git');
-    const { scriptsShell } = await import('@plot-pm/domain/adapters/scripts/scripts-shell');
-    const { DEFAULT_BRANCH_PREFIXES, briefNameCandidates, briefNameRefusal, briefPrefixesOf, chainedStagesOf } =
-      await import('@plot-pm/domain/rules/brief-name');
-
-    const cwd = process.cwd();
-    const scriptDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-    const roots = await commitRootsFor(command, cwd, scriptDir, 'brief-name');
-    const chained = chainedStagesOf(command);
-    const at = (dir: string | null | 'unplaced') => (dir === null || dir === 'unplaced' ? cwd : resolve(cwd, dir));
-    const rootOf = async (dir: string | null | 'unplaced') => {
-      const read = await refsGit({ repoRoot: at(dir), scriptDir }).repoRoot();
-      return read.ok ? read.value : null;
-    };
-
-    for (const root of roots) {
-      const refs = refsGit({ repoRoot: root, scriptDir });
-      const config = await scriptsShell({ repoRoot: root, scriptDir }).config('Branch prefixes', DEFAULT_BRANCH_PREFIXES);
-      if (!config.ok) throw new Error('the Branch prefixes config read failed');
-      const prefixes = briefPrefixesOf(config.value);
-
-      const staged = await refs.stagedPaths();
-      if (!staged.ok) continue;
-
-      const untracked: string[] = [];
-      for (const add of chained.adds) {
-        if ((await rootOf(add.dir)) !== root) continue;
-        const callRefs = refsGit({ repoRoot: at(add.dir), scriptDir });
-        const showPrefix = await callRefs.showPrefix();
-        if (!showPrefix.ok) continue;
-        const pathspec = add.spec === null ? null : `${showPrefix.value}${add.spec}`;
-        const paths = await refs.untrackedPaths(pathspec);
-        if (paths.ok) untracked.push(...paths.value);
-      }
-      const moves: string[] = [];
-      for (const move of chained.moves) {
-        if ((await rootOf(move.dir)) !== root) continue;
-        const showPrefix = await refsGit({ repoRoot: at(move.dir), scriptDir }).showPrefix();
-        if (showPrefix.ok) moves.push(`${showPrefix.value}${move.dest}`);
-      }
-      const landed = { staged: staged.value, untracked, moves, prefixes };
-      const candidates = briefNameCandidates(landed);
-      if (candidates.length === 0) continue;
-
-      const inHead = new Set<string>();
-      const texts = new Map<string, string>();
-      const present = new Set<string>();
-      for (const { path, want } of candidates) {
-        const held = refs.fileExistsSync('HEAD', path);
-        if (held.ok && held.value) inHead.add(path);
-        try {
-          texts.set(path, readFileSync(join(root, path), 'utf8'));
-        } catch {
-          // No text in the working tree reads as no branch named.
-        }
-        if (existsSync(join(root, want))) present.add(want);
-      }
-      const branches = new Set<string>();
-      for (const remote of [false, true]) {
-        const names = await refs.listBranches(remote);
-        if (names.ok) for (const name of names.value) branches.add(name);
-      }
-
-      const refusal = briefNameRefusal({ ...landed, inHead, branches, texts, present });
       if (refusal !== null) return refusal;
     }
     return null;
@@ -328,7 +237,7 @@ const stateGate: Gate = {
       stateTransitionsOf,
     } = await import('@plot-pm/domain/rules/state-transition');
     const { writeTarget } = await import('@plot-pm/domain/rules/write-target');
-    const { gitBlobOid } = await import('./ladder.js');
+    const { gitBlobOid } = await import('./ladder.ts');
 
     const cwd = process.cwd();
     const scriptDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -544,7 +453,7 @@ const sprintMemberGate: Gate = {
     const { commitCallsOf } = await import('@plot-pm/domain/rules/main-checkout-write');
     const { effectivePaths } = await import('@plot-pm/domain/rules/state-transition');
     const { sprintMemberRefusalText } = await import('@plot-pm/domain/rules/sprint-member-gate');
-    const { checkSprintMembers } = await import('./sprint-member-check.js');
+    const { checkSprintMembers } = await import('./sprint-member-check.ts');
 
     const cwd = process.cwd();
     const scriptDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -690,6 +599,7 @@ const phaseGate: Gate = {
       outsidePlanDir,
       phaseGateRefusal,
       planPathFor,
+      knownPhaseOf,
       planPhaseOf,
       slugOfBranch,
       unpushedPlanNote,
@@ -834,7 +744,7 @@ const phaseGate: Gate = {
 
       const text = await refs.showFile(ref, planPath);
       if (!text.ok) continue;
-      const phase = planPhaseOf(text.value);
+      const phase = knownPhaseOf(planPhaseOf(text.value));
       // Only a Design plan can admit a branch, so only then is the plan parsed.
       const spike = phase === 'design' ? await licensedSpikeOf(text.value, planPath, root, scriptDir) : undefined;
       const refusal = phaseGateRefusal({
@@ -867,7 +777,7 @@ export interface Where {
  * `repoRoot()` read is the one case that allows — without a root, the gate
  * cannot place the command in any checkout at all.
  */
-const gitWhere = async (cwd: string, scriptDir: string): Promise<Where> => {
+export const gitWhere = async (cwd: string, scriptDir: string): Promise<Where> => {
   const { refsGit } = await import('@plot-pm/domain/adapters/refs/refs-git');
   const refs = refsGit({ repoRoot: cwd, scriptDir });
   const root = await refs.repoRoot();
@@ -903,8 +813,7 @@ export interface MainCheckoutReadings {
  * leaves the working tree behind `HEAD`. Each arm returns its OWN text: a
  * marked writer whose mixed reset trips the second arm reads {@link
  * strandingResetRefusal}, never a sentence about a missing marker it does
- * carry; the first arm's {@link mainCheckoutWriteRefusal} additionally names a
- * proven spawn-contract skew (#2728), read via {@link spawnContractReading}.
+ * carry.
  */
 export const mainCheckoutGateOf = (readings: MainCheckoutReadings): Gate => ({
   name: 'main-checkout',
@@ -920,7 +829,7 @@ export const mainCheckoutGateOf = (readings: MainCheckoutReadings): Gate => ({
       const where = await readings.where(dir === null ? cwd : resolve(cwd, dir), scriptDir);
       if (where.root.ok && !where.linked) {
         return mainCheckoutArm
-          ? mainCheckoutWriteRefusal(scriptDir, spawnContractReading(process.env))
+          ? mainCheckoutRefusalText(scriptDir)
           : strandingResetRefusal(scriptDir);
       }
     }
@@ -931,49 +840,15 @@ export const mainCheckoutGateOf = (readings: MainCheckoutReadings): Gate => ({
 
 const mainCheckoutGate = mainCheckoutGateOf({ where: gitWhere });
 
-/** What the brief-push gate reads from the world, so a test can replace it. */
-export interface BriefPushReadings {
-  readonly currentBranch: (cwd: string, scriptDir: string) => Promise<string>;
-}
-
-/** The branch `cwd` is on, `''` where git does not answer or HEAD is detached. */
-const gitCurrentBranch = async (cwd: string, scriptDir: string): Promise<string> => {
-  const { treesGit } = await import('@plot-pm/domain/adapters/trees/trees-git');
-  const read = treesGit({ repoRoot: cwd, scriptDir }).currentBranchSync(cwd);
-  return read.ok ? read.value : '';
-};
-
-/**
- * `brief-push`: refuses a `git push` that writes the branch a `--brief-only`
- * implement run briefs (`PLOT_BRIEF_ONLY=1`, `PLOT_BRIEF_BRANCH`). A remote
- * branch is a claim, so the push holds the slice with no agent behind it.
- *
- * Outside a brief-only run, or with no brief branch named, it allows and reads
- * nothing. `ask` reads the current branch only where the push names no branch.
- */
-export const briefPushGateOf = (readings: BriefPushReadings): Gate => ({
-  name: 'brief-push',
-  wants: (command) => gatesBriefPush(process.env) && !!process.env.PLOT_BRIEF_BRANCH && /\bpush\b/.test(command),
-  ask: async (command) => {
-    const branch = process.env.PLOT_BRIEF_BRANCH ?? '';
-    const scriptDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-    const current = await readings.currentBranch(process.cwd(), scriptDir);
-    return pushesBriefBranch(command, branch, current) ? briefPushRefusal(branch) : null;
-  },
-  onError: 'allow',
-});
-
-const briefPushGate = briefPushGateOf({ currentBranch: gitCurrentBranch });
-
 /** The backend `plot-host.sh` resolves, or `''` where it does not answer. */
-const hostBackend = async (cwd: string, scriptDir: string): Promise<string> => {
+export const hostBackend = async (cwd: string, scriptDir: string): Promise<string> => {
   const { hostShell } = await import('@plot-pm/domain/adapters/host/host-shell');
   const backend = await hostShell({ repoRoot: cwd, scriptDir }).backend();
   return backend.ok ? backend.value : '';
 };
 
 /** Whether `dir` holds one of the markers of a managed process. */
-const holdsMarker = (dir: string): boolean => MANAGED_PROCESS_MARKERS.some((marker) => existsSync(join(dir, marker)));
+export const holdsMarker = (dir: string): boolean => MANAGED_PROCESS_MARKERS.some((marker) => existsSync(join(dir, marker)));
 
 /**
  * Whether `dir` or a directory above it holds `.plot-worker.pid`, the marker a
@@ -983,7 +858,7 @@ const holdsMarker = (dir: string): boolean => MANAGED_PROCESS_MARKERS.some((mark
  * marker. Telling a verification session from an ordinary checkout at every
  * other call site of the controller gate ships with the next plugin release.
  */
-const underDesk = (dir: string): boolean => {
+export const underDesk = (dir: string): boolean => {
   for (let at = dir; ; at = dirname(at)) {
     if (holdsMarker(at)) return true;
     if (dirname(at) === at) return false;
@@ -1033,95 +908,76 @@ const prHoldRefusals = async (readings: ControllerReadings, command: string, cwd
   return refusals;
 };
 
-const reviewStatusRefusal = (): string =>
-  'plot-controller-gate: refused — plot/review has one writer. Run plot-review.mjs <pr>; it writes the status itself. A hand-written commit-status or gh api statuses call does not count.';
+/** The refusal for a word the gate cannot read (`unreadableWord`): final, with no receipt escape, and naming no action. */
+const unreadableWordRefusal = (word: string): string =>
+  `plot-controller-gate: refused — unreadable-word: ${JSON.stringify(word)} is a glob word the gate cannot read, and it may run a controller-owned script. Name the script without the pattern. No receipt bypasses this refusal.`;
 
 /**
- * `controller`: refuses a command that runs a controller-owned action
- * (`dispatch`, `approve`, `deliver`, `release`) without the controller's
- * receipt, and a `gh pr merge` or `pr-merge` with no head pin.
+ * `controller`: the public half of the controller gate. It refuses a command
+ * that runs a public controller action (`approve`, `deliver`, `release`,
+ * `release-approve`, `release-finish`, `needs-design`, `supersede`,
+ * `story-status`, `pr-hold`, `pr-hold-lift`; {@link isWorkAction}) without the
+ * controller's receipt, and a merge of a PR that a person's hold holds.
  *
  * `ask` runs in order: the single-quoted heredoc blank, then the
  * message-sink blank ({@link withoutMessageSinks} — a `git commit
  * -m`/`--message` value, the body of a heredoc the `git commit -F -` command
  * itself opens, and a `plot-state-receipt.sh --unowned-action` reason are
  * message text a process never runs, and a span that holds a substitution
- * stays); then, for a named call, each `gh pr merge <n>` and `plot-host.sh
- * pr-merge <n>` reads PR `<n>`'s hold record through `readings.prHold`, and
- * a record that holds, a hold file that does not read, or a failed read
- * refuses before git is read, from any checkout; then two text tests that
- * read no git — the per-word prefilter, and
- * for an unattended agent
- * (`PLOT_UNATTENDED=1`) whether the working directory or one above it holds
- * `.plot-worker.pid` or `.plot-verify.pid`; when both answer no, the call is
- * allowed here. Then git is read once: the repository root and whether it is a
- * linked worktree. The CI-suite arm runs for an unattended agent in a linked
- * worktree holding `.plot-worker.pid` or `.plot-verify.pid`. After the prefilter: no git allows and says it went
- * UNVERIFIED; a linked worktree (a desk) is a worker's own call and is
- * allowed; then `controllerInvocation`, `unpinnedMerges` and the action
- * receipt, which is read and left in place. Every backend pins a merge, so
- * an unpinned `gh pr merge` or `plot-host.sh pr-merge` always refuses here,
- * with no backend read needed to tell. No `.plot/state/` allows the action
- * and says it went UNVERIFIED.
+ * stays); then, for a named call, a word `unreadableWord` names refuses as
+ * `unreadable-word`, before git is read, from any checkout and with no receipt
+ * escape; then a public action with no receipt escape refuses; then each
+ * `gh pr merge <n>` and `plot-host.sh pr-merge <n>` reads PR `<n>`'s hold
+ * record through `readings.prHold`, and a record that holds, a hold file that
+ * does not read, or a failed read refuses before git is read, from any
+ * checkout. Then git is read once: the repository root and whether it is a
+ * linked worktree. No git allows and says it went UNVERIFIED; a linked
+ * worktree (a desk) is a worker's own call and is allowed; else the action
+ * receipt is read and left in place. No `.plot/state/` allows the action and
+ * says it went UNVERIFIED.
  *
  * A git reading that throws allows the call and says so, unless the command
- * runs a controller-owned action or an unpinned merge: that refuses, because
- * the gate cannot tell a desk from the master agent.
+ * runs a public controller action: that refuses, because the gate cannot tell
+ * a desk from the master agent.
  */
 export const controllerGateOf = (readings: ControllerReadings): Gate => ({
   name: 'controller',
-  wants: (command) => (process.env.PLOT_UNATTENDED === '1' && command !== '') || mayRunController(command) || writesReviewStatus(command),
+  wants: (command) => mayRunController(command),
   ask: async (command) => {
     const stripped = withoutMessageSinks(withoutQuotedHeredocs(command));
+    if (!mayRunController(stripped)) return null;
     const cwd = process.cwd();
     const scriptDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-    const named = mayRunController(stripped);
 
-    // The review status has one writer, plot-review.mjs. This refuses before
-    // git is read and before the linked-worktree return, so neither a failing
-    // read nor a desk lets the write through.
-    if (writesReviewStatus(stripped)) return reviewStatusRefusal();
-
+    const unreadable = unreadableWord(stripped);
+    if (unreadable !== null) return unreadableWordRefusal(unreadable);
+    const invoked = controllerInvocation(stripped);
+    const action = invoked !== null && !isWorkAction(invoked) ? invoked : null;
     // A release approval, and an HTTP POST to a gated board route, refuse
-    // unconditionally: before a desk is distinguished from the main
-    // checkout, before git is read at all, and with no receipt able to
-    // clear them. `release`/`restart` also name a script or bundle call
-    // (`plot-deliver.sh --release`, `plot-restart-command.mjs`) that stays
-    // under the existing receipt below — only the HTTP form is final here.
-    // `release-approve` has no HTTP route yet, so its only form is the
-    // script call, and `plot-ask.mjs` writes its own receipt for that call
-    // before it decides — reusing the receipt check below would let that
-    // very call defeat the gate guarding it.
-    if (named) {
-      if (controllerInvocation(stripped) === 'release-approve') return finalControllerRefusal('release-approve', scriptDir);
-      const httpAction = controllerHttpAction(stripped);
-      if (
-        httpAction === 'release' || httpAction === 'restart' || httpAction === 'loose-delete'
-        || httpAction === 'needs-design' || httpAction === 'supersede' || httpAction === 'story-status'
-        || httpAction === 'release-finish' || httpAction === 'release-hold' || httpAction === 'release-hold-lift'
-        || httpAction === 'pr-hold' || httpAction === 'pr-hold-lift'
-      ) return finalControllerRefusal(httpAction, scriptDir);
+    // before git is read and with no receipt able to clear them. `release`
+    // also names a script call (`plot-deliver.sh --release`) that stays under
+    // the receipt below — only its HTTP form is final here. `plot-ask.mjs`
+    // writes its own receipt for `release-approve` before it decides, so a
+    // receipt check would let that very call defeat the gate guarding it.
+    if (action === 'release-approve') return finalControllerRefusal('release-approve', scriptDir);
+    const httpAction = controllerHttpAction(stripped);
+    if (httpAction !== null && !isWorkAction(httpAction) && isFinalHttpAction(httpAction)) {
+      return finalControllerRefusal(httpAction, scriptDir);
     }
 
-    // A merge of a held PR refuses from any checkout: before git is read for
-    // the arm and before the linked-worktree return, so a desk agent with a
-    // pinned merge meets the hold too.
-    if (named) {
-      const held = await prHoldRefusals(readings, stripped, cwd, scriptDir);
-      if (held.length > 0) return held.join('\n').trimEnd();
-    }
+    // A merge of a held PR refuses from any checkout: before git is read and
+    // before the linked-worktree return, so a desk agent meets the hold too.
+    const held = await prHoldRefusals(readings, stripped, cwd, scriptDir);
+    if (held.length > 0) return held.join('\n').trimEnd();
 
-    const unattended = process.env.PLOT_UNATTENDED === '1';
     const facts: ControllerGateReadings = {
-      named,
-      guarded: named && (controllerInvocation(stripped) !== null || unpinnedMerges(stripped).length > 0),
-      unattended,
-      underDesk: unattended && readings.desk(cwd),
+      named: true,
+      guarded: action !== null,
+      unattended: false,
+      underDesk: false,
       where: null,
       suite: 'unasked',
     };
-    if (controllerGateArm(facts) === 'allow') return null;
-
     let where: Where;
     try {
       where = await readings.where(cwd, scriptDir);
@@ -1131,84 +987,26 @@ export const controllerGateOf = (readings: ControllerReadings): Gate => ({
       return null;
     }
     const { root, linked } = where;
-    const read: ControllerGateReadings = {
-      ...facts,
-      where: { rootOk: root.ok, linked, rootHoldsMarker: root.ok && holdsMarker(root.value) },
-    };
-
-    let arm = controllerGateArm(read);
-    if (arm === 'ci-suite' && root.ok) {
-      try {
-        const { refuse } = await import('./local-checks.js');
-        let text = '';
-        const code = await refuse(root.value, scriptDir, stripped, (s) => {
-          text += s;
-        });
-        if (code === 3) return text.trimEnd();
-      } catch {
-        // A check against habit: a failure here allows, as the shell arm's ERR trap did.
-      }
-      arm = controllerGateArm({ ...read, suite: 'declined' });
-    }
-
-    if (arm === 'allow' || arm === 'worker-own-call') return null;
+    const arm = controllerGateArm({ ...facts, where: { rootOk: root.ok, linked, rootHoldsMarker: false } });
+    if (arm === 'worker-own-call') return null;
     if (arm === 'unverified-no-git' || !root.ok) {
       process.stderr.write('plot-controller-gate: no git here — controller routing went UNVERIFIED.\n');
       return null;
     }
-
-    const action = controllerInvocation(stripped);
-    const refusals = unpinnedMerges(stripped).map((program) => unpinnedMergeRefusal(scriptDir, program));
-    if (action === 'loose-delete' || action === 'needs-design' || action === 'supersede' || action === 'story-status' || action === 'release-finish'
-      || action === 'release-hold' || action === 'release-hold-lift' || action === 'pr-hold' || action === 'pr-hold-lift') {
-      refusals.unshift(finalControllerRefusal(action, scriptDir));
-    } else if (action !== null) {
-      if (!existsSync(join(root.value, '.plot', 'state'))) {
-        process.stderr.write(`plot-controller-gate: no .plot/state/ — controller routing went UNVERIFIED for ${action}.\n`);
-      } else {
-        const { actionReceiptsFile } = await import('@plot-pm/domain/adapters/action-receipts/action-receipts-file');
-        const cleared = await actionReceiptsFile(root.value).clears(action);
-        if (!(cleared.ok && cleared.value)) refusals.unshift(controllerRefusal(action, scriptDir, carriesSpikeFlag(stripped)));
-      }
+    if (action === null) return null;
+    if (hasNoReceipt(action)) return finalControllerRefusal(action, scriptDir);
+    if (!existsSync(join(root.value, '.plot', 'state'))) {
+      process.stderr.write(`plot-controller-gate: no .plot/state/ — controller routing went UNVERIFIED for ${action}.\n`);
+      return null;
     }
-    return refusals.length === 0 ? null : refusals.join('\n').trimEnd();
+    const { actionReceiptsFile } = await import('@plot-pm/domain/adapters/action-receipts/action-receipts-file');
+    const cleared = await actionReceiptsFile(root.value).clears(action);
+    return cleared.ok && cleared.value ? null : controllerRefusal(action, scriptDir, carriesSpikeFlag(stripped));
   },
   onError: 'refuse',
 });
 
 const controllerGate = controllerGateOf({ desk: underDesk, where: gitWhere, backend: hostBackend, prHold: prHoldReadingAt });
-
-/** What the role-deny gate reads from the world, so a test can replace it. */
-export interface RoleDenyReadings {
-  readonly defaultBranch: (cwd: string) => Promise<string>;
-  readonly currentBranch: (cwd: string, scriptDir: string) => Promise<string>;
-  /** The real path of the running gate bundle. */
-  readonly gatePath: () => string;
-  /** The real path of the working tree `cwd` lies in, `''` where it lies in none. */
-  readonly treeRoot: (cwd: string) => string;
-}
-
-/** The real path of this module's own file — the bundle a role's hook runs. */
-const ownGatePath = (): string => realpathSync(fileURLToPath(import.meta.url));
-
-/** The nearest directory at or above `cwd` that holds a `.git` entry (a checkout or a worktree), as a real path; `''` where none does. */
-const nearestTreeRoot = (cwd: string): string => {
-  let dir = realpathSync(cwd);
-  for (;;) {
-    if (existsSync(join(dir, '.git'))) return dir;
-    const parent = dirname(dir);
-    if (parent === dir) return '';
-    dir = parent;
-  }
-};
-
-/** The repository's default branch, `''` where git does not answer. */
-const gitDefaultBranch = async (cwd: string): Promise<string> => {
-  const { refsGit } = await import('@plot-pm/domain/adapters/refs/refs-git');
-  const { shellContext } = await import('@plot-pm/domain/adapters');
-  const read = await refsGit(shellContext(cwd)).defaultBranch();
-  return read.ok ? read.value : '';
-};
 
 /**
  * The `tool_input.file_path` or `tool_input.path` out of the hook JSON —
@@ -1226,79 +1024,15 @@ export const pathOf = (stdin: string): string => {
   }
 };
 
-/**
- * `role-deny`: a non-reviewer role's own gate — refuses a commit-status
- * write, a review run, a merge, a push to the default branch, a commit
- * message closing an issue, or a write to a path `rules/role-gate.ts`
- * protects (`.claude/**`, `scripts/check-*.sh`, `skills/plot/scripts/*-gate.sh`,
- * `skills/plot/scripts/board/**`, `.github/workflows/**`, and the role-deny
- * rule and this entry).
- *
- * The settings files run this bundle from `$PLOT_ROLE_GATE`, a path the role
- * start sets to the default branch's copy outside the role's tree, and deny
- * every call when it names no file. When this bundle's own real path lies
- * inside the working tree the hook's cwd is in, every call is refused: a gate
- * the role can rewrite is no gate.
- *
- * Only a role whose settings file wires this gate's name ever runs it — it is
- * not in {@link GATES}, so an unqualified `--all` never applies it to the
- * master agent or a desk worker. The path half reads `path`, a second stdin
- * field `run()` parses alongside `command` and passes through for this gate
- * alone; the five command predicates ignore it, the same way every other
- * gate here ignores the fields it does not read.
- */
-export const roleDenyGateOf = (readings: RoleDenyReadings): Gate & { readonly askPath: (path: string) => Promise<string | null> } => ({
-  name: 'role-deny',
-  wants: (command) => command !== '',
-  ask: async (command) => {
-    const cwd = process.cwd();
-    const gatePath = readings.gatePath();
-    if (gateInsideTree(gatePath, readings.treeRoot(cwd))) return gateInsideTreeRefusal(gatePath);
-    const scriptDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-    const [defaultBranch, currentBranch] = await Promise.all([
-      readings.defaultBranch(cwd),
-      readings.currentBranch(cwd, scriptDir),
-    ]);
-    return roleDeniesCommand(command, defaultBranch, currentBranch, roleOwnBranch(process.env.PLOT_ROLE_BRANCH ?? '', currentBranch));
-  },
-  askPath: async (path) => {
-    if (path === '') return null;
-    const gatePath = readings.gatePath();
-    if (gateInsideTree(gatePath, readings.treeRoot(process.cwd()))) return gateInsideTreeRefusal(gatePath);
-    return roleDeniesPath(path);
-  },
-  onError: 'refuse',
-});
-
-const roleDenyGate = roleDenyGateOf({
-  defaultBranch: gitDefaultBranch,
-  currentBranch: gitCurrentBranch,
-  gatePath: ownGatePath,
-  treeRoot: nearestTreeRoot,
-});
-
-/** The gates `--list` and `--all` enumerate — every gate the master agent's or a desk worker's own project hooks may run. */
+/** The gates `--list` and `--all` enumerate — the public gates every project's own hooks run. */
 export const GATES: readonly Gate[] = [
   bundleCommitGate,
-  briefNameGate,
   stateGate,
   sprintMemberGate,
   controllerGate,
   phaseGate,
   mainCheckoutGate,
-  briefPushGate,
 ];
-
-/**
- * Gates reachable only by naming them explicitly — never through `--list` or
- * `--all`. `role-deny` lives here, not in {@link GATES}: an unqualified
- * `--all` is this repository's own project-wide hook registration
- * (`plot-install-hooks.sh`, `plot-gates.sh`), run by the master agent and a
- * desk worker, and a pinned `gh pr merge --match-head-commit` that the
- * controller gate allows there must not be refused a second time by a gate
- * meant for a non-reviewer role agent's settings file alone.
- */
-export const NAME_ONLY_GATES: readonly Gate[] = [roleDenyGate];
 
 /** The exit codes the hook contract reads. */
 export const EXIT = { allow: 0, refuse: 2 } as const;
@@ -1372,22 +1106,26 @@ export const runGates = async (
   return code;
 };
 
-const readStdin = async (): Promise<string> => {
+/** Reads the hook JSON from stdin. */
+export const readStdin = async (): Promise<string> => {
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
   return Buffer.concat(chunks).toString('utf8');
 };
 
-/** The CLI: `--list`, `--all`, `--spawn-contract`, or gate names. Writes refusals to stderr. */
-export const run = async (argv: readonly string[]): Promise<number> => {
+/**
+ * The CLI an entry shares: `--list` prints the names of `gates`; `--all` runs
+ * `gates`; gate names run those of `gates` and `nameOnly` that match. Writes
+ * refusals to stderr.
+ *
+ * @param argv - the arguments after the script path.
+ * @param gates - the gates `--list` and `--all` enumerate.
+ * @param nameOnly - the gates only a name reaches.
+ * @returns the exit code.
+ */
+export const runEntry = async (argv: readonly string[], gates: readonly Gate[], nameOnly: readonly Gate[]): Promise<number> => {
   if (argv.includes('--list')) {
-    for (const gate of GATES) process.stdout.write(`${gate.name}\n`);
-    return EXIT.allow;
-  }
-  // SERVES WAVE 2 ONLY — this wave never calls it. A reader asks an installed
-  // gate's own number without loading its whole module graph (#2728).
-  if (argv.includes('--spawn-contract')) {
-    process.stdout.write(`${SPAWN_CONTRACT}\n`);
+    for (const gate of gates) process.stdout.write(`${gate.name}\n`);
     return EXIT.allow;
   }
   const names = argv.filter((a) => !a.startsWith('--'));
@@ -1396,12 +1134,17 @@ export const run = async (argv: readonly string[]): Promise<number> => {
   const stdin = await readStdin();
   const command = commandOf(stdin);
   const path = pathOf(stdin);
-  const gates = all ? GATES : [...GATES, ...NAME_ONLY_GATES];
-  return runGates(gates, all ? 'all' : names, command, (line) => process.stderr.write(`${line}\n`), path);
+  return runGates(all ? gates : [...gates, ...nameOnly], all ? 'all' : names, command, (line) => process.stderr.write(`${line}\n`), path);
 };
 
+/** The CLI: `--list`, `--all`, or gate names. Writes refusals to stderr. */
+export const run = async (argv: readonly string[]): Promise<number> => runEntry(argv, GATES, []);
+
 // Only when RUN, never when imported. `pathToFileURL` over the realpath, for
-// the reason `deliver.ts` records: `/tmp` is a symlink on macOS.
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+// the reason `deliver.ts` records: `/tmp` is a symlink on macOS. A bundle that
+// embeds this module defines `PLOT_EMBEDDED`, because there
+// every module's `import.meta.url` is the bundle's own.
+declare const PLOT_EMBEDDED: boolean | undefined;
+if (typeof PLOT_EMBEDDED === 'undefined' && process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   void endEntry(await run(process.argv.slice(2)));
 }

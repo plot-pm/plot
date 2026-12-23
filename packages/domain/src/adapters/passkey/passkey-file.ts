@@ -2,16 +2,16 @@ import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
 import {
   decodePasskeyStore,
   encodePasskeyStore,
   PASSKEY_VERSION,
   type PasskeyCredential,
   type PasskeyStore,
-} from '../../entities/passkey.js';
-import type { Passkey, PasskeyAssertion, PasskeyExpected, PasskeyOutcome } from '../../ports/passkey.js';
-import { passkeyVerdict } from '../../rules/passkey-verdict.js';
+} from '../../entities/passkey.ts';
+import type { Passkey, PasskeyAssertion, PasskeyExpected, PasskeyOutcome } from '../../ports/passkey.ts';
+import { passkeyVerdict } from '../../rules/passkey-verdict.ts';
 
 /** Where the credential lives under a repository root. */
 export const passkeyPath = (repoRoot: string): string =>
@@ -94,6 +94,18 @@ export const passkeyFile = (repoRoot: string): Passkey => {
       const held = await read();
       if (!held.ok) return failed();
       return write(withEntry(held.value, rpId, credential));
+    },
+    remove: async (rpId) => {
+      const text = await readText();
+      if (!text.ok) return failed();
+      if (text.value === null) return answered('absent' as const);
+      const store = decodePasskeyStore(text.value);
+      // A file that exists and does not parse is not an empty store: leave it for a person to read.
+      if (store === null) return failed();
+      if (!Object.hasOwn(store.credentials, rpId)) return answered('absent' as const);
+      const credentials = Object.fromEntries(Object.entries(store.credentials).filter(([id]) => id !== rpId));
+      const wrote = await write({ v: PASSKEY_VERSION, credentials });
+      return wrote.ok ? answered('removed' as const) : failed();
     },
     verify: async (assertion: PasskeyAssertion, expected: PasskeyExpected): Promise<PortResult<PasskeyOutcome>> => {
       const held = await read();

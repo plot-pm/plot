@@ -1,6 +1,17 @@
-import { checksUnaskableNote, ciDisplayName, pagePlanRefAgeSeconds } from '@plot-pm/domain';
+import { pagePlanRefAgeSeconds } from '@plot-pm/domain/rules/plan-ref-age';
 import { useEffect, useRef, useState } from 'react';
-import type { PlanSource } from '../../contract/schema.js';
+import type { PlanSource } from '../../contract/schema.ts';
+
+/** A CI system's display name as the connector supplies it, trimmed; `''` where none was supplied. */
+const ciDisplayName = (name: string): string => name.trim();
+
+/** The sentence the board says once when the host reports no check state for any pull request. */
+const checksUnaskableNote = (system: string): string => {
+  const name = ciDisplayName(system);
+  return name === ''
+    ? 'The host cannot report check states, so no build is known for any pull request here. This is a fact about the connector, not about the work.'
+    : `${name} reported no check state for any pull request here. This is a fact about the connector, not about the work.`;
+};
 
 /**
  * WHERE THE CARDS ABOVE CAME FROM — the board's plan estate, named and dated.
@@ -72,7 +83,7 @@ export function PlanSourceLine({
   frozen?: boolean;
   /**
    * Whether the host could not report checks for ANY pull request on this
-   * board — `checksUnaskable` over every card's PRs, decided in the domain.
+   * board — `checksUnaskableOn` over every card's PRs.
    *
    * ONE UNREACHABLE SERVICE IS NOT SEVENTY-TWO FINDINGS. A per-PR `checks not
    * asked` beside every number means *this pull request*; on a Jenkins team,
@@ -122,33 +133,7 @@ export function PlanSourceLine({
   //
   // Not amber: a host that carries no check rollup is a legitimate stack rather
   // than a fault in this run, the same reason a repo with no remote is reported
-  // and not scolded. The sentence is the domain's, so what this board claims
-  // about its own reach is asserted in a unit test rather than written here.
-  // Own clock, same shape as the Delivery footer's (`AgentList.tsx:577-601`):
-  // the server's age is true at the moment it was read and stale a second
-  // later, so this ticks forward on the page's own clock rather than
-  // re-printing a server number that ages in place.
-  //
-  // `receivedAtMs` resets to now whenever a NEW `ageSeconds` value arrives —
-  // identity-compared, so a resting poll that keeps returning the same number
-  // (a scan that has not run again yet) does not restart the clock from a
-  // value it already ticked past. It does not advance while `frozen`: a dead
-  // server stops sending new values, so the ref simply stops being reset, and
-  // the displayed age holds at whatever it last reached.
-  const receivedAtRef = useRef(Date.now());
-  const lastAgeRef = useRef(ageSeconds);
-  if (ageSeconds !== lastAgeRef.current) {
-    lastAgeRef.current = ageSeconds;
-    receivedAtRef.current = Date.now();
-  }
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (frozen || ageSeconds === null) return;
-    const id = setInterval(() => setNow(Date.now()), 1_000);
-    return () => clearInterval(id);
-  }, [frozen, ageSeconds]);
-  const displayAgeSeconds = pagePlanRefAgeSeconds(ageSeconds, receivedAtRef.current, frozen ? receivedAtRef.current : now);
-
+  // and not scolded.
   const ciName = ciDisplayName(ci);
   const checksLine = checksUnaskable ? (
     <p
@@ -162,6 +147,31 @@ export function PlanSourceLine({
         : `Checks not asked — ${ciName} reports none for any pull request here.`}
     </p>
   ) : null;
+
+  // Own clock, same shape as the Delivery footer's (`AgentList.tsx:577-601`):
+  // the server's age is true at the moment it was read and stale a second
+  // later, so this ticks forward on the page's own clock rather than
+  // re-printing a server number that ages in place.
+  //
+  // `receivedAtMs` resets to now whenever a NEW `ageSeconds` value arrives —
+  // identity-compared, so a resting poll that keeps returning the same number
+  // (a scan that has not run again yet) does not restart the clock from a
+  // value it already ticked past. It does not advance while `frozen`: the
+  // interval stops, so `now` holds the last tick, and the displayed age holds
+  // at the value it last counted.
+  const receivedAtRef = useRef(Date.now());
+  const lastAgeRef = useRef(ageSeconds);
+  if (ageSeconds !== lastAgeRef.current) {
+    lastAgeRef.current = ageSeconds;
+    receivedAtRef.current = Date.now();
+  }
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (frozen || ageSeconds === null) return;
+    const id = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(id);
+  }, [frozen, ageSeconds]);
+  const displayAgeSeconds = pagePlanRefAgeSeconds(ageSeconds, receivedAtRef.current, now);
 
   const recordLines = (
     <>

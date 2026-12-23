@@ -16,13 +16,11 @@ import {
   tupleFromPlan,
   tupleFromRow,
   tupleFromSlice,
-} from '../../src/app/lib/tuple-row.js';
+} from '../../src/app/lib/tuple-row.ts';
 import {
   AgentRowSchema, IssueRowSchema, RowKindSchema,
   type AgentRow, type IssueRow, type RowKind,
-} from '../../src/contract/schema.js';
-import { rowKind, rowsFromPulse, RELEASE_BRANCH } from '../../src/server/fleet.js';
-import type { FleetReading } from '../../src/contract/schema.js';
+} from '../../src/contract/schema.ts';
 import { planIndexOf } from '@plot-pm/domain';
 
 /**
@@ -45,49 +43,6 @@ const row = (over: Partial<AgentRow> = {}): AgentRow => AgentRowSchema.parse({
 const issue = (over: Partial<IssueRow> = {}): IssueRow => IssueRowSchema.parse({
   number: 228, title: 'Fleet scan asks the host once per branch',
   url: 'https://host/issues/228', ageMinutes: 1440, ...over,
-});
-
-describe('rowKind — the server\'s judgement about what a row is about', () => {
-  it('marks an idea branch\'s PR as a PLAN, whatever the draft flag says', () => {
-    // *"Technically this is also a PR but we need to detect that this is a plan
-    // approval PR and show it as a plan"* — and *"it could be a draft PR but it
-    // does not have to be, the branch name gives it away."*
-    //
-    // The BRANCH NAME is the whole test, and `rowKind` never receives the draft
-    // flag at all — which is the strongest form of that independence. A plan PR
-    // ready for review is still a plan: the act it wants is approval, performed
-    // by `plot-approve.sh` on a plan and no branch, not the review a `pr` row
-    // asks for.
-    expect(rowKind('idea/a-wave-is-a-thing-not-a-label', true, false)).toBe('plan');
-    // A CONFLICTING plan PR is still a plan. Ordered above the conflict arm on
-    // purpose: what it wants is approval, not a rebase.
-    expect(rowKind('idea/a-wave-is-a-thing-not-a-label', true, true)).toBe('plan');
-  });
-
-  it('calls an idea branch a PLAN with no PR at all', () => {
-    // Reversed 2026-08-21: *"Ein plan Branch (idea/) mit oder ohne PR ist ein
-    // PLAN"*. The branch holds markdown and nothing else, so it IS a plan before
-    // anyone opens a draft PR on it. Whether a review has been asked for is the
-    // row's status; what the row IS is its kind.
-    expect(rowKind('idea/some-plan', false, false)).toBe('plan');
-  });
-
-  it('keeps a release a release, which the idea arm cannot outrank', () => {
-    // The two cannot both match, and the order records that rather than relying
-    // on it: a release branch is never an idea branch.
-    expect(rowKind('changeset-release/main', true, false)).toBe('release');
-  });
-
-  it('leaves every other branch exactly as it was', () => {
-    // The arm is NARROW — a prefix `/plot-idea` itself writes, and nothing else
-    // moves. A repo that renames the prefix gets `pr`, which is the behaviour
-    // from before this arm existed rather than a wrong answer.
-    expect(rowKind('feature/x', true, false)).toBe('pr');
-    expect(rowKind('feature/x', true, true)).toBe('branch');
-    expect(rowKind('feature/x', false, false)).toBe('branch');
-    // Not a prefix MATCH inside the name — `idea/` has to lead.
-    expect(rowKind('feature/an-idea/x', true, false)).toBe('pr');
-  });
 });
 
 describe('the contract carries all eight kinds', () => {
@@ -135,103 +90,6 @@ describe('the contract carries all eight kinds', () => {
 });
 
 describe('the server decides the kind, and the renderer reads it', () => {
-  const pulse: FleetReading = {
-    main: 'main', head: 'abc', plans: [{
-      file: '2026-08-20-a-plan.md', phase: 'approved',
-      slices: [{
-        name: 'Shaped', verdict: 'eligible',
-        branches: [
-          { branch: 'feature/plain', state: 'open', deferred: false },
-          { branch: 'feature/clashing', state: 'wip', deferred: false,
-            conflicts: ['a.ts'], conflicts_known: true },
-        ],
-      }],
-    }],
-    summary: { plans: 1, waves: 1, branches: 2, claimed: 0, eligible: 1, blocked: 0, deferred: 0 },
-  } as never;
-  const ages = new Map<string, number | null>([
-    ['feature/plain', 10], ['feature/clashing', 20],
-  ]);
-  const pr = (over: Record<string, unknown> = {}) => ({
-    number: 57, head: 'feature/plain', state: 'OPEN', draft: false, checks: 'green',
-    mergeable: 'mergeable', review: '', url: 'https://host/pr/57', ...over,
-  }) as never;
-
-  it('calls a branch in a wave a WAVE, open PR or not', () => {
-    // THE RANK CHANGED ON 2026-08-21, because a wave is the SUBJECT and a PR is
-    // the vehicle it rides on — *"Sie sind nicht der Gegenstand, sie sind das
-    // Vehikel"*, Ein Team, ein Plan, viele Agenten (Quatico, 2026). A wave is the
-    // process construct that carries a plan forward, `plan → wave → branch`; the
-    // PR is an event at the branch while that wave is carried out.
-    //
-    // `feature/plain` sits in the wave `Shaped` AND carries an open PR, which is
-    // exactly the collision the rank decides. The PR has not gone anywhere — it
-    // is a link in slot 4 and a status in slot 5. What changed is which of the
-    // two the row is ABOUT.
-    //
-    // Corroborating, not deciding: the measurement once cited FOR `pr` inverts on
-    // reading — *67 of 80 rows carry BOTH a branch and a PR*, so `pr` separates
-    // almost nothing.
-    const rows = rowsFromPulse(pulse, ages, 'plot', 30, new Map([['feature/plain', pr()]]));
-    expect(rows.find((r) => r.branch === 'feature/plain')!.kind).toBe('wave');
-  });
-
-  it('still calls a branch with a PR and NO wave a pr', () => {
-    // The `pr` arm survives, one rank lower: it answers for a branch nobody has
-    // sliced into a wave. Without this the change above would read as *the pr
-    // kind was deleted*, and it was not.
-    // *"Ein PR der einen Branch hat der zu keinem Plan gehört ist ein PR."* The
-    // test is the PLAN, so this asserts the arm directly rather than by emptying
-    // a wave's name — a branch under a plan is a wave whatever its wave is called.
-    expect(rowKind('feature/plain', true, false, '')).toBe('pr');
-  });
-
-  it('calls a CONFLICTING branch a branch, even with an open PR', () => {
-    // No PR resolves a conflict: the reader has to go to the branch and rebase.
-    // This is the one arm that overrides an open PR, and it is why the kind
-    // cannot be `row.pr ? 'pr' : 'branch'`.
-    const prs = new Map([['feature/clashing', pr({ head: 'feature/clashing' })]]);
-    const rows = rowsFromPulse(pulse, ages, 'plot', 30, prs);
-    expect(rows.find((r) => r.branch === 'feature/clashing')!.kind).toBe('branch');
-  });
-
-  it('calls a branch in a NAMED WAVE a wave, even with no PR', () => {
-    // THE FOURTH TEST, added 2026-08-21: *"we should only see a branch row if the
-    // branch does not carry a wave, and … does not carry a draft plan, and …
-    // does not have a PR, and … is not a release branch."*
-    //
-    // This asserted `branch`, written when a wave was a string on a row rather
-    // than a kind. `feature/plain` sits in the wave `Shaped` in this fixture, so
-    // the wave is what the row is ABOUT — a branch cut for a wave is that wave's
-    // work, and the count of branches in it is a fact about how the plan was
-    // written.
-    const rows = rowsFromPulse(pulse, ages, 'plot', 30);
-    expect(rows.find((r) => r.branch === 'feature/plain')!.kind).toBe('wave');
-  });
-
-  it('marks the release branch, which reaches the board as one more open PR', () => {
-    // THE ROW NOBODY SHOULD MERGE BY REFLEX. It arrives through the planless
-    // loop — no plan names it — and without the mark it renders as an ordinary
-    // PR awaiting review. This is the case a renderer-side derivation would
-    // have to hardcode or misclassify, which is the whole argument for the
-    // field.
-    const prs = new Map([['changeset-release/main',
-      pr({ head: 'changeset-release/main', number: 300 })]]);
-    const rows = rowsFromPulse(pulse, ages, 'plot', 30, prs);
-    expect(rows.find((r) => r.branch === 'changeset-release/main')!.kind).toBe('release');
-  });
-
-  it('keeps the release arm above the PR arm, whatever else is true', () => {
-    // Ordering, stated directly: a conflicting release is still a release. The
-    // mark exists to stop a reflex merge, so it cannot be outranked by an arm
-    // that would claim the row for another reason.
-    expect(rowKind('changeset-release/main', true, true)).toBe('release');
-    expect(rowKind('changeset-release/main', false, false)).toBe('release');
-    expect(RELEASE_BRANCH.test('changeset-release/main')).toBe(true);
-    // And it does not catch a branch that merely mentions the word.
-    expect(RELEASE_BRANCH.test('feature/changeset-release-notes')).toBe(false);
-  });
-
   it('never re-decides the kind in the projection', () => {
     // The judgement is the SERVER's, made once where it holds both facts. A
     // projection forming a second opinion is the defect the field exists to
@@ -977,14 +835,6 @@ describe('every kind fills all six slots', () => {
     expect(unmeasured.status).toBe('working');
   });
 
-  it('names liveness by start time on a desk with no token, and nothing on a desk with one', () => {
-    const startTime = tupleFromRow(row({ kind: 'agent', worker: 'running', worker_activity: 'working', worker_basis: 'start-time' }));
-    const token = tupleFromRow(row({ kind: 'agent', worker: 'running', worker_activity: 'working', worker_basis: 'token' }));
-    expect(startTime.status).toBe('working · liveness by start time');
-    expect(token.status).toBe('working');
-    expect(token.status).not.toContain('liveness by start time');
-  });
-
   it('falls back to the branch state where the worker state says nothing', () => {
     // `none` and `elsewhere` are not activity — the first means no worker, the
     // second that this machine has nowhere to look. Printing a word about a
@@ -1225,9 +1075,9 @@ describe('no host call is added', () => {
     // to arrive by replacing the first. The allowlist is what the guard means.
     const imports = src.match(/^import .*$/gm) ?? [];
     expect(imports.length).toBeGreaterThan(0);
-    // `./glyphs.js` is the board's glyph table: constant path data, no import of its own.
+    // `./glyphs.ts` is the board's glyph table: constant path data, no import of its own.
     for (const line of imports) {
-      expect(line, line).toMatch(/contract\/schema\.js|@plot-pm\/domain|'\.\/glyphs\.js'/);
+      expect(line, line).toMatch(/contract\/schema\.ts|@plot-pm\/domain|'\.\/glyphs\.ts'/);
     }
   });
 });

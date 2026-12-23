@@ -4,7 +4,7 @@
  * @concept local-checks-base
  */
 
-import { SPRINT_BRANCH_PREFIX } from './slice-base.js';
+import { SPRINT_BRANCH_PREFIX } from './slice-base.ts';
 
 /** One branch the change may have been cut from, with how far HEAD sits past it. */
 export interface BaseCandidate {

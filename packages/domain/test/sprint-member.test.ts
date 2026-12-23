@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
   addSprintMember, deferSprintMember, removeSprintMember, type SprintFile, type SprintMemberContext,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * `addSprintMember`, `deferSprintMember` and `removeSprintMember` tested at

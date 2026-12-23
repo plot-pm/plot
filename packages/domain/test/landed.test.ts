@@ -5,7 +5,7 @@ import {
   openPr,
   type LookupReading,
   type PrReadings,
-} from '../src/rules/landed.js';
+} from '../src/rules/landed.ts';
 
 const readings = (merged: LookupReading, open: LookupReading): PrReadings => ({ merged, open });
 

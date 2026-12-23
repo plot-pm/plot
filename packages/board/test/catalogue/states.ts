@@ -1,11 +1,11 @@
-import { agent, board, card, column, fleet, row, sprint, story, slice } from './build.js';
+import { agent, board, card, column, fleet, row, sprint, story, slice } from './build.ts';
 import {
   BOARD_PHASES, ELIGIBLE_NOTE, RowKindSchema,
   type Board, type Fleet, type RowKind,
-} from '../../src/contract/schema.js';
-import { planFactsOf } from '../../src/server/plan-facts.js';
-import { stateFor } from '../fixtures/card-controls.js';
-import { withTicketFacts } from './ticket-lanes.js';
+} from '../../src/contract/schema.ts';
+import { planFactsOf } from '../../src/server/plan-facts.ts';
+import { stateFor } from '../fixtures/card-controls.ts';
+import { withTicketFacts } from './ticket-lanes.ts';
 
 /**
  * THE CATALOGUE — every state a test can ask for, by name.
@@ -708,19 +708,19 @@ const aWholeSmallEstate = (): Scenario => ({
       // back-reference, so joining on the card's field showed 5 of 19. A sprint
       // with a file is authoritative about who is in it.
       sprint({
-        slug: 'spring-planting', title: 'Spring planting', phase: 'active',
+        slug: 'spring-planting', title: 'Spring planting', phase: 'Active',
         members: [
           { slug: 'plant-tomatoes', tier: 'must', checked: false },
           { slug: 'fix-leaky-hose', tier: 'must', checked: false },
         ],
       }),
       sprint({
-        slug: LONG_SPRINT, title: LONG_SPRINT, phase: 'active',
+        slug: LONG_SPRINT, title: LONG_SPRINT, phase: 'Active',
         members: [{ slug: 'drip-irrigation', tier: 'should', checked: false }],
       }),
-      sprint({ slug: 'summer-harvest', title: 'Summer harvest', phase: 'active' }),
+      sprint({ slug: 'summer-harvest', title: 'Summer harvest', phase: 'Active' }),
       sprint({
-        slug: 'autumn-tidy', title: 'Autumn tidy', phase: 'closed',
+        slug: 'autumn-tidy', title: 'Autumn tidy', phase: 'Closed',
         members: [
           { slug: 'harvest-apples', tier: 'must', checked: true },
           { slug: 'lettuce-bolted', tier: 'must', checked: true },
@@ -902,13 +902,10 @@ const aBoardThatCanAct = (): Scenario => ({
  * | `feature/seed-trays` | Work items › Being built, Fleet › Working | a claimed branch with a running agent |
  * | `feature/cold-frame` | Work items › Queued | an open, unclaimed slice |
  * | `s-free` | Fleet › Free | a running agent with no branch |
- * | `machine` | the Machine line, amber | `tight` headroom and a host bucket at 8% |
  * | tickets 41, 42 | Tickets | `issueAnswer: 'answered'`, both assigned to the reader |
  *
  * The header's Release group reads the release scope and not the my-sprint scope:
- * the my-sprint scope needs the *My sprint* chip, which is a click and not a payload. The bucket keeps 400
- * requests rather than 0, because an exhausted window blocks every running loop
- * agent on the rate limit and empties Fleet › Working.
+ * the my-sprint scope needs the *My sprint* chip, which is a click and not a payload.
  */
 const everyDeliverySection = (): Scenario => {
   const ME = 'gardener';
@@ -997,16 +994,35 @@ const everyDeliverySection = (): Scenario => {
       ],
       autoReview: false,
       sprints: [deliveredSprint],
-      machine: {
-        headroom: 'tight', load1: 7.8, cores: 8,
-        host: { connector: 'github', buckets: [{ bucket: 'core', limit: 5000, remaining: 400, resetAt: Date.now() + 30 * 60_000 }] },
-      },
       issueAnswer: 'answered',
       issues: tickets,
       // `host-login` lets the reader's own login match an assignee, so both tickets read as theirs.
       waiting: { tickets, shown: tickets.length, hidden: 0, unassigned: 0, assignedToOthers: 0, complete: true, notice: null, source: { service: 'github', match: 'host-login' } },
     }),
   };
+};
+
+/**
+ * A PLAN WITH TWENTY SLICES: `every-delivery-section` with a third sprint plan, `bed-long`, whose 20 slices are 6 merged and
+ * 14 not started. Above 12 counted slices its Slices cell draws one proportional fill per state, inside its column.
+ */
+const aPlanWithTwentySlices = (): Scenario => {
+  const base = everyDeliverySection();
+  const LONG = 'bed-long';
+  const sprints = base.fleet.sprints!.map((sp) => ({
+    ...sp,
+    counts: { ...sp.counts, total: sp.counts.total + 1 },
+    members: [...sp.members, { slug: LONG, text: '', tier: 'must' as const, checked: false, known: true }],
+  }));
+  const long = Array.from({ length: 20 }, (_, i) => (i < 6
+    ? slice({ plan: LONG, name: `Row ${i + 1}`, branches: [], verdict: 'complete', section: 'done', complete: true, planSliceCount: 20, merge: 'merged' })
+    : slice({ plan: LONG, name: `Row ${i + 1}`, branches: [`feature/long-row-${i + 1}`], verdict: 'eligible', section: 'not-started', complete: false, planSliceCount: 20 })));
+  // A not-started slice is read from its row; without one it reads `unread` and falls outside the count.
+  const rows = Array.from({ length: 14 }, (_, i) => row({
+    branch: `feature/long-row-${i + 7}`, plan: LONG, planFile: `2026-11-01-${LONG}.md`, wave: `Row ${i + 7}`, state: 'open', group: 'not-started',
+    branchUrl: `${GH}feature/long-row-${i + 7}`, ageMinutes: 60,
+  }));
+  return { ...base, fleet: { ...base.fleet, sprints, rows: [...base.fleet.rows, ...rows], slices: [...base.fleet.slices, ...long] } };
 };
 
 /**
@@ -1074,7 +1090,7 @@ const aSprintThatDeliversAndFinds = (): Scenario => {
  * count their rows.
  */
 const PHONE_SPRINT = sprint({
-  slug: 'plot-runs-axsy-unattended', title: 'Plot runs axsy unattended', phase: 'active', release: '2.42.0',
+  slug: 'plot-runs-axsy-unattended', title: 'Plot runs axsy unattended', phase: 'Active', release: '2.42.0',
   members: [
     { slug: 'phone-design-plan', tier: 'must', checked: false },
     { slug: 'phone-delivered-plan', tier: 'must', checked: true },
@@ -1235,6 +1251,7 @@ export const SCENARIOS = {
   'a-whole-small-estate': aWholeSmallEstate,
   'an-empty-estate': anEmptyEstate,
   'every-delivery-section': everyDeliverySection,
+  'a-plan-with-twenty-slices': aPlanWithTwentySlices,
   'a-sprint-that-delivers-and-finds': aSprintThatDeliversAndFinds,
   'the-board-at-phone-width': theBoardAtPhoneWidth,
 } satisfies Record<string, () => Scenario>;

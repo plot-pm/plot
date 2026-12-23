@@ -24,7 +24,7 @@
 #         printed order — the number is a label and the marker is the
 #         boundary.
 #         The report is terminated by a machine-countable summary line:
-#             summary: drift=0 merged_not_delivered=0 stale=0 claims=0 attention=0 concurrent=0 unreleased_delivered=0 uncut_slices=0 prose_slice_names=0 unplanned_members=0 sprint_unset=0 sprint_mismatch=0 stale_tally=0 index_drift=0 double_claims=0 rounds_drift=0 sprint_index_drift=0 sprint_shipped=0 stated_waits=0 unclaimed_work=0 merged_refs=0 desks=0 no_changeset=0 open_issues=0 unread_headings=0 unread_waits=0 unread_heading_items=0 unread_branch_items=0 pr_source=gh main=main
+#             summary: drift=0 merged_not_delivered=0 stale=0 claims=0 attention=0 concurrent=0 unreleased_delivered=0 uncut_slices=0 prose_slice_names=0 unplanned_members=0 sprint_unset=0 sprint_mismatch=0 stale_tally=0 index_drift=0 double_claims=0 rounds_drift=0 sprint_index_drift=0 sprint_shipped=0 stated_waits=0 unclaimed_work=0 merged_refs=0 no_changeset=0 open_issues=0 unread_headings=0 unread_waits=0 unread_heading_items=0 unread_branch_items=0 pr_source=gh main=main
 #         Consumers that only need counts (the /plot dispatcher's hygiene
 #         line, /plot-reconcile's Automation Output) read that one line.
 # Designed for small-model consumption: mechanical enumeration, no judgment.
@@ -66,8 +66,8 @@
 #   7. Uncut slices           — a `### ` wave heading carrying MORE THAN ONE
 #                                 branch line. A wave holds exactly one branch
 #                                 (MANIFESTO.md); one holding several is a shape
-#                                 /plot-reslice can repair. ACTIONABLE BUT
-#                                 NON-BLOCKING — someone runs /plot-reslice, so
+#                                 a person repairs by hand. ACTIONABLE BUT
+#                                 NON-BLOCKING — a person splits it, so
 #                                 it sits before index drift, and it is kept out
 #                                 of the `attention` count for the same reason
 #                                 index drift is: nothing is blocked by a shape
@@ -271,6 +271,10 @@
 #                                 its own counter, `unread_branch_items=`, and
 #                                 /plot-deliver's gate reads it from ABOVE the
 #                                 marker rather than through `attention=`.
+#                                 An item is silent where it carries
+#                                 `<!-- deferred: … -->` or `<!-- moved -->`,
+#                                 or where a claim in the repository it names
+#                                 reads every branch token on it.
 #
 # Configuration is read via plot-config.sh from the adopting project's
 # `## Plot Config` (Plan directory, Active index, Delivered index, Branch
@@ -319,6 +323,8 @@ cfg() { "$script_dir/plot-config.sh" get "$1" "${2:-}"; }
 # returning the count on stdout: the per-item lines ARE this function's
 # printed report, so a caller cannot capture the count with $(...) without
 # swallowing them too.
+# Prints TEXT through %b, or FALLBACK and a newline where TEXT is empty.
+print_or() { if [ -n "$1" ]; then printf '%b' "$1"; else echo "$2"; fi; }
 report_unread_pairs() {
   local field=$1 keys=$2 fmt=$3 none_msg=$4 f k1 k2 k3
   REPORT_UNREAD_PAIRS_N=0
@@ -672,106 +678,32 @@ plan_branches() { # $1=plan file path
 }
 
 # ---------------------------------------------------------------------------
-# The merged-PR list — the PR index first, the host for what it cannot answer.
+# The merged-PR list, asked of the host.
 #
 # FOUR SECTIONS ASK ONE QUESTION of this list: *did a PR with this head merge?*
-# Section 2 asks it of every branch an Approved plan names, sections 3, 19 and
-# 20 of every remote branch, and section 21 of every worktree's branch. That set
-# is known here, after the plans are parsed, and not before — which is why the
-# list is loaded here rather than beside the open list.
+# Section 2 asks it of every branch an Approved plan names, and sections 3, 19
+# and 20 of every remote branch.
 #
-# THE INDEX IS ASKED FIRST, through `board/plot-pr-index-lookup.mjs`, the bundle
-# `plot-impl-status.sh` already reads it with. Never `jq` over the file:
-# `decodePrIndex` owns the version check, and a second reader drifts the first
-# time `PR_INDEX_VERSION` moves. The bundle resolves the store from
-# `--git-common-dir` and honours `PLOT_PR_INDEX_HOME`, so a desk reads the same
-# file as the main checkout.
-#
-# ONLY A MERGED ROW IS TAKEN, because a merged PR cannot revert on the host —
-# `PLOT_TERMINAL_CACHE`'s licence, adopted whole. The bundle answers `ask` for
-# anything else, and for a branch the store holds no row for: `complete: false`
-# records that a missing row may never have been seen, so absence is a reason to
-# ask and never an answer.
-#
-# THE HOST IS ASKED ONCE, AS BEFORE, UNLESS THE INDEX ANSWERED EVERY BRANCH.
-# One unanswered branch costs the same single bundled call it always cost; a
-# per-branch fallback would cost more than the list it replaces. So the saving
-# is the whole call or nothing, and it is whole only when no asked branch is
-# still in flight.
-#
-# WHERE BOTH ANSWER, THE LIST IS THEIR UNION, the host's lines first. The host
-# page stops at `MERGED_PR_LIMIT`; the store holds every merged PR a board has
-# seen, older ones included, and each of its merged rows is true. Host lines
-# first keeps `merged_pr_for_branch` naming the PR the host named, so a store
-# adds findings and never changes one. The truncation note still counts the
-# host page alone, because that is the page that was cut.
-#
-# A STALE INDEX ROW CANNOT SHADOW A FRESHER HOST ANSWER. Only MERGED rows enter
-# the union, and a merged PR cannot revert, so no later host answer contradicts
-# one. The host page lists merged PRs only: a head missing from it says nothing
-# about that head, so it has no answer an index row could hide. Where both name
-# a head, the host's line is first and `merged_pr_for_branch` prints its number.
-#
-# IT READS AND NEVER WRITES. What the host answered here is not folded back into
-# the store: a second writer beside the board races, since `rename` makes each
-# write atomic and not the read-fold-write sequence around it.
-#
-# NOT ASKED UNDER `--offline`/`--no-pr` OR ON A FAILED OPEN LIST, which is when
-# the host call was never made either. Those runs report exactly what they
-# reported before the index existed, and sections 20 and 21 are gated on
-# `pr_reliable` in both, so a store could not reach them there anyway.
-#
-# A MISSING BUNDLE, A NODE THAT WILL NOT RUN, OR NO STORE all leave the index
-# answer empty, and the host is asked exactly as before.
-merged_asked_branches() { # → the branches the sections ask about, one per line
-  {
-    printf '%s\n' "$all_branches"
-    printf '%s\n' "$plan_rows" | awk -F"$US" '$2 == "approved" { print $6 }' | tr ' ' '\n'
-    git worktree list --porcelain 2>/dev/null | sed -n 's#^branch refs/heads/##p'
-  } | awk -v m="$MAIN" 'NF && $0 != m && $0 !~ /^release\// && !seen[$0]++'
-}
-
+# NOT ASKED UNDER `--offline`/`--no-pr` OR ON A FAILED OPEN LIST. Section 20
+# is gated on `pr_reliable`.
 load_merged_pr_heads() {
-  local asked index_heads="" host_heads="" out lookup unanswered
+  local out
   [ "$pr_reliable" = 1 ] || return 0
-
-  asked=$(merged_asked_branches)
-  unanswered=$(printf '%s\n' "$asked" | grep -c .)
-  lookup="$script_dir/board/plot-pr-index-lookup.mjs"
-  if [ -n "$asked" ] && [ -f "$lookup" ] && command -v node >/dev/null 2>&1; then
-    # One query per branch, `-<TAB><branch>`: match the branch against merged
-    # heads. An answered line is `<number>\t<state>\t<draft>\t<url>\t<head>`,
-    # an unanswered one `-\task\t...`; only the first carries a number.
-    index_heads=$(printf '%s\n' "$asked" | sed 's/^/-	/' \
-      | node "$lookup" "$MERGED_HOST_ENV" 2>/dev/null \
-      | awk -F'\t' '$1 ~ /^[0-9]+$/ && $2 == "MERGED" { print $1 " " $5 }')
-    if [ -n "$index_heads" ]; then
-      unanswered=$(printf '%s\n' "$asked" \
-        | awk 'NR == FNR { sub(/^[0-9]+ /, ""); have[$0] = 1; next } !have[$0]' \
-            <(printf '%s\n' "$index_heads") - \
-        | grep -c .)
-    fi
+  # Bundled: ONE call for all plans, so cost is constant in plan count. A
+  # failure here is TOLERATED and always was — the merged list feeds advisory
+  # checks, and section 2 says so in its own note when the heads are missing.
+  # STDERR IS KEPT: `plot-host.sh` already decides completeness
+  # (`pr_list_report_truncation`) and prints it as "possibly truncated" —
+  # reading that carries the adapter's verdict rather than re-deriving it.
+  local host_err=""; plot_tmpfile host_err reconcile-merged-list-err || host_err=""
+  if [ -n "$host_err" ] && out=$(PLOT_HOST="$MERGED_HOST_ENV" bash "$MERGED_HOST_SCRIPT" pr-list --state merged --limit "$MERGED_PR_LIMIT" $MERGED_REPO_ARGS </dev/null 2>"$host_err"); then
+    merged_pr_heads=$(printf '%s' "$out" | jq -r 'select(.number != null) | "\(.number) \(.head)"' 2>/dev/null)
   fi
-
-  if [ "$unanswered" -gt 0 ]; then
-    # Bundled: ONE call for all plans, so cost is constant in plan count. A
-    # failure here is TOLERATED and always was — the merged list feeds advisory
-    # checks, and section 2 says so in its own note when the heads are missing.
-    # STDERR IS KEPT: `plot-host.sh` already decides completeness
-    # (`pr_list_report_truncation`) and prints it as "possibly truncated" —
-    # reading that carries the adapter's verdict rather than re-deriving it.
-    local host_err=""; plot_tmpfile host_err reconcile-merged-list-err || host_err=""
-    if [ -n "$host_err" ] && out=$(PLOT_HOST="$MERGED_HOST_ENV" bash "$MERGED_HOST_SCRIPT" pr-list --state merged --limit "$MERGED_PR_LIMIT" $MERGED_REPO_ARGS </dev/null 2>"$host_err"); then
-      host_heads=$(printf '%s' "$out" | jq -r 'select(.number != null) | "\(.number) \(.head)"' 2>/dev/null)
-    fi
-    # Bitbucket only: GitHub's note keeps naming `MERGED_PR_LIMIT` (its
-    # honoured ceiling), so the count is read only on that backend — off the
-    # same stderr line plot-host.sh already wrote, not a second call.
-    [ -n "$host_err" ] && grep -q 'possibly truncated' "$host_err" 2>/dev/null && { MERGED_PR_TRUNCATED=1; [ "$MERGED_HOST_ENV" = bitbucket ] && MERGED_PR_TRUNCATED_COUNT=$(grep -oE '\([0-9]+ rows' "$host_err" | grep -oE '[0-9]+' | head -1); }
-    rm -f "$host_err"
-  fi
-
-  merged_pr_heads=$(printf '%s\n%s\n' "$host_heads" "$index_heads" | grep .)
+  # Bitbucket only: GitHub's note keeps naming `MERGED_PR_LIMIT` (its
+  # honoured ceiling), so the count is read only on that backend — off the
+  # same stderr line plot-host.sh already wrote, not a second call.
+  [ -n "$host_err" ] && grep -q 'possibly truncated' "$host_err" 2>/dev/null && { MERGED_PR_TRUNCATED=1; [ "$MERGED_HOST_ENV" = bitbucket ] && MERGED_PR_TRUNCATED_COUNT=$(grep -oE '\([0-9]+ rows' "$host_err" | grep -oE '[0-9]+' | head -1); }
+  rm -f "$host_err"
 }
 load_merged_pr_heads
 
@@ -816,14 +748,6 @@ claim_age_days() { # $1=branch → integer days
   now=$(date -u +%s)
   echo $(( (now - when) / 86400 ))
 }
-
-# Branches the plans gave up, one `branch<TAB>plan<TAB>date` row each, from
-# `branchGivenUpBy` (the reaper's rule) through `board/plot-given-up.mjs`: once
-# per reconcile pass. Absent is not false — no bundle, no node, no plans or a
-# failing bundle leave it empty, and every branch keeps its other classification.
-GIVEN_UP=$(printf '%s\n' "$plan_json" | node "$script_dir/board/plot-given-up.mjs" "$ACTIVE_DIR" 2>/dev/null) || GIVEN_UP=""
-# $1=branch → "kept by <plan file> (deferred <date>)" when the plans gave it up, else nothing
-given_up_row() { printf '%s\n' "$GIVEN_UP" | awk -F'\t' -v b="$1" '$1 == b { n = split($2, p, "/"); print "kept by " p[n] " (deferred " $3 ")"; exit }'; }
 
 # Is this branch an ANCESTOR of some open PR's head — work in flight on a
 # stack, rather than work nobody picked up? Echoes the PR number of the first
@@ -897,7 +821,7 @@ contained_in_open_pr() { # $1=branch → PR number, or empty
 #
 # NO ASSOCIATIVE ARRAY. `declare -A` is bash 4 and macOS ships bash 3.2, so a
 # script using one does not run for an operator on a stock Mac — it fails to
-# parse, rather than misbehaving. `test/reconcile/mergequeue.test.mjs` gates
+# parse, rather than misbehaving. `test/reconcile/mergequeue.test.ts` gates
 # this and its own comment names the trap: CI runs bash 5, so no fixture
 # catches it. The index is therefore one newline-delimited string per
 # directory, "\n<target>\t<link>" per entry, read with parameter expansion.
@@ -958,7 +882,6 @@ n_drift=0; n_mnd=0; n_stale=0; n_att=0; n_conc=0; n_claims=0; n_unrel=0
 n_unsliced=0; n_prose=0; n_unplanned_members=0; n_sprint_unset=0; n_sprint_mismatch=0
 n_stale_tally=0; n_idx=0; n_double=0
 n_rounds_drift=0; n_sprint_idx=0; n_sprint_ship=0; n_stated=0; n_unclaimed=0; n_merged_refs=0
-n_review_bypass=0
 n_no_changeset=0
 
 # ---------------------------------------------------------------------------
@@ -1141,7 +1064,7 @@ for _d in ${IDX_DANGLING+"${IDX_DANGLING[@]}"}; do
 done
 
 echo "== 1. Phase<->symlink drift =="
-[ -n "$drift_out" ] && printf '%b' "$drift_out" || echo "  (none — all plot-managed plans consistent)"
+print_or "$drift_out" "  (none — all plot-managed plans consistent)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -1247,7 +1170,7 @@ while IFS="$US" read -r f st _raw _alt _alt_raw branches prs _ptype _psprint; do
     n_mnd=$((n_mnd + 1))
   fi
 done <<< "$plan_rows"
-[ -n "$mnd_out" ] && printf '%b' "$mnd_out" || echo "  (none)"
+print_or "$mnd_out" "  (none)"
 # Degradation and truncation are STATED, never silent — a check that quietly
 # skipped is indistinguishable from a check that found nothing, and "silence
 # reads as health" is the exact defect this section was fixed for.
@@ -1279,7 +1202,7 @@ echo
 echo "== 3. Stale branches =="
 stale_out=""
 claims_out=""
-contained_out=""; kept_out=""
+contained_out=""
 
 # Count how many branches are ahead of main — the number we would have reported
 # if PR state were available. Only counted when suppressing; otherwise derived
@@ -1322,22 +1245,16 @@ while IFS= read -r b; do
   # falls into "ahead of main → orphan", which is doubly wrong — it is not
   # ahead, and "orphan" hides that a worker may be alive there.
   if is_empty_claim "$b"; then
-    if [ -n "$(given_up_row "$b")" ]; then
-      claims_out+="  origin/$b — abandoned claim (plan says deferred/moved) → deletion candidate\n"
-      claims_out+="    fix: git push origin --delete $b\n"
+    age_d=$(claim_age_days "$b")
+    if [ "$CLAIM_STALE_H" -gt 0 ] && [ $((age_d * 24)) -ge "$CLAIM_STALE_H" ]; then
+      # Stale is EVIDENCE, not permission: still no deletion command, because
+      # a slow worker and a dead one look identical and one of them is doing
+      # real work. The age lets a human decide; the tool must not.
+      claims_out+="  origin/$b — still claimed, no commits, ${age_d}d old → stale, needs judgment\n"
     else
-      age_d=$(claim_age_days "$b")
-      if [ "$CLAIM_STALE_H" -gt 0 ] && [ $((age_d * 24)) -ge "$CLAIM_STALE_H" ]; then
-        # Stale is EVIDENCE, not permission: still no deletion command, because
-        # a slow worker and a dead one look identical and one of them is doing
-        # real work. The age lets a human decide; the tool must not.
-        claims_out+="  origin/$b — still claimed, no commits, ${age_d}d old → stale, needs judgment\n"
-        claims_out+="    inspect: plot-dispatch.sh --status   # is its worker alive?\n"
-      else
-        claims_out+="  origin/$b — still claimed, no commits → needs judgment (worker thinking, or dead)\n"
-        claims_out+="    inspect: git log -1 --format='claimed %cr' origin/$b\n"
-      fi
+      claims_out+="  origin/$b — still claimed, no commits → needs judgment (worker thinking, or dead)\n"
     fi
+    claims_out+="    inspect: git log -1 --format='claimed %cr' origin/$b\n"
     n_claims=$((n_claims + 1)); continue
   fi
   if [ "$is_merged" = 1 ]; then
@@ -1389,7 +1306,6 @@ while IFS= read -r b; do
       # `merged_pr_heads` lines shaped exactly `<pr_number> <branch>`.
       merged_pr_heads=$(printf '%s\n%s %s\n' "$merged_pr_heads" "$pr_num" "$b" | grep .); n_stale=$((n_stale + 1)); continue
     fi
-    gu=$(given_up_row "$b"); [ -z "$gu" ] || { kept_out+="  origin/$b — $gu → not stale\n"; continue; }
     stale_out+="  origin/$b — ahead of $MAIN, no open PR → orphan (needs judgment)\n"
     stale_out+="    inspect: git log --oneline origin/$MAIN..origin/$b\n"
   fi
@@ -1404,7 +1320,7 @@ if [ "$section3_suppressed" = 1 ]; then
   echo "  without the open-PR list. Re-run once the git host answers."
   # stale= stays 0 — nobody measured it.
 else
-  [ -n "$stale_out" ] && printf '%b' "$stale_out" || echo "  (none)"
+  print_or "$stale_out" "  (none)"
   if [ -n "$claims_out" ]; then
     echo
     echo "  -- claims (empty branches taken by a worker) --"
@@ -1413,7 +1329,7 @@ else
   # Printed rather than silent: the section stays honest about what it examined
   # and rejected. A scan that quietly drops findings is what this plan was
   # written to fix — "silence reads as health".
-  printf '%b' "${contained_out:+\n  -- contained in an open PR (work in flight, not stale) --\n$contained_out}${kept_out:+\n  -- kept by a deferred or moved slice (a plan keeps this ref; not stale) --\n$kept_out}"
+  printf '%b' "${contained_out:+\n  -- contained in an open PR (work in flight, not stale) --\n$contained_out}"
 fi
 echo
 
@@ -1441,7 +1357,7 @@ for _i in ${IDX_ACTIVE_TARGETS+"${!IDX_ACTIVE_TARGETS[@]}"}; do
     n_conc=$((n_conc + 1))
   done
 done
-[ -n "$cd_out" ] && printf '%b' "$cd_out" || echo "  (no active plans with resolvable impl branches)"
+print_or "$cd_out" "  (no active plans with resolvable impl branches)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -1449,7 +1365,7 @@ echo
 # ---------------------------------------------------------------------------
 
 echo "== 5. Needs attention (malformed / non-conforming / broken pointers) =="
-[ -n "$attention_out" ] && printf '%b' "$attention_out" || echo "  (none)"
+print_or "$attention_out" "  (none)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -1470,10 +1386,14 @@ echo
 # item — so a plan with no OTHER way to read the branch would silently pass
 # delivery with that branch unverified. Reporting it below the marker would
 # be the shape #3853 and #3819 both measured.
+#
+# The parser drops an item carrying `<!-- deferred: … -->` or
+# `<!-- moved -->`, and an item whose every branch token a claim reads under
+# the key (repository, branch); the fallback line names all of these.
 echo "== 24c. Unread branch items (a list item names a branch no claim reads — BLOCKS delivery) =="
 report_unread_pairs unread_branch_items '.branch, .line, .branch' \
-  "  %s — branch '%s' is named by a list item no claim reads: %s\n    rewrite: either a claim line (- \`%s\` — <repo>: ... -> owner/repo#N) or <!-- deferred: <reason> -->\n    delivery refuses until this line changes\n" \
-  "(none — every list item naming a branch is a claim or a deferral)"
+  "  %s — branch '%s' is named by a list item no claim reads: %s\n    rewrite: either a claim line (- \`%s\` — <repo>: ... -> owner/repo#N) or <!-- deferred: <reason> --> or <!-- moved -->\n    delivery refuses until this line changes\n" \
+  "(none — every list item naming a branch is a claim, a deferral, a move, or names only branches a claim in its repository reads)"
 n_unread_branch_items=$REPORT_UNREAD_PAIRS_N
 echo
 
@@ -1520,10 +1440,10 @@ echo
 # 7. Uncut slices
 #
 # A wave holds exactly one branch (MANIFESTO.md): a `### ` heading carrying MORE
-# THAN ONE branch line is a shape /plot-reslice can repair. This section reports
+# THAN ONE branch line is a shape a person repairs. This section reports
 # every such heading — its plan file, its heading, and its branch count — and
 # repairs nothing. That is Manifesto Principle 3's split: this collects,
-# /plot-reslice and a person conclude.
+# a person concludes.
 #
 # IT DOES NOT GATE, and that is load-bearing, not a preference. /plot-deliver's
 # delivery-landed gate and the /plot hygiene line both read `attention=` from
@@ -1533,7 +1453,7 @@ echo
 # its own footer counter (`unsliced_waves=`) exactly as index drift carries
 # `index_drift=`, and stays out of `attention`.
 #
-# PLACEMENT: it is actionable (someone runs /plot-reslice) where index drift is
+# PLACEMENT: it is actionable (a person splits it) where index drift is
 # pure convenience, so it sits BEFORE index drift. What puts it outside the
 # delivery gate is the `== blocking sections end ==` marker above, not its
 # number — this section has been 7 since index drift moved to 9 and then 10,
@@ -1546,14 +1466,14 @@ echo
 # exact defect. A file with no `Phase:` is not a plan (phase == NONE) and is
 # skipped, the same rule section 1 applies. A `complete`/`released` wave is
 # history and still counts: hiding it would be lying about the estate, and
-# /plot-reslice declines the waves it should — that is a constraint on the
+# a person declines the waves they should — that is a constraint on the
 # REPAIR, not on the REPORT.
 #
 # A CHAIN (each branch waiting for the one before it) is a SEQUENCE, not an
 # uncut heading — `isChainedHeading` (`@plot-pm/domain/rules/slice-chain`),
 # asked per heading through `board/plot-slice-chain.mjs` rather than
 # duplicated in jq (docs/shell-and-domain.md: once per reconcile pass).
-echo "== 7. Uncut slices (a slice holds one branch — candidate /plot-reslice) =="
+echo "== 7. Uncut slices (a slice holds one branch — split it by hand) =="
 unsliced_out=""
 if [ -n "$plan_json" ] && [ -f "$script_dir/board/plot-slice-chain.mjs" ] && command -v node >/dev/null 2>&1; then
     # One `node` start for the whole reconcile run, not one per wave
@@ -1569,11 +1489,11 @@ if [ -n "$plan_json" ] && [ -f "$script_dir/board/plot-slice-chain.mjs" ] && com
       [ "$verdict" = "chained" ] && continue
       base=$(basename "$f"); slug=$(echo "$base" | sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}-//')
       # An unnamed wave (branches before any `### `) has no heading to
-      # name; say so rather than print an empty token. /plot-reslice is the
+      # name; say so rather than print an empty token. A person's split is the
       # repair, and it needs a human to name the slices and argue their
       # order — so the verb is `reslice:`, not `fix:`: a person
       # must decide, exactly as the index-drift section's is `optional:`.
-      unsliced_out+="  $base — wave '${wname:-(unnamed wave)}' carries $wcount branch lines (a wave holds one)\n    reslice: /plot-reslice ${slug%.md}\n"
+      unsliced_out+="  $base — wave '${wname:-(unnamed wave)}' carries $wcount branch lines (a wave holds one)\n    reslice: split ${slug%.md} into one slice per branch\n"
       n_unsliced=$((n_unsliced + 1))
     done < <(paste -d "$US" \
       <(printf '%s\n' "$plan_json" | jq -r "$_uc_sel"'| [$f, .name, (.branches | length | tostring)] | join("'"$US"'")') \
@@ -1581,7 +1501,7 @@ if [ -n "$plan_json" ] && [ -f "$script_dir/board/plot-slice-chain.mjs" ] && com
           | node "$script_dir/board/plot-slice-chain.mjs"))
 elif [ -n "$plan_json" ]; then echo "  (not evaluated — board/plot-slice-chain.mjs or node is missing)"
 fi
-[ -n "$unsliced_out" ] && printf '%b' "$unsliced_out" || echo "  (none — every slice holds a single branch)"
+print_or "$unsliced_out" "  (none — every slice holds a single branch)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -1637,7 +1557,7 @@ if [ -n "$plan_json" ]; then
     | jq -r 'select(.phase != "NONE") | .file as $f
              | .long_wave_names[]? | [$f, .] | join("")')
 fi
-[ -n "$prose_out" ] && printf '%b' "$prose_out" || echo "  (none — every slice name is a label)"
+print_or "$prose_out" "  (none — every slice name is a label)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -1743,8 +1663,8 @@ if [ -d "$SPRINT_DIR" ]; then
       fi
       # Dedupe: a plan with multiple waves appears multiple times in the file,
       # but we only report drift once per slug per sprint.
-      case "$seen_in_sprint" in
-        *"$member_slug"*) continue ;;
+      case $'\n'"$seen_in_sprint" in
+        *$'\n'"$member_slug"$'\n'*) continue ;;
       esac
       seen_in_sprint="$seen_in_sprint$member_slug"$'\n'
 
@@ -1776,15 +1696,15 @@ fi
 # The three headings. Section 9 is deliberately NOT worded as drift: it reports
 # a shape that a healthy estate produces, and a reader acts on the wording.
 echo "== 9. Unplanned sprint members (reported, not drift — a slice may ship as a PR with no plan) =="
-[ -n "$unplanned_members_out" ] && printf '%b' "$unplanned_members_out" || echo "  (none — every sprint member names a plan)"
+print_or "$unplanned_members_out" "  (none — every sprint member names a plan)"
 echo
 
 echo "== 10. Sprint field unset (plan listed by a sprint carries no Sprint: field) =="
-[ -n "$sprint_unset_out" ] && printf '%b' "$sprint_unset_out" || echo "  (none — every listed plan names its sprint)"
+print_or "$sprint_unset_out" "  (none — every listed plan names its sprint)"
 echo
 
 echo "== 11. Sprint mismatch (plan's Sprint: names a different sprint) =="
-[ -n "$sprint_mismatch_out" ] && printf '%b' "$sprint_mismatch_out" || echo "  (none — every listed plan agrees with its sprint)"
+print_or "$sprint_mismatch_out" "  (none — every listed plan agrees with its sprint)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -1802,7 +1722,7 @@ echo
 # missing is the browsing convenience, and the printed command is `optional:`
 # for that reason — section 1's are `fix:`.
 echo "== 12. Index drift (convenience — nothing depends on these) =="
-[ -n "$index_out" ] && printf '%b' "$index_out" || echo "  (none — the convenience indexes match the plans)"
+print_or "$index_out" "  (none — the convenience indexes match the plans)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -1851,8 +1771,8 @@ if [ -d "$SPRINT_DIR" ]; then
       [[ "$line" =~ ^-\ \[\ \]\ \[([^\]]+)\] ]] || continue
       local_slug="${BASH_REMATCH[1]}"
       # Dedupe: a plan with multiple waves appears multiple times.
-      case "$seen_stale_in_sprint" in
-        *"$local_slug"*) continue ;;
+      case $'\n'"$seen_stale_in_sprint" in
+        *$'\n'"$local_slug"$'\n'*) continue ;;
       esac
       seen_stale_in_sprint="$seen_stale_in_sprint$local_slug"$'\n'
 
@@ -1871,11 +1791,11 @@ if [ -d "$SPRINT_DIR" ]; then
   done
 fi
 
-[ -n "$stale_tally_out" ] && printf '%b' "$stale_tally_out" || echo "  (none — every unchecked item's plan is still open)"
+print_or "$stale_tally_out" "  (none — every unchecked item's plan is still open)"
 echo
 
 # ---------------------------------------------------------------------------
-# 12. Double-claimed branches
+# 14. Double-claimed branches
 #
 # A branch listed by MORE THAN ONE plan. Reports every such branch, naming both
 # plans and the wave each lists it under, and repairs nothing — Manifesto
@@ -1979,7 +1899,7 @@ if [ -n "$plan_json" ]; then
         | [ ($per_plan[0].branch), ($per_plan | map(.slug + " (" + .wave + ")") | join(", ")), ($per_plan | length | tostring) ]
         | join($US)')
 fi
-[ -n "$double_out" ] && printf '%b' "$double_out" || echo "  (none — every branch is claimed by exactly one plan)"
+print_or "$double_out" "  (none — every branch is claimed by exactly one plan)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -2043,6 +1963,31 @@ echo
 # sprint drift, stale tallies, index drift and double claims each do. And it
 # sits below the `== blocking sections end ==` marker, which is what keeps it
 # out of /plot-deliver's gate — its number is not what does that.
+# 14a. A REUSED BRANCH NAME. `plot-ask.mjs branch-reuse` names each slice of a
+# Draft, Design or Approved plan whose merged branch name a slice of another
+# plan also names. That slice holds as `branch-name-reused` until a person
+# renames it. This section prints the bundle's report and holds no condition;
+# offline it asks nothing, because a name with no index row asks the host.
+echo "== 14a. Reused branch names (a live slice holds as branch-name-reused — a person renames it) =="
+if [ "$PR_SOURCE" = off ]; then
+  echo "  (not evaluated — pr_source=off, and a name with no merged index row asks the host)"
+else
+  node "$script_dir/board/plot-ask.mjs" branch-reuse --report 2>/dev/null || echo "  (not evaluated — plot-ask.mjs branch-reuse failed)"
+fi
+echo
+
+# 14b. A DRAFT PLAN THAT LANDED. `plot-ask.mjs draft-landed` names each Draft
+# plan that origin/$MAIN holds and a slice of which merged, read from this
+# scan's merged-PR heads, and prints the fix. Below the marker, so it never
+# gates; with no reliable merged list it asks nothing.
+echo "== 14b. Draft plans on $MAIN whose slice PRs merged (candidate /plot-approve) =="
+if [ "$pr_reliable" = 1 ]; then
+  printf '%s\n' "$merged_pr_heads" | node "$script_dir/board/plot-ask.mjs" draft-landed --report "$MAIN" --truncated "$MERGED_PR_TRUNCATED" 2>/dev/null || echo "  (not evaluated — plot-ask.mjs draft-landed failed)"
+else
+  echo "  (not evaluated — pr_source=$PR_SOURCE, and a merged slice asks the host)"
+fi
+echo
+
 echo "== 15. Stale interrogation rounds (a Draft or Design plan amended since its last round) =="
 rounds_out=""
 if [ -n "$plan_json" ]; then
@@ -2070,7 +2015,7 @@ if [ -n "$plan_json" ]; then
         select(.phase == "draft" or .phase == "design") | select(has("rounds"))
         | [.file, (.rounds | tostring)] | join($US)')
 fi
-[ -n "$rounds_out" ] && printf '%b' "$rounds_out" || echo "  (none — no Draft or Design plan has been amended since the round it records)"
+print_or "$rounds_out" "  (none — no Draft or Design plan has been amended since the round it records)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -2152,7 +2097,7 @@ if [ -d "$SPRINT_DIR" ]; then
     esac
   done
 fi
-[ -n "$sprint_idx_out" ] && printf '%b' "$sprint_idx_out" || echo "  (none — every sprint's phase matches the index)"
+print_or "$sprint_idx_out" "  (none — every sprint's phase matches the index)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -2246,7 +2191,7 @@ if [ -d "$SPRINT_DIR" ]; then
     n_sprint_ship=$((n_sprint_ship + 1))
   done
 fi
-[ -n "$sprint_ship_out" ] && printf '%b' "$sprint_ship_out" || echo "  (none — no open sprint's release has shipped)"
+print_or "$sprint_ship_out" "  (none — no open sprint's release has shipped)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -2381,7 +2326,7 @@ if [ -n "$plan_json" ]; then
   done < <(printf '%s\n' "$plan_json" \
     | jq -r 'select(.phase == "draft" or .phase == "approved") | .file')
 fi
-[ -n "$stated_out" ] && printf '%b' "$stated_out" || echo "  (none — every live slice claiming a wait carries the annotation)"
+print_or "$stated_out" "  (none — every live slice claiming a wait carries the annotation)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -2501,7 +2446,7 @@ else
     n_unclaimed=$((n_unclaimed + 1))
   done <<< "$all_branches"
 
-  [ -n "$unclaimed_out" ] && printf '%b' "$unclaimed_out" || echo "  (none — every branch with changes is named by a plan or carried by a PR)"
+  print_or "$unclaimed_out" "  (none — every branch with changes is named by a plan or carried by a PR)"
 fi
 echo
 
@@ -2630,7 +2575,7 @@ else
     n_merged_refs=$((n_merged_refs + 1))
   done <<< "$all_branches"
 
-  [ -n "$merged_ref_out" ] && printf '%b' "$merged_ref_out" || echo "  (none — no remote ref outlives its merged PR)"
+  print_or "$merged_ref_out" "  (none — no remote ref outlives its merged PR)"
   if [ "$MERGED_PR_TRUNCATED" = 1 ]; then
     echo "  note: merged-PR list hit its limit of ${MERGED_PR_TRUNCATED_COUNT:-$MERGED_PR_LIMIT} — older merged PRs were"
     echo "        not examined; a ref whose PR merged long ago may still be missed here."
@@ -2638,185 +2583,6 @@ else
 fi
 echo
 
-# ---------------------------------------------------------------------------
-# 20a. Review bypass
-#
-# A PR merged after `Review required since` with no passing `plot/review` and
-# no `review-bypass:` comment. Evidence for a person to read, never a gate.
-#
-# THE RULE IS THE DOMAIN'S. `board/plot-review-bypass.mjs` lists the merged PRs
-# and reads each one's `plot/review` status and comments through the Host port,
-# then asks `reviewBypasses`. This section holds no condition: it prints the
-# bundle's answer and counts its `  PR #` lines. A PR whose read failed is named
-# by the bundle as unread and is never counted as clean; with no
-# `Review required since` key the bundle says so and reports nothing.
-echo "== 20a. Review bypass (a merge with no passing plot/review and no bypass note — a person decides) =="
-review_bypass_bundle="$script_dir/board/plot-review-bypass.mjs"
-if [ -f "$review_bypass_bundle" ] && command -v node >/dev/null 2>&1; then
-  review_bypass_out=$(node "$review_bypass_bundle" --since "$(bash "$script_dir/plot-config.sh" get 'Review required since' '')" --limit "$MERGED_PR_LIMIT")
-  printf '%s\n' "$review_bypass_out"
-  n_review_bypass=$(printf '%s\n' "$review_bypass_out" | grep -c '^  PR #')
-else
-  echo "  (not evaluated — board/plot-review-bypass.mjs or node is missing)"
-fi
-echo
-
-echo "== 21. Desks (a worktree the fleet left behind — a person decides) =="
-# THE READINGS ARE TAKEN HERE AND THE VERDICT IS THE RULE'S. This section
-# collects what is measurable about every worktree and asks
-# `board/plot-reconcile.mjs`, which asks `reconcile()`, which asks `reap()`.
-# It holds no condition of its own — the five refusals live in `reapable.ts`
-# and a second copy in shell is the drift `plot-reap.sh:384` already cost this
-# estate once.
-#
-# IT ASKS ABOUT DESKS AND NOTHING ELSE. The other eighteen sections still
-# print their own findings; wiring them through the controller is the reconcile
-# action's own work, and doing it here would rewrite eighteen sections in a
-# slice about worktrees.
-#
-# A rule that cannot be asked REPORTS AND DOES NOT GUESS, the discipline
-# `plot-reap.sh` states for the same import: no `node`, no bundle, a bundle
-# that throws all leave the section saying it could not evaluate. Silence would
-# read as *no desks have drifted*, which is the one direction a drift report
-# must never be lenient in.
-n_desks=0
-desk_rule="$script_dir/board/plot-reconcile.mjs"
-if ! command -v node >/dev/null 2>&1; then
-  echo "  (not evaluated — node not found; the desk verdict is a domain rule)"
-elif [ ! -r "$desk_rule" ]; then
-  echo "  (not evaluated — $desk_rule is missing; run 'pnpm build:board')"
-# Where the desks live: the desk root of the MAIN checkout, asked of `deskRoot`
-# through `plot-desk-root.sh`, for the reason `plot-reap.sh` records: `git
-# rev-parse --show-toplevel` answers *this* worktree, so a scan run from inside
-# a desk would resolve `.worktrees` beneath that desk and place none of them.
-elif ! desk_root=$(. "$script_dir/plot-desk-root.sh" && plot_desk_root "$(plot_repo_root)"); then
-  echo "  (not evaluated — the desk root rule could not be asked; see above)"
-else
-
-  # One tab-separated row per worktree, which `plot-reconcile.mjs --desk-rows`
-  # turns into the request (`deskRowFrom`) rather than a hand-built JSON
-  # string: a path may hold a quote or a backslash, and a hand-built string
-  # breaks the parser on exactly the tree somebody needs to read about.
-  desk_rows=""
-  while IFS=$'\037' read -r dwt dbr dprunable; do
-    [ -n "$dwt" ] || continue
-    dshort=${dbr#refs/heads/}
-
-    # Recognition — the SAME two readings `plot-reap.sh` takes, and no third.
-    d_dispatch=false
-    if [ -f "$dwt/.plot-worker.pid" ]; then
-      d_dispatch=true
-    else
-      case "$dwt" in *"/plot-wt-"*) d_dispatch=true ;; esac
-    fi
-    d_unclassified=false
-    if [ "$d_dispatch" = false ] && [ -n "$desk_root" ]; then
-      case "$dwt" in "$desk_root"/*) d_unclassified=true ;; esac
-    fi
-    # Neither: a hand-made checkout, outside the population and silent.
-    if [ "$d_dispatch" = false ] && [ "$d_unclassified" = false ]; then continue; fi
-
-    # A live worker's pid, or empty. Read, never judged.
-    d_pid=""
-    if [ -f "$dwt/.plot-worker.pid" ]; then
-      dp=$(cat "$dwt/.plot-worker.pid" 2>/dev/null)
-      if [ -n "$dp" ] && ps -p "$dp" >/dev/null 2>&1; then d_pid="$dp"; fi
-    fi
-    d_marker=false
-    ls "$dwt"/PLOT-BLOCKED* >/dev/null 2>&1 && d_marker=true
-    d_clean=true
-    # The paths the reaper counts, through the reaper's own helper: a desk
-    # `plot-reap.sh` removes must not read here as `uncommitted-changes`.
-    [ -n "$(desk_dirt "$dwt" | head -1)" ] && d_clean=false
-    d_main=false
-    [ "$dshort" = "$MAIN" ] && d_main=true
-    d_detached=false
-    [ -z "$dshort" ] && d_detached=true
-
-    # THE TWO READINGS THIS SLICE ADDS. `deskLifecycle` asks about a desk this
-    # section had never measured before: whether its claim ref survives, and
-    # whether it holds anything besides a marker.
-    #
-    # claimRef — does `origin/<branch>` still exist. A detached desk names no
-    # branch and so has none to check; reading it as present rather than
-    # absent is what keeps a free agent's desk out of `orphaned`, which is
-    # exactly right since it never held a branch to lose the ref of.
-    d_claimref=true
-    if [ -n "$dshort" ]; then
-      git show-ref -q --verify "refs/remotes/origin/$dshort" </dev/null 2>/dev/null \
-        || d_claimref=false
-    fi
-
-    # fileChangingCommits — slice 1's `realCommits`, counted against the LOCAL
-    # `HEAD` rather than `origin/$dshort`: the measured case (`free-50562867`)
-    # is exactly a desk whose remote ref is already gone, so a reading keyed
-    # on the ref would answer nothing for the tree this slice exists to catch.
-    d_filechanging=$(real_commits "$dwt" "origin/$MAIN..HEAD")
-
-    # markerRecordsWork — does the desk hold anything besides its marker: a
-    # dirty path that is not the `PLOT-BLOCKED*` file itself, or a
-    # file-changing commit. `desk_dirt` does not exclude the marker (only
-    # `PLOT-CORRECTION.md`), so a bare `?? PLOT-BLOCKED.md` line is filtered
-    # here rather than read as "the desk is dirty".
-    d_markerrecordswork=false
-    if [ "$d_filechanging" != 0 ] || [ -n "$(desk_dirt "$dwt" | grep -v 'PLOT-BLOCKED' | head -1)" ]; then
-      d_markerrecordswork=true
-    fi
-
-    # Did the host merge ANY PR for this branch? The estate's one answer,
-    # from the merged-PR list this scan already bundled — never `state`, never
-    # ancestry. Unreachable answers *not merged*, so silence is never
-    # permission and no desk is reaped on an outage.
-    d_merged=false
-    if [ "$pr_reliable" = 1 ] && [ -n "$dshort" ] && [ -n "$(merged_pr_for_branch "$dshort")" ]; then
-      d_merged=true
-    elif [ "$d_detached" = true ] \
-         && [ "$(git -C "$dwt" rev-list --count "origin/$MAIN..HEAD" 2>/dev/null || echo 1)" = "0" ]; then
-      # A DETACHED DESK HAS NOTHING TO LAND. `plot-dispatch.sh --start` cuts a
-      # free agent's desk detached at `origin/<main>`, so it never held a
-      # branch and can never carry a PR — reading it as `no-merged-pr` would
-      # keep every one of them forever. This mirrors `plot-reap.sh`'s reading
-      # exactly, because the two must not disagree about one estate.
-      #
-      # IT DOES NOT ASK THE HOST, so `pr_reliable` does not gate it: the
-      # question is answered entirely from git, and an outage cannot change
-      # whether a detached desk holds commits.
-      #
-      # A detached desk CARRYING commits stays `false` and is kept.
-      d_merged=true
-    fi
-
-    desk_rows+=$(printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-      "$dwt" "$dshort" "$d_dispatch" "$d_unclassified" "$d_pid" \
-      "$d_marker" "$d_clean" "$d_main" "$d_detached" "$d_merged" \
-      "$d_claimref" "$d_markerrecordswork" "$d_filechanging")
-    desk_rows+=$'\n'
-  done < <(git worktree list --porcelain \
-            | awk -v OFS="\037" '/^worktree /{ if (p != "") print p, br, pr; p=$2; br=""; pr="no"; next }
-                   /^branch /  { br=$2; next }
-                   /^prunable/ { pr="yes"; next }
-                   END         { if (p != "") print p, br, pr }')
-
-  desk_answer=$(printf '%s' "$desk_rows" | node "$desk_rule" --desk-rows "$MAIN" 2>/dev/null) || desk_answer=""
-
-  if [ -z "$desk_answer" ]; then
-    echo "  (not evaluated — the desk rule could not be asked)"
-  else
-    desk_out=$(printf '%s' "$desk_answer" | jq -r '
-      (.detail.findings // [])
-      | map(select(.kind == "worktree" or .kind == "unclassified-tree"))
-      | .[]
-      | "  \(.subject) — \(.evidence)" +
-        (if .repair == "" then "\n    (only a person can resolve this one)"
-         else "\n    fix: \(.repair)" end)' 2>/dev/null)
-    n_desks=$(printf '%s' "$desk_answer" | jq -r '
-      [(.detail.findings // [])[] | select(.kind == "worktree" or .kind == "unclassified-tree")]
-      | length' 2>/dev/null) || n_desks=0
-    [ -n "$n_desks" ] || n_desks=0
-    [ -n "$desk_out" ] && printf '%s\n' "$desk_out" || echo "  (none — every desk is accounted for)"
-  fi
-fi
-echo
 echo "== 22. Merged without a changeset (a merge that shipped code and no release note) =="
 # THE FAILURE IS MEASURED: two merges in one session nearly shipped with no
 # release note. `check-changeset-packages.sh` cannot catch this — it validates
@@ -3010,7 +2776,7 @@ else
     n_no_changeset=$((n_no_changeset + 1))
   done < <(git log --merges -n "$CHANGESET_MERGE_WINDOW" --format='%H' "$nc_ref" 2>/dev/null)
 
-  [ -n "$nc_out" ] && printf '%b' "$nc_out" || echo "  (none — every merge that shipped code in this window carried a changeset)"
+  print_or "$nc_out" "  (none — every merge that shipped code in this window carried a changeset)"
   echo "  window: the last $nc_seen merge commit(s) on $nc_ref (raise with PLOT_CHANGESET_MERGE_WINDOW)."
   if [ "$nc_squashed" -gt 0 ]; then
     echo "  note: $nc_squashed of them are single-parent (squash) merges — a squash has no merged"
@@ -3256,7 +3022,7 @@ else
   done 3<<< "$oi_claims"
 
   if [ "$oi_host_failed" -eq 0 ]; then
-    [ -n "$oi_out" ] && printf '%b' "$oi_out" || echo "  (none — every issue a finished plan names is closed)"
+    print_or "$oi_out" "  (none — every issue a finished plan names is closed)"
     [ "$oi_scheme" != jira ] || [ -z "$oi_keyless" ] || echo "  not checked: $(printf '%s' "$oi_keyless" | awk -F', ' '{print NF}') finished plan(s) name no Jira key — $oi_keyless"
   fi
 fi
@@ -3297,7 +3063,7 @@ if [ -n "$plan_json" ]; then
     | jq -r 'select(.phase != "NONE") | .file as $f
              | .unread_branch_headings[]? | [$f, .] | join("\u001f")')
 fi
-[ -n "$unread_out" ] && printf '%b' "$unread_out" || echo "  (none — every heading that names a branch was read)"
+print_or "$unread_out" "  (none — every heading that names a branch was read)"
 echo
 
 # ---------------------------------------------------------------------------
@@ -3325,7 +3091,7 @@ echo
 echo "== 24b. Unread heading items (a list item under a heading names a branch no heading claims) =="
 # TWO CAUSES, TWO REPAIRS, told apart by `waves[].branches` — the roster the
 # heading handler already attributed per wave — rather than a third field on
-# `unread_heading_items[]`, which `branch-heading.test.mjs` asserts whole and
+# `unread_heading_items[]`, which `branch-heading.test.ts` asserts whole and
 # this slice does not own. Zero entries: the wave's heading never read a
 # `Branch:`. One or more: it already claims a different branch than this item.
 # The third jq key computes the repair note from the first wave of that name.
@@ -3340,13 +3106,7 @@ echo
 # ---------------------------------------------------------------------------
 # 25. Temp paths and ledger locks a killed process left behind.
 #
-# THREE COUNTS, EACH ITS OWN FOOTER KEY. `temp_sweepable=` is what
-# `plot-reap.sh --sweep-temp` would remove — asked of the reaper in its dry-run
-# form, so the scan and the sweep cannot disagree about the rule. On a machine
-# with no supervisor running `--sweep-temp`, this is the only place the backlog
-# shows.
-#
-# `legacy_tmp_caches=` counts the fleet-scan host-state caches that releases
+# TWO COUNTS, EACH ITS OWN FOOTER KEY. `legacy_tmp_caches=` counts the fleet-scan host-state caches that releases
 # before `plot-tmp.sh` left as template-less `tmp.*` directories — one per scan,
 # about 955 files each. A `tmp.*` directory counts only when it holds one of the
 # four files the scan wrote there. IT PRINTS NO REMOVAL COMMAND: `tmp.*` is
@@ -3360,11 +3120,7 @@ echo
 # REPORTS AND NEVER GATES. Below `== blocking sections end ==`, out of
 # `attention=`.
 echo "== 25. Temp paths and ledger locks a killed process left behind (a person decides) =="
-n_temp_sweepable=0; n_legacy_tmp=0; n_broken_locks=0
-temp_summary=$(bash "$script_dir/plot-reap.sh" --sweep-temp --dry-run 2>/dev/null | grep '^temp-summary:' | tail -1)
-case "$temp_summary" in
-  *" swept="*) n_temp_sweepable=$(printf '%s' "$temp_summary" | sed -E 's/.* swept=([0-9]+).*/\1/') ;;
-esac
+n_legacy_tmp=0; n_broken_locks=0
 legacy_root="${TMPDIR:-/tmp}"
 if [ -d "$legacy_root" ]; then
   while IFS= read -r legacy_dir; do
@@ -3377,17 +3133,13 @@ if [ -d "$legacy_root" ]; then
 fi
 broken_file="${PLOT_BUDGET_HOME:-${HOME:-}/.plot/state}/budget-lock-broken.tsv"
 [ -f "$broken_file" ] && n_broken_locks=$(wc -l < "$broken_file" | tr -d ' ')
-if [ "$n_temp_sweepable" -gt 0 ]; then
-  echo "  $n_temp_sweepable temp entr(ies) past the sweep's age bound — see: plot-reap.sh --sweep-temp"
-  echo "    remove: plot-reap.sh --sweep-temp --yes"
-fi
 if [ "$n_legacy_tmp" -gt 0 ]; then
   echo "  $n_legacy_tmp fleet-scan cache(s) from an earlier release, left as tmp.* directories"
   echo "    decide: a person removes these by exact path; no sweep matches tmp.*"
 fi
 [ "$n_broken_locks" -gt 0 ] && echo "  $n_broken_locks stale budget-ledger lock(s) broken — see: $broken_file"
-if [ "$n_temp_sweepable" -eq 0 ] && [ "$n_legacy_tmp" -eq 0 ] && [ "$n_broken_locks" -eq 0 ]; then
-  echo "  (none — nothing past the sweep's bound, no legacy cache, no broken lock)"
+if [ "$n_legacy_tmp" -eq 0 ] && [ "$n_broken_locks" -eq 0 ]; then
+  echo "  (none — no legacy cache, no broken lock)"
 fi
 echo
 
@@ -3524,7 +3276,7 @@ done <<< "$plan_rows"
 unbooked=$(node "$script_dir/board/plot-release-unbooked.mjs" "$MAIN" 2>/dev/null) || unbooked="  (not evaluated — board/plot-release-unbooked.mjs could not be run)"
 n_unrel=$((n_unrel + $(grep -c '^    consider:' <<<"$unbooked")))
 [ -n "$unbooked" ] && unrel_out+="$unbooked\n"
-[ -n "$unrel_out" ] && printf '%b' "$unrel_out" || echo "  (none)"
+print_or "$unrel_out" "  (none)"
 # SILENCE WOULD BE THE WORSE BUG. An empty section reads as "nothing to report",
 # and this section exists precisely because "cannot tell" and "nothing wrong"
 # must not look the same — its own `no PR annotation` arm above says so. The
@@ -3539,5 +3291,5 @@ node "$script_dir/board/plot-released-labels.mjs" --section "$do_pr"
 [ -n "$STATE_KEY" ] || node "$script_dir/board/plot-record-ref.mjs" --removed-key "" "$MAIN" 2>/dev/null
 
 echo "Sweep complete. This report is advisory — nothing was changed."
-echo "summary: drift=$n_drift merged_not_delivered=$n_mnd stale=$n_stale claims=$n_claims attention=$n_att concurrent=$n_conc unreleased_delivered=$n_unrel uncut_slices=$n_unsliced prose_slice_names=$n_prose unplanned_members=$n_unplanned_members sprint_unset=$n_sprint_unset sprint_mismatch=$n_sprint_mismatch stale_tally=$n_stale_tally index_drift=$n_idx double_claims=$n_double rounds_drift=$n_rounds_drift sprint_index_drift=$n_sprint_idx sprint_shipped=$n_sprint_ship stated_waits=$n_stated unclaimed_work=$n_unclaimed merged_refs=$n_merged_refs review_bypass=$n_review_bypass desks=$n_desks no_changeset=$n_no_changeset open_issues=$n_open_issues issue_unread=$n_issue_unread unread_headings=$n_unread unread_waits=$n_unread_waits unread_heading_items=$n_unread_heading_items unread_branch_items=$n_unread_branch_items temp_sweepable=$n_temp_sweepable legacy_tmp_caches=$n_legacy_tmp broken_locks=$n_broken_locks pr_source=$PR_SOURCE main=$MAIN"
+echo "summary: drift=$n_drift merged_not_delivered=$n_mnd stale=$n_stale claims=$n_claims attention=$n_att concurrent=$n_conc unreleased_delivered=$n_unrel uncut_slices=$n_unsliced prose_slice_names=$n_prose unplanned_members=$n_unplanned_members sprint_unset=$n_sprint_unset sprint_mismatch=$n_sprint_mismatch stale_tally=$n_stale_tally index_drift=$n_idx double_claims=$n_double rounds_drift=$n_rounds_drift sprint_index_drift=$n_sprint_idx sprint_shipped=$n_sprint_ship stated_waits=$n_stated unclaimed_work=$n_unclaimed merged_refs=$n_merged_refs no_changeset=$n_no_changeset open_issues=$n_open_issues issue_unread=$n_issue_unread unread_headings=$n_unread unread_waits=$n_unread_waits unread_heading_items=$n_unread_heading_items unread_branch_items=$n_unread_branch_items legacy_tmp_caches=$n_legacy_tmp broken_locks=$n_broken_locks pr_source=$PR_SOURCE main=$MAIN"
 exit 0

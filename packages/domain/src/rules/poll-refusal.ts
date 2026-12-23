@@ -1,4 +1,4 @@
-import { LEADING_KEYWORDS } from './ci-suite.js';
+import { LEADING_KEYWORDS } from './ci-suite.ts';
 
 /**
  * Refuses a tool call shaped to wait for a background task.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { branchForeignReason, foreignStartReason, repoOfRemote, sliceForeignReference, sliceForeignRepo } from '../src/rules/slice-foreign-repo.js';
+import { branchForeignReason, foreignStartReason, repoOfRemote, sliceForeignReference, sliceForeignRepo } from '../src/rules/slice-foreign-repo.ts';
 
 const HERE = 'plot-pm/plot';
 

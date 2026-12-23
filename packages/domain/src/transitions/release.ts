@@ -1,5 +1,5 @@
-import { ReleaseStateSchema, type Release, type ReleaseState } from '../entities/release.js';
-import { normalizeVersion } from '../entities/version.js';
+import { ReleaseStateSchema, type Release, type ReleaseState } from '../entities/release.ts';
+import { normalizeVersion } from '../entities/version.ts';
 
 /*
  * A RELEASE'S STATE IS DERIVED FROM ITS TAG — `entities/release.ts:8`: *"Derived,

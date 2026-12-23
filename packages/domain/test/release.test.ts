@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   ReleaseStateSchema, ReleaseChannelSchema, normalizeVersion, sameVersion,
   channelFor, hasShipped, type Release,
-} from '../src/index.js';
-import { compareVersions } from '../src/entities/version.js';
+} from '../src/index.ts';
+import { compareVersions } from '../src/entities/version.ts';
 
 /**
  * A version of the software, identified by its tag.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blankSpans, readShell } from '../src/rules/shell-reading.js';
+import { blankSpans, readShell } from '../src/rules/shell-reading.ts';
 
 const values = (command: string): (string | null)[][] =>
   (readShell(command)?.commands ?? []).map((simple) => simple.words.map((word) => word.value));

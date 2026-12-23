@@ -7,7 +7,7 @@ import {
   refusalKindOfWords,
   refusalReport,
   resetApplies,
-} from '../src/rules/refusal.js';
+} from '../src/rules/refusal.ts';
 
 /**
  * THE PROPERTY THIS FILE EXISTS FOR: a secondary limit and a spent quota are

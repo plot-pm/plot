@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { localDate } from '../../src/server/entry/ladder.js';
+import { localDate } from '../../src/server/entry/ladder.ts';
 
 // The shell wrote `Approved:` and `Delivered:` with `date +%Y-%m-%d`, the local
 // date. A UTC date differs from it for the hours either side of midnight that

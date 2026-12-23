@@ -3,7 +3,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { tempDirs } from './fixtures/temp-dirs.js';
+import { tempDirs } from './fixtures/temp-dirs.ts';
 
 const tempDir = tempDirs();
 

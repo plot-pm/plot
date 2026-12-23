@@ -2,9 +2,9 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, type Page } from 'playwright';
-import { launchBrowser } from '../catalogue/index.js';
-import { startServer } from '../helpers.mjs';
-import { DOC_FETCH_TIMEOUT_MS } from '../../src/app/lib/bounded-fetch.js';
+import { launchBrowser } from '../catalogue/index.ts';
+import { startServer } from '../helpers.ts';
+import { DOC_FETCH_TIMEOUT_MS } from '../../src/app/lib/bounded-fetch.ts';
 
 /**
  * A request that never answers must render the FAILURE branch, not `Loading…`.
@@ -51,7 +51,9 @@ describe('a dead fetch is not a slow one', () => {
   });
 
   async function openBoard(): Promise<Page> {
-    const page = await browser.newPage({ viewport: VIEWPORT });
+    // `page.route` sees no request the board's service worker answers, and the
+    // worker answers the plan read these tests intercept.
+    const page = await browser.newPage({ viewport: VIEWPORT, serviceWorkers: 'block' });
     await page.goto(baseURL);
     await page.getByText('Deal with the zucchini glut').waitFor({ timeout: 10_000 });
     return page;

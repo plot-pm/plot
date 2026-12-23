@@ -4,14 +4,14 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { trackerFixture } from '../src/adapters/tracker/tracker-fixture.js';
-import { trackerGithub } from '../src/adapters/tracker/tracker-github.js';
-import { trackerJira } from '../src/adapters/tracker/tracker-jira.js';
-import { trackerNone } from '../src/adapters/tracker/tracker-none.js';
-import { trackerGitHost } from '../src/adapters/tracker/tracker-resolve.js';
-import type { ShellContext } from '../src/adapters/scripts.js';
-import type { PortResult } from '../src/port-result.js';
-import type { VersionRead } from '../src/ports/tracker.js';
+import { trackerFixture } from '../src/adapters/tracker/tracker-fixture.ts';
+import { trackerGithub } from '../src/adapters/tracker/tracker-github.ts';
+import { trackerJira } from '../src/adapters/tracker/tracker-jira.ts';
+import { trackerNone } from '../src/adapters/tracker/tracker-none.ts';
+import { trackerGitHost } from '../src/adapters/tracker/tracker-resolve.ts';
+import type { ShellContext } from '../src/adapters/scripts.ts';
+import type { PortResult } from '../src/port-result.ts';
+import type { VersionRead } from '../src/ports/tracker.ts';
 
 // The version read: `ticket-projects`, one `version-list` per project, then
 // a page loop over `issue-list --fix-version` the same shape as `issueListOpen`'s.

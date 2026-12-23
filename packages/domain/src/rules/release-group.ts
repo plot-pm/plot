@@ -1,12 +1,12 @@
-import { compareSemver, isSemver, normalizeVersion } from '../entities/version.js';
-import type { ReleaseHoldView } from '../entities/release-hold-person.js';
-import { passkeyOriginReason } from './release-hold-person.js';
-import type { PersonDirectory } from '../entities/person.js';
-import type { DeliveryInput, DeliveryReadings } from './delivery-placement.js';
-import type { DeliveryScopeKind } from './delivery-scope.js';
-import type { PasskeyRegistration } from './passkey-settings.js';
-import { releaseApprovable, type ReleaseApprovable, type ReleasePrReading } from './release-approvable.js';
-import { releaseApproveButton } from './release-approve-button.js';
+import { compareSemver, isSemver, normalizeVersion } from '../entities/version.ts';
+import type { ReleaseHoldView } from '../entities/held-release.ts';
+import { passkeyOriginReason } from './passkey-settings.ts';
+import type { PersonDirectory } from '../entities/person.ts';
+import type { DeliveryInput, DeliveryReadings } from './delivery-placement.ts';
+import type { DeliveryScopeKind } from './delivery-scope.ts';
+import type { PasskeyRegistration } from './passkey-settings.ts';
+import { releaseApprovable, type ReleaseApprovable, type ReleasePrReading } from './release-approvable.ts';
+import { releaseApproveButton } from './release-approve-button.ts';
 import {
   NO_RELEASE_TARGETED,
   RELEASE_READING_MISSING,
@@ -15,9 +15,9 @@ import {
   type ReleaseCardReleased,
   type ReleaseCardView,
   type ReleaseRowReading,
-} from './release-card.js';
-import { SLICE_STATES, type CountedSlice } from './slice-states.js';
-import { sprintBarOf, type BarSegment, type SprintCardSprint } from './sprint-card.js';
+} from './release-card.ts';
+import { SLICE_STATES, type CountedSlice } from './slice-states.ts';
+import { sprintBarOf, type BarSegment, type SprintCardSprint } from './sprint-card.ts';
 
 /** The last version a plan records as released, and the date of that record. */
 export interface LastRelease {
@@ -75,7 +75,7 @@ export interface ReleaseCandidate {
   readonly pr: number | null;
   /** Why the button is disabled before any PR reading, `''` where a row binds or a tag released the version. */
   readonly unboundReason: string;
-  /** The card's `released`: the tag that released the version where no row binds; `null` or absent otherwise. */
+  /** The card's `released`: the tag that released the version, which wins over a bound row; `null` or absent otherwise. */
   readonly released?: ReleaseCardReleased | null;
 }
 
@@ -202,7 +202,8 @@ export interface ReleaseStatusLine {
  *
  * A candidate is ready where its PR reading passes `releaseApprovable` with a registered passkey. The
  * slot holds the ready candidate with the lowest version by semver; with none ready, the bound
- * candidate with the lowest version; with none bound, the first candidate. The button is disabled with
+ * candidate with the lowest version; with none bound, the first candidate. A candidate a tag released is neither
+ * ready nor bound, so it takes the slot only where no unreleased candidate is ready or bound. The button is disabled with
  * the origin's reason or else the candidate's `unboundReason` where no row binds, and otherwise `releaseApproveButton` of the
  * slot's reading, `passkey` and `hold`, so a `null` passkey reads as unread (`APPROVE_PENDING`), never
  * as unregistered, and a `null` hold view disables it. The text is `Release PR #N ready` where the
@@ -228,9 +229,9 @@ export const releaseStatusLine = (
   const readingOf = (rowId: string): ReleasePrReading | null => prReading[rowId] ?? null;
   const byVersion = (a: ReleaseCandidate, b: ReleaseCandidate): number => compareSemver(a.version, b.version);
   const ready = group.candidates
-    .filter((c) => c.rowId !== null && c.pr !== null && releaseApprovable(readingOf(c.rowId), { registered: true }).state === 'enabled')
+    .filter((c) => (c.released ?? null) === null && c.rowId !== null && c.pr !== null && releaseApprovable(readingOf(c.rowId), { registered: true }).state === 'enabled')
     .sort(byVersion);
-  const bound = group.candidates.filter((c) => c.rowId !== null).sort(byVersion);
+  const bound = group.candidates.filter((c) => (c.released ?? null) === null && c.rowId !== null).sort(byVersion);
   const slot = ready[0] ?? bound[0] ?? group.candidates[0]!;
   const away = origin === undefined || passkey === null ? null : passkeyOriginReason(origin, passkey.port, passkey.origins);
   const released = slot.released ?? null;

@@ -4,23 +4,23 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { Pr } from '../src/entities/pr.js';
-import { hostFixture } from '../src/adapters/host/host-fixture.js';
-import { planStoreRef } from '../src/adapters/plan-store/plan-store-ref.js';
-import { refsGit } from '../src/adapters/refs/refs-git.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { failed, isAnswered } from '../src/port-result.js';
-import type { Refs } from '../src/ports/refs.js';
-import { readBranchConflicts, readBranchReadings } from '../src/workflows/plan-walk-branches.js';
-import { readEstate } from '../src/workflows/plan-walk-estate.js';
+import type { Pr } from '../src/entities/pr.ts';
+import { hostFixture } from '../src/adapters/host/host-fixture.ts';
+import { planStoreRef } from '../src/adapters/plan-store/plan-store-ref.ts';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { failed, isAnswered } from '../src/port-result.ts';
+import type { Refs } from '../src/ports/refs.ts';
+import { readBranchConflicts, readBranchReadings } from '../src/workflows/plan-walk-branches.ts';
+import { readEstate } from '../src/workflows/plan-walk-estate.ts';
 import {
   cachedPlans,
   cachedRefs,
   freshWalkCache,
   readRefSnapshot,
   type WalkCache,
-} from '../src/workflows/plan-walk-cache.js';
-import { git, sandboxWith, type Sandbox } from './sandbox.js';
+} from '../src/workflows/plan-walk-cache.ts';
+import { git, sandboxWith, type Sandbox } from './sandbox.ts';
 
 /**
  * THE CACHED WALK AGAINST THE COLD WALK, over successive states of one

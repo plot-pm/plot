@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { planForBranch, plansMentioning } from '../src/rules/plan-for-branch.js';
+import { planForBranch, plansMentioning } from '../src/rules/plan-for-branch.ts';
 
 describe('plansMentioning', () => {
   it('keeps only the plans whose text contains the branch name', () => {

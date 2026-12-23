@@ -1,4 +1,4 @@
-import { PlanStateSchema } from '../entities/card-facts.js';
+import { PlanStateSchema } from '../entities/card-facts.ts';
 import type {
   Action,
   ActionKind,
@@ -10,14 +10,19 @@ import type {
   Ref,
   SuccessorFact,
   VerificationReading,
-} from '../entities/card-facts.js';
-import { resolvePerson, type PersonDirectory } from '../entities/person.js';
-import type { SprintState } from '../entities/sprint.js';
-import type { StoryStatus } from '../entities/story.js';
-import type { CardControls } from './card-controls.js';
-import { PlanTypeSchema, type PlanStatus } from './phase.js';
-import { successorName, successorReference } from './supersede-successor.js';
-import type { UnrecordedSlicePr } from './unrecorded-slice-prs.js';
+} from '../entities/card-facts.ts';
+import { resolvePerson, type PersonDirectory } from '../entities/person.ts';
+import { declaredPerson } from './plan-owner.ts';
+import type { SprintState } from '../entities/sprint.ts';
+import type { StoryStatus } from '../entities/story.ts';
+import { approvalArm } from './approval-arm.ts';
+import type { CardControls } from './card-controls.ts';
+import { personCause } from './person-cause.ts';
+import { shapeRefusal, type ApproveShape } from './shape-refusal.ts';
+import { PlanTypeSchema, type PlanStatus } from './phase.ts';
+import { successorName, successorReference } from './supersede-successor.ts';
+import { refutedBadgeKind } from './verification-record.ts';
+import type { UnrecordedSlicePr } from './unrecorded-slice-prs.ts';
 
 /** A branch of the plan, and the pull request the host reports for it. */
 export interface PlanSliceBranch {
@@ -68,6 +73,16 @@ export interface PlanRecordsReading {
   deliveredRaw: string;
   releasedRaw: string;
   supersededRaw: string;
+}
+
+/** What `planCardFacts` reads of a plan's shape, from the tree the plan was read from. */
+export interface PlanShapeGateReading {
+  /** The `Shape gates` level and, where the gates are on, the plan's shape reading. */
+  shape: ApproveShape;
+  /** The plan's declared review channel; `NONE` for a plan that recorded none. */
+  review: string;
+  /** Every branch the plan names, in the parser's order. */
+  branches: readonly string[];
 }
 
 /** What `planCardFacts` reads of one plan. */
@@ -124,7 +139,22 @@ export interface PlanCardFactsReadings {
    * It names where the plan lives, not the board's read provenance.
    */
   planningRepo?: string;
+  /**
+   * The plan's shape reading; absent or `null` where the board took none: a
+   * plan outside Draft and Design, or a failed read. Either leaves Approve as
+   * the controls set it.
+   */
+  shapeGate?: PlanShapeGateReading | null;
+  /**
+   * The git author of the commit that added the plan file; `{ value: '' }`
+   * where no commit added it, `{ unknown: 'failed' }` where the author read
+   * failed, and absent where the board took no reading, which reads as `''`.
+   */
+  gitAuthor?: Known<string>;
 }
+
+/** The plan states whose card falls back to the plan's declared git author. */
+const AUTHORED: ReadonlySet<string> = new Set(['draft', 'design', 'approved', 'delivered']);
 
 const DATE = /\b\d{4}-\d{2}-\d{2}\b/g;
 
@@ -209,6 +239,48 @@ const startWork = (readings: PlanCardFactsReadings): Action | null => {
   return enabled('start-work');
 };
 
+/** The plan states the shape gates read. */
+const SHAPE_READ: ReadonlySet<string> = new Set(['draft', 'design']);
+
+/**
+ * Why the plan's shape stops an approval, asked as `approve` asks it.
+ *
+ * `shapeRefusal` answers first, so a refusal wins over a person. Otherwise
+ * `shape-person` holds where `approvalArm` answers `person` and `personCause`
+ * answers `shape-disagree` or `shape-o`.
+ *
+ * @param readings - the plan's readings; `shapeGate` carries the shape.
+ * @returns `shape-refused` with `approve`'s refusal, the slug and the
+ *   unrecognised `Shape gates` word;
+ *   `shape-person` with the cause, both letters and the slug; `null` for a
+ *   plan outside Draft and Design, for no shape reading, and for a shape that
+ *   stops nothing.
+ */
+export const shapeApproveReason = (readings: PlanCardFactsReadings): Reason | null => {
+  const gate = readings.shapeGate;
+  const phase = readings.state.trim().toLowerCase();
+  if (gate === undefined || gate === null || !SHAPE_READ.has(phase)) return null;
+  const refused = shapeRefusal(readings.slug, gate.shape, gate.branches);
+  if (refused !== undefined) {
+    const value = gate.shape.gates === 'unrecognised' ? gate.shape.word : null;
+    return { kind: 'shape-refused', refusal: refused.reason, slug: readings.slug, value };
+  }
+  const shape = gate.shape;
+  if (shape.gates === 'off' || shape.gates === 'unrecognised') return null;
+  const plan = { phase, review: gate.review };
+  if (approvalArm(plan, shape) !== 'person') return null;
+  const cause = personCause(plan, shape);
+  if (cause !== 'shape-disagree' && cause !== 'shape-o') return null;
+  const { author, juror } = shape.reading;
+  return {
+    kind: 'shape-person',
+    cause,
+    author: author === 'NONE' || author === 'UNKNOWN' ? null : author,
+    juror: juror.juror === 'letter' ? juror.letter : null,
+    slug: readings.slug,
+  };
+};
+
 /** The plan states a supersession can leave. */
 const SUPERSEDABLE: ReadonlySet<string> = new Set(['draft', 'design', 'approved']);
 
@@ -246,21 +318,25 @@ const keepsSecondary = (action: Action): boolean =>
  * `withActionAvailability` later marks one the board refuses.
  *
  * The primary is the first that holds of: Approve spike; Approve (or Confirm
- * slices) while the plan is under review; Approve disabled with `awaits-spike`
+ * slices) while the plan is under review, disabled with the reason from
+ * {@link shapeApproveReason} where the plan's shape stops the approval; Approve disabled with `awaits-spike`
  * while a Design plan waits on its spike; Start work while the plan is ready to
  * start; Deliver while the plan is deliverable.
  */
 const nextOf = (readings: PlanCardFactsReadings): CardFacts['next'] => {
   const { controls } = readings;
   const start = startWork(readings);
+  const shapeReason = controls.approve ? shapeApproveReason(readings) : null;
+  const approveAs = (action: ActionKind): Action =>
+    shapeReason === null ? enabled(action) : disabled(action, shapeReason);
   let primary: Action | null = null;
   const secondary: Action[] = [];
   if (controls.approveSpike) {
     primary = enabled('approve-spike');
     // A merged spike with no `Spike approved:` record offers both: approve the
     // spike alone, or confirm the slices and approve the plan.
-    if (controls.approve) secondary.push(enabled(controls.confirmSlices ? 'confirm-slices' : 'approve'));
-  } else if (controls.approve) primary = enabled(controls.confirmSlices ? 'confirm-slices' : 'approve');
+    if (controls.approve) secondary.push(approveAs(controls.confirmSlices ? 'confirm-slices' : 'approve'));
+  } else if (controls.approve) primary = approveAs(controls.confirmSlices ? 'confirm-slices' : 'approve');
   else if (controls.interrogate && controls.spikeState !== null && readings.spike !== null) {
     primary = disabled('approve', { kind: 'awaits-spike', spike: sliceRef(readings.slug, readings.spike) });
   } else if (start !== null && controls.readyToStart) primary = start;
@@ -279,8 +355,13 @@ const nextOf = (readings: PlanCardFactsReadings): CardFacts['next'] => {
  * What is true about one plan, as its card shows it.
  *
  * The assignees are the plan's `Assignee:` names, resolved through `People`;
- * where it names none, the person on its newest `Started:` record; the
- * approver is never an assignee. `progress.state` is the plan's `State:`,
+ * where it names none, the person on its newest `Started:` record; where
+ * neither exists and the plan is Draft, Design, Approved or Delivered, the
+ * `gitAuthor` where {@link declaredPerson} declares it, with `assignedFrom`
+ * `authored`. That fallback reads `{ unknown: 'failed' }` where the author
+ * read failed. A Released, Rejected or Superseded plan, a plan whose state
+ * could not be read, and an undeclared author name nobody. The approver is
+ * never an assignee: approval grants no ownership. `progress.state` is the plan's `State:`,
  * `unknown` where it could not be read. `ownership.since` is the
  * newest dated record (`transitioned`), else the plan file's date prefix
  * (`opened`). `identity.key` is the plan's first issue key, and `lineage.tickets`
@@ -300,11 +381,16 @@ export const planCardFacts = (readings: PlanCardFactsReadings, directory: Person
     .map((name) => resolvePerson(name, directory).handle);
   // No `Assignee:` line: whoever took the work up on the newest `Started:` record.
   const started = assigned.length === 0 ? newestStart(records.startedRaw) : null;
-  const assignees = started === null ? assigned : [resolvePerson(started.who, directory).handle];
+  const state = PlanStateSchema.safeParse(readings.state.trim().toLowerCase());
+  const gitAuthor = readings.gitAuthor ?? { value: '' };
+  const authorFallback = assigned.length === 0 && started === null && state.success && AUTHORED.has(state.data);
+  const author = authorFallback && 'value' in gitAuthor ? declaredPerson(gitAuthor.value, directory) : '';
+  const assignees: CardFacts['ownership']['assignees'] = authorFallback && 'unknown' in gitAuthor
+    ? { unknown: gitAuthor.unknown }
+    : { value: started !== null ? [resolvePerson(started.who, directory).handle] : author !== '' ? [author] : assigned };
   const assignedFrom: CardFacts['ownership']['assignedFrom'] = assigned.length > 0
     ? { source: 'assigned' }
-    : started === null ? null : { source: 'started', at: started.at };
-  const state = PlanStateSchema.safeParse(readings.state.trim().toLowerCase());
+    : started !== null ? { source: 'started', at: started.at } : author !== '' ? { source: 'authored' } : null;
   const transitioned = newestDate([
     records.designRaw, records.approvedRaw, records.startedRaw, records.deliveredRaw, records.releasedRaw,
     records.supersededRaw,
@@ -349,13 +435,15 @@ export const planCardFacts = (readings: PlanCardFactsReadings, directory: Person
           spikeUnlicensed: readings.controls.spikeUnlicensed,
         }
         : null,
-      verification: readings.verification,
+      verification: readings.verification === null
+        ? null
+        : { ...readings.verification, badge: refutedBadgeKind(readings.verification.state, readings.verification.refuted) },
       successor: successorOf(records.supersededRaw),
       cost: readings.cost ?? { value: { tokens: null, measured: 0, absent: 0, unreadable: 0, fromRuns: 0, slices: 0 } },
     },
     next: nextOf(readings),
     ownership: {
-      assignees: { value: assignees },
+      assignees,
       assignedFrom,
       since,
       source: { path: readings.path },

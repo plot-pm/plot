@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { scriptsConfigCached } from '../src/adapters/scripts/config-cache.js';
-import { answered, failed, type PortResult } from '../src/port-result.js';
-import type { Scripts } from '../src/ports/scripts.js';
+import { scriptsConfigCached } from '../src/adapters/scripts/config-cache.ts';
+import { answered, failed, type PortResult } from '../src/port-result.ts';
+import type { Scripts } from '../src/ports/scripts.ts';
 
 /**
  * scriptsConfigCached holds config/configSync answers per repository, keyed by

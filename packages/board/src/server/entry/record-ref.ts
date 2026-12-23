@@ -20,8 +20,8 @@ import { pathToFileURL } from 'node:url';
  * # stdout — the path the symlinks at <path> lead to; exit 1 where a link cycles or leaves the repository
  * ```
  *
- * `plot-dispatch.sh` and `plot-reconcile-scan.sh` run it only where a `State
- * branch` key is declared, once per path they read. It reads local refs and
+ * `plot-reconcile-scan.sh` runs it only where a `State branch` key is
+ * declared, once per path it reads. It reads local refs and
  * makes no network call.
  *
  * @param argv - the key, the default branch and an optional path.

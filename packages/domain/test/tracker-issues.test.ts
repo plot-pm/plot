@@ -4,18 +4,18 @@ import { join } from 'node:path';
 
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
-import { trackerFixture } from '../src/adapters/tracker/tracker-fixture.js';
-import { githubIssueNumberOf, trackerGithub } from '../src/adapters/tracker/tracker-github.js';
-import { jiraKeyOf, trackerJira } from '../src/adapters/tracker/tracker-jira.js';
-import { trackerNone } from '../src/adapters/tracker/tracker-none.js';
+import { trackerFixture } from '../src/adapters/tracker/tracker-fixture.ts';
+import { githubIssueNumberOf, trackerGithub } from '../src/adapters/tracker/tracker-github.ts';
+import { jiraKeyOf, trackerJira } from '../src/adapters/tracker/tracker-jira.ts';
+import { trackerNone } from '../src/adapters/tracker/tracker-none.ts';
 import {
   trackerForIssues,
   trackerGitHost,
   trackerOfSource,
-} from '../src/adapters/tracker/tracker-resolve.js';
-import { ISSUE_MAY_EXIST, issueOpenOf } from '../src/adapters/tracker/tracker-shell.js';
-import type { IssueOpen, StatusWrite } from '../src/ports/tracker.js';
-import type { ShellContext } from '../src/adapters/scripts.js';
+} from '../src/adapters/tracker/tracker-resolve.ts';
+import { ISSUE_MAY_EXIST, issueOpenOf } from '../src/adapters/tracker/tracker-shell.ts';
+import type { IssueOpen, StatusWrite } from '../src/ports/tracker.ts';
+import type { ShellContext } from '../src/adapters/scripts.ts';
 
 // The issue reader a repository with no `Tracker` key gets, and the spender
 // reading every tracker gives the issue gate (D28).
@@ -66,42 +66,29 @@ describe('the spender reading', () => {
     vi.unstubAllEnvs();
   });
 
-  it('names the git host connector and its account for trackerGitHost, and starts no plot-host.sh', async () => {
-    vi.stubEnv('PLOT_BUDGET_ACCOUNT', 'jwloka');
+  it('names the git host connector with no account for trackerGitHost, and starts no plot-host.sh', async () => {
     const { context, argv } = hostThat('');
     expect(await trackerGitHost('github', context).spender()).toEqual({
       ok: true,
-      value: { connector: 'github', account: 'jwloka' },
+      value: { connector: 'github', account: null },
     });
     expect(calls(argv)).toEqual([]);
   });
 
-  it('names jira and the hashed Jira account for trackerJira', async () => {
-    vi.stubEnv('JIRA_EMAIL', 'someone@example.com');
+  it('names jira with no account for trackerJira', async () => {
     const { context, argv } = hostThat('');
     expect(await trackerJira(context).spender()).toEqual({
       ok: true,
-      value: { connector: 'jira', account: 'jira:72497f475e4f' },
+      value: { connector: 'jira', account: null },
     });
     expect(calls(argv)).toEqual([]);
   });
 
   it('names github for trackerGithub', async () => {
-    vi.stubEnv('PLOT_BUDGET_ACCOUNT', 'jwloka');
     const { context } = hostThat('');
     expect(await trackerGithub(context).spender()).toEqual({
       ok: true,
-      value: { connector: 'github', account: 'jwloka' },
-    });
-  });
-
-  it('answers unknown where nothing names the account', async () => {
-    vi.stubEnv('PLOT_BUDGET_ACCOUNT', '');
-    const { context } = hostThat('');
-    vi.stubEnv('GH_CONFIG_DIR', context.repoRoot);
-    expect(await trackerGitHost('github', context).spender()).toEqual({
-      ok: true,
-      value: { connector: 'github', account: 'unknown' },
+      value: { connector: 'github', account: null },
     });
   });
 
@@ -115,17 +102,6 @@ describe('the spender reading', () => {
 
   it('answers unaskable for a repository with no tracker to read', async () => {
     expect(await trackerNone().spender()).toEqual({ ok: false, why: 'unaskable' });
-  });
-
-  it('answers the fixture spender, or connector fixture with a null account', async () => {
-    expect(await trackerFixture().spender()).toEqual({
-      ok: true,
-      value: { connector: 'fixture', account: null },
-    });
-    expect(await trackerFixture({ spender: { connector: 'github', account: 'a' } }).spender()).toEqual({
-      ok: true,
-      value: { connector: 'github', account: 'a' },
-    });
   });
 });
 
@@ -186,7 +162,7 @@ describe('issueOpen on a repository with no Tracker', () => {
 
   it('resolves every issueSource arm to a tracker that answers issueOpen', async () => {
     const { context } = hostThat('exit 0');
-    const viaNobody = trackerOfSource({ ask: 'nobody', reason: 'none declared' }, '', '', context);
+    const viaNobody = trackerOfSource({ ask: 'nobody', reason: 'none declared', absence: 'not-listed' }, '', '', context);
     expect(await viaNobody.issueOpen(write)).toEqual({ ok: false, why: 'unaskable', reason: 'none declared' });
     const viaGitHost = trackerOfSource({ ask: 'git-host' }, '', 'github', context);
     expect(await viaGitHost.issueOpen(write)).toEqual({
@@ -456,13 +432,12 @@ describe('trackerOfSource and trackerForIssues', () => {
   });
 
   it('resolve a repository with no Tracker key to the git host reader', async () => {
-    vi.stubEnv('PLOT_BUDGET_ACCOUNT', 'jwloka');
     const { context } = hostThat('');
     const viaSource = trackerOfSource({ ask: 'git-host' }, '', 'github', context);
     const viaIssues = trackerForIssues('', 'github', context);
     expect((await viaSource.spender()).ok && (await viaIssues.spender())).toEqual({
       ok: true,
-      value: { connector: 'github', account: 'jwloka' },
+      value: { connector: 'github', account: null },
     });
   });
 
@@ -475,7 +450,7 @@ describe('trackerOfSource and trackerForIssues', () => {
 
   it('resolve a tracker no connector lists to one that asks nothing', async () => {
     const { context, argv } = hostThat('exit 0');
-    expect(await trackerOfSource({ ask: 'nobody', reason: 'r' }, 'linear', 'github', context).issueList())
+    expect(await trackerOfSource({ ask: 'nobody', reason: 'r', absence: 'not-listed' }, 'linear', 'github', context).issueList())
       .toEqual({ ok: false, why: 'unaskable', reason: 'r' });
     expect(await trackerForIssues('linear', 'github', context).issueList())
       .toMatchObject({ ok: false, why: 'unaskable', reason: expect.any(String) });
@@ -485,13 +460,11 @@ describe('trackerOfSource and trackerForIssues', () => {
 
 describe('issueOpenOf on a Jira 4xx', () => {
   const refusal = 'plot-host: jira HTTP 400 — issuetype is invalid';
-  const jiraKey = (stdout: string): string | null => jiraKeyOf(stdout);
-
   it('reads an exit-3 run as failed and carries its stderr as the refusal, even with a body on stdout', () => {
     let refused: string | null = 'unset';
     const result = issueOpenOf(
       { code: 3, stdout: '{"key":"PROJ-1"}', stderr: `${refusal}\n` },
-      jiraKey,
+      jiraKeyOf,
       (said) => {
         refused = said;
       },
@@ -500,10 +473,14 @@ describe('issueOpenOf on a Jira 4xx', () => {
     expect(refused).toBe(refusal);
   });
 
-  it('is not unaskable: only exit 4 reads as the connector being unaskable', () => {
-    const result = issueOpenOf({ code: 3, stdout: '', stderr: refusal }, jiraKey, () => undefined);
-    expect(result).toMatchObject({ ok: false });
-    expect(result).not.toHaveProperty('reason');
+  it('reads an exit-3 run as failed, not as the connector being unaskable', () => {
+    const result = issueOpenOf({ code: 3, stdout: '', stderr: refusal }, jiraKeyOf, () => undefined);
+    expect(result).toEqual({ ok: false, why: 'failed' });
+  });
+
+  it('reads an exit-4 run as the connector being unaskable, with a reason', () => {
+    const result = issueOpenOf({ code: 4, stdout: '', stderr: refusal }, jiraKeyOf, () => undefined);
+    expect(result).toMatchObject({ ok: false, why: 'unaskable', reason: expect.any(String) });
   });
 });
 

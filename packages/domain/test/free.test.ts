@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isAgentFree, whyNotFree, isFree, freeLoop, whyNotFreeLoop, type AgentReading, type FreeLoopReading } from '../src/index.js';
+import { isAgentFree, whyNotFree, freeLoop, whyNotFreeLoop, type AgentReading, type FreeLoopReading } from '../src/rules/free.ts';
 
 /**
  * `free` — the question the eight process states deliberately do not answer.
@@ -91,21 +91,6 @@ describe('whyNotFree — the sentence behind the refusal', () => {
     ];
     for (const c of cases) {
       expect(whyNotFree(c) === '').toBe(isAgentFree(c));
-    }
-  });
-});
-
-describe('isFree — the entity delegates rather than re-deriving', () => {
-  it('answers the same as the rule for every case', () => {
-    // One implementation, asked through two signatures. A second copy is how
-    // the entity's answer and the board's would drift on the word the fleet
-    // dispatches on.
-    const cases: AgentReading[] = [
-      reading(), reading({ branch: '' }), reading({ sliceHasMerged: true }),
-      reading({ state: 'waiting' }), reading({ state: 'finished', branch: '' }),
-    ];
-    for (const c of cases) {
-      expect(isFree({ state: c.state, branch: c.branch }, c.sliceHasMerged)).toBe(isAgentFree(c));
     }
   });
 });

@@ -4,13 +4,16 @@
  * `unknown-package` means the frontmatter names a package the workspace does
  * not have. `no-description` means the published description would be absent:
  * the first non-empty body line opens an HTML comment, declares a plan, or says
- * less than {@link MIN_DESCRIPTION} characters' worth.
+ * less than {@link MIN_DESCRIPTION} characters' worth. `plot-level-below-bumps`
+ * means the frontmatter level of the root package is lower than the highest
+ * skill level in the `bumps:` block, or the frontmatter names no root package
+ * while the block names a skill.
  *
  * The two are distinct because their repairs are: one is a name to correct in
  * the frontmatter, the other is prose to move or write. A caller that collapses
  * them to a boolean can report that a file is bad and not what to do about it.
  */
-export type ChangesetRefusal = 'unknown-package' | 'no-description';
+export type ChangesetRefusal = 'unknown-package' | 'no-description' | 'plot-level-below-bumps';
 
 /**
  * The shortest description this rule accepts, in characters.
@@ -27,7 +30,9 @@ export interface ChangesetProblem {
   refusal: ChangesetRefusal;
   /**
    * The package name for `unknown-package`; the offending first line, trimmed,
-   * for `no-description` — empty when there was no body line at all.
+   * for `no-description` — empty when there was no body line at all; for
+   * `plot-level-below-bumps`, `<skill>: <skill level> > <root>: <root level>`,
+   * with `none` as the root level when the frontmatter names no root package.
    */
   detail: string;
 }
@@ -42,6 +47,11 @@ export interface ChangesetProblem {
 export interface ChangesetParts {
   /** Package names named by the frontmatter, in the order they appear. */
   packages: string[];
+  /**
+   * Bump level by package name, as the frontmatter declares it, with quotes
+   * stripped from name and level. Empty when the file has no frontmatter.
+   */
+  levels: Record<string, string>;
   /** Body lines — everything after the closing frontmatter delimiter. */
   body: string[];
   /**
@@ -63,6 +73,44 @@ export interface ChangesetParts {
    */
   bumps: Record<string, string>;
 }
+
+/** A frontmatter token with surrounding blanks and one pair of quotes removed. */
+const unquote = (token: string): string =>
+  token
+    .trim()
+    .replace(/^['"]|['"]$/g, '')
+    .trim();
+
+/** Bump levels in ascending order; a word outside this list has no rank. */
+const LEVELS = ['patch', 'minor', 'major'] as const;
+
+/** Rank of a bump level, or -1 for an absent or unknown word. */
+const rank = (level: string | undefined): number =>
+  LEVELS.indexOf(level as (typeof LEVELS)[number]);
+
+/**
+ * The refusal for a root level below the highest skill bump, or none.
+ *
+ * @param levels Frontmatter levels by package name.
+ * @param bumps Skill levels from the `bumps:` block.
+ * @param root The root package name.
+ * @returns The problem, or `undefined` when the root level holds the floor or
+ *   no skill bump has a known level.
+ */
+const levelFloor = (
+  levels: Record<string, string>,
+  bumps: Record<string, string>,
+  root: string,
+): ChangesetProblem | undefined => {
+  let top: [string, string] | undefined;
+  for (const [skill, level] of Object.entries(bumps)) {
+    if (rank(level) > rank(top?.[1])) top = [skill, level];
+  }
+  if (top === undefined) return undefined;
+  const own = Object.hasOwn(levels, root) ? levels[root] : 'none';
+  if (rank(own) >= rank(top[1])) return undefined;
+  return { refusal: 'plot-level-below-bumps', detail: `${top[0]}: ${top[1]} > ${root}: ${own}` };
+};
 
 /** Whether a line is a frontmatter delimiter, ignoring surrounding blanks. */
 const isDelimiter = (line: string): boolean => line.trim() === '---';
@@ -176,24 +224,30 @@ export const parseChangeset = (text: string): ChangesetParts => {
   let i = 0;
   while (i < lines.length && lines[i].trim() === '') i++;
   if (i >= lines.length || !isDelimiter(lines[i])) {
-    return { packages: [], body: lines, plan: planReference(lines), bumps: bumpLevels(lines) };
+    return {
+      packages: [],
+      levels: {},
+      body: lines,
+      plan: planReference(lines),
+      bumps: bumpLevels(lines),
+    };
   }
   const packages: string[] = [];
+  const levels: Record<string, string> = {};
   i++;
   while (i < lines.length && !isDelimiter(lines[i])) {
     const colon = lines[i].indexOf(':');
     if (colon !== -1) {
-      const name = lines[i]
-        .slice(0, colon)
-        .trim()
-        .replace(/^['"]|['"]$/g, '')
-        .trim();
-      if (name !== '') packages.push(name);
+      const name = unquote(lines[i].slice(0, colon));
+      if (name !== '') {
+        packages.push(name);
+        levels[name] = unquote(lines[i].slice(colon + 1));
+      }
     }
     i++;
   }
   const body = lines.slice(i + 1);
-  return { packages, body, plan: planReference(body), bumps: bumpLevels(body) };
+  return { packages, levels, body, plan: planReference(body), bumps: bumpLevels(body) };
 };
 
 /**
@@ -233,17 +287,26 @@ export const publishedDescription = (body: string[]): string => {
  * would be the published description, which is the same failure `bumps:`
  * produced 19 times in 169 published entries.
  *
+ * When `rootPackage` is given, the frontmatter level of that package must be
+ * at least the highest skill level in the `bumps:` block, in the order
+ * `patch < minor < major`. A skill level outside those three words has no rank
+ * and sets no floor. A missing root entry reads as `none` and is refused where
+ * a ranked skill bump exists. A changeset with no skill bumps passes.
+ *
  * @param text The changeset file's full contents.
  * @param workspacePackages The package names the workspace actually has,
  *   derived by the caller from the workspace's own manifests. Passed in because
  *   the domain reads no disk; a name absent from this list is unknown.
+ * @param rootPackage The root package name, whose level the skill bumps floor.
+ *   When omitted, the level floor is not checked.
  * @returns One entry per failed measurement, empty when the changeset is valid.
  */
 export const checkChangeset = (
   text: string,
   workspacePackages: readonly string[],
+  rootPackage?: string,
 ): ChangesetProblem[] => {
-  const { packages, body } = parseChangeset(text);
+  const { packages, levels, body, bumps } = parseChangeset(text);
   const problems: ChangesetProblem[] = packages
     .filter((name) => !workspacePackages.includes(name))
     .map((name) => ({ refusal: 'unknown-package' as const, detail: name }));
@@ -255,6 +318,10 @@ export const checkChangeset = (
     description.length < MIN_DESCRIPTION
   ) {
     problems.push({ refusal: 'no-description', detail: description });
+  }
+  if (rootPackage !== undefined) {
+    const floor = levelFloor(levels, bumps, rootPackage);
+    if (floor) problems.push(floor);
   }
   return problems;
 };

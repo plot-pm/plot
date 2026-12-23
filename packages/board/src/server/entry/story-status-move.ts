@@ -9,7 +9,7 @@ import type { PlanStore, Refs, Scripts, Trees } from '@plot-pm/domain';
 import { isRefusal, setStoryStatus, type Decision, type RefusalReason } from '@plot-pm/domain/transitions/story';
 import { STORY_STATUS_SLUG, storyOfContent, withStoryStatus } from '@plot-pm/domain/rules/story-status-edit';
 import { deskRoot, deskRootPlacement } from '@plot-pm/domain/rules/desk-root';
-import { commitAndPush, cutBooking, localDate, Refused, type PushLock, type Printer } from './ladder.js';
+import { commitAndPush, cutBooking, localDate, Refused, type PushLock, type Printer } from './ladder.ts';
 import path from 'node:path';
 
 /** What a story status move is asked to do. */

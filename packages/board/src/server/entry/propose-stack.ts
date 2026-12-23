@@ -1,6 +1,6 @@
 import { proposeStack, type StackProposal }
   from '@plot-pm/domain/rules/stack';
-import { readingsFrom } from './stack-readings.js';
+import { readingsFrom } from './probe-readings.ts';
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
@@ -44,7 +44,7 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * `pathToFileURL(process.argv[1])` comparison matches too. `plot-adopt.mjs`
  * printed a `StackProposal` and exited before its own main block ran.
  *
- * So it lives in `stack-readings.ts` — a module with no main block — and both
+ * So it lives in `probe-readings.ts` — a module with no main block — and both
  * entries import it. Re-exported here because that is where every caller and
  * the existing test already reach for it.
  */

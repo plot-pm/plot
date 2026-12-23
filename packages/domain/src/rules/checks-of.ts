@@ -1,4 +1,5 @@
-import { MAIN_HOLD_STATUS_CONTEXT } from './main-hold-status.js';
+/** The commit-status context the default-branch hold is written under. */
+export const MAIN_HOLD_STATUS_CONTEXT = 'plot/main';
 
 /**
  * One item of a pull request's check rollup, as `gh pr list --json

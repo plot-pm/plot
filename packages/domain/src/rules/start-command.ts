@@ -11,8 +11,8 @@
  * The loop's file name and the `Worker command` value that runs it are readings
  * the caller supplies, so the rule names no script.
  */
-import { commandRunsScript } from './ci-suite.js';
-import type { PromptResolution } from './prompt.js';
+import { commandRunsScript } from './ci-suite.ts';
+import type { PromptResolution } from './prompt.ts';
 
 /** The worker loop as the caller knows it. */
 export interface LoopScript {

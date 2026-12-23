@@ -9,8 +9,8 @@ import {
   phaseOrder,
   type Phase,
   type WorkflowName,
-} from '../src/entities/workflow.js';
-import { DEFAULT_PHASE_MAP, phaseOfPlan } from '../src/rules/workflow-phases.js';
+} from '../src/entities/workflow.ts';
+import { DEFAULT_PHASE_MAP, phaseOfPlan } from '../src/rules/workflow-phases.ts';
 
 const toBoardPhase = (state: string) => phaseOfPlan(DEFAULT_PHASE_MAP, { state });
 import {
@@ -19,7 +19,7 @@ import {
   releasable,
   type PlanState,
   type TransitionPlan,
-} from '../src/transitions/plan.js';
+} from '../src/transitions/plan.ts';
 
 /** A plan in the state a test needs, with everything else valid. */
 const planIn = (phase: PlanState): TransitionPlan => ({

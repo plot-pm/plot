@@ -5,9 +5,9 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { hostShell } from '../src/adapters/host/host-shell.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { hostShell } from '../src/adapters/host/host-shell.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * May a caller treat this branch as merged — and do the two lookups that answer
@@ -43,7 +43,7 @@ import { compareField, describingAs, type Disagreement } from './compare.js';
  *
  * - `pr_open` has no TypeScript counterpart. `plot-pr-merged.sh` states that no
  *   `plot-host.sh` op answers *any open PR* with three values, so there is
- *   nothing to compare it against; `test/reconcile/host.test.mjs` holds
+ *   nothing to compare it against; `test/reconcile/host.test.ts` holds
  *   `pr_open ""`.
  * - `github` ONLY. `_plot_merged_lookup` asks `gh` on every backend while
  *   `plot-host.sh pr-merged` also serves Bitbucket. A Bitbucket divergence is a
@@ -148,8 +148,7 @@ const pathWithoutGh = (dir: string): string => {
  * The stub `gh` for one case, and the file it records its argv in.
  *
  * IT ANSWERS `gh api …/pulls?…` AS REST, which is the read both lookups make:
- * a header block, as `gh api --include` prints it, then the rows with
- * `merged_at`. THE STUB ANSWERS AN EMPTY HEAD WITH EVERY ROW IT HOLDS, as the
+ * the rows with `merged_at`, as `gh api` prints them. THE STUB ANSWERS AN EMPTY HEAD WITH EVERY ROW IT HOLDS, as the
  * real host does. Measured 2026-10-01: `gh pr list --head ""` applies no
  * filter. A stub that returned nothing for an empty head would reproduce a
  * stub's idea of the defect and would pass with the guard removed.
@@ -179,7 +178,7 @@ const ghStub = (dir: string, one: Case): string => {
     `printf '%s\\n' "$@" >> ${JSON.stringify(argv)}`,
     '[ "$1" = api ] || { echo "stub gh: only gh api is served" >&2; exit 1; }',
     'per=$(sed -nE "s/.*[?&]per_page=([0-9]+).*/\\1/p" <<<"$2"); page=$(sed -nE "s/.*[?&]page=([0-9]+).*/\\1/p" <<<"$2")',
-    `PER="\${per:-30}" PAGE="\${page:-1}" node -e 'let s="";process.stdin.on("data",(d)=>{s+=d;}).on("end",()=>{const per=Number(process.env.PER),from=(Number(process.env.PAGE)-1)*per;const rows=JSON.parse(s).map((r)=>({number:r.number,state:r.mergedAt?"closed":"open",merged_at:r.mergedAt,updated_at:"2026-01-01T00:00:00Z",head:{ref:"b",sha:null},base:{ref:"main"},merge_commit_sha:null}));process.stdout.write("HTTP/2 200\\r\\n\\r\\n"+JSON.stringify(rows.slice(from,from+per)));});' <<<'${rows}'`,
+    `PER="\${per:-30}" PAGE="\${page:-1}" node -e 'let s="";process.stdin.on("data",(d)=>{s+=d;}).on("end",()=>{const per=Number(process.env.PER),from=(Number(process.env.PAGE)-1)*per;const rows=JSON.parse(s).map((r)=>({number:r.number,state:r.mergedAt?"closed":"open",merged_at:r.mergedAt,updated_at:"2026-01-01T00:00:00Z",head:{ref:${JSON.stringify(one.branch)},sha:null},base:{ref:"main"},merge_commit_sha:null}));process.stdout.write(JSON.stringify(rows.slice(from,from+per)));});' <<<'${rows}'`,
     '',
   ].join('\n'));
   return argv;
@@ -200,7 +199,7 @@ interface Reading {
  * Whether `pr_merged` permits treating this branch as merged.
  *
  * SOURCED, NOT RUN, as `plot-pr-merged.sh`'s header requires, and as
- * `test/reconcile/host.test.mjs` sources it. THE EXIT CODE IS THE VERDICT —
+ * `test/reconcile/host.test.ts` sources it. THE EXIT CODE IS THE VERDICT —
  * never stdout's emptiness, which `pr_merged` does not write at all.
  */
 const shellVerdict = (dir: string, one: Case): boolean => {

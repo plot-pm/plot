@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planItReason, ticketsSection, type TicketsSectionInput } from '../src/rules/tickets-section.js';
+import { planItReason, ticketsSection, type TicketsSectionInput } from '../src/rules/tickets-section.ts';
 
 const rows = (n: number, from = 1): number[] => Array.from({ length: n }, (_, i) => from + i);
 const input = (over: Partial<TicketsSectionInput<number>> = {}): TicketsSectionInput<number> => ({
@@ -47,6 +47,14 @@ describe('ticketsSection', () => {
     const all = ticketsSection(input({ assigned: rows(2), others: rows(4, 10), unassigned: 4, showAll: true }));
     expect(all.rows).toEqual([1, 2, 10, 11, 12]);
     expect(all.foldLabel).toBe('… 1 more · show');
+  });
+
+  it('names a repository with no tracker as its own state, with no header and no rows', () => {
+    const s = ticketsSection(input({ answer: 'no-tracker' }));
+    expect(s.state).toBe('no-tracker');
+    expect(s.header).toBeNull();
+    expect(s.rows).toEqual([]);
+    expect(s.showAllControl).toBe(false);
   });
 
   it('names an absent reading and carries no count of zero', () => {

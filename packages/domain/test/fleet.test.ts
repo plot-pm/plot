@@ -2,13 +2,10 @@ import { describe, it, expect } from 'vitest';
 import {
   BranchStateSchema,
   SliceVerdictSchema,
-  WorkerStateSchema,
-  WorkerActivitySchema,
   BranchSchema,
   PlanSliceSchema,
   PlanSchema,
-  FleetReadingSchema,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * The entity graph, specified where it now lives.
@@ -28,11 +25,6 @@ import {
 
 /** The smallest branch the schema accepts — every defaulted field omitted. */
 const bareBranch = { branch: 'feature/x', state: 'open', deferred: false, claimed: '' };
-
-/** The smallest pulse the schema accepts. */
-const bareSummary = {
-  plans: 0, waves: 0, branches: 0, claimed: 0, eligible: 0, blocked: 0, deferred: 0,
-};
 
 describe('the scan vocabularies are closed sets', () => {
   it('names the nine branch states and refuses a tenth', () => {
@@ -78,23 +70,6 @@ describe('the scan vocabularies are closed sets', () => {
     expect(SliceVerdictSchema.safeParse('empty').success).toBe(true);
     expect(SliceVerdictSchema.safeParse('startable').success).toBe(false);
   });
-
-  it('keeps the six process states and the two task states apart', () => {
-    // Every worker exits 0, so the exit code cannot say whether the TASK
-    // finished — `waiting` and `stalled` are the two that answer that, and
-    // collapsing them into the process six is the defect they exist to fix.
-    expect(WorkerStateSchema.options).toEqual([
-      'running', 'finished', 'failed', 'ended', 'none', 'elsewhere', 'waiting', 'stalled',
-    ]);
-    expect(WorkerStateSchema.safeParse('hung').success).toBe(false);
-  });
-
-  it('makes the activity cue three-valued, empty included', () => {
-    // A CUE, not a sixth worker state. `''` is the value on every state but
-    // `running`, where the question has no answer.
-    expect(WorkerActivitySchema.options).toEqual(['working', 'idle', '']);
-    expect(WorkerActivitySchema.parse('')).toBe('');
-  });
 });
 
 describe('a branch from an older scan still validates', () => {
@@ -112,21 +87,9 @@ describe('a branch from an older scan still validates', () => {
     expect(b.held).toBe(false);
     expect(b.ref_held).toBe(false);
     expect(b.local_ahead).toBe(0);
-    expect(b.worker_pid).toBe('');
-    expect(b.worker_exit).toBe('');
-    expect(b.worker_dirty_paths).toEqual([]);
     expect(b.conflicts).toEqual([]);
     expect(b.conflicts_known).toBe(false);
     expect(b.changed_paths).toEqual([]);
-  });
-
-  it('distinguishes "no worktree here" from "no worker"', () => {
-    // `elsewhere` is the honest default: a machine with no worktree for the
-    // branch cannot answer the question, which is not the same as answering
-    // `none`. Being wrong in the reassuring direction is the worst way to be
-    // wrong.
-    expect(BranchSchema.parse(bareBranch).worker).toBe('elsewhere');
-    expect(BranchSchema.parse(bareBranch).worker_activity).toBe('');
   });
 
   it('defaults the two timing fields to null rather than to zero', () => {
@@ -181,7 +144,7 @@ describe('a slice is a verdict over branches', () => {
     const s = PlanSliceSchema.parse({ name: 'Moving', verdict: 'eligible', branches: [bareBranch] });
     // The defaults apply at any depth, which is what makes the graph — rather
     // than the top-level object — the compatibility promise.
-    expect(s.branches[0].worker).toBe('elsewhere');
+    expect(s.branches[0].deferred_reason).toBe('');
   });
 
   it('rejects a branch that is invalid inside an otherwise valid slice', () => {
@@ -256,66 +219,23 @@ describe('a plan parses under either spelling', () => {
     }
   });
 
-  it('parses a whole pulse in the legacy spelling, nested', () => {
-    const pulse = FleetReadingSchema.parse({
-      main: 'main', head: 'abc1234',
-      plans: [{ file: 'docs/plans/x.md', waves: [slice] }],
-      summary: bareSummary,
-    });
-    expect(pulse.plans[0].slices[0].branches[0].worker).toBe('elsewhere');
+  it('parses a whole plan in the legacy spelling, nested', () => {
+    const plan = PlanSchema.parse({ file: 'docs/plans/x.md', waves: [slice] });
+    expect(plan.slices[0].branches[0].local_ahead).toBe(0);
   });
 });
 
-describe('the pulse is the whole document', () => {
-  const barePulse = { main: 'main', head: 'abc1234', plans: [], summary: bareSummary };
-
-  it('validates a pulse carrying only what every scan has always emitted', () => {
-    expect(FleetReadingSchema.safeParse(barePulse).success).toBe(true);
-  });
-
-  it('leaves read_ref and local_head absent rather than substituting head', () => {
-    // THE PRECISE BUG THIS PAIR EXISTS TO END. `head` is the local checkout;
-    // `read_ref` is `origin/<main>`, the ref the scan actually read. Mapping
-    // one onto the other is the defect, so absent must stay absent.
-    const p = FleetReadingSchema.parse(barePulse);
-    expect(p.read_ref).toBeUndefined();
-    expect(p.local_head).toBeUndefined();
-    expect(p.head).toBe('abc1234');
-  });
-
-  it('keeps the scan’s explicit `unknown` for an unresolvable ref', () => {
-    // A said-so-explicitly absence, deliberately NOT rewritten to the local
-    // head — substituting there reintroduces the defect where it is hardest
-    // to notice.
-    expect(FleetReadingSchema.parse({ ...barePulse, read_ref: 'unknown' }).read_ref).toBe('unknown');
-  });
-
-  it('reads a pulse with no throttle cause, and an unknown cause as absent', () => {
-    expect(FleetReadingSchema.parse(barePulse).summary.hostCause).toBeUndefined();
-    expect(FleetReadingSchema.parse({ ...barePulse, summary: { ...bareSummary, hostCause: 'ceiling' } }).summary.hostCause).toBe('ceiling');
-    expect(FleetReadingSchema.parse({ ...barePulse, summary: { ...bareSummary, hostCause: 'storm' } }).summary.hostCause).toBeUndefined();
-  });
-
-  it('requires every counter of the summary', () => {
-    const { deferred, ...short } = bareSummary;
-    expect(deferred).toBe(0);
-    expect(FleetReadingSchema.safeParse({ ...barePulse, summary: short }).success).toBe(false);
-  });
-
+describe('a plan composes the whole graph', () => {
   it('composes the whole graph in one parse', () => {
-    const p = FleetReadingSchema.parse({
-      ...barePulse,
-      plans: [{ file: 'docs/plans/x.md', waves: [{ name: 'Moving', verdict: 'complete', branches: [bareBranch] }] }],
-      summary: { ...bareSummary, plans: 1, waves: 1, branches: 1 },
+    const p = PlanSchema.parse({
+      file: 'docs/plans/x.md', waves: [{ name: 'Moving', verdict: 'complete', branches: [bareBranch] }],
     });
-    expect(p.plans[0].phase).toBe('');
-    expect(p.plans[0].slices[0].branches[0].branch).toBe('feature/x');
-    expect(p.plans[0].slices[0].branches[0].deferred_reason).toBe('');
+    expect(p.phase).toBe('');
+    expect(p.slices[0].branches[0].branch).toBe('feature/x');
+    expect(p.slices[0].branches[0].deferred_reason).toBe('');
   });
 
-  it('refuses a pulse whose plans are not an array', () => {
-    // The shape `readBridge` is defending against: a payload written by a
-    // build that is not this one.
-    expect(FleetReadingSchema.safeParse({ ...barePulse, plans: 'not an array' }).success).toBe(false);
+  it('refuses a plan list that is not an array', () => {
+    expect(PlanSchema.array().safeParse('not an array').success).toBe(false);
   });
 });

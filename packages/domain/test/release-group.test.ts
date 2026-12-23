@@ -16,13 +16,14 @@ import {
   type ReleaseGroupSprint,
   type ReleaseRowReading,
   type WorkItemReading,
-} from '../src/index.js';
-import { APPROVE_PENDING, APPROVE_REGISTER_FIRST, type ReleasePrReading } from '../src/rules/release-approvable.js';
-import { compareSemver } from '../src/entities/version.js';
-import { passkeyOriginReason } from '../src/rules/release-hold-person.js';
-import type { ReleaseHoldView } from '../src/entities/release-hold-person.js';
+} from '../src/index.ts';
+import { APPROVE_PENDING, APPROVE_REGISTER_FIRST, type ReleasePrReading } from '../src/rules/release-approvable.ts';
+import { compareSemver } from '../src/entities/version.ts';
+import { passkeyOriginReason } from '../src/rules/passkey-settings.ts';
+import type { ReleaseHoldView } from '../src/entities/held-release.ts';
 
 const HOLDABLE: ReleaseHoldView = { hold: { holds: false, reason: 'no-record' }, holdable: 'holdable', pr: 300, head: null, held: [] };
+const NO_ROW: ReleaseHoldView = { hold: { holds: false, reason: 'no-record' }, holdable: 'no-row', pr: null, head: null, held: [] };
 
 const input: DeliveryInput = { mine: 'off', autoReview: true, correctionBudget: 2 };
 const directory = parsePersonDirectory('jwloka = Jan Wloka; eins78 = Max Albrecht');
@@ -258,10 +259,41 @@ describe('releaseStatusLine for a released version', () => {
     expect(releaseStatusLine(released(owed), {}, { registered: true }, HOLDABLE).released?.book).toEqual(owed);
   });
 
-  it('keeps the approval path where a release PR binds the version', () => {
-    const line = releaseStatusLine(released('none', [{ id: 'r', version: '1.2.0', pr: 300 }]), { r: ready }, { registered: true }, HOLDABLE);
-    expect(line.released).toBeNull();
+  it('reads released where a merged release PR still binds the version and the hold view finds no open PR', () => {
+    const line = releaseStatusLine(released('none', [{ id: 'r', version: '1.2.0', pr: 300 }]), { r: ready }, { registered: true }, NO_ROW);
+    expect(line.text).toBe('Released v1.2.0 on 2026-12-03');
+    expect(line.released).toEqual({ tag: 'v1.2.0', date: '2026-12-03', book: null });
+    expect(line.caption).toBeNull();
+    expect(line.button.reason).toBe('');
+    expect(line.button.state).toBe('disabled');
+  });
+
+  it('reads released where no Active sprint names the version and its merged release PR still binds', () => {
+    const rows: ReleaseRowReading[] = [{ id: 'r', version: '1.2.0', pr: 300 }];
+    const group = releaseGroup({
+      scope: 'release', sprints: [], rows, directory, slicesByPlan: new Map(), readings, input, unknownOwners: [], lastRelease: null,
+      cards: releaseCards([], rows, directory, new Map(), readings, input, undefined, { tags: [{ tag: 'v1.2.0', date: '2026-12-03' }], unbooked: 'none' }),
+    });
+    expect(group.kind).toBe('untargeted');
+    expect(group.candidates[0]!.released).toEqual({ tag: 'v1.2.0', date: '2026-12-03', book: null });
+    const line = releaseStatusLine(group, { r: ready }, { registered: true }, NO_ROW);
+    expect(line.text).toBe('Released v1.2.0 on 2026-12-03');
+    expect(line.caption).toBeNull();
+    expect(line.button).toEqual({ state: 'disabled', reason: '' });
+  });
+
+  it('gives the slot to a ready unreleased candidate over a released one a row still binds', () => {
+    const sprints = [sprint({ slug: 'a', release: '1.2.0' }), sprint({ slug: 'b', release: '1.3.0' })];
+    const rows: ReleaseRowReading[] = [{ id: 'r12', version: '1.2.0', pr: 300 }, { id: 'r13', version: '1.3.0', pr: 301 }];
+    const group = releaseGroup({
+      scope: 'release', sprints, rows, directory, slicesByPlan: new Map(), readings, input, unknownOwners: [], lastRelease: null,
+      cards: releaseCards(sprints, rows, directory, new Map(), readings, input, undefined, { tags: [{ tag: 'v1.2.0', date: '2026-12-03' }], unbooked: 'none' }),
+    });
+    const line = releaseStatusLine(group, { r12: ready, r13: ready }, { registered: true }, HOLDABLE);
+    expect(line.slot.version).toBe('1.3.0');
     expect(line.button).toEqual({ state: 'enabled', reason: '' });
+    expect(line.others).toEqual([]);
+    expect(line.text).toBe('Release PR #301 ready');
   });
 });
 

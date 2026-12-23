@@ -1,5 +1,25 @@
-import type { ItemKind } from './delivery-placement.js';
-import type { LinkTarget } from './delivery-row-form.js';
+import type { ItemKind } from './delivery-placement.ts';
+
+/** What a cell link points at. Each kind of target is one kind of place on the tab or the host. */
+export type LinkTarget =
+  | { to: 'plan'; plan: string; slice: string | null }
+  | { to: 'plan-pr'; pr: number }
+  | { to: 'branch'; branch: string }
+  | { to: 'pr'; pr: number }
+  | { to: 'compare'; branch: string }
+  | { to: 'ci-run'; run: string }
+  | { to: 'url'; url: string }
+  | { to: 'review'; pr: number }
+  | { to: 'checks'; pr: number }
+  | { to: 'slice'; id: string }
+  | { to: 'item'; id: string }
+  | { to: 'agent'; id: string }
+  | { to: 'person'; handle: string }
+  | { to: 'question'; id: string }
+  | { to: 'log'; id: string }
+  | { to: 'action'; action: string; id: string }
+  /** The `⋯` menu of the row of item `id`: the link opens it and runs nothing. */
+  | { to: 'menu'; id: string };
 
 /** The kinds of place a link's icon names. */
 export type LinkIconKind =

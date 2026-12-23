@@ -33,8 +33,12 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * hand, and the root the reading was compared against (this checkout for
  * `start`/`serves`, the main checkout for `stop` run from a desk). `start`,
  * `start-default` and `stop` print the rule's word (`proceed` or `refuse`) on
- * stdout, and, on `refuse`, the refusal text on stderr. `serves` prints its
- * line on stdout and never refuses.
+ * stdout, and, on `refuse`, the refusal text on stderr. `start` and `stop`
+ * each print their own text. `start-default` refuses only on `this`, and its
+ * text names `PLOT_FLEET_LABEL=<label> plot-fleetctl.sh --stop`, on `launchd`
+ * the unit file to remove, then `/plot-fleet --start`: the caller's own
+ * `--stop` acts on the configured label and leaves the default-label job
+ * loaded. `serves` prints its line on stdout and never refuses.
  *
  * A bundle, because `plot-fleetctl.sh` ships in the plugin, where
  * `packages/` does not exist. A line the rule does not know, a verb it does
@@ -108,16 +112,41 @@ const labelArgsFrom = (args: readonly string[]): LabelArgs => {
 };
 
 /**
- * The refusal text for `start` and `start-default`, word for word as
- * `refuse_label` printed it — keyed by reading kind, same text for both verbs.
+ * The `start-default` refusal text for a default-label job that serves this
+ * checkout. The caller's `--stop` acts on the configured label, so the text
+ * names the stop under the default label itself and, on `launchd`, the unit
+ * file whose `RunAtLoad` loads the job again at the next login.
  *
+ * @param path - the checkout the job serves.
+ * @param args - the label (the default label), platform, read command and root.
+ * @returns the refusal text, with no trailing newline.
+ */
+const startDefaultThisText = (path: string, { label, platform }: LabelArgs): string =>
+  [
+    `plot-fleetctl: '${label}' is already loaded, serving THIS repository (${path})`,
+    `  Stop it under its own label: PLOT_FLEET_LABEL=${label} plot-fleetctl.sh --stop`,
+    ...(platform === 'launchd'
+      ? [`  Remove ~/Library/LaunchAgents/${label}.plist — its RunAtLoad loads the job again at the next login.`]
+      : []),
+    `  Then start this checkout's own label: /plot-fleet --start`,
+    `  The stop also stops the dispatched agents of this checkout.`,
+  ].join('\n');
+
+/**
+ * The refusal text for `start` and `start-default`, keyed by reading kind.
+ * `start` prints the text `refuse_label` printed, word for word.
+ * `start-default` refuses only on `this` and prints `startDefaultThisText`.
+ *
+ * @param verb - `start` or `start-default`.
  * @param reading - which checkout the job serves.
  * @param args - the label, platform, read command and root.
  * @returns the refusal text, with no trailing newline.
  */
-const startRefusalText = (reading: OldLabelReading, { label, platform, readCmd, root }: LabelArgs): string => {
+const startRefusalText = (verb: 'start' | 'start-default', reading: OldLabelReading, args: LabelArgs): string => {
+  const { label, platform, readCmd, root } = args;
   switch (reading.kind) {
     case 'this':
+      if (verb === 'start-default') return startDefaultThisText(reading.path, args);
       return `plot-fleetctl: '${label}' is already loaded, serving THIS repository (${reading.path})\n  The fleet is already supervised here. See it: /plot-fleet --status\n  To restart it: /plot-fleet --stop, then /plot-fleet --start`;
     case 'another':
       return `plot-fleetctl: '${label}' is already loaded, serving ANOTHER checkout (${reading.path})\n  This repository is ${root}. That supervisor is not yours to stop.\n  Give this checkout its own label — skills/plot/units/README.md`;
@@ -197,7 +226,7 @@ export const run = (
     const decision = labelAction(reading, verb);
     write(`${decision}\n`);
     if (decision === 'refuse') {
-      const refusalText = verb === 'stop' ? stopRefusalText(reading, args) : startRefusalText(reading, args);
+      const refusalText = verb === 'stop' ? stopRefusalText(reading, args) : startRefusalText(verb, reading, args);
       writeErr(`${refusalText}\n`);
     }
     return 0;

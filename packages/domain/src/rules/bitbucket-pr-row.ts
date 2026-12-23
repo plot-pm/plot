@@ -1,4 +1,4 @@
-import { jqOr } from './checks-of.js';
+import { jqOr } from './checks-of.ts';
 
 /** One pull request as Bitbucket's `pullrequests` endpoint exports it, for the fields `pr-list` reads. */
 export interface BitbucketPullRequest {
@@ -55,8 +55,7 @@ export const bitbucketPlainRow = (pr: BitbucketPullRequest): BitbucketPrRow => (
  * The rich `pr-list` row of a Bitbucket repository with no CI connector: the
  * plain row with the standing answers Bitbucket gives for what it cannot say,
  * `checks` `unknown`, `mergeable` `unknown`, `review` `''` and
- * `failing_checks` empty. The mergeability fold replaces `mergeable` on an
- * open row.
+ * `failing_checks` empty.
  *
  * @param pr - the pull request as Bitbucket exports it.
  * @returns the rich row, still carrying `base`.

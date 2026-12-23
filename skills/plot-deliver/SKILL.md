@@ -1,14 +1,12 @@
 ---
 name: plot-deliver
-description: >-
-  Verify all implementation is done, then deliver the plan.
-  Part of the Plot workflow. Use on /plot-deliver.
+description: Checks that every implementation pull request of a plan has merged, also in other repositories, then moves the plan to Delivered.
 globs: []
 license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: 1.14.5
+  version: 1.14.8
 compatibility: Designed for Claude Code and Cursor. Requires git. Host operations (PRs, default branch) go through plot-host.sh (GitHub or Bitbucket).
 ---
 
@@ -21,8 +19,6 @@ For docs/infra work, this is the end — live when merged. For features/bugs, `/
 **Input:** `$ARGUMENTS` is the `<slug>` of a plan on main, or `--branch <name> <slug>` for a plan that lives on the integration branch `<name>`. With `--branch`, read the plan with `git show origin/<name>:<plan file>` in step 2, and record the delivery with `plot-deliver.sh --branch <name> <slug>` (see *A sprint with an integration branch* below).
 
 Example: `/plot-deliver sse-backpressure`
-
-**`--verify <slug> [--at <sha>]`** judges a plan that is already Delivered instead of delivering one. See [Verify mode](#verify-mode); steps 1-9 do not run in it.
 
 <!-- keep in sync with plot/SKILL.md Setup -->
 ## Setup
@@ -44,10 +40,9 @@ Add a `## Plot Config` section to the adopting project's `CLAUDE.md`:
 | 1-4. Parse through Verify PRs | Small | Git/gh commands, helper script, state checks; discovery and existence read each plan's declared phase via `plot-plan-meta.sh` — the index is never asked |
 | 5. Verify Completeness | Frontier (orchestrator + jurors) + Small (the gate) | Orchestrator extracts deliverables and reads the panel's moderation; `/plot-panel` fans out one juror per lens, each running `gh pr diff` across the plan's PRs; the two commitment checks are one script call each |
 | 6. Release Note Check | Small | File existence checks |
-| 7-8. Deliver and Board Status | Small | In a person's session step 7 calls `plot-deliver-command.mjs`; an unattended run calls `plot-deliver.sh`. The fleet delivers a proven tracer plan on the pass after its first dependent reads delivered, never in the same pass; a proven tracer plan with no dependent is a person's `/plot-deliver <slug>`, and its dependent check reads `waits_on` from `plot-plan-meta.sh` for each plan. File ops, git commands, board sync; the phase edit plus the `Delivered:` record are the transition, the index write is best-effort; the issue status write is one script call inside `plot-deliver.sh`, reported and never gating |
+| 7-8. Deliver and Board Status | Small | In a person's session step 7 calls `plot-deliver-command.mjs`; an unattended run calls `plot-deliver.sh`. A proven tracer plan is a person's `/plot-deliver <slug>`, and its dependent check reads `waits_on` from `plot-plan-meta.sh` for each plan. File ops, git commands, board sync; the phase edit plus the `Delivered:` record are the transition, the index write is best-effort; the issue status write is one script call inside `plot-deliver.sh`, reported and never gating |
 | 7b. Delivery-Landed Gate | Small | Run the reconcile scan, grep for the delivered plan; gate progression on the real grep result |
 | 9. Summary | Small | Template formatting |
-| Verify mode | Frontier (orchestrator + jurors) + Small (the preflight, the gate, the record) | Judging each numbered claim as supported or refuted is the same judgment as step 5's panel; the phase and tracer refusals, `plot-verify.mjs` and the per-label `check` calls are script calls an exit code decides |
 
 Step 5 is the prime example of subagent delegation: a frontier orchestrator handles the judgment (extracting deliverables, consolidating Done/Partial/Missing), while the jurors handle the evidence in parallel. Without subagents, the frontier model does everything sequentially.
 
@@ -87,7 +82,7 @@ Extract `slug` from `$ARGUMENTS` (trimmed, lowercase, hyphens only).
 
 Resolve the slug to a plan **file**, then judge the file's own phase. The
 dated file first, then the two index directories — the same precedence
-`plot-fleet-scan.sh`, `plot-approve.sh` and `plot-dispatch.sh` already use, so
+`plot-approve.sh` already uses, so
 a slug resolves identically whoever is asking:
 
 ```bash
@@ -481,14 +476,7 @@ The `plan-state=` field reports the plan-state write through `plot-plan-state.sh
 > checkout still delivers, because nothing downstream reads these links to
 > decide anything.
 
-> **The `Delivered:` record is load-bearing, not provenance.**
-> `plot-fleet-scan.sh` shows delivered plans for a rolling window and reads
-> that window from `delivered_raw` — the record itself. Measured 2026-08-20
-> while writing e2e flow e: a plan flipped to `State: Delivered` with no
-> record was filtered out of the terminal group entirely, so the scan reported
-> **zero** plans for it. A phase flip without the record trades a missing
-> symlink for a missing field — the same invisibility one level in. Write both,
-> in the same commit.
+> **The `Delivered:` record is load-bearing, not provenance.** The board orders and truncates its Delivered column by the date in that record (`phaseDateOf`), not by the phase. A plan flipped to `State: Delivered` with no record has no date to sort by. A phase flip without the record trades a missing symlink for a missing field. Write both, in the same commit.
 
 ### 7b. Delivery-Landed Gate
 
@@ -514,29 +502,12 @@ sed -n '/^== blocking sections end ==/q;p' /tmp/plot-deliver-gate.txt | grep "YY
 Read the **grep's exit result**, which is the gate condition. (Until issue #1340's fix, this line read "the scan fetches first, so it sees the delivery push" — true only because `plot-deliver.sh` leaves the local checkout one commit behind and the scan's own section 2 used to glob that stale working tree. Section 2 now reads a plan's phase from `origin/$MAIN` via `git show`, the same ref the scan's own `git fetch` just updated, so the delivery push is visible even on a checkout nobody pulled.)
 
 - **grep printed a line (exit 0) → the delivery half-landed.** This is a hard stop. Show the finding and its printed `fix:` command, apply it (with confirmation), then **re-run the scan and grep** — repeat until the grep is empty. Only an empty grep on a real run clears the gate.
-
-  **Before each re-run, ask whether the estate actually moved.** The scan is the most expensive step in this skill — measured on the plot repo 2026-08-31, `--offline` took **279.9 s** — and the re-run reads an estate the previous run already measured. When the applied fix changed nothing the scan reads, the second run is the same question asked twice:
-
-  ```bash
-  ../plot/scripts/plot-estate-changed.sh /tmp/plot-deliver-estate.txt \
-    && ../plot/scripts/plot-reconcile-scan.sh 2>/dev/null | tee /tmp/plot-deliver-gate.txt \
-    || echo "estate unchanged — the previous scan's result stands"
-  sed -n '/^== blocking sections end ==/q;p' /tmp/plot-deliver-gate.txt | grep "YYYY-MM-DD-<slug>.md"
-  ```
-
-  **This changes how often the gate asks, never what it decides.** The grep, the boundary marker and both exit conditions are exactly as above; only a scan whose inputs are byte-for-byte unchanged is skipped, and the held output is re-grepped rather than assumed clean.
-
-  **It is a measurement, not a timer.** The guard hashes what the scan reads — every remote ref's SHA and every plan file's content — so the gate's own fix is always seen: a phase flip changes plan bytes, and the push that follows moves a ref. Nothing expires; an estate that changed produces a second scan every time.
-
-  **It fails toward scanning.** Every path that cannot take a measurement — no git, no plan directory, an unwritable state file — exits 0 and the scan runs. A guard that failed the other way would turn this gate back into a rule.
-
-  Delete `/tmp/plot-deliver-estate.txt` when the gate clears: the guard cannot see a PR merged on the host, so its state must not outlive this run.
 - **grep printed nothing (exit 1) → gate cleared.** Carry the actual `summary:` footer line forward as the Summary's gate evidence.
 
 Two expected non-failures (neither trips the gate — the grep does not match branch lines):
 
 - The plan may appear in the **index-drift section** — no symlink in either index. Since the phase grouping is derived from plan content this blocks nothing, which is why that section sits below the boundary marker the gate grep stops at. Do not treat it as a half-landed delivery and do not create the symlink to silence it.
-- The plan may appear in the **uncut-slices section** — a `### ` slice heading carrying more than one branch. That is a shape `/plot-reslice` can repair, not a delivery fault; it is non-blocking and the gate grep already excludes it. Do not treat it as a half-landed delivery.
+- The plan may appear in the **uncut-slices section** — a `### ` slice heading carrying more than one branch. That is a shape a person repairs by splitting the heading into one slice per branch, not a delivery fault; it is non-blocking and the gate grep already excludes it. Do not treat it as a half-landed delivery.
 - The plan may appear in the **prose-slice-names section** — a slice heading written as a sentence rather than a label. That is a shape to fix by renaming the heading in the plan, not a delivery fault; it is non-blocking and the gate grep already excludes it. Do not treat it as a half-landed delivery.
 - The just-merged **impl branches** may now show in section 3 as deletion candidates — that is normal post-delivery housekeeping, not a failed delivery. Mention it in the summary as optional cleanup (the printed `git push origin --delete <branch>` commands), don't act unasked.
 - If the scan is genuinely unavailable (older plot install, or it errors — e.g. `jq` missing, which the scan now reports on stderr and exits non-zero), you cannot clear the gate by asserting success. Skip the step **explicitly**, and say so in the Summary in place of the gate evidence: `Delivery-landed gate: SKIPPED — scan unavailable (<reason>)`. The delivery itself is unaffected, but the reader must see the check did not run.
@@ -577,7 +548,7 @@ Print:
 
 ## Delivering a tracer plan
 
-A plan with `Tracer: yes` whose every non-deferred slice merged reads `proven` on the board, not `deliverable`. The status only keeps the **automatic** path from delivering it alone. The fleet does not name a proven tracer plan in the pass that delivers a plan that `waits:` on one of its branches. It names the tracer plan on a later pass, after that dependent reads delivered, and retries it from there.
+A plan with `Tracer: yes` whose every non-deferred slice merged reads `proven` on the board, not `deliverable`.
 
 A proven tracer plan with no undelivered dependent is delivered by a person (`[decision-person-delivers-lone-tracer]` in the Decisions table of the archived story `plot-works-in-five-phases`). After step 2 resolves `$PLAN_FILE` and before step 3, list the plans that wait on this plan, with their phases:
 
@@ -592,68 +563,4 @@ if any(set(b.get("waits_on",[])) & own for w in d.get("waves",[]) for b in w["br
 done
 ```
 
-Each output line is one dependent plan: its phase, then its file. If a line shows a phase other than `delivered` or `released`, stop: the tracer plan ships with that dependent, and the fleet delivers it after the dependent. Print `Tracer plan <slug> waits for its dependent <file> (<phase>); deliver the dependent first.` With no line, or with every line `delivered` or `released`, run `/plot-deliver <slug>` as for any approved plan with every slice merged. The manual command ignores the `proven` status. The domain rule `hasUndeliveredDependent(plan, plans)` gives the same answer over the pulse's plans.
-
-## Verify mode
-
-`/plot-deliver --verify <slug> [--at <sha>]` judges the claims of a plan that is already Delivered, at the commit that delivered it or at `--at`, and records the result. It delivers nothing, releases no ref and touches no `State:` line. The fleet starts the same run through `Verify command`; both read this section from the **tools tree** (`origin/<default branch>`, fetched by `prepare`), never from an installed copy or from the pinned tree.
-
-Steps 1-9 do not run in Verify mode. Two of them are reused with different inputs: step 2's phase check runs inverted (below) and step 5's panel runs with a per-claim commitment list.
-
-### V1. Check the phase
-
-Resolve the slug to its plan file as step 2 does, then read the file's phase with `plot-plan-meta.sh`. Step 2 refuses everything but Approved; this step refuses everything but Delivered:
-
-- `Approved`: stop. "Not delivered yet. Run `/plot-deliver <slug>`."
-- `Draft` or earlier: stop. "Not approved. Run `/plot-reject <slug>` first if it was delivered in error."
-- `Released`: continue for a person's run. Under `PLOT_UNATTENDED=1`, stop: the fleet verifies Delivered plans only.
-- `Delivered`: continue.
-
-### V2. Refuse a tracer plan
-
-A plan with `Tracer: yes` is never verified (`[decision-tracer-is-a-full-plan]` and `[decision-person-delivers-lone-tracer]`); `verificationOf` reads it as `unverified` whatever it carries. Stop here, before `prepare`, so the preparer does not make the same check a second time:
-
-```bash
-../plot/scripts/plot-plan-meta.sh "$PLAN_FILE" | python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin).get("tracer") else 1)' && echo "tracer: not verified"
-```
-
-### V3. Prepare the trees
-
-```bash
-node ../plot/scripts/board/plot-verify.mjs prepare <slug> [--at <sha>]
-```
-
-`prepare` builds `tools/` and `pin/` under `.plot/state/verify/<slug>/`, installs dependencies in `pin/`, and prints a `summary:` line with the judged commit. Exit 1 is a refusal that names its reason (`fetch-failed`, `tools-unavailable`, `pin-not-found`, `install-failed`); stop and report it. `prepare` moves the juror files of an earlier run, `.plot/panels/<slug>/verify-*.md`, to `verify-<n>-*.md`, and `fold` reads no file named that way, so the record holds only this run's judgement. From here every command comes from the `tools/` tree. `--at <sha>` changes the judged commit, and the record's "judged at" field names it.
-
-### V4. Read the claims
-
-```bash
-node .plot/state/verify/<slug>/tools/skills/plot/scripts/board/plot-verify.mjs claims <slug> <judged sha>
-```
-
-The command prints one numbered line per claim. N is the number of lines. A plan with no claims stops the run: there is nothing to judge.
-
-### V5. Run the panel
-
-Read the tools tree's `/plot-panel` text, `<repository root>/.plot/state/verify/<slug>/tools/skills/plot-panel/SKILL.md`, by its absolute path, and run the panel it describes. Do not use an installed `/plot-panel`. Give it the plan as Subject, the step 5 lenses, the step 5 rubric, and **Prefix `verify-`**. The Commitment is a list of labels:
-
-```
-Position, Evidence, Claim-1, Claim-2, …, Claim-N
-```
-
-`Position` takes `supported|refuted`, `Evidence` takes `executed|read`, and each `Claim-<n>` takes `supported|refuted`. Each juror commits to every label in its file, runs from the `pin/` tree, and judges each claim by trying to refute it. `/plot-panel` gates the list with one `check` call per label per juror and sends a refused juror back once; this step implements none of that. If that file does not exist, the run stops and names the file: a verification no lens questioned records nothing.
-
-> **Unattended (`PLOT_UNATTENDED=1`):** run the panel. The daemon path exists for this.
-> `PLOT-UNASKED: Run the verification panel? — default — panel run, record written`
-
-### V6. Record
-
-```bash
-node .plot/state/verify/<slug>/tools/skills/plot/scripts/board/plot-verify.mjs record <slug>
-```
-
-`record` folds the juror files into one verdict per claim, books the `Verified:` line and the `## Verification` section through a booking worktree, and removes the trees. A juror file that names no position for a claim refuses the fold and writes no record. Print the `summary:` line it produced, which names the number of claims and the number refuted.
-
-A record that a person's run writes also clears the plan's failure record and a fleet halt: the supervisor's next pass reads the record at `origin/<default branch>` and counts it as a successful run.
-
-Verify mode opens no issue for a refuted claim; that is a later step of the estate.
+Each output line is one dependent plan: its phase, then its file. If a line shows a phase other than `delivered` or `released`, stop: the tracer plan ships after that dependent. Print `Tracer plan <slug> waits for its dependent <file> (<phase>); deliver the dependent first.` With no line, or with every line `delivered` or `released`, run `/plot-deliver <slug>` as for any approved plan with every slice merged. The manual command ignores the `proven` status. The domain rule `hasUndeliveredDependent(plan, plans)` gives the same answer over a list of plans.

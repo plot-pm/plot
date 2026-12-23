@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parsePhaseMap, phaseOfPlan, planStatus, type PhaseMap } from '@plot-pm/domain';
-import type { Card } from '../../src/contract/schema.js';
-import { synthesizedSprintMembers } from '../../src/app/lib/sprint.js';
+import type { Card } from '../../src/contract/schema.ts';
+import { synthesizedSprintMembers } from '../../src/app/lib/sprint.ts';
 
 // A map that puts delivered and released plans in ONE column with a
 // non-default name — the acceptance map of the-phases-are-declared. The

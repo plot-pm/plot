@@ -1,4 +1,4 @@
-import { HOST_TRANSPORT_ENV, type HostTransportChoice } from './host-transport.js';
+import { HOST_TRANSPORT_ENV, type HostTransportChoice } from './host-transport.ts';
 
 /** What decides the transport of the tracker's reads, before a client is built. */
 export interface TrackerTransportReading {

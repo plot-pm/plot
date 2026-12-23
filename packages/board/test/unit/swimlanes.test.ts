@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { buildLanes, lanePhases } from '../../src/app/components/Swimlanes.js';
+import { buildLanes, lanePhases } from '../../src/app/components/Swimlanes.tsx';
 import { BOARD_PHASES, type Board, type Card, type Phase, type StoryCard }
-  from '../../src/contract/schema.js';
+  from '../../src/contract/schema.ts';
 
 const card = (slug: string, story?: string, phase: Phase = 'Design'): Card => ({
   slug, title: slug, type: 'feature', phase,

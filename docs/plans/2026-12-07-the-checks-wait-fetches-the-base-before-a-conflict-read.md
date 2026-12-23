@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-proves-axsy-unattended
 - **Issue:** #2620
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-07, jwloka, plan-PR #3968 merged
 - **Started:** 2026-12-07, Jan Wloka, `bug/the-checks-wait-fetches-the-base-before-a-conflict-read`
 - **Delivered:** 2026-12-07
+- **Released:** 2026-12-08, v2.43.0
 
 ## Changelog
 

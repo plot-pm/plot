@@ -2,7 +2,11 @@
 # The mechanical half of opening a slice's pull request: take the readings, ask
 # the domain what to open, then open exactly that.
 #
-#   plot-open-pr.sh [<branch>] [--draft] [--dry-run] [--base <branch>]
+#   plot-open-pr.sh [<branch>] [--draft] [--dry-run] [--base <branch>] [--reason <text>]
+#
+# A BRANCH NO PLAN NAMES opens only under the `infra/` entry of `Branch
+# prefixes` and only with `--reason`: a configuration change has no plan, and
+# the reason becomes its title and body. `openSlicePr` decides it.
 #
 # THE ACTION THAT HAD NO CONTROLLER. Measured 2026-09-08 against the nine
 # endpoints the board exposes: four lifecycle actions were performed by hand
@@ -37,18 +41,22 @@ set -uo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$script_dir/plot-tmp.sh"
 bundle="$script_dir/board/plot-slice-pr.mjs"
+lookup="$script_dir/board/plot-plan-for-branch.mjs"
 
 usage() {
-  echo "usage: plot-open-pr.sh [<branch>] [--draft] [--dry-run] [--base <branch>]" >&2
+  echo "usage: plot-open-pr.sh [<branch>] [--draft] [--dry-run] [--base <branch>] [--reason <text>]" >&2
 }
 
 # EVERY BUNDLE IS TRACKED IN GIT, so this refusal fires on a broken installation
 # and never on a normal run — which is where naming the build command is right.
-[ -f "$bundle" ] \
-  || { echo "plot-open-pr: cannot find $bundle — run 'pnpm build:board'." >&2; exit 1; }
+for need in "$bundle" "$lookup"; do
+  [ -f "$need" ] \
+    || { echo "plot-open-pr: cannot find $need — run 'pnpm build:board'." >&2; exit 1; }
+done
 
 branch=""
 base=""
+reason=""
 draft=0
 dry_run=0
 while [ $# -gt 0 ]; do
@@ -56,6 +64,7 @@ while [ $# -gt 0 ]; do
     --draft) draft=1; shift ;;
     --dry-run) dry_run=1; shift ;;
     --base) base="${2:-}"; shift 2 ;;
+    --reason) reason="${2:-}"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     -*) usage; exit 2 ;;
     *) branch="$1"; shift ;;
@@ -71,10 +80,19 @@ git rev-parse --git-dir >/dev/null 2>&1 \
 
 repo_root="$(git rev-parse --show-toplevel)"
 
-# WHICH PLAN NAMES THIS BRANCH, AND UNDER WHICH HEADING. `plot-plan-meta.sh` is
-# the plan-format contract and answers both — the plan title and the wave name
-# make the title, and the slug and file are the body's first line. A branch belongs to whichever plan
-# lists it, and nothing else records that.
+# WHICH PLAN NAMES THIS BRANCH, AND UNDER WHICH HEADING. `board/plot-plan-for-branch.mjs`
+# answers both — the plan title and the slice name make the title, and the slug
+# and file are the body's first line. A branch belongs to whichever plan lists
+# it, and nothing else records that.
+#
+# THE EXIT CODE CARRIES THE ANSWER, never the text: 0 found, 1 no plan names the
+# branch, and any other code a lookup that did not read. That last one refuses
+# with the code and the bundle's stderr and opens nothing, `--dry-run` too: a PR
+# opened on a failed lookup carries no plan title. Node also exits 1 for a throw
+# before the entry runs, which reads as "no plan names it" here. An explicit
+# `--base` goes to the bundle, which exits 2 naming `base-mismatch` where the
+# plan's `Base:` names another branch, and `base-unreadable` where that branch
+# does not read.
 #
 # THE PLAN DIRECTORY IS ASKED, NOT THE ACTIVE INDEX. Measured 2026-09-09 on this
 # very branch: `the-master-agent-uses-the-controllers` is Approved and carries
@@ -87,23 +105,28 @@ repo_root="$(git rev-parse --show-toplevel)"
 # measured 2026-09-09, parsing all 253 plans here took 103 s against 0.6 s for
 # a text search first. A plan that does not contain the branch name cannot
 # name it, so the filter changes only how many files are read.
-plan_slug="" plan_file="" slice_name="" plan_title=""
-found=$(node "$script_dir/board/plot-plan-for-branch.mjs" "$branch" 2>/dev/null) || found=""
-if [ -n "$found" ]; then
-  plan_file=$(printf '%s' "$found" | cut -f1)
-  slice_name=$(printf '%s' "$found" | cut -f2)
-  plan_title=$(printf '%s' "$found" | cut -f4)
+plan_slug="" plan_file="" slice_name="" plan_title="" plan_base=""
+plot_tmpfile err_file open-pr-err || { echo "plot-open-pr: no temp file could be made" >&2; exit 2; }
+found=$(node "$lookup" "$branch" ${base:+--base "$base"} 2>"$err_file")
+rc=$?
+if [ "$rc" = 0 ]; then
+  # A tab is IFS whitespace, so an empty `<base>` would collapse into the next
+  # field; the fields are split on \x1f instead.
+  IFS=$'\x1f' read -r plan_file slice_name plan_base plan_title <<<"${found//$'\t'/$'\x1f'}"
   # The plan's base, the branch fleetd cut the slice from (`planBaseFor`).
-  [ -n "$base" ] || base=$(printf '%s' "$found" | cut -f3)
+  # An explicit `--base` the bundle accepted wins.
+  base=${base:-$plan_base}
   plan_slug=$(basename "$plan_file" .md | sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}-//')
+elif [ "$rc" != 1 ]; then
+  echo "plot-open-pr: the plan lookup exited $rc — opening nothing: $(cat "$err_file" 2>/dev/null)" >&2
+  exit 1
 fi
-[ -n "$base" ] || base=$(bash "$script_dir/plot-host.sh" default-branch 2>/dev/null)
+base=${base:-$(bash "$script_dir/plot-host.sh" default-branch 2>/dev/null)}
 base=${base:-main}
 
 # The brief, where the slice has one. Named for the branch's last segment, the
 # spelling plot-dispatch.sh writes and the worker prompt reads.
-brief="${branch##*/}"
-brief_file=".plot/briefs/${brief}.md"
+brief_file=".plot/briefs/${branch##*/}.md"
 [ -f "$repo_root/$brief_file" ] || brief_file=""
 
 # WHICH PRs HAVE CARRIED THIS BRANCH? Asked of the host through the adapter, in
@@ -118,7 +141,6 @@ pr_rows=$(bash "$script_dir/plot-host.sh" pr-list --state all --limit 200 2>/dev
 if [ -n "$pr_rows" ]; then
   pr_list=$(printf '%s\n' "$pr_rows" | PLOT_BRANCH="$branch" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const rows=[];for(const l of s.split("\n")){if(!l.trim().startsWith("{"))continue;try{const r=JSON.parse(l);if(r.head===process.env.PLOT_BRANCH)rows.push({number:r.number,state:r.state})}catch{}}process.stdout.write(JSON.stringify(rows))})' 2>/dev/null) || pr_list='[]'
 fi
-[ -n "$pr_list" ] || pr_list='[]'
 
 # HOW MANY COMMITS THE BRANCH HOLDS THAT ITS BASE DOES NOT, and whether they
 # changed anything but a marker. The base is read from the remote where there is
@@ -165,30 +187,11 @@ plan_link="${plan_file#"$repo_root"/}"
 
 # ASK THE DOMAIN. JSON in, JSON out: the answer carries a markdown body, and a
 # tab-separated wire would mean re-assembling a shape the rule just composed.
-request=$(PLOT_BRANCH="$branch" PLOT_BASE="$base" PLOT_SLUG="$plan_slug" \
-  PLOT_FILE="$plan_link" PLOT_TITLE="$plan_title" PLOT_SLICE="$slice_name" PLOT_BRIEF="$brief_file" \
-  PLOT_PRS="$pr_list" PLOT_COMMITS="$commits" PLOT_WORK="$carried_work" \
-  PLOT_DRAFT="$draft" node -e '
-    const e = process.env;
-    process.stdout.write(JSON.stringify({
-      draft: e.PLOT_DRAFT === "1",
-      readings: {
-        branch: e.PLOT_BRANCH,
-        base: e.PLOT_BASE,
-        planSlug: e.PLOT_SLUG,
-        planFile: e.PLOT_FILE,
-        planTitle: e.PLOT_TITLE,
-        sliceName: e.PLOT_SLICE,
-        briefFile: e.PLOT_BRIEF,
-        prs: JSON.parse(e.PLOT_PRS),
-        commits: Number(e.PLOT_COMMITS),
-        carriedWork: JSON.parse(e.PLOT_WORK),
-      },
-    }));
-  ')
+request=$(jq -nc --arg branch "$branch" --arg base "$base" --arg slug "$plan_slug" --arg file "$plan_link" \
+  --arg title "$plan_title" --arg slice "$slice_name" --arg brief "$brief_file" --argjson prs "$pr_list" \
+  --argjson commits "$commits" --argjson work "$carried_work" --arg draft "$draft" --arg reason "$reason" \
+  '{draft: ($draft == "1"), reason: $reason, readings: {branch: $branch, base: $base, planSlug: $slug, planFile: $file, planTitle: $title, sliceName: $slice, briefFile: $brief, prs: $prs, commits: $commits, carriedWork: $work}}')
 
-err_file=""
-plot_tmpfile err_file open-pr-err || { echo "plot-open-pr: no temp file could be made" >&2; exit 2; }
 answer=$(printf '%s' "$request" | node "$bundle" 2>"$err_file")
 rc=$?
 err=$(cat "$err_file" 2>/dev/null || true)
@@ -236,4 +239,5 @@ printf '%s\n' "$url"
 # deliverable, a retry would meet `pr-exists`, and `/plot-deliver` back-fills.
 pr=$(printf '%s' "$url" | grep -oE '[0-9]+$')
 [ -n "$pr" ] || { echo "plot-open-pr: pr-create printed no PR number — the plan records nothing" >&2; exit 0; }
+[ -n "$plan_file" ] || exit 0  # a plan-less infra/ PR has no plan to record it
 node "$script_dir/board/plot-record-pr.mjs" "$branch" "$pr" >&2 || echo "plot-open-pr: PR #$pr is open and its plan does not record it" >&2

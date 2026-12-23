@@ -1,0 +1,36 @@
+# Panel: public-plot-narrows-to-planning, round 1
+
+Position: amend
+
+- **Subject:** `docs/plans/2026-12-15-public-plot-narrows-to-planning.md` (Draft, PR #4260, issue #4257)
+- **Jurors:** cut-rule, public-user, during-move, gates-release
+- **Reconcile:** `unanimous amend` (all four verdicts passed `plot-panel.mjs check Position "proceed,amend,reject"` on the first round; no juror was sent back)
+- **Code read:** `origin/main` at `19f15a77e`; the plan measured `f55c290a6`
+
+## Evidence
+
+Every juror read the code on `origin/main` with `git show`, `git grep` and an import scan over a `git archive` of `packages/domain/src` (public-user and during-move also scanned `packages/board/src`). during-move read the `main` ruleset with `gh api`. No juror ran a build, a test suite or a gate script. The findings below are static import and reference findings, not observed failures.
+
+## Findings all four jurors share
+
+1. **The board imports `@plot-pm/fleet`, and no slice cuts that before `infra/remove-the-agent-runtime` deletes the package.** 41 files under `packages/board/src` import it, among them kept files: `contract/schema.ts:26`, `board.ts:748`, `deliver.ts:21`, `idea.ts:172`, `implement.ts:17-36`, `entry/main.ts:25,40,42` (the `plot-ask.mjs` entry), `entry/sprint-member.ts:23`, `entry/release-finish.ts:18`, `entry/release-unbooked.ts:7`. The Release view reads `release-world` from the fleet package. The plan needs a board seam slice, ahead of the runtime removal, that moves the lifecycle modules out of `packages/fleet` (`release-world`, `release-tag-slices`, `action-receipt`, `plan-lines`) and brings the board's fleet imports to zero.
+2. **The kept hand merge and release approval run on removed files.** `workflows/merge.ts` (`mergeAt`, `:742`) and `rules/checked-review` are in the move set; `workflows/release-approve.ts:9,11` imports both, `entry/merge.ts:1` re-exports `mergeAt`, `entry/approve.ts:2` imports `canPinMerge`, and `entry/merge-ports.ts` (removed in the board row) builds both paths' inputs and `finishContextFor`. The seam table has no row for any of them.
+3. **The seam is larger than 46 rule files and is not only rules.** Counts of kept files importing the set: 79 (cut-rule), 85 (gates-release); public-user's 205 includes adapters of removed ports. Kept workflows, transitions, ports and controllers import the set: `plan-walk-branches.ts:14-25`, `workflows/release.ts:4`, `approve.ts` (`hold-clear`), `controllers/deliverability.ts:3,6,7`, `ports/host.ts:3` and `ports/tracker.ts` (`entities/limit`), `ports/refs.ts:3` (`checks-verdict`). Three rows marked as importing nothing do import the set: `claim.ts` → `empty-claim`, `checks-of.ts` → `main-hold-status`, `delivery-placement.ts:2`. The rule globs match 218 rule files on `19f15a77e`, not 241.
+4. **The move-set globs catch lifecycle core.** `merge-*` removes `merge-subject.ts`, the wave gate's landed evidence (`plan-walk-branches.ts:18`). `fleet*` removes `entities/fleet.ts`, which holds `PlanSchema` (`:732`), `PlanSliceSchema`, `BranchSchema` and `SliceVerdictSchema` read by `eligible.ts`, `verdict.ts`, `deliverable.ts`, `transitions/branch.ts`, `transitions/slice.ts` and `ports/refs.ts`. Both need an exclusion or a split.
+
+## Findings one or two jurors raise
+
+- **cut-rule:** kept shell scripts source removed scripts: `plot-host.sh:3382` (`plot-budget.sh`), `:2916`, `plot-reconcile-scan.sh:402,2702`, `plot-board-probe.sh`, `plot-install-hooks.sh:102` (`plot-desk-root.sh`, `plot-desk-dirt.sh`). The kept `release-claim` subcommand depends on `releaseClaim` in the removed `workflows/dispatch-verbs.ts`; `ask.ts:1` reaches the removed `server/fleet.ts` through `controllers/fleet-state.ts`.
+- **during-move, gates-release:** the runtime removal slice names none of the CI and package edits it needs: `package.json:20` (`test:board` runs the fleet tests), the fleet typecheck and suites in `ci.yml` (`:2749`, `:3187-3204`), the census jobs, the ratchet greps over `packages/fleet`, the two `Local checks` entries, the kept e2e helpers `test/e2e/helpers.ts:100` and `lifecycle.test.ts:261`, and the npm `files` list of `@plot-pm/board`.
+- **during-move:** slices run in heading order (`eligible.ts:143,166-169`), so slice 9's PR opens after slice 8 removes `plot-ask.mjs pr-hold` (`main.ts:28,613` → `pr-hold.ts`). The person hold of `[decision-removal-waits]` then has no public command. A hold placed when the PR opens can also lose the race to a green merge; a draft PR or a marker closes that.
+- **gates-release:** the fleet's role agents point `PLOT_ROLE_GATE` at `plot-gate.mjs` (`registryd-main.ts:1883`, `auto-fixer.ts:1154`, `repair-role.ts:176`) while `role-deny` moves to the second entry; the gate-split slice must repoint them, the `--spawn-contract` reader (`gate.ts:1413`) and `plot-install-hooks.sh:176`. Rules (3) and (4) of the removal gate fail on the day it lands without a per-group switch-on; rule (4) reads an untracked `bundle-inputs.json`. The second gate entry is not in the removal list. `@plot-pm/board` 0.36.0 also breaks and has no bump.
+
+## Disagreements
+
+- **`[question-hand-merge-holds]`: on the premise, not the remedy.** All four agree to ask the host at merge time. public-user says the premise is wrong: a missing reading file does not block a person's merge (`merge.ts:449-453`); only a 3.x leftover `default-branch.json` turns stale, and the refusal every public user meets is `review-not-passed` (`merge.ts:433`). cut-rule wants a new public hand-merge workflow rather than an edited `mergeAt`, since `stack-verdict` leaves too. gates-release would refuse `unaskable` on an absent host answer, where the plan's recommendation proceeds. That is a disagreement about whether an irreversible merge may proceed on no answer, and the plan has to decide it.
+- **`[question-release-review-check]`: what lifts the check.** public-user and gates-release key it to a declared `Review app`, as the plan does; public-user adds that `mergeAt` refuses `review-not-passed` on the same missing status, so the condition must hold in both places. cut-rule would pass an absent status and refuse only a failing one, so a stale `Review app` key cannot refuse every release. during-move and gates-release note that this repository's `main` ruleset requires `plot/review` from app 5317669, so the host refuses the merge whatever the rule says; the plan has to name the ruleset as a precondition of every removal slice's go.
+- **Changesets.** The plan has each removal slice declare `'plot': major`. gates-release wants one major changeset and no release approved between the first removal slice and the docs slice, or 4.0.0 ships half-cut.
+
+## Shared blind spot
+
+All four jurors judged the cut by static imports. None ran `pnpm run typecheck`, `pnpm build:board` or `test:board` against a trial deletion, so the count disagreement (79, 85, 205) is unresolved and every "breaks the build" claim is inferred. A slice that deletes `packages/fleet` in a scratch worktree and reports the compiler's list would settle the seam table in one run. None examined the tab extension contract itself: the Delivery tab moves behind `board-extension.json` "unchanged" in slice 1, but its 42 server files reach board-internal modules, and no juror asked whether an extension's routes can reach those once they leave this repository.

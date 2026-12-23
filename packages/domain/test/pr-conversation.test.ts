@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { BitbucketApi } from '../src/adapters/host/bitbucket-api.js';
-import type { GithubApi } from '../src/adapters/host/github-api.js';
-import { hostFixture } from '../src/adapters/host/host-fixture.js';
-import { bitbucketPrConversation, githubPrConversation, hostWithConversation } from '../src/adapters/host/pr-conversation.js';
+import type { BitbucketApi } from '../src/adapters/host/bitbucket-api.ts';
+import type { GithubApi } from '../src/adapters/host/github-api.ts';
+import { hostFixture } from '../src/adapters/host/host-fixture.ts';
+import { bitbucketPrConversation, githubPrConversation, hostWithConversation } from '../src/adapters/host/pr-conversation.ts';
 
 type Reply = { ok: true; reply: { body: unknown } } | { ok: false; refusal: { kind: 'failed'; said: string }; reply: null };
 const ok = (body: unknown): Reply => ({ ok: true, reply: { body } });

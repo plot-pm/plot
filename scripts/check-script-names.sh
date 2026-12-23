@@ -72,7 +72,7 @@ set -uo pipefail
 # The tree to check. Defaults to this script's repo, which is what CI runs. An
 # explicit root exists so the gate can be pointed at a fixture and its own
 # refusal proven — a gate nothing tests is a gate that passes because nobody
-# looked. See test/reconcile/script-name-gate.test.mjs.
+# looked. See test/reconcile/script-name-gate.test.ts.
 cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 
 # The measured count on 2026-09-07: nine sites across seven files. It may only
@@ -167,10 +167,28 @@ cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 # liveness through `readWorkerReadings` and no longer names
 # `plot-worker-state.sh` (`desk-probes-in-domain`, slice Registry).
 #
+# LOWERED TO 20 ON 2026-12-17: `remove-the-delivery-tab` deletes the board
+# group of `public-plot-narrows-to-planning`, and one board source that named a
+# `plot-*.sh` literal outside `adapters/` leaves with it.
+#
+# LOWERED TO 15 ON 2026-12-18: `remove-the-agent-runtime` removes
+# `packages/fleet`, and the five sites in it that named a `plot-*.sh`
+# literal outside `adapters/` leave with it.
+#
+# LOWERED TO 14 ON 2026-12-18: `remove-the-autonomous-rules` deletes the domain
+# group of `public-plot-narrows-to-planning`, and `rules/role-gate.ts`, whose
+# `callsCommitStatus` named `'plot-host.sh'`, leaves with it.
+#
+# RAISED TO 24 ON 2026-12-22 for `rules/adoption.ts`'s `AGENT_DENY_SCRIPTS`
+# (#4339), which holds the ten `plot-*.sh` deny names as bare file names so
+# `denyCallRules` can build the command-position forms from each. The same kind
+# as the 2026-10-04 raise: the names CLASSIFY a command for a permission rule
+# and the domain never spawns, sources or shells to any of them.
+#
 # `ROOTS` names every package with TypeScript source.
-ALLOWED=21
+ALLOWED=24
 
-ROOTS='packages/board/src packages/domain/src packages/fleet/src'
+ROOTS='packages/board/src packages/domain/src'
 
 # A whole string literal, in any of TypeScript's three quotes.
 PATTERN="'plot-[a-z0-9-]+\.sh'|\"plot-[a-z0-9-]+\.sh\"|\`plot-[a-z0-9-]+\.sh\`"
@@ -188,7 +206,7 @@ PATTERN="'plot-[a-z0-9-]+\.sh'|\"plot-[a-z0-9-]+\.sh\"|\`plot-[a-z0-9-]+\.sh\`"
 # `the-agent-gets-a-repository`'s work, and a gate that names a seam which does
 # not exist sends the reader somewhere they cannot go.
 ANSWERS=$(cat <<'MAP'
-plot-worker-state.sh	the `processes` port answers this — `workerState(worktree, hasPr)`, implemented at adapters/processes/processes-shell.ts:79 over this same script.
+plot-worker-state.sh	no port answers this yet. It reads the worker state of an agent, and the `processes` port carries no op for it.
 plot-fleet-scan.sh	the `refs` port answers this — `pulse()`, implemented at adapters/refs/refs-git.ts:135 over this same script.
 plot-fleetctl.sh	no port answers this yet. It reads whether a supervisor is loaded; that is a `machine` question and the port has no op for it.
 plot-dispatch.sh	no port answers this yet. Starting an agent is the `performer` port's shape (`startFreeAgent`), and fanning a slice out is the op it lacks.

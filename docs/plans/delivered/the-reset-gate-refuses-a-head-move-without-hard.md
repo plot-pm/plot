@@ -1,0 +1,1 @@
+../2026-12-08-the-reset-gate-refuses-a-head-move-without-hard.md

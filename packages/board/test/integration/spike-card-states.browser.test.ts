@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
-import { CardSchema, type Board, type Card } from '../../src/contract/schema.js';
-import { planFactsOf } from '../../src/server/plan-facts.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
+import { CardSchema, type Board, type Card } from '../../src/contract/schema.ts';
+import { planFactsOf } from '../../src/server/plan-facts.ts';
 
 /**
  * A DESIGN PLAN'S CARD READS ITS SPIKE — what only a rendered page can settle.

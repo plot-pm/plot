@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
 import { planningColumns } from '@plot-pm/domain/rules/workflow-phases';
-import type { Board, Card, StoryCard } from '../../contract/schema.js';
-import { NO_STORY, passesFilter, passesSprintFilter, sprintMembershipLookup } from '../lib/filters.js';
-import { boardLinksOf, checksUnaskableOn, storyHref } from '../lib/plan.js';
-import { PlanCard } from './PlanCard.js';
-import { PlanSourceLine } from './PlanSourceLine.js';
-import { PlanningRepoRefusal } from './PlanningRepoRefusal.js';
+import type { Board, Card, StoryCard } from '../../contract/schema.ts';
+import { NO_STORY, passesFilter, passesSprintFilter, activeSprintMembership } from '../lib/filters.ts';
+import { boardLinksOf, checksUnaskableOn, storyHref } from '../lib/plan.ts';
+import { PlanCard } from './PlanCard.tsx';
+import { PlanSourceLine } from './PlanSourceLine.tsx';
+import { PlanningRepoRefusal } from './PlanningRepoRefusal.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 export interface SwimlanesProps {
   board: Board;
@@ -139,7 +140,7 @@ export function Swimlanes({
   // in the sprint, only 5 carry the back-reference, 14 empty/placeholder.
   // Joining on card.sprint would show 5 of 19.
   const membership = useMemo(
-    () => sprintMembershipLookup(board.sprints),
+    () => activeSprintMembership(board.sprints),
     [board.sprints],
   );
 
@@ -202,7 +203,7 @@ export function Swimlanes({
                       than no link. Same rule as a card's story badge. */}
                   {onOpenStory && lane.story && storyHref(lane.story) ? (
                     <a
-                      href={storyHref(lane.story)}
+                      href={boardUrl(storyHref(lane.story))}
                       onClick={(e) => {
                         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                         e.preventDefault();

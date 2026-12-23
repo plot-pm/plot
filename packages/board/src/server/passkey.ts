@@ -1,22 +1,22 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import { passkeyFile } from '@plot-pm/domain/adapters/passkey/passkey-file';
-import { COSE_ES256, LOCAL_RP_ID, type PasskeyCredential } from '@plot-pm/domain/entities/passkey';
+import { COSE_ES256, LOCAL_RP_ID, type PasskeyCredential, type PasskeyStore } from '@plot-pm/domain/entities/passkey';
 import type { Passkey, PasskeyAssertion } from '@plot-pm/domain/ports/passkey';
 import { enrolmentFromLocal, passkeyOrigins, passkeySiteOf, type PasskeySite } from '@plot-pm/domain/rules/passkey-origin';
-import { passkeyOriginReason } from '@plot-pm/domain/rules/release-hold-person';
-import { callerOf } from '@plot-pm/domain/workflows/decision';
-import type { ReleaseHoldPorts } from '@plot-pm/domain/workflows/release-hold';
-import { agentLogPath } from './agent-log.js';
-import { recordActionReceipt } from './action-receipt.js';
-import type { BuildBoardOptions } from './board.js';
-import { declaredOrigins, isSameOrigin, readJsonBody } from './dispatch.js';
-import { finishContextFor, mergePortsFor } from './entry/merge-ports.js';
-import { finishRelease, recordedOutcome, type FinishContext } from './entry/release-finish.js';
+import { passkeyOriginReason } from '@plot-pm/domain/rules/passkey-settings';
+import { callerOf, type Caller } from '@plot-pm/domain/workflows/decision';
+import { agentLogPath } from './agent-log.ts';
+import { recordActionReceipt } from './action-receipt.ts';
+import type { BuildBoardOptions } from './board.ts';
+import { declaredOrigins, isSameOrigin, readJsonBody } from './http.ts';
+import { handMergePortsFor } from './entry/hand-merge-ports.ts';
+import { finishContextFor } from './entry/release-finish-ports.ts';
+import { finishRelease, recordedOutcome, type FinishContext } from './entry/release-finish.ts';
 import { prRecordKey } from '@plot-pm/domain/entities/release-finish-record';
-import { releaseApproveAt, type ReleaseApproveResult } from './entry/release-approve.js';
-import { holdWho, releaseHoldLiftAt, releaseHoldPortsFor } from './entry/release-hold.js';
-import { boardChallenges, boardEnrolments, CHALLENGE_TTL_MS, type ChallengeStore } from './passkey-challenges.js';
+import { releaseApproveAt, type ReleaseApproveResult } from './entry/release-approve.ts';
+import { boardChallenges, boardEnrolments, CHALLENGE_TTL_MS, type ChallengeStore } from './passkey-challenges.ts';
+import { forgetReleaseView } from './release-view-reading.ts';
 
 /** The relying party id of `http://localhost:<port>`. An IP address is not a valid one, so the board is opened as `localhost`. */
 export const RP_ID = LOCAL_RP_ID;
@@ -43,9 +43,31 @@ export interface PasskeyDeps {
   finish?: (opts: BuildBoardOptions, pr: number) => void;
   /** Approves and merges; `releaseApproveAt` over the person's merge ports where absent. */
   approve?: (pr: number, sha: string, proof: { credentialId: string } | 'none') => Promise<ReleaseApproveResult>;
-  /** The person hold's ports the refusal's lift uses; the real ones over `repoRoot` where absent. */
-  holdPorts?: ReleaseHoldPorts;
+  /** Lifts the hold the click took on a refusal; the registered lift where absent. */
+  liftHold?: ReleaseApproveLift;
 }
+
+/**
+ * Lifts the person release hold on `sha` that the "Approve release" click took.
+ *
+ * @param opts - the board options of the route.
+ * @param sha - the release PR head the click held.
+ * @param caller - who is asking.
+ */
+export type ReleaseApproveLift = (opts: BuildBoardOptions, sha: string, caller: Caller) => Promise<void>;
+
+let registeredLift: ReleaseApproveLift | null = null;
+
+/**
+ * Records the lift `POST /api/release-approve` runs on a refusal. The module
+ * that serves the person release hold registers it; with none registered a
+ * refusal lifts nothing.
+ *
+ * @param lift - the lift; null removes the registered one.
+ */
+export const registerReleaseApproveLift = (lift: ReleaseApproveLift | null): void => {
+  registeredLift = lift;
+};
 
 /** Why a passkey step refused. */
 export type PasskeyRefusal = 'passkey-unregistered' | 'passkey-refused' | 'challenge-expired';
@@ -206,11 +228,21 @@ export const optionalProof = async (
 };
 
 /**
+ * The credential stored for one declared origin: the entry of its host, where that entry names this
+ * origin or none.
+ */
+const storedFor = (store: PasskeyStore | null, origin: string): PasskeyCredential | undefined => {
+  const entry = store?.credentials[new URL(origin).hostname];
+  return entry !== undefined && (entry.origin === undefined || entry.origin === origin) ? entry : undefined;
+};
+
+/**
  * `GET /api/passkey?origin=<origin>` — the credential registered for that origin, the board's port and
  * the declared origins that carry a passkey, for the registration line and the origin reason.
  *
  * An absent `origin` parameter asks for `http://localhost:<port>`. An origin that carries no passkey
- * answers `rpId: null` and `registered: false`.
+ * answers `rpId: null` and `registered: false`. `registeredOrigins` names the declared origins that hold
+ * a stored credential. A store that does not read answers 500.
  */
 export const handlePasskeyState = async (
   req: http.IncomingMessage,
@@ -225,9 +257,10 @@ export const handlePasskeyState = async (
   const site = asked === null ? localSite(opts.port) : passkeySiteOf(asked, opts.port, declared);
   const origins = passkeyOrigins(declared);
   const entry = site === null ? undefined : held.value?.credentials[site.rpId];
+  const registeredOrigins = origins.filter((o) => storedFor(held.value, o) !== undefined);
   respond(res, 200, entry === undefined
-    ? { registered: false, rpId: site?.rpId ?? null, port: opts.port, origins }
-    : { registered: true, rpId: site!.rpId, port: opts.port, origins, credentialId: entry.credentialId, registeredAt: entry.registeredAt });
+    ? { registered: false, rpId: site?.rpId ?? null, port: opts.port, origins, registeredOrigins }
+    : { registered: true, rpId: site!.rpId, port: opts.port, origins, registeredOrigins, credentialId: entry.credentialId, registeredAt: entry.registeredAt });
 };
 
 /** `POST /api/passkey/challenge` — issues a challenge bound to the subject in the body. */
@@ -294,10 +327,11 @@ export const handlePasskeyEnrol = async (
  * `POST /api/passkey/register` — stores the credential a `navigator.credentials.create` made, for the
  * RP id of the request's origin.
  *
- * The first registration per RP id wins. A second needs an assertion from that RP id's registered
- * credential; the store is never overwritten otherwise. Only ES256 is accepted. A declared `https://`
- * origin needs a valid `enrolment` code from `POST /api/passkey/enrol`, spent before anything is stored;
- * `http://localhost:<port>` needs none.
+ * The first registration per RP id wins. On `http://localhost:<port>` a second needs an assertion from
+ * the registered credential and answers 409 `passkey-exists` without one. A declared `https://` origin
+ * needs a valid `enrolment` code from `POST /api/passkey/enrol`, spent before anything is stored, and
+ * that code also replaces the origin's stored credential with no assertion; an assertion sent there is
+ * still verified. Only ES256 is accepted.
  */
 export const handlePasskeyRegister = async (
   req: http.IncomingMessage,
@@ -333,13 +367,62 @@ export const handlePasskeyRegister = async (
   if (!wrote.ok) return respond(res, 500, { error: 'the credential store could not be written' });
   if (wrote.value === 'registered') return respond(res, 200, { ok: true, credentialId: record.credentialId, registeredAt: record.registeredAt });
   const proof = await optionalProof(body, { action: 'passkey-replace' }, { ...opts, site }, deps);
-  if (proof.kind === 'none') {
-    return respond(res, 409, { ok: false, reason: 'passkey-exists', detail: 'a passkey is already registered. Replacing it needs an assertion from the registered credential.' });
-  }
   if (proof.kind === 'refused') return respond(res, 403, { ok: false, reason: proof.reason, detail: proof.detail });
+  if (proof.kind === 'none') {
+    if (site.rpId === RP_ID) {
+      return respond(res, 409, { ok: false, reason: 'passkey-exists', detail: 'a passkey is already registered. Replacing it needs an assertion from the registered credential.' });
+    }
+    // The enrolment code spent above is the proof on a declared origin. `register` also answers
+    // `exists` for a file that does not parse, so the stored entry is read before it is replaced.
+    const held = await store.read();
+    if (!held.ok || held.value === null) return respond(res, 500, { error: 'the credential store could not be read' });
+    const stored = held.value.credentials[site.rpId];
+    if (stored?.origin !== undefined && stored.origin !== site.origin) {
+      return respond(res, 409, { ok: false, reason: 'passkey-exists', detail: `the passkey stored for ${site.rpId} belongs to ${stored.origin}; remove it on http://localhost:${opts.port} first.` });
+    }
+  }
   const replaced = await store.replace(site.rpId, record);
   if (!replaced.ok) return respond(res, 500, { error: 'the credential store could not be written' });
   respond(res, 200, { ok: true, credentialId: record.credentialId, registeredAt: record.registeredAt, replaced: true });
+};
+
+/**
+ * `POST /api/passkey/remove` with `{ origin }` — deletes the stored credential of one declared
+ * `https://` origin and keeps every other, the `localhost` one included.
+ *
+ * Answers only a request from `http://localhost:<port>` on the board's machine (`enrolmentFromLocal`),
+ * the proof `POST /api/passkey/enrol` takes, and refuses `remove-not-local` otherwise. `localhost` and an
+ * origin that is not declared refuse `remove-origin`. An origin with no stored credential answers 404
+ * `passkey-unregistered`; a store that does not read or write answers 500.
+ */
+export const handlePasskeyRemove = async (
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  opts: PasskeyRouteOptions,
+  deps: PasskeyDeps = {},
+): Promise<void> => {
+  const body = await readBody(req, res, opts.port);
+  if (body === null) return;
+  const local = `http://localhost:${opts.port}`;
+  if (!enrolmentFromLocal(req.headers, opts.port)) {
+    return respond(res, 403, { ok: false, reason: 'remove-not-local', detail: `a passkey is removed only from ${local} on the board's machine, with no proxy between.` });
+  }
+  const site = typeof body.origin === 'string' ? passkeySiteOf(body.origin, opts.port, declaredOf(deps)) : null;
+  if (site === null || site.rpId === RP_ID) {
+    return respond(res, 400, { ok: false, reason: 'remove-origin', detail: `origin must be a declared https:// origin that carries a passkey; the passkey of ${local} is replaced, not removed.` });
+  }
+  const store = deps.passkey ?? passkeyFile(opts.repoRoot);
+  const held = await store.read();
+  if (!held.ok) return respond(res, 500, { error: 'the credential store could not be read' });
+  if (storedFor(held.value, site.origin) === undefined) {
+    return respond(res, 404, { ok: false, reason: 'passkey-unregistered', detail: `no passkey is stored for ${site.origin}.` });
+  }
+  const removed = await store.remove(site.rpId);
+  if (!removed.ok) return respond(res, 500, { error: 'the credential store could not be written' });
+  if (removed.value === 'absent') {
+    return respond(res, 404, { ok: false, reason: 'passkey-unregistered', detail: `no passkey is stored for ${site.origin}.` });
+  }
+  respond(res, 200, { ok: true, origin: site.origin, removed: true });
 };
 
 /**
@@ -358,7 +441,7 @@ export const handlePasskeyRegister = async (
 export const startFinish = (
   opts: BuildBoardOptions,
   pr: number,
-  contextFor: (opts: BuildBoardOptions) => Promise<FinishContext> = async (o) => finishContextFor(o, await mergePortsFor(o, 'person')),
+  contextFor: (opts: BuildBoardOptions) => Promise<FinishContext> = async (o) => finishContextFor(o, await handMergePortsFor(o, 'person')),
 ): Promise<void> => {
   const log = agentLogPath(opts.repoRoot, 'release', `approve-${pr}`, 'log');
   const line = (s: string): void => {
@@ -397,8 +480,9 @@ export const startFinish = (
  * A body with `"hold": true` names the person hold the "Approve release" click
  * took on `sha`. On every refusal after the body parses — `person-unproven`,
  * `passkey-refused`, `challenge-expired`, `head-moved`, `review-missing` and the
- * rest — the handler lifts that hold through `releaseHoldLiftAt` before it
- * answers, so a refused approval leaves no hold. A hold on another head stays.
+ * rest — the handler runs the lift {@link registerReleaseApproveLift} recorded
+ * before it answers, so a refused approval leaves no hold. With no lift
+ * registered, a refusal lifts nothing.
  */
 export const handleReleaseApprove = async (
   req: http.IncomingMessage,
@@ -416,10 +500,10 @@ export const handleReleaseApprove = async (
   }
   const lift = async (): Promise<void> => {
     if (body.hold !== true) return;
-    const caller = callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' });
+    const run = deps.liftHold ?? registeredLift;
+    if (run === null) return;
     try {
-      const ports = deps.holdPorts === undefined ? await releaseHoldPortsFor(opts, caller, holdWho(undefined)) : { ...deps.holdPorts, caller };
-      await releaseHoldLiftAt(ports, sha);
+      await run(opts, sha, callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }));
     } catch {
       // The refusal is the answer; a lift that cannot run leaves the hold to its bound.
     }
@@ -432,12 +516,13 @@ export const handleReleaseApprove = async (
   // Above the approval, because the controller's authorisation precedes the
   // write it authorises; the receipt names the credential that proved the person.
   if (proof.kind === 'verified') recordActionReceipt(opts.repoRoot, 'release-approve', `${pr} passkey:${proof.credentialId}`);
-  const approve = deps.approve ?? (async (n: number, head: string, by: { credentialId: string } | 'none') => releaseApproveAt(await mergePortsFor(opts, 'person'), n, head, by));
+  const approve = deps.approve ?? (async (n: number, head: string, by: { credentialId: string } | 'none') => releaseApproveAt(await handMergePortsFor(opts, 'person'), n, head, by));
   const result = await approve(pr, sha, proof.kind === 'verified' ? { credentialId: proof.credentialId } : 'none');
   if (!result.approved) {
     await lift();
     return respond(res, 409, result);
   }
+  forgetReleaseView();
   void (deps.finish ?? startFinish)(opts, result.pr);
   respond(res, 200, { ...result, credentialId: proof.kind === 'verified' ? proof.credentialId : undefined });
 };

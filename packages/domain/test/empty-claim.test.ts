@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type CommitReading, claimOnly, isEmptyClaim, realCommits } from '../src/rules/empty-claim.js';
+import { type CommitReading, claimOnly, isEmptyClaim, realCommits } from '../src/rules/empty-claim.ts';
 
 const CLAIM: CommitReading = { subject: 'plot: claim feature/x', tree: 't1', parentTree: 't1' };
 

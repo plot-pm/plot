@@ -1,11 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { writeTarget, type StateWriteTarget } from '../src/rules/write-target.js';
-import { answered, failed, type PortResult } from '../src/port-result.js';
+import { writeTarget, type StateWriteTarget } from '../src/rules/write-target.ts';
+import { answered, failed } from '../src/port-result.ts';
 import {
   commitsAhead,
   commitsBetween,
   deliveredPending,
-  fleetLiveAt,
   forwardSyncAt,
   openSyncPr,
   standingConflictAt,
@@ -13,7 +12,7 @@ import {
   syncPrAt,
   type StateSyncPorts,
   type StateSyncSource,
-} from '../src/workflows/state-sync.js';
+} from '../src/workflows/state-sync.ts';
 
 const stateTarget = (key: string): StateWriteTarget => {
   const t = writeTarget(key, 'main');
@@ -152,11 +151,25 @@ describe('syncPrAt', () => {
 
   it('yields to a live fleet for the command caller and acts with none', async () => {
     const live = { ...delivered(), created: [] as string[] };
-    expect(await syncPrAt(portsOf(live), source(), 'command', true)).toEqual({ done: 'none', reason: 'fleet-owns-it' });
+    expect(await syncPrAt(portsOf(live), source(), 'command', true)).toEqual({ done: 'none', reason: 'fleet-owns-it', pr: null });
     expect(live.created).toEqual([]);
     const idle = { ...delivered(), created: [] as string[] };
     expect((await syncPrAt(portsOf(idle), source(), 'command', false)).done).toBe('opened');
     expect(idle.created).toEqual(['plot/state']);
+  });
+
+  it('names the open sync PR it leaves to a live fleet', async () => {
+    const world: World = { ...delivered(), created: [], comments: [], prs: [{ number: 7, head: 'plot/state', base: 'main', state: 'OPEN' }] };
+    expect(await syncPrAt(portsOf(world), source(), 'command', true)).toEqual({ done: 'none', reason: 'fleet-owns-it', pr: 7 });
+    expect(world.created).toEqual([]);
+    expect(world.comments).toEqual([]);
+  });
+
+  it('omits the PR it leaves to a live fleet where the host did not answer', async () => {
+    const world = { ...delivered(), created: [] as string[], prs: 'fail' as const };
+    const done = await syncPrAt(portsOf(world), source(), 'command', true);
+    expect(done).toEqual({ done: 'none', reason: 'fleet-owns-it' });
+    expect('pr' in done).toBe(false);
   });
 
   it('opens nothing for a non-branch state ref', async () => {
@@ -190,6 +203,15 @@ describe('the readings', () => {
   it('treats a plan Delivered on both refs as settled and a Released base as booked', async () => {
     const files = { [`refs/remotes/origin/plot/state:${P}`]: plan('Delivered'), [`refs/remotes/origin/main:${P}`]: plan('Released') };
     expect(await deliveredPending(portsOf({ changed: [P], files }).refs, source())).toBe(false);
+  });
+
+  it('reads a plan with a Phase line before State and a fenced example as it reads today', async () => {
+    const decorated = (state: string): string =>
+      `# P\n\n## Status\n\n- Phase: ${state}\n- State: ${state}\n\n\`\`\`\n- State: Draft\n\`\`\`\n`;
+    const pending = { [`refs/remotes/origin/plot/state:${P}`]: decorated('Delivered'), [`refs/remotes/origin/main:${P}`]: decorated('Approved') };
+    expect(await deliveredPending(portsOf({ changed: [P], files: pending }).refs, source())).toBe(true);
+    const booked = { [`refs/remotes/origin/plot/state:${P}`]: decorated('Delivered'), [`refs/remotes/origin/main:${P}`]: decorated('Released') };
+    expect(await deliveredPending(portsOf({ changed: [P], files: booked }).refs, source())).toBe(false);
   });
 
   it('counts a new plan file absent from the default branch as pending', async () => {
@@ -336,22 +358,5 @@ describe('forwardSyncAt', () => {
   it('is idle where nothing is behind or the count is unread', async () => {
     expect((await forwardSyncAt(portsOf({ behind: 0 }).refs, t, { lockHeld: false, refused: null })).decision.kind).toBe('idle');
     expect((await forwardSyncAt(portsOf({ behind: 'fail' }).refs, t, { lockHeld: false, refused: null })).decision.kind).toBe('idle');
-  });
-});
-
-describe('fleetLiveAt', () => {
-  const lockOf = (beats: readonly { name: string; at: number }[] | 'fail') => ({
-    heartbeats: async (): Promise<PortResult<readonly { name: string; at: number }[]>> =>
-      beats === 'fail' ? failed<readonly { name: string; at: number }[]>() : answered(beats),
-  });
-  it('is live for a fresh fleetd heartbeat only', async () => {
-    const now = 1_000_000;
-    expect(await fleetLiveAt(lockOf([{ name: 'fleetd', at: now - 1000 }]), 'github', now)).toBe(true);
-    expect(await fleetLiveAt(lockOf([{ name: 'fleetd', at: 0 }]), 'github', now)).toBe(false);
-    expect(await fleetLiveAt(lockOf([{ name: 'reader.12', at: now }]), 'github', now)).toBe(false);
-    expect(await fleetLiveAt(lockOf([]), 'github', now)).toBe(false);
-  });
-  it('reads a failed ask as unknown', async () => {
-    expect(await fleetLiveAt(lockOf('fail'), 'github', 1)).toBe('unknown');
   });
 });

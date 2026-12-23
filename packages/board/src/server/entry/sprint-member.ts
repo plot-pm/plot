@@ -15,8 +15,8 @@ import {
   type SprintMemberTier,
 } from '@plot-pm/domain/transitions/sprint-member';
 import { sprintMemberRefusalText } from '@plot-pm/domain/rules/sprint-member-gate';
-import { checkSprintMembers } from './sprint-member-check.js';
-import { localDate, realPlanPath, Refused, type Printer } from './ladder.js';
+import { checkSprintMembers } from './sprint-member-check.ts';
+import { localDate, realPlanPath, Refused, type Printer } from './ladder.ts';
 import path from 'node:path';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';

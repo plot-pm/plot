@@ -12,9 +12,9 @@ import {
   implementRunning,
   implementStatePath,
   startImplement,
-} from '@plot-pm/fleet/shared/implement-run';
-import { endHeldRuns, parseRunMarker, readRunState } from '../../src/server/board-run.js';
-import { rmTree } from '../helpers.mjs';
+} from '../../src/server/implement-run.ts';
+import { endHeldRuns, parseRunMarker, readRunState } from '../../src/server/board-run.ts';
+import { rmTree } from '../helpers.ts';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
 const made: string[] = [];

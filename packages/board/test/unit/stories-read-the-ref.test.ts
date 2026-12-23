@@ -2,7 +2,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { collectStories } from '../../src/server/board.js';
+import { collectStories } from '../../src/server/board.ts';
 import type { Refs } from '@plot-pm/domain/ports/refs';
 
 // EVERY TEMP PATH THIS FILE CREATES, REMOVED BY THE EXACT NAME `mkdtempSync`
@@ -15,7 +15,7 @@ import type { Refs } from '@plot-pm/domain/ports/refs';
 // which is what a teardown racing a still-running child throws.
 //
 // Never a glob and never a prefix sweep over the shared temp directory.
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 const trackTemp = <T extends string>(dir: T): T => {
   trackedTempPaths.push(dir);
   return dir;

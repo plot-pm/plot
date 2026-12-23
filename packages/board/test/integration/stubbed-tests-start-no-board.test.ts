@@ -7,7 +7,7 @@ import {
   drivesAPage,
   judge,
   stripComments,
-} from '../gate/needs-real-board.js';
+} from '../gate/needs-real-board.ts';
 
 /**
  * ONLY A CLASSIFIED EXCEPTION STARTS A BOARD — the gate, not the claim.
@@ -580,7 +580,31 @@ describe('a browser test that stubs its own state starts no board', () => {
 // field render. It renders static markup and starts no board.
 // 104 → 105 on 2026-12-06: `the-board-fits-a-phone.browser.test.ts`, for the app header's tab bar at 320 px with a 20 px root
 // font and the Planning tab's card edges at 375 px. It serves its state through the catalogue and starts no board.
-const EXPECTED_FILES = 105;
+// 105 → 106 on 2026-12-08: `amend-controls.browser.test.ts`, for the fleet agent row menu's Amend and Hold for edit items at 375 px
+// and the agent panel's Amend controls, hold line, Lift and armed instruction field inside the panel. It serves its state through the
+// catalogue and starts no board.
+// 106 → 107 on 2026-12-08: `no-actor-under-blocks-delivery.browser.test.ts`, for a PR no fleet actor moves under You › Blocks delivery
+// with its verb and consequence at 375 px and no content past its card. It serves its state through the catalogue and starts no board.
+// 107 → 108 on 2026-12-09: `delivery-ticket-plan-retry.browser.test.ts`, for a `ticket-plan-missing` row's Retry control under You ›
+// Blocks delivery at 375 px with no content past its card. It serves its state through the catalogue and starts no board.
+// 108 → 109 on 2026-12-10: `board-load-follow-up.browser.test.ts`, for a board load that arrives during a held board request and runs
+// once after it, and a tab return that makes one board request. It routes its state at the network boundary and starts no board.
+// 109 → 110 on 2026-12-10: `the-board-serves-under-a-path.browser.test.ts`, for a board behind a proxy that strips its path. It
+// starts a real board for the event stream and the server's plan page under the path, and two mock boards behind one origin.
+// 110 → 111 on 2026-12-11: `main-run-blocked.browser.test.ts`, for the run main waits behind as a row under You › Unblock at 375 px
+// with its age, its Open run link and no content past its card. It serves its state through the catalogue and starts no board.
+// 111 → 112 on 2026-12-11: `a-proven-tracer-card-says-so.browser.test.ts`, for the word `proven` and Deliver on a proven tracer card in Design,
+// and the spike badge on a slice that holds an annotated branch under another name. It serves its state through the catalogue and starts no board.
+// 112 → 113 on 2026-12-12: `the-board-opens-offline.browser.test.ts`, for a board opened from the service worker's copy while the server
+// does not answer: the offline line with its age, every write control disabled with the reason, and the plan modal. It starts a real board.
+// 113 → 114 on 2026-12-14: `a-base-hold-disables-dispatch.browser.test.ts`, for a slice whose plan's `Base:` reads `base-unreadable`:
+// its Start work is disabled with the note as the reason. It serves its state through the catalogue and starts no board.
+// 114 → 116 on 2026-12-15: `board-tabs.browser.test.ts`, for the board's tabs following the registered board extensions and the redirect of `?tab=delivery` and `?tab=agents` to Planning when no extension answers; it serves its state through the catalogue and starts no board. And `extension-outside-repo.test.ts`, for an extension in a plugin root outside the repository whose tab mounts and unmounts; it starts a real board.
+// 116 → 117 on 2026-12-16: `release-section.browser.test.ts`, for the Planning tab's Release section approving with a stubbed passkey and booking as released with fleetd absent, on a GitHub and a Bitbucket reading, and fitting at 375 px; it serves its state through the catalogue and starts no board.
+// 117 → 118 on 2026-12-17: `delivery-takeover-outside-repo.test.ts`, for an extension outside the repository with the id `delivery` and a client that takes over the in-repo Delivery tab; it starts a real board.
+// 118 → 43 on 2026-12-17: `remove-the-delivery-tab` removes the Delivery extension, and the 75 browser test files that drive only the Delivery or agents tab leave with it, among them `master-agent-branch`, `stuck-rows`, `button-claims`, `main-run-blocked` and `a-base-hold-disables-dispatch`. Removed, not moved.
+// 43 → 44 on 2026-12-18: `release-pointer.browser.test.ts`, which main added beside this change (118 → 119 there), for the Planning tab's pointer line in place of the Release section where a listed extension replaces `release`; it serves its state through the catalogue and starts no board.
+const EXPECTED_FILES = 44;
 /**
  * 454 → 457 → 461 ON 2026-09-01, and both raises added tests to the CATALOGUE.
  *
@@ -996,7 +1020,35 @@ const EXPECTED_FILES = 105;
 // 774 → 775 on 2026-12-06: one `it(` added to `the-board-fits-a-phone.browser.test.ts`: the Delivery tab at 375 and 320 px has no page scroll, no content past its card, and every Work items status pill shows its whole words inside its cell. Added, not moved.
 // 775 → 776 on 2026-12-06: one `it(` added to `a-draft-plans-slices-nest-under-its-plan-row.browser.test.ts`: a Draft plan block of four slices says "still in review" and "slices wait" once, on the plan head, and every slice row keeps its `Interrogate` verb and its own note. Added, not moved.
 // 776 → 777 on 2026-12-06: one `it(` added to `the-board-fits-a-phone.browser.test.ts`: the Discovery tab at 375 px stacks its three story lanes at least 300 px wide, with no page scroll, no card content past its card and a full `title` on a clamped card title. Added, not moved.
-const EXPECTED_TESTS = 777;
+// 777 → 778 on 2026-12-07: one `it(` added to `folded-plan-pr-fold.browser.test.ts`: a click on the caret folds a plan group with an `unsliced-wave` row, and its head still names the exception. Added, not moved.
+// 778 → 781 on 2026-12-08: the three `it(` in the new `amend-controls.browser.test.ts` (105 → 106 files): at 375 px the fleet agent row menu lists Amend and Hold for edit inside the menu, and the agent panel keeps its disabled reason, hold line, Lift and armed instruction field inside the panel. Added, not moved.
+// 781 → 782 on 2026-12-08: the one `it(` added to `the-board-fits-a-phone.browser.test.ts`: with one sprint selected, a Work items row shows its tier label at 1280 px, and at 375 px the Must heading shows and no row content passes its card. Added, not moved.
+// 782 → 783 on 2026-12-08: the one `it(` in the new `no-actor-under-blocks-delivery.browser.test.ts` (106 → 107 files): at 375 px a PR whose run log names `ci-red-attempts-spent` on its head sits under Blocks delivery with Fix CI and its consequence, and no content passes its card. Added, not moved.
+// 783 → 785 on 2026-12-09: the two `it(` added to `fleet-settings.browser.test.ts`: the auto-admit switch sits beside auto-design and a click writes it, and at 375 px and 1280 px no switch label passes the Fleet card. Added, not moved.
+// 785 → 786 on 2026-12-09: one `it(` added to `no-actor-under-blocks-delivery.browser.test.ts`: at 375 px a `route-next-sprint` row shows Accept disabled with `ticket-not-covering` and Send to fixer enabled, and no content passes its card. Added, not moved.
+// 786 → 788 on 2026-12-09: the two `it(` in the new `delivery-ticket-plan-retry.browser.test.ts` (107 → 108 files): a `ticket-plan-missing` row shows its consequence and Retry disabled with `run-in-flight` at 375 px with no content past its card, and Retry enabled where the controller would retry. Added, not moved.
+// 788 → 789 on 2026-12-09: the one `it(` added to `release-delivery-visual.browser.test.ts`, inside a loop over 1280 px and 375 px: a 20-slice plan of the catalogue scene `a-plan-with-twenty-slices` keeps every element inside its Slices cell, its caption's left edge on the bar's, and the page without horizontal scroll. Added, not moved.
+// 789 → 790 on 2026-12-09: one `it(` added to `approve.browser.test.ts`: at 375 px a Draft plan whose author letter V and juror letter O disagree under `Shape gates: disagree` shows Approve disabled with both letters and `/plot-approve <slug> --who <handle>`, and the reason stays inside its card. Added, not moved.
+// 790 → 792 on 2026-12-10: the two `it(` in the new `board-load-follow-up.browser.test.ts` (108 → 109 files): the Archived toggle during a held board request makes one follow-up carrying `archived=1` with one board request in flight, and a hidden tab that shows again makes one board request. Added, not moved.
+// 792 → 798 on 2026-12-10: the six `it(` in the new `the-board-serves-under-a-path.browser.test.ts` (109 → 110 files): opened at the path without its slash, the page shows it with one and asks only under it; the plan modal and the plan page link under the path; a write reaches the board under the path; the same board at `/` asks and links the addresses of today; opened at `//evil.example/`, the page asks only its own origin; two boards behind one origin open a stream each. Added, not moved.
+// 798 → 799 on 2026-12-11: the one `it(` in the new `main-run-blocked.browser.test.ts` (110 → 111 files): at 375 px the run main waits behind sits under You › Unblock with its age `1h`, its Open run link to the run's address, no page scroll and no content past its card. Added, not moved.
+// 799 → 801 on 2026-12-11: the two `it(` added to `release-delivery-visual.browser.test.ts`: with the release split over two sprints a plan row shows `<sprint slug> · <Tier>` beside its plan name at 1280 px, and at 375 px no plan row's content passes its right edge, the plan name stays visible and the tier label hides. Added, not moved.
+// 801 → 803 on 2026-12-11: the two `it(` in the new `a-proven-tracer-card-says-so.browser.test.ts` (111 → 112 files): a proven tracer card in Design shows `proven` and offers Deliver, and a slice named Setup that holds a `<!-- spike -->` branch shows the spike badge while its sibling shows none. Added, not moved.
+// 803 → 804 on 2026-12-12: the one `it(` added to `the-board-serves-under-a-path.browser.test.ts`: behind the stripping proxy, the page's manifest link resolves under the path, the manifest, the touch icon and every manifest icon load through it, and `start_url` and `scope` resolve to it. Added, not moved.
+// 804 → 810 on 2026-12-12: the six `it(` in the new `the-board-opens-offline.browser.test.ts` (112 → 113 files): online, no offline line and a write reaches the board; offline, the page opens from the copy with its age and every write control disabled with the reason; offline, a write goes to the network and fails; a plan read online shows from the copy, and a plan never read says offline; the copy opens under a path; and a second board on the same origin replaces the first board's copy. Added, not moved.
+// 810 → 811 on 2026-12-14: the one `it(` in the new `a-base-hold-disables-dispatch.browser.test.ts` (113 → 114 files): a slice whose plan's base reads `base-unreadable` shows Start work disabled with that note, and its sibling slice with no hold shows Start work enabled. Added, not moved.
+// 811 → 820 on 2026-12-15: the four `it(` in the new `board-tabs.browser.test.ts` and the five in the new `extension-outside-repo.test.ts` (114 → 116 files): three tabs with Delivery registered and two without; `?tab=delivery` and `?tab=agents` open Planning and rewrite the address when no extension answers; `?tab=agents` opens Delivery when it is registered; an extension outside the repository is listed, answers its route, serves its client module, and mounts its tab and runs its cleanup on leaving it. Added, not moved.
+// 820 → 823 on 2026-12-16: the two `it(` added to `board-tabs.browser.test.ts` and the one added to `the-board-opens-offline.browser.test.ts`: `?tab=delivery` stays in the address while `/api/extensions` does not answer and opens Delivery once a later read answers; a client module whose mount throws is named in its tab; offline, `?tab=delivery` opens Delivery from the extension list the service worker kept and keeps the tab in the address. Added, not moved.
+// 823 → 824 on 2026-12-16: the one `it(` added to `board-tabs.browser.test.ts`: a read of `/api/extensions` that never settles is given up, and a later read opens Delivery with `?tab=delivery` kept in the address. Added, not moved.
+// 824 → 826 on 2026-12-16: the two `it(` in the new `release-section.browser.test.ts` (116 → 117 files): the Release section approves with the passkey and books as released with fleetd absent, once per backend from one declaration; and every control stays inside the section at 375 px. Added, not moved.
+// 826 → 823 on 2026-12-16: the plan card no longer renders an enabled Start work, so the four `it(` in `button-claims.browser.test.ts` about its reassurance note become one asserting the card carries no Start work and no note, and the Start work spinner test in `spinner.browser.test.ts` goes, because its Approve sibling holds the same claim; the ref-latch test there moves from Start work to the armed Approve button. Removed with their subject, not moved.
+// 823 → 827 on 2026-12-17: the four `it(` in the new `delivery-takeover-outside-repo.test.ts` (117 → 118 files): the fixture lies outside the repository; the board lists one `delivery` extension, the outside one with its client; it serves that client under `/api/ext/delivery/`; and the page shows one Delivery tab that mounts it, which hears a message of `/api/events`, reads the board payload and opens a plan. Added, not moved.
+// 827 → 231 on 2026-12-17: `remove-the-delivery-tab` removes the Delivery extension. 596 `it(` leave with it: every `it(` of the 75 deleted files, and the `it(` on the Delivery or agents tab in `mine-filter`, `mock-board`, `plan-link-click`, `plan-moves-through-sections`, `sprint-item-destination`, `the-board-fits-a-phone`, `unreachable-overlay` and `a-proven-tracer-card-says-so`. Removed, not moved.
+// 231 → 232 on 2026-12-18: the one `it(` in `release-pointer.browser.test.ts` (43 → 44 files): with a listed extension that replaces `release`, the Planning tab shows the pointer line and no Release section, and its link opens the extension's tab. Added, not moved.
+// 232 → 233 on 2026-12-19: the one `it(` added to `plan-card-grammar.browser.test.ts` (#4317): the plan window names State, Sprint, Issue and Shape in header order where the plan declares them, and a plan with an empty sprint shows no Sprint row. Added, not moved; no file was added.
+// 233 → 234 on 2026-12-20: the one `it(` added to `discovery-groups-toggle.browser.test.ts` (#4251): a story lane and a plan column show their rows newest-created first where the creation order disagrees with the activity or phase-date order. Added, not moved; no file was added.
+// 234 → 235 on 2026-12-20: the one `it(` added to `settings-view.browser.test.ts` (#4346): Settings on http://localhost:<port> show one Remove button per declared origin that holds a passkey, and the click removes it. Added, not moved; no file was added.
+const EXPECTED_TESTS = 235;
 // 560 → 564 AND 62 → 63 FILES ON 2026-10-13: `spike-card-states.browser.test.ts`,
 // the three spike card states and the confirm control. Added, not moved.
 // 564 → 566 on 2026-10-13: one `it(` in `agents-tab.browser.test.ts`, for an
@@ -1053,5 +1105,26 @@ const EXPECTED_TESTS = 777;
  * POST that runs a real script, `dead-fetch` needs a real socket to abandon, and
  * `tiny-garden` asserts the page the SERVER assembles, where the board is the
  * thing under test rather than the thing serving the test.
+ *
+ * 5 → 6 on 2026-12-06: `the-board-serves-under-a-path`, by the server's own page
+ * assembly arm — a plan page under a path, opened in a popup, and its `plan-back`
+ * link — and the write arm, a POST past the same-origin check under the path. It
+ * also reads `/api/events` through the proxy, which the mock does not serve.
+ *
+ * 6 → 7 on 2026-12-12: `the-board-opens-offline`, by the write arm — a POST to
+ * `/api/approve` that the real handler refuses as not an object (until
+ * 2026-12-17, `/api/fleet-controls`, which left with the board group) — and by
+ * the service worker, which the real server serves at `/sw.js` and the mock
+ * does not.
+ *
+ * 7 → 8 on 2026-12-15: `extension-outside-repo`, by the board extension arm —
+ * the server imports an extension module from a plugin root outside the
+ * repository, answers its route and serves its client module.
+ *
+ * 8 → 9 on 2026-12-17: `delivery-takeover-outside-repo`, by the board extension
+ * arm — the server loads an outside extension with the id `delivery` in place
+ * of the in-repo one and serves its client module.
+ *
+ * 9 → 8 on 2026-12-17: `stuck-rows` leaves with the Delivery tab it drove.
  */
-const EXPECTED_EXCEPTIONS = 5;
+const EXPECTED_EXCEPTIONS = 8;

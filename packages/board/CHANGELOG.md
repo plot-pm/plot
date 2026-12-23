@@ -1,5 +1,317 @@
 # @plot-pm/board
 
+## 0.38.0
+
+### Minor Changes
+
+- [#4348](https://github.com/plot-pm/plot/pull/4348) [`65d225b`](https://github.com/plot-pm/plot/commit/65d225b7766efe46a4e9845ac7f42963f0fbd2b5) Thanks [@jwloka](https://github.com/jwloka)! - Under a sprint filter a plan row of the Release delivery table starts with a one-letter MoSCoW column, `M`, `S` or `C`, with the full word, and the sprint where two or more are read, in its `title` and `aria-label` ([#4295](https://github.com/plot-pm/plot/issues/4295)). A row with no tier keeps an empty column, and with no sprint selected no column shows. The domain rule `releaseRowTier` takes the selection and answers a `TierCell` (key, letter, label, rank); `tierLabelOf` answers no cell with one sprint selected, because the tier heading names the tier; `tierOrdered` sorts rows Must, Should, Could, then no tier, and keeps the given order within a tier.
+
+  <!--
+  plan: docs/plans/2026-12-20-the-board-sorts-and-tiers-its-rows.md
+  -->
+
+### Patch Changes
+
+- [#4346](https://github.com/plot-pm/plot/pull/4346) [`eea3ae0`](https://github.com/plot-pm/plot/commit/eea3ae0bf8327130c9dbf9a69e3efcc0571cc0d8) Thanks [@jwloka](https://github.com/jwloka)! - A declared origin replaces its stored passkey with an enrolment code from http://localhost:<port>, and needs no assertion from the credential a browser lost. Settings on http://localhost:<port> show one Remove button per declared origin that holds a passkey, through the new `POST /api/passkey/remove`.
+
+  <!--
+  plan: docs/plans/2026-12-20-the-board-refuses-what-it-cannot-prove.md
+  -->
+
+- [#4349](https://github.com/plot-pm/plot/pull/4349) [`b9afc9b`](https://github.com/plot-pm/plot/commit/b9afc9bcc2dd65d4974a68f5388d7e474fe6516b) Thanks [@jwloka](https://github.com/jwloka)! - Raise the workspace zod to ^4.6.6 (resolved 4.6.7), which clears CVE-2023-54404 for the board bundle's own zod copy. The zod 4.6.2 and fast-uri 3.1.2 copies inlined in `@anthropic-ai/claude-agent-sdk`'s `sdk.mjs` remain: no SDK release up to 0.3.353 carries fixed versions.
+
+  <!--
+  plan: docs/plans/2026-12-20-delivery-and-the-bundle-leave-no-residue.md
+  -->
+
+- [#4345](https://github.com/plot-pm/plot/pull/4345) [`e63f823`](https://github.com/plot-pm/plot/commit/e63f8231d293688ac0948366fa54d8b393cef30c) Thanks [@jwloka](https://github.com/jwloka)! - Plan columns and story lanes order their rows by age, newest first, as the ticket lanes do ([#4251](https://github.com/plot-pm/plot/issues/4251)). A plan's age is the `YYYY-MM-DD` prefix of its file name, which the plan card carries as `created`; a story's age is its `created` date. The domain rule `rowOrderDate` picks each row's date, and a row with no date sorts last. The plan card keeps `phaseDate`, and no column sorts by it.
+
+  <!--
+  plan: docs/plans/2026-12-20-the-board-sorts-and-tiers-its-rows.md
+  -->
+
+- [#4371](https://github.com/plot-pm/plot/pull/4371) [`24ac670`](https://github.com/plot-pm/plot/commit/24ac67064d5fa4b87490e8fe67822a38a98e67ed) Thanks [@jwloka](https://github.com/jwloka)! - The board loads a registered plugin's extension only where the project's `enabledPlugins` does not turn that plugin off ([#4357](https://github.com/plot-pm/plot/issues/4357)). The loader reads `enabledPlugins` from `.claude/settings.local.json` and `.claude/settings.json` under the repository root, and the local file decides where both name the plugin's registry key. Only the value `false` turns a plugin off; a skipped plugin is named in the log with the file that turned it off, and a settings file that does not parse is named in the log and turns nothing off. The running board's own plugin root is never turned off. The domain rule `pluginTurnedOffBy` holds the decision.
+
+  <!--
+  plan: docs/plans/2026-12-19-one-person-one-agent-path.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#4314](https://github.com/plot-pm/plot/pull/4314) [`0c8ea16`](https://github.com/plot-pm/plot/commit/0c8ea16383ae4f1d6b00200189c5399b6cf88924) Thanks [@jwloka](https://github.com/jwloka)! - The board's `/api/board` carries a sprint card for every sprint file in `Planning`, `Committed` or `Active`, each with its state in `phase`, and a `Closed` sprint yields no card. The board reads the sprint files directly under the sprint directory instead of the `active/` index, which keeps meaning Active. The sprint filter, the sprint membership behind the Mine and My-sprint chips, and the chip row's per-sprint chips read Active sprints only, through the domain rule `sprintIsActive`.
+
+  <!--
+  plan: docs/plans/2026-12-19-the-board-shows-a-planned-sprint.md
+  -->
+
+- [#4323](https://github.com/plot-pm/plot/pull/4323) [`95526d3`](https://github.com/plot-pm/plot/commit/95526d3083ff2d83ae108b4f24058652b8f200cf) Thanks [@jwloka](https://github.com/jwloka)! - The board shows a card for a plan that only a local branch under the configured prefixes carries, and marks it not pushed. A local branch equal to its remote yields one card read at the remote tip; a local branch ahead of its remote yields one card read at the local tip. The domain rule `cardBranchTips` selects the tip, and the branch-plan cache and the plan-estate key both include the local tips. `readEstate` and the shared `readBranchPlans` still read origin refs only.
+
+  <!--
+  plan: docs/plans/2026-12-19-one-person-one-agent-path.md
+  -->
+
+- [#4320](https://github.com/plot-pm/plot/pull/4320) [`83f573e`](https://github.com/plot-pm/plot/commit/83f573e9469b7090ca2f77ad0bbe90f3d81a6141) Thanks [@jwloka](https://github.com/jwloka)! - The plan window's header names the plan's State, Sprint, Issue(s) and Shape beside Path and Approver, each only where the plan declares it ([#4317](https://github.com/plot-pm/plot/issues/4317)). The plan card carries the declared shape letter as `shape` in every state.
+
+  <!--
+  plan: docs/plans/2026-12-19-the-plan-header-names-its-status.md
+  -->
+
+- [#4350](https://github.com/plot-pm/plot/pull/4350) [`2d83fb3`](https://github.com/plot-pm/plot/commit/2d83fb31cbdb70a81082585251c6b6a0173e7c4f) Thanks [@jwloka](https://github.com/jwloka)! - `POST /api/idea`, `/api/story`, `/api/interrogate` and `/api/implement` answer 409 `agent-settings-stale` and start no session where the agent settings record an install that no longer exists. The routes read the same property that disables the four buttons, on every request.
+
+  <!--
+  plan: docs/plans/2026-12-20-the-board-refuses-what-it-cannot-prove.md
+  -->
+
+- [#4364](https://github.com/plot-pm/plot/pull/4364) [`e455391`](https://github.com/plot-pm/plot/commit/e4553915dbffb1f41561d477ff984d692d5739a7) Thanks [@jwloka](https://github.com/jwloka)! - The implement skill claims a slice branch with a commit of its own, so a second session's claim is rejected.
+
+  <!--
+  plan: docs/plans/2026-12-19-adopt-formal-models.md
+  bumps:
+    skills:
+      plot-implement: patch
+  -->
+
+## 0.37.0
+
+### Minor Changes
+
+- [#4286](https://github.com/plot-pm/plot/pull/4286) [`8a483b6`](https://github.com/plot-pm/plot/commit/8a483b69fc201b272d80fdd10bd03cd465472de7) Thanks [@jwloka](https://github.com/jwloka)! - A board extension may export `replaces`, a list of the board views its tab replaces. The board knows one view, `release`: where a listed extension replaces it, the Planning tab shows one line pointing to that extension's tab in place of its Release section. `GET /api/extensions` lists each extension's `replaces`, and the loader drops and logs an unknown name or a value that is not a list without skipping the extension.
+
+  <!--
+  plan: docs/plans/2026-12-17-the-release-section-yields-to-an-extension.md
+  -->
+
+### Patch Changes
+
+- [#4285](https://github.com/plot-pm/plot/pull/4285) [`c8cc0ae`](https://github.com/plot-pm/plot/commit/c8cc0aea932b93905daec5fc4f4a3286cf0936ae) Thanks [@jwloka](https://github.com/jwloka)! - The Planning tab's Release section offers no hand merge of the release PR, which `plot-ask.mjs merge` always refuses, and states "no release PR is open" and "nothing is owed" once, in the caption of the disabled button.
+
+  <!--
+  plan: docs/plans/2026-12-17-the-release-section-yields-to-an-extension.md
+  -->
+
+## 0.36.0
+
+### Minor Changes
+
+- [#4210](https://github.com/plot-pm/plot/pull/4210) [`3125ac6`](https://github.com/plot-pm/plot/commit/3125ac6f1165d9c54a7ec479bb69d78bc38ebbef) Thanks [@jwloka](https://github.com/jwloka)! - The board registers a service worker that keeps its page, `/api/board` and `/api/fleet`, and shows them with their age and an offline line when the board's machine cannot be reached. It writes nothing while offline.
+
+  <!--
+  plan: docs/plans/2026-12-05-the-board-installs-as-an-app.md
+  -->
+
+- [#4201](https://github.com/plot-pm/plot/pull/4201) [`04e11ef`](https://github.com/plot-pm/plot/commit/04e11ef297ec7c74deab88799cb3e4f644072860) Thanks [@jwloka](https://github.com/jwloka)! - The board page names a web app manifest and a touch icon, so a phone's Add to Home Screen installs the board as an app named after the served repository. The board serves `manifest.webmanifest` and an SVG plus 180, 192 and 512 px PNG icons from memory, and the page head links them by relative path, so a board served under a path installs with that path as its scope.
+
+  <!--
+  plan: docs/plans/2026-12-05-the-board-installs-as-an-app.md
+  -->
+
+### Patch Changes
+
+- [#4235](https://github.com/plot-pm/plot/pull/4235) [`aafe174`](https://github.com/plot-pm/plot/commit/aafe1743791e484352104dea01bc798f4dd99ef2) Thanks [@jwloka](https://github.com/jwloka)! - The board and the fleet read the active sprints from `origin/<default branch>` through their `active/` symlinks. A member added on the ref shows in `/api/board` and `/api/fleet` while the checkout has not pulled it ([#4230](https://github.com/plot-pm/plot/issues/4230)).
+
+  <!--
+  plan: docs/plans/2026-12-14-sprints-read-the-plan-source.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+## 0.35.1
+
+### Patch Changes
+
+- [#4180](https://github.com/plot-pm/plot/pull/4180) [`4b7f40d`](https://github.com/plot-pm/plot/commit/4b7f40dfb55395bb379db02edc67a58fb2da6ee0) Thanks [@jwloka](https://github.com/jwloka)! - A tracer plan reads in Design only while Draft, Design, Approved or Delivered; a rejected, superseded or unknown tracer plan reads in its state's phase or in none. The card's Deliver control is `cardControls`' `deliver`, a proven tracer card shows the word `proven`, and a slice holding a `<!-- spike -->` branch shows the spike badge under any name.
+
+  <!--
+  plan: docs/plans/2026-12-11-a-tracer-plans-phase-and-deliverable-live-in-the-domain.md
+  -->
+
+- [#4190](https://github.com/plot-pm/plot/pull/4190) [`b26bcd3`](https://github.com/plot-pm/plot/commit/b26bcd33913356e84c43b8849bad6b1973050e3b) Thanks [@jwloka](https://github.com/jwloka)! - On Bitbucket, `pr-list --rich` rows carry `plotReview`, `plotReviewSha`, `plotReviewAt` and `ciChecks` as the GitHub rollup arm does, so fleetd's review arm starts the reviewer and the merge arm merges instead of answering `not-asked`. Without Jenkins they come from the head's build-status read that already sets `checks`, at no extra request; under Jenkins, `plot/review` is read only for an open row Jenkins reads green on its head, at most five per pass. `plot/review` stays out of the CI colour, and `plot/main` out of `ciChecks`.
+
+  <!--
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#4183](https://github.com/plot-pm/plot/pull/4183) [`29daf47`](https://github.com/plot-pm/plot/commit/29daf478699edb1b1d15d21fdab0612ef6bcc8ff) Thanks [@jwloka](https://github.com/jwloka)! - The Discovery tab keeps a ticket closed after the Show archived read in Done, names the failure text behind an unread ticket group, and hides the ticket group of a tracker that cannot list issues instead of showing `Tickets (0)`.
+
+  <!--
+  plan: docs/plans/2026-12-11-discovery-ticket-lanes-agree-with-their-readings.md
+  -->
+
+- [#4178](https://github.com/plot-pm/plot/pull/4178) [`c306f42`](https://github.com/plot-pm/plot/commit/c306f423a7c876aa455dd44f485c9d3258577947) Thanks [@jwloka](https://github.com/jwloka)! - The board reads a story's text as the file states it. A quoted front-matter value is unquoted by the YAML rule, so `"Fast" beats "perfect"` keeps its quotes, `'It''s done'` reads `It's done` and `"a \"b\""` reads `a "b"`. The objective is prose: one surrounding pair is stripped and nothing is decoded. The story modal shows its created and updated dates as the card does (`today`, `3 weeks ago`), with the stated value as the tooltip, and shows nothing for a date it cannot read. An archived story is a file at `<Story directory>/archived/<slug>/STORY-*.md` on the ref and in the working tree alike.
+
+  <!--
+  plan: docs/plans/2026-12-11-story-text-reads-as-written.md
+  -->
+
+- [#4133](https://github.com/plot-pm/plot/pull/4133) [`862970f`](https://github.com/plot-pm/plot/commit/862970f4d28e5088bd065ac5e67e9917ee0d2660) Thanks [@jwloka](https://github.com/jwloka)! - The board runs the Plot plugin that Claude Code installed rather than the marketplace's git checkout. `plot-board-probe.sh` now resolves the plugin artifact from `~/.claude/plugins/installed_plugins.json`: a `local` or `project` install whose `projectPath` is the repository's main checkout, else the `user` install, at `<installPath>/skills/plot/scripts/board/board-server.mjs`. The search of the plugin root, `marketplaces/` first, remains the fallback where there is no registry, no install applies, or the install lacks the artifact, and the new `artifact_registry` and `artifact_install` fields say which. A declared `Board artifact` still wins. The gate contract reader resolves `local` installs too, through the same lookup.
+
+  <!--
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#4182](https://github.com/plot-pm/plot/pull/4182) [`b2027fc`](https://github.com/plot-pm/plot/commit/b2027fcfb5bf6ab47ed0a77e6c25fe81c0b2bc41) Thanks [@jwloka](https://github.com/jwloka)! - A board that served a PR index read and then finds the store missing or unreadable keeps the last maps and sets `prError` to "the PR index is missing or unreadable; showing the last read"; a published `prError` wins over that text, cold or warm. The domain rule `prIndexFailure` decides the text. The leader tab now reopens an event stream that the browser left at `CLOSED`, after 2 s doubling to 30 s with no attempt limit, through the domain rule `streamReopenDelay`; a source at `CONNECTING` or `OPEN` reconnects by itself and is left alone.
+
+  <!--
+  plan: docs/plans/2026-12-11-the-board-says-when-its-index-or-stream-fails.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#4185](https://github.com/plot-pm/plot/pull/4185) [`88ead9e`](https://github.com/plot-pm/plot/commit/88ead9edb9fbadf4b2bcb2289ed35c71bf204371) Thanks [@jwloka](https://github.com/jwloka)! - The Discovery tab's topic set is built by the domain rule `topicSet` in one call per board answer, from the stories' whole objective and the ticket lane rows, so every ticket key a topic names is a row of the ticket lanes.
+
+  <!--
+  plan: docs/plans/2026-12-11-the-topic-set-is-a-domain-rule.md
+  -->
+
+## 0.35.0
+
+### Minor Changes
+
+- [#4146](https://github.com/plot-pm/plot/pull/4146) [`4b0476d`](https://github.com/plot-pm/plot/commit/4b0476d0be9021b254206b2a94cbb30d18281dfd) Thanks [@jwloka](https://github.com/jwloka)! - A Release delivery plan row shows the plan's sprint tier beside its name: `Must` where one Active sprint names the release, `<sprint slug> · Must` where several do, and no label where no sprint of the release gives the plan a tier. A `my-sprint` block shows the bare tier. The domain rule `releaseRowTier` decides the text, and a row narrower than 36rem hides the label.
+
+  <!--
+  plan: docs/plans/2026-12-11-release-delivery-shows-each-plans-tier.md
+  -->
+
+- [#3943](https://github.com/plot-pm/plot/pull/3943) [`8250a66`](https://github.com/plot-pm/plot/commit/8250a66790fd832f7f0f2e78c605cbe7f54bf35f) Thanks [@eins78](https://github.com/eins78)! - The board works behind a reverse proxy that serves it under a path and removes that path before it forwards, such as `tailscale serve --set-path /plot http://localhost:7777`. The page takes its base from its own address, so its API calls, its live event stream, the plan, story and design pages and the links between them stay under the path, and `/plot` opens as `/plot/`. Two boards behind one origin keep separate live streams and stored view settings, and register their passkeys under separate user handles. A board at `/` requests and links the same addresses as before. A board moved from `/` to a path starts with default folded rows and Mine, and its registered passkey keeps working. When several boards share one origin, leave `/` unmounted and run a version that serves under a path on every board behind it.
+
+  <!--
+  plan: docs/plans/2026-12-06-the-board-serves-under-a-path.md
+  bumps:
+    skills:
+      plot: minor
+      plot-board: minor
+  -->
+
+### Patch Changes
+
+- [#4123](https://github.com/plot-pm/plot/pull/4123) [`8afd7d2`](https://github.com/plot-pm/plot/commit/8afd7d2a204276b505f52d070c6f595c42c0724c) Thanks [@jwloka](https://github.com/jwloka)! - A board load that arrives during a board request now runs once after it, so the Show archived toggle no longer waits up to 30 s for the next poll. A poll during a request is still dropped, and a tab that shows again makes one board request.
+
+  <!--
+  plan: docs/plans/2026-12-10-a-board-load-during-a-request-runs-after-it.md
+  -->
+
+- [#4125](https://github.com/plot-pm/plot/pull/4125) [`1d03ae6`](https://github.com/plot-pm/plot/commit/1d03ae6573f10521d9e5f17d173c933c52d7fce7) Thanks [@jwloka](https://github.com/jwloka)! - The Planning tab's frozen plan-source line keeps the age it last counted, and a failed plan read during an issue poll clears an earlier connector's issue rows while it keeps the rows of the same connector, including rows installed from the fleet's issue index.
+
+  <!--
+  plan: docs/plans/2026-12-10-the-review-nits-of-october-are-fixed.md
+  -->
+
+- [#4115](https://github.com/plot-pm/plot/pull/4115) [`07b71ce`](https://github.com/plot-pm/plot/commit/07b71ce0cbdc6e67dc4b5150abf17a2d0d285e3f) Thanks [@jwloka](https://github.com/jwloka)! - fleetd writes its carried PR listing to `.plot/state/index/scan-listing.json`, and the board's scan, `plot-scan-walk.mjs` and a cold fleetd read that file before they ask the host, for at most 120 s after its host read.
+
+  <!--
+  plan: docs/plans/2026-12-10-the-board-reads-fleetds-listing.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+## 0.34.0
+
+### Minor Changes
+
+- [#4093](https://github.com/plot-pm/plot/pull/4093) [`9cf4d46`](https://github.com/plot-pm/plot/commit/9cf4d46dbe11f56de3d009b4e8f8d1d7ae549b93) Thanks [@jwloka](https://github.com/jwloka)! - `/plot-implement` step 2 reports shape drift. `plot-ask.mjs shape-drift <slug>` reads the author letter, the juror letter of the newest shape round and every slice letter at the commit that first wrote the plan's `Approved:` line and at `origin/<default>`, and prints `clean`, `drift <changes>` or `no-reading` with exit 0, or `unaskable <why>` with exit 2. A letter that appears or disappears after approval is drift; an ambiguous or unreadable juror reading is no letter and never a change. Under `PLOT_UNATTENDED=1` the step stops on `drift`; `clean` and `no-reading` do not stop it.
+
+  <!--
+  plan: docs/plans/2026-12-08-the-shape-gates-hold-approval.md
+  bumps:
+    skills:
+      plot-implement: minor
+      plot: patch
+  -->
+
+- [#4085](https://github.com/plot-pm/plot/pull/4085) [`3f4a6e2`](https://github.com/plot-pm/plot/commit/3f4a6e2c9a5961bb5b6011739d928b7170e7fdd9) Thanks [@jwloka](https://github.com/jwloka)! - The plan card asks `approve`'s shape refusal before it offers Approve. A Draft or Design plan that `approve` refuses for its shape (gates word unrecognised, juror ambiguous or unreadable, an H letter, a slice letter refusal) shows Approve disabled with the refusal's next step. A plan that `approve` sends to a person under `Shape gates: disagree` or `all` shows Approve disabled with the author and juror letters and the `/plot-approve <slug> --who <handle>` command. The juror files of a plan on an idea branch are read at that branch's tip. A failed read of the panel directory gives no shape reason.
+
+  <!--
+  plan: docs/plans/2026-12-08-the-shape-gates-hold-approval.md
+  -->
+
+### Patch Changes
+
+- [#3956](https://github.com/plot-pm/plot/pull/3956) [`f0d0349`](https://github.com/plot-pm/plot/commit/f0d0349e53455a8aaa7715426e1c70d17bd1b836) Thanks [@eins78](https://github.com/eins78)! - A repository that declares `Tracker: plot` on a git host with no issue list reads "no tracker" on the Delivery tab, where it read as an unread tracker. `issueSource` names the absence `no-tracker`; every other absence, an undeclared tracker included, stays `not-listed`. The fleet payload carries it as `issueAbsenceKind` beside `issueAbsence`, and `trackerReading` turns an `unsupported` answer with that kind into `no-tracker`. The You header reads `no tracker` over a triage count of 0 with no triage link, the Tickets section shows `No tracker.` with the neutral mark `–`, and the scope groups count the keys the plans name instead of printing `?`. A declared tracker whose read fails still reads as unread, and a bare `unsupported` answer still reads as `The tracker cannot be read here.`
+
+## 0.33.0
+
+### Minor Changes
+
+- [#4068](https://github.com/plot-pm/plot/pull/4068) [`2cb9280`](https://github.com/plot-pm/plot/commit/2cb92806d63ed96984c1708d6317c7622c16e072) Thanks [@jwloka](https://github.com/jwloka)! - The fleet controls carry a fifth switch, `Auto-admit`, beside `Auto-design`: the `Auto-admit` config key seeds it, `.plot/state/fleet-controls.json` holds it, `POST /api/fleet-controls {"autoAdmit": <boolean>}` writes it, the Fleet switch row shows an `auto-admit` checkbox, and `plot-fleet-controls.mjs` names it in the controls line. It defaults off, and only the literal `true` reads on. No pass reads the switch yet.
+
+  <!--
+  plan: docs/plans/2026-12-08-a-sprint-ticket-joins-its-sprint.md
+  bumps:
+    skills:
+      plot: minor
+  -->
+
+### Patch Changes
+
+- [#4057](https://github.com/plot-pm/plot/pull/4057) [`19a325c`](https://github.com/plot-pm/plot/commit/19a325c7d98758742ed7afd78ed84378f02425cc) Thanks [@jwloka](https://github.com/jwloka)! - A merge refuses `conflicting` where the host's fresh PR answer reads the PR as conflicting, and sends no merge to the host. fleetd's merge arm owes a PR that refused `conflicting` or `host-refused` three mergeability re-asks on the PR pass, so the PR index learns the conflict from the next listing.
+
+  <!--
+  plan: docs/plans/2026-12-08-a-merge-into-the-base-re-asks-open-mergeability.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#4078](https://github.com/plot-pm/plot/pull/4078) [`e022411`](https://github.com/plot-pm/plot/commit/e022411aa1fbc50b0486738c6905e775672583c4) Thanks [@jwloka](https://github.com/jwloka)! - Under `Shape gates: disagree` or `all`, a plan whose `Issue:` names a ticket with a fleetd start record under `.plot/state/ticket-plans/`, and whose newest shape round holds no juror letter, now takes the person arm of the approval with the cause `shape-juror-absent`. `plot-approve.mjs` refuses it under `PLOT_UNATTENDED=1` and `POST /api/approve` answers 409 on the agent arm, both naming the ticket and the missing juror letter. A start record that does not decode keeps the person arm; no record changes nothing.
+
+  <!--
+  plan: docs/plans/2026-12-08-a-cycle-plan-is-questioned-before-it-joins.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#4038](https://github.com/plot-pm/plot/pull/4038) [`794ca2d`](https://github.com/plot-pm/plot/commit/794ca2d054b8f25313b4f4fddd8c155c0ed01d46) Thanks [@jwloka](https://github.com/jwloka)! - The board places a PR that no fleet actor moves under You › Blocks delivery with the reason `no-actor`. The reason reads the run log's newest `nobody` line on the PR's head: `ci-red-attempts-spent` reads "Fix CI", `conflict-attempts-spent` reads "Resolve" with the conflict cell "fixer budget spent", and a refused fixer start reads "Repair the fixer" with the refusal as its consequence. A missing run log or line places nothing.
+
+  <!--
+  plan: docs/plans/2026-12-05-handoffs.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+## 0.32.0
+
+### Minor Changes
+
+- [#4002](https://github.com/plot-pm/plot/pull/4002) [`53b0549`](https://github.com/plot-pm/plot/commit/53b0549eeeacb7d2a3c2080326b5d2d145d3b544) Thanks [@jwloka](https://github.com/jwloka)! - The board's agent panel and agent row menu show Amend and Hold for edit (or Lift edit hold) for every agent, disabled with the reason the domain gives. Amend posts `POST /api/amend` with an instruction and starts one new agent run on the slice's desk; Hold for edit and Lift edit hold post `POST /api/edit-hold` and `POST /api/edit-hold-lift`. The board payload carries the edit holds of this machine's desks, and the controller gate refuses a shell call of the three routes and names the bundle.
+
+  <!--
+  plan: docs/plans/2026-12-07-a-person-amends-a-slice-in-review.md
+  bumps:
+    skills:
+      plot: minor
+  -->
+
+### Patch Changes
+
+- [#3992](https://github.com/plot-pm/plot/pull/3992) [`dae7828`](https://github.com/plot-pm/plot/commit/dae7828979b4a680f2a0bc1176cdbf6099ae0a0d) Thanks [@jwloka](https://github.com/jwloka)! - A plan that exists only on its own branch now carries its author on the board: the author of the commit on that branch that added the plan, read through the new `Refs.branchPlanAuthors`, fills the card's `author`, the plan estate's owner fields and fleetd's served branch plans, so «Mine» counts the plan for its author. The served branch plans gain an optional `author`, so `SNAPSHOT_PROTOCOL` rises to 12, and a board and a fleetd of different builds fall back to the board's own reads until both run the same build.
+
+  <!--
+  plan: docs/plans/2026-12-07-a-branch-only-plan-carries-its-author.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
+- [#3970](https://github.com/plot-pm/plot/pull/3970) [`73cea77`](https://github.com/plot-pm/plot/commit/73cea77a3a7184e75bed9f85691433c92254e2b9) Thanks [@jwloka](https://github.com/jwloka)! - `plot-design.mjs restart` refuses `plan-unreadable` and deletes nothing where the plan on `idea/<slug>-spec` cannot be listed or read, and pins the branch tip at `refs/plot/reaped/<branch>/<sha>` before each delete, refusing `unpinned` where the tip does not resolve or the pin fails.
+
+  <!--
+  plan: docs/plans/2026-12-07-a-spec-restart-refuses-an-unreadable-plan.md
+  bumps:
+    skills:
+      plot: patch
+  -->
+
 ## 0.31.1
 
 ### Patch Changes
@@ -4670,11 +4982,11 @@ O_EXCL` is exclusive but publishes the NAME before the CONTENT: a second process
   flight and room for three more. A cap that refuses nothing and reports nothing
   is indistinguishable from no cap at all.
 
-                                                                            <!--
-                                                                            bumps:
-                                                                              skills:
-                                                                                plot: minor
-                                                                            -->
+                                                                                            <!--
+                                                                                            bumps:
+                                                                                              skills:
+                                                                                                plot: minor
+                                                                                            -->
 
 - [#644](https://github.com/plot-pm/plot/pull/644) [`a7e2be8`](https://github.com/plot-pm/plot/commit/a7e2be8107adbe8081e69a3ac0af9050d5dc1ec0) Thanks [@jwloka](https://github.com/jwloka)! - The PR refresh asks through the `Host` port instead of calling `plot-host.sh` directly, so a board handed a fixture host asks no CLI and spends no budget. The port gains a `runs` op that names its refusal, and one adapter is bound per refresh rather than defaulted independently by each caller.
 
@@ -7389,11 +7701,11 @@ HEAD..origin/main` with `0`, indistinguishable from a genuinely current
 command` in CLAUDE.md is tightened to name the `PLOT-BLOCKED.md` file it asks
   workers to write, so the instruction and the classifier agree.
 
-                                                                                      <!--
-                                                                                      bumps:
-                                                                                        skills:
-                                                                                          plot: patch
-                                                                                      -->
+                                                                                                      <!--
+                                                                                                      bumps:
+                                                                                                        skills:
+                                                                                                          plot: patch
+                                                                                                      -->
 
 - [#352](https://github.com/plot-pm/plot/pull/352) [`299b4e1`](https://github.com/plot-pm/plot/commit/299b4e19c0b8093418b61053e70de0c6044df2ed) Thanks [@jwloka](https://github.com/jwloka)! - board: a release row's fallback number says it is a PR
 
@@ -8710,11 +9022,11 @@ N +` stepper in the **WORKING** header asks _how many agents at once?_ Each
   controls and their shared state on top of wave 1's live registry, and it
   dispatches nothing — the dispatch loop is wave 3.
 
-                                                                                        <!--
-                                                                                        bumps:
-                                                                                          skills:
-                                                                                            plot: minor
-                                                                                        -->
+                                                                                                        <!--
+                                                                                                        bumps:
+                                                                                                          skills:
+                                                                                                            plot: minor
+                                                                                                        -->
 
 ### Patch Changes
 
@@ -8912,11 +9224,11 @@ N +` stepper in the **WORKING** header asks _how many agents at once?_ Each
   never mounted, and it fails against the pre-fix code for the stated reason:
   the Commission design item is absent without the prop.
 
-                                                                                        <!--
-                                                                                        bumps:
-                                                                                          skills:
-                                                                                            plot: patch
-                                                                                        -->
+                                                                                                        <!--
+                                                                                                        bumps:
+                                                                                                          skills:
+                                                                                                            plot: patch
+                                                                                                        -->
 
   ## And a wave said _nobody has taken it_ over finished work
 
@@ -9775,10 +10087,10 @@ has taken it`. The server was right on every field — the row sat in
   Nothing new reads the prose: `verdict` and `blockedBy` remain the fields a
   consumer reads, and this only sharpens the sentence a person sees.
 
-                                                                                          <!--
-                                                                                          bumps:
-                                                                                            skills:
-                                                                                          -->
+                                                                                                          <!--
+                                                                                                          bumps:
+                                                                                                            skills:
+                                                                                                          -->
 
   No skill version bumps: this is a board-side change only. No helper script is
   touched. `blockedNote` gains an optional argument, so every existing caller is
@@ -9868,10 +10180,10 @@ story, waveSummary`, and a branch row carried `branch, path`. Zero of seven
   PR for this branch_, which was never a decision about the contract so much as
   this cache filter leaking into it.
 
-                                                                                          <!--
-                                                                                          bumps:
-                                                                                            skills:
-                                                                                          -->
+                                                                                                          <!--
+                                                                                                          bumps:
+                                                                                                            skills:
+                                                                                                          -->
 
   No skill version bumps: this is a board-side change only. No helper script is
   touched, and `plot-fleet-scan.sh` already resolves each branch's PR to decide
@@ -10081,10 +10393,10 @@ story, waveSummary`, and a branch row carried `branch, path`. Zero of seven
   order, a new status flashes then sorts in, the panel is absent when there is
   nothing to report, and the footer line stays at the foot and unchanged.
 
-                                                                                          <!--
-                                                                                          bumps:
-                                                                                            skills:
-                                                                                          -->
+                                                                                                          <!--
+                                                                                                          bumps:
+                                                                                                            skills:
+                                                                                                          -->
 
 - [#287](https://github.com/plot-pm/plot/pull/287) [`50ef368`](https://github.com/plot-pm/plot/commit/50ef3681fb332ecc2b862af18a6722d1ca9dd9f6) Thanks [@jwloka](https://github.com/jwloka)! - board: a failing check shows its step and its age, and its file list moves to the menu
 
@@ -10483,10 +10795,10 @@ bottom 801.3125 in 800px` — the footer really is past the fold there, by 1.3px
   the test says in a comment why it does not — and the defect gets its own plan,
   `2026-08-21-the-page-is-as-tall-as-the-screen.md`.
 
-                                                                                          <!--
-                                                                                          bumps:
-                                                                                            skills:
-                                                                                          -->
+                                                                                                          <!--
+                                                                                                          bumps:
+                                                                                                            skills:
+                                                                                                          -->
 
   No skill version bumps: this is a board-side rendering change only. No helper
   script decides how a section is drawn, `/api/fleet` loses and gains no field,
@@ -10834,11 +11146,11 @@ null` on every row in this section while `ageMinutes` read real values. A plan i
   by construction (a plan's branches move through the lifecycle together), so the
   predicate can demand that every row be wave-grouped rather than handle a mixture.
 
-                                                                                          <!--
-                                                                                          bumps:
-                                                                                            skills:
-                                                                                              plot: patch
-                                                                                          -->
+                                                                                                          <!--
+                                                                                                          bumps:
+                                                                                                            skills:
+                                                                                                              plot: patch
+                                                                                                          -->
 
 - [#300](https://github.com/plot-pm/plot/pull/300) [`93a1e41`](https://github.com/plot-pm/plot/commit/93a1e415ca5903a50280ade19899bb21ecb06b98) Thanks [@jwloka](https://github.com/jwloka)! - board: an agent is the machine, so it never appears in WAITING ON A MACHINE
 
@@ -11030,10 +11342,10 @@ null` on every row in this section while `ageMinutes` read real values. A plan i
   on the pulse, so a brief written between two scans shows up on the next pulse
   instead of waiting out the scan's cadence.
 
-                                                                                          <!--
-                                                                                          bumps:
-                                                                                            skills:
-                                                                                          -->
+                                                                                                          <!--
+                                                                                                          bumps:
+                                                                                                            skills:
+                                                                                                          -->
 
   No skill version bumps: this is a board-side change only. No helper script is
   touched, and the `/api/fleet` payload gains a field rather than changing one —
@@ -11536,10 +11848,10 @@ spawn`. Every number is measured, not estimated — the worktree count and the
   field — the estate is appended to the existing `error` string, which the tab
   already renders as `Last scan failed: …`.
 
-                                                                                          <!--
-                                                                                          bumps:
-                                                                                            skills:
-                                                                                          -->
+                                                                                                          <!--
+                                                                                                          bumps:
+                                                                                                            skills:
+                                                                                                          -->
 
   The estate report is board-side only. `plot-fleet-scan.sh` is deliberately not
   changed: a SIGKILLed scan cannot append its own diagnosis, so the measurement is
@@ -12169,10 +12481,10 @@ at startup; pruning stale worktrees cuts both the count and the per-spawn cost`.
   as the follow-up: this change's job is to stop asserting a false cause, not to
   find the true one.
 
-                                                                                          <!--
-                                                                                          bumps:
-                                                                                            skills:
-                                                                                          -->
+                                                                                                          <!--
+                                                                                                          bumps:
+                                                                                                            skills:
+                                                                                                          -->
 
   Board-side only, and no schema change: the estate rides the existing `error`
   string. `plot-fleet-scan.sh` is untouched for the same reason it was untouched
@@ -12458,12 +12770,12 @@ at startup; pruning stale worktrees cuts both the count and the per-spawn cost`.
   a row's `⋯` menu holds — so no skill's behaviour changed.
 
 - [#219](https://github.com/plot-pm/plot/pull/219) [`a4ecf36`](https://github.com/plot-pm/plot/commit/a4ecf3632db03b9c40f7062a304eabcd742f481e) Thanks [@jwloka](https://github.com/jwloka)! - <!--
-                                                                                              bumps:
-                                                                                                skills:
-                                                                                                  plot: minor
-                                                                                                  plot-dispatch: minor
-                                                                                                  plot-fleet: minor
-                                                                                              -->
+                                                                                                              bumps:
+                                                                                                                skills:
+                                                                                                                  plot: minor
+                                                                                                                  plot-dispatch: minor
+                                                                                                                  plot-fleet: minor
+                                                                                                              -->
 
   plot: `finished` is not a verdict
 
@@ -12613,10 +12925,10 @@ failing` since the previous day, and [#203](https://github.com/plot-pm/plot/issu
   than a review comment — the window where rows are git-fresh and host-unfetched
   is not an edge case, it is most of every minute.
 
-                                                                                              <!--
-                                                                                              bumps:
-                                                                                                skills:
-                                                                                              -->
+                                                                                                              <!--
+                                                                                                              bumps:
+                                                                                                                skills:
+                                                                                                              -->
 
   No skill version bumps: this is a board-side change only. Nothing under
   `skills/` reads or documents what the Agents tab prints in an empty section,
@@ -13123,11 +13435,11 @@ time`), computed server-side where the wave verdict and the plan phase
   here, because this same change reworded a neighbouring note. The client
   no longer imports any note constant.
 
-                                                                                                  <!--
-                                                                                                  bumps:
-                                                                                                    skills:
-                                                                                                      plot: patch
-                                                                                                  -->
+                                                                                                                  <!--
+                                                                                                                  bumps:
+                                                                                                                    skills:
+                                                                                                                      plot: patch
+                                                                                                                  -->
 
 - [#182](https://github.com/plot-pm/plot/pull/182) [`07eeceb`](https://github.com/plot-pm/plot/commit/07eecebe6b1d915e1d05fe8d35391c1bbb02f903) Thanks [@jwloka](https://github.com/jwloka)! - A row on the Agents tab now marks itself when something is actually being written to it, rather than when it happens to sit in the WORKING group.
 

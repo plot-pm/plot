@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-proves-axsy-unattended
 - **Issue:** #3909
@@ -13,6 +13,10 @@
 - **Rounds:** 1
 - **Approved:** 2026-12-07, jwloka, plan-PR #3969 merged
 - **Started:** 2026-12-07, Jan Wloka, `bug/a-claim-only-release-asks-the-pr-index`
+- **Started:** 2026-12-07, Jan Wloka, `bug/a-claim-only-release-asks-the-pr-index-v2`
+- **Started:** 2026-12-07, Jan Wloka, `bug/a-claim-release-pins-what-it-deletes`
+- **Delivered:** 2026-12-07
+- **Released:** 2026-12-08, v2.43.0
 
 ## Changelog
 
@@ -57,17 +61,19 @@ Verified on `origin/main` at `4058e7148` on 2026-12-07, and the line numbers bel
 
 ### Index refusal
 
-- `bug/a-claim-only-release-asks-the-pr-index` — `releaseClaim` reads an `indexed` reading before it accepts claim-only evidence, `gatherReadingsAndRelease` reads the PR index for the host's backend through `prIndexRowsOf`, and the release summary names `via=claim-only` <!-- builds: indexPrNumbers, a rule naming a branch's OPEN and MERGED PR numbers in the index; indexed reading on ClaimReleaseReadings --> <!-- tests: tests that fail before the fix. packages/domain/test/workflows-dispatch-verbs.test.ts: an unanswered PR reading with claim-only evidence and an indexed OPEN #12 refuses pr-open with the index sentence; the same with a draft OPEN row; an unanswered reading with an indexed MERGED row refuses merged; a mergedUnread reading with claim-only and an indexed MERGED row refuses merged with the mergedUnread sentence. Guards that pass before and after: indexed null and claim-only releases viaLocalEvidence; a mergedUnread reading with an indexed OPEN row releases viaLocalEvidence; an answered host reading ignores the index. packages/domain/test/known-pr.test.ts: indexPrNumbers answers the highest OPEN number, draft included, and the highest merged non-draft number, and null for a missing branch. packages/fleet/test/unit/release-claim-reader.test.ts: with PLOT_PR_INDEX_HOME pointing at a store holding an OPEN row for the branch, a failing pr-state stub and localEvidence claim-only, the stub plot-dispatch.sh does not run and the result is 409 with the index sentence; the same with a bitbucket.json store and a Bitbucket backend; an unreadable store releases as today. test/reconcile/release-claim-only.test.mjs: a --claim-only release prints via=claim-only on its summary line --> → #3971
+- `bug/a-claim-only-release-asks-the-pr-index-v2` — `releaseClaim` reads an `indexed` reading before it accepts claim-only evidence, `gatherReadingsAndRelease` reads the PR index for the host's backend through `prIndexRowsOf`, and the release summary names `via=claim-only` <!-- builds: indexPrNumbers, a rule naming a branch's OPEN and MERGED PR numbers in the index; indexed reading on ClaimReleaseReadings --> <!-- tests: tests that fail before the fix. packages/domain/test/workflows-dispatch-verbs.test.ts: an unanswered PR reading with claim-only evidence and an indexed OPEN #12 refuses pr-open with the index sentence; the same with a draft OPEN row; an unanswered reading with an indexed MERGED row refuses merged; a mergedUnread reading with claim-only and an indexed MERGED row refuses merged with the mergedUnread sentence. Guards that pass before and after: indexed null and claim-only releases viaLocalEvidence; a mergedUnread reading with an indexed OPEN row releases viaLocalEvidence; an answered host reading ignores the index. packages/domain/test/known-pr.test.ts: indexPrNumbers answers the highest OPEN number, draft included, and the highest merged non-draft number, and null for a missing branch. packages/fleet/test/unit/release-claim-reader.test.ts: with PLOT_PR_INDEX_HOME pointing at a store holding an OPEN row for the branch, a failing pr-state stub and localEvidence claim-only, the stub plot-dispatch.sh does not run and the result is 409 with the index sentence; the same with a bitbucket.json store and a Bitbucket backend; an unreadable store releases as today. test/reconcile/release-claim-only.test.mjs: a --claim-only release prints via=claim-only on its summary line --> → #3991
 
 ### Pinned delete
 
-- `bug/a-claim-release-pins-what-it-deletes` — `plot-dispatch.sh --release` deletes the claim ref through `board/plot-pinned-delete.mjs`, which pins the tip at `refs/plot/reaped/<branch>/<sha>` and deletes with a lease, and names each failure <!-- builds: board/plot-pinned-delete.mjs, a pin-then-lease remote delete --> <!-- tests: tests that fail before the fix. test/reconcile/release-claim-only.test.mjs: a release of a claim-only ref leaves refs/plot/reaped/<branch>/<tip> and a reaped.tsv row, and prints the pin and its restore command; a commit pushed to origin/<branch> between the script's fetch and its delete (a git wrapper on PATH that pushes before forwarding the delete) keeps origin/<branch>, exits non-zero and prints the moved-tip line; a missing bundle keeps origin/<branch> and prints the missing-bundle line. packages/board/test/unit/pinned-delete.test.ts: a failed pin calls no deleteRemoteBranch and exits 3; a refused lease exits 4. Callers of --release in test/reconcile/ need the bundle built, which CI does before tests (ci.yml:231) -->
+- `bug/a-claim-release-pins-what-it-deletes` — `plot-dispatch.sh --release` deletes the claim ref through `board/plot-pinned-delete.mjs`, which pins the tip at `refs/plot/reaped/<branch>/<sha>` and deletes with a lease, and names each failure <!-- builds: board/plot-pinned-delete.mjs, a pin-then-lease remote delete --> <!-- tests: tests that fail before the fix. test/reconcile/release-claim-only.test.mjs: a release of a claim-only ref leaves refs/plot/reaped/<branch>/<tip> and a reaped.tsv row, and prints the pin and its restore command; a commit pushed to origin/<branch> between the script's fetch and its delete (a git wrapper on PATH that pushes before forwarding the delete) keeps origin/<branch>, exits non-zero and prints the moved-tip line; a missing bundle keeps origin/<branch> and prints the missing-bundle line. packages/board/test/unit/pinned-delete.test.ts: a failed pin calls no deleteRemoteBranch and exits 3; a refused lease exits 4. Callers of --release in test/reconcile/ need the bundle built, which CI does before tests (ci.yml:231) --> → #3998
 
 ## Notes
 
 Created on 2026-12-07 from the triage of open issues for sprint `plot-proves-axsy-unattended`. Intended sprint: `plot-proves-axsy-unattended`; the sprint file is unchanged.
 
 Amended on 2026-12-07 from the panel in `.plot/panels/2026-12-07-a-claim-only-release-asks-the-pr-index/`. The Index refusal slice was reworked after the panel of 2026-12-07: the first push of `bug/a-claim-only-release-asks-the-pr-index` (PR #3971) predates these amendments.
+
+On 2026-12-07 the slice moved to branch `bug/a-claim-only-release-asks-the-pr-index-v2`: its first PR #3971 predated the panel's amendments and was closed unmerged, and no controller re-dispatches a slice whose PR reached review (#3978). The first branch's tip is pinned at `refs/plot/reaped/bug/a-claim-only-release-asks-the-pr-index/<sha>` on the operator's clone.
 
 **Proposed MoSCoW tier:** Should. Both slices land alone: the index refusal changes the TypeScript decision and adds one summary word, and the pinned delete changes how the script deletes.
 

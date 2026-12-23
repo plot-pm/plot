@@ -1,10 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
-import { controlsFor } from '../catalogue/build.js';
-import {expandAgentFolds } from '../helpers.mjs';
-import { ELIGIBLE_NOTE, DRAFT_PLAN_NOTE, type AgentRow, type Board, type Card, type Fleet } from '../../src/contract/schema.js';
-import { withFacts } from '../fixtures/card-facts.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
+import { controlsFor } from '../catalogue/build.ts';
+import { ELIGIBLE_NOTE, DRAFT_PLAN_NOTE, type AgentRow, type Board, type Card, type Fleet } from '../../src/contract/schema.ts';
+import { withFacts } from '../fixtures/card-facts.ts';
 
 /**
  * THE WHOLE OPERATOR PATH, WALKED ONCE — approve a plan, and it appears under
@@ -157,31 +156,13 @@ describe('a plan moves through the sections — approve it, and Start work takes
     await cat?.close();
   });
 
-  // ONE STATE, TWO TABS. Both openers served the SAME pair of payloads and
-  // differed only in which tab they landed on, so the state is named once here
-  // and the tab is the argument. Served rather than routed: the board answers
-  // with this state, which is the assertion — a `page.route` stub intercepts
-  // the request before the server sees it and can only prove the client
-  // rendered a payload.
-  const openTab = (tab?: 'agents'): Promise<Page> =>
+  /** The Planning tab — where the card's Approve lives. Served rather than routed: the board answers with this state. */
+  const openBoard = (): Promise<Page> =>
     cat.open('an-empty-estate', {
       over: { board: board() as Board, fleet: fleet() },
-      ...(tab ? { tab } : {}),
       viewport: { width: 1400, height: 1200 },
     });
 
-  /** The Discovery tab — where the card's Approve lives. */
-  const openBoard = (): Promise<Page> => openTab();
-
-  /** The Agents tab — where the fleet's rows and Work items › Queued live. */
-  async function openAgents(): Promise<Page> {
-    const page = await openTab('agents');
-    await page.locator('section[data-section="work-items"]').waitFor({ timeout: 10_000 });
-    return page;
-  }
-
-  const queued = (page: Page) =>
-    page.locator('ul[role="grid"][aria-label^="Queued"]');
   const cardFor = (page: Page, title: string) => page.locator('article', { hasText: title });
 
   it('offers Approve on the Draft plan card — the operator\'s first act', async () => {
@@ -199,105 +180,4 @@ describe('a plan moves through the sections — approve it, and Start work takes
     }
   });
 
-  it('shows the approved plan in Queued — the group its approval lands in', async () => {
-    // LEG 2, AND WAVE 1'S ADMISSION FIX. The plan must reach Queued
-    // SPECIFICALLY — a test that only counts rows somewhere passes with the old
-    // routing intact. The group is located by its grid's accessible name, and
-    // the plan by its slice's branch row: the Delivery tab renders no plan head.
-    const page = await openAgents();
-    try {
-      await expect
-        .poll(() => queued(page).locator(`li[data-plan-row="${APPROVED_SLUG}"]`).count(), { timeout: 10_000 })
-        .toBe(1);
-    } finally {
-      await page.close();
-    }
-  });
-
-  it('keeps the Draft plan\'s shelved branch OUT of Queued', async () => {
-    // THE NEGATIVE JUNCTION, and the only assertion that catches a Draft
-    // branch being queued. Queued means *approved — nobody has taken it*; a
-    // Draft plan's shelved branch waits on the approval, so it belongs under
-    // You. It must be reachable SOMEWHERE (grouping moves a row, never loses
-    // it) and it must not be HERE.
-    const page = await openAgents();
-    try {
-      // Present on the board — this is an absence, not an empty page.
-      await expect
-        .poll(() => page.locator('[data-branch="feature/draft-shelved"]').count(), { timeout: 10_000 })
-        .toBeGreaterThan(0);
-      // …but nowhere inside Queued, folded or not. Open every fold first, so
-      // this is not passing merely because the branch sits behind a shut one.
-      await expandAgentFolds(page);
-      expect(await queued(page).locator('[data-branch="feature/draft-shelved"]').count()).toBe(0);
-      expect(await queued(page).locator(`li[data-plan-row="${DRAFT_SLUG}"]`).count()).toBe(0);
-    } finally {
-      await page.close();
-    }
-  });
-
-  it('offers Start work in Queued, and the click DISPATCHES', async () => {
-    // LEG 3, THE END OF THE PATH. Start work must DISPATCH, not merely render: a
-    // disabled-but-present control passes a presence check. The dispatch is
-    // stubbed at the network boundary — nothing creates a worktree or pushes a
-    // claim — and what is asserted is that the POST to `/api/dispatch` is made.
-    //
-    // The branch row's `⋯` opens the menu; `StartWorkButton` posts on the
-    // click — it goes to `starting…` and the pulse, not a second click, confirms.
-    const page = await openAgents();
-    let dispatched: string | null = null;
-    // Record the POST, then fulfil it like a real 202 so the button settles.
-    await page.route('**/api/dispatch', (route) => {
-      dispatched = new URL(route.request().url()).pathname;
-      route.fulfill({
-        status: 202,
-        contentType: 'application/json',
-        body: JSON.stringify({ slug: APPROVED_SLUG, log: `/tmp/plot-dispatch-${APPROVED_SLUG}.log` }),
-      });
-    });
-    try {
-      await expandAgentFolds(page);
-      // The eligible wave's menu — `SliceActions` renders `data-slice-actions` for
-      // an eligible wave once a card and a dispatch verdict exist.
-      const menuButton = queued(page).locator('[data-slice-actions="Sown"]');
-      await menuButton.waitFor({ timeout: 10_000 });
-      await menuButton.click();
-
-      const start = page.getByRole('button', { name: 'Start work' });
-      await start.waitFor({ timeout: 10_000 });
-      // ONE click dispatches. `StartWorkButton` posts on the click and goes to
-      // `starting…`; the row moving on a later pulse is the confirmation, so
-      // there is no second click to make.
-      await start.click();
-
-      // THE assertion: a POST reached `/api/dispatch`, so the click dispatched.
-      await expect.poll(() => dispatched, { timeout: 10_000 }).toBe('/api/dispatch');
-    } finally {
-      await page.close();
-    }
-  });
-
-  it('a dispatch from the row menu shows the reassurance beside the button', async () => {
-    // A row menu has no card message row, so `StartWorkButton` shows the
-    // notice itself. Without it the spinner stops and the button reads
-    // `Start work` again with nothing said.
-    const page = await openAgents();
-    await page.route('**/api/dispatch', (route) =>
-      route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ slug: APPROVED_SLUG }) }));
-    try {
-      await expandAgentFolds(page);
-      const menuButton = queued(page).locator('[data-slice-actions="Sown"]');
-      await menuButton.waitFor({ timeout: 10_000 });
-      await menuButton.click();
-      const start = page.getByRole('button', { name: 'Start work' });
-      await start.waitFor({ timeout: 10_000 });
-      await start.click();
-      const note = page.locator('[data-dispatched]');
-      await note.waitFor({ timeout: 5_000 });
-      expect(await note.textContent()).toBe('Agent work will show up shortly');
-      expect(await page.locator('[data-action-messages] [data-dispatched]').count()).toBe(0);
-    } finally {
-      await page.close();
-    }
-  });
 });

@@ -1,5 +1,5 @@
 import type { LinkIconKind } from '@plot-pm/domain';
-import { GLYPH_PATH, type GlyphKind } from '../lib/glyphs.js';
+import { GLYPH_PATH, type GlyphKind } from '../lib/glyphs.ts';
 
 /** The glyph each link icon kind is drawn with; a slice wears the tuple rows' slice glyph. */
 export const LINK_GLYPH: Readonly<Record<LinkIconKind, GlyphKind>> = {

@@ -104,6 +104,10 @@ missing. A half-configured tracker that announces its gap beats one that fails
 later saying nothing. Two CI signals refuse the key outright, because a wrong
 `CI:` is worse than an absent one.
 
+## Who owns sprints is asked beside an external tracker
+
+With an external `Tracker` (`github-issues`, `jira`, `linear`), `/plot-sprint` refuses unless the config carries `Sprint owner: plot`, because `sprintOwner` (`rules/issue-source.ts`) answers `external` for every scheme other than `plot`. Step 2 asks the question once, after the person confirmed the tracker. `composeAdoption` decides whether it applies: it reads the answers' `tracker` through `sprintOwner`, and its `sprintOwnerQuestion` names the question where the tracker is external and `sprintOwner` is not `plot`, `""` otherwise. The skill reads that field from a `--dry-run`, so the skill holds no list of tracker words. The rule writes `Sprint owner: plot` only beside an external tracker and only for the answer `plot`; any other value, and `plot` beside the `Tracker: plot` fallback, writes no key. The Bitbucket branch-name proposal already carries `plot`, so the question is not asked a second time there. Unattended, the rule writes no key and returns `PLOT-UNASKED: Who owns sprints, Plot or <tracker>? …` in `unasked`. The default the question shows (`Plot` for `github-issues`, none for a tracker with sprints) is the skill's proposal and is never written on its own. `test/reconcile/init-sprint-owner.test.ts` writes the config through `plot-write-config.sh` and runs `plot-sprint-release-gate.sh --stdin` in the adopted repository: exit 0 on a yes, exit 3 with no answer (#4290).
+
 ## The config is written by a controller, not composed by prose
 
 **Step 3 stated the whole `## Plot Config` block as markdown until 2026-09-09.**
@@ -168,6 +172,22 @@ blocks match and the imported one runs first. That is why no entry in that
 directory imports another; where two need ONE answer, the answer moves to a
 module with no main block.
 
+## The People entry is read, not asked
+
+`entry/adopt.ts` reads the person adopting through two adapters: the host port's `account()` gives the handle and the trees port's `userName()` gives the spelling. `composeAdoption` writes `People: <handle> = <Name>` from them, and writes no entry where either does not read or where one holds `;` or `=`, the characters the `People` format reserves. The missing entry is a gap and a `PLOT-UNASKED:` line, never an invented handle: approve accepts a `People` handle as `--who`.
+
+`account()` reads `gh`'s `hosts.yml` and makes no request. On Bitbucket it exits 4, because no signed-in user is known without an API request, so a Bitbucket adoption reports the gap unless `PLOT_BUDGET_ACCOUNT` names the login.
+
+## No runtime at adoption
+
+Adoption writes no `Worker command`, no `.plot/worker-prompt.sh` and no role definitions under `.claude/agents/`. A single developer with one agent uses none of them. `plot-install-prompt.sh` and `plot-adopt.mjs roles` stay in the scripts directory for a repository that adds a fleet; the skill does not call them.
+
+The board's Create plan, Start work, Create story and Interrogate buttons need `Idea command`, `Implement command`, `Story command` and `Interrogate command`; an installed extension reads `Brief command`, `Verify command` and `Design command`. Step 3 asks once whether the board may start a Claude Code session, and the answer travels as `boardSession` in the answers file. `composeAdoption` writes the seven keys and `Agent settings` only on `true`, after every other key, and returns `.plot/agent-settings.json` in its `files` list. Each command is `PLOT_UNATTENDED=1 claude -p --model <model> ${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"} --permission-mode acceptEdits`, with `opus` for Implement and Verify and `sonnet` for the rest (`AGENT_COMMANDS`). The first extension key carries `EXTENSION_KEYS_NOTE`, which `plot-write-config.sh` writes as an HTML comment above it. The settings file's `permissions.allow` list names the `git` subcommands that `/plot-idea` and `/plot-implement` run, `gh pr view`, `gh issue view`, and each script call in `AGENT_SCRIPT_CALLS` under the absolute scripts directory that `shippedScriptsDir` resolves from `PLOT_SCRIPTS_DIR` or the bundle's own location; its `permissions.deny` list refuses forced and deleting pushes, `git reset --hard`, discarding checkouts, forced worktree removal, branch deletes, `gh repo`, `gh api` and every `gh` delete, and every script that merges, closes, holds, delivers, releases, deletes a ref or books a state where a command runs it: by an absolute or dot-relative path, by bare name, or behind `bash`, `sh` or `node` (`agentPermissions`, which builds the forms from the names in `AGENT_DENY_SCRIPTS` and `AGENT_SCRIPT_DENY_CALLS`). A `git add`, `git diff` or `git commit` that names a script matches no deny rule. No deny rule refuses a script run by a relative path with no leading dot, behind an environment or variable prefix, or through `env`, `exec`, `xargs`, `eval` or `$(…)`; under a broader allow rule from another settings file, such as `Bash(*)` or `Bash(skills/plot/scripts/*)`, such a call runs. `ruleMatches` decides whether a `Bash(…)` rule matches one command, and both `packages/domain/test/adoption.test.ts` and `test/reconcile/init-agent-commands.test.ts` use it. The file carries `AGENT_SETTINGS_MARKER` and, under `AGENT_SETTINGS_INSTALL`, the scripts directory it was written for, both under `env`. The board's `primeAgentSettings` reads `Agent settings` through `readConfigAsync` at its start and in every `plot-ask.mjs` run, resolves it against the repository root, and sets `PLOT_AGENT_SETTINGS` where the file exists, or warns with the path where it does not; it never writes the file. `readAgentSettings` reads the recorded directory through `agentSettingsInstall` and whether it exists, and `agentSessionActions` (`controllers/board-answer.ts`) passes Create plan, Start work, Create story and Interrogate through `agentSessionAvailability`, which disables each with `AGENT_SETTINGS_STALE_REASON` where the recorded directory does not exist. `entry/adopt.ts` reads the scripts directory and the existing file's text into `AgentReadings`, and `agentSettingsKind` judges the file: `current` writes nothing, `plot` (the marker, and other content) returns the file with `replaces` set to the text read, and `person` (no marker) or `unreadable` keeps the file and names it in `gaps`. An empty scripts directory writes no file and names the gap. Outside `--dry-run` the entry creates a new file with an exclusive write, and replaces a file only where it still holds the `replaces` text. A missing or non-`true` answer writes none of the eight keys and no file. Under `PLOT_UNATTENDED=1` the rule writes none of them and returns the `PLOT-UNASKED:` line in `unasked`. `test/reconcile/init-agent-commands.test.ts` reads the written config through the board's Create plan, Start work, Create story and Interrogate readers, runs Create plan's and Start work's commands through the board's command runner with a stub `claude`, checks the allow and deny lists against the commands the four skills run, read from their `SKILL.md` text, checks that no allow rule matches a command that only ends with a script call, checks that a board start from install B and a `plot-ask.mjs` run leave a file written for install A unchanged, that a recorded install that no longer exists disables the four actions with the reason, and that a file without the marker is kept, and fails where a script call in the four skills or a skill they link, `plot-panel` included, has no allow rule.
+
+## The board is offered at the end
+
+Step 6 asks one question, yes by default, and runs `skills/plot/scripts/board/plot-board-offer.mjs`. The entry asks `boardOfferAction` what the answer calls for and `boardStartVerdict` whether a start is broken (`packages/domain/src/rules/board-offer.ts`). It reaches `plot-board-probe.sh` and `plot-boardctl.sh` through the scripts adapter. `plot-boardctl.sh --start` proves a start by fetching `/api/board`; the entry reads its exit code together with the absence of the `not this repository` warning, retries once, and names the run its report describes. Where the start refuses because another checkout's board holds the port, `heldByAnotherCheckout` says so, and the same attempt calls the start again with the port `BoardControl.secondPort` chooses: the port this checkout's recorded board listens on (read from `.plot/state/board.pid` with `ps` and `lsof`), else a port bound as 0 on 127.0.0.1 and released. The script then proves that port by `/api/board`. A port held by a process that answers no `/api/board` keeps its refusal, and the entry never stops another board. Unattended, it starts nothing and prints a `PLOT-UNASKED:` line, because a running process is a change to the operator's machine.
+
 ## Additive, always
 
 Adoption never moves, rewrites, or deletes anything. A repo with four
@@ -200,7 +220,7 @@ never rewritten.
 
 **The alternative was printing it for a human to paste, and that is the
 defect.** `Worktree root: .worktrees` with no ignore rule turns every
-dispatched desk into untracked files in `git status`, and the operator's next
+desk into untracked files in `git status`, and the operator's next
 `git add -A` stages a whole checkout. A line left to a person is a line that
 does not get added — so the key and its ignore rule are confirmed together and
 written together, and neither is written alone.
@@ -213,17 +233,19 @@ repository got the layout without being told and without the rule.
 line**, and adoption writes both today. The novelty here is the file, not the
 size of the write.
 
-## The absent-key default is not the proposal
+## The absent-key default
 
-With no `Worktree root` key, `plot-dispatch.sh` uses the repository's **parent**
-with a `plot-wt-` prefix — desks scattered beside the checkout, mixed with
-unrelated repositories. A relative value resolves inside the repo and the
-prefix is dropped, because the directory already says what those checkouts are.
+With no `Worktree root` key, `deskRoot` answers `<repo>/.worktrees`, and the board writes the exclusion for a desk it creates there to `.git/info/exclude`. A relative value resolves inside the repository and desks carry no prefix. Where the key is written, it states the location in the config a person reads, and the ignore line comes with it.
 
-So proposing `.worktrees` **changes** where desks go. That is the reason to
-propose it rather than leave the default implicit, and the reason the ignore
-line is needed at all: the legacy default puts nothing inside the repository,
-and the proposed layout puts a whole checkout there.
+## The key is written only on a signal for several agents
+
+Adoption proposes a worktree root only where the repository shows a signal for several agents: a `Worktree root` key on a re-run, a worktree besides the main checkout in `git worktree list`, or a `.plot/agents/` directory. With no signal, the answers file carries an empty `worktreeRoot`, and `composeAdoption` writes no key and returns no worktree-root entry in `ignoreLines`, so `plot-write-config.sh` appends only the runtime-state lines (`.plot/state/`, `.plot/logs/`, `.plot/agents/`) to `.gitignore`, which every adoption gets. The commit-record offer in step 4 keys on the same signals, so a key adoption itself wrote no longer triggers it.
+
+A failed `git worktree list` reads as no signal. Writing no key is the safe direction, because the absent-key default resolves to the same `.worktrees` location.
+
+The skill does not read installed plugins as a signal. The board decides which plugin installs apply to a repository (`applicableRoots` in `packages/board/src/server/extensions.ts`), but no reading names an extension that reads the `Worktree root` key, and the skill does not add a second reading of `enabledPlugins`.
+
+Measured 2026-12-21 (#4352): a fresh repository with one person and one session got `Worktree root: .worktrees`, a worktree `.gitignore` entry, and the commit-record question.
 
 ## A repo with its own convention keeps it
 
@@ -238,12 +260,11 @@ contract has other callers, and interpreting *where do this repo's worktrees
 live* into a proposal is judgment rather than collection — Manifesto Principle
 3, the same argument that keeps the ticket prefix out of `plot-board-probe.sh`.
 
-**Relocating is never adoption's.** `/plot-dispatch --migrate` moves existing
-worktrees on a person's say; adoption is additive and moves nothing.
+**Relocating is never adoption's.** A person moves existing worktrees; adoption is additive and moves nothing.
 
 ## The desk's own exclusion is a different rule
 
-`plot-dispatch.sh` writes a marker into each desk's `.git/info/exclude`. That
+A desk's marker lives in that desk's `.git/info/exclude`. That
 is per-clone on purpose: a rule living in branch content is invisible to a
 worktree cut from an older branch, and an untracked file there reads as
 unlanded work.
@@ -262,7 +283,7 @@ handed a wall of settings they never chose.
 
 ## Tests
 
-`test/reconcile/init.test.mjs` builds throwaway repos of each shape — GitHub
+`test/reconcile/init.test.ts` builds throwaway repos of each shape — GitHub
 and Bitbucket remotes, scripts with and without gates, commits with and
 without ticket keys, three commit notations, pre-existing planning systems,
 both hub docs, an already-configured repo, and a bare repo with nothing in it.
@@ -272,13 +293,13 @@ Two properties matter most and are asserted directly: the probe is
 first thing a stranger runs), and it **survives an empty repo** without
 crashing.
 
-`test/reconcile/init-worktree-root.test.mjs` covers the two cases this
+`test/reconcile/init-worktree-root.test.ts` covers the two cases this
 proposal adds, both of them about a skill rather than a script — so what is
-asserted is the **instruction**, in the same way `test/reconcile/hooks.test.mjs`
+asserted is the **instruction**, in the same way `test/reconcile/hooks.test.ts`
 asserts what a hook file declares. It checks that the skill proposes the key
 with its ignore line as one decision, that it reads the existing convention
 before proposing, that it forbids printing the line to paste, and that it
-leaves `.git/info/exclude` to dispatch. A decline writes neither half, which is
+leaves `.git/info/exclude` to the desk. A decline writes neither half, which is
 step 2's existing confirmation gate rather than a new mechanism. Since
 2026-09-09 its assertions sit where each property lives — the default in
 `DEFAULT_WORKTREE_ROOT`, the append in the performer's `>>`, the absolute-root

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ReleaseStateSchema, type Release, type ReleaseState } from '../src/entities/release.js';
+import { ReleaseStateSchema, type Release, type ReleaseState } from '../src/entities/release.ts';
 import {
   isDecision,
   isRefusal,
   observeReleaseState,
   releaseStateObservable,
   RELEASE_LIFECYCLE,
-} from '../src/transitions/release.js';
+} from '../src/transitions/release.ts';
 
 /** A tagged release — `date` and `commit` are what a cut tag supplies. */
 const releaseWith = (over: Partial<Release> = {}): Release => ({

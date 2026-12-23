@@ -1,5 +1,5 @@
-import { answered } from '../../port-result.js';
-import type { Cancel, Clock } from '../../ports/clock.js';
+import { answered } from '../../port-result.ts';
+import type { Cancel, Clock } from '../../ports/clock.ts';
 
 /**
  * Reads the system clock.

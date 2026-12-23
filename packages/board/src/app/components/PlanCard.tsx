@@ -1,14 +1,14 @@
-import type { Card as PlanCardData, DispatchInfo, StoryCard } from '../../contract/schema.js';
-import { checksVerdict, planRoute } from '@plot-pm/domain';
-import { linkTargetOf, type BoardLinks } from '../lib/plan.js';
-import { presentCard, UNREADABLE_CARD, type CardBoard, type PresentedAction } from '../lib/card-presentation.js';
-import { Card, type LinkFor } from './Card.js';
-import { DISPATCHED_WORD, StartWorkButton } from './StartWorkButton.js';
-import { useDispatchNotice } from '../lib/dispatch-notice.js';
-import { ApproveButton } from './ApproveButton.js';
-import { InterrogateButton } from './InterrogateButton.js';
-import { DeliverButton } from './DeliverButton.js';
-import { SupersedeButton } from './SupersedeButton.js';
+import type { Card as PlanCardData, DispatchInfo, StoryCard } from '../../contract/schema.ts';
+import { planRoute } from '@plot-pm/domain/rules/plan-reference';
+import { planStatusWord } from '@plot-pm/domain/rules/plan-status-word';
+import { linkTargetOf, type BoardLinks } from '../lib/plan.ts';
+import { presentCard, UNREADABLE_CARD, type CardBoard, type CardSections, type PresentedAction } from '../lib/card-presentation.ts';
+import { Card, type LinkFor } from './Card.tsx';
+import { ApproveButton } from './ApproveButton.tsx';
+import { InterrogateButton } from './InterrogateButton.tsx';
+import { DeliverButton } from './DeliverButton.tsx';
+import { SupersedeButton } from './SupersedeButton.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 type Card = PlanCardData;
 
@@ -21,6 +21,39 @@ const PHASE_ACCENT: Record<string, string> = {
   Development: 'border-l-green-500',
   Testing: 'border-l-violet-500',
   Released: 'border-l-orange-500',
+};
+
+/** The PR fields that {@link checksDetail} reads. */
+type ChecksReadings = Pick<PlanCardData['prs'][number], 'checks' | 'mergeable' | 'checksSha' | 'checksLookup'>;
+
+/** The commit the checks ran against, or the sentence for a reading with no commit. */
+const checksShaSuffix = (checksSha: string | undefined): string =>
+  checksSha === undefined || checksSha === ''
+    ? ' No commit is recorded for these checks.'
+    : ` @${checksSha.slice(0, 7)}`;
+
+/**
+ * The sentence a PR link's title carries for its checks.
+ *
+ * @param readings - the PR's checks, mergeability, check commit and lookup word.
+ * @returns one sentence per checks state; `unknown` says the board could not ask, never that the PR has no checks.
+ */
+const checksDetail = (readings: ChecksReadings): string => {
+  if (readings.checks === 'green') return 'Every check on this pull request concluded successfully.';
+  if (readings.checks === 'failing') {
+    return 'A check on this pull request failed, or one is waiting for a person to approve the run.' + checksShaSuffix(readings.checksSha);
+  }
+  if (readings.checks === 'pending') {
+    return 'A check on this pull request is queued or running. A machine is the blocker.' + checksShaSuffix(readings.checksSha);
+  }
+  if (readings.checks === 'unknown') {
+    return readings.checksLookup === 'skipped'
+      ? 'This pass did not look up this pull request’s checks — it will be asked on a later pass. This is not the same fact as the host having no opinion.'
+      : 'The board could not find out what this pull request’s checks say, so no build state was ever established. This is not the same fact as the pull request having no checks.';
+  }
+  return readings.mergeable === 'conflicting'
+    ? 'This pull request has no checks because the branch does not merge cleanly, so the host started no run. Rebase it and the checks will follow.'
+    : 'This pull request has no checks. No workflow ran against it, and the host was able to say so.';
 };
 
 /**
@@ -88,6 +121,21 @@ export const roundsBadgeClass = (card: Card): string =>
   roundsRecorded(card)
     ? ''
     : 'border border-dashed border-slate-400 bg-transparent italic text-slate-600 dark:border-slate-500 dark:bg-transparent dark:text-slate-300';
+
+/**
+ * The card's sections with its status word first among the signals, from
+ * `planStatusWord`; the sections unchanged where the status has no word.
+ */
+export const withStatusWord = (sections: CardSections, card: Card): CardSections => {
+  const status = planStatusWord(card.status);
+  if (status === null) return sections;
+  const word = {
+    text: status.word, tone: status.tone, pr: null, icon: null, dot: null, ref: null,
+    detail: 'Every slice of this tracer plan merged',
+    data: { 'status-word': status.word },
+  };
+  return { ...sections, status: { ...sections.status, signals: [{ kind: 'piece', piece: word }, ...sections.status.signals] } };
+};
 
 export interface PlanCardProps {
   card: Card;
@@ -171,9 +219,6 @@ export function PlanCard({
   links,
   highlighted = false,
 }: PlanCardProps) {
-  // The dispatched confirmation outlives the Start work control: a refresh can
-  // disable or remove the control while the notice still shows.
-  const dispatched = useDispatchNotice(card.slug);
   // A card the payload carries no facts for cannot be worded; it shows its
   // title and says so, rather than taking the whole board down with it.
   if ((card as Partial<Card>).facts === undefined) {
@@ -185,7 +230,7 @@ export function PlanCard({
         className={`flex flex-col gap-1.5 rounded-xl border border-l-4 border-(--card-border) bg-(--card-surface) p-4 shadow-(--card-shadow) ${PHASE_ACCENT[accent] ?? PHASE_ACCENT.neutral}`}
       >
         <a
-          href={planRoute(card.path)}
+          href={boardUrl(planRoute(card.path))}
           data-card-title
           onClick={(e) => {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -212,7 +257,7 @@ export function PlanCard({
   };
   // The Testing column emphasises the status panel; every other planning column the footer.
   const where = board === 'plans' && accent === 'Testing' ? 'testing' : board;
-  const sections = presentCard(card.facts, where, { hide, unavailable, now: Date.now() });
+  const sections = withStatusWord(presentCard(card.facts, where, { hide, unavailable, now: Date.now() }), card);
 
   // The board's lookups, with this card's own story first: the card was handed it directly.
   const lookups: BoardLinks = {
@@ -231,9 +276,9 @@ export function PlanCard({
       if (ref.kind !== 'slice' || aspect === 'build') return { href: target.href, external: true };
       const pr = card.prs.find((one) => one.number === ref.pr && one.url === target.href);
       // The hover keeps the build's whole sentence (the commit it ran against,
-      // a skipped lookup), from the same domain rule the rows read.
+      // a skipped lookup).
       const title = pr
-        ? checksVerdict({ checks: pr.checks, mergeable: pr.mergeable, checksSha: pr.checksSha, checksLookup: pr.checksLookup }).detail
+        ? checksDetail({ checks: pr.checks, mergeable: pr.mergeable, checksSha: pr.checksSha, checksLookup: pr.checksLookup })
         : undefined;
       return { href: target.href, external: true, title };
     }
@@ -244,8 +289,6 @@ export function PlanCard({
 
   const renderAction = (action: PresentedAction) => {
     switch (action.action) {
-      case 'start-work':
-        return dispatch ? <StartWorkButton card={card} dispatch={dispatch} pulse={pulse} onStarting={onStarting} /> : null;
       case 'approve':
       case 'confirm-slices':
         return approve
@@ -276,11 +319,6 @@ export function PlanCard({
       linkFor={linkFor}
       renderAction={renderAction}
       highlighted={highlighted}
-      message={dispatched && (
-        // Reassurance, not a verdict, and no log path: neutral slate, never a
-        // failure colour. The row's `Status` menu holds the dispatcher's log.
-        <span data-dispatched="" className="text-xs text-slate-500 dark:text-slate-400">{DISPATCHED_WORD}</span>
-      )}
     />
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { releaseRowPr } from '../src/rules/release-row-pr.js';
+import { releaseRowPr } from '../src/rules/release-row-pr.ts';
 
 const TIP = '0123456789abcdef0123456789abcdef01234567';
 const OLD = 'fedcba9876543210fedcba9876543210fedcba98';

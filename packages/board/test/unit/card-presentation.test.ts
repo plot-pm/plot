@@ -4,9 +4,10 @@ import {
   type PlanCardFactsReadings, type StoryCardFactsReadings, type StoryPlanCardReading,
 } from '@plot-pm/domain';
 import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
+import { refutedClaims, verificationOf } from '@plot-pm/domain/rules/verification-record';
 import {
   createPlanRefusal, presentCard, presentDetails, reasonWords, relativeAge, workBar, type CardSections, type Part, type Piece,
-} from '../../src/app/lib/card-presentation.js';
+} from '../../src/app/lib/card-presentation.ts';
 
 const NOW = Date.parse('2026-11-06T12:00:00');
 
@@ -101,6 +102,14 @@ describe('presentCard: three sections', () => {
     });
   });
 
+  it('a plan whose assignee is its declared git author says author, and the label and tooltip say Authored by', () => {
+    const facts = planCardFacts(reading({ assignee: '', state: 'draft', gitAuthor: { value: 'Jan Wloka' } }), { 'jan wloka': 'jwloka' });
+    const s = presentCard(facts, 'plans');
+    expect(s.footer.assignees).toEqual({
+      kind: 'named', initials: 'JW', more: 0, label: 'Authored by @jwloka', detail: 'Authored by @jwloka', word: 'author',
+    });
+  });
+
   it('an unread assignee list is the same circle, named Assignee unknown', () => {
     const facts = planCardFacts(reading());
     const s = presentCard({ ...facts, ownership: { ...facts.ownership, assignees: { unknown: 'throttled' } } }, 'plans');
@@ -158,6 +167,24 @@ describe('presentCard: every fact the plan card shows still shows', () => {
       verification: { state: 'refuted', refuted: 2 },
     });
     expect(allWords(delivered)).toContain('2 refuted');
+  });
+
+  it('a Delivered card whose only refuted claim line has no countable text shows the refuted badge', () => {
+    const text = [
+      '# P', '', '## Status', '', '- **Delivered:** 2026-10-19',
+      '- **Verified:** 2026-10-20, delivery 2026-10-19 at 1a2b3c4, judged at 1a2b3c4 with tools at 9f8e7d6, 0 supported, 1 refuted',
+      '', '## Verification', '', '- Claim-1 refuted — no separator after the claim', '',
+    ].join('\n');
+    const state = verificationOf({ text, tracer: false, deliveredRaw: '2026-10-19', verifiedRaw: '2026-10-20, delivery 2026-10-19 at 1a2b3c4, judged at 1a2b3c4 with tools at 9f8e7d6, 0 supported, 1 refuted' }, null);
+    const refuted = refutedClaims(text).length;
+    expect([state, refuted]).toEqual(['refuted', 0]);
+
+    const delivered = sections({
+      status: 'delivered', state: 'delivered',
+      controls: cardControls({ state: 'delivered', status: 'delivered', started: true }),
+      verification: { state, refuted },
+    });
+    expect(allWords(delivered)).toContain('refuted');
   });
 
   it('a measured cost shows on the card; an unmeasured or unread one goes to the detail view', () => {
@@ -333,6 +360,14 @@ describe('presentCard: the footer\'s actions', () => {
     expect(reasonWords({ kind: 'awaits-spike', spike: slice })).toBe('waits on its spike feature/s');
     expect(reasonWords({ kind: 'linked-from-many-stories', stories: [story, story] })).toBe('linked from 2 stories');
     expect(reasonWords({ kind: 'lineage-unknown', relation: 'plans', reach: 'throttled' })).toBe('plans unread — host throttled');
+    expect(reasonWords({ kind: 'shape-refused', refusal: 'shape-gates-unrecognised', slug: 'x', value: 'yes' }))
+      .toBe("the 'Shape gates' config key reads 'yes', which is none of on, true, disagree, all, off, false — set it to one of the six");
+    expect(reasonWords({ kind: 'shape-refused', refusal: 'shape-h', slug: 'x', value: null }))
+      .toBe("plan 'x' reads H — replace it with separate plans, one shape each: run /plot-idea once per part");
+    expect(reasonWords({ kind: 'shape-person', cause: 'shape-disagree', author: 'V', juror: 'O', slug: 'x' }))
+      .toBe('the plan reads author V, juror O, which disagree — a person approves it: run /plot-approve x --who <handle>');
+    expect(reasonWords({ kind: 'shape-person', cause: 'shape-o', author: null, juror: 'O', slug: 'x' }))
+      .toBe('the plan reads no author letter, juror O, an O plan — a person approves it: run /plot-approve x --who <handle>');
   });
 
   it('an action the board will not run reads the board\'s own sentence where its entry gives one', () => {

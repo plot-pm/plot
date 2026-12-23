@@ -101,7 +101,7 @@ This principle is a rule, not a gate: nothing can force an agent to genuinely do
 Plot's states (below) are **states of a plan**. Cutting across them are five
 *activities* (the board's phases), each turning one durable artifact into the next:
 
-| Activity | Turns | Into | Plot phase |
+| Activity | Turns | Into | Plan state |
 |---|---|---|---|
 | **Discovery** | a request, a bug report, an idea | a story (`docs/stories/`) — or straight to a plan, for small work | *before* Draft |
 | **Design** | a story or a request | a plan, reviewed before any code exists | Draft → Approved |
@@ -115,7 +115,7 @@ a story can gather context for weeks before any plan exists, and several plans
 can hang off one story. It is optional: small, well-understood work goes
 straight to Design.
 
-A fifth artifact runs alongside rather than between: the **session log**,
+A further artifact runs alongside rather than between: the **session log**,
 which records how something was decided — including the alternatives that were
 rejected and why. A plan says what will be built and is frozen on approval; a
 log says what was decided and stays amendable, can be superseded, and outlives
@@ -179,7 +179,7 @@ The meta-principle: **don't over-complicate because AI doesn't feel friction.** 
 
 This is why every part of the fleet — claiming, dispatching, reaping, ordering, merging — is a thing a human could do by hand with `git push`, `git worktree add`, `gh pr merge` and a list. The tooling makes that faster. Whether it also makes it automatic is a team's choice, station by station.
 
-> **Corrected 2026-11-30.** This paragraph read *"This is why the fleet has no autonomous merger."* Since v2.30.0 fleetd merges a slice pull request whose `plot/review` passes on its current head, inside the active sprint's scope, as the Merger App; the decision is recorded in `docs/stories/archived/the-fleet-delivers-a-scope-alone/DESIGN-delivery-loop.md` ("Only the release waits for a person"). The principle stands: every step stays possible by hand, and a repository that declares no Merger app on GitHub keeps merging as a person's act. The stations and their switches are in [`docs/automation-spectrum.md`](../../docs/automation-spectrum.md).
+> **Corrected 2026-11-30.** This paragraph read *"This is why the fleet has no autonomous merger."* Since v2.30.0 fleetd merges a slice pull request whose `plot/review` passes on its current head, inside the active sprint's scope, as the Merger App; the decision is recorded in `docs/stories/archived/the-fleet-delivers-a-scope-alone/DESIGN-delivery-loop.md` ("Only the release waits for a person"). The principle stands: every step stays possible by hand, and a repository that declares no Merger app on GitHub keeps merging as a person's act. The stations and their switches are in [`docs/how-plot-fits.md`](../../docs/how-plot-fits.md#the-stations).
 
 ## Sprints
 

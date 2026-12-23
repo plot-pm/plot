@@ -3,10 +3,10 @@ import {
   PlanMetaSchema, SprintCardSchema, StoryCardSchema, SliceSchema,
   type AgentEntry, type AgentRow, type Board, type Card, type Column, type Fleet,
   type SprintCard, type StoryCard, type Slice,
-} from '../../src/contract/schema.js';
-import { controlsFor, stateFor } from '../fixtures/card-controls.js';
-import { planFactsOf } from '../../src/server/plan-facts.js';
-import { storyFactsOf } from '../../src/server/story-facts.js';
+} from '../../src/contract/schema.ts';
+import { controlsFor, stateFor } from '../fixtures/card-controls.ts';
+import { planFactsOf } from '../../src/server/plan-facts.ts';
+import { storyFactsOf } from '../../src/server/story-facts.ts';
 import type { z } from 'zod';
 
 export { controlsFor };
@@ -182,7 +182,6 @@ const FLEET_DEFAULTS: FleetInput = {
   error: null,
   rows: [],
   slices: [],
-  summary: { plans: 0, waves: 0, branches: 0, claimed: 0, eligible: 0, blocked: 0, deferred: 0 },
   stuck: { stuck: 0, artifact: 0, conflict: 0, unpushed: 0, ci: 0 },
   prAgeSeconds: 1,
   prNextInSeconds: 59,
@@ -192,12 +191,11 @@ const FLEET_DEFAULTS: FleetInput = {
 
 export const fleet = (over: Partial<FleetInput> = {}): Fleet => {
   const rows = (over.rows ?? []) as RowInput[];
-  const slices = (over.slices ?? []) as SliceInput[];
   return FleetSchema.parse({
     ...FLEET_DEFAULTS,
     /**
      * WORKING RENDERS FROM THE REGISTRY, so `agents` is derived from the rows
-     * for the same reason `summary` is: a pulse whose working rows name no agent
+     * from the rows: a pulse whose working rows name no agent
      * renders an empty WORKING section, and every assertion against it times out
      * on a locator that reads exactly like a selector typo.
      *
@@ -210,15 +208,6 @@ export const fleet = (over: Partial<FleetInput> = {}): Fleet => {
     agents: rows
       .filter((r) => (r.group ?? ROW_DEFAULTS.group) === 'working')
       .map((r) => agent({ session: `s-${r.branch}`, branch: r.branch })),
-    summary: {
-      plans: new Set(rows.map((r) => r.plan)).size,
-      waves: slices.length,
-      branches: rows.length,
-      claimed: rows.filter((r) => r.state === 'wip').length,
-      eligible: rows.filter((r) => r.verdict === 'eligible').length,
-      blocked: rows.filter((r) => r.verdict === 'blocked').length,
-      deferred: rows.filter((r) => r.state === 'deferred').length,
-    },
     ...over,
   });
 };
@@ -274,7 +263,7 @@ const BOARD_DEFAULTS: BoardInput = {
 const SPRINT_DEFAULTS: SprintInput = {
   slug: 'a-sprint',
   title: 'A sprint',
-  phase: 'active',
+  phase: 'Active',
 };
 
 export const sprint = (over: Partial<SprintInput> = {}): SprintCard =>

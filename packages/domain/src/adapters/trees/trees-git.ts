@@ -1,21 +1,19 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 
-import type { Mergeability } from '../../entities/pr.js';
-import type { Worktree } from '../../entities/worktree.js';
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
-import type { Trees } from '../../ports/trees.js';
-import type { ContinueLockReading } from '../../rules/continue-lock.js';
-import type { TreePresence } from '../../rules/reapable.js';
-import { bundlePathsOf, deskDirtFilter } from '../../rules/desk-dirt-filter.js';
-import { AGENT_FINDINGS_FILE, DESK_LOG_FILE, deskQuietSeconds } from '../../rules/desk-quiet.js';
-import { realCommits, type CommitReading as ClaimCommit } from '../../rules/empty-claim.js';
-import { PASS_FILE } from '../../rules/worker-liveness.js';
-import type { CommitReading } from '../../rules/sample.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
-import { refFilesFs, type RefFiles } from '../refs/ref-files-fs.js';
-import { asLines, asText, runProcess, runProcessSync, runScript, runScriptSync, type ScriptRun } from '../run-script.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
+import type { Mergeability } from '../../entities/pr.ts';
+import type { Worktree } from '../../entities/worktree.ts';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
+import type { ContinueLockReading, TreePresence, Trees } from '../../ports/trees.ts';
+import { CLAIM_SUBJECT_PREFIX, isEmptyClaim, realCommits, type CommitReading as ClaimCommit } from '../../rules/empty-claim.ts';
+import type { CommitReading } from '../../rules/sample.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
+import { refFilesFs, type RefFiles } from '../refs/ref-files-fs.ts';
+import { asLines, asText, runProcess, runProcessSync, runScript, runScriptSync, type ScriptRun } from '../run-script.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
+
+/** The email `mergeIn` records as author and committer. */
+const MERGE_EMAIL = 'plot@localhost';
 
 /** Thirty-two megabytes: 22 worktrees' porcelain and status in one reply. */
 const STATUS_MAX_BUFFER = 32 * 1024 * 1024;
@@ -32,30 +30,6 @@ const ENDING_FILE_NAME = '.plot-worker.ending.json';
 /** The build gate's own account, removed with the declaration — matches `reset_desk` step 0. */
 const CORRECTION_FILE_NAME = 'PLOT-CORRECTION.md';
 
-/** Whether a path names a directory; false where it cannot be read. */
-const isDirectory = (path: string): boolean => {
-  try {
-    return path !== '' && statSync(path).isDirectory();
-  } catch {
-    return false;
-  }
-};
-
-/**
- * The generated bundle paths a desk's own `packages/board/build.mjs` declares,
- * as `plot-desk-dirt.sh`'s `bundle_paths` reads them.
- *
- * @param desk - the desk's absolute path.
- * @returns the declared paths; none where the build file cannot be read.
- */
-const deskBundlePaths = (desk: string): string[] => {
-  try {
-    return bundlePathsOf(readFileSync(join(desk, 'packages', 'board', 'build.mjs'), 'utf8'));
-  } catch {
-    return [];
-  }
-};
-
 /** Runs one git command in a checkout. */
 type GitIn = (args: readonly string[]) => Promise<ScriptRun>;
 
@@ -64,6 +38,21 @@ const ADD_BRANCH_ATTEMPTS = 5;
 
 /** The wait before each repeat of `git worktree add`, multiplied by the attempt number. */
 const ADD_BRANCH_BACKOFF_MS = 50;
+
+/** The longest cause a refusal carries, in characters. */
+const REFUSAL_CAUSE_MAX = 200;
+
+/**
+ * The cause a refused git step reports: the first non-blank line of its stderr,
+ * at most {@link REFUSAL_CAUSE_MAX} characters.
+ *
+ * @param stderr - what the refused git step wrote to stderr.
+ * @returns the line, or `undefined` where stderr held none.
+ */
+export const refusalCause = (stderr: string): string | undefined => {
+  const line = stderr.split('\n').map((l) => l.trim()).find((l) => l !== '');
+  return line === undefined ? undefined : line.slice(0, REFUSAL_CAUSE_MAX);
+};
 
 /**
  * Whether a failed `git worktree add` lost a race with a sibling `worktree add` in the same
@@ -129,32 +118,62 @@ const commitsIn = async (git: GitIn, range: readonly string[]): Promise<readonly
       const [tree = '', parents = '', ...subject] = line.split('\t');
       return { tree, parent: parents.split(' ')[0] ?? '', subject: subject.join('\t') };
     });
-  const parents = [...new Set(rows.map((row) => row.parent).filter((parent) => parent !== ''))];
-  const trees = new Map<string, string>();
-  if (parents.length > 0) {
-    const read = await git(['rev-parse', ...parents.map((parent) => `${parent}^{tree}`)]);
-    const lines = read.code === 0 ? read.stdout.split('\n') : [];
-    parents.forEach((parent, at) => {
-      const tree = lines[at]?.trim() ?? '';
-      if (tree !== '') trees.set(parent, tree);
-    });
-  }
+  const trees = await parentTreesOf(git, rows.map((row) => row.parent));
   return rows.map((row) => ({ subject: row.subject, tree: row.tree, parentTree: trees.get(row.parent) ?? null }));
 };
 
 /**
- * The generated board bundle paths a worktree's own `packages/board/build.mjs`
+ * The tree of each named parent commit, read in one `git rev-parse` call.
+ *
+ * @returns a map from parent hash to tree id; a parent whose tree could not be
+ *   read is absent.
+ */
+const parentTreesOf = async (git: GitIn, named: readonly string[]): Promise<ReadonlyMap<string, string>> => {
+  const parents = [...new Set(named.filter((parent) => parent !== ''))];
+  const trees = new Map<string, string>();
+  if (parents.length === 0) return trees;
+  const read = await git(['rev-parse', ...parents.map((parent) => `${parent}^{tree}`)]);
+  const lines = read.code === 0 ? read.stdout.split('\n') : [];
+  parents.forEach((parent, at) => {
+    const tree = lines[at]?.trim() ?? '';
+    if (tree !== '') trees.set(parent, tree);
+  });
+  return trees;
+};
+
+/** One `shipped… = path.join(…)` declaration in `packages/board/build.ts`, read with its newlines as spaces. */
+const SHIPPED_DECLARATION = /shipped[A-Za-z]* = path\.join\([^)]*'[^']*'[\s,]*\)/g;
+
+/** The repository-relative path inside a declaration; the last `'../../…'` argument wins. */
+const SHIPPED_PATH = /^.*'\.\.\/\.\.\/([^']*)'.*$/;
+
+/**
+ * Reads the generated bundle paths a board build file declares, as
+ * `plot-desk-dirt.sh`'s `bundle_paths` reads them.
+ *
+ * @param buildText - the text of a worktree's own `packages/board/build.ts`.
+ * @returns the declared paths, each once, in declaration order.
+ */
+const bundlePathsOf = (buildText: string): string[] => {
+  const paths = new Set<string>();
+  for (const [declaration] of buildText.replaceAll('\n', ' ').matchAll(SHIPPED_DECLARATION)) {
+    paths.add(SHIPPED_PATH.exec(declaration)?.[1] ?? declaration);
+  }
+  return [...paths];
+};
+
+/**
+ * The generated board bundle paths a worktree's own `packages/board/build.ts`
  * declares, relative to the repository root.
  *
- * Reads them through {@link bundlePathsOf}, the rule `bundle_paths`
- * (`plot-desk-dirt.sh`) duplicates, so a declaration wrapped over several
+ * Reads them through {@link bundlePathsOf}, so a declaration wrapped over several
  * lines counts here too. Answers nothing on any failure: a desk this cannot
  * read is excused from nothing rather than everything.
  */
 const bundlePaths = (worktree: string): readonly string[] => {
   let text: string;
   try {
-    text = readFileSync(join(worktree, 'packages/board/build.mjs'), 'utf8');
+    text = readFileSync(join(worktree, 'packages/board/build.ts'), 'utf8');
   } catch {
     return [];
   }
@@ -346,10 +365,6 @@ export const treesGit = (
         inRepo,
       ),
 
-    // `git config` exits 1 for an unset key, which is the `failed` answer.
-    userEmail: (path) =>
-      runScript('git', ['-C', path, 'config', '--get', 'user.email'], asText, inRepo),
-
     // `ls -1` hides dot entries, and an unreadable directory lists nothing.
     markers: async (path, prefix) => {
       try {
@@ -368,19 +383,6 @@ export const treesGit = (
         (stdout) => stdout.split('\n').filter((line) => line.length > 3).map((line) => line.slice(3).split(' -> ').at(-1) ?? ''),
         inRepo,
       ),
-    // `plot_worker_dirty` in TypeScript: one `git status` and `deskDirtFilter`,
-    // with the bundle paths from the desk's own `packages/board/build.mjs`.
-    // A path that is not a directory, or a status git cannot read, lists nothing.
-    dirtyPaths: async (path) => {
-      if (!isDirectory(path)) return answered<readonly string[]>([]);
-      const status = await runProcess('git', ['--no-optional-locks', '-C', path, 'status', '--porcelain'], {
-        ...inRepo,
-        maxBuffer: STATUS_MAX_BUFFER,
-      });
-      return answered<readonly string[]>(
-        deskDirtFilter(status.code === 0 ? status.stdout : '', deskBundlePaths(path)),
-      );
-    },
     // `desk_dirt` is SOURCED and called, never reimplemented here: its bundle
     // and named-file exclusions are stated once in `plot-desk-dirt.sh`. Not
     // `asLines`, which trims the status column this reading exists to keep.
@@ -399,12 +401,6 @@ export const treesGit = (
         return failed();
       }
     },
-    // THE SHELL'S `plot_worker_tree_quiet_seconds`, with `deskDirtFilter` and
-    // no bundle exclusion, as the shell calls the filter with no worktree.
-    // `-uall` is for this reading only: a directory's mtime does not move when a file inside it is
-    // written, so a collapsed `?? dir/` would read an agent mid-edit as quiet.
-    // The desk root's own mtime is never read — the loop rewrites its records
-    // there — so a parent counts only below the root.
     locked: async (path): Promise<PortResult<boolean>> => {
       try {
         const dotGit = join(path, '.git');
@@ -418,69 +414,6 @@ export const treesGit = (
       } catch {
         return answered(false);
       }
-    },
-
-    quietSeconds: async (path) => {
-      let directory = false;
-      try {
-        directory = statSync(path).isDirectory();
-      } catch {
-        directory = false;
-      }
-      if (path === '' || !directory) return answered<number | null>(null);
-      const head = await runProcess('git', ['-C', path, 'log', '-1', '--format=%ct'], inRepo);
-      const headTime = /^\d+$/.test(head.stdout.trim()) ? Number(head.stdout.trim()) : null;
-      const status = await runProcess('git', ['--no-optional-locks', '-C', path, 'status', '--porcelain', '-uall'], {
-        ...inRepo,
-        maxBuffer: STATUS_MAX_BUFFER,
-      });
-      let newest = headTime;
-      for (const raw of deskDirtFilter(status.code === 0 ? status.stdout : '', [])) {
-        let line = raw;
-        const arrow = line.indexOf(' -> ');
-        if (arrow >= 0) line = line.slice(arrow + 4);
-        if (line.startsWith('"') && line.endsWith('"') && line.length >= 2) line = line.slice(1, -1);
-        if (line === '') continue;
-        const targets = [join(path, line)];
-        if (line.includes('/')) {
-          const parent = line.replace(/\/[^/]*$/, '');
-          if (parent !== '' && parent !== '.') targets.push(join(path, parent));
-        }
-        for (const target of targets) {
-          try {
-            const seconds = Math.floor(statSync(target).mtimeMs / 1000);
-            if (newest === null || seconds > newest) newest = seconds;
-          } catch {
-            // A deleted path has no mtime; its parent carries the change.
-          }
-        }
-      }
-      if (newest === null) return answered<number | null>(null);
-      return answered<number | null>(Math.max(0, Math.floor(Date.now() / 1000) - newest));
-    },
-
-    logQuietSeconds: async (path) => {
-      if (path === '') return answered<number | null>(null);
-      const mtimeOf = (name: string): number | null => {
-        try {
-          return statSync(join(path, name)).mtimeMs;
-        } catch {
-          return null;
-        }
-      };
-      let headMs: number | null = null;
-      if (existsSync(path)) {
-        const head = await runProcess('git', ['-C', path, 'log', '-1', '--format=%ct'], inRepo);
-        const text = head.stdout.trim();
-        headMs = head.code === 0 && /^\d+$/.test(text) ? Number(text) * 1000 : null;
-      }
-      const readings = {
-        passMs: mtimeOf(PASS_FILE),
-        monitorMs: mtimeOf(AGENT_FINDINGS_FILE),
-        headMs,
-        logMs: mtimeOf(DESK_LOG_FILE),
-      };
-      return answered<number | null>(deskQuietSeconds(readings, Date.now()));
     },
 
     // THE SHELL'S `plot_worker_has_commits`. The `-- .` pathspec keeps only
@@ -639,7 +572,12 @@ export const treesGit = (
         ['push', `--force-with-lease=refs/heads/${branch}:${expectedTip}`, 'origin', '--delete', branch],
         inRepo,
       );
-      return run.code === 0 ? answered(undefined) : failed<void>();
+      return run.code === 0 ? answered(undefined) : failed<void>(run.stderr.trim() || undefined);
+    },
+
+    dropRemoteTracking: async (branch): Promise<PortResult<void>> => {
+      const run = await runProcess('git', ['update-ref', '-d', `refs/remotes/origin/${branch}`], inRepo);
+      return run.code === 0 ? answered(undefined) : failed<void>(run.stderr.trim() || undefined);
     },
 
     unpushedCommits: async (path, exclude) =>
@@ -706,7 +644,7 @@ export const treesGit = (
 
       // STEP 1 — the base, detached.
       const detach = await git(['checkout', '--detach', base]);
-      if (detach.code !== 0) return failed<void>();
+      if (detach.code !== 0) return failed<void>(refusalCause(detach.stderr));
 
       // STEP 2 — the slice's branch: created where it does not exist yet,
       // attached where it does. Never `-B`, which would move an existing
@@ -719,12 +657,48 @@ export const treesGit = (
       // BOTH CHECKOUTS FAILED — most often another worktree holds the branch.
       // That is `checkoutYield`'s question, not this operation's: it answers
       // `failed` and goes no further, matching the write's own second line of
-      // defence rather than the shell's yield-and-retry fallback.
-      return failed<void>();
+      // defence rather than the shell's yield-and-retry fallback. The second
+      // checkout's stderr is the cause: it names the worktree holding the branch.
+      return failed<void>(refusalCause(attach.stderr));
     },
 
-    commit: async (path, message): Promise<PortResult<void>> => {
-      const run = await runProcess('git', ['-C', path, 'commit', '--allow-empty', '-m', message], inRepo);
+    claimBaseTrailer: async (path, branch): Promise<PortResult<string>> => {
+      const git: GitIn = (args) => runProcess('git', ['-C', path, ...args], inRepo);
+      const base = await defaultBase(git);
+      if (base === '') return failed<string>();
+      const log = await git([
+        'log',
+        '--reverse',
+        '--format=%T%x1f%P%x1f%s%x1f%(trailers:key=Plot-Base,valueonly,separator=%x2C)%x1e',
+        `${base}..refs/heads/${branch}`,
+        '--',
+      ]);
+      if (log.code !== 0) return failed<string>();
+      const rows = log.stdout
+        .split('\x1e')
+        .map((record) => record.replace(/^\n/, ''))
+        .filter((record) => record !== '')
+        .map((record) => {
+          const [tree = '', parents = '', subject = '', trailer = ''] = record.split('\x1f');
+          return { tree, parent: parents.split(' ')[0] ?? '', subject, trailer };
+        });
+      // A CLAIM IS EMPTY AND NAMES THIS BRANCH: `isEmptyClaim` decides the
+      // first half, so a non-empty commit with a claim's subject is work.
+      const trees = await parentTreesOf(git, rows.map((row) => row.parent));
+      const claim = rows.find(
+        (row) =>
+          isEmptyClaim({ subject: row.subject, tree: row.tree, parentTree: trees.get(row.parent) ?? null }) &&
+          row.subject.slice(CLAIM_SUBJECT_PREFIX.length) === branch,
+      );
+      return answered(claim === undefined ? '' : (claim.trailer.split(',')[0] ?? '').trim());
+    },
+
+    commit: async (path, message, trailers = []): Promise<PortResult<void>> => {
+      const run = await runProcess(
+        'git',
+        ['-C', path, 'commit', '--allow-empty', '-m', message, ...trailers.flatMap((trailer) => ['--trailer', trailer])],
+        inRepo,
+      );
       return run.code === 0 ? answered(undefined) : failed<void>();
     },
 
@@ -763,11 +737,16 @@ export const treesGit = (
     },
 
     mergeIn: async (path, ref, who): Promise<PortResult<readonly string[]>> => {
-      const run = await runProcess(
-        'git',
-        ['-C', path, '-c', `user.name=${who}`, '-c', 'user.email=plot@localhost', 'merge', '-q', '--no-edit', ref],
-        inRepo,
-      );
+      // The identity travels in the environment, which outranks every config level.
+      const run = await runProcess('git', ['-C', path, 'merge', '-q', '--no-edit', ref], {
+        ...inRepo,
+        env: {
+          GIT_AUTHOR_NAME: who,
+          GIT_COMMITTER_NAME: who,
+          GIT_AUTHOR_EMAIL: MERGE_EMAIL,
+          GIT_COMMITTER_EMAIL: MERGE_EMAIL,
+        },
+      });
       if (run.code === 0) return answered<readonly string[]>([]);
       const unmerged = await runProcess('git', ['-C', path, 'diff', '--name-only', '--diff-filter=U'], inRepo);
       const files = unmerged.code === 0 ? asText(unmerged.stdout).split('\n').filter((line) => line !== '') : [];

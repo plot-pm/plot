@@ -1,4 +1,5 @@
-import { ROLE_NAMES } from './role-command.js';
+/** The four declared roles. */
+export const ROLE_NAMES = ['reviewer', 'fixer', 'unblocker', 'main-repair'] as const;
 
 /**
  * Which role definition files an adopting repository receives.

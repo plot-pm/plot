@@ -3,8 +3,8 @@ import type { PlanStore, PortResult } from '@plot-pm/domain';
 import type { PlanRecord } from '@plot-pm/domain/ports/plan-store';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import type { Trees } from '@plot-pm/domain/ports/trees';
-import { Refused, type PushLock } from '../../src/server/entry/ladder.js';
-import { parseRecordPrArgs, recordPr, type RecordPrContext } from '../../src/server/entry/record-pr.js';
+import { Refused, type PushLock } from '../../src/server/entry/ladder.ts';
+import { parseRecordPrArgs, recordPr, type RecordPrContext } from '../../src/server/entry/record-pr.ts';
 
 const answered = <T>(value: T): PortResult<T> => ({ ok: true, value });
 
@@ -18,7 +18,7 @@ const freeLock: PushLock = {
   release: async () => {},
 };
 
-/** An in-memory plan store over `files`, parsing a plan's slices from its bullets. */
+/** An in-memory plan store over `files`, parsing a plan's slices from its bullets and `(Branch: …)` headings. */
 const storeOver = (files: Map<string, string>): PlanStore =>
   ({
     config: async (_key: string, fallback: string) => answered(fallback),
@@ -33,24 +33,31 @@ const storeOver = (files: Map<string, string>): PlanStore =>
       answered(
         paths.map((file) => ({
           file,
-          slices: [{ name: 'Fix', branches: [...(files.get(file) ?? '').matchAll(/^- `([^`]+)`/gm)].map((m) => ({ branch: m[1] })) }],
+          sprint: '',
+          slices: [{ name: 'Fix', branches: [...(files.get(file) ?? '').matchAll(/^- `([^`]+)`|^#{3,}\s.*\(Branch:\s*([^,)\s]+)/gm)].map((m) => ({ branch: m[1] ?? m[2] })) }],
         })) as unknown as PlanRecord[],
       ),
   }) as unknown as PlanStore;
 
-/** A ref reader where `origin/main` holds the plan file, or where only `origin/<sprint>` holds it. */
-const refsOver = (sprint: string | null): RecordPrContext['refs'] => ({
+/**
+ * A ref reader where `origin/main` holds the plan file, or where only
+ * `origin/<sprint>` holds it. The plan on its home declares `base` where one
+ * is given, and every `origin/` ref exists.
+ */
+const refsOver = (sprint: string | null, base = ''): RecordPrContext['refs'] => ({
   defaultBranch: async () => answered('main'),
   fileExistsSync: (ref: string) => answered(sprint === null ? ref === 'origin/main' : ref === `origin/${sprint}`),
   branchTips: async () => answered(sprint === null ? [] : [{ branch: sprint, sha: 'abc' }]),
   contains: async () => answered('no' as const),
+  showFile: async () => answered(`# A\n\n## Status\n\n${base === '' ? '' : `- **Base:** ${base}\n`}`),
+  remoteHead: async () => answered('present' as const),
 }) as unknown as RecordPrContext['refs'];
 
 /** A context whose trees record each call, and whose push lands clean. */
-const contextOver = (files: Map<string, string>, calls: string[], sprint: string | null = null): RecordPrContext => ({
+const contextOver = (files: Map<string, string>, calls: string[], sprint: string | null = null, base = ''): RecordPrContext => ({
   repoRoot: '/repo',
   pid: 42,
-  refs: refsOver(sprint),
+  refs: refsOver(sprint, base),
   planStoreAt: () => storeOver(files),
   retryWait: async () => {},
   lock: freeLock,
@@ -140,6 +147,28 @@ describe('recordPr', () => {
     expect(calls).toContain('plot-push-main.sh plot/record-pr-foo sprint/x');
   });
 
+  it('records on the default branch, never on the declared base, for a main-held plan with Base:', async () => {
+    const files = new Map([[PLAN, PLAN_TEXT]]);
+    const calls: string[] = [];
+
+    const code = await recordPr(contextOver(files, calls, null, 'integration/x'), { branch: 'bug/foo', pr: '42' }, () => {});
+
+    expect(code).toBe(0);
+    expect(calls[0]).toBe(`addBranch ${TMPWT} plot/record-pr-foo origin/main`);
+    expect(calls).toContain('plot-push-main.sh plot/record-pr-foo main');
+    expect(calls.some((c) => c.includes('integration/x'))).toBe(false);
+  });
+
+  it('refuses, and cuts no booking, where the default branch does not read', async () => {
+    const files = new Map([[PLAN, PLAN_TEXT]]);
+    const calls: string[] = [];
+    const ctx = contextOver(files, calls);
+    const refs = { ...ctx.refs, defaultBranch: async () => ({ ok: false, why: 'failed' }) } as unknown as RecordPrContext['refs'];
+
+    await expect(recordPr({ ...ctx, refs }, { branch: 'bug/foo', pr: '42' }, () => {})).rejects.toThrow(Refused);
+    expect(calls).toEqual([]);
+  });
+
   it('cuts the booking from the --branch target and pushes it there', async () => {
     const files = new Map([[PLAN, PLAN_TEXT]]);
     const calls: string[] = [];
@@ -171,6 +200,29 @@ describe('recordPr', () => {
     );
     expect(files.get(PLAN)).toBe(annotated);
     expect(calls.some((c) => c.startsWith('stage') || c.startsWith('commitAs'))).toBe(false);
+  });
+
+  it('writes PR: #N into a heading that names the branch', async () => {
+    const heading = '# A\n\n## Slices\n\n### Fix (Branch: bug/foo)\n\nProse.\n';
+    const files = new Map([[PLAN, heading]]);
+    const calls: string[] = [];
+
+    await recordPr(contextOver(files, calls), { branch: 'bug/foo', pr: '42' }, () => {});
+
+    expect(files.get(PLAN)).toBe('# A\n\n## Slices\n\n### Fix (Branch: bug/foo, PR: #42)\n\nProse.\n');
+  });
+
+  it('refuses a cross-repo reference into a heading, and writes nothing', async () => {
+    const heading = '# A\n\n## Slices\n\n### Fix (Branch: bug/foo)\n';
+    const files = new Map([[PLAN, heading]]);
+    const calls: string[] = [];
+    const source = { repo: 'o/plans', mainBranch: 'main', planDir: 'docs/plans/', codeRepo: 'o/r' };
+
+    await expect(recordPr({ ...contextOver(files, calls), source }, { branch: 'bug/foo', pr: '8' }, () => {})).rejects.toThrow(
+      /names bug\/foo in a heading, which reads PR: #N only/,
+    );
+    expect(files.get(PLAN)).toBe(heading);
+    expect(calls.some((c) => c.startsWith('commitAs'))).toBe(false);
   });
 
   it('never stages or commits outside the booking worktree', async () => {

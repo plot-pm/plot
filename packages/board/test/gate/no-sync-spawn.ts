@@ -137,8 +137,8 @@ export interface Sources {
 /**
  * The real repository: read with `fs`, resolve a relative import to a `.ts` file.
  *
- * The sources import each other with a `.js` suffix (NodeNext), so the suffix is
- * rewritten before the file is looked for.
+ * A source names a sibling with a `.ts` suffix, or with a `.js` suffix that is
+ * rewritten to `.ts` before the file is looked for.
  */
 export const onDisk: Sources = {
   read: (file) => fs.readFileSync(file, 'utf8'),
@@ -164,7 +164,7 @@ export const inMemory = (files: Readonly<Record<string, string>>): Sources => ({
   },
   resolve: (fromFile, spec) => {
     if (!spec.startsWith('.')) return null;
-    const name = `${path.basename(spec).replace(/\.js$/, '')}.ts`;
+    const name = `${path.basename(spec).replace(/\.[jt]s$/, '')}.ts`;
     return name in files ? path.join(path.dirname(fromFile), name) : null;
   },
 });

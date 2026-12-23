@@ -1,11 +1,11 @@
 # Desk root
-The directory under which Plot creates dispatch worktrees and writes its action records.
+The directory under which Plot creates agent worktrees and writes its action records.
 - Layer: Domain
 - Concept status: implemented
 
 ## Terms
 
-- **Desk** — a dispatch worktree: the checkout one agent works in, created by `/plot-dispatch` and removed by `plot-reap.sh` once its work has landed.
+- **Desk** — an agent worktree: the checkout one agent works in, created under the desk root.
 - **Action record** — the files a board action writes for one run: `plot-<kind>-<id>.log`, `.state` and `.prompt.md`.
 
 ## The rule
@@ -20,7 +20,7 @@ The directory under which Plot creates dispatch worktrees and writes its action 
 
 The answer carries no trailing slash, so a composed desk path never doubles the separator. An empty value is the absent row and never a relative path `""`: a repository that declares the key with no value has configured nothing.
 
-The rule is string work. It reaches no filesystem and the directory it names need not exist — a first dispatch is entitled to create it. It composes with string operations rather than `node:path`, because outside `adapters/` the domain may import `zod` and nothing else.
+The rule is string work. It reaches no filesystem and the directory it names need not exist — the first worktree created under it is entitled to create it. It composes with string operations rather than `node:path`, because outside `adapters/` the domain may import `zod` and nothing else.
 
 ## The repository root is the main checkout
 
@@ -38,4 +38,4 @@ A desk root inside the repository must not appear as untracked files. `deskRootP
 
 ## Existing desks
 
-Desks created under the old default stay where they are. Every reader that asks *which worktree holds this branch* asks `git worktree list`, so a desk in the parent keeps working until it is reaped; `plot-reap.sh` keeps its legacy `plot-wt-` path recognition for exactly that population.
+Desks created under the old default stay where they are. Every reader that asks *which worktree holds this branch* asks `git worktree list`, so a desk in the parent keeps working until a person removes it.

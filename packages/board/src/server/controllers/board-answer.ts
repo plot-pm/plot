@@ -1,23 +1,38 @@
-import { type BuildBoardOptions, storyTopicInput } from '../board.js';
-import { planRefAgeSeconds, ticketLaneData } from '../fleet.js';
-import { discoveryLanes } from '../discovery-lanes.js';
-import { extractTopics } from '../topics.js';
-import { serverInfo } from '../server-info.js';
-import { boardQueryFor, type Estate } from '../estate.js';
-import { dispatchAvailability } from '../dispatch.js';
-import { approveAvailability } from '../approve.js';
-import { continueAvailability } from '../continue.js';
-import { restartAvailability } from '../restart.js';
-import { ideaAvailability } from '../idea.js';
-import { interrogateAvailability } from '../interrogate.js';
-import { resliceAvailability } from '../reslice.js';
-import { deliverAvailability } from '../deliver.js';
-import { implementAvailability } from '../implement.js';
-import { dropAvailability } from '../drop.js';
-import { storyAvailability } from '../story.js';
-import { boardState } from './fleet-state.js';
-import { columnsWithAvailability } from '../plan-facts.js';
-import { storiesWithAvailability } from '../story-facts.js';
+import { readAgentSettings, type BuildBoardOptions } from '../board.ts';
+import { agentSessionAvailability } from '@plot-pm/domain/rules/adoption';
+import { deliveryReadings } from '../delivery-readings.ts';
+import { discoveryLanes } from '../discovery-lanes.ts';
+import { serverInfo } from '../server-info.ts';
+import { boardQueryFor, type Estate } from '../estate.ts';
+import { loopbackAvailability } from '../http.ts';
+import { approveAvailability } from '../approve.ts';
+import { ideaAvailability } from '../idea.ts';
+import { interrogateAvailability } from '../interrogate.ts';
+import { deliverAvailability } from '../deliver.ts';
+import { implementAvailability } from '../implement.ts';
+import { storyAvailability } from '../story.ts';
+import { boardState } from './board-state.ts';
+import { columnsWithAvailability } from '../plan-facts.ts';
+import { storiesWithAvailability } from '../story-facts.ts';
+
+/**
+ * The availability of the four actions that start an agent session — Create
+ * plan, Start work, Create story and Interrogate — each disabled where the
+ * agent settings record an install that no longer exists.
+ *
+ * @param opts the board options
+ * @param host the interface the server bound to (`HOST`)
+ * @returns each action's availability, from its own rule and then {@link agentSessionAvailability}
+ */
+export const agentSessionActions = async (opts: BuildBoardOptions, host: string) => {
+  const reading = await readAgentSettings(opts);
+  return {
+    idea: agentSessionAvailability(ideaAvailability(host), reading),
+    implement: agentSessionAvailability(implementAvailability(host), reading),
+    story: agentSessionAvailability(storyAvailability(host), reading),
+    interrogate: agentSessionAvailability(await interrogateAvailability(host, opts), reading),
+  };
+};
 
 /**
  * The `/api/board` payload: the estate's board plus the facts only this server
@@ -58,19 +73,18 @@ export const boardAnswer = async (
   // They stay TEN separate fields rather than one. Today every flag gives
   // the same answer; one flag serving several capabilities is precisely
   // how they diverge when a later change makes only one of them local.
-  const built = await boardState(boardQueryFor(opts, estate));
-  // The SAME cache `discoveryLanes` reads from, asked once and handed to
-  // `discoveryLanes` below: a raw read, before `ticketLanes` groups it into Open/In
-  // progress/Done, because the topic cloud wants every tracker row's
-  // `number`/`title` and does not care which lane it fell in. Null where
-  // `discoveryLanes` would also find no cache — `boardState`'s topics
-  // (stories only, no tickets) stand in, same as its `tickets: null`.
-  const ticketData = await ticketLaneData(opts);
-  const dispatch = dispatchAvailability(host);
+  // The issue cache `discoveryLanes` reads, asked once. Its open and closed
+  // rows reach the topic set through the query; null where no cache exists, and
+  // the topic set then reads the stories alone.
+  const delivery = deliveryReadings();
+  const ticketData = await delivery.ticketLaneData(opts);
+  const tickets = ticketData === null ? [] : [...ticketData.open, ...ticketData.closed].map((t) => ({ number: t.number, title: t.title }));
+  const built = await boardState({ ...boardQueryFor(opts, estate), tickets });
+  const dispatch = loopbackAvailability(host);
   const approve = approveAvailability(host);
-  const interrogate = await interrogateAvailability(host, opts);
+  const { idea, implement, story, interrogate } = await agentSessionActions(opts, host);
   const deliver = deliverAvailability(host);
-  const idea = ideaAvailability(host);
+  const actions = delivery.availability(host);
   const stories = storiesWithAvailability(built.stories, idea);
   const archivedStories = storiesWithAvailability(built.archivedStories, idea);
   return {
@@ -82,39 +96,28 @@ export const boardAnswer = async (
     stories,
     archivedStories,
     // The fleet's own cache, not `built.planSource`: the ref and its age
-    // come from the same read, but `boardState` has no reason to depend on
-    // `fleet.ts`'s cache for a field it never otherwise needs.
-    planRefAgeSeconds: planRefAgeSeconds(opts),
+    // come from the same read. Absent on a board with no fleet.
+    planRefAgeSeconds: delivery.planRefAgeSeconds(opts),
     dispatch,
     server: await serverInfo(opts, port),
     approve,
-    continue: continueAvailability(host),
-    restart: restartAvailability(host),
+    continue: actions.continue,
+    restart: actions.restart,
     idea,
     interrogate,
-    reslice: resliceAvailability(host),
+    reslice: actions.reslice,
     deliver,
-    implement: implementAvailability(host),
-    drop: dropAvailability(host),
-    story: storyAvailability(host),
+    implement,
+    drop: actions.drop,
+    story,
+    unattended: process.env.PLOT_UNATTENDED === '1',
     // D7's Discovery lanes. `archived` reflects the TAB'S own toggle, read
     // off this request's query string — not `?released=1`, which Planning
-    // owns. Computed here rather than inside `boardState`: the cache
-    // `ticketLaneData` reads lives in `fleet.ts`, and `boardState` has no
-    // dependency on it today.
+    // owns. Computed here rather than inside `boardState`: the ticket cache
+    // is the fleet's, read through `deliveryReadings`.
     ...(await discoveryLanes(opts, { stories, archivedStories }, archived, ticketData, {
       ticketStories: built.ticketStories,
-      available: { 'create-plan': idea.available, 'create-story': storyAvailability(host).available },
+      available: { 'create-plan': idea.available, 'create-story': story.available },
     })),
-    // Recomputed with tickets folded in, for the same reason `tickets`
-    // itself is: `boardState`'s own `topics` (above, spread first) saw
-    // stories alone. A topic found only in ticket titles — no story, no
-    // plan — still needs a chip, which `boardState` cannot supply.
-    ...(ticketData && {
-      topics: extractTopics(
-        built.stories.map((s) => storyTopicInput(s)),
-        [...ticketData.open, ...ticketData.closed].map((t) => ({ number: t.number, title: t.title })),
-      ),
-    }),
   };
 };

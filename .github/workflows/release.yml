@@ -75,7 +75,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Pin npm for OIDC trusted publishing
-        # Node 24 bundles an older npm; trusted publishing needs npm >= 11.5.1.
+        # The npm a Node release bundles can be older than 11.5.1, which trusted publishing needs.
         # Echo the resolved versions so an auth failure at publish time is easy
         # to triage (version mismatch vs. trusted-publisher config).
         run: |

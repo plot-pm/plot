@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { refsFixture } from '../src/adapters/index.js';
-import { failed } from '../src/port-result.js';
+import { refsFixture } from '../src/adapters/index.ts';
+import { failed } from '../src/port-result.ts';
 import {
   lagLine,
   linkTarget,
@@ -8,7 +8,7 @@ import {
   removedKeyFinding,
   stateTrackRef,
   unionBlobs,
-} from '../src/rules/record-ref.js';
+} from '../src/rules/record-ref.ts';
 import {
   derefRecord,
   listRecordBlobs,
@@ -16,7 +16,7 @@ import {
   readRefFor,
   recordsAhead,
   resolveRecordRef,
-} from '../src/workflows/record-listing.js';
+} from '../src/workflows/record-listing.ts';
 
 const STATE = 'refs/remotes/origin/plot/state';
 const MAIN = 'refs/remotes/origin/main';

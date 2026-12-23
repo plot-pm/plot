@@ -34,18 +34,16 @@ let dir: string;
 let transitionBundle: string;
 let localChecksBundle: string;
 let planForBranchBundle: string;
-let reviewBypassBundle: string;
 
 beforeAll(async () => {
   dir = mkdtempSync(path.join(tmpdir(), 'plot-control-flow-entry-'));
-  [transitionBundle, localChecksBundle, planForBranchBundle, reviewBypassBundle] = await Promise.all([
+  [transitionBundle, localChecksBundle, planForBranchBundle] = await Promise.all([
     bundleOf(dir, 'transition.mjs', 'transition.ts'),
     // `local-checks.ts`'s guard checks `path.basename(process.argv[1])` against
     // this literal name, since the gate bundle imports the same module under a
     // different entry point and shares its `import.meta.url`.
     bundleOf(dir, 'plot-local-checks.mjs', 'local-checks.ts'),
     bundleOf(dir, 'plan-for-branch.mjs', 'plan-for-branch.ts'),
-    bundleOf(dir, 'review-bypass.mjs', 'review-bypass.ts'),
   ]);
 }, 60_000);
 
@@ -217,47 +215,19 @@ describe('plot-plan-for-branch as a process', () => {
   it('no branch argument: exits 2 and prints usage, nothing on stdout', () => {
     const result = spawnSync(process.execPath, [planForBranchBundle]);
     expect(result.status).toBe(2);
-    expect(result.stderr.toString('utf8')).toBe('usage: plot-plan-for-branch.mjs <branch>\n');
+    expect(result.stderr.toString('utf8')).toBe('usage: plot-plan-for-branch.mjs <branch> [--base <branch>]\n');
     expect(result.stdout.toString('utf8')).toBe('');
   });
 
-  it('a branch argument given, run() reports not-found outside a repository: exits 1', () => {
+  it('a branch argument given, run() reports an unread lookup outside a repository: exits 2 with one stderr line', () => {
     const notARepo = mkdtempSync(path.join(tmpdir(), 'plot-plan-for-branch-norepo-'));
     try {
       const result = spawnSync(process.execPath, [planForBranchBundle, 'feature/x'], { cwd: notARepo });
-      expect(result.status).toBe(1);
+      expect(result.status).toBe(2);
       expect(result.stdout.toString('utf8')).toBe('');
+      expect(result.stderr.toString('utf8')).toMatch(/^plot-plan-for-branch: [^\n]+\n$/);
     } finally {
       rmSync(notARepo, { recursive: true, force: true });
     }
-  });
-});
-
-describe('plot-review-bypass as a process', () => {
-  it('no --since argument: exits 2 and prints the exact usage line', () => {
-    const result = spawnSync(process.execPath, [reviewBypassBundle]);
-    expect(result.status).toBe(2);
-    expect(result.stderr.toString('utf8')).toBe(
-      "usage: plot-review-bypass.mjs --since <ISO date | ''> [--limit <n>]\n",
-    );
-    expect(result.stdout.toString('utf8')).toBe('');
-  });
-
-  it('a non-integer --limit: exits 2 with the same usage line', () => {
-    const result = spawnSync(process.execPath, [reviewBypassBundle, '--since', '', '--limit', 'abc']);
-    expect(result.status).toBe(2);
-    expect(result.stderr.toString('utf8')).toBe(
-      "usage: plot-review-bypass.mjs --since <ISO date | ''> [--limit <n>]\n",
-    );
-  });
-
-  it('--since \'\': falls through to run(), asks the host nothing, exits 0', () => {
-    const result = spawnSync(process.execPath, [reviewBypassBundle, '--since', ''], {
-      env: { ...process.env, PLOT_REPO_ROOT: here },
-    });
-    expect(result.status).toBe(0);
-    expect(result.stdout.toString('utf8')).toBe(
-      '  (not evaluated — no `Review required since` key is set, so no merge is held to the rule)\n',
-    );
   });
 });

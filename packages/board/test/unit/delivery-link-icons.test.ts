@@ -1,16 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { deliveryHeader, type LinkIconKind, type ReleaseGroupView } from '@plot-pm/domain';
+import { type LinkIconKind, type ReleaseGroupView } from '@plot-pm/domain';
 import { readFileSync } from 'node:fs';
-import { IssueRowSchema } from '../../src/contract/schema.js';
-import { LinkIcon, LINK_GLYPH } from '../../src/app/components/LinkIcon.js';
-import { GLYPH_PATH } from '../../src/app/lib/glyphs.js';
-import { LineLinks, LineSlice, PlanName, PlanOwner } from '../../src/app/components/ReleasePlanParts.js';
-import { DeliveryHeader } from '../../src/app/components/DeliveryHeader.js';
-import { ReleaseGroup } from '../../src/app/components/ReleaseGroup.js';
-import { TicketsSectionView } from '../../src/app/components/TicketsSection.js';
-import { MasterAgentLine, RowCell, type LinkHandlers } from '../../src/app/components/DeliveryRows.js';
+import { IssueRowSchema } from '../../src/contract/schema.ts';
+import { LinkIcon, LINK_GLYPH } from '../../src/app/components/LinkIcon.tsx';
+import { GLYPH_PATH } from '../../src/app/lib/glyphs.ts';
+import { LineLinks, LineSlice, PlanName, PlanOwner } from '../../src/app/components/ReleasePlanParts.tsx';
+import { ReleaseGroup } from '../../src/app/components/ReleaseGroup.tsx';
+import { TicketsSectionView } from '../../src/app/components/TicketsSection.tsx';
 
 /**
  * Every Delivery-tab artifact draws as a link tuple: a bordered `data-link-tuple` pill whose segments each name their
@@ -115,19 +113,6 @@ describe('the Release delivery links', () => {
   });
 });
 
-describe('the header links', () => {
-  const header = deliveryHeader({
-    you: { counts: [{ key: 'tickets', count: 1 }], ages: [], releases: [], ticketNote: null }, work: { groups: [], ages: [] }, unplaced: [],
-    agents: [], supervisor: null, switches: { dispatch: false, review: false, verify: false, design: false }, parallelAgents: null,
-    machine: null, hostAnswer: 'unasked',
-  });
-  const m = html(createElement(DeliveryHeader, { header, release: null, onJump: () => {} }));
-
-  it('leads the You group\'s triage link with the ticket icon', () => {
-    expect(iconBefore(m, 'triage ›')).toBe('ticket');
-  });
-});
-
 describe('the Release group', () => {
   const HEAD = 'a'.repeat(40);
   const ready = { open: true, headSha: HEAD, checksSha: HEAD, ciChecks: 'green', plotReview: 'success', plotReviewSha: HEAD, plotReviewJudged: 'success', plotReviewCheckedSha: HEAD } as const;
@@ -174,53 +159,11 @@ describe('the Tickets section', () => {
   });
 });
 
-describe('the cell links and the Master Agent line', () => {
-  const handlers: LinkHandlers = {
-    context: {
-      plan: 'p',
-      branchUrlBase: 'https://h/tree/',
-      prUrl: (pr) => `https://h/pull/${pr}`,
-      checksUrl: (pr) => `https://h/pull/${pr}/checks`,
-      planFileOf: () => 'p.md',
-      branchOfAgent: () => '',
-    },
-    onPlan: () => undefined,
-    onReveal: () => undefined,
-    onAct: () => undefined,
-    onJump: () => undefined,
-  };
-  const cell = (c: Parameters<typeof RowCell>[0]['cell']) => html(createElement(RowCell, { cell: c, handlers }));
-
-  it('draws each cell link as the tuple of its target', () => {
-    expect(kindsAround(cell({ value: 'feature/x', links: [{ to: 'branch', branch: 'feature/x' }] }), 'data-row-link')).toEqual(['branch']);
-    expect(kindsAround(cell({ value: 'p', links: [{ to: 'plan', plan: 'p', slice: null }] }), 'data-row-link')).toEqual(['plan']);
-    const both = cell({ value: 'feature/x', links: [{ to: 'branch', branch: 'feature/x' }, { to: 'pr', pr: 7 }] });
-    expect(kindsAround(both, '#7')).toEqual(['pr']);
-  });
-
-  it('draws no tuple for a Do verb or a gate mark, a text segment for a link that goes nowhere, and no glyph for a role-chipped agent', () => {
-    expect(cell({ value: 'Approve', links: [{ to: 'action', action: 'approve', id: 'p' }] })).not.toContain('data-link-tuple');
-    expect(cell({ value: 'CI ⟳', links: [], parts: [{ value: 'CI ⟳', link: { to: 'checks', pr: 7 } }] })).not.toContain('data-link-tuple');
-    const nowhere = cell({ value: 'x', links: [{ to: 'url', url: '' }] });
-    expect(nowhere).toContain('data-tuple-text="external"');
-    expect(nowhere).not.toContain('<a ');
-    const agent = cell({ value: 'a1', links: [{ to: 'agent', id: 'a1' }], agent: { role: 'loop', attempt: null } });
-    expect(agent).toContain('data-link-tuple');
-    expect(agent).not.toContain('data-tuple-what');
-  });
-
-  it('draws the Master Agent branch as a branch tuple, linked or not', () => {
-    const linked = html(createElement(MasterAgentLine, { branch: 'main', branchUrlBase: 'https://h/tree/' }));
-    expect(kindsAround(linked, 'href="https://h/tree/main"')).toEqual(['branch']);
-    expect(kindsAround(html(createElement(MasterAgentLine, { branch: 'main', branchUrlBase: '' })), 'data-tuple-text="branch"')).toEqual(['branch']);
-  });
-});
-
-describe('the Delivery components outside a tuple', () => {
+describe('the Release and Tickets components outside a tuple', () => {
   const source = (file: string) => readFileSync(new URL(`../../src/app/components/${file}`, import.meta.url), 'utf8');
 
   it('draw no bare LinkIcon at the sites that now draw a tuple', () => {
-    for (const file of ['TicketsSection.tsx', 'ReleaseGroup.tsx', 'DeliveryRows.tsx', 'AgentList.tsx']) {
+    for (const file of ['TicketsSection.tsx', 'ReleaseGroup.tsx']) {
       expect(source(file), file).not.toContain('<LinkIcon');
     }
     const parts = source('ReleasePlanParts.tsx');

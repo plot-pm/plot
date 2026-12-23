@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, it, expect } from 'vitest';
 
-import { buildBoard, planEstate } from '../../src/server/board.js';
-import { type Card } from '../../src/contract/schema.js';
-import { rmTree } from '../helpers.mjs';
+import { buildBoard, planEstate } from '../../src/server/board.ts';
+import { type Card } from '../../src/contract/schema.ts';
+import { rmTree } from '../helpers.ts';
 
 /**
  * A PLAN ROW NAMES ITS TICKET — the server half and the label rule.

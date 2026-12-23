@@ -1,0 +1,1 @@
+../2026-12-07-an-open-row-the-open-listing-drops-is-asked-by-number.md

@@ -1,4 +1,4 @@
-import { memberLineIndex, sprintsListing, type SprintFile } from './sprint-membership.js';
+import { memberLineIndex, sprintsListing, type SprintFile } from './sprint-membership.ts';
 
 /** The subsection of `## Notes` that holds the records. */
 export const OPENED_TICKETS_HEADING = '### Opened tickets';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linkableHref, renderMarkdown } from '../../src/app/components/StoryModal.js';
+import { linkableHref, renderMarkdown } from '../../src/app/components/StoryModal.tsx';
 
 describe("StoryModal's markdown links", () => {
   it('links an http(s) URL', () => {

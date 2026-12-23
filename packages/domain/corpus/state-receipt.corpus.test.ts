@@ -5,8 +5,8 @@ import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { stateReceiptsFile } from '../src/adapters/state-receipts/state-receipts-file.js';
-import { describingAs, type Sides } from './compare.js';
+import { stateReceiptsFile } from '../src/adapters/state-receipts/state-receipts-file.ts';
+import { describingAs, type Sides } from './compare.ts';
 
 /**
  * THE DECLARED DUPLICATE: a receipt written by the shell and a receipt

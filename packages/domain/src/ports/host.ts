@@ -1,6 +1,6 @@
-import type { PortResult } from '../port-result.js';
-import type { Pr } from '../entities/pr.js';
-import type { LimitReading } from '../entities/limit.js';
+import type { PortResult } from '../port-result.ts';
+import type { Pr } from '../entities/pr.ts';
+import type { LimitReading } from '../entities/limit.ts';
 
 /**
  * Which host CLI answers — the backend `plot-host.sh` resolved, in its own word.
@@ -512,7 +512,7 @@ export interface Host {
 
   /**
    * Records one commit status, through the ONE writer that mints this host's
-   * App credentials — see `plot-commit-status.mjs`.
+   * App credentials — see `plot-commit-status.ts`.
    *
    * GITHUB-ONLY TODAY. A host that cannot drive this write answers
    * `unaskable`, the same word a structurally absent capability always
@@ -624,6 +624,21 @@ export interface Host {
    *   the call did not answer, with the reason in {@link lastRefusal}.
    */
   branchRestrictions(branch: string): Promise<PortResult<readonly string[]>>;
+
+  /**
+   * The CI workflow files the host holds on a branch: `.github/workflows/*.yml`
+   * and `*.yaml` on GitHub, `bitbucket-pipelines.yml` on Bitbucket.
+   *
+   * An empty list is a reading: the host was asked and the branch holds no
+   * workflow file. A host that could not be asked answers `unaskable` or
+   * `failed`, and a caller must not read either as an empty list.
+   *
+   * @param branch - the branch to read, short name.
+   * @returns the workflow file paths, sorted; empty where the branch holds none.
+   *   `unaskable` where this host cannot be asked; `failed` where the call did
+   *   not answer, with the reason in {@link lastRefusal}.
+   */
+  ciWorkflows(branch: string): Promise<PortResult<readonly string[]>>;
 
   /**
    * Why the most recent call did not answer, or null where it did.

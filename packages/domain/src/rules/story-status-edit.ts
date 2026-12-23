@@ -1,6 +1,6 @@
-import { StoryStatusSchema, type Story, type StoryStatus } from '../entities/story.js';
-import { unquoteScalar } from './story-record.js';
-import type { EditResult } from './plan-record-edit.js';
+import { StoryStatusSchema, type Story, type StoryStatus } from '../entities/story.ts';
+import { unquoteScalar } from './story-record.ts';
+import type { EditResult } from './plan-record-edit.ts';
 
 /**
  * Reading a story file into the `Story` that `setStoryStatus` takes, and

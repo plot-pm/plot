@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { deriveStoryStatus, parseStoryContent } from '../../src/server/board.js';
-import { PlanMetaSchema, StoryCardSchema, type PlanMeta, type StoryCard } from '../../src/contract/schema.js';
-import { storiesWithAvailability, storyFactsOf, ticketStoriesOf, type StoryFactsContext } from '../../src/server/story-facts.js';
+import { deriveStoryStatus, parseStoryContent } from '../../src/server/board.ts';
+import { PlanMetaSchema, StoryCardSchema, type PlanMeta, type StoryCard } from '../../src/contract/schema.ts';
+import { storiesWithAvailability, storyFactsOf, ticketStoriesOf, type StoryFactsContext } from '../../src/server/story-facts.ts';
 
 const ISSUES = 'https://github.com/plot-pm/plot/issues/';
 

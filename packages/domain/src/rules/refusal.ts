@@ -1,6 +1,28 @@
-import { boardSharePerHour } from './cadence.js';
-import type { SpendRate } from './budget-record.js';
-import type { HostRefusal } from '../ports/host.js';
+import type { HostRefusal } from '../ports/host.ts';
+
+/** An hour in milliseconds. */
+const HOUR_MS = 60 * 60 * 1000;
+
+/** The implied calls per hour of a spend window, or null where the window holds no span. */
+export interface PerHourRate {
+  readonly perHour: number | null;
+}
+
+/**
+ * What one board is entitled to spend an hour, in host requests.
+ *
+ * DERIVED FROM THE CADENCE, NEVER WRITTEN DOWN TWICE. A board refreshing every
+ * `intervalMs` at `costPerRefresh` requests spends exactly this — 60 an hour on
+ * every host today, which is why `prRefreshMsFor` multiplies the interval by the
+ * cost in the first place. Computing it here rather than importing a constant
+ * keeps the two from drifting: move the interval and this moves with it.
+ *
+ * @param intervalMs - the interval between refreshes.
+ * @param costPerRefresh - what one refresh costs in host requests.
+ * @returns the requests an hour a board at that cadence spends.
+ */
+export const boardSharePerHour = (intervalMs: number, costPerRefresh: number): number =>
+  (HOUR_MS / intervalMs) * costPerRefresh;
 
 /**
  * Which limit a host refusal hit.
@@ -144,7 +166,7 @@ export const resetApplies = (kind: RefusalKind | null): boolean => kind === 'quo
  * @returns the spenders the observed rate accounts for, or null.
  */
 export const localSpenders = (
-  rate: Pick<SpendRate, 'perHour'> | null,
+  rate: PerHourRate | null,
   intervalMs: number,
   costPerRefresh: number,
 ): number | null => {
@@ -193,7 +215,7 @@ export interface RefusalReport {
  */
 export const refusalReport = (
   message: string | null,
-  rate: Pick<SpendRate, 'perHour'> | null,
+  rate: PerHourRate | null,
   intervalMs: number,
   costPerRefresh: number,
 ): RefusalReport | null => {

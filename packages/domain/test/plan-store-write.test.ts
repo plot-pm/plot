@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, wr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { planStoreShell } from '../src/adapters/plan-store/plan-store-shell.js';
-import { planStoreFixture } from '../src/adapters/plan-store/plan-store-fixture.js';
-import { shellContext } from '../src/adapters/scripts.js';
+import { planStoreShell } from '../src/adapters/plan-store/plan-store-shell.ts';
+import { planStoreFixture } from '../src/adapters/plan-store/plan-store-fixture.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
 
 let dir = '';
 

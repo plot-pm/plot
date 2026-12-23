@@ -1,21 +1,13 @@
 import {
-  hostFixture,
   hostShell,
-  planStoreFixture,
   planStoreShell,
-  prIndexFile,
-  refsFixture,
   refsGit,
 } from '@plot-pm/domain/adapters';
 import type { Host, PlanStore, Refs, StateHomeAnswer } from '@plot-pm/domain';
-import type { PrIndexStore } from '@plot-pm/domain/ports/pr-index';
-import type { DefaultBranchStore } from '@plot-pm/domain/ports/default-branch';
 
-import type { EstateSource, FleetStateQuery } from './controllers/fleet-state.js';
-import { realEstateSource } from './controllers/fleet-state.js';
-import type { BuildBoardOptions } from './board.js';
-import { defaultBranchIn, stateHomeFor } from './state-home.js';
-import { mockCards, mockFleet, mockPlans, mockPulse, mockRequested } from './mock-fleet.js';
+import type { EstateSource, FleetStateQuery } from './controllers/board-state.ts';
+import { realEstateSource } from './controllers/board-state.ts';
+import type { BuildBoardOptions } from './board.ts';
 
 /**
  * The driven side, as one process holds it.
@@ -37,22 +29,6 @@ export interface Estate {
    * not be one.
    */
   host: Host;
-  /**
-   * The checkout's record of what the host last said about its PRs.
-   *
-   * Added when `deliverabilityOf` was migrated to read it first: a branch the
-   * store answers from a `MERGED` row costs the host nothing, so the port
-   * travels beside `host` for the same reason that one does.
-   */
-  prIndex: PrIndexStore;
-  /**
-   * The default branch's CI reading, fleetd's own file.
-   *
-   * Travels beside `prIndex` for the same reason: a mock board gets a
-   * FIXTURE store rather than a real file, and the port is the seam that
-   * makes the swap invisible to whatever reads it.
-   */
-  defaultBranch: DefaultBranchStore;
   /**
    * The same estate in the shape the synchronous board still reads it.
    *
@@ -86,57 +62,31 @@ export const realEstate = (opts: EstateOptions): Estate => {
     planStore: planStoreShell(context),
     refs: refsGit(context),
     host: hostShell(context),
-    prIndex: prIndexFile({ cwd: opts.repoRoot }),
-    defaultBranch: defaultBranchIn(stateHomeFor(opts)),
     source: realEstateSource,
   };
 };
 
 /**
- * The estate the mock board serves: fixtures behind the same ports.
- *
- * Built from `mock-fleet.ts`'s data, so the mock has ONE definition and the
- * adapters are a second way to reach it rather than a second copy of it.
- *
- * It takes no options and reads no environment. Everything it answers was
- * decided when it was constructed, which is what makes it usable from a test
- * that holds no repository.
- *
- * @returns adapters backed by fixtures.
+ * The environment variable that turns the mock on. An env var rather than a
+ * flag because this server parses no arguments at all — `PLOT_BOARD_ORIGINS`
+ * is how it is already configured, and adding the first flag for a development
+ * aid would be the wrong place to start.
  */
-export const mockEstate = (): Estate => {
-  const plans = mockPlans();
-  return {
-    planStore: planStoreFixture({ plans }),
-    refs: refsFixture({
-      defaultBranch: 'main',
-      branches: plans.flatMap((plan) => [...plan.branches]),
-      pulse: mockPulse(),
-    }),
-    // Every branch the mock's plans name reads as merged: the mock estate is a
-    // finished one, and a fixture knows its own world rather than guessing at it.
-    host: hostFixture({ merged: plans.flatMap((plan) => [...plan.branches]) }),
-    // No store to read, which per the port's own contract means ask the host
-    // for everything — exactly what a mock board, which never ran a refresh,
-    // should do.
-    prIndex: {
-      location: async () => ({ ok: true, value: '' }),
-      read: async () => ({ ok: true, value: null }),
-      write: async () => ({ ok: true, value: undefined }),
-    },
-    // No reading, which `defaultBranchStatus` already treats as "not red" —
-    // a mock board never ran fleetd and has nothing to report. `boardQueryFor`
-    // hands this field to `buildBoard` for `GET /api/board` and `plot-ask.mjs
-    // board`, so a red real file does not show on a mock board.
-    defaultBranch: {
-      read: async () => ({ ok: true, value: null }),
-      write: async () => ({ ok: true, value: undefined }),
-    },
-    // `fleet` answers a resolved promise because the port made the real one
-    // awaited; the fixture reads nothing and waits for nothing, which is
-    // exactly what a caller cannot tell from the outside.
-    source: { columns: () => mockCards(), fleet: async () => mockFleet() },
-  };
+export const MOCK_ENV = 'PLOT_BOARD_MOCK';
+
+/** On only for an exact `1`. A truthy guess must not reach a real estate. */
+export const mockRequested = (env: NodeJS.ProcessEnv = process.env): boolean => env[MOCK_ENV] === '1';
+
+let makeMockEstate: (() => Estate) | null = null;
+
+/**
+ * Records how this process builds the mock estate. `mock-fleet.ts` holds the
+ * mock's data, and the module that registers the Delivery readings registers it.
+ *
+ * @param make - builds the mock estate, or null to remove it.
+ */
+export const registerMockEstate = (make: (() => Estate) | null): void => {
+  makeMockEstate = make;
 };
 
 /**
@@ -149,26 +99,28 @@ export const mockEstate = (): Estate => {
  *
  * The variable stays one global per process, and that is a known limit: two
  * *servers* still cannot differ. What this buys is an escape from it — a
- * caller that constructs {@link mockEstate} or {@link realEstate} directly
+ * caller that constructs the mock estate or {@link realEstate} directly
  * holds exactly the estate it built, whatever the variable says.
  *
  * @param opts - where the repository and the scripts are.
  * @param env - the environment to read; defaults to this process's.
  * @returns the mock estate when explicitly asked for, the real one otherwise.
+ * @throws where the mock is asked for and no module registered it.
  */
 export const estateFromEnv = (
   opts: EstateOptions,
   env: NodeJS.ProcessEnv = process.env,
-): Estate => (mockRequested(env) ? mockEstate() : realEstate(opts));
+): Estate => {
+  if (!mockRequested(env)) return realEstate(opts);
+  if (makeMockEstate === null) throw new Error(`${MOCK_ENV}=1 asks for the mock estate, and this process registered none`);
+  return makeMockEstate();
+};
 
 /**
- * The board question for an estate: its source, and its default-branch store
- * as the store `buildBoard` reads.
+ * The board question for an estate: the options and the estate's source.
  *
  * `GET /api/board` and `plot-ask.mjs board` both ask through this, so the board
- * reads the default-branch reading from the estate the process chose. A real
- * estate reads `.plot/state/default-branch.json`; the mock estate reads its
- * null fixture.
+ * reads the estate the process chose.
  *
  * @param opts - where the repository and the scripts are.
  * @param estate - the estate this process serves.
@@ -176,8 +128,5 @@ export const estateFromEnv = (
  */
 export const boardQueryFor = (
   opts: BuildBoardOptions,
-  estate: Pick<Estate, 'defaultBranch' | 'source'>,
-): FleetStateQuery => ({
-  opts: { ...opts, defaultBranchStore: estate.defaultBranch },
-  estate: estate.source,
-});
+  estate: Pick<Estate, 'source'>,
+): FleetStateQuery => ({ opts, estate: estate.source });

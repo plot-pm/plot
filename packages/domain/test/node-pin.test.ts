@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { nodePin } from '../src/rules/node-pin.js';
+import { nodePin } from '../src/rules/node-pin.ts';
 
 describe('nodePin', () => {
   it('admits a running Node whose major equals the pinned major', () => {

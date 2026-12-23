@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import type { Card, StoryCard } from '../../contract/schema.js';
-import { planIndexOf, planReference, planRoute, planRouteOfDocLink } from '@plot-pm/domain';
-import { storyHref } from '../lib/plan.js';
-import { presentCard } from '../lib/card-presentation.js';
-import { PlanReference } from './PlanReference.js';
-import { DocModal } from './DocModal.js';
+import type { Card, StoryCard } from '../../contract/schema.ts';
+import { planIndexOf, planReference, planRoute, planRouteOfDocLink, storyDateText } from '@plot-pm/domain';
+import { storyHref } from '../lib/plan.ts';
+import { presentCard } from '../lib/card-presentation.ts';
+import { PlanReference } from './PlanReference.tsx';
+import { DocModal } from './DocModal.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 /**
  * Whether a link target may become an `href`: an `http:` or `https:` URL, or a
@@ -43,7 +44,7 @@ export const renderMarkdown = (text: string): string =>
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, linkText: string, href: string) => {
       const rewrittenHref = planRouteOfDocLink(href);
       if (!linkableHref(rewrittenHref)) return linkText;
-      return `<a href="${rewrittenHref}" class="text-cyan-600 hover:underline dark:text-cyan-400">${linkText}</a>`;
+      return `<a href="${boardUrl(rewrittenHref)}" class="text-cyan-600 hover:underline dark:text-cyan-400">${linkText}</a>`;
     })
     // Then apply markdown formatting
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
@@ -68,6 +69,26 @@ export interface StoryModalProps {
   /** Navigate to a sprint in the Delivery tab. */
   onOpenSprint?: (sprintSlug: string) => void;
 }
+
+/**
+ * The story's dates and author. Each date reads as `storyDateText` words it,
+ * with the stated value in the element's `title`; a date it cannot read shows
+ * nothing.
+ */
+export const StoryDates = ({ story, now }: { story: StoryCard; now: Date }) => {
+  const created = storyDateText(story.created, now);
+  const updated = storyDateText(story.updated, now);
+  if (created === null && updated === null) return null;
+  return (
+    <div className="border-b border-slate-200 px-4 py-2 dark:border-slate-700">
+      <div className="flex flex-wrap gap-4 text-xs text-slate-500 dark:text-slate-400">
+        {created !== null && <span title={story.created}>Created: {created}</span>}
+        {updated !== null && <span title={story.updated}>Updated: {updated}</span>}
+        {story.author && <span>Author: {story.author}</span>}
+      </div>
+    </div>
+  );
+};
 
 /**
  * The story's plans, in board-phase order.
@@ -146,7 +167,7 @@ export function StoryModal({ story, cards, phases, onClose, onShowInBoard, onOpe
       <DocModal
         label="Design Doc"
         ariaLabel={`Design: ${viewingDesignDoc}`}
-        href={designDocHref(story, viewingDesignDoc)}
+        route={designDocHref(story, viewingDesignDoc)}
         frameTitle={`Design: ${viewingDesignDoc}`}
         onClose={onClose}
       >
@@ -170,7 +191,7 @@ export function StoryModal({ story, cards, phases, onClose, onShowInBoard, onOpe
       <DocModal
         label="Plan"
         ariaLabel={`Plan: ${viewingPlan.title}`}
-        href={planRoute(viewingPlan.path)}
+        route={planRoute(viewingPlan.path)}
         frameTitle={`Plan: ${planReference({ file: viewingPlan.path, slug: viewingPlan.slug, issues: viewingPlan.issues ?? [] }, planIndex).label}`}
         onShowInBoard={onShowInBoard && (() => onShowInBoard(story))}
         onClose={onClose}
@@ -193,7 +214,7 @@ export function StoryModal({ story, cards, phases, onClose, onShowInBoard, onOpe
     <DocModal
       label="Story"
       ariaLabel={`Story: ${story.title || story.slug}`}
-      href={storyHref(story)}
+      route={storyHref(story)}
       frameTitle={`Story: ${story.slug}`}
       onShowInBoard={onShowInBoard && (() => onShowInBoard(story))}
       onClose={onClose}
@@ -297,16 +318,7 @@ export function StoryModal({ story, cards, phases, onClose, onShowInBoard, onOpe
         </div>
       )}
 
-      {/* Dates */}
-      {(story.created || story.updated) && (
-        <div className="border-b border-slate-200 px-4 py-2 dark:border-slate-700">
-          <div className="flex flex-wrap gap-4 text-xs text-slate-500 dark:text-slate-400">
-            {story.created && <span>Created: {story.created}</span>}
-            {story.updated && <span>Updated: {story.updated}</span>}
-            {story.author && <span>Author: {story.author}</span>}
-          </div>
-        </div>
-      )}
+      <StoryDates story={story} now={new Date()} />
 
       {/* Plans in this story */}
       <div className="border-b border-slate-200 px-4 py-2 dark:border-slate-700">

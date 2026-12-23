@@ -2,7 +2,8 @@
 title: Nothing changed, nothing runs
 author: jwloka
 issue: https://github.com/plot-pm/plot/issues/3170
-status: active
+status: done
+archived: 2026-12-19
 created: 2026-11-05
 updated: 2026-11-16
 ---

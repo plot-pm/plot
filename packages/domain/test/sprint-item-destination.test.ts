@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sprintItemDestination } from '../src/index.js';
+import { sprintItemDestination } from '../src/index.ts';
 
 describe('sprintItemDestination', () => {
   it('opens a known member whose slug has a card', () => {

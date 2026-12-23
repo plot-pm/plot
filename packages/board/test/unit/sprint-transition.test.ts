@@ -7,7 +7,7 @@ import {
   sprintFrom,
   run,
   states,
-} from '../../src/server/entry/sprint-transition.js';
+} from '../../src/server/entry/sprint-transition.ts';
 import { isRefusal } from '@plot-pm/domain/transitions/sprint';
 
 /**

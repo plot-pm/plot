@@ -11,8 +11,8 @@ import {
   objectsBatch,
   type ObjectsBatch,
   type ObjectsBatchOptions,
-} from '../src/adapters/refs/objects-batch.js';
-import { refsGit } from '../src/adapters/refs/refs-git.js';
+} from '../src/adapters/refs/objects-batch.ts';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
 
 /**
  * The object reader against a real sandbox repository, and against a stub

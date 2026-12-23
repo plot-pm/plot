@@ -91,7 +91,7 @@ plot_tmpfile bundle_err write-config-err
 # input this script sees — `node`'s own `SyntaxError` dump names a line inside an
 # `-e` string the operator never wrote.
 set +e
-request=$(REPORT="$report" ANSWERS_FILE="$answers_file" UNATTENDED="$unattended" node -e '
+request=$(REPORT="$report" ANSWERS_FILE="$answers_file" UNATTENDED="$unattended" DRY_RUN="$dry_run" node -e '
 const fs = require("node:fs");
 const named = (what, file, err) => {
   process.stderr.write(`${what} (${file}) is not readable JSON: ${err.message}\n`);
@@ -105,7 +105,7 @@ catch (err) { named("the answers", process.env.ANSWERS_FILE, err); }
 process.stdout.write(JSON.stringify({
   report,
   answers,
-  unattended: process.env.UNATTENDED === "true",
+  unattended: process.env.UNATTENDED === "true", dryRun: process.env.DRY_RUN === "true",
 }));
 ' 2>"$req_err")
 req_rc=$?
@@ -136,7 +136,7 @@ if [ "$rc" != 0 ]; then
 fi
 
 hub=$(printf '%s' "$answer" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).hub))')
-ignore_line=$(printf '%s' "$answer" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).ignoreLine))')
+ignore_append=$(printf '%s' "$answer" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).ignoreAppend))')
 
 # The section the domain decided, rendered. The RENDERING is this script's — the
 # `- **Key:** value` spelling is what `plot-config.sh` reads and the domain
@@ -156,7 +156,7 @@ let s = "";
 process.stdin.on("data", (d) => (s += d)).on("end", () => {
   const decided = JSON.parse(s);
   const lines = ["## Plot Config", ""];
-  for (const k of decided.keys) lines.push(`- **${k.key}:** ${k.value}`);
+  for (const k of decided.keys) lines.push(...(k.note ? [`<!-- ${k.note} -->`] : []), `- **${k.key}:** ${k.value}`);
   const measured = decided.keys.filter((k) => k.evidence !== "");
   if (measured.length > 0 || decided.gaps.length > 0) {
     lines.push("", "<!-- Written by /plot-init.");
@@ -171,7 +171,7 @@ process.stdin.on("data", (d) => (s += d)).on("end", () => {
 if [ "$dry_run" = true ]; then
   echo "--- would append to $hub:"
   printf '%s\n' "$section"
-  [ -n "$ignore_line" ] && echo "--- would append to .gitignore: $ignore_line"
+  [ -n "$ignore_append" ] && printf -- '--- would append to .gitignore:\n%s\n' "$ignore_append"
   printf '%s\n' "$answer"
   exit 0
 fi
@@ -194,24 +194,12 @@ fi
 # file adoption just wrote.
 printf '%s\n' "$section" >> "$hub"
 
-# The `.gitignore` line, matching the `Worktree root` just written — the half of
-# that decision that cannot be skipped. A configured root with no ignore rule
-# turns every dispatched desk into untracked files, and the operator's next
-# `git add -A` stages a whole checkout. An absolute root lies outside the
-# repository and the domain answers `''` for it, so nothing is written.
-if [ -n "$ignore_line" ]; then
-  if [ -f .gitignore ] && grep -qxF "$ignore_line" .gitignore; then
-    :
-  else
-    [ -f .gitignore ] && [ -n "$(tail -c 1 .gitignore)" ] && printf '\n' >> .gitignore
-    {
-      printf '\n'
-      printf '# The dispatch worktrees, gathered here by the `Worktree root` key rather than\n'
-      printf '# scattered beside the checkout. They are CHECKOUTS — every one is re-creatable\n'
-      printf '# with `git worktree add`, and none of them is content this repo carries.\n'
-      printf '%s\n' "$ignore_line"
-    } >> .gitignore
-  fi
-fi
+# The `.gitignore` entries the domain decided and the file lacks: the worktree
+# root's line where one is written, and Plot's runtime-state directories on
+# every adoption. A configured root with no ignore rule turns every desk into
+# untracked files, and an unignored `.plot/state/` puts the board's pid into the
+# next `git add -A`. APPENDED, NEVER REWRITTEN; `>>` creates an absent file.
+# `'%s\n'` restores the final newline command substitution stripped.
+[ -z "$ignore_append" ] || printf '%s\n' "$ignore_append" >> .gitignore
 
 printf '%s\n' "$answer"

@@ -1,4 +1,4 @@
-import type { StagedEntry, TreeEntry } from '../ports/refs.js';
+import type { StagedEntry, TreeEntry } from '../ports/refs.ts';
 
 /**
  * Never refused, whatever the generated set says.
@@ -11,14 +11,14 @@ import type { StagedEntry, TreeEntry } from '../ports/refs.js';
 const NEVER_REFUSED = new Set(['packages/board/src/contract/bundles.generated.ts', '.gitattributes']);
 
 /**
- * A `shipped*` declaration in `packages/board/build.mjs`:
+ * A `shipped*` declaration in `packages/board/build.ts`:
  * `const shippedX = path.join(here, '../../<path>')`. The capture is the
  * quoted argument; only one that starts with `../../` names a repository path.
  */
 const SHIPPED_DECLARATION = /shipped[A-Za-z]* = path\.join\([^)]*'\.\.\/\.\.\/([^']+)'\)/g;
 
 /**
- * The generated bundle paths a `packages/board/build.mjs` declares, relative to
+ * The generated bundle paths a `packages/board/build.ts` declares, relative to
  * the repository root, sorted and without duplicates.
  *
  * Reads the same declarations as `check-no-bundle-diff.sh`,
@@ -27,7 +27,7 @@ const SHIPPED_DECLARATION = /shipped[A-Za-z]* = path\.join\([^)]*'\.\.\/\.\.\/([
  * removed. A declaration whose quoted argument does not start with `../../`
  * names no repository path and is left out.
  *
- * @param buildText - the text of `packages/board/build.mjs`.
+ * @param buildText - the text of `packages/board/build.ts`.
  * @returns the declared paths; empty when the text declares none.
  */
 export const shippedPathsOf = (buildText: string): readonly string[] => {
@@ -56,8 +56,8 @@ export interface BundleCommitTouch {
 export interface BundleCommitReadings {
   /**
    * The generated bundle paths, from {@link shippedPathsOf} over the gated
-   * repository's own `packages/board/build.mjs`. Empty allows every commit: a
-   * repository with no `build.mjs` builds no bundle, so a bundle it tracks is
+   * repository's own `packages/board/build.ts`. Empty allows every commit: a
+   * repository with no `build.ts` builds no bundle, so a bundle it tracks is
    * vendored rather than generated.
    */
   generated: readonly string[];
@@ -117,7 +117,7 @@ const readable = (readings: BundleCommitReadings, paths: readonly string[]): boo
  * each with its repair command.
  *
  * **THE SET IS `readings.generated`**, read from the gated repository's own
- * `build.mjs`, so a branch that declares a new bundle is gated on it.
+ * `build.ts`, so a branch that declares a new bundle is gated on it.
  *
  * **THE COMPARISON IS AGAINST THE MERGE BASE THE COMMIT WILL HAVE**, the base
  * `check-no-bundle-diff.sh` diffs against, so a path is allowed exactly when

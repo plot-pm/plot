@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-proves-axsy-unattended
 - **Issue:** #3978
@@ -12,6 +12,12 @@
 - **Impl:** own branches
 - **Approved:** 2026-12-07, jwloka, plan-PR #3979 merged
 - **Started:** 2026-12-07, Jan Wloka, `bug/an-edit-hold-stops-a-second-writer`
+- **Started:** 2026-12-07, Jan Wloka, `bug/a-desk-edited-after-its-ending-is-left`
+- **Started:** 2026-12-07, Jan Wloka, `bug/an-amendment-names-its-own-heading`
+- **Started:** 2026-12-07, Jan Wloka, `bug/amend-hands-a-slice-in-review-an-instruction`
+- **Started:** 2026-12-08, Jan Wloka, `bug/the-board-amends-a-slice-in-review`
+- **Delivered:** 2026-12-08
+- **Released:** 2026-12-08, v2.43.0
 
 ## Changelog
 
@@ -81,19 +87,19 @@ No process has to remember to lift it: the hold is derived on every read from a 
 
 ### Edited after ending
 
-- `bug/a-desk-edited-after-its-ending-is-left` — `endingAction` reads `editedAfterEnding` and answers `leave` for the `holding-work` and `bound`/`unreadable`/`quiet` rows; `readFreshAgentCandidates` compares the dirty paths' mtimes (a deleted path's nearest existing parent directory) with the ending file's mtime through `Trees` <!-- builds: editedAfterEnding, an endingAction reading --> <!-- tests: tests that fail before the fix. packages/domain/test/rules-ending-action.test.ts: holding-work with priorFreshSessions 0 and editedAfterEnding true answers leave (fails before with start-fresh); unanswerable answers leave; false keeps start-fresh. packages/fleet/test/unit/fresh-agent-tick.test.ts: a desk whose dirty file mtime is after the ending file's mtime starts no session; a desk whose only change is an uncommitted deletion made before the ending was written still gets its fresh session -->
+- `bug/a-desk-edited-after-its-ending-is-left` — `endingAction` reads `editedAfterEnding` and answers `leave` for the `holding-work` and `bound`/`unreadable`/`quiet` rows; `readFreshAgentCandidates` compares the dirty paths' mtimes (a deleted path's nearest existing parent directory) with the ending file's mtime through `Trees` <!-- builds: editedAfterEnding, an endingAction reading --> <!-- tests: tests that fail before the fix. packages/domain/test/rules-ending-action.test.ts: holding-work with priorFreshSessions 0 and editedAfterEnding true answers leave (fails before with start-fresh); unanswerable answers leave; false keeps start-fresh. packages/fleet/test/unit/fresh-agent-tick.test.ts: a desk whose dirty file mtime is after the ending file's mtime starts no session; a desk whose only change is an uncommitted deletion made before the ending was written still gets its fresh session --> → #3990
 
 ### Amendment heading
 
-- `bug/an-amendment-names-its-own-heading` — the worker loop reads `<!-- plot:amendment -->` in `.plot-worker.continue.md`, appends under `## Amendment <key>`, and `promptEnvOf` sets `PLOT_AMENDMENT_HEADING`; both worker prompts name the heading <!-- builds: PLOT_AMENDMENT_HEADING, the prompt's amendment heading --> <!-- tests: tests that fail before the fix. packages/domain/test/prompt-env.test.ts: an amendment sets PLOT_AMENDMENT_HEADING and leaves PLOT_CONTINUATION_HEADING empty. packages/fleet/test/unit/worker-loop-run.test.ts: a continuation file whose first line is the amendment marker is appended under ## Amendment <key> once, a second pass with the same text appends nothing, and the file is removed after the run starts. test/reconcile/workerprompt.test.mjs: both prompts carry the amendment sentence only where PLOT_AMENDMENT_HEADING is set -->
+- `bug/an-amendment-names-its-own-heading` — the worker loop reads `<!-- plot:amendment -->` in `.plot-worker.continue.md`, appends under `## Amendment <key>`, and `promptEnvOf` sets `PLOT_AMENDMENT_HEADING`; both worker prompts name the heading <!-- builds: PLOT_AMENDMENT_HEADING, the prompt's amendment heading --> <!-- tests: tests that fail before the fix. packages/domain/test/prompt-env.test.ts: an amendment sets PLOT_AMENDMENT_HEADING and leaves PLOT_CONTINUATION_HEADING empty. packages/fleet/test/unit/worker-loop-run.test.ts: a continuation file whose first line is the amendment marker is appended under ## Amendment <key> once, a second pass with the same text appends nothing, and the file is removed after the run starts. test/reconcile/workerprompt.test.mjs: both prompts carry the amendment sentence only where PLOT_AMENDMENT_HEADING is set --> → #3997
 
 ### Amend controller
 
-- `bug/amend-hands-a-slice-in-review-an-instruction` — `amendTarget`, `amendInstruction`, the `amendSlice` workflow over `continueOnDesk` with an `amend` mode that uses `restartTarget`, the amendment record it writes, the clean-up after a refused or failed start, and `plot-amend-command.mjs` <!-- builds: amendSlice, the amend controller --> <!-- tests: tests that fail before the fix. packages/domain/test/amend-target.test.ts: every refusal in order, and a slice with an open PR, no marker, no fixer in flight and no live loop answers amend. packages/fleet/test/unit/amend-command.test.ts: PLOT_UNATTENDED=1 refuses unattended before any read; a desk with an open PR, no manifest and a finished ending gets a written manifest and starts one agent; a desk with hand-edited files gets one .plot-worker.continue.md whose text lists those files as a person's edits, and an amendment record carrying the PR head and the started pid; a person's existing hold record is byte-identical after the amendment; a start refused run-limit after the writes leaves no .plot-worker.continue.md and no amendment record -->
+- `bug/amend-hands-a-slice-in-review-an-instruction` — `amendTarget`, `amendInstruction`, the `amendSlice` workflow over `continueOnDesk` with an `amend` mode that uses `restartTarget`, the amendment record it writes, the clean-up after a refused or failed start, and `plot-amend-command.mjs` <!-- builds: amendSlice, the amend controller --> <!-- tests: tests that fail before the fix. packages/domain/test/amend-target.test.ts: every refusal in order, and a slice with an open PR, no marker, no fixer in flight and no live loop answers amend. packages/fleet/test/unit/amend-command.test.ts: PLOT_UNATTENDED=1 refuses unattended before any read; a desk with an open PR, no manifest and a finished ending gets a written manifest and starts one agent; a desk with hand-edited files gets one .plot-worker.continue.md whose text lists those files as a person's edits, and an amendment record carrying the PR head and the started pid; a person's existing hold record is byte-identical after the amendment; a start refused run-limit after the writes leaves no .plot-worker.continue.md and no amendment record --> → #4001
 
 ### Board amend
 
-- `bug/the-board-amends-a-slice-in-review` — `POST /api/amend`, `POST /api/edit-hold`, `POST /api/edit-hold-lift`, `amendAction` and `editHoldAction`, the Amend and Hold for edit controls on the agent panel and row menu, and the controller gate entries <!-- builds: amendAction, the Amend control's enabled state and reason --> <!-- tests: tests that fail before the fix. packages/domain/test/amend-action.test.ts: each disabled reason, and enabled for a dead worker with an open PR. packages/board/test/unit/amend-route.test.ts: 200 with the started pid, 403 unattended on an unattended board, 409 with the refusal's reason. packages/board/test/unit/amend-control.test.ts: the control renders disabled with its reason for a running worker. packages/domain/test/controller-gate.test.ts: curl POST /api/amend and /api/edit-hold from a shell refuse with no receipt escape and name the bundle -->
+- `bug/the-board-amends-a-slice-in-review` — `POST /api/amend`, `POST /api/edit-hold`, `POST /api/edit-hold-lift`, `amendAction` and `editHoldAction`, the Amend and Hold for edit controls on the agent panel and row menu, and the controller gate entries <!-- builds: amendAction, the Amend control's enabled state and reason --> <!-- tests: tests that fail before the fix. packages/domain/test/amend-action.test.ts: each disabled reason, and enabled for a dead worker with an open PR. packages/board/test/unit/amend-route.test.ts: 200 with the started pid, 403 unattended on an unattended board, 409 with the refusal's reason. packages/board/test/unit/amend-control.test.ts: the control renders disabled with its reason for a running worker. packages/domain/test/controller-gate.test.ts: curl POST /api/amend and /api/edit-hold from a shell refuse with no receipt escape and name the bundle --> → #4002
 
 ## Notes
 

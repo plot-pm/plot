@@ -1,4 +1,39 @@
-import type { PrReviewReading } from '../ports/host.js';
+import type { PrReviewReading } from '../ports/host.ts';
+import type { PrIndexRow } from '../entities/pr-row.ts';
+
+/** The row fields `trustedReview` reads. */
+export type ReviewReading = Pick<
+  PrIndexRow,
+  'headSha' | 'plotReview' | 'plotReviewSha' | 'plotReviewJudged' | 'plotReviewCheckedSha'
+>;
+
+/**
+ * Whether a row's `plot/review` rollup reads `success` or `failure` on its head
+ * and no judgment holds for that head.
+ *
+ * @param row - the stored row.
+ * @returns true where fleetd has yet to judge the status against the Review app's login.
+ */
+export const needsReviewJudgment = (row: ReviewReading): boolean =>
+  row.headSha !== undefined
+  && (row.plotReview === 'success' || row.plotReview === 'failure')
+  && row.plotReviewSha === row.headSha
+  && row.plotReviewCheckedSha !== row.headSha;
+
+/**
+ * The `plot/review` state a decision may act on for a row: the judgment where
+ * one holds for the head, `'unchecked'` where the rollup reads `success` or
+ * `failure` on the head and none does, and the rollup's own state otherwise.
+ *
+ * @param row - the stored row.
+ * @returns the trusted state, `'unchecked'`, or `undefined` for a row never asked.
+ */
+export const trustedReview = (row: ReviewReading): NonNullable<PrIndexRow['plotReviewJudged']> | 'unchecked' | undefined => {
+  if (row.plotReviewJudged !== undefined && row.headSha !== undefined && row.plotReviewCheckedSha === row.headSha) {
+    return row.plotReviewJudged;
+  }
+  return needsReviewJudgment(row) ? 'unchecked' : row.plotReview;
+};
 
 /**
  * Whether the reading was judged against a trusted writer.

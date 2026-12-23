@@ -16,9 +16,9 @@ import {
   type CountedSlice,
   type DeliveryInput,
   type DeliveryReadings,
-  type FleetReading,
+  type Pulse,
   type WorkItemReading,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 const input: DeliveryInput = { mine: 'off', autoReview: true, correctionBudget: 2 };
 const item = (over: Partial<WorkItemReading> & { id: string }): WorkItemReading => ({ kind: 'slice', ownership: 'mine', ...over });
@@ -103,12 +103,9 @@ const slice = (name: string, verdict: SliceVerdict, branches: Array<[string, Bra
   name, verdict, branches: branches.map(([b, s]) => branch(b, s)),
 });
 const PLAN = 'docs/plans/2026-11-16-p.md';
-const pulse = (slices: ReturnType<typeof slice>[]): FleetReading => ({
-  main: 'main',
-  head: 'abc',
+const pulse = (slices: ReturnType<typeof slice>[]): Pulse => ({
   plans: [{ file: '2026-11-16-p.md', slices, unreadBranchItems: [] }],
-  summary: { plans: 1, waves: slices.length, branches: 0, claimed: 0, eligible: 0, blocked: 0, deferred: 0 },
-} as unknown as FleetReading);
+} as unknown as Pulse);
 
 describe('the merge answer', () => {
   const p = pulse([

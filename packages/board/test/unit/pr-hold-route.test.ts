@@ -6,7 +6,7 @@ import { Readable } from 'node:stream';
 import { answered } from '@plot-pm/domain';
 import type { PrHoldPersonRecord, PrHoldReading } from '@plot-pm/domain/entities/pr-hold-person';
 import type { PrHoldPorts } from '@plot-pm/domain/workflows/pr-hold';
-import { handlePrHold, handlePrHoldLift, prHoldStatus } from '../../src/server/pr-hold-route.js';
+import { handlePrHold, handlePrHoldLift, prHoldStatus } from '../../src/server/pr-hold-route.ts';
 
 const AT = Date.parse('2026-12-05T21:53:00Z');
 

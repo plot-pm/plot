@@ -1,0 +1,1 @@
+../2026-12-08-a-finding-gets-a-route-inside-its-sprint.md

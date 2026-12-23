@@ -1,4 +1,4 @@
-import type { TicketLaneRow } from './ticket-lanes.js';
+import type { TicketLaneRow } from './ticket-lanes.ts';
 
 /** The fields `CreatePlanButton`/`CreateStoryButton` read, mapped from a `TicketLaneRow` rather than force-cast from one. */
 export interface TicketCardIssueRow {

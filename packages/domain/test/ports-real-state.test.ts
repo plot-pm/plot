@@ -1,16 +1,13 @@
 import { describe, it, expect } from 'vitest';
 
-import { clockSystem } from '../src/adapters/clock/clock-system.js';
-import { hostShell } from '../src/adapters/host/host-shell.js';
-import { machineSystem } from '../src/adapters/machine/machine-system.js';
-import { planStoreShell } from '../src/adapters/plan-store/plan-store-shell.js';
-import { processesShell, parseEtime } from '../src/adapters/processes/processes-shell.js';
-import { processesFiles } from '../src/adapters/processes/processes-files.js';
-import { refsGit } from '../src/adapters/refs/refs-git.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { treesGit } from '../src/adapters/trees/trees-git.js';
-import { headroomFor } from '../src/entities/machine.js';
-import { isAnswered } from '../src/port-result.js';
+import { clockSystem } from '../src/adapters/clock/clock-system.ts';
+import { hostShell } from '../src/adapters/host/host-shell.ts';
+import { planStoreShell } from '../src/adapters/plan-store/plan-store-shell.ts';
+import { processesShell, parseEtime } from '../src/adapters/processes/processes-shell.ts';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { treesGit } from '../src/adapters/trees/trees-git.ts';
+import { isAnswered } from '../src/port-result.ts';
 
 /**
  * The slice's own Done-when: the domain can be handed this repository's real
@@ -85,7 +82,7 @@ describe('PlanStore reads this repository’s plans', () => {
     expect(unknown).toEqual([]);
     // And the estate really does hold a lifecycle phase somewhere, so this is
     // not vacuous. Any lifecycle phase counts: an estate whose every plan is
-    // released or withdrawn is a finished estate, not an unread one, while a
+    // released, rejected or superseded is a finished estate, not an unread one, while a
     // parser that read nothing reports only `NONE` and `UNKNOWN`.
     expect(
       plans.value.some((plan) => plan.phase !== 'NONE' && plan.phase !== 'UNKNOWN'),
@@ -264,14 +261,6 @@ describe('Processes reads this machine’s process table', () => {
     expect(await processes.isAlive(process.pid)).toEqual({ ok: true, value: true });
   });
 
-  it('reports an absent worker as `none` rather than failing', async () => {
-    // A desk with no worker is a reading, not a broken question.
-    const processes = processesFiles(context);
-    const reading = await processes.workerState('/tmp/plot-no-such-worktree-xyz', false);
-    expect(reading.ok).toBe(true);
-    if (isAnswered(reading)) expect(reading.value.state).toBe('none');
-  });
-
   it('measures its own uptime, and reads a dead pid as null rather than zero', async () => {
     const processes = processesShell(context);
 
@@ -323,35 +312,11 @@ describe('parseEtime reads the four shapes `ps` prints', () => {
   });
 });
 
-describe('Clock and Machine answer about now and here', () => {
+describe('Clock answers about now', () => {
   it('reads a time that is a time', () => {
     const now = clockSystem().now();
     expect(now.ok).toBe(true);
     if (isAnswered(now)) expect(now.value).toBeGreaterThan(1_700_000_000_000);
-  });
-
-  it('measures a spawn cost the domain can read as headroom', async () => {
-    const machine = machineSystem(context);
-    const reading = await machine.measure(3);
-    expect(reading.ok).toBe(true);
-    if (!isAnswered(reading)) return;
-    expect(reading.value.cores).toBeGreaterThan(0);
-    // The adapter measured; the DOMAIN decides. An adapter that returned a
-    // verdict would be an adapter deciding.
-    expect(['clear', 'tight', 'starved', 'unmeasured']).toContain(
-      headroomFor(reading.value.spawnCostMs),
-    );
-  });
-
-  it('refuses to measure zero samples rather than dividing by them', async () => {
-    const machine = machineSystem(context);
-    expect(await machine.measure(0)).toEqual({ ok: false, why: 'failed' });
-  });
-
-  it('names this machine', async () => {
-    const named = await machineSystem(context).hostname();
-    expect(named.ok).toBe(true);
-    if (isAnswered(named)) expect(named.value.length).toBeGreaterThan(0);
   });
 });
 
@@ -366,9 +331,11 @@ describe('Host reads the git host', () => {
     // The operation this slice added to plot-host.sh. `unknown` is a payload:
     // every caller of this is deciding whether to remove something, so a host
     // that cannot be asked must not answer `not-merged`.
-    const answer = await hostShell(context).prMerged('branch/that-never-existed-xyz');
+    // A `feature/` name, because GitHub ignores `head=` for a `branch/` prefix
+    // (#4241); a branch that never existed never reads `merged`.
+    const answer = await hostShell(context).prMerged('feature/that-never-existed-xyz');
     if (isAnswered(answer)) {
-      expect(['merged', 'not-merged', 'unknown']).toContain(answer.value);
+      expect(['not-merged', 'unknown']).toContain(answer.value);
     } else {
       // A machine without host credentials cannot reach the host, and the port
       // says so rather than guessing. Which of the two refusals it gives is the
@@ -380,7 +347,7 @@ describe('Host reads the git host', () => {
       // again — which is the defect the two tests above were just fixed for.
       expect(['failed', 'unaskable']).toContain(answer.why);
     }
-  });
+  }, 30_000);
 
   it('answers for its own limit, and every reading says how it knows', async () => {
     // AGAINST THE REAL HOST, so the header path is exercised rather than
@@ -407,37 +374,15 @@ describe('Host reads the git host', () => {
       // reports no spend against one either.
       if (reading.basis === 'predicted') expect(reading.limit).toBeGreaterThan(0);
     }
-  });
+  }, 30_000);
 });
 
-describe('the package exposes the ports and hides the adapters', () => {
-  it('exports every port as a type, the Machine port disambiguated', async () => {
-    // A type-only assertion: these compile or they do not, and `tsc --noEmit`
-    // in CI is what runs it. The entity and the port share the name `Machine`
-    // because DESIGN-ports.md names a port for what it is asked ABOUT — so the
-    // barrel renames one and each file keeps the name its own spec gives it.
-    const index: typeof import('../src/index.js') = await import('../src/index.js');
-    type Ports = [
-      import('../src/index.js').PlanStore,
-      import('../src/index.js').Refs,
-      import('../src/index.js').Host,
-      import('../src/index.js').Tracker,
-      import('../src/index.js').Processes,
-      import('../src/index.js').Trees,
-      import('../src/index.js').Clock,
-      import('../src/index.js').MachinePort,
-    ];
-    const declared: Ports[number] extends never ? never : true = true;
-    expect(declared).toBe(true);
-    // The entity keeps its own name alongside the port.
-    expect(index.headroomFor(1)).toBe('clear');
-  });
-
+describe('the package hides the adapters', () => {
   it('keeps the adapters off the barrel', async () => {
     // An `export *` from adapters/ would put node:child_process on the import
     // graph of every module that reads an entity, making the purity boundary
     // depend on tree-shaking rather than on the module graph.
-    const index = await import('../src/index.js');
+    const index = await import('../src/index.ts');
     expect(Object.keys(index)).not.toContain('runScript');
     expect(Object.keys(index)).not.toContain('hostShell');
   });

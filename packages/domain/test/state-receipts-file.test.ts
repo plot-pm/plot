@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { stateReceiptsFile } from '../src/adapters/state-receipts/state-receipts-file.js';
+import { stateReceiptsFile } from '../src/adapters/state-receipts/state-receipts-file.ts';
 
 const oidOf = (content: string): string => {
   const bytes = Buffer.from(content, 'utf8');

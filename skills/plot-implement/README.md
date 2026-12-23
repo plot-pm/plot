@@ -38,20 +38,8 @@ distinction.
   so a brief that lists the repo gates says to offset new shell lines in the
   same change. The gate counts commands, so joining statements is not an
   offset. Step 4's tier is unchanged: the paragraph is template text.
-- **`--brief-only` stops at the brief.** The flag runs the preflight, the
-  brief and the `Started:` record, and skips step 3 completely: no
-  checkout, no claim push, no worktree. It is what the board asks for on
-  every dispatch (`composeImplementPrompt` in
-  `packages/board/src/server/implement.ts`), because the claim belongs to
-  the agent that takes the slice up rather than to the step that prepares
-  it. Measured 2026-10-01: a claim this step pushed was worked by nobody —
-  `claimedBranches` reads every remote branch as claimed, so the queue
-  dropped three slices and they sat with no worker until a person released
-  their refs; the leftover worktree then blocked the agent the branch was
-  finally handed to (#1151). Run by a person without the flag, step 3 is
-  unchanged: that claim is legitimate, it belongs to the session that
-  pushed it, and a supervisor never works it.
-- **`--at <sha>` reads the plan at a commit.** fleetd's brief ask passes the sha of `origin/<default branch>` that its dispatch gate read, and step 1 reads the plan with `git show <sha>:<plan file>` after `git cat-file -e <sha>`. The ask runs in the main checkout, and only an operator's fetch and merge moves that working tree. Measured on origin/main: `jenkins-sha-runs-build-status-fails` (approved 2026-11-03 16:33:41Z) and `plot-fleetctl-stop-ignores-dry-run` (approved 2026-11-04 18:08:38Z) each got a brief run that read the plan as not approved, and each stayed `held on no-brief` for hours.
+- **`--brief-only` stops at the brief.** The flag runs the preflight, the brief and the `Started:` record, and skips step 3 completely: no checkout and no claim push. Step 4 books the brief and the `Started:` record in one commit, in a disposable worktree cut from `origin/<default branch>` or from `origin/<name>` with `--branch <name>`, so the checkout the run works in stays as it was. It is what the board's Implement route asks for (`composeImplementPrompt` in `packages/board/src/server/implement-run.ts`), because nobody works on a branch that the run pushes: every remote branch reads as a claim. The person who implements the slice creates and pushes the branch. Run by a person without the flag, step 3 is unchanged: that claim is legitimate, and it belongs to the session that pushed it.
+- **`--at <sha>` reads the plan at a commit.** Step 1 reads the plan with `git show <sha>:<plan file>` after `git cat-file -e <sha>`, so a run in a checkout whose working tree holds an older plan text reads the plan as that commit holds it.
 - Reads the plan's recorded `Review:`/`Impl:` answers via
   `plot-plan-meta.sh`; never re-decides them.
 - Requires phase `approved`; refuses Draft with a pointer to

@@ -4,9 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Page } from 'playwright';
-import { expandAgentFolds, boxedDir } from '../helpers.mjs';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
-import type { Fleet } from '../../src/contract/schema.js';
+import { expandAgentFolds, boxedDir } from '../helpers.ts';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
+import type { Fleet } from '../../src/contract/schema.ts';
 
 // EVERY TEMP PATH THIS FILE CREATES, REMOVED BY THE EXACT NAME `mkdtempSync`
 // RETURNED. This file created sandboxes and removed none, so each run left them
@@ -18,7 +18,7 @@ import type { Fleet } from '../../src/contract/schema.js';
 // which is what a teardown racing a still-running child throws.
 //
 // Never a glob and never a prefix sweep over the shared temp directory.
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 const trackTemp = <T extends string>(dir: T): T => {
   trackedTempPaths.push(dir);
   return dir;
@@ -56,8 +56,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.resolve(here, '../fixtures/tiny-garden');
 const VIEWPORT = { width: 1280, height: 900 };
 
-/** The approved-but-unstarted card: the one that carries `Start work`. */
-const STARTABLE = 'Fix the leaky soaker hose';
 /** A Draft card with a plan PR: the one whose `Approve` names a number. */
 const DRAFT_WITH_PR = 'Plant heirloom tomatoes';
 
@@ -123,21 +121,13 @@ describe('the acting buttons carry a spinner while they act', () => {
         contentType: 'application/json',
         body: JSON.stringify({ state: 'running' }),
       }));
-    await page.getByText(STARTABLE).waitFor({ timeout: 10_000 });
+    await page.getByText(DRAFT_WITH_PR).waitFor({ timeout: 10_000 });
     return page;
   }
 
   const cardFor = (page: Page, title: string) => page.locator('article', { hasText: title });
   const spinnerIn = (page: Page, title: string) =>
     cardFor(page, title).locator('[data-acting-spinner]');
-
-  /** Click `Start work` and wait until the button is genuinely in flight. */
-  async function startWork(page: Page) {
-    const card = cardFor(page, STARTABLE);
-    await card.getByRole('button', { name: 'Start work' }).click();
-    await card.getByRole('button', { name: /starting…/ }).waitFor({ timeout: 10_000 });
-    return card;
-  }
 
   /** Arm and run `Approve`, and wait until the button is genuinely in flight. */
   async function approve(page: Page) {
@@ -161,30 +151,11 @@ describe('the acting buttons carry a spinner while they act', () => {
     // which is the same lie as no spinner at all, told the other way round.
     const page = await openBoard();
     try {
-      await cardFor(page, STARTABLE).getByRole('button', { name: 'Start work' })
+      await cardFor(page, DRAFT_WITH_PR).getByRole('button', { name: 'Approve' })
         .waitFor({ timeout: 10_000 });
-      expect(await spinnerIn(page, STARTABLE).count()).toBe(0);
       expect(await spinnerIn(page, DRAFT_WITH_PR).count()).toBe(0);
       // Nowhere on the board at all, before anything has been clicked.
       expect(await page.locator('[data-acting-spinner]').count()).toBe(0);
-    } finally {
-      await page.close();
-    }
-  });
-
-  it('Start work: an IN-FLIGHT button carries a spinner, and it moves', async () => {
-    const page = await openBoard();
-    try {
-      await startWork(page);
-      const spinner = spinnerIn(page, STARTABLE);
-      await expect.poll(() => spinner.count()).toBe(1);
-      // Present is not enough: a marker that never moves is a dot, and the
-      // whole point of a spinner on a button is that it says an answer is
-      // coming rather than that something is merely alive.
-      expect(await animating(spinner)).toBe(true);
-      const box = await spinner.boundingBox();
-      expect(box?.width ?? 0).toBeGreaterThan(0);
-      expect(box?.height ?? 0).toBeGreaterThan(0);
     } finally {
       await page.close();
     }
@@ -208,30 +179,30 @@ describe('the acting buttons carry a spinner while they act', () => {
     // label in favour of the marker would leave that reader with nothing.
     const page = await openBoard();
     try {
-      const card = await startWork(page);
-      expect(await card.getByRole('button', { name: /starting…/ }).count()).toBe(1);
+      const card = await approve(page);
+      expect(await card.getByRole('button', { name: /approving…/ }).count()).toBe(1);
     } finally {
       await page.close();
     }
   });
 
   it('THE SPINNER IS ARIA-HIDDEN — the state is announced once, not three times', async () => {
-    // Already announced twice: the label reads `starting…` and `aria-busy` is
+    // Already announced twice: the label reads `approving…` and `aria-busy` is
     // set, both landed in earlier waves. A marker that announced itself would
     // say the same thing a third time.
     const page = await openBoard();
     try {
-      const card = await startWork(page);
-      const spinner = spinnerIn(page, STARTABLE);
+      const card = await approve(page);
+      const spinner = spinnerIn(page, DRAFT_WITH_PR);
       await expect.poll(() => spinner.count()).toBe(1);
       expect(await spinner.getAttribute('aria-hidden')).toBe('true');
 
-      const button = card.getByRole('button', { name: /starting…/ });
+      const button = card.getByRole('button', { name: /approving…/ });
       expect(await button.getAttribute('aria-busy')).toBe('true');
       // The accessible name is the WORD and nothing the marker contributed:
       // the spinner is an empty box, so it adds no text either way, and this
       // pins that a later implementation cannot slip a "loading" string in.
-      expect((await button.textContent())?.trim()).toBe('starting…');
+      expect((await button.textContent())?.trim()).toBe('approving…');
     } finally {
       await page.close();
     }
@@ -242,14 +213,15 @@ describe('the acting buttons carry a spinner while they act', () => {
     // exactly when the click resolves — never on a timer of its own.
     const page = await openBoard();
     try {
-      const card = cardFor(page, STARTABLE);
-      const button = card.getByRole('button', { name: 'Start work' });
+      const card = cardFor(page, DRAFT_WITH_PR);
+      const button = card.getByRole('button', { name: 'Approve' });
       await button.waitFor({ timeout: 10_000 });
       const idle = await button.evaluate((el) => Number(getComputedStyle(el).opacity));
       expect(idle).toBe(1);
 
       await button.click();
-      const pending = card.getByRole('button', { name: /starting…/ });
+      await card.getByRole('button', { name: /merges PR #146/ }).click();
+      const pending = card.getByRole('button', { name: /approving…/ });
       await pending.waitFor({ timeout: 10_000 });
       const dimmed = await pending.evaluate((el) => Number(getComputedStyle(el).opacity));
       expect(dimmed).toBeLessThan(1);
@@ -263,24 +235,24 @@ describe('the acting buttons carry a spinner while they act', () => {
 
   it('and it RETURNS to full contrast when the click resolves', async () => {
     // The pairing for the assertion above: dimming that never lifts passes it
-    // and leaves the board looking permanently disabled. `/api/dispatch` fails
-    // here, which is the one resolution this fixture can produce on its own —
-    // the garden is not a git repo, so no pulse ever confirms a success.
+    // and leaves the board looking permanently disabled. `/api/approve` fails
+    // here, which is a resolution this fixture can produce on its own.
     const page = await openBoard();
     try {
-      await page.unroute('**/api/dispatch');
-      await page.route('**/api/dispatch', (route) =>
+      await page.unroute('**/api/approve');
+      await page.route('**/api/approve', (route) =>
         route.fulfill({
           status: 500,
           contentType: 'application/json',
-          body: JSON.stringify({ error: 'the dispatcher refused' }),
+          body: JSON.stringify({ error: 'the approval refused' }),
         }));
-      const card = cardFor(page, STARTABLE);
-      await card.getByRole('button', { name: 'Start work' }).click();
+      const card = cardFor(page, DRAFT_WITH_PR);
+      await card.getByRole('button', { name: 'Approve' }).click();
+      await card.getByRole('button', { name: /merges PR #146/ }).click();
       // Back to the idle label, and with it the idle contrast and no marker.
-      const button = card.getByRole('button', { name: 'Start work' });
+      const button = card.getByRole('button', { name: 'Approve' });
       await expect.poll(() => button.count(), { timeout: 10_000 }).toBe(1);
-      await expect.poll(() => spinnerIn(page, STARTABLE).count()).toBe(0);
+      await expect.poll(() => spinnerIn(page, DRAFT_WITH_PR).count()).toBe(0);
       expect(await button.evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
     } finally {
       await page.close();
@@ -295,8 +267,8 @@ describe('the acting buttons carry a spinner while they act', () => {
     // this inherits rather than re-decides.
     const page = await openBoard({ reducedMotion: 'reduce' });
     try {
-      await startWork(page);
-      const spinner = spinnerIn(page, STARTABLE);
+      await approve(page);
+      const spinner = spinnerIn(page, DRAFT_WITH_PR);
       await expect.poll(() => spinner.count()).toBe(1);
       expect(await animating(spinner)).toBe(false);
 
@@ -318,8 +290,8 @@ describe('the acting buttons carry a spinner while they act', () => {
     // nothing a reader relies on.
     const page = await openBoard({ reducedMotion: 'reduce' });
     try {
-      const card = await startWork(page);
-      const button = card.getByRole('button', { name: /starting…/ });
+      const card = await approve(page);
+      const button = card.getByRole('button', { name: /approving…/ });
       expect(await button.count()).toBe(1);
       expect(await button.getAttribute('aria-busy')).toBe('true');
     } finally {
@@ -328,34 +300,35 @@ describe('the acting buttons carry a spinner while they act', () => {
   });
 
   it('THE REF LATCH STILL HOLDS — two clicks in one tick are still one request', async () => {
-    // This wave edits the same files as #173 and adds only a visual layer. A
-    // spinner that re-rendered the button in a way that reset the latch would
-    // pass every assertion above and quietly restore the double-dispatch.
+    // A spinner that re-rendered the button in a way that reset the latch would
+    // pass every assertion above and quietly restore the double request.
     const page = await openBoard();
     const posts: string[] = [];
     page.on('request', (req) => {
       if (req.method() === 'POST') posts.push(new URL(req.url()).pathname);
     });
     try {
-      await cardFor(page, STARTABLE).getByRole('button', { name: 'Start work' })
-        .waitFor({ timeout: 10_000 });
+      const card = cardFor(page, DRAFT_WITH_PR);
+      await card.getByRole('button', { name: 'Approve' }).click();
+      await card.getByRole('button', { name: /merges PR #146/ }).waitFor({ timeout: 10_000 });
       await page.evaluate(() => {
         const el = [...document.querySelectorAll<HTMLElement>('article button')]
-          .find((n) => (n.textContent ?? '').includes('Start work'));
-        if (!el) throw new Error('no Start work button');
+          .find((n) => /merges PR #146/.test(n.textContent ?? ''));
+        if (!el) throw new Error('no armed Approve button');
         el.click();
         el.click();
       });
-      await expect.poll(() => posts.filter((p) => p === '/api/dispatch').length,
+      await expect.poll(() => posts.filter((p) => p === '/api/approve').length,
         { timeout: 5_000 }).toBe(1);
       await page.waitForTimeout(500);
-      expect(posts.filter((p) => p === '/api/dispatch')).toHaveLength(1);
+      expect(posts.filter((p) => p === '/api/approve')).toHaveLength(1);
       // And the spinner is on the ONE button that is acting.
       expect(await page.locator('[data-acting-spinner]').count()).toBe(1);
     } finally {
       await page.close();
     }
   });
+
 });
 
 /**

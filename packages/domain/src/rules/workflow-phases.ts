@@ -1,7 +1,7 @@
-import type { StoryStatus } from '../entities/story.js';
-import { StoryStatusSchema } from '../entities/story.js';
-import type { WorkflowName } from '../entities/workflow.js';
-import type { Phase } from '../entities/workflow.js';
+import type { StoryStatus } from '../entities/story.ts';
+import { StoryStatusSchema } from '../entities/story.ts';
+import type { WorkflowName } from '../entities/workflow.ts';
+import type { Phase } from '../entities/workflow.ts';
 
 /** A plan state a phase can hold. `rejected` and `superseded` are absent: no phase holds them. */
 export type DeclarablePlanState = 'draft' | 'design' | 'approved' | 'delivered' | 'released';
@@ -35,8 +35,8 @@ export type PhaseMapResult =
   | { ok: true; map: PhaseMap }
   | { ok: false; refusal: PhaseMapRefusal };
 
-/** The map a repository gets when it declares no `Workflow phases` key. */
-export const DEFAULT_PHASE_MAP: PhaseMap = [
+/** The map a repository gets when it declares no `Workflow phases` key. Each name is a {@link Phase}. */
+export const DEFAULT_PHASE_MAP: readonly (PhaseEntry & { name: Phase })[] = [
   { name: 'Discovery', plan: [], story: [...StoryStatusSchema.options] },
   { name: 'Design', plan: ['draft', 'design'], story: [] },
   { name: 'Development', plan: ['approved'], story: [] },
@@ -51,7 +51,8 @@ const refuse = (entry: string, reason: string): PhaseMapResult => ({ ok: false, 
  *
  * Entries are separated by `;` and each is `<name> = <member>, <member>, …`. A member is
  * `plan:<state>` or `story:<status>`; `story:*` stands for every status. Blank entries are
- * ignored. Any other malformed entry is refused, naming the entry and the reason.
+ * ignored. A phase name holding a comma is refused. Any other malformed entry is refused,
+ * naming the entry and the reason.
  *
  * @param value - the config value.
  * @returns the phases in declared order, or the first refusal.
@@ -70,6 +71,7 @@ export const parsePhaseMap = (value: string): PhaseMapResult => {
     if (at < 0) return refuse(raw, 'missing "=" between the phase name and its members');
     const name = raw.slice(0, at).trim();
     if (!name) return refuse(raw, 'the phase name is empty');
+    if (name.includes(',')) return refuse(raw, `the phase name "${name}" holds a comma, which separates members`);
     if (names.has(name)) return refuse(raw, `the phase "${name}" is declared twice`);
     names.add(name);
     const members = raw.slice(at + 1).split(',').map((member) => member.trim());
@@ -83,6 +85,9 @@ export const parsePhaseMap = (value: string): PhaseMapResult => {
       const kind = colon < 0 ? '' : member.slice(0, colon).trim();
       const word = colon < 0 ? '' : member.slice(colon + 1).trim();
       if (kind !== 'plan' && kind !== 'story') {
+        if (kind.toLowerCase() === 'plan' || kind.toLowerCase() === 'story') {
+          return refuse(raw, `member "${member}" has the prefix "${kind}", which is case-sensitive; use "plan:" or "story:"`);
+        }
         return refuse(raw, `member "${member}" lacks a "plan:" or "story:" prefix`);
       }
       if (word === '') return refuse(raw, `member "${member}" names nothing after the prefix`);
@@ -96,7 +101,7 @@ export const parsePhaseMap = (value: string): PhaseMapResult => {
         }
         const state = word as DeclarablePlanState;
         const owner = planOwner.get(state);
-        if (owner !== undefined) return refuse(raw, `plan:${state} is already held by "${owner}"`);
+        if (owner !== undefined) return refuse(raw, `plan:${state} is held by both "${owner}" and "${name}"`);
         planOwner.set(state, name);
         plan.push(state);
         continue;
@@ -112,7 +117,7 @@ export const parsePhaseMap = (value: string): PhaseMapResult => {
       }
       for (const status of statuses) {
         const owner = storyOwner.get(status);
-        if (owner !== undefined) return refuse(raw, `story:${status} is already held by "${owner}"`);
+        if (owner !== undefined) return refuse(raw, `story:${status} is held by both "${owner}" and "${name}"`);
         storyOwner.set(status, name);
         story.push(status);
       }
@@ -133,11 +138,19 @@ export interface PlanPhaseReadings {
 }
 
 /**
+ * The plan states in which a tracer plan reads in the phase holding `plan:design`.
+ *
+ * A tracer plan in any other state reads in the phase holding that state, or in no phase.
+ */
+export const TRACER_DESIGN_STATES = ['draft', 'design', 'approved', 'delivered'] as const;
+
+/**
  * The phase a plan reads in.
  *
- * A tracer plan reads in the phase holding `plan:design` in every state but `released`, and in
- * its state's own phase when no phase holds that. A deliverable plan reads in the phase holding `plan:delivered`, and in its state's own phase
- * when no phase holds that.
+ * A tracer plan in one of {@link TRACER_DESIGN_STATES} reads in the phase holding `plan:design`,
+ * and in its state's own phase when no phase holds that. A tracer plan in any other state reads
+ * in the phase holding that state, or in none. A deliverable plan reads in the phase holding
+ * `plan:delivered`, and in its state's own phase when no phase holds that.
  *
  * @param map - the declared phases.
  * @param readings - the plan's state and deliverability.
@@ -146,7 +159,7 @@ export interface PlanPhaseReadings {
 export const phaseOfPlan = (map: PhaseMap, readings: PlanPhaseReadings): string | null => {
   const holding = (state: string): string | null =>
     map.find((entry) => (entry.plan as readonly string[]).includes(state))?.name ?? null;
-  if (readings.tracer && readings.state !== 'released') {
+  if (readings.tracer && (TRACER_DESIGN_STATES as readonly string[]).includes(readings.state)) {
     const design = holding('design');
     if (design !== null) return design;
   }
@@ -289,8 +302,10 @@ const WORKFLOW_ACTS_ON: readonly (readonly [WorkflowName, readonly DeclarablePla
  * @param map - the declared phases.
  * @returns the workflows per phase name, every declared phase present.
  */
-export const phaseWorkflows = (map: PhaseMap): Record<string, readonly WorkflowName[]> => {
-  const result: Record<string, WorkflowName[]> = Object.fromEntries(map.map((entry) => [entry.name, []]));
+export const phaseWorkflows = <N extends string>(
+  map: readonly (PhaseEntry & { name: N })[],
+): Record<N, readonly WorkflowName[]> => {
+  const result = Object.fromEntries(map.map((entry): [N, WorkflowName[]] => [entry.name, []])) as Record<N, WorkflowName[]>;
   for (const [workflow, states] of WORKFLOW_ACTS_ON) {
     const owner = map.find((entry) => entry.plan.some((state) => states.includes(state)));
     if (owner) result[owner.name]!.push(workflow);

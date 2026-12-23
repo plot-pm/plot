@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXIT, pairsOf, parseReadings, proofOf, run } from '../../src/server/entry/merge-subject.js';
+import { EXIT, pairsOf, parseReadings, proofOf, run } from '../../src/server/entry/merge-subject.ts';
 
 /**
  * A MERGE SUBJECT IS KEYED BY PLAN — the bundle's own contract.
@@ -173,7 +173,7 @@ describe('the pairs needing an ancestry test', () => {
   });
 
   it('accepts any owner where the origin is a local path', () => {
-    // `fleet.test.mjs:845-900` runs against a bare local origin, and this is
+    // `fleet.test.ts:845-900` runs against a bare local origin, and this is
     // the reading that keeps its answer.
     const { lines } = output(['pairs'], readings({
       origin: '/srv/git/repo.git',

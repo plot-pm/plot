@@ -21,7 +21,7 @@ Only supports the Delivered→Approved transition. For reversing other phases (A
 
 Created after the W10 sprint do-over retro revealed that `prod-config` was delivered with only 2/7 branches built. The manual rejection (commit `696bcd6` in qubert) established the pattern that this skill codifies.
 
-See [the retro report](../../docs/retros/W10-doover-retro.md) and [plot/README.md](../plot/README.md) for context.
+See the retro report in qubert (`docs/retros/W10-doover-retro.md`, not in this repository) and [plot/README.md](../plot/README.md) for context.
 
 ## Known Gaps
 

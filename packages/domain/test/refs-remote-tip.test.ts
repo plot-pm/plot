@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { refsGit } from '../src/adapters/refs/refs-git.js';
-import { refsRemoteGit } from '../src/adapters/refs/refs-remote-git.js';
-import { tempDirs } from './fixtures/temp-dirs.js';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
+import { refsRemoteGit } from '../src/adapters/refs/refs-remote-git.ts';
+import { tempDirs } from './fixtures/temp-dirs.ts';
 
 const tempDir = tempDirs();
 
@@ -209,6 +209,21 @@ describe('refsRemoteGit.claimBranch', () => {
 
     const second = await refs().claimBranch('bug/main-repair-abc', pushedSha);
     expect(second).toEqual({ ok: true, value: 'lost' });
+  });
+
+  it('loses over a branch that exists with no commit of its own, at the base', async () => {
+    git(clone, ['push', '--quiet', 'origin', `${pushedSha}:refs/heads/bug/claim-over-bare`]);
+    const result = await refs().claimBranch('bug/claim-over-bare', pushedSha);
+    expect(result).toEqual({ ok: true, value: 'lost' });
+    expect(git(origin, ['rev-parse', 'refs/heads/bug/claim-over-bare']).trim()).toBe(pushedSha);
+  });
+
+  it('loses over a branch that exists with no commit of its own, at an older base', async () => {
+    const newer = git(clone, ['commit-tree', `${pushedSha}^{tree}`, '-p', pushedSha, '-m', 'newer']).trim();
+    git(clone, ['push', '--quiet', 'origin', `${pushedSha}:refs/heads/bug/claim-over-old-bare`]);
+    const result = await refs().claimBranch('bug/claim-over-old-bare', newer);
+    expect(result).toEqual({ ok: true, value: 'lost' });
+    expect(git(origin, ['rev-parse', 'refs/heads/bug/claim-over-old-bare']).trim()).toBe(pushedSha);
   });
 
   it('fails where the base commit does not exist', async () => {

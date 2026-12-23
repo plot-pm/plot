@@ -1,5 +1,5 @@
-import type { Ref } from '../entities/card-facts.js';
-import type { StoryStatus } from '../entities/story.js';
+import type { Ref } from '../entities/card-facts.ts';
+import type { StoryStatus } from '../entities/story.ts';
 
 /**
  * What a story's `issue:` value names, read against this repository.

@@ -1,11 +1,11 @@
 import { spawn } from 'node:child_process';
 
-import type { PortResult } from '../../port-result.js';
-import type { HostAnswer, ScriptOptions, Scripts, StartedRun } from '../../ports/scripts.js';
-import { EXIT_OK, EXIT_PARTIAL, EXIT_QUOTA, EXIT_SECONDARY, EXIT_UNASKABLE } from '../host-exit.js';
-import { killGroup, runProcess, runScript, runScriptSync } from '../run-script.js';
-import { FIXED_ENV_KEYS, processAnswers, withFixedEnv, type FixedAnswers } from '../git-dirs/git-dirs.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
+import type { PortResult } from '../../port-result.ts';
+import type { HostAnswer, ScriptOptions, Scripts, StartedRun } from '../../ports/scripts.ts';
+import { EXIT_OK, EXIT_PARTIAL, EXIT_QUOTA, EXIT_SECONDARY, EXIT_UNASKABLE } from '../host-exit.ts';
+import { killGroup, runProcess, runScript, runScriptSync } from '../run-script.ts';
+import { FIXED_ENV_KEYS, processAnswers, withFixedEnv, type FixedAnswers } from '../git-dirs/git-dirs.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
 
 /** `env` without the variables that name this process's checkout. */
 const withoutFixedEnv = (env: NodeJS.ProcessEnv): Record<string, string> =>
@@ -160,8 +160,8 @@ export const scriptsShell = (context: ShellContext, answers: FixedAnswers = proc
       // branches it claimed; `plot-approve.sh` explains its refusal across
       // several stderr lines. Folding either into a `PortResult` would discard
       // the claim or the reason, so both streams travel with the code.
-      // A `.mjs` helper runs under this process's own Node; `bash` cannot run it.
-      const interpreter = script.endsWith('.mjs') ? process.execPath : 'bash';
+      // A `.mjs` bundle or `.ts` helper runs under this process's own Node; `bash` cannot run it.
+      const interpreter = /\.(?:mjs|ts)$/.test(script) ? process.execPath : 'bash';
       const run = await runProcess(
         interpreter,
         [scriptPath(context, script), ...args],
@@ -179,7 +179,7 @@ export const scriptsShell = (context: ShellContext, answers: FixedAnswers = proc
       const env = elsewhere
         ? { ...withoutFixedEnv(process.env), ...options.env, PLOT_REPO_ROOT: options.cwd as string }
         : startEnv(script, options.env, answers.heldScriptEnv(context.repoRoot));
-      const child = spawn(script.endsWith('.mjs') ? process.execPath : 'bash', [scriptPath(context, script), ...args], {
+      const child = spawn(/\.(?:mjs|ts)$/.test(script) ? process.execPath : 'bash', [scriptPath(context, script), ...args], {
         cwd: elsewhere ? options.cwd : context.repoRoot,
         detached: true,
         stdio,
@@ -202,7 +202,7 @@ export const scriptsShell = (context: ShellContext, answers: FixedAnswers = proc
       return new Promise<void>((resolve, reject) => {
         // DETACHED, so the script leads its own process group and a timeout
         // can end the subshells and children it started, not only `bash`.
-        const child = spawn(script.endsWith('.mjs') ? process.execPath : 'bash', [scriptPath(context, script), ...args], {
+        const child = spawn(/\.(?:mjs|ts)$/.test(script) ? process.execPath : 'bash', [scriptPath(context, script), ...args], {
           cwd: context.repoRoot,
           detached: true,
           ...(env ? { env: { ...process.env, ...env } } : {}),

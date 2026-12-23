@@ -1,0 +1,34 @@
+# Cost juror: a-plan-card-names-its-declared-author
+
+Position: amend
+
+Lens: cost. That means what the change spends, its blast radius beyond the named files, and what a user can misread. All readings are from the worktree at `c071381c4`.
+
+## 1. What the change spends, and whether each cost is measured
+
+- **"so the change adds no git call"**: confirmed. `board.ts:2769-2770` reads `refs.planAuthors` once per build. Branch-only plans take `branchAuthors` (`board.ts:2630-2632`, `:2971-2973`), and `:3081` merges in the foreign source's authors. `board.ts:3358-3359` already sets `card.author`. The change adds one field to the `planCardFacts` readings and one map lookup per card. It adds no spawn and no host call. The `People` directory already reaches `planFactsOf` through `factsExtras` (`board.ts:3475-3519`, `directory`), so the new code reads no new config. None found.
+- **CI cost**: the cost is domain and board unit tests. The plan lists them, and they cover the new branches that the 100 % domain branch gate requires. The plan adds no browser test and no e2e test. This is proportionate. None found.
+- **Render cost**: one more ternary arm in `presentAssignees`. None found.
+
+## 2. Blast radius beyond the named files
+
+- **`facts.ownership.assignees` has one reader.** Only `card-presentation.ts:735` reads it. Grepping `packages/*/src` finds no queue, count or "needs an owner" list that is built from plan `facts.ownership`. The `unassigned` counts in `AgentList.tsx:1011`, `TicketsSection.tsx` and `waiting-view.ts` count tickets and never plans. The *mine* filter reads the raw `card.assignee`, `card.author` and `card.approver` (`mine-filter.ts:147,170`; `ownership.ts:344`), and it counts the author already. No filter or count shrinks. `[question-mine-filter]` and its recommendation are sound. None found.
+- **Existing fixtures stay unchanged.** `plan-card-grammar.browser.test.ts` asserts `Unassigned` on `#plan-cold`. `plan-card-renders-safely.test.ts:31` and `plan-and-story-cards-carry-owner.test.ts:53-60` assert the same on cards with no `author`. None of them sets an author together with a directory that declares it. The browser and catalogue snapshots keep their answer. None found.
+- **A third owner rule exists, and the plan does not name it.** The plan says *"Two rules answer whose plan is this"* and *"so the two rules cannot disagree on what counts as declared"*. `packages/board/src/app/lib/agent-rows/delivery-row-facts.ts:69-75` (`ownerOf`) is a third rule: `assignee || approver || author`, as written and without `declaresSpelling`. The shared `declaredPerson` helper does not reach it, so a delivery row can still name an undeclared author or a bot that the card and `planOwner` refuse. Severity: **misleads**. Amend: name `ownerOf` in Motivation, and either bring it into scope or record it as left out, with the reason.
+- **The stated reason for keeping one branch is wrong.** The plan says *"the schema change breaks the presentation's exhaustive match until it follows."* `presentAssignees` (`card-presentation.ts:589-591`) is a ternary chain that falls through to `label`. It does not use an exhaustive `switch`. An `authored` source with no presentation change compiles and shows the bare `@handle`. One slice is still the right size. Severity: **cosmetic**.
+
+## 3. What a user could misread
+
+- **The chip looks the same as an assignment.** `AssigneesView` (`Card.tsx:405-425`) draws the same solid initials avatar and sets `aria-label` to the same `@handle` for `assigned`, `started` and the new `authored`. Only the hover or focus tooltip (`detail`) differs. A user who scans the board, or a screen-reader user, reads "@eins78" on four Drafts as "assigned to eins78". The `started` source sets the precedent, so the plan adds no new class of confusion. Still, the plan claims *"a card tells a written assignment from a derived one"*, and that holds only in the tooltip. Severity: **misleads**, low. Amend: state that the chip and its accessible name stay the same as for an assignment and only the tooltip differs, or put the source into `label` (for example `@eins78 (author)`).
+- **Story cards present the author in another way.** `story-card-facts.ts:170-171` maps a story's frontmatter `author` to `{ source: 'assigned' }` and resolves an undeclared author as written. A plan's author would read `Authored by` and drop an undeclared one. The difference is defensible, because a story's `author:` is written text and a plan's author is git metadata. The plan does not mention it. Severity: **cosmetic**.
+- **Spelling variants of the git author do not matter here.** `planAuthors` returns `%an` and never the email address (`refs.ts:779`). On `origin/main`, the commits that added plan files have two author names, `Jan Wloka` (1050) and `Max Albrecht` (12). `People` declares both, and `parsePersonDirectory` also claims each bare handle (`person.ts:105`). All four PRs in the evidence carry the commit author `Max Albrecht`. `plot-merger[bot]` added no plan file, and an undeclared bot author shows nobody. None found.
+
+## 4. Open questions and recommendations
+
+- **`[question-branch-only]` holds the whole evidence and is not an edge case.** All four plans in Motivation (#3994 `idea/docs-site`, #3939 `idea/the-board-installs-as-an-app`, #3935 `idea/plot-runs-as-typescript-on-node-26`, #3943 `feature/the-board-serves-under-a-path`) exist only on their branches. Their author comes from the `branchAuthors` path (`board.ts:2971-2973`) and not from `refs.planAuthors` on the default branch. The plan says *"Recommendation: confirm in the slice that a branch-only card shows the same chip"*, but the slice's `tests:` list has no branch-only case, and every test it names feeds `author` straight into `planCardFacts` or `planFactsOf`. A slice can therefore pass every listed test and still not fix the four cards that motivate it. Severity: **misleads**. Amend: close the question, and add one test to the slice. The test builds a branch-only plan through the board build path with a declared branch author and asserts `assignedFrom` `authored`.
+- **`[question-order]`**: the recommendation "below `Started:`" is sound and costs nothing. None found.
+- **The tier and the size are proportionate.** The change is one branch, five source files, and unit tests only, and it carries the Could tier. The four Drafts read as unassigned, which is a display defect with no lifecycle consequence. None found.
+
+## Summary
+
+The change is cheap, and the plan reports its costs honestly. The no-git-call claim and the claim that no filter or count changes both hold. Amend three points. Test the branch-only path, because all four motivating cards use it. Name the third owner rule, `delivery-row-facts.ts` `ownerOf`, or scope it out explicitly. Admit that only the tooltip, and neither the chip nor the accessible name, marks the name as derived.

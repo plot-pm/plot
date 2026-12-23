@@ -7,16 +7,15 @@
  * This module reads the command text only, and {@link gatesMainCheckout} reads
  * the environment. The caller decides whether a directory is a linked worktree.
  */
-import { programWords, withoutComments, withoutQuotes, wordBasename } from './ci-suite.js';
-import { readShell } from './shell-reading.js';
-import { SPAWN_CONTRACT, type SpawnContractReading } from './spawn-contract.js';
+import { programWords, withoutComments, withoutQuotes, wordBasename } from './ci-suite.ts';
+import { readShell } from './shell-reading.ts';
 
 /**
  * The variable a spawn sets to `1` when its agent writes the main checkout by
  * design: the `Brief command` and the deliver, reslice, story and auto-deliver
  * runs, and the dispatch brief launch, which commit a brief, a `Started:`
- * record or a plan there. A desk worker's launch sets it empty. The implement
- * run does NOT set it (#2740, `a98afb890`, 2026-10-26, removed it there).
+ * record or a plan there. A desk worker's launch sets it empty, and the
+ * implement run does not set it.
  */
 export const MAIN_CHECKOUT_WRITER_ENV = 'PLOT_MAIN_CHECKOUT_WRITER';
 
@@ -95,16 +94,91 @@ const hasShortFlag = (word: string, letter: string): boolean =>
   /^-[a-zA-Z]+$/.test(word) && word.slice(1).includes(letter);
 
 /**
+ * The `git tag` filters that put it in list mode, where a further word is a
+ * pattern. Each takes a value. The names are words this classifier reads in a
+ * command, never a git call, so they are built from their bare words: the
+ * ancestry gate (`scripts/check-ancestry-decisions.sh`) matches the literal
+ * option text.
+ */
+const TAG_LIST_FILTERS: ReadonlySet<string> = new Set(
+  ['contains', 'no-contains', 'points-at', 'merged', 'no-merged'].map((name) => `--${name}`),
+);
+
+/** The `git tag` options whose value is the next word, or follows `=`. */
+const TAG_VALUE_OPTIONS: ReadonlySet<string> = new Set([...TAG_LIST_FILTERS, '--sort', '--format']);
+
+/** The `git tag` options that create, delete or sign a tag. */
+const TAG_WRITE_OPTIONS: ReadonlySet<string> = new Set([
+  '-d', '--delete', '-a', '--annotate', '-s', '--sign', '-u', '--local-user', '-f', '--force',
+  '-m', '--message', '-F', '--file', '-e', '--edit',
+]);
+
+/** The letters of the `git tag` write options, as they combine in one short-option word. */
+const TAG_WRITE_LETTERS = 'dasufmFe';
+
+/**
+ * Whether `git tag` with these arguments only lists tags.
+ *
+ * A write option (`-d`, `-a`, `-s`, `-u`, `-f`, `-m`, `-F`, `-e` and their long
+ * forms) makes it a write. A list filter (`--contains`, `--no-contains`,
+ * `--points-at`, `--merged`, `--no-merged`), `-n`, `-n<num>`, `-l` or `--list`
+ * makes it a read, and a further word is a pattern. Otherwise it is a read only
+ * where no positional word remains: `--sort` and `--format` take a value and do
+ * not list, so `git tag --sort=x v1` creates `v1`. Each value option skips its
+ * value word in both the `--opt v` and the `--opt=v` form.
+ *
+ * @param args - the words after `tag`.
+ * @returns true where the call lists, false where it may write.
+ */
+const tagReadsOnly = (args: readonly string[]): boolean => {
+  let listing = false;
+  let positional = false;
+  for (let i = 0; i < args.length; i += 1) {
+    const word = args[i];
+    if (!word.startsWith('-') || word === '-') {
+      positional = true;
+      continue;
+    }
+    const option = word.split('=')[0];
+    if (TAG_WRITE_OPTIONS.has(option)) return false;
+    if ([...TAG_WRITE_LETTERS].some((letter) => hasShortFlag(word, letter))) return false;
+    if (TAG_VALUE_OPTIONS.has(option) && !word.includes('=')) i += 1;
+    if (TAG_LIST_FILTERS.has(option) || option === '--list' || /^-n\d*$/.test(word) || hasShortFlag(word, 'l')) listing = true;
+  }
+  return listing || !positional;
+};
+
+/**
+ * Whether `git notes` with these arguments only reads notes: `list` or `show`
+ * is the first word after `--ref <value>` or `--ref=<value>`. Any other option
+ * before the subcommand makes it a write.
+ *
+ * @param args - the words after `notes`.
+ * @returns true where the subcommand is `list` or `show`.
+ */
+const notesReadsOnly = (args: readonly string[]): boolean => {
+  let i = 0;
+  while (i < args.length && args[i].startsWith('-')) {
+    if (args[i] === '--ref') i += 2;
+    else if (args[i].startsWith('--ref=')) i += 1;
+    else return false;
+  }
+  return args[i] === 'list' || args[i] === 'show';
+};
+
+/**
  * Whether a mutating subcommand's arguments ask only for a read:
  * `git stash list|show`; `git branch` with no write option that has no
- * argument, a list option, or `--show-current`; `git tag -l`/`--list`; `git
- * notes list|show`; `git clean -n`/`--dry-run` (a dry run mutates nothing,
- * even combined with `-f` as `-nf`); and `git fetch` whose refspec arguments
- * hold no `:` (no local ref is named to update).
+ * argument, a list option, or `--show-current`; `git tag` that lists
+ * ({@link tagReadsOnly}); `git notes list|show` ({@link notesReadsOnly});
+ * `git clean -n`/`--dry-run` (a dry run mutates nothing, even combined with
+ * `-f` as `-nf`); and `git fetch` whose refspec arguments hold no `:` (no
+ * local ref is named to update).
  */
 const readsOnly = (sub: string, args: readonly string[]): boolean => {
-  if (sub === 'stash' || sub === 'notes') return args[0] === 'list' || args[0] === 'show';
-  if (sub === 'tag') return args.some((word) => word === '-l' || word === '--list' || hasShortFlag(word, 'l'));
+  if (sub === 'stash') return args[0] === 'list' || args[0] === 'show';
+  if (sub === 'notes') return notesReadsOnly(args);
+  if (sub === 'tag') return tagReadsOnly(args);
   if (sub === 'clean') {
     if (args.some((word) => word === '-n' || word === '--dry-run' || hasShortFlag(word, 'n'))) return true;
     return !args.some((word) => word === '-f' || word === '--force' || hasShortFlag(word, 'f'));
@@ -378,6 +452,21 @@ export type GitCallEntry =
 export const gitCallsWhere = (
   command: string,
   accepts: (sub: string, args: readonly string[]) => boolean,
+): readonly GitCallEntry[] =>
+  gitCallsAny(command, (sub, args) => MUTATING_GIT_SUBCOMMANDS.has(sub) && !readsOnly(sub, args) && accepts(sub, args));
+
+/**
+ * One entry per git call `accepts` keeps, placed as {@link gitCallsWhere}
+ * places it, for any subcommand: a call need not mutate `HEAD`, the index or
+ * a local ref to be kept. `git push` writes only a remote ref, so the
+ * brief-push gate reads its calls here.
+ *
+ * @param command - the command line.
+ * @param accepts - the subcommand predicate.
+ */
+export const gitCallsAny = (
+  command: string,
+  accepts: (sub: string, args: readonly string[]) => boolean,
 ): readonly GitCallEntry[] => {
   const parts = withoutQuotes(withoutComments(withoutHeredocBodies(command))).split(SEPARATORS);
   const outer: (string | null | undefined)[] = [];
@@ -397,7 +486,7 @@ export const gitCallsWhere = (
     const runsOn = (next === '$(' || (next === '`' && !inBacktick)) && /\S$/.test(part);
     const words = `${part}${runsOn ? '$' : ''}`.trim().split(/\s+/).filter((word) => word !== '');
     const found = subAndArgsOf(words, here);
-    if (found !== undefined && MUTATING_GIT_SUBCOMMANDS.has(found.sub) && !readsOnly(found.sub, found.args) && accepts(found.sub, found.args)) {
+    if (found !== undefined && accepts(found.sub, found.args)) {
       entries.push(found.dir === undefined ? { placed: false, args: found.args } : { placed: true, dir: found.dir, args: found.args });
     }
     here = cdOf(words, here);
@@ -493,31 +582,93 @@ const writeDirsWhere = (
     }
     // A word that runs on into `$(` or a backtick is a substitution the text does not give.
     const next = parts[index + 1];
-    const runsOn = (next === '$(' || (next === '`' && !inBacktick)) && /\S$/.test(part);
+    const opensSubstitution = next === '$(' || (next === '`' && !inBacktick);
+    const runsOn = opensSubstitution && /\S$/.test(part);
     const words = `${part}${runsOn ? '$' : ''}`.trim().split(/\s+/).filter((word) => word !== '');
-    const dir = writeDirOf(words, here, accepts);
+    // A substitution after a space is an argument of its own, which `accepts` reads as `$`.
+    const judge =
+      accepts && opensSubstitution && !runsOn
+        ? (sub: string, args: readonly string[]) => accepts(sub, [...args, SUBSTITUTION])
+        : accepts;
+    const dir = writeDirOf(words, here, judge);
     if (dir !== undefined) dirs.push(dir);
     here = cdOf(words, here);
   }
   return dirs;
 };
 
-/** The `git reset` modes that update the working tree with the index, or leave both as they were. */
-const TREE_CONSISTENT_RESET_FLAGS: ReadonlySet<string> = new Set(['--hard', '--soft', '--keep', '--merge']);
+/** The `git reset` modes that update the working tree with the index and `HEAD`. */
+const TREE_CONSISTENT_RESET_FLAGS: ReadonlySet<string> = new Set(['--hard', '--keep', '--merge']);
+
+/** The word {@link writeDirsWhere} gives `accepts` for a command substitution that stands as an argument of its own. */
+const SUBSTITUTION = '$';
 
 /**
- * Whether `git reset` arguments leave the index out of step with the working
- * tree. Mixed is git's default, so the test is the absence of a tree-consistent
- * flag: `--hard`, `--soft`, `--keep` and `--merge` are consistent; `--mixed`,
- * `-q`, a commit alone and `-- <path>` are not.
+ * Whether `git reset` arguments, each word taken as written, move `HEAD`: they
+ * hold no path list and name one commit. A path list is a word after `--`, a
+ * `--pathspec-from-file` option, or a second non-option word before `--`; git
+ * reads a reset with one as an index-only reset from the commit it names. A
+ * reset with no operand moves no `HEAD`. Redirections such as `2>&1` and
+ * `> /dev/null` are no operands ({@link withoutRedirections}).
+ */
+/** A redirection word: an optional fd number or `&`, then `>`, `>>`, `>|`, `<` or `<<<`, with or without its target. */
+const REDIRECTION = /^(\d*|&)(>>?|>\||<<<|<>?)/;
+
+/** A redirection operator that stands alone, so the next word is its target. */
+const BARE_REDIRECTION = /^(\d*|&)(>>?|>\||<<<|<>?)$/;
+
+/**
+ * `git reset` arguments without their redirections, which the shell takes off
+ * before git sees the arguments. A bare operator takes the word after it as its
+ * target. The command splitter cuts `2>&1` at `&`, which leaves `2>` as the
+ * last word of the reset, with no target after it.
+ */
+const withoutRedirections = (args: readonly string[]): readonly string[] => {
+  const kept: string[] = [];
+  for (let index = 0; index < args.length; index++) {
+    const word = args[index];
+    if (!REDIRECTION.test(word)) kept.push(word);
+    else if (BARE_REDIRECTION.test(word)) index++;
+  }
+  return kept;
+};
+
+const movesHeadAsWritten = (rawArgs: readonly string[]): boolean => {
+  const args = withoutRedirections(rawArgs);
+  if (args.some((word) => word === '--pathspec-from-file' || word.startsWith('--pathspec-from-file='))) return false;
+  const end = args.indexOf('--');
+  if (end !== -1 && end < args.length - 1) return false;
+  return (end === -1 ? args : args.slice(0, end)).filter((word) => !word.startsWith('-')).length === 1;
+};
+
+/**
+ * Whether `git reset` arguments can move `HEAD` ({@link movesHeadAsWritten}).
+ * A {@link SUBSTITUTION} word can expand to no word or to one, so the
+ * arguments are read both ways, and either reading that moves `HEAD` answers
+ * true. An operand without `--` reads as a commit, as git reads it when a
+ * revision of that name exists, and a quoted word reads as an operand.
+ */
+const movesHead = (args: readonly string[]): boolean =>
+  movesHeadAsWritten(args) || movesHeadAsWritten(args.filter((word) => word !== SUBSTITUTION));
+
+/**
+ * Whether `git reset` arguments leave the working tree out of step with `HEAD`:
+ * the reset moves `HEAD` ({@link movesHead}) and names none of `--hard`,
+ * `--keep` and `--merge`. `--mixed`, `--soft` and git's default mode with one
+ * commit operand strand the tree, as does a commit a command substitution
+ * gives; `git reset`, `git reset -q`, `git reset --soft`,
+ * `git reset [<commit>] -- <path>` and `git reset <commit> <path>` do not.
  */
 const stranding = (sub: string, args: readonly string[]): boolean =>
-  sub === 'reset' && !args.some((word) => TREE_CONSISTENT_RESET_FLAGS.has(word));
+  sub === 'reset' && movesHead(args) && !args.some((word) => TREE_CONSISTENT_RESET_FLAGS.has(word));
 
 /**
- * The directory of each `git reset` in a command that moves the index without
- * the working tree (a mixed reset, including `git reset -- <path>`). Reads the
- * command the way {@link gitWriteDirs} does.
+ * The directory of each `git reset` in a command that moves `HEAD` without
+ * `--hard`, `--keep` or `--merge`, `--soft` included. A reset with no operand,
+ * or with a path list, moves no `HEAD` and is left out. A command substitution
+ * counts as a commit operand where reading it as no word or as one word
+ * moves `HEAD`. Reads the command the
+ * way {@link gitWriteDirs} does.
  *
  * @param command - the command line.
  * @returns one entry per such call: `null` for the working directory, else the
@@ -526,7 +677,8 @@ const stranding = (sub: string, args: readonly string[]): boolean =>
 export const treeStrandingResetDirs = (command: string): readonly (string | null)[] => writeDirsWhere(command, stranding);
 
 /**
- * Whether a command line runs a mixed `git reset`. See {@link treeStrandingResetDirs}.
+ * Whether a command line runs a `git reset` that moves `HEAD` without
+ * `--hard`, `--keep` or `--merge`. See {@link treeStrandingResetDirs}.
  *
  * @param command - the command line.
  * @returns whether any simple command is such a call.
@@ -540,7 +692,8 @@ export const strandsTree = (command: string): boolean => treeStrandingResetDirs(
  * there; it does not let it leave the working tree behind `HEAD`.
  *
  * @param env - the environment of the gate's process.
- * @returns whether a mixed reset in the main checkout is refused.
+ * @returns whether a `git reset` in the main checkout that moves `HEAD`
+ *   without `--hard`, `--keep` or `--merge` is refused.
  */
 export const gatesStrandingReset = (env: Readonly<Record<string, string | undefined>>): boolean => env.PLOT_UNATTENDED === '1';
 
@@ -575,106 +728,98 @@ export const gitPushCalls = (command: string): readonly (readonly string[])[] =>
 };
 
 /**
- * The desk-worktree instruction every main-checkout refusal gives, and the
- * mixed-reset paragraph both arms of {@link mainCheckoutGateOf} can trigger.
+ * The desk-worktree instruction a main-checkout refusal gives.
  *
  * @param scriptDir - the absolute directory holding the plot scripts, so the
  *   refusal names the desk helper by path.
- * @returns the lines common to both refusals.
+ * @returns the instruction's lines.
+ */
+const deskLines = (scriptDir: string): readonly string[] => [
+  `  Resolve the desk worktree first: . "${scriptDir}/plot-desk-root.sh"; plot_desk_root`,
+  '  then run this command with that path as the working directory (or `git -C <desk> ...`).',
+];
+
+/**
+ * The explanation of a `git reset` that moves `HEAD`, which both arms of
+ * {@link mainCheckoutGateOf} can trigger: every refusal carries it.
+ */
+const RESET_EXPLANATION_LINES: readonly string[] = [
+  '  A `git reset` that moves HEAD without --hard, --keep or --merge, `--soft` included, leaves the working',
+  '  tree behind HEAD, so a later commit records the reverse of the commits it skipped.',
+];
+
+/**
+ * The resets a main-checkout writer may run. Only {@link strandingResetRefusal}
+ * carries it: an unmarked agent's gate refuses every `git reset` in the main
+ * checkout, so {@link commonRefusalLines} offers none.
+ */
+const RESET_ALLOWANCE_LINES: readonly string[] = [
+  '  Allowed: `git reset -- <path>` to unstage a file, `git reset --hard <ref>` on files you own, or a re-cut',
+  '  in a disposable worktree.',
+];
+
+/**
+ * The opening, desk-worktree instruction and reset explanation of the refusal
+ * for an agent that is not a main-checkout writer. It offers no `git reset`.
+ *
+ * @param scriptDir - the absolute directory holding the plot scripts, so the
+ *   refusal names the desk helper by path.
+ * @returns the lines common to every {@link mainCheckoutWriteRefusal}.
  */
 const commonRefusalLines = (scriptDir: string): readonly string[] => [
   'plot-main-checkout-gate: this command mutates git state in the MAIN checkout, not a desk worktree,',
   '  and PLOT_UNATTENDED=1 marks the caller as an unattended agent. An unattended agent writes to its own',
   '  worktree, never to the checkout the board reads.',
   '',
-  `  Resolve the desk worktree first: . "${scriptDir}/plot-desk-root.sh"; plot_desk_root`,
-  '  then run this command with that path as the working directory (or `git -C <desk> ...`).',
+  ...deskLines(scriptDir),
   '',
-  '  A mixed `git reset` (no --hard/--soft) moves HEAD and leaves the working tree behind it, so a later',
-  '  `git add -A` commits the reverse of the commits it skipped. Allowed: `git reset --hard <ref>` on files',
-  '  you own, or a re-cut in a disposable worktree.',
+  ...RESET_EXPLANATION_LINES,
 ];
 
-/** A {@link SpawnContractReading} that proves a skew: see {@link provenSkew}. */
-type SkewedReading = 'absent' | { readonly number: number };
-
-/**
- * Whether `reading` proves this process's spawner carried a different
- * {@link SPAWN_CONTRACT} number than this gate — `absent`, or a number that
- * differs. `empty` and `unreadable` are "no information," not "stale," and
- * prove nothing: treating them as `absent` would accuse a corrupted-but-not-
- * stale environment of being a stale spawner.
- *
- * Narrows to {@link SkewedReading} so {@link spawnerSkewLines} never has to
- * handle the `empty`/`unreadable` cases this function has already ruled out.
- */
-const provenSkew = (reading: SpawnContractReading): reading is SkewedReading =>
-  reading === 'absent' || (typeof reading === 'object' && reading.number !== SPAWN_CONTRACT);
-
-/**
- * The paragraph naming a proven spawn-contract skew: the spawner's number (or
- * `none` for `absent`) against this gate's, and the instruction to stop and
- * report rather than route around the refusal — the one sentence #2725's agent
- * needed and did not have (#2728).
- *
- * @param reading - a reading {@link provenSkew} has already proven skewed.
- * @returns the paragraph's lines, newest-spawner-direction included.
- */
-const spawnerSkewLines = (reading: SkewedReading): readonly string[] => {
-  const spawner = reading === 'absent' ? 'none' : String(reading.number);
-  const direction = reading === 'absent' || reading.number < SPAWN_CONTRACT ? 'older' : 'newer';
-  return [
-    '',
-    `  The process that spawned this agent carried spawn contract ${spawner}, against this gate's ${SPAWN_CONTRACT} — it`,
-    `  loaded ${direction} gate-reading code than this gate. If this run writes the main checkout BY DESIGN`,
-    '  (deliver, reslice, story, auto-deliver or brief), stop and report this refusal rather than working',
-    '  around it: a stale spawner is the likely cause, not a mistake in this command.',
-  ];
-};
+/** The paragraphs a spawner reading adds to {@link mainCheckoutRefusalText}. */
+export interface SpawnerParagraphs {
+  /** The lines after the common refusal that name the spawner's contract; empty where it proves nothing. */
+  readonly spawner: readonly string[];
+  /** The lines after the spawner paragraph, before the closing blank line. */
+  readonly closing: readonly string[];
+}
 
 /**
  * The refusal text for a mutating git call an unattended agent
  * (`PLOT_UNATTENDED=1`) ran against the main checkout.
  *
- * A proven spawn-contract skew ({@link provenSkew}) adds a paragraph naming
- * both numbers and telling a by-design writer to stop and report rather than
- * route around the refusal — and that paragraph's case DROPS the "disposable
- * worktree" sentence below, because that sentence is what sent #2725's agent
- * around the refusal instead of reporting it (#2728). `empty`, `unreadable`
- * or an equal number add no such paragraph, and the sentence stays.
- *
  * @param scriptDir - the absolute directory holding the plot scripts, so the
  *   refusal names the desk helper by path.
- * @param reading - the gate's reading of its own spawn contract.
+ * @param paragraphs - the spawner and closing paragraphs; none where omitted.
  * @returns the text for stderr.
  */
-export const mainCheckoutWriteRefusal = (scriptDir: string, reading: SpawnContractReading): string => {
-  const skewed = provenSkew(reading);
-  const lines = [
-    ...commonRefusalLines(scriptDir),
-    ...(skewed ? spawnerSkewLines(reading) : []),
-  ];
-  if (!skewed) {
-    lines.push(
-      '',
-      '  If this really is bookkeeping that belongs on the main checkout (e.g. advancing a shared ref), route it',
-      '  through a disposable worktree the way plot-dispatch.sh books its Started record, rather than writing here.',
-    );
-  }
-  lines.push('');
-  return lines.join('\n');
-};
+export const mainCheckoutRefusalText = (
+  scriptDir: string,
+  paragraphs: SpawnerParagraphs = { spawner: [], closing: [] },
+): string => [...commonRefusalLines(scriptDir), ...paragraphs.spawner, ...paragraphs.closing, ''].join('\n');
 
 /**
- * The refusal text for a mixed `git reset` ({@link strandsTree}) an
+ * The refusal text for a `git reset` that moves `HEAD` ({@link strandsTree}) an
  * unattended agent ran against the main checkout — the arm {@link
  * gatesStrandingReset} fires regardless of {@link MAIN_CHECKOUT_WRITER_ENV},
  * so a marked writer must never read a sentence about a missing marker when
- * only this arm fired.
+ * only this arm fired. It opens with the reset and with what a main-checkout
+ * writer may do, not with the claim that the caller is in the wrong checkout,
+ * and it gives the desk-worktree instruction last.
  *
  * @param scriptDir - the absolute directory holding the plot scripts, so the
  *   refusal names the desk helper by path.
  * @returns the text for stderr.
  */
 export const strandingResetRefusal = (scriptDir: string): string =>
-  [...commonRefusalLines(scriptDir), ''].join('\n');
+  [
+    'plot-main-checkout-gate: this `git reset` moves HEAD in the MAIN checkout and leaves the working tree',
+    '  behind it. A main-checkout writer may commit here; it may not strand the working tree the board reads.',
+    '',
+    ...RESET_EXPLANATION_LINES,
+    ...RESET_ALLOWANCE_LINES,
+    '',
+    '  If this reset belongs to work outside the main checkout, run it in the desk worktree:',
+    ...deskLines(scriptDir),
+    '',
+  ].join('\n');

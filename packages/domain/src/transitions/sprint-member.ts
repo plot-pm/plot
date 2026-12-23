@@ -1,8 +1,19 @@
-import { sprintsListing, type SprintFile } from '../rules/sprint-membership.js';
-import { annotateSprintItem } from '../rules/sprint-annotation.js';
-import { tickSprintItem } from '../rules/sprint-tick.js';
-import { branchClaims } from '../rules/cross-repo-reference.js';
-import { planIssueValue } from '../rules/escalation.js';
+import { sprintsListing, type SprintFile } from '../rules/sprint-membership.ts';
+import { annotateSprintItem } from '../rules/sprint-annotation.ts';
+import { tickSprintItem } from '../rules/sprint-tick.ts';
+import { branchClaims } from '../rules/cross-repo-reference.ts';
+
+/**
+ * The raw value of a plan's `## Status` `- **Issue:**` line.
+ *
+ * @param planText - the whole plan file.
+ * @returns the text after `- **Issue:** `, or `''` where the plan has no
+ *   `## Status` section or the section has no `Issue:` line. Never throws.
+ */
+export const planIssueValue = (planText: string): string => {
+  const statusBody = planText.match(/## Status\s*\n([\s\S]*?)(?=\n## |$)/)?.[1] ?? '';
+  return statusBody.match(/^- \*\*Issue:\*\* (.+)$/m)?.[1] ?? '';
+};
 
 /**
  * `add`, `defer` and `remove` write a sprint's member line, the plan's
@@ -273,7 +284,7 @@ const otherOpenListing = (
 };
 
 /** Where a plan's member line sits in a sprint file. */
-interface MemberLine {
+export interface MemberLine {
   readonly index: number;
   readonly tier: SprintMemberTier | 'deferred';
   readonly struck: boolean;
@@ -283,7 +294,7 @@ interface MemberLine {
  * Finds a plan's member line under Must, Should, Could or Deferred, struck or
  * not — the shared `memberLineIndex` rule leaves Deferred out, so this scans for itself.
  */
-const findMemberLine = (sprintText: string, slug: string): MemberLine | null => {
+export const findMemberLine = (sprintText: string, slug: string): MemberLine | null => {
   const lines = sprintText.split('\n');
   let tier: SprintMemberTier | 'deferred' | null = null;
   for (let i = 0; i < lines.length; i += 1) {

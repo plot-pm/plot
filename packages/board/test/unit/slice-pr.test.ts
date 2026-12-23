@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { placedReadings, readAnswers, readingsFrom, requestFrom } from '../../src/server/entry/slice-pr.js';
+import { configuredPrefixes, placedReadings, readingsFrom, requestFrom, run } from '../../src/server/entry/slice-pr.ts';
 
 /**
  * THE ENTRY IS AN ADAPTER AND THESE TEST THE ADAPTATION.
@@ -115,13 +115,6 @@ describe('requestFrom — the whole request', () => {
   });
 });
 
-describe('readAnswers', () => {
-  it('answers none for an empty branch or a repository with no such desk', async () => {
-    expect(await readAnswers('', process.cwd())).toEqual([]);
-    expect(await readAnswers('feature/no-such-desk-anywhere', process.cwd())).toEqual([]);
-  });
-});
-
 describe('placedReadings — a plan in a planning clone', () => {
   const base = readingsFrom({
     branch: 'feature/a-slice',
@@ -146,5 +139,41 @@ describe('placedReadings — a plan in a planning clone', () => {
     const own = readingsFrom({ branch: 'feature/a-slice', planFile: 'docs/plans/x.md', briefFile: '.plot/briefs/a-slice.md' });
     expect(placedReadings(own, place(true))).toEqual(own);
     expect(placedReadings(own, undefined)).toEqual(own);
+  });
+});
+
+describe('a plan-less infra/ branch — the reason and the configured prefixes', () => {
+  const request = (reason?: string) =>
+    JSON.stringify({
+      ...(reason === undefined ? {} : { reason }),
+      readings: { branch: 'infra/raise-the-ci-timeout', base: 'main', commits: 1, carriedWork: true },
+    });
+  const answer = (text: string, prefixes: readonly string[]) => {
+    let out = '';
+    const code = run(text, (s) => { out += s; }, [], undefined, prefixes);
+    return { code, result: JSON.parse(out) as { outcome: string; reason?: string; body?: string } };
+  };
+
+  it('reads the reason from the request', () => {
+    expect(requestFrom(request('Raise the timeout')).reason).toBe('Raise the timeout');
+    expect(requestFrom(request()).reason).toBe('');
+  });
+
+  it('opens with the reason where the configured prefixes hold infra', () => {
+    const { code, result } = answer(request('Raise the timeout'), ['feature', 'infra']);
+    expect(code).toBe(0);
+    expect(result.body).toContain('Raise the timeout');
+  });
+
+  it('refuses plan-unknown where the configured prefixes hold no infra', () => {
+    const { code, result } = answer(request('Raise the timeout'), ['feature', 'bug']);
+    expect(code).toBe(1);
+    expect(result.reason).toBe('plan-unknown');
+  });
+
+  it('reads an unset key as the default list and a failed read as no prefix', () => {
+    expect(configuredPrefixes({ ok: true, value: '' })).toContain('infra');
+    expect(configuredPrefixes({ ok: true, value: 'feature/, bug/' })).toEqual(['feature', 'bug']);
+    expect(configuredPrefixes({ ok: false })).toEqual([]);
   });
 });

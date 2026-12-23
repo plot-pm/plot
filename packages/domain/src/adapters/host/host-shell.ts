@@ -3,9 +3,9 @@ import {
   LimitBasisSchema,
   type LimitBasis,
   type LimitReading,
-} from '../../entities/limit.js';
-import type { Checks, Mergeability, Pr, PrState, ReviewVerdict } from '../../entities/pr.js';
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
+} from '../../entities/limit.ts';
+import type { Checks, Mergeability, Pr, PrState, ReviewVerdict } from '../../entities/pr.ts';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
 import type {
   CommitStatusWrite,
   Host,
@@ -20,7 +20,7 @@ import type {
   PrLookup,
   PrConversationReading,
   PrReviewReading,
-} from '../../ports/host.js';
+} from '../../ports/host.ts';
 import {
   EXIT_BROKE,
   EXIT_OK,
@@ -28,9 +28,8 @@ import {
   EXIT_QUOTA,
   EXIT_SECONDARY,
   EXIT_UNASKABLE,
-} from '../host-exit.js';
-import { bbLimitReading } from '../../rules/bb-ledger.js';
-import { asksOtherHost, crossRepoAnswer } from '../../rules/cross-repo-probe.js';
+} from '../host-exit.ts';
+import { asksOtherHost, crossRepoAnswer } from '../../rules/cross-repo-probe.ts';
 import {
   asJson,
   asJsonLines,
@@ -39,10 +38,10 @@ import {
   resultOf,
   type RunOptions,
   type ScriptRun,
-} from '../run-script.js';
-import { processAnswers, scriptRunner, type FixedAnswers } from '../git-dirs/git-dirs.js';
-import { listingCompleteness } from './listing-notices.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
+} from '../run-script.ts';
+import { processAnswers, scriptRunner, type FixedAnswers } from '../git-dirs/git-dirs.ts';
+import { listingCompleteness } from './listing-notices.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
 
 /** One PR as `plot-host.sh` reports it, before it is read as the entity. */
 interface RawPr {
@@ -75,11 +74,6 @@ interface RawLimit {
   remaining?: number | null;
   reset?: number | null;
   basis?: string;
-  /** `bb rate-limit --json`'s fields, present only where `bb` answered it. */
-  requests?: number | null;
-  ceiling?: number | null;
-  paused_until?: number | null;
-  wait_seconds?: number | null;
 }
 
 const PR_STATES: readonly string[] = ['OPEN', 'MERGED', 'CLOSED'];
@@ -122,7 +116,7 @@ export const prOf = (raw: RawPr): Pr => ({
   head: raw.head ?? '',
   base: raw.base ?? '',
   state: oneOf<PrState>(raw.state, PR_STATES, 'OPEN'),
-  mergedAt: raw.mergedAt ?? null,
+  mergedAt: raw.mergedAt === undefined || raw.mergedAt === '' ? null : raw.mergedAt,
   mergeCommit: raw.mergeCommit ?? '',
   draft: raw.draft ?? false,
   mergeable: oneOf<Mergeability>(raw.mergeable, MERGEABILITY, 'unknown'),
@@ -163,24 +157,10 @@ const numberOr = (value: number | null | undefined): number | null =>
  * said: the two would otherwise be able to disagree, and a number tagged
  * *unknown* is the collapse this slice exists to refuse.
  *
- * A line carrying `bb rate-limit --json`'s fields (a numeric `wait_seconds`)
- * is read by `bbLimitReading`, with the line's `limit` as the declared limit.
- *
  * @param raw - the script's JSON object.
- * @param now - the adapter's clock, epoch milliseconds.
  * @returns the reading, with `resetAt` in epoch MILLISECONDS.
  */
-const limitOf = (raw: RawLimit, now: number): LimitReading => {
-  const waitSeconds = numberOr(raw.wait_seconds);
-  if (waitSeconds !== null) {
-    const fields = {
-      requests: numberOr(raw.requests),
-      ceiling: numberOr(raw.ceiling),
-      pausedUntil: numberOr(raw.paused_until),
-      waitSeconds,
-    };
-    return bbLimitReading(fields, numberOr(raw.limit), now, raw.connector ?? '');
-  }
+const limitOf = (raw: RawLimit): LimitReading => {
   const parsed = LimitBasisSchema.safeParse(raw.basis);
   const basis: LimitBasis = parsed.success ? parsed.data : 'unknown';
   const reset = numberOr(raw.reset);
@@ -332,13 +312,11 @@ export const prListingOfRun = (query: PrListingQuery, run: ScriptRun): PrListing
  *
  * @param context - where the scripts and the repository are.
  * @param answers - the held backend answer; this process's own by default.
- * @param now - the clock a Bitbucket limit reading is taken at, epoch milliseconds; `Date.now` by default.
  * @returns a `Host` backed by the shell adapter.
  */
 export const hostShell = (
   context: ShellContext,
   answers: FixedAnswers = processAnswers,
-  now: () => number = Date.now,
 ): Host => {
   const host = scriptPath(context, 'plot-host.sh');
   const inRepo = { cwd: context.repoRoot };
@@ -614,7 +592,7 @@ export const hostShell = (
       // reported another service's headroom beside its own left a caller
       // pacing GitHub calls against a Jenkins estimate it never measured.
       const git = await runScripted('bash', [host, 'limit'], inRepo);
-      const readings = record(git, (stdout) => asJsonLines<RawLimit>(stdout).map((raw) => limitOf(raw, now())));
+      const readings = record(git, (stdout) => asJsonLines<RawLimit>(stdout).map(limitOf));
       if (!readings.ok) return readings;
       const all = readings.value.map(withCorrections);
       lastRead = all;
@@ -679,13 +657,18 @@ export const hostShell = (
     prsOfCommit: async (): Promise<PortResult<readonly Pr[]>> =>
       unaskable('the PRs-of-a-commit read is in-process only and needs a host credential'),
 
-    // BITBUCKET KEEPS NO WRITER, so it answers `''` without reading config:
-    // `checkedReview` reads that as unchecked. `plot-review-writer.mjs` reads
-    // `Review app` from `origin/<default>` and never from the working tree.
+    // BITBUCKET KEEPS NO WRITER. Its statuses claim one through the operator
+    // marker (`bitbucketReview`), so `plot-review-writer.ts bitbucket` reads
+    // `Review identity` and answers `review account` under `separate`, else
+    // `''`, which `checkedReview` reads as unchecked. Any other backend
+    // answers `''` without reading config. `plot-review-writer.ts` reads the
+    // config from `origin/<default>` and never from the working tree.
     reviewWriter: async (): Promise<PortResult<string>> => {
       const be = await answers.backend(host, context.repoRoot);
-      if (be.code === EXIT_OK && asText(be.stdout) !== 'github') return answered('');
-      const run = await runScripted('node', [scriptPath(context, 'plot-review-writer.mjs')], inRepo);
+      const word = be.code === EXIT_OK ? asText(be.stdout) : 'github';
+      if (word !== 'github' && word !== 'bitbucket') return answered('');
+      const args = word === 'bitbucket' ? ['bitbucket'] : [];
+      const run = await runScripted('node', [scriptPath(context, 'plot-review-writer.ts'), ...args], inRepo);
       return resultOf(run, asText);
     },
 
@@ -693,6 +676,9 @@ export const hostShell = (
     // and a host composed without it cannot be asked: `unaskable`, never an
     // empty list.
     branchRestrictions: async (): Promise<PortResult<readonly string[]>> => unaskable(),
+    // The shell has no workflow read: `hostReadsFor` composes the in-process
+    // one, and a repository that keeps the shell reads `unaskable`.
+    ciWorkflows: async (): Promise<PortResult<readonly string[]>> => unaskable(),
 
     lastRefusal: (): HostRefusal | null => refusal,
   };

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
-import type { DispatchInfo } from '../../contract/schema.js';
-import { ACTING_CLASS, ActingSpinner } from './ui/ActingSpinner.js';
-import { ActionMessage } from './ui/action-message.js';
+import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.ts';
+import type { DispatchInfo } from '../../contract/schema.ts';
+import { ACTING_CLASS, ActingSpinner } from './ui/ActingSpinner.tsx';
+import { ActionMessage } from './ui/action-message.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 /**
  * *Add plan* — a story card's action: starts `/plot-idea` on a brief the server
@@ -81,7 +82,7 @@ export const AddPlanButton = ({ slug, idea }: AddPlanButtonProps) => {
     const startedAt = Date.now();
     const tick = async () => {
       try {
-        const res = await fetch(`/api/story-plan/${encodeURIComponent(slug)}`, { signal: AbortSignal.timeout(ACTION_TIMEOUT_MS) });
+        const res = await fetch(boardUrl(`/api/story-plan/${encodeURIComponent(slug)}`), { signal: AbortSignal.timeout(ACTION_TIMEOUT_MS) });
         const body = (await res.json()) as { state?: string; message?: string };
         if (cancelled) return;
         if (body.state === 'failed') {
@@ -114,7 +115,7 @@ export const AddPlanButton = ({ slug, idea }: AddPlanButtonProps) => {
     setAccepted(false);
     setState({ kind: 'running' });
     try {
-      const res = await fetch('/api/story-plan', {
+      const res = await fetch(boardUrl('/api/story-plan'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // THE SLUG, AND NOTHING ELSE. The server reads the story from the

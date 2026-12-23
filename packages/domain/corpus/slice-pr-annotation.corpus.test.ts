@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { branchClaims } from '../src/rules/cross-repo-reference.js';
-import { annotateSlicePr } from '../src/rules/slice-pr-annotation.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
-import { listPlanFiles, type Estate } from './production.js';
+import { branchClaims } from '../src/rules/cross-repo-reference.ts';
+import { annotateSlicePr } from '../src/rules/slice-pr-annotation.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
+import { listPlanFiles, type Estate } from './production.ts';
 
 /**
  * `annotateSlicePr` against `branchClaims`: does the recorder write each
@@ -42,10 +42,8 @@ describe('annotateSlicePr against branchClaims', () => {
       const content = readFileSync(`${ROOT}/${file}`, 'utf8');
       const slug = slugOf(file);
       for (const { branch, reference } of branchClaims(content)) {
-        // `annotateSlicePr` anchors to a list bullet; a heading claim has none.
         const result = annotateSlicePr(content, branch, PR);
         if (result.outcome === 'refused') {
-          if (result.reason === 'branch-unaddressed') continue;
           const rule = result.reason === 'already-annotated' ? 'annotated' : result.reason;
           compareField(found, `annotate-vs-claims :: ${slug}`, `${branch} outcome`, rule, reference === null ? 'unannotated' : 'annotated');
           continue;

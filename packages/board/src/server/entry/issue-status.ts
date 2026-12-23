@@ -1,5 +1,4 @@
-import { handOffIssueWrite, issueWriteSpoolFile, scriptsShell, trackerShell, type ShellContext } from '@plot-pm/domain/adapters';
-import type { IssueWriteSpool } from '@plot-pm/domain/ports/issue-write-spool';
+import { scriptsShell, trackerShell, type ShellContext } from '@plot-pm/domain/adapters';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import type { Tracker } from '@plot-pm/domain/ports/tracker';
 import {
@@ -111,14 +110,12 @@ export const wordsFromConfig = async (scripts: Scripts): Promise<IssueStatusWord
  * @param reading - the plan and the configured words.
  * @param tracker - the connector the repository declared.
  * @param skipIssues - issues to leave open, each reported `skipped` rather than written.
- * @param issueWrites - where each status the tracker took is handed to the issue index; absent hands nothing.
  * @returns one `<issue>\t<outcome>\t<reason>` line per owed write.
  */
 export const writeStatuses = async (
   reading: IssueStatusReading,
   tracker: Tracker,
   skipIssues: ReadonlySet<string> = new Set(),
-  issueWrites?: IssueWriteSpool,
 ): Promise<{ lines: string[]; outcomes: (TrackerWriteOutcome | 'skipped')[] }> => {
   const lines: string[] = [];
   const outcomes: (TrackerWriteOutcome | 'skipped')[] = [];
@@ -130,9 +127,6 @@ export const writeStatuses = async (
     }
     const result = await tracker.statusWrite({ prUrl: '', issue, status });
     const outcome: TrackerWriteOutcome = result.ok ? result.value : result.why;
-    if (outcome === 'written' && issueWrites !== undefined) {
-      await handOffIssueWrite(tracker, issueWrites, { number: issue, status });
-    }
     const reason = (outcome === 'written' ? status : (tracker.lastRefusal() ?? FALLBACK[outcome]))
       .replace(/\s+/g, ' ')
       .trim();
@@ -176,12 +170,7 @@ export const run = async (
     return EXIT.ok;
   }
   const tracker = await trackerShell(context);
-  const { lines, outcomes } = await writeStatuses(
-    reading,
-    tracker,
-    new Set(skipIssues),
-    issueWriteSpoolFile({ cwd: context.repoRoot }),
-  );
+  const { lines, outcomes } = await writeStatuses(reading, tracker, new Set(skipIssues));
   for (const line of lines) write(line);
   // SKIPPED IS TRANSPARENT TO THIS LINE'S VOCABULARY, for the reason
   // `plan-state.ts` gives: an existing reader's `summary: tracker=` regex

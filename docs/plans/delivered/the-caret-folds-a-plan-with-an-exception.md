@@ -1,0 +1,1 @@
+../2026-12-07-the-caret-folds-a-plan-with-an-exception.md

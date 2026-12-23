@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { discoveryGroups, lanesForReader, lanesForTopic, topicCountFor } from '@plot-pm/domain';
 import type { DiscoveryShow, MineMode, Reader } from '@plot-pm/domain';
-import type { Card as PlanCardData, StoryCard, StoryLaneGroup, Topic, TicketLaneGroups, DispatchInfo, IssueAnswer } from '../../contract/schema.js';
-import type { BoardLinks } from '../lib/plan.js';
-import { StoryItemCard } from './StoryItemCard.js';
-import { TicketItemCard } from './TicketItemCard.js';
-import { ColumnPager } from './ColumnPager.js';
-import { pageColumn, showNext } from '../lib/column-page.js';
-import { TicketModal } from './TicketModal.js';
+import type { Card as PlanCardData, StoryCard, StoryLaneGroup, Topic, TicketLaneGroups, DispatchInfo, IssueAnswer } from '../../contract/schema.ts';
+import type { BoardLinks } from '../lib/plan.ts';
+import { StoryItemCard } from './StoryItemCard.tsx';
+import { TicketItemCard } from './TicketItemCard.tsx';
+import { ColumnPager } from './ColumnPager.tsx';
+import { pageColumn, showNext } from '../lib/column-page.ts';
+import { rowOrderDate } from '@plot-pm/domain/rules/row-order';
+import { TicketModal } from './TicketModal.tsx';
 
 /** Lane metadata for display, in D7's order. */
 const STORY_LANE_META: Record<StoryLaneGroup['lane'], { label: string; icon: string }> = {
@@ -42,6 +43,8 @@ export interface StoriesTabProps {
   closedAbsence?: string | null;
   /** The board's sentence for an issue source that cannot be listed, or null while a read is merely pending. */
   issueAbsence?: string | null;
+  /** The failure text where `issueAnswer` is `failed`, or null where none is known. */
+  issueError?: string | null;
   /**
    * Semantic topics extracted by the server using TF-IDF.
    * Each topic includes storySlugs for filtering (including when a topic
@@ -106,6 +109,7 @@ export function StoriesTab({
   plansUnreadable,
   closedAbsence = null,
   issueAbsence = null,
+  issueError = null,
   topics,
   showArchived,
   onShowArchived,
@@ -175,7 +179,7 @@ export function StoriesTab({
     [owned, topics, selectedTag],
   );
   const filteredLaneGroups = filtered.storyLanes;
-  const groups = discoveryGroups(show, filtered.storyLanes, filtered.tickets, issueAbsence);
+  const groups = discoveryGroups(show, filtered.storyLanes, filtered.tickets, { issueAnswer, issueError, issueAbsence, plansUnreadable });
 
   // `filtered`'s `hiddenByTopic` only ever says the TOPIC selection hid a
   // lane — the reader filter above already dropped its own rows before
@@ -302,7 +306,7 @@ export function StoriesTab({
             const key = `tickets:${lane}`;
             const page = pageColumn(rows, {
               shown: shown[key],
-              dateOf: (row) => (lane === 'done' ? row.closedAt : row.createdAt),
+              dateOf: (row) => rowOrderDate({ kind: 'ticket', lane, createdAt: row.createdAt, closedAt: row.closedAt }),
             });
             const visibleRows = page.visible;
             const unloaded = lane === 'done' ? filtered.tickets!.moreCount : 0;
@@ -377,7 +381,7 @@ export function StoriesTab({
           const key = `stories:${group.lane}`;
           const page = pageColumn(group.rows, {
             shown: shown[key],
-            dateOf: (story) => story.updated || story.created,
+            dateOf: (story) => rowOrderDate({ kind: 'story', created: story.created }),
           });
           const visibleStories = page.visible;
           return (

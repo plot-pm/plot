@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 
-import type { Worktree } from '../../entities/worktree.js';
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
-import type { BranchTip, RefScope, RefState, RemoteHeadAnswer } from '../../ports/refs.js';
+import type { Worktree } from '../../entities/worktree.ts';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
+import type { BranchTip, RefScope, RefState, RemoteHeadAnswer } from '../../ports/refs.ts';
 import {
   branchTipsOf,
   checkoutBranchOf,
@@ -22,7 +22,7 @@ import {
   type RefValue,
   type WorktreeFiles,
   worktreesFrom,
-} from '../../rules/ref-files.js';
+} from '../../rules/ref-files.ts';
 
 /** The file system calls the reader makes. {@link nodeRefFs} in production. */
 export interface RefFs {

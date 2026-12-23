@@ -6,22 +6,20 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { budgetFile } from '../src/adapters/budget/budget-file.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { slotsFile } from '../src/adapters/slots/slots-file.js';
-import { jiraApi } from '../src/adapters/tracker/jira-api.js';
-import { trackerJira } from '../src/adapters/tracker/tracker-jira.js';
-import type { PortResult } from '../src/port-result.js';
-import type { IssueRead, Tracker } from '../src/ports/tracker.js';
-import { jiraRelativeMinutes } from '../src/rules/jira-jql.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { jiraApi } from '../src/adapters/tracker/jira-api.ts';
+import { trackerJira } from '../src/adapters/tracker/tracker-jira.ts';
+import type { PortResult } from '../src/port-result.ts';
+import type { IssueRead, Tracker } from '../src/ports/tracker.ts';
+import { jiraRelativeMinutes } from '../src/rules/jira-jql.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Do the in-process Jira issue reads and `plot-host.sh issue-list` answer the
  * same JQL, the same issues, the same completeness and the same outcome from
  * one recorded Jira answer?
  *
- * `corpus/record-jira-issue-reads.mjs` ran `plot-host.sh issue-list` with a
+ * `corpus/record-jira-issue-reads.ts` ran `plot-host.sh issue-list` with a
  * recording `curl` stub on `PATH` and wrote, per case, each request the script
  * sent and the page it was answered with. This test serves those pages to
  * `trackerJira(context, base, { api })` over a stub HTTP server on 127.0.0.1,
@@ -180,13 +178,10 @@ const inProcessRead = async (fixture: Fixture, dir: string): Promise<Side> => {
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
     const env = Object.fromEntries(Object.entries(environmentOf(fixture, url)).filter(([, value]) => value !== undefined)) as Record<string, string>;
-    const home = join(dir, 'budget');
     const api = jiraApi({
       repoRoot: join(dir, 'nowhere'),
       baseUrl: env.PLOT_JIRA_BASE_URL === undefined ? '' : url,
       env,
-      budget: budgetFile({ home }),
-      slots: slotsFile({ home, isAlive: () => true }),
     });
     const before = Date.now();
     const tracker = trackerJira(shellContext(join(dir, 'nowhere')), '', { api, ticketPrefixes: '', env });

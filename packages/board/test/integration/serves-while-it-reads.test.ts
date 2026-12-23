@@ -7,7 +7,7 @@ import fs from 'node:fs';
 // property under test is about the EVENT LOOP, so a stubbed server would
 // measure nothing: what is asserted is that a process which is busy reading an
 // estate can still answer.
-import { startServer, fetchRaw, fetchBoard, makeRepo, rmTree } from '../helpers.mjs';
+import { startServer, fetchRaw, fetchBoard, makeRepo, rmTree } from '../helpers.ts';
 
 /**
  * THE BOARD ANSWERS WHILE IT READS — the runtime half of the Proving slice.
@@ -34,9 +34,8 @@ import { startServer, fetchRaw, fetchBoard, makeRepo, rmTree } from '../helpers.
  * requested in the same tick, and its latency is taken before anything is
  * joined.
  *
- * **Both read routes, together.** `/api/fleet` reads a different cache from
- * `/api/board` and was migrated by a different wave; putting both in flight is
- * what makes this a test of the read PATH rather than of one route.
+ * `/api/board` is the one read route the board serves since
+ * `remove-the-delivery-tab` removed `/api/fleet`.
  *
  * ## The threshold, and why it is not single-digit milliseconds
  *
@@ -113,21 +112,20 @@ describe('the board serves while it reads', () => {
     await server?.stop();
   });
 
-  it('answers `/` in a few milliseconds while both read routes are in flight', async () => {
-    // IN FLIGHT MEANS NOT AWAITED. Starting the two API reads and awaiting them
+  it('answers `/` in a few milliseconds while the read route is in flight', async () => {
+    // IN FLIGHT MEANS NOT AWAITED. Starting the API read and awaiting it
     // before touching `/` would assert nothing at all: a board serves fine once
     // it is idle, and that is the state the defect never reached.
     const board = inFlight('/api/board');
-    const fleet = inFlight('/api/fleet');
 
     const at = performance.now();
     const index = await fetchRaw(server.port, '/');
     const elapsed = performance.now() - at;
 
-    expect(index.status, '`/` did not serve at all while the read routes ran').toBe(200);
+    expect(index.status, '`/` did not serve at all while the read route ran').toBe(200);
     expect(
       elapsed,
-      `\`/\` took ${Math.round(elapsed)} ms while /api/board and /api/fleet were in `
+      `\`/\` took ${Math.round(elapsed)} ms while /api/board was in `
       + 'flight. A synchronous spawn cannot yield, so the event loop serves NOTHING '
       + 'while one runs — this is how the defect presented on 2026-08-31, as a '
       + 'static file timing out at 15 s beside a 0.77 s API call',
@@ -135,19 +133,18 @@ describe('the board serves while it reads', () => {
 
     // Joined at the end rather than abandoned: an unhandled rejection from a
     // dangling request would fail a LATER test, in a file that has no idea why.
-    // Both are also asserted to have answered, because "`/` was fast because the
-    // API requests never really started" is the way this test could pass while
+    // It is also asserted to have answered, because "`/` was fast because the
+    // API request never really started" is the way this test could pass while
     // measuring nothing.
-    const [boardRes, fleetRes] = await Promise.all([board, fleet]);
+    const boardRes = await board;
     expect(boardRes.status, '/api/board did not answer').toBe(200);
-    expect(fleetRes.status, '/api/fleet did not answer').toBe(200);
   }, 60_000);
 
   it('serves `/` repeatedly while a read route runs, not once by luck', async () => {
     // ONE FAST RESPONSE CAN BE A SCHEDULING ACCIDENT — the request landing in a
     // window between two spawns. A blocked loop cannot answer five in a row, so
     // the repetition is what turns a timing observation into a property.
-    const running = [inFlight('/api/board'), inFlight('/api/fleet')];
+    const running = [inFlight('/api/board')];
 
     const timings: number[] = [];
     for (let i = 0; i < 5; i += 1) {
@@ -161,7 +158,7 @@ describe('the board serves while it reads', () => {
     expect(
       worst,
       `the slowest of five \`/\` requests took ${Math.round(worst)} ms while the read `
-      + `routes ran (all: ${timings.map((t) => Math.round(t)).join(', ')} ms)`,
+      + `route ran (all: ${timings.map((t) => Math.round(t)).join(', ')} ms)`,
     ).toBeLessThan(SERVED_WHILE_BUSY_MS);
 
     await Promise.all(running);

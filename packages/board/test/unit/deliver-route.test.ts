@@ -15,7 +15,7 @@
 // its resolvability, so one test runs `deliverability` against real plan files
 // to pin those. The merged/deliverable refusals are then asserted with the
 // verdict injected, which keeps them raceless and independent of a pulse.
-import { afterEach, describe, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, it, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -34,12 +34,45 @@ import {
   type Deliverability,
   type DeliverDeps,
   type DeliverRefusal,
-} from '../../src/server/deliver.js';
-import { deliverStatus } from '../../src/server/deliver.js';
-import { rmTree } from '../helpers.mjs';
-import { lastModel, settled, useFakeClaude } from './fake-claude.js';
+} from '../../src/server/deliver.ts';
+import {
+  NO_DELIVERY_READINGS,
+  registerDeliveryReadings,
+} from '../../src/server/delivery-readings.ts';
+import { PlanSchema, type Pulse } from '../../src/contract/schema.ts';
+import { rmTree } from '../helpers.ts';
 
 const SCRIPTS = path.resolve(__dirname, '../../../../skills/plot/scripts');
+
+/**
+ * The pulse a test seeded at `.plot/state/last-pulse.json`, its plans parsed
+ * through `PlanSchema` and its `read_ref` kept, or null where none reads.
+ */
+const seededPulse = (repoRoot: string): Pulse | null => {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(repoRoot, '.plot', 'state', 'last-pulse.json'), 'utf8')) as { pulse?: { plans?: unknown; read_ref?: unknown } };
+    const parsed = PlanSchema.array().safeParse(raw.pulse?.plans);
+    const readRef = raw.pulse?.read_ref;
+    if (!parsed.success) return null;
+    return typeof readRef === 'string' ? { plans: parsed.data, read_ref: readRef } : { plans: parsed.data };
+  } catch {
+    return null;
+  }
+};
+
+// `deliverability` reads its pulse from the registered Delivery readings. This
+// file registers a provider that answers the seeded pulse as a finished scan's.
+beforeAll(() => {
+  registerDeliveryReadings({
+    ...NO_DELIVERY_READINGS,
+    pulse: (o) => seededPulse(o.repoRoot),
+    pulseComplete: (o) => seededPulse(o.repoRoot) !== null,
+    lastCompletePulse: (o) => seededPulse(o.repoRoot),
+  });
+});
+afterAll(() => {
+  registerDeliveryReadings(null);
+});
 
 const made: string[] = [];
 afterEach(() => {
@@ -545,7 +578,7 @@ describe('the request names a plan; it does not carry one', () => {
 //
 // THE PULSE ARRIVES THROUGH THE BRIDGE, not through a stub. `deliverability`
 // reads `pulseFor`, which on a cold cache loads `.plot/state/last-pulse.json`
-// and RE-VALIDATES it through `FleetReadingSchema` — the same parse the board
+// and RE-VALIDATES its plans through `PlanSchema` — the same parse the board
 // performs on a restart. So this test exercises the production path and, like
 // the tick tests, fails if the schema strips the field it asserts on.
 describe('the Deliver control reads a confirmed landing, not a merge subject', () => {
@@ -635,35 +668,5 @@ describe('the Deliver control reads a confirmed landing, not a merge subject', (
       (await deliverability({ repoRoot: dir, scriptsDir: SCRIPTS }, SLUG)).verdict,
       'deliverable',
     );
-  });
-});
-
-describe('on the SDK runner, a refused delivery is not a done one', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it('records done as done, on the model the fragment names', async () => {
-    const dir = repo();
-    mergedPlan(dir);
-    const argvLog = useFakeClaude(path.dirname(dir), { outcome: 'done', summary: 'delivered' });
-    const got = await post({ repoRoot: dir, command: 'claude -p --model haiku', runner: 'sdk' });
-    assert.equal(got.status, 202);
-    const status = await settled(() => deliverStatus({ repoRoot: dir, scriptsDir: SCRIPTS }, SLUG));
-    assert.equal(status.state, 'done', status.message);
-    assert.equal(lastModel(argvLog), 'haiku');
-  });
-
-  it('records refused as failed, with the summary as its message', async () => {
-    const dir = repo();
-    mergedPlan(dir);
-    const before = fs.readFileSync(path.join(dir, 'docs/plans', `2026-08-21-${SLUG}.md`), 'utf8');
-    useFakeClaude(path.dirname(dir), { outcome: 'refused', summary: 'feature/one has no merged PR' });
-    const got = await post({ repoRoot: dir, command: 'claude -p', runner: 'sdk' });
-    assert.equal(got.status, 202);
-    const status = await settled(() => deliverStatus({ repoRoot: dir, scriptsDir: SCRIPTS }, SLUG));
-    assert.equal(status.state, 'failed');
-    assert.match(status.message, /the deliver run refused: feature\/one has no merged PR/);
-    assert.equal(fs.readFileSync(path.join(dir, 'docs/plans', `2026-08-21-${SLUG}.md`), 'utf8'), before);
   });
 });

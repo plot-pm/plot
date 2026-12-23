@@ -56,7 +56,7 @@ set -uo pipefail
 # The tree to check. Defaults to this script's repo, which is what CI runs.
 # An explicit root exists so the gate can be pointed at a fixture and its own
 # refusal proven — a gate nothing tests is a gate that passes because nobody
-# looked. See test/reconcile/ancestry-gate.test.mjs.
+# looked. See test/reconcile/ancestry-gate.test.ts.
 cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 
 # The shapes that ask git an ancestry question. Not exhaustive over everything

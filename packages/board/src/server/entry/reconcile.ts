@@ -1,12 +1,11 @@
 import {
   type ReconcileDetail,
-  type ReconcileReadings,
+  type ReconcilePlanReadings,
   type ReconcileRefusal,
   type ReconcileScope,
   reconcile,
 } from '@plot-pm/domain/workflows/reconcile';
 import { type Decision, type Refusal, refused } from '@plot-pm/domain/workflows/decision';
-import type { HostRefusal, MergedAnswer } from '@plot-pm/domain/ports/host';
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
@@ -45,7 +44,7 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 /** What a caller asks: the readings, and the scope to answer for. */
 export interface Request {
   /** What the shell measured, at the scope it was asked for. */
-  readonly readings: ReconcileReadings;
+  readonly readings: ReconcilePlanReadings;
   /** The plan, the sprint, or the whole workspace. */
   readonly scope: ReconcileScope;
 }
@@ -57,15 +56,6 @@ export interface Request {
  * @returns the string, or `''` where the field was absent or not a string.
  */
 const stringOr = (value: unknown): string => (typeof value === 'string' ? value : '');
-
-/**
- * Read one whole number from a request.
- *
- * @param value - what the field held.
- * @returns the number, or 0 where the field was absent or not a finite number.
- */
-const numberOr = (value: unknown): number =>
-  typeof value === 'number' && Number.isFinite(value) ? Math.trunc(value) : 0;
 
 /**
  * Read one array from a request.
@@ -85,33 +75,6 @@ const objectOr = (value: unknown): Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
-
-/**
- * Read one optional boolean from a request, keeping absent distinct from
- * `false`.
- *
- * `markerRecordsWork` and `claimRef` both need the three-way split a plain
- * `=== true` test collapses: absent means the shell took no such reading,
- * and `rules/desk-lifecycle.ts`'s own absent-is-not-false discipline depends
- * on that distinction surviving the JSON round trip.
- *
- * @param value - what the field held.
- * @returns `true`, `false`, or `undefined` where the field was absent or not
- *   a boolean.
- */
-const boolOrAbsent = (value: unknown): boolean | undefined =>
-  typeof value === 'boolean' ? value : undefined;
-
-/**
- * Read one optional whole number from a request, keeping absent distinct
- * from `0`.
- *
- * @param value - what the field held.
- * @returns the number, or `undefined` where the field was absent or not a
- *   finite number.
- */
-const numberOrAbsent = (value: unknown): number | undefined =>
-  typeof value === 'number' && Number.isFinite(value) ? Math.trunc(value) : undefined;
 
 /**
  * Read the scope a caller asked for.
@@ -173,163 +136,16 @@ const sprintFrom = (value: unknown) => {
 };
 
 /**
- * Read a {@link MergedAnswer} from a request, defaulting to the degraded one.
- *
- * `'unknown'` is the default rather than `'not-merged'`: a field this request
- * shape never sent, or sent as something unrecognised, carries no trustworthy
- * answer either way, and only `'unknown'` keeps that silence from reading as
- * permission to delete.
- *
- * @param value - what the field held.
- * @returns the answer, or `'unknown'` where it was absent or not one of the
- *   three recognised strings.
- */
-const mergedAnswerOr = (value: unknown): MergedAnswer =>
-  value === 'merged' || value === 'not-merged' ? value : 'unknown';
-
-/**
- * Read a {@link HostRefusal}'s `kind` from a request, or `null` where none
- * was given.
- *
- * @param value - what the field held.
- * @returns the refusal kind, or `null` where it was absent or not one of the
- *   three recognised strings.
- */
-const refusalKindOr = (value: unknown): HostRefusal['kind'] | null =>
-  value === 'throttled' || value === 'secondary' || value === 'failed' ? value : null;
-
-/**
- * Read what the shell measured of one local branch.
- *
- * `mergedAnswer` defaults to `'unknown'` rather than `'not-merged'` — an
- * unreachable host, or a request that never sent this field, carries no
- * trustworthy answer, and only `'unknown'` keeps that silence from becoming a
- * list of deletion candidates.
- *
- * @param value - one entry of the request's `branches` array.
- * @returns the branch's readings.
- */
-const branchFrom = (value: unknown) => {
-  const given = objectOr(value);
-  return {
-    branch: stringOr(given.branch),
-    defaultBranch: stringOr(given.defaultBranch),
-    mergedAnswer: mergedAnswerOr(given.mergedAnswer),
-    refusalKind: refusalKindOr(given.refusalKind),
-    containedInDefault: given.containedInDefault === true,
-    hasOwnCommits: given.hasOwnCommits === true,
-    tipPastMergedHead: given.tipPastMergedHead === true,
-    checkedOut: given.checkedOut === true,
-  };
-};
-
-/**
- * Read what the shell measured of one orphaned claim ref.
- *
- * A disposition that is not `abandoned` is `unresolved`, which needs judgment —
- * the direction that keeps a ref rather than offering to delete it.
- *
- * @param value - one entry of the request's `claims` array.
- * @returns the claim's readings.
- */
-const claimFrom = (value: unknown) => {
-  const given = objectOr(value);
-  return {
-    branch: stringOr(given.branch),
-    isEmptyClaim: given.isEmptyClaim === true,
-    disposition:
-      stringOr(given.disposition) === 'abandoned' ? ('abandoned' as const) : ('unresolved' as const),
-  };
-};
-
-/**
- * Read what the shell measured of one tree.
- *
- * @param value - one entry of the request's `trees` array.
- * @returns the tree's readings.
- */
-const treeFrom = (value: unknown) => {
-  const given = objectOr(value);
-  const pid = given.workerPid;
-  return {
-    path: stringOr(given.path),
-    branch: stringOr(given.branch),
-    dirtyCount: numberOr(given.dirtyCount),
-    workerPid: typeof pid === 'string' && pid !== '' ? pid : null,
-    manifest: stringOr(given.manifest),
-  };
-};
-
-/**
- * Read what the shell measured of one desk.
- *
- * `isDispatchTree` is read as false unless the shell said true: a tree this
- * cannot place is outside the reaper's population rather than inside it, which
- * is the refusing direction `reap.ts` chose for the same field.
- *
- * `unclassified` reads the same way and for the opposite consequence: absent
- * is false, so a caller that measured nothing reports nothing. It never
- * relaxes `isDispatchTree` — a tree carrying it is still outside the reaper's
- * population and gains no removal, only a mention.
- *
- * @param value - one entry of the request's `desks.candidates` array.
- * @returns the desk and what was measured of it.
- */
-const candidateFrom = (value: unknown) => {
-  const given = objectOr(value);
-  const tree = objectOr(given.tree);
-  const evidence = objectOr(given.evidence);
-  return {
-    tree: {
-      path: stringOr(tree.path),
-      branch: stringOr(tree.branch),
-      detached: tree.detached === true,
-      isMain: tree.isMain === true,
-      clean: tree.clean === true,
-      agentSession: stringOr(tree.agentSession),
-      prunable: tree.prunable === true,
-    },
-    evidence: {
-      workerAlive: evidence.workerAlive === true,
-      blockedMarker: evidence.blockedMarker === true,
-      hasMergedPr: evidence.hasMergedPr === true,
-      isDispatchTree: evidence.isDispatchTree === true,
-      unclassified: evidence.unclassified === true,
-      manifest: stringOr(evidence.manifest),
-      hasLog: evidence.hasLog === true,
-      claimRef: boolOrAbsent(evidence.claimRef),
-      markerRecordsWork: boolOrAbsent(evidence.markerRecordsWork),
-      fileChangingCommits: numberOrAbsent(evidence.fileChangingCommits),
-    },
-  };
-};
-
-/**
  * Read the readings a caller took.
  *
  * @param value - the request's `readings` object, or anything else.
  * @returns the readings, every absent field read as *nothing was found*.
  */
-export const readingsFrom = (value: unknown): ReconcileReadings => {
+export const readingsFrom = (value: unknown): ReconcilePlanReadings => {
   const given = objectOr(value);
-  const desks = objectOr(given.desks);
-  const branchPrefixes = arrayOr(given.branchPrefixes)
-    .filter((p): p is string => typeof p === 'string' && p !== '');
   return {
     plans: arrayOr(given.plans).map(planFrom),
     sprints: arrayOr(given.sprints).map(sprintFrom),
-    branches: arrayOr(given.branches).map(branchFrom),
-    claims: arrayOr(given.claims).map(claimFrom),
-    trees: arrayOr(given.trees).map(treeFrom),
-    desks: {
-      candidates: arrayOr(desks.candidates).map(candidateFrom),
-      orphanedManifests: arrayOr(desks.orphanedManifests).map((m) => {
-        const given = objectOr(m);
-        return { file: stringOr(given.file), worktree: stringOr(given.worktree) };
-      }),
-      defaultBranch: stringOr(desks.defaultBranch),
-    },
-    ...(branchPrefixes.length > 0 ? { branchPrefixes } : {}),
   };
 };
 
@@ -352,56 +168,6 @@ export const requestFrom = (text: string): Request => {
   }
   return { readings: readingsFrom(readings), scope: scopeFrom(body.scope) };
 };
-
-/**
- * Read one desk row, as `plot-reconcile-scan.sh` §21 writes it.
- *
- * Thirteen tab-separated fields: path, branch, dispatch, unclassified, worker
- * pid, marker, clean, isMain, detached, merged, claimRef, markerRecordsWork,
- * fileChangingCommits. A boolean field reads true only as `true`. A
- * `fileChangingCommits` that is not a whole number reads as `1`, so a count
- * the shell could not take never reads as a desk holding nothing.
- *
- * @param line - one row.
- * @returns the candidate, in the shape {@link readingsFrom} reads.
- */
-export const deskRowFrom = (line: string) => {
-  const [
-    path = '', branch = '', dispatch, unclassified, pid = '', marker, clean, isMain, detached,
-    merged, claimRef, markerRecordsWork, fileChangingCommits = '',
-  ] = line.split('\t');
-  const count = /^\d+$/.test(fileChangingCommits) ? Number(fileChangingCommits) : 1;
-  return {
-    tree: {
-      path, branch, detached: detached === 'true', isMain: isMain === 'true',
-      clean: clean === 'true', agentSession: '', prunable: false,
-    },
-    evidence: {
-      workerAlive: pid !== '', blockedMarker: marker === 'true',
-      hasMergedPr: merged === 'true', isDispatchTree: dispatch === 'true',
-      unclassified: unclassified === 'true', manifest: '', hasLog: false,
-      claimRef: claimRef === 'true', markerRecordsWork: markerRecordsWork === 'true',
-      fileChangingCommits: count,
-    },
-  };
-};
-
-/**
- * Read a workspace request from desk rows, for `--desk-rows <default-branch>`.
- *
- * @param text - one {@link deskRowFrom} row per line; blank lines are skipped.
- * @param defaultBranch - the estate's default branch.
- * @returns a workspace request whose only readings are the desks.
- */
-export const requestFromDeskRows = (text: string, defaultBranch: string): Request => ({
-  scope: { kind: 'workspace' },
-  readings: readingsFrom({
-    desks: {
-      candidates: text.split('\n').filter((l) => l.trim() !== '').map(deskRowFrom),
-      defaultBranch,
-    },
-  }),
-});
 
 /**
  * Decide one reconcile.
@@ -428,19 +194,17 @@ export const decide = (
  *
  * @param text - the whole of stdin.
  * @param write - where the answer goes.
- * @param args - the command-line arguments; `--desk-rows <default-branch>`
- *   reads stdin as desk rows rather than one JSON request.
+ * @param _args - the command-line arguments; none is read, and stdin is the whole request.
  * @returns the process exit code — 0 answered, 1 refused, 2 unreadable input.
  */
 export const run = (
   text: string,
   write: (s: string) => void = (s) => process.stdout.write(s),
-  args: readonly string[] = [],
+  _args: readonly string[] = [],
 ): number => {
   let request: Request;
   try {
-    request =
-      args[0] === '--desk-rows' ? requestFromDeskRows(text, args[1] ?? '') : requestFrom(text);
+    request = requestFrom(text);
   } catch (err) {
     process.stderr.write(`plot-reconcile: ${(err as Error).message}\n`);
     return 2;

@@ -1,0 +1,1 @@
+../2026-12-08-a-review-of-an-empty-change-writes-failure.md

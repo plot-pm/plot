@@ -1,6 +1,6 @@
-import type { Issue } from '../entities/issue.js';
-import type { LimitReading } from '../entities/limit.js';
-import type { PortResult } from '../port-result.js';
+import type { Issue } from '../entities/issue.ts';
+import type { LimitReading } from '../entities/limit.ts';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Which tracker answers — the scheme a repository declared, in its own word.
@@ -199,8 +199,9 @@ export interface IssueRead {
   complete: boolean;
   /**
    * The requests the read spent: the larger of the script calls it made and
-   * `ceil(rows / ISSUE_PAGE_ROWS)`, because one `gh` call pages inside its own
-   * process. At least 1.
+   * `ceil(rows / page)`, where `page` is the rows one request of the
+   * connector carries (`GH_PAGE_ROWS` for GitHub, because one `gh` call pages
+   * inside its own process; `ISSUE_PAGE_ROWS` for Jira). At least 1.
    */
   pages: number;
 }

@@ -7,6 +7,7 @@ import {
   isProposal,
   isQuestion,
   nodeMajor,
+  nodeVersion,
   proposeCi,
   proposeCiInstance,
   proposeCommitStyle,
@@ -21,7 +22,7 @@ import {
   BB_INSTALL,
   bbLineIsOther,
   proposeBbCli,
-} from '../src/rules/stack.js';
+} from '../src/rules/stack.ts';
 
 const counts = (over: Partial<CommitStyleCounts> = {}): CommitStyleCounts => ({
   colon: 0,
@@ -67,6 +68,83 @@ describe('nodeMajor', () => {
     expect(nodeMajor('')).toBeNull();
     expect(nodeMajor('node 24')).toBeNull();
     expect(nodeMajor('v')).toBeNull();
+  });
+});
+
+describe('nodeVersion', () => {
+  it('reads major, minor and patch', () => {
+    expect(nodeVersion('v22.18.0')).toEqual([22, 18, 0]);
+    expect(nodeVersion('  v26.13.1\n')).toEqual([26, 13, 1]);
+  });
+
+  it('reads a missing minor or patch as 0', () => {
+    expect(nodeVersion('22.18')).toEqual([22, 18, 0]);
+    expect(nodeVersion('24')).toEqual([24, 0, 0]);
+  });
+
+  it('answers nothing for a string that names no version', () => {
+    expect(nodeVersion('')).toBeNull();
+    expect(nodeVersion('node 24')).toBeNull();
+    expect(nodeVersion('v')).toBeNull();
+    expect(nodeVersion('v22.x.1')).toBeNull();
+  });
+});
+
+describe('proposeNode against the shipped floor', () => {
+  const shipped = '22.18.0';
+
+  it('refuses a pin of 20 on Node 20 and names 22.18', () => {
+    const p = proposeNode({ nodeVersion: 'v20.19.5', nodeFloor: 20, nodeShippedFloor: shipped });
+    expect(p.supported).toBe(false);
+    expect(p.shippedFloor).toBe('22.18.0');
+    expect(p.floor).toBe(20);
+  });
+
+  it('refuses Node 22.5, whose major alone clears the floor', () => {
+    expect(proposeNode({ nodeVersion: 'v22.5.0', nodeFloor: 20, nodeShippedFloor: shipped }).supported)
+      .toBe(false);
+    expect(proposeNode({ nodeVersion: 'v22.5.0', nodeFloor: null, nodeShippedFloor: shipped }).supported)
+      .toBe(false);
+  });
+
+  it('compares field by field, so 22.9 sits below 22.18', () => {
+    expect(proposeNode({ nodeVersion: 'v22.9.0', nodeFloor: 20, nodeShippedFloor: shipped }).supported)
+      .toBe(false);
+    expect(proposeNode({ nodeVersion: 'v22.17.9', nodeFloor: 20, nodeShippedFloor: shipped }).supported)
+      .toBe(false);
+  });
+
+  it('supports Node 22.18 against a pin of 20, with or without a patch', () => {
+    expect(proposeNode({ nodeVersion: 'v22.18.0', nodeFloor: 20, nodeShippedFloor: shipped }).supported)
+      .toBe(true);
+    expect(proposeNode({ nodeVersion: '22.18', nodeFloor: 20, nodeShippedFloor: shipped }).supported)
+      .toBe(true);
+    expect(proposeNode({ nodeVersion: 'v22.18.0', nodeFloor: 20, nodeShippedFloor: '22.18' }).supported)
+      .toBe(true);
+  });
+
+  it('supports Node 26 against a pin of 26', () => {
+    expect(proposeNode({ nodeVersion: 'v26.13.1', nodeFloor: 26, nodeShippedFloor: shipped }).supported)
+      .toBe(true);
+  });
+
+  it('adds the shipped floor to the pin rather than overriding it', () => {
+    expect(proposeNode({ nodeVersion: 'v22.18.0', nodeFloor: 26, nodeShippedFloor: shipped }).supported)
+      .toBe(false);
+  });
+
+  it('answers as before where no shipped floor is reported', () => {
+    const p = proposeNode({ nodeVersion: 'v20.19.5', nodeFloor: 20 });
+    expect(p.supported).toBe(true);
+    expect(p.shippedFloor).toBeNull();
+  });
+
+  it('cannot verify an unreadable version or an unreadable shipped floor', () => {
+    expect(proposeNode({ nodeVersion: '', nodeFloor: 20, nodeShippedFloor: shipped }).supported).toBeNull();
+    expect(proposeNode({ nodeVersion: 'node 24', nodeFloor: 20, nodeShippedFloor: shipped }).supported)
+      .toBeNull();
+    expect(proposeNode({ nodeVersion: 'v26.0.0', nodeFloor: 26, nodeShippedFloor: 'garbage' }).supported)
+      .toBeNull();
   });
 });
 

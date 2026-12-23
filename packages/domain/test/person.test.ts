@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { accountNamesReader } from '../src/index.js';
+import { accountNamesReader } from '../src/index.ts';
 import {
   resolvePerson,
   samePerson,
@@ -8,7 +8,7 @@ import {
   declaresSpelling,
   trackerAccountsOf,
   type PersonDirectory,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * The entity that exists to make two spellings of one human resolve to one

@@ -6,8 +6,8 @@ import {
   parseSprintContent,
   parseStoryContent,
   UNADMITTED_STATE,
-} from '../../src/server/board.js';
-import { SprintStateSchema, StoryStatusSchema } from '../../src/contract/schema.js';
+} from '../../src/server/board.ts';
+import { SprintStateSchema, StoryStatusSchema } from '../../src/contract/schema.ts';
 
 /**
  * The four files #726's refusal was about, read through the parsers that refuse.

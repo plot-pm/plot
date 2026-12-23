@@ -2,28 +2,30 @@ import { z } from 'zod';
 import {
   SliceVerdictSchema,
   BranchStateSchema,
-  WorkerStateSchema,
-  WorkerActivitySchema,
-  LivenessBasisSchema,
   PlanSchema,
   FindingSchema,
-  FleetReadingSchema,
   MonitorNameSchema,
   BOARD_PHASES,
-  BRIEF_WRITER_STATES,
   SprintStateSchema,
   ChecksSchema,
   MergeabilitySchema,
-  DefaultBranchReadingSchema,
-  ReleaseHoldViewSchema,
   CardControlsSchema,
-  HeadroomSchema,
   RELEASE_BRANCH,
   type Phase,
   type SprintState,
 } from '@plot-pm/domain';
-import { AgentStateSchema, AgentIdentitySchema, type AgentState, type AgentIdentity } from '@plot-pm/fleet/shared/agent-wire';
+import type { ShapeLetter } from '@plot-pm/domain/rules/plan-shape';
+import { ReleaseHoldViewSchema } from '@plot-pm/domain/entities/held-release';
+import { AgentStateSchema, AgentIdentitySchema, WorkerStateSchema, type AgentState, type AgentIdentity } from './agent-wire.ts';
 import { CardFactsSchema, knownSchema, PlanStateSchema, RefSchema } from '@plot-pm/domain/entities/card-facts';
+
+/** A plan's shape letter on the wire. */
+// plot-state: classification — which shape a plan declares; one letter never becomes another.
+const ShapeLetterWireSchema = z.enum(['V', 'A', 'H', 'I', 'O']);
+/** Holds only when `A` and `B` are the same type; a mismatch fails to compile. */
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+const same = <A, B>(proof: Same<A, B>): Same<A, B> => proof;
+same<z.infer<typeof ShapeLetterWireSchema>, ShapeLetter>(true);
 
 /**
  * The contract between Plot's plan-format helper (`plot-plan-meta.sh`) and the
@@ -665,12 +667,10 @@ export const CardSchema = z.object({
    * and nothing more: reaching it flips no phase and writes no `Delivered:`
    * record. Delivering stays a person's click on the control this gates.
    *
-   * Set ONLY on a card the server auto-bumped from Development into Testing
-   * because `allSlicesMerged` held (see `buildBoard`). An already-`delivered`
-   * plan also lands in Testing, and it deliberately does NOT carry this — its
-   * decision was already made, so the control it would gate must not appear.
-   * That asymmetry is the whole reason this is its own bit rather than
-   * `phase === 'Testing'`.
+   * Set where the card's `controls.deliver` holds: a `deliverable` plan, which
+   * the server bumps into Testing, and a `proven` tracer plan, which stays in
+   * Design. An already-`delivered` plan also lands in Testing and does NOT carry
+   * this, so the control does not appear on it.
    *
    * Optional and absent-when-false, the discipline of `worktrees`/`hasDispatchLog`
    * above: a plan that is not deliverable, and an older server that never looked,
@@ -678,15 +678,18 @@ export const CardSchema = z.object({
    */
   deliverable: z.boolean().optional(),
   /**
+   * The branches whose line in the plan carries `<!-- spike -->`, in document
+   * order. Attached only when the plan annotates one. Absent reads as naming no
+   * annotated branch, so a slice row reads its spike from its name alone.
+   */
+  spikeBranches: z.array(z.string()).optional(),
+  /**
    * The plan's MEASURED status — one of the seven {@link PlanStatus} values,
    * derived every scan from this plan's slices and stored nowhere.
    *
    * The GENERALISATION of `deliverable` above, not a replacement for it. That
-   * boolean names one of these seven states (`deliverable`); this names which
-   * one the plan is IN, so `deliverable === (status === 'deliverable' || status === 'proven')` by
-   * construction — the Deliver control can read the one word the button's rule
-   * needs (*offer Deliver where `status === 'deliverable'`*) instead of a fifth
-   * place re-deriving *is this plan done?*.
+   * boolean is `controls.deliver`, which `cardControls` derives from this status:
+   * it holds for `deliverable` and `proven`.
    *
    * A MEASUREMENT beside `phase`, the plan's DECISION. The two are independently
    * observable on purpose: a `deliverable` plan reports `phase: Testing`-adjacent
@@ -714,26 +717,31 @@ export const CardSchema = z.object({
    * One field rather than four, and that is the point: a `Released` card is
    * recent by its **release** date and a `Testing` card by its **delivery**
    * date, so "how recent is this card" has a different answer per column. The
-   * server picks the right record once (see `phaseDateOf`) and the client sorts
-   * on the answer — otherwise every consumer would carry its own copy of the
-   * phase→record mapping, and a column would quietly sort by the wrong clock.
+   * server picks the right record once (see `phaseDateOf`), so no consumer
+   * carries its own copy of the phase→record mapping. Columns do not sort on
+   * this field: they sort on `created`.
    *
    * Deliberately NOT a fallback chain down to the filename's date prefix. That
    * prefix is when the plan was *written*, which for the thirteen plans in
-   * `Released` today is months away from when they shipped — a plausible-looking
-   * order that is simply a different question's answer. "" is the honest reply,
-   * and a card carrying it sorts last rather than sorting wrong.
+   * `Released` today is months away from when they shipped. "" is the honest
+   * reply where the plan records no date for its phase.
    *
    * A DATE, not a timestamp: `Released: 2026-08-16, v2.3.0` is the finest
    * resolution Plot records, so several cards share a day and their relative
-   * order within it is undefined. Sorting must therefore be stable — see
-   * `truncateColumn`.
+   * order within it is undefined.
    *
-   * Defaulted so output from an older server still validates; such a board
-   * truncates by the order cards arrive in, which is worse than by date and far
-   * better than failing to parse.
+   * Defaulted so output from an older server still validates.
    */
   phaseDate: z.string().default(''),
+  /**
+   * The date the plan was created, as `YYYY-MM-DD`: the date prefix of its file
+   * name, read by the domain's `planCreated`. "" where the file name carries no
+   * date prefix. Every plan column orders its cards by this date, newest first,
+   * through the domain's `rowOrderDate`; a card carrying "" sorts last.
+   *
+   * Defaulted so output from an older server still validates.
+   */
+  created: z.string().default(''),
   /**
    * Whether this plan exists ONLY in the board's working tree — the ref the
    * plan estate was read from does not carry it.
@@ -767,6 +775,11 @@ export const CardSchema = z.object({
    * `"EWZKUS-3430"`. The plan row prints them before its slug.
    */
   issues: z.array(z.string()).default([]),
+  /**
+   * The shape letter the plan's `- **Shape:**` line declares, in every state.
+   * Absent where the plan records no shape or names no letter.
+   */
+  shape: ShapeLetterWireSchema.optional(),
   /**
    * What is true about this plan in the card grammar's five facets, from the
    * domain's `planCardFacts`. The card renders from these; the fields above stay
@@ -1309,6 +1322,22 @@ export type TicketLaneRow = z.infer<typeof TicketLaneRowSchema>;
 export const IssueAnswerSchema = z.enum(['answered', 'unsupported', 'failed']);
 export type IssueAnswer = z.infer<typeof IssueAnswerSchema>;
 
+/**
+ * Why no issue list can be asked, beside an `unsupported` answer.
+ *
+ * - `no-tracker` — the repository declared `Tracker: plot`, no external
+ *   tracker, on a git host that keeps no issue list. Nothing exists to read and
+ *   nothing failed, so the board says "no tracker" and draws no warning.
+ * - `not-listed` — every other absence: a declared tracker no connector lists
+ *   here, or a repository that declared none. A list may exist that the board
+ *   cannot read.
+ *
+ * A separate field and not a fourth `IssueAnswer`: the answer still says the
+ * board could not ask, which every create-from-issue control reads.
+ */
+export const IssueAbsenceKindSchema = z.enum(['no-tracker', 'not-listed']);
+export type IssueAbsenceKind = z.infer<typeof IssueAbsenceKindSchema>;
+
 /** The Discovery tab's tickets, grouped into D7's three visible lanes. */
 export const TicketLaneGroupsSchema = z.object({
   open: z.array(TicketLaneRowSchema),
@@ -1325,6 +1354,45 @@ export const StoryLaneGroupSchema = z.object({
   stories: z.array(StoryCardSchema),
 });
 export type StoryLaneGroup = z.infer<typeof StoryLaneGroupSchema>;
+
+/** The `plot/review` states a row records. */
+const PlotReviewStateSchema = z.enum(['success', 'failure', 'pending', 'error', 'absent']);
+
+/**
+ * The release view's reading: the open release PR, the unbooked release, whether a Review app is configured,
+ * and whether the host reports CI, as `GET /api/release-view` answers it. `releaseViewOf` in
+ * `@plot-pm/domain/rules/release-view` derives the view from it.
+ */
+export const ReleaseViewReadingSchema = z.object({
+  pr: z.union([
+    z.object({
+      number: z.number(),
+      head: z.string(),
+      url: z.string(),
+      headSha: z.string().optional(),
+      ciChecks: ChecksSchema.optional(),
+      checksSha: z.string().optional(),
+      plotReview: PlotReviewStateSchema.optional(),
+      plotReviewSha: z.string().optional(),
+      plotReviewJudged: PlotReviewStateSchema.optional(),
+      plotReviewCheckedSha: z.string().optional(),
+    }),
+    z.literal('none'),
+    z.literal('unaskable'),
+  ]),
+  unbooked: z.union([
+    z.object({
+      version: z.string(),
+      plans: z.array(z.string()),
+      sprintOpen: z.string().nullable(),
+      sprintHeld: z.object({ slug: z.string(), musts: z.array(z.string()) }).nullable(),
+    }),
+    z.literal('none'),
+    z.literal('unaskable'),
+  ]),
+  reviewApp: z.union([z.boolean(), z.literal('unaskable')]),
+  ciAsked: z.boolean(),
+});
 
 export const BoardSchema = z.object({
   generatedAt: z.string(),
@@ -1566,14 +1634,6 @@ export const BoardSchema = z.object({
    */
   topics: z.array(TopicSchema).default([]),
   /**
-   * The default branch's CI reading, from fleetd's own file.
-   *
-   * `.optional()`, never `.default()`: absent means *no reading has been taken
-   * yet, or the store could not be read* — not "the branch is green." A reader
-   * that defaulted this would report a healthy branch it never checked.
-   */
-  defaultBranch: DefaultBranchReadingSchema.optional(),
-  /**
    * The person hold of a release, from the person hold file and the PR index.
    * `.optional()`: absent means a read failed or no index exists, never "no hold".
    */
@@ -1588,6 +1648,24 @@ export const BoardSchema = z.object({
     z.object({ holds: z.literal(true), word: z.literal('person-hold'), pr: z.number(), since: z.string(), by: z.string(), reason: z.string() }),
     z.object({ holds: z.literal(true), word: z.literal('pr-hold-unreadable'), pr: z.number(), since: z.null(), by: z.null(), reason: z.literal('pr-hold-unreadable') }),
   ])).optional(),
+  /**
+   * The edit holds of this machine's desks, read per request from
+   * `.plot/state/edit-hold/` for each branch the pulse holds a desk for. One
+   * entry per branch that holds: a person's hold, an amendment record, or a
+   * hold file that does not read. `.optional()`: absent means the state home
+   * or the pulse was unread, never "no holds"; an absent entry is no reading.
+   */
+  editHolds: z.array(z.discriminatedUnion('word', [
+    z.object({ holds: z.literal(true), word: z.literal('person-hold'), branch: z.string(), since: z.string(), by: z.string(), reason: z.string() }),
+    z.object({ holds: z.literal(true), word: z.literal('amending'), branch: z.string(), since: z.string(), by: z.string(), pr: z.number() }),
+    z.object({ holds: z.literal(true), word: z.literal('edit-hold-unreadable'), branch: z.string() }),
+  ])).optional(),
+  /**
+   * Whether this board runs under `PLOT_UNATTENDED=1`, where every person
+   * control refuses. `.optional()` for an older server; absent reads as a
+   * person's board, and the route still refuses an unattended caller.
+   */
+  unattended: z.boolean().optional(),
   /**
    * Whether the board's OWN checkout — the one every read above walked — is
    * clean (`git status --porcelain` empty). `null` where it could not be
@@ -1637,6 +1715,12 @@ export const BoardSchema = z.object({
    * server; absent is drawn the same as a cold read.
    */
   issueAbsence: z.string().nullable().optional(),
+  /**
+   * The failure text where `issueAnswer` is `failed`, read from the same cache
+   * entry as `issueAnswer` above; `null` where none is known. `.optional()` for
+   * an older server; absent reads as no failure text.
+   */
+  issueError: z.string().nullable().optional(),
   /** The Discovery tab's story lanes (Draft/Active/Done/Archived). `.default([])` for an older server. */
   storyLanes: z.array(StoryLaneGroupSchema).default([]),
   /**
@@ -1811,41 +1895,6 @@ export type RowKind = z.infer<typeof RowKindSchema>;
  * clients test for it, so it belongs where both already import from.
  */
 export const UNNAMED_SLICE = '(unnamed)';
-
-/**
- * The slice names that mean a SPIKE — a slice whose product may be a changed plan.
- *
- * ## Why a tracer is a different kind of slice
- *
- * `tracer-bullets` Step 4 states the two outcomes: *"if validating a design,
- * **refine the plan**. If implementing, merge the tracer and build on it."* So a
- * tracer is **pre-planning**: a spike that informs how the plan is sliced, and a
- * failure sends the reader back to the plan rather than to a rebase.
- *
- * An implementation slice carries out work a tracer has already de-risked. The
- * two differ in the KIND of outcome, not merely in their order — and the board
- * showed them identically until 2026-08-21: measured, `Tracer` read `green` and
- * `Implementation` read `5 stalled`, with nothing saying which failure means
- * *rethink the plan*.
- *
- * ## Why a name list rather than a contract field
- *
- * `### Tracer` is a documented convention `plot-approve` Step 2b recommends by
- * name — *"Add a `### Tracer` subsection"* — and `plot-plan-meta.sh` already
- * carries the heading through as the slice's name. The signal is free; three plans
- * in this estate use it today.
- *
- * `Spike` is the same idea under the name most teams use. Matching is
- * case-insensitive on the WHOLE name, so `Tracer bullet` and `spike` read as one
- * and `Tracer-adjacent refactor` does not.
- */
-export const SPIKE_SLICES = ['tracer', 'spike'] as const;
-
-/** Is this slice a spike — one whose outcome may be a refined plan? */
-export function isSpikeSlice(wave: string): boolean {
-  const w = wave.trim().toLowerCase();
-  return SPIKE_SLICES.some((s) => w === s || w === `${s} bullet` || w === `${s} bullets`);
-}
 
 /**
  * Is this slice the SOLE slice of its plan — so the plan row carries its status?
@@ -2066,13 +2115,6 @@ export const BriefStateSchema = z.enum(['present', 'missing', 'unknown']);
 export type BriefState = z.infer<typeof BriefStateSchema>;
 
 /**
- * What a branch's brief writer is doing — see `briefWriter` and
- * `briefWriterState` in `@plot-pm/domain`.
- */
-export const BriefWriterStateSchema = z.enum(BRIEF_WRITER_STATES);
-export type BriefWriterStateValue = z.infer<typeof BriefWriterStateSchema>;
-
-/**
  * The note for a branch an earlier slice is holding back — without the name.
  *
  * The unnamed form is the FALLBACK, not the default: a plan with no `###`
@@ -2136,7 +2178,7 @@ export const PR_UNKNOWN_NOTE = 'cannot read the PR — the host could not be ask
 /**
  * The entity graph is `@plot-pm/domain`'s, and is re-exported here unchanged.
  *
- * `Branch`, `PlanSlice`, `Plan` and `FleetReading` — with the enums
+ * `Branch`, `PlanSlice` and `Plan` — with the enums
  * they are built from — moved out of this file into the domain package. They
  * were never the board's: they are what a branch, a slice and a plan ARE, and
  * they lived here only because the board was the first thing to need a name for
@@ -2149,20 +2191,15 @@ export const PR_UNKNOWN_NOTE = 'cannot read the PR — the host could not be ask
  */
 export {
   BranchStateSchema,
-  WorkerStateSchema,
-  WorkerActivitySchema,
   PlanSchema,
-  FleetReadingSchema,
 };
 export {
   BranchSchema,
 } from "@plot-pm/domain";
 export type {
   BranchState,
-  WorkerState,
-  WorkerActivity,
   Branch,
-  FleetReading,
+  Pulse,
 } from "@plot-pm/domain";
 
 /**
@@ -2201,29 +2238,6 @@ export type {
   SliceVerdict,
   PlanSlice,
 } from "@plot-pm/domain";
-
-/**
- * One line of `plot-fleet-scan.sh --stream`.
- *
- * The scan takes 18 s on 84 branches and a board that renders nothing for that
- * long looks broken, so the same derivation is emitted as it resolves: one
- * `plan` line per plan the moment that plan is fully derived, then one
- * `reading` line carrying the identical document `--json` prints whole.
- *
- * The terminal `reading` line is what says the scan FINISHED. A consumer that
- * has seen plan lines and no reading line holds a partial answer and must say
- * so — and it cannot infer completion from the pipe closing, because a killed
- * scan closes it too.
- *
- * A discriminated union rather than two optional fields: `kind` is what a
- * reader switches on, and an object carrying neither (or both) should fail to
- * parse rather than be interpreted.
- */
-export const FleetScanLineSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('plan'), plan: PlanSchema }),
-  z.object({ kind: z.literal('reading'), reading: FleetReadingSchema }),
-]);
-export type FleetScanLine = z.infer<typeof FleetScanLineSchema>;
 
 /**
  * Groups are ordered by what they ask OF YOU, not by plan: review it, nothing,
@@ -2456,7 +2470,7 @@ export type StuckState = z.infer<typeof StuckStateSchema>;
  *
  * Their resolution is provable rather than conventional, which is what earns
  * them a name at all: `.gitattributes` marks each `-merge`, so git keeps one
- * side whole and writes no conflict markers; `build.mjs` embeds no timestamp and
+ * side whole and writes no conflict markers; `build.ts` embeds no timestamp and
  * no randomness, so a rebuild's output does not depend on which side was kept;
  * and CI's no-diff gate fails the build if a committed artifact does not match a
  * fresh rebuild.
@@ -2469,7 +2483,7 @@ export type StuckState = z.infer<typeof StuckStateSchema>;
  * automatically: same class of conflict, opposite outcome, one filename apart.
  *
  * **DERIVED SINCE 2026-09-07, AND THIS IS NO LONGER A LIST.** It is re-exported
- * from `bundles.generated.ts`, which `build.mjs` writes from its own
+ * from `bundles.generated.ts`, which `build.ts` writes from its own
  * `shippedX = path.join(…)` declarations. Adding a bundle to the build and
  * rebuilding is now the whole change; this file needs no edit.
  *
@@ -2482,7 +2496,7 @@ export type StuckState = z.infer<typeof StuckStateSchema>;
  * **THE THIRD READER, NOT A FOURTH DEFINITION.**
  * `scripts/check-bundle-attributes.sh` derives from those same declarations;
  * the generator uses its regex. The shell and the TypeScript still cannot
- * import each other, so `test/reconcile/bundle-attribute-gate.test.mjs`
+ * import each other, so `test/reconcile/bundle-attribute-gate.test.ts`
  * asserts SET EQUALITY between them — "asserted by a test rather than
  * trusted."
  *
@@ -2494,8 +2508,8 @@ export type StuckState = z.infer<typeof StuckStateSchema>;
  * read ONE name from ONE place.
  *
  */
-export { BOARD_ARTIFACT_PATHS } from './bundles.generated.js';
-import { BOARD_ARTIFACT_PATHS } from './bundles.generated.js';
+export { BOARD_ARTIFACT_PATHS } from './bundles.generated.ts';
+import { BOARD_ARTIFACT_PATHS } from './bundles.generated.ts';
 
 /**
  * Is this path one of the generated build artifacts?
@@ -3247,33 +3261,6 @@ export const AgentRowSchema = z.object({
    */
   briefFailed: z.string().nullable().default(null),
   /**
-   * What this row's brief writer is doing — `writing`, `failed`, `asked`, or
-   * `none`. See `briefWriterState` in `@plot-pm/domain`.
-   *
-   * **AN AGE CANNOT SAY A WRITER IS STILL AT IT, OR THAT IT IS DONE** — the gap
-   * `briefAskedAt` leaves open, and `#1417` reports: the fleet carried only an
-   * age while a writer worked, and an age never ends. `writing` is read from
-   * the writer's own process for THIS branch (`readRunState`, pid-checked),
-   * reversing #905's refusal for this one reading alone — `briefAskedAt` and
-   * `briefFailed` keep their exact existing meaning.
-   *
-   * **`writing` HOLDS ONLY WHILE THE BRIEF IS STILL ABSENT.** A brief that
-   * landed ends the question even for a pid still alive this instant — the
-   * row's `startability` leaving `needs-brief` forces `none`, never `writing`,
-   * whatever the process says.
-   *
-   * **A BRANCHLESS RUN NEVER READS `writing`.** A run given no branch marks
-   * every brief-less sibling under the existing `asked` reading, as it did
-   * before this field existed — widening `writing` to match would put the
-   * indicator back on every sibling.
-   *
-   * **`'none'` IS THE DEFAULT AND MAKES NO CLAIM**, the same rule `briefAskedAt`
-   * and `briefFailed` follow: a pulse from a server predating this field
-   * validates to `'none'` and renders exactly as the board did before this
-   * field existed.
-   */
-  briefWriter: BriefWriterStateSchema.default('none'),
-  /**
    * fleetd's spent record for this branch: how many brief runs ended without a
    * brief, and the repository-relative log of the last one. Present while
    * fleetd asks no more for the branch; `null` where no record exists, and on a
@@ -3375,6 +3362,13 @@ export const AgentRowSchema = z.object({
    */
   foreignReason: z.string().optional(),
   /**
+   * The queue hold of a branch whose plan declares a `Base:` that is absent or
+   * does not read, as the shared reader `readSliceBase` answers it. Absent
+   * where the base reads, where the plan declares none, where the read failed,
+   * and from an older server.
+   */
+  baseHold: z.literal('base-unreadable').optional(),
+  /**
    * Why this branch cannot move, or null — a fact ADDED to the row, never a
    * replacement for one.
    *
@@ -3436,6 +3430,31 @@ export const AgentRowSchema = z.object({
    */
   fixerInFlight: z.boolean().optional(),
   /**
+   * The `nobody` line of `.plot/state/run-log.tsv` that holds on this row's open PR head, as `nobodyHolds` answers:
+   * fleetd found that no fleet actor will move the PR. `cause` is the hold reason or the fixer start refusal, `head`
+   * the PR head the line names, `at` when fleetd wrote it. Absent where the log was not read or no line holds; absent
+   * never says an actor will move the PR.
+   */
+  nobody: z.object({ cause: z.string(), head: z.string(), at: z.string() }).optional(),
+  /**
+   * The ticket and budget facts of a row held as `route-next-sprint`, from `.plot/state/tickets/<pr>.json` and
+   * `.plot/state/fixer-attempts/<pr>.json` as `routeDecideRowFacts` reads them. Set only where `nobody.cause` is
+   * `route-next-sprint`; a fact whose record was not read is absent, and the control it feeds reads `unread`.
+   */
+  routeDecide: z.object({ ticketCovers: z.boolean().optional(), budgetSpent: z.boolean().optional() }).optional(),
+  /**
+   * The facts of a row held as `ticket-plan-missing`, as `withTicketPlanRetry` reads them: `key` from
+   * `.plot/state/tickets/<pr>.json`, and `answer`, what the `ticket-plan-retry` controller would answer a person over
+   * the start record, the process table and the plan search. Set only where `nobody.cause` is `ticket-plan-missing`;
+   * a fact that was not read is absent, and the Retry control reads `unread`.
+   */
+  ticketPlanRetry: z
+    .object({
+      key: z.string().optional(),
+      answer: z.enum(['retry', 'unaskable', 'no-record', 'run-in-flight', 'plan-exists']).optional(),
+    })
+    .optional(),
+  /**
    * A worktree on this machine holds this row's branch. Read from the worktree
    * listing for a planless row only — the rows the loose-end rule asks — and absent
    * everywhere else and where the listing failed. Absent is not false.
@@ -3460,13 +3479,13 @@ export const AgentRowSchema = z.object({
    * other worker fields use. Forwarded, never re-derived — the scan measured it
    * once, and this carries that verdict outward.
    */
-  worker_activity: WorkerActivitySchema.default(''),
+  worker_activity: z.enum(['working', 'idle', '']).default(''),
   /**
    * What the worker reading's liveness rests on — `BranchSchema.worker_basis`,
    * forwarded onto the row unchanged. `start-time` is a desk with no liveness
    * token, and the row's status names it. Defaults to "".
    */
-  worker_basis: LivenessBasisSchema.default(''),
+  worker_basis: z.enum(['token', 'start-time', '']).default(''),
   /**
    * What this desk's `PLOT-BLOCKED*` marker asks and when it was written:
    * `firstLine` is the marker's first line, "" when the content did not read,
@@ -3957,8 +3976,7 @@ export const TicketPlanSchema = z.object({
  * looked*. Absent is not a guess, which is why a stale record can never
  * masquerade as a live one.
  *
- * Defined in `@plot-pm/fleet/shared/agent-wire`, beside the fleet's
- * `registry.ts`, and re-exported here for the board's importers.
+ * Defined in `./agent-wire.ts` and re-exported here for the board's importers.
  */
 export { AgentStateSchema };
 export type { AgentState };
@@ -4093,8 +4111,7 @@ export const ProcessGroupSchema = z.object({
  * Whether an agent's identity was declared or inferred — the fleet's copy of
  * the domain's `AgentIdentitySchema`.
  *
- * Defined in `@plot-pm/fleet/shared/agent-wire`, beside the fleet's
- * `registry.ts`, and re-exported here for the board's importers.
+ * Defined in `./agent-wire.ts` and re-exported here for the board's importers.
  */
 export { AgentIdentitySchema };
 export type { AgentIdentity };
@@ -4587,7 +4604,9 @@ export type DesignStatus = z.infer<typeof DesignStatusSchema>;
 /**
  * One reviewer, fixer, design or verify agent the server read from a state file
  * (`.plot/state/review-in-flight.json`, `fixer-attempts/<pr>.json`,
- * `auto-design-in-flight.json`, `auto-verify-in-flight.json`).
+ * `auto-design-in-flight.json`, `auto-verify-in-flight.json`). A reviewer run
+ * also comes from a `plot-review` run lock, `<common git dir>/plot/state/reviews/<pr>-<sha>.lock`;
+ * a lock and an in-flight entry on the same PR and head give one run.
  */
 export const RoleRunSchema = z.object({
   id: z.string(),
@@ -4606,19 +4625,10 @@ export const RoleRunSchema = z.object({
   attempt: z.number().int().positive().optional(),
   /** A fixer run's kind of finding, read from its in-flight attempt; absent from an older server and from every other role. */
   finding: z.enum(['high', 'ci', 'conflict']).optional(),
+  /** A reviewer run's head commit, possibly abbreviated; absent from an older server and from every other role. A run with no head matches no PR. */
+  head: z.string().optional(),
 });
 export type RoleRunPayload = z.infer<typeof RoleRunSchema>;
-
-/** One bucket of the host's budget as the record last read it. */
-export const MachineBudgetSchema = z.object({
-  bucket: z.string(),
-  limit: z.number().nullable(),
-  remaining: z.number().nullable(),
-  resetAt: z.number().nullable(),
-  /** How the reading was come by; `predicted` reads as an estimate. Optional so an older server still parses. */
-  basis: z.enum(['actual', 'predicted', 'unknown']).optional(),
-});
-export type MachineBudget = z.infer<typeof MachineBudgetSchema>;
 
 /**
  * One `/api/fleet` plan index entry: the plan's file, the tracker issues its
@@ -4639,16 +4649,6 @@ export const FleetPlanEntrySchema = z.object({
   slices: z.array(z.string()).optional(),
 });
 export type FleetPlanEntry = z.infer<typeof FleetPlanEntrySchema>;
-
-/** What the Machine line reads: the headroom verdict, its context, and the host budget. */
-export const FleetMachineSchema = z.object({
-  headroom: HeadroomSchema,
-  /** The 1-minute load average, or null where unmeasured. */
-  load1: z.number().nullable(),
-  cores: z.number().nullable(),
-  host: z.object({ connector: z.string(), buckets: z.array(MachineBudgetSchema) }).nullable(),
-});
-export type FleetMachine = z.infer<typeof FleetMachineSchema>;
 
 export const FleetShape = z.object({
   generatedAt: z.string(),
@@ -4680,11 +4680,11 @@ export const FleetShape = z.object({
    * How old that read is, in seconds — the age of the last SUCCESSFUL fetch of
    * the ref, not of the last finished scan.
    *
-   * A scan keeps running after a failed `git fetch`, so this can differ from
-   * `ageSeconds` the moment a fetch fails: `ageSeconds` keeps counting from the
-   * scan, this keeps counting from the last fetch that actually refreshed the
-   * ref. Null exactly when no fetch has ever succeeded — never 0, which would
-   * claim a read that just happened.
+   * A scan keeps running after a failed `git fetch`, and this keeps counting
+   * from the last fetch that refreshed the ref. `ageSeconds` is this value with
+   * null read as 0, so both date the last successful fetch, not the last scan.
+   * Null exactly when no fetch has ever succeeded — never 0, which would claim
+   * a read that just happened.
    */
   readRefAge: z.number().nullable().default(null),
   /**
@@ -4769,7 +4769,6 @@ export const FleetShape = z.object({
    * included — so a live server never leaves it off.
    */
   slices: z.array(SliceSchema).default([]),
-  summary: FleetReadingSchema.shape.summary,
   /**
    * The Fleet header's figure: today's finished-run output tokens, with the
    * other three counters in `title`. `text` is `—` where the spend record could
@@ -4927,15 +4926,6 @@ export const FleetShape = z.object({
    */
   prSlotsHeld: z.number().nullable().default(null),
   /**
-   * The machine the fleet runs on and the host's remaining budget, for the Delivery tab's Machine line.
-   *
-   * `headroom` is the spawn-cost verdict and the only input to the line's dot; `load1` and `cores` are context. The
-   * board measures at most once per 60 s per process and serves the last reading to every poll. `host` carries the
-   * connector's own name and the record's reading per bucket, and is null where no connector is named or the record
-   * is unread. Null on an older server and before the first measurement; the client then reads `unmeasured`.
-   */
-  machine: FleetMachineSchema.nullable().default(null),
-  /**
    * Open tracker issues no plan references, for WAITING ON YOU.
    *
    * Beside `rows` rather than inside it — see `IssueRowSchema`. Defaults to []
@@ -5046,6 +5036,12 @@ export const FleetShape = z.object({
    */
   issueAbsence: z.string().nullable().default(null),
   /**
+   * The kind of absence `issueAbsence` names. Null where none is known, which an
+   * older server and a board that has not asked yet both send, and a client
+   * then reads a bare `unsupported` answer as before.
+   */
+  issueAbsenceKind: IssueAbsenceKindSchema.nullable().default(null),
+  /**
    * The `Auto-review` key of `## Plot Config`, as the server read it. Absent
    * where the key is missing or an older server sends nothing; never defaulted.
    */
@@ -5142,13 +5138,14 @@ export const FleetShape = z.object({
        */
       machineOverride: z.boolean().optional(),
       /**
-       * The three automatic-step switches beside auto-dispatch. Optional for
+       * The four automatic-step switches beside auto-dispatch. Optional for
        * the reason `machineOverride` is: the client casts this payload, and an
        * absent switch reads as off.
        */
       autoReview: z.boolean().optional(),
       autoVerify: z.boolean().optional(),
       autoDesign: z.boolean().optional(),
+      autoAdmit: z.boolean().optional(),
       /**
        * How many workers are in WORKING — the registry size, one derivation
        * read twice.

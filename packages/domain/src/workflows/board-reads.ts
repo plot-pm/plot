@@ -1,9 +1,9 @@
-import type { UnmergedValue } from '../entities/view-readings.js';
-import { answered, failed, type PortResult } from '../port-result.js';
-import type { Refs } from '../ports/refs.js';
-import { claimOnly } from '../rules/empty-claim.js';
-import { RELEASE_BRANCH } from '../rules/release-branch.js';
-import { releaseBranchVersion } from '../rules/release-version.js';
+import type { UnmergedValue } from '../entities/view-readings.ts';
+import { answered, failed, type PortResult } from '../port-result.ts';
+import type { Refs } from '../ports/refs.ts';
+import { claimOnly } from '../rules/empty-claim.ts';
+import { RELEASE_BRANCH } from '../rules/release-branch.ts';
+import { releaseBranchVersion } from '../rules/release-version.ts';
 
 const REMOTE = 'refs/remotes/origin/';
 

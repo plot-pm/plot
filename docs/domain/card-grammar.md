@@ -40,7 +40,7 @@ The detail view holds what the card leaves out: the source path, the approver, a
 
 `progress.state` is the item's own state in its kind's vocabulary: a ticket's lane, a story's `status:`, a plan's `State:`. A state that could not be read is `unknown`, never an early state.
 
-`ownership.assignees` is the list of handles resolved through `People`: a ticket's tracker assignees, a story's `author:`, a plan's `Assignee:`. The approver is not an assignee. Nobody assigned is an empty dashed circle named *Unassigned*; an unread list is the same circle named *Assignee unknown*; two or more show the first one's initials and *+N*, with every name in the tooltip.
+`ownership.assignees` is the list of handles resolved through `People`: a ticket's tracker assignees, a story's `author:`, a plan's `Assignee:`, else the person on the plan's newest `Started:` record. A Draft, Design, Approved or Delivered plan with neither takes the git author of the commit that added the plan file, where `People` declares that spelling; `assignedFrom` then reads `authored`, the word *author* stands beside the avatar, and the accessible name and the tooltip read *Authored by @handle*. A failed author read makes the list unread. The approver is not an assignee. Nobody assigned is an empty dashed circle named *Unassigned*; an unread list is the same circle named *Assignee unknown*; two or more show the first one's initials and *+N*, with every name in the tooltip.
 
 ## Known, unknown and absent
 

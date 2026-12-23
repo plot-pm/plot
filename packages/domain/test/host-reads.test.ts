@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { BITBUCKET_NO_CREDENTIAL, type BitbucketApi, type BitbucketApiOptions } from '../src/adapters/host/bitbucket-api.js';
-import type { GithubApi, GithubApiOptions, GithubRequest } from '../src/adapters/host/github-api.js';
-import { hostFixture } from '../src/adapters/host/host-fixture.js';
-import { hostReadsFor, hostWithListing } from '../src/adapters/host/host-reads.js';
-import { hostShell } from '../src/adapters/host/host-shell.js';
-import { apiForReads, hostForReads } from '../src/adapters/host/process-host-reads.js';
-import type { JenkinsReads } from '../src/adapters/build/jenkins-api.js';
-import type { Host, LimitObservation, PrListing } from '../src/ports/host.js';
+import { BITBUCKET_NO_CREDENTIAL, type BitbucketApi, type BitbucketApiOptions } from '../src/adapters/host/bitbucket-api.ts';
+import type { GithubApi, GithubApiOptions, GithubRequest } from '../src/adapters/host/github-api.ts';
+import { BITBUCKET_LIST_FIELDS } from '../src/adapters/host/bitbucket-pr-listing.ts';
+import { hostFixture } from '../src/adapters/host/host-fixture.ts';
+import { hostReadsFor, hostWithListing } from '../src/adapters/host/host-reads.ts';
+import { hostShell } from '../src/adapters/host/host-shell.ts';
+import { apiForReads, hostForReads } from '../src/adapters/host/process-host-reads.ts';
+import type { Host, LimitObservation, PrListing } from '../src/ports/host.ts';
 
 const context = { repoRoot: '/nonexistent', scriptDir: '/nonexistent' };
 
@@ -97,17 +97,6 @@ describe('hostReadsFor', () => {
     expect(shell.observed).toHaveLength(1);
   });
 
-  it('keeps the shell for github with CI: jenkins, and asks no token', async () => {
-    const shell = shellHost();
-    const seen = { options: null as GithubApiOptions | null, requests: [] as GithubRequest[] };
-    const reads = await hostReadsFor(context, { backend: 'github', ci: 'jenkins' }, { env: {}, shell, client: fakeClient('GH_TOKEN', seen) });
-    expect(reads.choice.transport).toBe('shell');
-    expect(reads.choice.reason).toMatch(/^CI is jenkins/);
-    expect(reads.api).toBeNull();
-    expect(reads.host).toBe(shell);
-    expect(seen.options).toBeNull();
-  });
-
   describe('on Bitbucket', () => {
     const bbPr = (id: number): Record<string, unknown> => ({
       id,
@@ -129,7 +118,6 @@ describe('hostReadsFor', () => {
         return {
           base: 'http://stub/2.0',
           slug: 'ws/repo',
-          account: 'ws',
           credentialSource: async () => source,
           nextPath: () => ({ ok: false, refusal: { kind: 'failed', said: 'no next' } }),
           request: async (request) => {
@@ -157,29 +145,6 @@ describe('hostReadsFor', () => {
       expect(listing.rows.map((r) => r.number)).toEqual([3]);
       expect(seen.paths).toHaveLength(1);
       expect(shell.calls).not.toContain('prListing');
-    });
-
-    it('hands the client the Host rate limit key as its predicted and declared limit, and 800 and null where the key is unset', async () => {
-      const declared = { options: null as BitbucketApiOptions | null, paths: [] as string[] };
-      await hostReadsFor(context, bitbucket('github-actions'), {
-        env: {},
-        shell: shellHost(),
-        origin: async () => 'git@bitbucket.org:ws/repo.git',
-        bitbucketClient: fakeBitbucket('environment', declared),
-        config: async (key) => (key === 'Host rate limit' ? '2000' : ''),
-      });
-      const unset = { options: null as BitbucketApiOptions | null, paths: [] as string[] };
-      await hostReadsFor(context, bitbucket('github-actions'), {
-        env: {},
-        shell: shellHost(),
-        origin: async () => 'git@bitbucket.org:ws/repo.git',
-        bitbucketClient: fakeBitbucket('environment', unset),
-        config: async () => '',
-      });
-      expect(declared.options?.predictedLimit).toBe(2000);
-      expect(unset.options?.predictedLimit).toBe(800);
-      expect(declared.options?.declaredLimit).toBe(2000);
-      expect(unset.options?.declaredLimit).toBeNull();
     });
 
     it('reads the settled state in-process as merged plus declined, in one request', async () => {
@@ -219,7 +184,7 @@ describe('hostReadsFor', () => {
       expect(seen.options).toBeNull();
     });
 
-    it('with CI: jenkins reads the plain states in-process and the rich open read through the shell', async () => {
+    it('with CI: jenkins reads the plain states and the rich open read in-process', async () => {
       const shell = shellHost();
       const seen = { options: null as BitbucketApiOptions | null, paths: [] as string[] };
       const reads = await hostReadsFor(context, bitbucket('jenkins'), {
@@ -229,14 +194,12 @@ describe('hostReadsFor', () => {
         bitbucketClient: fakeBitbucket('environment', seen),
       });
       expect(reads.choice.transport).toBe('in-process');
-      expect(reads.choice.reason).toMatch(/CI is jenkins.*rich open read stays on the shell/);
+      expect(reads.choice.reason).not.toMatch(/jenkins/);
       await reads.host.prListing({ state: 'open', limit: 50, richOpen: true });
       await reads.host.prList('open', 50, undefined, true);
-      expect(shell.calls).toEqual(['prListing', 'prList']);
-      expect(seen.paths).toEqual([]);
       await reads.host.prListing({ state: 'all', limit: 50, since: '2026-10-01T00:00:00Z' });
       await reads.host.prList('merged', 50);
-      expect(shell.calls).toEqual(['prListing', 'prList']);
+      expect(shell.calls).toEqual([]);
       expect(seen.paths.length).toBeGreaterThan(0);
     });
 
@@ -304,7 +267,6 @@ describe('the composed prsOfCommit', () => {
     const client = (): BitbucketApi => ({
       base: 'http://stub/2.0',
       slug: 'ws/repo',
-      account: 'ws',
       credentialSource: async () => 'environment',
       nextPath: () => ({ ok: false, refusal: { kind: 'failed', said: 'no next' } }),
       request: async (request) => {
@@ -314,7 +276,7 @@ describe('the composed prsOfCommit', () => {
     });
     const reads = await hostReadsFor(context, { backend: 'bitbucket', ci: 'github-actions' }, { env: {}, shell: shellHost(), origin: async () => 'git@bitbucket.org:ws/repo.git', bitbucketClient: client });
     expect(await reads.host.prsOfCommit(sha)).toEqual({ ok: true, value: [] });
-    expect(paths).toEqual([`/repositories/{ws}/{repo}/commit/${sha}/pullrequests?pagelen=50`]);
+    expect(paths).toEqual([`/repositories/{ws}/{repo}/commit/${sha}/pullrequests?pagelen=50&fields=${BITBUCKET_LIST_FIELDS}`]);
   });
 
   it('answers unaskable on the shell transport, and asks no client', async () => {
@@ -426,100 +388,28 @@ describe('apiForReads', () => {
   });
 });
 
-describe('hostReadsFor with a Jenkins client', () => {
-  /** A Jenkins client whose map paints `feature/x` green and records every question. */
-  const fakeJenkins = (asked: string[]): JenkinsReads => ({
-    colourMap: async (job) => {
-      asked.push(`colourMap:${job}`);
-      return { status: 'ok', map: { 'feature/x': { color: 'blue', checks: 'green', job: 'team/portal/feature%2Fx' } } };
-    },
-    builds: async (query) => {
-      asked.push(`builds:${query.job}:${query.branch}`);
-      return {
-        ok: true,
-        runs: [{ status: 'completed', conclusion: 'SUCCESS', url: 'u', startedAt: '2026-11-01T00:00:00Z', workflow: query.job, sha: query.sha }],
-      };
-    },
-  });
-  const config = async (key: string): Promise<string> => (key === 'Jenkins instance' ? 'acme/team/portal' : '');
-
-  it('reads a GitHub repository with CI: jenkins in-process and overlays the colours', async () => {
-    const shell = shellHost();
-    const asked: string[] = [];
-    const seen = { options: null as GithubApiOptions | null, requests: [] as GithubRequest[] };
-    const reads = await hostReadsFor(
-      context,
-      { backend: 'github', ci: 'jenkins' },
-      { env: { GH_TOKEN: 'fixture' }, shell, origin: async () => null, client: fakeClient('GH_TOKEN', seen), jenkins: fakeJenkins(asked), config },
-    );
-    expect(reads.choice.transport).toBe('in-process');
-    expect(reads.choice.reason).toBe('the git host is github');
-    const listing = await reads.host.prListing({ state: 'open', limit: 30, rich: true });
-    expect(listing.rows.map((row) => row.checks)).toEqual(['green']);
-    expect(asked[0]).toBe('colourMap:team/portal');
-    expect(asked).toContain('builds:team/portal:feature/x');
-    expect(listing.rows[0]?.checksSha).toBe('abc');
-    expect(shell.calls).toEqual([]);
-  });
-
-  it('reads the rich open listing of a Bitbucket repository in-process, and the reason names no shell exception', async () => {
-    const shell = shellHost();
-    const asked: string[] = [];
-    const paths: string[] = [];
-    const reads = await hostReadsFor(
-      context,
-      { backend: 'bitbucket', ci: 'jenkins' },
-      {
-        env: {},
-        shell,
-        origin: async () => null,
-        bitbucketClient: () => ({
-          base: 'http://stub/2.0',
-          slug: 'ws/repo',
-          account: 'ws',
-          credentialSource: async () => 'environment',
-          nextPath: () => ({ ok: false, refusal: { kind: 'failed', said: 'no next' } }),
-          request: async (request) => {
-            paths.push(request.path);
-            return { ok: true, reply: { status: 200, headers: {}, body: { pagelen: 50, page: 1, size: 0, values: [] } } };
-          },
-        }),
-        jenkins: fakeJenkins(asked),
-        config,
-      },
-    );
-    expect(reads.choice.reason).toBe('the git host is bitbucket');
-    await reads.host.prListing({ state: 'open', limit: 50, richOpen: true });
-    await reads.host.prList('open', 50, undefined, true);
-    expect(shell.calls).toEqual([]);
-    expect(paths.length).toBeGreaterThan(0);
-    expect(asked).toContain('colourMap:team/portal');
-  });
-
-  it('keeps every read of a GitHub repository with CI: jenkins on the shell where no client is given', async () => {
+describe('hostReadsFor with CI: jenkins', () => {
+  it('reads a GitHub repository with CI: jenkins in-process', async () => {
     const shell = shellHost();
     const seen = { options: null as GithubApiOptions | null, requests: [] as GithubRequest[] };
     const reads = await hostReadsFor(context, { backend: 'github', ci: 'jenkins' }, { env: { GH_TOKEN: 'fixture' }, shell, client: fakeClient('GH_TOKEN', seen) });
-    expect(reads.choice.transport).toBe('shell');
-    expect(reads.host).toBe(shell);
-    expect(seen.requests).toEqual([]);
+    expect(reads.choice.transport).toBe('in-process');
+    expect(reads.host).not.toBe(shell);
   });
 
-  it('keeps the shell where PLOT_HOST_TRANSPORT=shell, and asks Jenkins nothing', async () => {
+  it('keeps the shell where PLOT_HOST_TRANSPORT=shell', async () => {
     const shell = shellHost();
-    const asked: string[] = [];
     const seen = { options: null as GithubApiOptions | null, requests: [] as GithubRequest[] };
     const reads = await hostReadsFor(
       context,
       { backend: 'github', ci: 'jenkins' },
-      { env: { PLOT_HOST_TRANSPORT: 'shell', GH_TOKEN: 'fixture' }, shell, client: fakeClient('GH_TOKEN', seen), jenkins: fakeJenkins(asked), config },
+      { env: { PLOT_HOST_TRANSPORT: 'shell', GH_TOKEN: 'fixture' }, shell, client: fakeClient('GH_TOKEN', seen) },
     );
     expect(reads.choice.reason).toBe('PLOT_HOST_TRANSPORT=shell');
     expect(reads.host).toBe(shell);
-    expect(asked).toEqual([]);
   });
 
-  it('keeps the rich open read of Bitbucket on the shell where no client is given', async () => {
+  it('reads the rich open listing of Bitbucket in-process', async () => {
     const shell = shellHost();
     const reads = await hostReadsFor(
       context,
@@ -531,15 +421,14 @@ describe('hostReadsFor with a Jenkins client', () => {
         bitbucketClient: () => ({
           base: 'http://stub/2.0',
           slug: 'ws/repo',
-          account: 'ws',
           credentialSource: async () => 'environment',
           nextPath: () => ({ ok: false, refusal: { kind: 'failed', said: 'no next' } }),
           request: async () => ({ ok: true, reply: { status: 200, headers: {}, body: { pagelen: 50, page: 1, size: 0, values: [] } } }),
         }),
       },
     );
-    expect(reads.choice.reason).toMatch(/rich open read stays on the shell/);
+    expect(reads.choice.reason).not.toMatch(/shell/);
     await reads.host.prListing({ state: 'open', limit: 50, richOpen: true });
-    expect(shell.calls).toEqual(['prListing']);
+    expect(shell.calls).toEqual([]);
   });
 });

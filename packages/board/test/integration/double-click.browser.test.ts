@@ -4,8 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, type Page } from 'playwright';
-import { startServer, rmTree, boxedDir } from '../helpers.mjs';
-import { openCatalogue, type Catalogue, launchBrowser } from '../catalogue/index.js';
+import { startServer, rmTree, boxedDir } from '../helpers.ts';
+import { openCatalogue, type Catalogue, launchBrowser } from '../catalogue/index.ts';
 
 // @needs-real-board: the last test asserts that both buttons refuse over a non-localhost binding, which no mock can be
 //
@@ -137,21 +137,12 @@ describe('the acting buttons refuse a second click inside the same tick', () => 
     );
   }
 
-  it('Start work: two clicks in one tick produce exactly one POST', async () => {
+  it('the plan card carries no enabled Start work: dispatch leaves with the Delivery tab', async () => {
     const { page, posts } = await openBoard();
     try {
       const card = cardFor(page, STARTABLE);
-      await card.getByRole('button', { name: 'Start work' }).waitFor({ timeout: 10_000 });
-
-      await doubleClickInOneTick(page, 'article button', 'Start work');
-
-      // Give any second request time to arrive before counting. Asserting
-      // immediately would pass against a broken button whose second `fetch` had
-      // simply not left the page yet.
-      await expect.poll(() => posts.filter((p) => p === '/api/dispatch').length,
-        { timeout: 5_000 }).toBe(1);
-      await page.waitForTimeout(500);
-      expect(posts.filter((p) => p === '/api/dispatch')).toHaveLength(1);
+      expect(await card.getByRole('button', { name: 'Start work' }).count()).toBe(0);
+      expect(posts).toEqual([]);
     } finally {
       await page.close();
     }
@@ -181,38 +172,40 @@ describe('the acting buttons refuse a second click inside the same tick', () => 
 
   it('a slow single click still works — the latch is not a wall', async () => {
     // The pairing that matters. A latch that never releases passes every
-    // assertion above and breaks the button entirely, so one ordinary click
-    // must still reach the route.
+    // assertion above and breaks the button entirely, so one ordinary armed
+    // click must still reach the route.
     const { page, posts } = await openBoard();
     try {
-      const card = cardFor(page, STARTABLE);
-      await card.getByRole('button', { name: 'Start work' }).click();
-      await expect.poll(() => posts.filter((p) => p === '/api/dispatch').length,
+      const card = cardFor(page, DRAFT_WITH_PR);
+      await card.getByRole('button', { name: 'Approve' }).click();
+      await card.getByRole('button', { name: /merges PR #146/ }).click();
+      await expect.poll(() => posts.filter((p) => p === '/api/approve').length,
         { timeout: 5_000 }).toBe(1);
     } finally {
       await page.close();
     }
   });
 
-  it('the latch holds while the button still reads `starting…`', async () => {
+  it('the latch holds while the button still reads `approving…`', async () => {
     // Where the release belongs. A `finally` beside the `fetch` would re-arm
     // the button the moment the request returned — while it still reads
-    // `starting…` and still refuses for every other reason — so a later click
-    // would fire a second dispatch against a button that looks disabled.
+    // `approving…` and still refuses for every other reason — so a later click
+    // would fire a second approval against a button that looks disabled.
     const { page, posts } = await openBoard();
     try {
-      const card = cardFor(page, STARTABLE);
-      await card.getByRole('button', { name: 'Start work' }).click();
-      await card.getByRole('button', { name: /starting…/ }).waitFor({ timeout: 5_000 });
-      await expect.poll(() => posts.filter((p) => p === '/api/dispatch').length,
+      const card = cardFor(page, DRAFT_WITH_PR);
+      await card.getByRole('button', { name: 'Approve' }).click();
+      await card.getByRole('button', { name: /merges PR #146/ }).click();
+      await card.getByRole('button', { name: /approving…/ }).waitFor({ timeout: 5_000 });
+      await expect.poll(() => posts.filter((p) => p === '/api/approve').length,
         { timeout: 5_000 }).toBe(1);
 
       // The request has returned by now — the route answered immediately. The
       // button is still pending, so it must still refuse.
-      await doubleClickInOneTick(page, 'article button', 'starting…');
+      await doubleClickInOneTick(page, 'article button', 'approving…');
       await page.waitForTimeout(500);
-      expect(posts.filter((p) => p === '/api/dispatch')).toHaveLength(1);
-      expect(await card.getByRole('button', { name: /starting…/ }).count()).toBe(1);
+      expect(posts.filter((p) => p === '/api/approve')).toHaveLength(1);
+      expect(await card.getByRole('button', { name: /approving…/ }).count()).toBe(1);
     } finally {
       await page.close();
     }

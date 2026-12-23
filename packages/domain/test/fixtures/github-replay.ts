@@ -1,13 +1,10 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { budgetFile } from '../../src/adapters/budget/budget-file.js';
-import { githubApi, type GithubApi } from '../../src/adapters/host/github-api.js';
-import { slotsFile } from '../../src/adapters/slots/slots-file.js';
-import type { PrListingQuery } from '../../src/ports/host.js';
+import { githubApi, type GithubApi } from '../../src/adapters/host/github-api.ts';
+import type { PrListingQuery } from '../../src/ports/host.ts';
 
 /** One GraphQL request `gh` sent and the answer the recorder's stub gave. */
 export interface RecordedExchange {
@@ -21,7 +18,7 @@ export interface RecordedCall {
   readonly stdout: string;
 }
 
-/** One fixture `corpus/record-github-pr-listing.mjs` wrote. */
+/** One fixture `corpus/record-github-pr-listing.ts` wrote. */
 export interface ListingFixture {
   readonly name: string;
   readonly gh: string;
@@ -103,19 +100,15 @@ export const startGithubReplay = async (exchanges: readonly RecordedExchange[], 
 };
 
 /**
- * A client against a stub, with its own ledger and slot directory under a new
- * temp directory, and the fixture token.
+ * A client against a stub with the fixture token.
  *
  * @param url - the stub's base URL.
- * @returns the client and the call that removes its temp directory.
+ * @returns the client and a cleanup call, which has nothing left to remove.
  */
 export const replayClient = (url: string): { api: GithubApi; cleanup: () => void } => {
-  const home = mkdtempSync(join(tmpdir(), 'plot-github-replay-'));
   const api = githubApi({
     origin: 'git@github.com:plot-fixture/listing.git',
     env: { GITHUB_API_URL: url, GH_TOKEN: 'fixture' },
-    budget: budgetFile({ home }),
-    slots: slotsFile({ home, isAlive: () => true }),
   });
-  return { api, cleanup: () => rmSync(home, { recursive: true, force: true }) };
+  return { api, cleanup: () => undefined };
 };

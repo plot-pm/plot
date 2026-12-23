@@ -4,13 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { claimReleaseShell } from '../src/adapters/claim-release/claim-release-shell.js';
-import type { RefFiles } from '../src/adapters/refs/ref-files-fs.js';
-import { refsGit } from '../src/adapters/refs/refs-git.js';
-import { shellContext, type ShellContext } from '../src/adapters/scripts.js';
-import { treesGit } from '../src/adapters/trees/trees-git.js';
-import { readRefSnapshot } from '../src/workflows/plan-walk-cache.js';
-import { unaskable } from '../src/port-result.js';
+import type { RefFiles } from '../src/adapters/refs/ref-files-fs.ts';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
+import { shellContext, type ShellContext } from '../src/adapters/scripts.ts';
+import { treesGit } from '../src/adapters/trees/trees-git.ts';
+import { readRefSnapshot } from '../src/workflows/plan-walk-cache.ts';
+import { unaskable } from '../src/port-result.ts';
 
 // A `git` shim first on PATH records every git process the adapters start,
 // including the ones a `bash -c` pipeline or a helper script starts.
@@ -221,10 +220,5 @@ describe('a destructive action keeps git with the file reader present', () => {
       `worktree remove --force ${join(root, 'never')}`,
       'branch -D feature/c',
     ]);
-  });
-
-  it('the claim release starts git', () => {
-    claimReleaseShell(context).release('feature/no-claim', { claimOnly: true });
-    expect(started().length).toBeGreaterThan(0);
   });
 });

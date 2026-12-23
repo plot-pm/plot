@@ -5,9 +5,9 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { bitbucketPrListing } from '../src/adapters/host/bitbucket-pr-listing.js';
-import { hostShell, prListingArgs } from '../src/adapters/host/host-shell.js';
-import type { PrListing } from '../src/ports/host.js';
+import { bitbucketPrListing } from '../src/adapters/host/bitbucket-pr-listing.ts';
+import { hostShell, prListingArgs } from '../src/adapters/host/host-shell.ts';
+import type { PrListing } from '../src/ports/host.ts';
 import {
   bitbucketReplayClient,
   decoded,
@@ -15,14 +15,14 @@ import {
   recordedBases,
   startBitbucketReplay,
   type BitbucketListingFixture,
-} from '../test/fixtures/bitbucket-replay.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+} from '../test/fixtures/bitbucket-replay.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Do the in-process Bitbucket PR listing and `plot-host.sh pr-list` answer the
  * same rows and the same completeness words from one recorded Bitbucket answer?
  *
- * `corpus/record-bitbucket-pr-listing.mjs` ran `plot-host.sh pr-list` against a
+ * `corpus/record-bitbucket-pr-listing.ts` ran `plot-host.sh pr-list` against a
  * stub `bb` that pages a generated dataset the way Bitbucket Cloud does, and
  * recorded every `bb` stdout and every request path. This test serves the
  * stdouts to `hostShell(...).prListing` through a stub `bb` on `PATH`, and the
@@ -31,9 +31,8 @@ import { compareField, describingAs, type Disagreement } from './compare.js';
  * duplicates of `plot-host.sh`. Neither side is authoritative: a disagreement
  * stops the branch.
  *
- * Both sides read mergeability from a checkout whose `origin` cannot be
- * fetched, so every open row reads `unknown` on both. Real `git merge-tree`
- * answers are covered in `test/bitbucket-pr-listing.test.ts`.
+ * Neither side computes a merge, so every open row's `mergeable` reads
+ * `unknown` on both.
  */
 
 const ROOT = new URL('../../..', import.meta.url).pathname.replace(/\/$/, '');
@@ -99,16 +98,12 @@ const shellListing = async (dir: string, checkout: string, fixture: BitbucketLis
   }
 };
 
-/** The in-process listing answering from the recorded pages, over a clone whose base cannot be resolved. */
+/** The in-process listing answering from the recorded pages. */
 const inProcessListing = async (fixture: BitbucketListingFixture): Promise<{ listing: PrListing; sent: string[] }> => {
   const replay = await startBitbucketReplay(fixture.exchanges);
   const { api, cleanup } = bitbucketReplayClient(replay.base);
-  const refs = {
-    resolve: async () => ({ ok: false as const, why: 'failed' as const }),
-    conflictPaths: async () => ({ ok: false as const, why: 'failed' as const }),
-  };
   try {
-    return { listing: await bitbucketPrListing(api, refs).prListing(fixture.query), sent: replay.sent };
+    return { listing: await bitbucketPrListing(api).prListing(fixture.query), sent: replay.sent };
   } finally {
     await replay.close();
     cleanup();

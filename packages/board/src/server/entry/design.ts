@@ -1,30 +1,29 @@
-// THROUGH THE NARROW PATHS, as `verify.ts` does, so the bundle carries the
+// THROUGH THE NARROW PATHS, so the bundle carries the
 // adapters and rules this command uses and no more.
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { refsRemoteGit } from '@plot-pm/domain/adapters/refs/refs-remote-git';
 import { hostShell } from '@plot-pm/domain/adapters/host/host-shell';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
-import { pinnedTipsFile } from '@plot-pm/domain/adapters/pinned-tips/pinned-tips-file';
 import { runProcess } from '@plot-pm/domain/adapters/run-script';
 import { stateHomeAt } from '@plot-pm/domain/adapters/state-home/state-home-git';
 import { claimTip, type ClaimAnswer } from '@plot-pm/domain/rules/claim';
 import { specRestartArm, type SpecPlanRead } from '@plot-pm/domain/rules/design-work';
-import type { Host, PinnedTips, PortResult, Refs, Trees } from '@plot-pm/domain';
+import type { Host, PortResult, Refs, Trees } from '@plot-pm/domain';
 import type { CommitSubject } from '@plot-pm/domain/ports/refs';
 import {
   designBranch,
   designRunGoing,
+  pidAlive,
   readDesignState,
   readDesignStatus,
   designStatusLines,
-} from '@plot-pm/fleet/shared/auto-design';
-import { pidAlive } from '@plot-pm/fleet/shared/fleet-run';
+} from '../design-state.ts';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
-import type { Printer } from './ladder.js';
+import { gitTipPin, type Printer, type TipPin } from './ladder.ts';
 
 /**
  * The `node` entry point of a person's spec-run control.
@@ -35,13 +34,15 @@ import type { Printer } from './ladder.js';
  * ```
  *
  * `restart` reads the plan's spec branch (`idea/<slug>-spec`), the design
- * state fleetd wrote and, where needed, the host, then acts by exactly one of
- * eight arms and writes a mark file at
- * `.plot/state/design/restart/<slug>.<epoch-ms>.json` for fleetd's next spec
- * pass to fold. It never writes `auto-design-in-flight.json` itself — one
- * writer, fleetd, owns that file.
+ * state an extension's spec pass wrote and, where needed, the host, then acts
+ * by exactly one of eight arms and writes a mark file at
+ * `.plot/state/design/restart/<slug>.<epoch-ms>.json`. An extension's spec
+ * pass reads the mark on its next tick; this repository ships no spec pass,
+ * so with no extension installed no process reads it. It never writes
+ * `auto-design-in-flight.json` itself — the extension's spec pass is that
+ * file's one writer.
  *
- * `status` prints the same block `/plot-fleet --status` prints.
+ * `status` prints the spec-run status block.
  *
  * Exit 0 on a `start` or `pr-opened` mark and on `status`; 1 on every refusal.
  */
@@ -74,20 +75,20 @@ export interface Context {
   refs: Pick<Refs, 'defaultBranch' | 'remoteHead' | 'commitSubjects' | 'remoteSha' | 'showFile' | 'recordCommit'>;
   host: Pick<Host, 'prState' | 'prCreate' | 'prMerged'>;
   trees: Pick<Trees, 'deleteRemoteBranch'>;
-  pinnedTips: Pick<PinnedTips, 'pin'>;
+  pinnedTips: TipPin;
 }
 
 /** The directory restart marks are written to. */
 const restartDir = (repoRoot: string): string => path.join(repoRoot, '.plot', 'state', 'design', 'restart');
 
 /**
- * Writes a restart mark through a temp file and a rename, so fleetd's fold
- * never reads a half-written mark.
+ * Writes a restart mark through a temp file and a rename, so a spec pass's
+ * fold never reads a half-written mark.
  *
  * @param repoRoot - the repository root.
  * @param slug - the plan's slug.
- * @param mark - the mark's fields; fleetd folds `start` as a restart and
- *   `pr-opened` as a success.
+ * @param mark - the mark's fields; a spec pass folds `start` as a restart
+ *   and `pr-opened` as a success.
  */
 const writeMark = (
   repoRoot: string,
@@ -214,7 +215,7 @@ const designCommitOf = async (ctx: Context, slug: string): Promise<string> => {
 
 /**
  * Restarts one plan's spec run by exactly one of the eight documented arms,
- * writing the mark fleetd's next spec pass folds.
+ * writing the mark an extension's next spec pass folds.
  *
  * @param ctx - the ports and paths.
  * @param slug - the plan's slug.
@@ -345,7 +346,7 @@ export const run = async (
     refs: { ...refsGit(context), remoteSha: refsRemoteGit(context).remoteSha },
     host: hostShell(context),
     trees: treesGit(context),
-    pinnedTips: pinnedTipsFile({ cwd: repoRoot }),
+    pinnedTips: gitTipPin(repoRoot),
   };
   return restart(ctx, parsed.slug, write, warn);
 };

@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { scriptsShell } from '../src/adapters/scripts/scripts-shell.js';
-import { runProcessSync, runScriptSync, asText } from '../src/adapters/run-script.js';
+import { scriptsShell } from '../src/adapters/scripts/scripts-shell.ts';
+import { runProcessSync, runScriptSync, asText } from '../src/adapters/run-script.ts';
 
 /**
  * THE ADAPTER THAT INVOKES PLOT'S OWN SCRIPTS, and the exit codes it maps.
@@ -178,9 +178,9 @@ describe('an awaited run hands back both streams and the code', () => {
 
   it('runs a .mjs helper under node, in the repository', async () => {
     const dir = scriptDir({
-      'plot-push-lock.mjs': "console.log(process.cwd()); console.error(process.argv.slice(2).join(' ')); process.exit(6);\n",
+      'plot-push-lock.ts': "console.log(process.cwd()); console.error(process.argv.slice(2).join(' ')); process.exit(6);\n",
     });
-    const ran = await at(dir).awaited('plot-push-lock.mjs', ['take', '42', 'push main']);
+    const ran = await at(dir).awaited('plot-push-lock.ts', ['take', '42', 'push main']);
     expect(ran).toMatchObject({ code: 6, stderr: 'take 42 push main\n' });
     expect(fs.realpathSync(ran.stdout.trim())).toBe(fs.realpathSync(dir));
   });

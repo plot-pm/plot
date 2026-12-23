@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { cardControls } from '@plot-pm/domain';
-import { controlsFor } from '../fixtures/card-controls.js';
+import { controlsFor } from '../fixtures/card-controls.ts';
 
 // The fixture reads a card's controls from a plan state, so a Design column
 // can stand for a draft or a design plan, and a declared column name the

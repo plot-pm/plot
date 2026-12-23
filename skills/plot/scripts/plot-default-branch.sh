@@ -89,7 +89,7 @@ repair_origin_head() {
 # than an omission. `refs-git.ts:138` does exactly that, correctly — it answers
 # a question about THIS checkout. A shell caller is asking which branch everyone
 # shares, and answering with whatever branch this tree happens to sit on is the
-# defect `dispatch.test.mjs` is named for: *"a shared approval is not hidden by
+# defect `dispatch.test.ts` is named for: *"a shared approval is not hidden by
 # a parked checkout"*, measured when a concurrent agent's `git checkout` blocked
 # two correctly-approved plans in one session. `main` is a guess about the
 # repository; the current branch is a guess about the operator's last command.

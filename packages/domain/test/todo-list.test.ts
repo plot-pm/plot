@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { reasonVerb, todoList, youCaseOf, TICKETS_ANCHOR, type ItemPlacement, type TodoItem, type YouReason } from '../src/index.js';
+import { youCaseOf, type ItemPlacement, type YouReason } from '../src/rules/delivery-placement.ts';
+import { TICKETS_ANCHOR } from '../src/rules/tickets-section.ts';
+import { reasonVerb, todoList, type TodoItem } from '../src/rules/todo-list.ts';
 
 const you = (id: string, reason: YouReason): TodoItem => {
   const c = youCaseOf(reason);
@@ -61,6 +63,13 @@ describe('todoList', () => {
     expect(n.triageText).toContain('not read');
     expect(n.triageText).not.toMatch(/\b0\b/);
     expect(ask({ tickets, ticketAnswer: 'failed' }).tickets).toBeNull();
+  });
+
+  it('reads a repository with no tracker as "no tracker", and a bare unsupported answer as not read', () => {
+    const none = ask({ tickets: [], ticketAnswer: 'no-tracker' });
+    expect(none.tickets).toBeNull();
+    expect(none.triageText).toBe('Tickets assigned to you with no plan: no tracker');
+    expect(ask({ tickets: [], ticketAnswer: 'unsupported' }).triageText).toContain('not read');
   });
 });
 

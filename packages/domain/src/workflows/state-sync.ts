@@ -7,12 +7,10 @@
  *
  * @concept state-sync
  */
-import type { Host } from '../ports/host.js';
-import type { ReaderLock } from '../ports/reader-lock.js';
-import type { Refs } from '../ports/refs.js';
-import type { StateSyncRecord } from '../ports/state-sync-record.js';
-import { heartbeatIsFresh } from '../rules/reader-election.js';
-import { statusStateOf } from '../rules/state-transition.js';
+import type { Host } from '../ports/host.ts';
+import type { Refs } from '../ports/refs.ts';
+import type { StateSyncRecord } from '../ports/state-sync-record.ts';
+import { statusStateOf } from '../rules/state-transition.ts';
 import {
   SYNC_PR_MARKER,
   aheadSinceTreeEqual,
@@ -26,8 +24,8 @@ import {
   type ForwardSyncDecision,
   type SyncCaller,
   type SyncPrDecision,
-} from '../rules/state-sync.js';
-import type { StateWriteTarget } from '../rules/write-target.js';
+} from '../rules/state-sync.ts';
+import type { StateWriteTarget } from '../rules/write-target.ts';
 
 /** Where the state ref and the plans live. */
 export interface StateSyncSource {
@@ -151,7 +149,7 @@ export const deliveredPending = async (refs: StateSyncPorts['refs'], source: Sta
 export type SyncPrResult =
   | { readonly done: 'opened'; readonly url: string }
   | { readonly done: 'refreshed'; readonly pr: number }
-  | { readonly done: 'none'; readonly reason: string }
+  | { readonly done: 'none'; readonly reason: string; readonly pr?: number | null }
   | { readonly done: 'unknown'; readonly reason: string }
   | { readonly done: 'failed'; readonly why: string };
 
@@ -164,6 +162,11 @@ export type SyncPrResult =
  * last recorded refresh; the pull request's head already carries the new
  * commits. An unreadable record reads as no refresh: the edit it costs lands
  * on the same marked comment.
+ *
+ * Where the command caller yields to a live fleet (`fleet-owns-it`), the
+ * answer names the sync pull request it leaves to fleetd: `pr` is its number,
+ * null where the host answered that none is open, and absent where the host
+ * did not answer. The pass asks the host nothing more for it.
  *
  * @param ports - the host, the refs and the refresh record.
  * @param source - the target, the default branch and the plan directory.
@@ -183,6 +186,9 @@ export const syncPrAt = async (
   const refreshed = said !== null && said.ok ? said.value : null;
   const decision: SyncPrDecision = syncPrDecision({ caller, target: source.target, deliveredPending: pending, ahead, open, fleetLive, refreshed });
   const branch = source.target.pushRef.replace(/^refs\/heads\//, '');
+  if (decision.kind === 'none' && decision.reason === 'fleet-owns-it') {
+    return open === 'unknown' ? { done: 'none', reason: decision.reason } : { done: 'none', reason: decision.reason, pr: open };
+  }
   if (decision.kind === 'none') return { done: 'none', reason: decision.reason };
   if (decision.kind === 'unknown') return { done: 'unknown', reason: decision.reason };
   // `syncPrDecision` answers `unknown` (`ahead-unread`) for every unread count before it opens or refreshes.
@@ -254,18 +260,4 @@ export const standingConflictAt = async (
   if (known === null) return [];
   const [defaultTip, stateTip] = await Promise.all([tipAt(refs, target.defaultRef), tipAt(refs, target.trackRef)]);
   return standingConflictFiles(known, defaultTip, stateTip);
-};
-
-/**
- * Whether a fleetd heartbeat is live for a repository.
- *
- * @param lock - the reader lock port.
- * @param backend - the host backend word, which keys the lock.
- * @param now - the clock reading in milliseconds.
- * @returns true where a heartbeat named `fleetd` is fresh; `'unknown'` where the heartbeats could not be read.
- */
-export const fleetLiveAt = async (lock: Pick<ReaderLock, 'heartbeats'>, backend: string, now: number): Promise<boolean | 'unknown'> => {
-  const read = await lock.heartbeats(backend);
-  if (!read.ok) return 'unknown';
-  return read.value.some((beat) => beat.name === 'fleetd' && heartbeatIsFresh(beat.at, now));
 };

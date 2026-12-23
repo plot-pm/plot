@@ -1,7 +1,7 @@
 // `stateSyncRecordFor` holds one record per repository, so the record's own
 // cache of the common git directory lasts the process, not one build.
 import { describe, expect, it } from 'vitest';
-import { stateSyncRecordFor } from '../../src/server/board.js';
+import { stateSyncRecordFor } from '../../src/server/board.ts';
 
 describe('stateSyncRecordFor', () => {
   it('answers the same record for one repository and another for a second', () => {

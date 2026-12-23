@@ -3,8 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { pinnedTipsFile } from '@plot-pm/domain/adapters/pinned-tips/pinned-tips-file';
-import { restart, type Context } from '../../src/server/entry/design.js';
+import { gitTipPin } from '../../src/server/entry/ladder.ts';
+import { restart, type Context } from '../../src/server/entry/design.ts';
 
 const SLUG = 'ship-it';
 const PLAN = `docs/plans/x-${SLUG}.md`;
@@ -76,7 +76,7 @@ describe('design.ts restart: "written" reads the ## Spec section, not the commit
     trees: {
       deleteRemoteBranch: async () => ({ ok: true, value: undefined }),
     },
-    pinnedTips: pinnedTipsFile({ cwd: repo, home: path.join(path.dirname(repo), 'state') }),
+    pinnedTips: gitTipPin(repo),
   });
 
   it('refuses to call the branch written when its only post-default commit leaves ## Spec empty', async () => {

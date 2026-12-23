@@ -1,13 +1,13 @@
-import { ticketsSection, TICKETS_ANCHOR } from '@plot-pm/domain';
+import { ticketsSection, TICKETS_ANCHOR, trackerReading } from '@plot-pm/domain';
 import type { ReactNode } from 'react';
-import type { DispatchInfo, IssueAnswer, IssueRow } from '../../contract/schema.js';
+import type { DispatchInfo, IssueAbsenceKind, IssueAnswer, IssueRow } from '../../contract/schema.ts';
 import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
-import { artifactTuple, tupleAgeText } from '../lib/tuple-row.js';
-import { IssueRowActions } from '../lib/agent-rows/menus.js';
-import { headerControl, SectionEmptyFrame, SectionEmptyMark, SectionHead } from './SectionHead.js';
-import { LinkTupleView } from './TupleRow.js';
-import { ticketAnchor } from '../lib/agent-rows/delivery-view.js';
-import { sectionEmptyKind, type EmptyScope } from '../lib/agent-rows/section-empty.js';
+import { artifactTuple, tupleAgeText } from '../lib/tuple-row.ts';
+import { IssueRowActions } from './TicketMenus.tsx';
+import { headerControl, SectionEmptyFrame, SectionEmptyMark, SectionHead } from './SectionFrame.tsx';
+import { LinkTupleView } from './LinkTuple.tsx';
+import { ticketAnchor } from '../lib/section-anchors.ts';
+import { ticketsEmptyKind, type EmptyScope } from '../lib/section-empty-kind.ts';
 import type { DeliveryMine } from '@plot-pm/domain';
 
 /** The hooks a Tickets row's ticket segment carries, the same on an anchor and on text. */
@@ -21,6 +21,8 @@ const ROW_COLUMNS = 'grid grid-cols-[4.5rem_minmax(0,1fr)_4.5rem_var(--delivery-
 
 export interface TicketsSectionViewProps {
   issueAnswer: IssueAnswer | null | undefined;
+  /** The kind of absence behind an `unsupported` answer (`Fleet.issueAbsenceKind`); absent reads as a bare `unsupported`. */
+  trackerAbsence?: IssueAbsenceKind | null;
   /** The open, unplanned tickets assigned to the reader, newest first. */
   assigned: readonly IssueRow[];
   /** The open, unplanned tickets of nobody or of someone else, newest first. */
@@ -75,7 +77,7 @@ const NO_FILTERS: TicketsFilters = { scope: { kind: 'release', sprints: [] }, mi
 export function TicketsSectionView(props: TicketsSectionViewProps) {
   const { idea, story, issueAnswer = null, foldOpen } = props;
   const section = ticketsSection<IssueRow>({
-    answer: issueAnswer,
+    answer: trackerReading(issueAnswer, props.trackerAbsence),
     assigned: props.assigned,
     others: props.others,
     unassigned: props.unassigned,
@@ -84,12 +86,12 @@ export function TicketsSectionView(props: TicketsSectionViewProps) {
     foldOpen,
   });
   const filters = props.filters ?? NO_FILTERS;
-  const empty = sectionEmptyKind({
+  const empty = ticketsEmptyKind({
     section: 'tickets',
     state: section.state,
     count: section.rows.length,
     note: section.state === 'failed' && props.absence !== '' ? props.absence : null,
-    absence: section.state === 'unsupported' && props.absence !== '' ? props.absence : null,
+    absence: (section.state === 'unsupported' || section.state === 'no-tracker') && props.absence !== '' ? props.absence : null,
     scope: filters.scope,
     mine: filters.mine,
     hidden: filters.mineHidden,
@@ -137,7 +139,7 @@ export function TicketsSectionView(props: TicketsSectionViewProps) {
             onMine={filters.onMine}
             onScopeOff={filters.onScopeOff}
             attrs={section.state === 'rows' ? {} : { 'data-tickets-absent': section.state }}
-            noteAttrs={section.state === 'failed' ? { 'data-issue-error': '' } : section.state === 'unsupported' ? { 'data-issue-absence': '' } : {}}
+            noteAttrs={section.state === 'failed' ? { 'data-issue-error': '' } : section.state === 'unsupported' || section.state === 'no-tracker' ? { 'data-issue-absence': '' } : {}}
           />
         </>
       ) : (

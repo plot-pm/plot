@@ -1,13 +1,14 @@
-import { boardState, fleetState, type EstateSource } from '../controllers/fleet-state.js';
-import { deliverabilityOf, type DeliverabilityAnswer } from '../controllers/deliverability.js';
-import type { BuildBoardOptions } from '../board.js';
-import { realEstate, type Estate } from '../estate.js';
-import type { Board, Fleet } from '../../contract/schema.js';
+import { boardState, type EstateSource } from '../controllers/board-state.ts';
+import { deliveryReadings } from '../delivery-readings.ts';
+import { deliverabilityOf, type DeliverabilityAnswer } from '../controllers/deliverability.ts';
+import type { BuildBoardOptions } from '../board.ts';
+import { realEstate, type Estate } from '../estate.ts';
+import type { Board, Fleet } from '../../contract/schema.ts';
 import {
   estateFingerprint,
   sameEstate,
   type EstateFingerprint,
-} from './estate-fingerprint.js';
+} from './estate-digest.ts';
 
 /**
  * The master agent's entry point: one call, no HTTP, the controller's own
@@ -125,16 +126,13 @@ export const askOnce = async (
   const value =
     ask.question === 'deliverable'
       ? await deliverabilityOf(
-          { planStore: ports.planStore, host: ports.host, refs: ports.refs, prIndex: ports.prIndex },
+          { planStore: ports.planStore, host: ports.host, refs: ports.refs },
           ask.slug ?? '',
           ask.planFile ?? '',
         )
       : ask.question === 'fleet'
-        ? await fleetState({ opts: ask.opts, estate: ask.estate })
-        : await boardState({
-            opts: { ...ask.opts, defaultBranchStore: ports.defaultBranch },
-            estate: ask.estate,
-          });
+        ? await deliveryReadings().fleetState({ opts: ask.opts, estate: ask.estate })
+        : await boardState({ opts: ask.opts, estate: ask.estate });
   return { value, estate, measured: true };
 };
 

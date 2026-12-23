@@ -1,15 +1,16 @@
-import type { Pr } from '../entities/pr.js';
-import type { PrReviewReading } from '../ports/host.js';
-import { minHexLenFor } from '../adapters/host/min-hex-len.js';
-import { reportsCiChecks } from '../adapters/host/reports-ci-checks.js';
-import { readsReleaseHead } from '../adapters/host/release-head-backend.js';
-import { RELEASE_BRANCH } from '../rules/release-branch.js';
-import { ciCounted } from '../rules/release-checks-counted.js';
-import { releaseHeadVerdict, type ReleaseHeadReading } from '../rules/release-head.js';
-import { checkedReview, reviewPasses } from '../rules/checked-review.js';
-import { sameCommit } from '../rules/same-commit.js';
-import { type MergePorts, type MergeRefusal, mergeAt } from './merge.js';
-import { type Caller, type Outcome, decide, refuse } from './decision.js';
+import type { Pr } from '../entities/pr.ts';
+import type { PrReviewReading } from '../ports/host.ts';
+import type { Refs } from '../ports/refs.ts';
+import { minHexLenFor } from '../adapters/host/min-hex-len.ts';
+import { readsReleaseHead } from '../adapters/host/release-head-backend.ts';
+import { reportsCiChecks } from '../adapters/host/reports-ci-checks.ts';
+import { handMergeAt, type HandMergePorts, type HandMergeRefusal } from './hand-merge.ts';
+import { RELEASE_BRANCH } from '../rules/release-branch.ts';
+import { ciCounted } from '../rules/release-checks-counted.ts';
+import { releaseHeadVerdict, type ReleaseHeadReading } from '../rules/release-head.ts';
+import { checkedReview, reviewPasses } from '../rules/checked-review.ts';
+import { sameCommit } from '../rules/same-commit.ts';
+import { type Caller, type Outcome, decide, refuse } from './decision.ts';
 
 /** The sha prefix to show in a refusal's detail text. */
 const short = (sha: string | undefined): string =>
@@ -59,6 +60,11 @@ export interface ReleaseApproveReadings {
    */
   readonly reviewWriter?: string | 'unaskable';
   /**
+   * Whether a Review app is configured. `false` skips the review check, so no
+   * `review-missing` and no writer refusal applies. Absent reads as `true`.
+   */
+  readonly reviewApp?: boolean;
+  /**
    * Whether the PR's CI-only rollup is asked of this host. `false` on a host
    * whose `pr-state` carries none (Bitbucket, Jenkins), where `checks-missing`
    * does not apply.
@@ -82,7 +88,7 @@ export interface ReleaseApproveInput {
   readonly minHexLen: number;
 }
 
-/** What a passing approval reports. Its merge is `merge`'s write, made through `mergeAt`. */
+/** What a passing approval reports. Its merge is made through `handMergeAt`. */
 export interface ReleaseApproveDetail {
   /** The PR approved. */
   readonly pr: number;
@@ -103,6 +109,9 @@ export interface ReleaseApproveDetail {
  * an empty or unread diff refuses `unaskable`.
  * A PR the host already holds merged on a release branch decides with
  * `alreadyMerged`, and no review or head is asked of it.
+ *
+ * Refuses `review-missing`, `review-foreign-writer` or `review-writer-unread`
+ * only where `readings.reviewApp` is not `false`.
  *
  * Refuses `checks-missing` where the head's CI-only rollup is not a counted
  * success; see {@link ciCounted}. Skipped where the host reports no such rollup.
@@ -137,12 +146,14 @@ export const releaseApprove = (
     const seen = short(head);
     return no('head-moved', `the head of PR #${input.pr} is ${seen}; the caller approved ${short(input.sha)}. Re-review the new head.`);
   }
-  const { review } = readings;
-  const writer = readings.reviewWriter ?? '';
-  const judged = review === 'unaskable' ? review : checkedReview(review, writer === 'unaskable' ? null : writer);
-  const passes = reviewPasses(judged, head, { plain: 'review-missing', sameHead: (a, b) => sameCommit(a, b, input.minHexLen) });
-  if (!passes.pass) {
-    return no(passes.reason, `${passes.seen} for PR #${input.pr}. Run the review on this head, then approve again.`);
+  if (readings.reviewApp !== false) {
+    const { review } = readings;
+    const writer = readings.reviewWriter ?? '';
+    const judged = review === 'unaskable' ? review : checkedReview(review, writer === 'unaskable' ? null : writer);
+    const passes = reviewPasses(judged, head, { plain: 'review-missing', sameHead: (a, b) => sameCommit(a, b, input.minHexLen) });
+    if (!passes.pass) {
+      return no(passes.reason, `${passes.seen} for PR #${input.pr}. Run the review on this head, then approve again.`);
+    }
   }
   if (readings.ciAsked && !(ciCounted(pr.ciChecks) && pr.checksSha === head)) {
     return no('checks-missing', `the CI checks the merge counts read '${pr.ciChecks ?? 'unreported'}' on ${short(pr.checksSha)} for PR #${input.pr}, head ${short(head)}. 'plot/review' alone satisfies no required check; a CI check must succeed on this head.`);
@@ -162,57 +173,61 @@ export const releaseApprove = (
   return decide('release-approve', [], { pr: input.pr, sha: input.sha, alreadyMerged: false });
 };
 
-/** What `plot-ask.mjs release-approve` prints before the finish: the approval, or the refusal that stopped it. */
+
+/** What {@link releaseApproveAt} reports. */
 export type ReleaseApproveResult =
   | { approved: true; pr: number; sha: string; alreadyMerged: boolean }
-  | { approved: false; reason: ReleaseApproveRefusal | MergeRefusal | 'host-refused'; detail: string };
+  | { approved: false; reason: ReleaseApproveRefusal | HandMergeRefusal; detail: string };
+
+/** The ports one release approval needs: the hand merge's, and the refs that diff the head. */
+export interface ReleaseApprovePorts extends HandMergePorts {
+  /** Reads what the pinned head changes. */
+  readonly refs: Pick<Refs, 'headChanges'>;
+}
 
 /**
- * Approves a release PR at the head commit the person read, merges it, or refuses.
+ * Approves a release PR and merges it through {@link handMergeAt}.
  *
- * An unattended caller, and a call with no verified passkey assertion, are
- * refused before any host read. Otherwise the PR and its
- * `plot/review` reading are asked of the host fresh, never from the PR index. On
- * a pass the merge goes through {@link mergeAt}, so its pin, check, review and
- * default-branch rules apply unchanged. A PR the host already holds merged skips
- * the merge.
+ * Asks the host for the PR, its review, the backend and the Review app's
+ * login; reads the head's changes where the backend has release workflows;
+ * decides through {@link releaseApprove}, which skips the review check where
+ * the host names no Review app; then merges pinned to `sha`. Asks nothing of
+ * the host for an unattended caller or a call with no passkey proof.
  *
- * @param ports - the ports {@link mergeAt} takes.
- * @param pr - the PR number.
- * @param sha - the head commit the person read the review for.
- * @param personProof - the credential id of the verified assertion, or `'none'`.
- * @returns the approval, or the refusal naming its reason; `host-refused`
- *   carries the host's own words.
+ * @param ports - the host, the scripts, the hold store, the refs and the caller.
+ * @param pr - the release PR.
+ * @param sha - the head the person approved.
+ * @param personProof - the verified passkey assertion, or `'none'`.
+ * @returns the approval, or the first refusal.
  */
 export const releaseApproveAt = async (
-  ports: MergePorts,
+  ports: ReleaseApprovePorts,
   pr: number,
   sha: string,
   personProof: ReleaseApproveReadings['personProof'],
 ): Promise<ReleaseApproveResult> => {
-  const refusedAs = (reason: ReleaseApproveRefusal | MergeRefusal | 'host-refused', detail: string): ReleaseApproveResult =>
-    ({ approved: false, reason, detail });
   const asked = ports.caller === 'unattended' || personProof === 'none'
     ? null
     : await Promise.all([ports.host.prState(pr), ports.host.prReview(pr), ports.host.backend(), ports.host.reviewWriter()]);
-  // Only a host that answered with another backend skips the read; a failed backend answer still reads the head.
   const otherHost = asked?.[2].ok === true && !readsReleaseHead(asked[2].value);
   const changes = asked === null || otherHost ? null : await ports.refs.headChanges(sha);
+  const writer = asked?.[3].ok ? asked[3].value : 'unaskable';
   const out = releaseApprove(
     {
       caller: ports.caller,
       personProof,
       pr: asked?.[0].ok ? asked[0].value : 'unaskable',
       review: asked?.[1].ok ? asked[1].value : 'unaskable',
-      reviewWriter: asked?.[3].ok ? asked[3].value : 'unaskable',
+      reviewWriter: writer,
+      reviewApp: writer !== '',
       ciAsked: asked?.[2].ok === true && reportsCiChecks(asked[2].value),
       ...(changes === null ? {} : { head: changes.ok ? changes.value : 'unaskable' as const }),
     },
     { pr, sha, minHexLen: minHexLenFor(asked?.[2].ok ? asked[2].value : '') },
   );
-  if (out.outcome === 'refused') return refusedAs(out.reason, out.detail);
+  if (out.outcome === 'refused') return { approved: false, reason: out.reason, detail: out.detail };
   if (out.detail.alreadyMerged) return { approved: true, pr, sha, alreadyMerged: true };
-  const merged = await mergeAt(ports, pr, sha, true);
-  if (!merged.merged) return refusedAs(merged.reason, merged.detail);
+  const merged = await handMergeAt(ports, pr, sha, { release: true });
+  if (!merged.merged) return { approved: false, reason: merged.reason, detail: merged.detail };
   return { approved: true, pr, sha, alreadyMerged: false };
 };

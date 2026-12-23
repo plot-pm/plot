@@ -4,11 +4,11 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { hostFixture } from '../src/adapters/host/host-fixture.js';
-import { hostShell, prListingArgs, refusalKindOfRun } from '../src/adapters/host/host-shell.js';
-import { listingCompleteness } from '../src/adapters/host/listing-notices.js';
-import type { ShellContext } from '../src/adapters/scripts.js';
-import type { Pr } from '../src/entities/pr.js';
+import { hostFixture } from '../src/adapters/host/host-fixture.ts';
+import { hostShell, prListingArgs, refusalKindOfRun } from '../src/adapters/host/host-shell.ts';
+import { listingCompleteness } from '../src/adapters/host/listing-notices.ts';
+import type { ShellContext } from '../src/adapters/scripts.ts';
+import type { Pr } from '../src/entities/pr.ts';
 
 
 const roots: string[] = [];

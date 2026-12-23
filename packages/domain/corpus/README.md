@@ -27,9 +27,6 @@ comparison here. Production supplies both the readings *and* its own verdict;
 the rule re-scores the same readings; the two verdicts are compared.
 `sprint-score.corpus.test.ts` is the first — `scoreItem` against
 `plot-sprint-release.sh`'s `item_state`, over 134 MoSCoW items in 10 sprints.
-`sample.corpus.test.ts` is another — `idleNow` against
-`plot-worker-state.sh`'s `plot_worker_idle_now`, over all 864 combinations of
-the six readings, including both window boundaries and the `''` activity word.
 `main-checkout.corpus.test.ts` is another — `mainCheckoutOf` against
 `plot-desk-root.sh`'s `plot_checkout_of_common` and `plot_repo_root`, over a
 normal checkout, a linked desk and a submodule built in a temp root.

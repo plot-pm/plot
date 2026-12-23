@@ -32,13 +32,12 @@ import {
   askOncePerEstate,
   askedWithoutTransport,
   newMemory,
-} from '../../src/server/entry/ask.js';
-import { estateFingerprint, sameEstate } from '../../src/server/entry/estate-fingerprint.js';
-import { boardState } from '../../src/server/controllers/fleet-state.js';
-import type { Board, Column } from '../../src/contract/schema.js';
-import type { EstateSource } from '../../src/server/controllers/fleet-state.js';
-import { rmTree } from '../helpers.mjs';
-import { stopFleetRefresh } from '../../src/server/fleet.js';
+} from '../../src/server/entry/ask.ts';
+import { estateFingerprint, sameEstate } from '../../src/server/entry/estate-digest.ts';
+import { boardState } from '../../src/server/controllers/board-state.ts';
+import type { Board, Column } from '../../src/contract/schema.ts';
+import type { EstateSource } from '../../src/server/controllers/board-state.ts';
+import { rmTree } from '../helpers.ts';
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPTS_DIR = path.join(REPO_ROOT, 'skills/plot/scripts');
@@ -91,23 +90,12 @@ const countingSource = (columns: Column[]) => {
       state.reads += 1;
       return columns;
     },
-    fleet: () => {
-      state.reads += 1;
-      throw new Error('the gate asks the board question, not the fleet one');
-    },
   };
   return { source, state };
 };
 
-/**
- * Removes a scratch repo after stopping the board's refresh. Every question put
- * through `boardState` starts a background scan of the repo it names, and the
- * scan's auto-dispatch step writes `.plot/state/auto-in-flight.json` when it
- * ends; a write after `rmTree` recreates the directory, which `owned-run.sh`
- * reports as a leaked entry. A stopped cache skips that write.
- */
+/** Removes a scratch repo. */
 const removeRepo = (dir: string): void => {
-  stopFleetRefresh();
   rmTree(dir);
 };
 

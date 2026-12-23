@@ -4,12 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parsePersonDirectory } from '@plot-pm/domain';
-import { planEstate } from '../../src/server/board.js';
-import { rowsFromPulse } from '../../src/server/fleet.js';
-import type { FleetReading } from '../../src/contract/schema.js';
-import { rowsForReader, readerFrom } from '../../src/app/lib/agent-rows/mine-filter.js';
-import { rmTree } from '../helpers.mjs';
+import { buildBoard, planEstate } from '../../src/server/board.ts';
+import { rmTree } from '../helpers.ts';
 
 // THE CASE #2389 REPORTS: a Draft plan that exists only on its `idea/` branch,
 // naming another person as assignee. `planEstate` runs over a real repository
@@ -65,7 +61,9 @@ const fixture = (): string => {
   git(dir, 'checkout', '-q', '-b', 'idea/branch-only');
   fs.writeFileSync(path.join(dir, 'docs', 'plans', '2026-10-17-branch-only.md'), DRAFT);
   git(dir, 'add', '-A');
-  git(dir, 'commit', '-q', '-m', 'plan');
+  // Authored by another person than the repository's committer, so the
+  // author read must come from the commit on the branch that added the plan.
+  git(dir, '-c', 'user.name=Max Albrecht', 'commit', '-q', '-m', 'plan');
   git(dir, 'update-ref', 'refs/remotes/origin/idea/branch-only', 'HEAD');
   git(dir, 'checkout', '-q', 'main');
   git(dir, 'branch', '-q', '-D', 'idea/branch-only');
@@ -73,48 +71,22 @@ const fixture = (): string => {
 };
 
 describe('planEstate reads owner fields from a plan that exists only on a branch', () => {
-  it('names the branch-only plan\'s assignee in fieldsBySlug, and leaves its status out', async () => {
+  it('names the branch-only plan\'s assignee and adding author in fieldsBySlug, and leaves its status out', async () => {
     const repoRoot = fixture();
     const estate = await planEstate({ repoRoot, scriptsDir: SCRIPTS_DIR }, null, true);
     expect(estate.fieldsBySlug.get('branch-only')).toEqual({
-      assignee: 'Christian Kehl', author: '', approver: '',
+      assignee: 'Christian Kehl', author: 'Max Albrecht', approver: '',
     });
     // The status, Draft list and spike answers keep the population they had.
     expect(estate.statusBySlug.has('branch-only')).toBe(false);
     expect(estate.draftPlans).toEqual([]);
   });
 
-  it('hides the plan\'s no-PR row from a reader the assignee does not name', async () => {
+  it('gives the branch-only plan\'s card the author of the commit on its branch that added it', async () => {
     const repoRoot = fixture();
-    const { fieldsBySlug } = await planEstate({ repoRoot, scriptsDir: SCRIPTS_DIR }, null, true);
-    const pulse: FleetReading = {
-      main: 'main',
-      head: 'abc1234',
-      plans: [{
-        file: '2026-10-17-branch-only.md',
-        slices: [{
-          name: 'Only',
-          verdict: 'blocked',
-          branches: [{
-            branch: 'bug/branch-only', state: 'none', deferred: false,
-            claimed: '', local_dirty: false, local_worktree: '',
-          }],
-        }],
-      }],
-      summary: { plans: 1, waves: 1, branches: 1, claimed: 0, eligible: 0, blocked: 1, deferred: 0 },
-    } as FleetReading;
-    const rows = rowsFromPulse(
-      pulse, new Map(), 'plot', 30,
-      /* prs */ null, /* urlBase */ '', /* approvedAt */ null, /* now */ Date.now(),
-      /* ideaPlans */ null, /* versions */ null, /* runs */ null, /* questions */ null,
-      /* prsByHeadMap */ null, /* repoRoot */ '', /* sprintOf */ null, /* unmerged */ null,
-      /* supervision */ undefined, /* tipAt */ null, /* prAt */ null, /* phaseMap */ undefined,
-      /* approvedSpikes */ null, fieldsBySlug,
-    ).filter((r) => r.branch === 'bug/branch-only');
-    expect(rows).toHaveLength(1);
-    expect(rows[0].assignee).toBe('Christian Kehl');
-    const directory = parsePersonDirectory('jwloka = Jan Wloka; ckehl = Christian Kehl');
-    expect(rowsForReader(rows, readerFrom({ hostUser: 'jwloka', people: directory }), 'mine-and-unknown')).toHaveLength(0);
-    expect(rowsForReader(rows, readerFrom({ hostUser: 'ckehl', people: directory }), 'mine-and-unknown')).toHaveLength(1);
+    const board = await buildBoard({ repoRoot, scriptsDir: SCRIPTS_DIR });
+    const cards = board.columns.flatMap((column) => column.cards).filter((card) => card.slug === 'branch-only');
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.author).toBe('Max Albrecht');
   });
 });

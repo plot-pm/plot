@@ -5,22 +5,22 @@ import path from 'node:path';
 import { MAIN_CHECKOUT_WRITER_ENV } from '@plot-pm/domain/rules/main-checkout-write';
 import { confirmedLanding, deliveryLanding, type Refs, type Scripts } from '@plot-pm/domain';
 import { refsGit } from '@plot-pm/domain/adapters';
-import { agentLogPath } from './agent-log.js';
-import { deliverabilityOf, type DeliverabilityPorts } from './controllers/deliverability.js';
-import { realEstate } from './estate.js';
+import { agentLogPath } from './agent-log.ts';
+import { deliverabilityOf, type DeliverabilityPorts } from './controllers/deliverability.ts';
+import { realEstate } from './estate.ts';
 import {
   readConfig,
   deliveryPulse,
   scriptsFor,
   type BuildBoardOptions,
-} from './board.js';
-import { markBoardRun, readRunState, startBoardRun } from './board-run.js';
-import { recordActionReceipt } from './action-receipt.js';
-import { pulseFor, pulseCompleteFor, lastCompletePulseFor } from './fleet.js';
-import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.js';
-import { bodyBranch } from '@plot-pm/fleet/shared/dispatch-command';
-import { planSlug } from '@plot-pm/domain/rules/auto-dispatch';
-import { PlanMetaSchema } from '../contract/schema.js';
+} from './board.ts';
+import { markBoardRun, readRunState, startBoardRun } from './board-run.ts';
+import { recordActionReceipt } from './action-receipt.ts';
+import { deliveryReadings, pulseRegistered } from './delivery-readings.ts';
+import { isSameOrigin, readJsonBody, SLUG_RE } from './http.ts';
+import { bodyBranch } from './dispatch-reading.ts';
+import { planSlug } from '@plot-pm/domain/rules/release-scope';
+import { PlanMetaSchema } from '../contract/schema.ts';
 import {
   IDEA_COMMAND_KEY,
   IDEA_PROMPT_ENV,
@@ -28,7 +28,7 @@ import {
   lastLines,
   usableCommand,
   type IdeaState,
-} from './idea.js';
+} from './idea.ts';
 
 /**
  * Delivering a plan whose every slice has merged — the board's SEVENTH
@@ -103,8 +103,8 @@ export function deliverPromptPath(repoRoot: string, slug: string): string {
 }
 
 /** Where the command's own words go — the neighbourhood `idea` established. */
-export { deliverLogPath } from '@plot-pm/fleet/shared/action-log';
-import { deliverLogPath } from '@plot-pm/fleet/shared/action-log';
+export { deliverLogPath } from './action-log.ts';
+import { deliverLogPath } from './action-log.ts';
 
 /** Where the outcome is recorded, so a later GET can read it back. */
 function deliverStatePath(repoRoot: string, slug: string): string {
@@ -300,10 +300,10 @@ const phaseOfBlob = async (opts: BuildBoardOptions, ref: string, relPath: string
  *    `origin/<branch>` ref.
  *
  * Read through `plot-plan-meta.sh`, the one parser that owns the plan format,
- * and against the SAME pulse the board renders from (`pulseFor`) — never
+ * and against the SAME pulse the board renders from (`deliveryReadings().pulse`) — never
  * inferred, so this route and the card it gates agree by construction. Its own
  * pulse read rather than one threaded in, so a caller need not hold the cache;
- * `pulseFor` is memoised, so the read is a lookup, not a scan.
+ * the fleet's pulse is memoised, so the read is a lookup, not a scan.
  *
  * With a `branch`, see {@link deliverabilityOnBranch}.
  */
@@ -394,7 +394,8 @@ export async function deliverability(
   // names now. A null answer keeps `unknown`, and `scan-incomplete` then means
   // what the changelog says: no scan has finished, or the plan gained a slice
   // the last finished scan never reported.
-  const judging = deliveryPulse(meta, pulseFor(opts), pulseCompleteFor(opts), lastCompletePulseFor(opts));
+  const delivery = deliveryReadings();
+  const judging = deliveryPulse(meta, delivery.pulse(opts), delivery.pulseComplete(opts), delivery.lastCompletePulse(opts));
   // The plan's own phase decides `already-delivered` FIRST — a delivered plan
   // has every slice merged too, so the measurement alone would read it as
   // deliverable. `delivered`/`released` are the phases past Development where
@@ -420,10 +421,15 @@ export async function deliverability(
   // the re-gate behind it would refuse: `/plot-deliver` asks the host, where a
   // throttled answer counts as not merged. The wave gate still reads the
   // subject and still opens the next slice.
-  const pulseLanding = deliveryLanding(meta, judging, judging !== null);
+  //
+  // WITH NO PULSE REGISTERED THE HOST DECIDES. The board registers no pulse
+  // unless an extension supplies one, and a null pulse reads `scan-incomplete`.
+  // The pulse side then reads `not-merged`, so the route asks the host for each
+  // slice and `confirmedLanding` maps every host answer.
+  const pulseLanding = pulseRegistered(delivery) ? deliveryLanding(meta, judging, judging !== null) : 'not-merged';
   // THE PULSE STAYS THE FIRST READING: a landed pulse costs no host call. Only
-  // where it refuses on a merge does the route ask `deliverabilityOf` — the PR
-  // index's MERGED rows first, then the host — so a delivery follows the merge
+  // where it refuses on a merge does the route ask `deliverabilityOf`, which
+  // asks the host, so a delivery follows the merge
   // rather than the next PR read and pulse (#3472). A host that cannot answer
   // is `merge-unconfirmed`; any other refusal without branch names keeps the
   // pulse's own answer.
@@ -433,7 +439,7 @@ export async function deliverability(
     estate === null
       ? null
       : await deliverabilityOf(
-          { planStore: estate.planStore, host: estate.host, refs: estate.refs, prIndex: estate.prIndex },
+          { planStore: estate.planStore, host: estate.host, refs: estate.refs },
           slug,
           file,
         );

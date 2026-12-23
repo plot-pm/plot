@@ -14,20 +14,23 @@
  *
  * **THE BUMP RULE IS BINDING, NOT ADVISORY.** Any change — in this slice or a
  * future one — that adds, removes or renames an environment variable a gate
- * reads (`PLOT_UNATTENDED`, `PLOT_MAIN_CHECKOUT_WRITER`, `PLOT_BRIEF_ONLY`,
- * `PLOT_BRIEF_BRANCH`, `PLOT_ROLE_BRANCH`, `PLOT_SPAWN_CONTRACT`), or changes which spawn sets or
- * clears one of them, MUST raise {@link SPAWN_CONTRACT} by one in the same
- * change. `test/reconcile/spawn-contract-gate.test.mjs` enforces this: it
+ * reads, or changes which spawn sets or clears one of them, MUST raise
+ * {@link SPAWN_CONTRACT} by one in the same change. The five variables
+ * {@link SPAWN_CONTRACT_SHAPE} holds are `PLOT_BRIEF_BRANCH`,
+ * `PLOT_BRIEF_ONLY`, `PLOT_MAIN_CHECKOUT_WRITER`, `PLOT_ROLE_BRANCH` and
+ * `PLOT_UNATTENDED`. `PLOT_SPAWN_CONTRACT` is not among them: it carries the
+ * number the shape is keyed to, so its setters are not part of the shape. `test/reconcile/spawn-contract-gate.test.ts` enforces this: it
  * reads the gate-read variable names and their setter files fresh from the
  * tree and compares that against {@link SPAWN_CONTRACT_SHAPE}, which is keyed
  * to the *current* `SPAWN_CONTRACT` number. A mismatch fails the test, naming
  * what changed, so the shape and the number cannot drift apart silently.
  */
 
-import type { BoardStatus } from './default-branch.js';
+import type { BoardStatus } from './default-branch.ts';
+import { mainCheckoutRefusalText } from './main-checkout-write.ts';
 
 /** The number every unattended spawn's environment carries today. */
-export const SPAWN_CONTRACT = 5;
+export const SPAWN_CONTRACT = 9;
 
 /** The variable an unattended spawn's environment carries {@link SPAWN_CONTRACT} in. */
 export const SPAWN_CONTRACT_ENV = 'PLOT_SPAWN_CONTRACT';
@@ -43,7 +46,11 @@ export const spawnContractEnv = (): Readonly<Record<string, string>> => ({
   [SPAWN_CONTRACT_ENV]: String(SPAWN_CONTRACT),
 });
 
-/** What a gate reads {@link SPAWN_CONTRACT_ENV} as. */
+/**
+ * What a gate reads {@link SPAWN_CONTRACT_ENV} as. `absent` means the variable
+ * is unset: a spawner older than spawn contract 1 or a caller outside Plot's
+ * spawn code started the run, and the reading cannot tell which.
+ */
 export type SpawnContractReading =
   | 'absent'
   | 'empty'
@@ -54,12 +61,14 @@ export type SpawnContractReading =
  * Reads {@link SPAWN_CONTRACT_ENV} out of a gate's own process environment.
  *
  * **`absent` AND `empty` ARE KEPT DISTINCT even though both currently mean
- * "no contract" in practice.** `absent` means the spawner predates the
- * contract entirely — it never set the variable. `empty` means a spawner set
- * it to `''` on purpose, which no current spawner does, but the shape exists
- * for the next spawner that might clear it deliberately rather than omit it.
- * Collapsing the two would make a future "I am deliberately contract-less"
- * spawner indistinguishable from a merely stale one.
+ * "no contract" in practice.** `absent` means nothing set the variable: a
+ * spawner older than spawn contract 1, or a caller outside Plot's spawn code
+ * such as `ralph-sprint.sh`, a CI job or a shell that exports
+ * `PLOT_UNATTENDED=1`. `empty` means a spawner set it to `''` on purpose,
+ * which no current spawner does, but the shape exists for the next spawner
+ * that might clear it deliberately rather than omit it. Collapsing the two
+ * would make a future "I am deliberately contract-less" spawner
+ * indistinguishable from an unset variable.
  *
  * **`'0'` reads as `unreadable`, not as a number.** {@link SPAWN_CONTRACT}
  * starts at `1` and is a positive integer by construction, so `0` is not a
@@ -82,7 +91,7 @@ export const spawnContractReading = (
 
 /**
  * One gate-read variable's setters, as of {@link SPAWN_CONTRACT}'s current
- * number — the fixture `test/reconcile/spawn-contract-gate.test.mjs` compares
+ * number — the fixture `test/reconcile/spawn-contract-gate.test.ts` compares
  * a fresh read of the tree against.
  */
 export interface SpawnContractVariableShape {
@@ -284,7 +293,6 @@ export const SPAWN_CONTRACT_SHAPE: readonly SpawnContractVariableShape[] = [
     name: 'PLOT_MAIN_CHECKOUT_WRITER',
     setters: [
       'packages/board/src/server/deliver.ts',
-      'packages/board/src/server/reslice.ts',
       'packages/board/src/server/story.ts',
       'packages/fleet/src/shared/auto-deliver.ts',
       'packages/fleet/src/shared/brief-ask.ts',
@@ -306,14 +314,94 @@ export const SPAWN_CONTRACT_SHAPE: readonly SpawnContractVariableShape[] = [
       'packages/board/src/server/idea.ts',
       'packages/board/src/server/interrogate.ts',
       'packages/board/src/server/release.ts',
-      'packages/board/src/server/reslice.ts',
       'packages/board/src/server/story-plan.ts',
       'packages/board/src/server/story.ts',
+      'packages/fleet/src/shared/auto-admit.ts',
+      'packages/fleet/src/shared/auto-cycle-approval.ts',
       'packages/fleet/src/shared/auto-deliver.ts',
       'packages/fleet/src/shared/auto-design.ts',
+      'packages/fleet/src/shared/auto-shape-round.ts',
+      'packages/fleet/src/shared/auto-ticket-plan.ts',
       'packages/fleet/src/shared/auto-verify.ts',
       'packages/fleet/src/shared/implement-run.ts',
       'skills/plot/scripts/plot-dispatch.sh',
     ],
   },
 ] as const;
+
+/** A {@link SpawnContractReading} that proves a skew: see {@link provenSkew}. */
+type SkewedReading = { readonly number: number };
+
+/**
+ * Whether `reading` proves this process's spawner carried a different
+ * {@link SPAWN_CONTRACT} number than this gate: a number that differs.
+ * `absent`, `empty` and `unreadable` carry no number and prove nothing.
+ *
+ * Narrows to {@link SkewedReading} so {@link spawnerSkewLines} handles only a
+ * number.
+ *
+ * @param reading - the gate's reading of its own spawn contract.
+ * @returns true for a number other than {@link SPAWN_CONTRACT}, false otherwise.
+ */
+const provenSkew = (reading: SpawnContractReading): reading is SkewedReading =>
+  typeof reading === 'object' && reading.number !== SPAWN_CONTRACT;
+
+/**
+ * The paragraph naming a proven spawn-contract skew: the spawner's number
+ * against this gate's, the direction of the skew, and the instruction to a
+ * by-design writer to stop and report rather than route around the refusal.
+ *
+ * @param reading - a reading {@link provenSkew} has already proven skewed.
+ * @returns the paragraph's lines.
+ */
+const spawnerSkewLines = (reading: SkewedReading): readonly string[] => {
+  const direction = reading.number < SPAWN_CONTRACT ? 'older' : 'newer';
+  return [
+    '',
+    `  The process that spawned this agent carried spawn contract ${reading.number}, against this gate's ${SPAWN_CONTRACT} — it`,
+    `  loaded ${direction} gate-reading code than this gate. If this run writes the main checkout BY DESIGN`,
+    '  (deliver, reslice, story, auto-deliver or brief), stop and report this refusal rather than working',
+    '  around it: a stale spawner is the likely cause, not a mistake in this command.',
+  ];
+};
+
+/**
+ * The paragraph for an `absent` reading: the run carries no spawn contract,
+ * and the two callers that leave the variable unset. It names neither as the
+ * cause and gives no instruction.
+ */
+const absentContractLines: readonly string[] = [
+  '',
+  '  This run carries no spawn contract (PLOT_SPAWN_CONTRACT is unset), so its spawner is older than spawn',
+  '  contract 1 or it runs outside Plot\'s spawn code (for example ralph-sprint.sh, a CI job, or a shell that',
+  '  exports PLOT_UNATTENDED=1).',
+];
+
+/**
+ * The refusal text for a mutating git call an unattended agent
+ * (`PLOT_UNATTENDED=1`) ran against the main checkout.
+ *
+ * A proven spawn-contract skew ({@link provenSkew}) adds a paragraph naming
+ * both numbers and telling a by-design writer to stop and report, and drops
+ * the "disposable worktree" sentence. An `absent` reading adds a paragraph
+ * saying the run carries no spawn contract and keeps that sentence. `empty`,
+ * `unreadable` or an equal number add no paragraph and keep the sentence.
+ *
+ * @param scriptDir - the absolute directory holding the plot scripts, so the
+ *   refusal names the desk helper by path.
+ * @param reading - the gate's reading of its own spawn contract.
+ * @returns the text for stderr.
+ */
+export const mainCheckoutWriteRefusal = (scriptDir: string, reading: SpawnContractReading): string => {
+  const skewed = provenSkew(reading);
+  return mainCheckoutRefusalText(scriptDir, {
+    spawner: [...(skewed ? spawnerSkewLines(reading) : []), ...(reading === 'absent' ? absentContractLines : [])],
+    closing: skewed
+      ? []
+      : [
+          '',
+          '  If this really is bookkeeping that belongs on the main checkout (e.g. advancing a shared ref), route it',
+          '  through a disposable worktree the way plot-dispatch.sh books its Started record, rather than writing here.',
+        ],
+  });
+};

@@ -8,9 +8,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { refsFixture } from '@plot-pm/domain/adapters';
 import type { TreeBlob } from '@plot-pm/domain/ports/refs';
 
-import { buildBoard } from '../../src/server/board.js';
-import { type Card } from '../../src/contract/schema.js';
-import { rmTree } from '../helpers.mjs';
+import { buildBoard } from '../../src/server/board.ts';
+import { type Card } from '../../src/contract/schema.ts';
+import { rmTree } from '../helpers.ts';
 
 /**
  * THE BRANCH-PLAN CACHE TRACKS THE DEFAULT BRANCH, NOT ONLY THE PREFIXED

@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
-  NO_TICKET_ROW_REASON, PLAN_NAMED_REASON, SCOPE_INCOMPLETE, scopePlanSlugs, scopeTickets, ticketIsMine,
+  NO_TICKET_ROW_REASON, PLAN_NAMED_REASON, SCOPE_INCOMPLETE, TITLE_PREFIX, findOpenReviewIssue, scopePlanSlugs, scopeTickets, ticketIsMine,
   type ScopeTicketCard, type ScopeTicketRow, type ScopeTicketsInput,
-} from '../src/rules/scope-tickets.js';
-import { reviewIssueTitle } from '../src/rules/review-issue.js';
-import type { TicketSource } from '../src/rules/ownership.js';
+} from '../src/rules/scope-tickets.ts';
+import type { Issue } from '../src/entities/issue.ts';
+import type { TicketSource } from '../src/rules/ownership.ts';
+
+const reviewIssueTitle = (pr: number): string => `${TITLE_PREFIX}findings on PR #${pr}`;
 
 const HOST: TicketSource = { service: 'github', match: 'host-login' };
 const ME = { hostUser: 'me' };
@@ -172,6 +174,34 @@ describe('scopeTickets — an unread tracker', () => {
   }
 });
 
+describe('scopeTickets — a repository with no tracker', () => {
+  // Nothing is unread where no tracker exists: the groups count what the plans name and say nothing is lost.
+  it('counts the keys the plans name, and reads neither group as unread', () => {
+    const out = scopeTickets(input({
+      answer: 'no-tracker',
+      cards: [card({ slug: 'a', issues: ['7'], prs: [12], refutedIssues: ['50'] })],
+      rows: [],
+    }));
+    expect(out.delivered.rows.map((r) => [r.key, r.issue])).toEqual([['7', null]]);
+    expect(out.found.rows.map((r) => [r.key, r.kind])).toEqual([['50', 'verification-finding']]);
+    expect(out.delivered).toMatchObject({ count: 1, heading: 'Delivered by the sprint · 1', unread: false, incomplete: null });
+    expect(out.found).toMatchObject({ count: 1, heading: 'Found during the sprint · 1', unread: false, incomplete: null });
+  });
+
+  it('reads a group with no key as `— none`, never as `?`', () => {
+    const out = scopeTickets(input({ answer: 'no-tracker' }));
+    expect(out.delivered).toMatchObject({ count: 0, heading: 'Delivered by the sprint · 0', empty: '— none', unread: false });
+    expect(out.found).toMatchObject({ count: 0, heading: 'Found during the sprint · 0', empty: '— none', unread: false });
+  });
+
+  it('keeps a failed read and a bare unsupported read unread', () => {
+    for (const answer of ['failed', 'unsupported'] as const) {
+      const out = scopeTickets(input({ answer }));
+      expect(out.delivered).toMatchObject({ count: null, heading: 'Delivered by the sprint · ?', unread: true });
+    }
+  });
+});
+
 describe('scopeTickets — Mine', () => {
   it('hides another person\'s ticket and says how many Mine hides', () => {
     const out = scopeTickets(input({ mine: 'strict', cards: [card({ slug: 'a', issues: ['7'] })], rows: [row({ number: '7', assignees: ['bob'] })] }));
@@ -249,5 +279,30 @@ describe('scopeTickets — the Mine cells', () => {
     expect(shown('off', mySprint)).toEqual({ delivered: ['1', 'K-2'], found: ['3'] });
     expect(shown('mine', mySprint)).toEqual({ delivered: ['1', 'K-2'], found: ['3'] });
     expect(shown('strict', mySprint)).toEqual({ delivered: [], found: [] });
+  });
+});
+
+const issue = (id: string, title: string): Issue => ({
+  id, title, url: '', createdAt: null, body: null, status: 'open', statusCategory: 'To Do', closedAt: null,
+} as Issue);
+
+describe('findOpenReviewIssue', () => {
+  it('matches the current title and the counted titles of issues opened before it', () => {
+    expect(findOpenReviewIssue([issue('5', reviewIssueTitle(7))], 7)?.id).toBe('5');
+    expect(findOpenReviewIssue([issue('6', 'plot-review: 2 HIGH findings on PR #7')], 7)?.id).toBe('6');
+    expect(findOpenReviewIssue([issue('8', 'plot-review: MEDIUM 0, LOW 1 on PR #7')], 7)?.id).toBe('8');
+  });
+
+  it('does not match PR #1 against PR #12', () => {
+    expect(findOpenReviewIssue([issue('5', reviewIssueTitle(12))], 1)).toBeNull();
+    expect(findOpenReviewIssue([issue('5', reviewIssueTitle(1))], 12)).toBeNull();
+  });
+
+  it('does not match a title without the plot-review prefix', () => {
+    expect(findOpenReviewIssue([issue('5', 'follow up on PR #7')], 7)).toBeNull();
+  });
+
+  it('answers null for no issues', () => {
+    expect(findOpenReviewIssue([], 7)).toBeNull();
   });
 });

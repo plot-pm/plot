@@ -1,20 +1,22 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { agentLogDir, agentLogPath } from './agent-log.js';
+import { agentLogDir, agentLogPath } from './agent-log.ts';
 import { execFileSync } from 'node:child_process';
 import {
-  collectStoryCards, configFor, defaultBranchOf, readConfig, readConfigAsync, refsFor, scriptsFor,
+  collectStoryCards, configFor, defaultBranchOf, readAgentSettings, readConfig, readConfigAsync, refsFor, scriptsFor,
   type BuildBoardOptions,
-} from './board.js';
+} from './board.ts';
+import { agentSettingsBlock } from '@plot-pm/domain/rules/adoption';
 import { jiraProjectsOf, planAnswersTicket, repoIssuePrefixOf, STORY_SLUG_PATTERN, storyIsLive, type StoryIssueContext } from '@plot-pm/domain';
 import { refFilesFs, TRACKER_PROJECT_KEY_SCHEMES } from '@plot-pm/domain/adapters';
 import type { Known, Ref } from '@plot-pm/domain/entities/card-facts';
-import { ticketStoriesOf } from './story-facts.js';
-import { markBoardRun, readRunState, startBoardRun } from './board-run.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
-import { localCapability } from './controllers/caller.js';
-import { branchUrlBaseFor, planMetasAtDefault } from './fleet.js';
+import { ticketStoriesOf } from './story-facts.ts';
+import { markBoardRun, readRunState, startBoardRun } from './board-run.ts';
+import { isSameOrigin, readJsonBody } from './http.ts';
+import { localCapability } from './controllers/caller.ts';
+import { defaultPlanMetas } from './default-plans.ts';
+import { deliveryReadings } from './delivery-readings.ts';
 
 /**
  * Turning an issue into a plan — the row's one action, and the board's FOURTH
@@ -122,6 +124,8 @@ export const BODY_MAX = 32 * 1024;
 export type IdeaRefusal =
   /** No `Idea command` is configured, so no agent can be started. */
   | 'no-idea-command'
+  /** The agent settings record an install that does not exist, so a session would refuse every script call. */
+  | 'agent-settings-stale'
   /** This host has no issue read at all (Bitbucket) — see `plot-host.sh` exit 4. */
   | 'tracker-unsupported'
   /** The issue could not be read. NOT the same as "it has no body". */
@@ -169,8 +173,8 @@ export function ideaAvailability(host: string): { available: boolean; reason: st
  * A pure function of the string so the route and the test agree by
  * construction rather than by both remembering the sentinel.
  */
-export { usableCommand } from '@plot-pm/fleet/shared/usable-command';
-import { usableCommand } from '@plot-pm/fleet/shared/usable-command';
+export { usableCommand } from './usable-command.ts';
+import { usableCommand } from './usable-command.ts';
 
 /** Read the configured command, or "" — the one place that key is looked up. */
 export function ideaCommand(opts: BuildBoardOptions): string {
@@ -405,14 +409,14 @@ export function ideaStatus(opts: BuildBoardOptions, number: number): IdeaStatus 
 /**
  * The issue numbers every plan at `origin/<default>` — plus every open draft
  * plan — references, except a plan `planAnswersTicket` counts as answering
- * nothing (`rejected`, `superseded`), read through the same {@link planMetasAtDefault} every
+ * nothing (`rejected`, `superseded`), read through the same {@link defaultPlanMetas} every
  * other plan-naming caller reads.
  *
  * There `ticketPlansOf` filters a list on a timer; here it is a PRECONDITION
  * on a write. A second click on a row the board has not yet refreshed away
  * would otherwise start a second `/plot-idea` for an issue that already has a
  * plan — including one still in Draft or Design, not yet merged to the
- * default branch, which `planMetasAtDefault`'s draft-plan read now also
+ * default branch, which `defaultPlanMetas`'s draft-plan read now also
  * covers — and two plans answering one signal is worse than the row that
  * prompted them.
  *
@@ -424,7 +428,7 @@ export function ideaStatus(opts: BuildBoardOptions, number: number): IdeaStatus 
 export async function referencedIssues(
   opts: BuildBoardOptions,
 ): Promise<Set<number> | null> {
-  const metas = await planMetasAtDefault(opts);
+  const metas = await defaultPlanMetas(opts);
   if (metas === null) return null;
   const referenced = new Set<number>();
   for (const meta of metas) {
@@ -523,11 +527,11 @@ export const storiesOfIssue = async (
     defaultBranchOf(opts, refs),
     configFor(opts).config('Tracker', ''),
     readConfigAsync(opts, 'Ticket prefixes', ''),
-    planMetasAtDefault(opts),
+    defaultPlanMetas(opts),
   ]);
   if (metas === null) return { unknown: 'failed' };
   const issueContext: StoryIssueContext = {
-    issuePrefix: repoIssuePrefixOf(branchUrlBaseFor(opts)),
+    issuePrefix: repoIssuePrefixOf(deliveryReadings().branchUrlBase(opts)),
     jiraProjects: tracker.ok ? jiraProjectsOf(tracker.value, TRACKER_PROJECT_KEY_SCHEMES, ticketPrefixes) : [],
   };
   const ref = `origin/${defaultBranch}`;
@@ -574,6 +578,7 @@ export interface IdeaDeps {
  * | `tracker-unsupported` | a host with no issue read cannot answer, and an action that cannot work must not be offered |
  * | `issue-unreadable` | an outage is not an answer — planning against a body nobody returned is the failure this repo keeps removing |
  * | `no-idea-command` | no script can do `/plot-idea`'s job; accepting the click and doing nothing is the silent failure |
+ * | `agent-settings-stale` | the agent settings record an install that no longer exists, so the session refuses every script call and stops; the same reading disables the button |
  * | `already-planned` | two plans answering one signal is worse than the row |
  */
 export async function handleIdea(
@@ -648,6 +653,13 @@ export async function handleIdea(
       number,
       `no \`${IDEA_COMMAND_KEY}\` in Plot Config — creating a plan runs the /plot-idea SKILL, which no script can do; add the key or run /plot-idea yourself`,
     );
+    return;
+  }
+
+  // Read on every request, so an install removed after the page loaded refuses here.
+  const stale = agentSettingsBlock(await readAgentSettings(opts));
+  if (stale !== '') {
+    refuse(409, 'agent-settings-stale', number, stale);
     return;
   }
 

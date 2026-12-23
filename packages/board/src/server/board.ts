@@ -1,10 +1,7 @@
-import type { Finding, StateHomeAnswer } from '@plot-pm/domain';
-import type { SnapshotLink } from '@plot-pm/domain/rules/snapshot-link';
-import type { HeldSnapshot } from '@plot-pm/domain/rules/snapshot-sync';
+import type { GitIdentity, Landed, StateHomeAnswer } from '@plot-pm/domain';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { FleetState } from '@plot-pm/domain/ports/fleet-state';
 import { marked } from 'marked';
 import {
   PlanMetaSchema,
@@ -19,29 +16,40 @@ import {
   type SprintCard,
   type StoryCard,
   type StoryCardInput,
-  type FleetReading,
+  type Pulse,
   type PlanMeta,
   type SliceSummary,
   type StoryStatus,
-  type StoryStanding } from '../contract/schema.js';
+  type StoryStanding } from '../contract/schema.ts';
 import { cachedPlanMetas, cachedRefs, freshWalkCache, readRefSnapshot, snapshotOf, type PlanMetaFile, type WalkCache } from '@plot-pm/domain/workflows/plan-walk-cache';
 import type { RefState } from '@plot-pm/domain/ports/refs';
 import { listRecordBlobs, readRecordFindings, resolveRecordRef, type RecordSource } from '@plot-pm/domain/workflows/record-listing';
 import { licensedSpike, spikeOf } from '@plot-pm/domain/rules/spike';
+import { agentSettingsInstall, type AgentSettingsReading } from '@plot-pm/domain/rules/adoption';
 import { unrecordedSlicePrs } from '@plot-pm/domain/rules/unrecorded-slice-prs';
 import { sliceRecordedPrs } from '@plot-pm/domain/rules/recorded-slice-prs';
 import { withClaimLines } from '@plot-pm/domain/rules/cross-repo-reference';
 import { repoOfRemote } from '@plot-pm/domain/rules/slice-foreign-repo';
 import { newestChecklist } from '@plot-pm/domain/rules/release-checklist';
-import { branchPlanSet, type BranchPlanTree } from '@plot-pm/domain/rules/branch-plans';
+import { branchPlanSet, cardBranchTips, divergedTips, type BranchPlanTree, type CardBranchTip } from '@plot-pm/domain/rules/branch-plans';
+import { panelDir } from '@plot-pm/domain/rules/panel';
+import { planCreated } from '@plot-pm/domain/rules/row-order';
+import { shapeGatesOf, type ShapeGates } from '@plot-pm/domain/rules/shape-gates';
+import { shapeReadingAt } from '@plot-pm/domain/rules/shape-reading';
+import { planShape, type ShapeLetter } from '@plot-pm/domain/rules/plan-shape';
+import type { ApproveShape } from '@plot-pm/domain/rules/shape-refusal';
+import type { PanelFile } from '@plot-pm/domain/rules/shape-tally';
 import { STORY_LEGACY_ISSUE_KEY } from '@plot-pm/domain/adapters/story-front-matter';
 import { sprintRecordOf, UNADMITTED_STATE as DOMAIN_UNADMITTED_STATE } from '@plot-pm/domain/rules/sprint-record';
 import { storyRecordOf, unquoteScalar as domainUnquoteScalar } from '@plot-pm/domain/rules/story-record';
+import { isArchivedStoryPath, isLiveStoryPath } from '@plot-pm/domain/rules/story-path';
 import { refutedBadge, refutedClaims, verificationOf, verificationText } from '@plot-pm/domain/rules/verification-record';
 import type { BoardInputs } from '@plot-pm/domain/workflows/board-inputs';
 import { readPlanningClonePlans } from '@plot-pm/domain/workflows/planning-clone-plans';
+import { shownSprintFiles } from '@plot-pm/domain/workflows/shown-sprints';
+import { sprintIsShown } from '@plot-pm/domain/rules/sprint-shown';
 import { planningCloneGit, type PlanningCloneAnswer, type PlanningCloneReader } from '@plot-pm/domain/adapters/plan-store/planning-clone-git';
-import type { PlanEntry as SnapshotPlanEntry } from '@plot-pm/domain/entities/snapshot';
+import type { PlanEntry as SnapshotPlanEntry } from '@plot-pm/domain/entities/plan-readings';
 import type { StoryRecord } from '@plot-pm/domain/entities/board-readings';
 import {
   allSlicesMerged,
@@ -56,8 +64,6 @@ import {
   timeboxLabel,
   timeboxStanding,
   planStatus as decidePlanStatus,
-  type BuildPort,
-  type ChannelLink,
   ChecksSchema,
   MergeabilitySchema,
   type Checks,
@@ -66,9 +72,7 @@ import {
   type PlanStore,
   type Refs,
   type Scripts,
-  type SliceSpendRecord,
   type Trees,
-  planSpend,
   type PlanSlicesReading,
   FINISHED_PHASES,
   DEFAULT_PHASE_MAP,
@@ -77,50 +81,34 @@ import {
   phaseOfPlan,
   type PhaseMap,
   approverOf,
-  type Detached,
   planRouteOfDocLink,
   answered,
   planOpenQuestions,
   type OpenQuestions,
   lastRelease,
 } from '@plot-pm/domain';
-import type { DefaultBranchStore } from '@plot-pm/domain/ports/default-branch';
-import { checksWaitMsOf } from '@plot-pm/domain/rules/default-branch';
-import type { GateContractReader } from '@plot-pm/domain/ports/gate-contract';
-import { SPAWN_CONTRACT } from '@plot-pm/domain/rules/spawn-contract';
 import { writeTarget } from '@plot-pm/domain/rules/write-target';
 import { isSyncHead } from '@plot-pm/domain/rules/state-sync';
 import { standingConflictAt } from '@plot-pm/domain/workflows/state-sync';
-import type { ReaderLock } from '@plot-pm/domain/ports/reader-lock';
-import type { ProcessProbe } from '@plot-pm/domain/ports/process-probe';
-import { people } from './server-info.js';
+import { people } from './server-info.ts';
 import {
-  buildShell,
   hostShell,
   planStoreShell,
   planParserPath,
   refsGit,
-  fleetStateVouched,
   scriptsShell,
   scriptsConfigCached,
-  sliceSpendFile,
   treesGit,
-  gateContractFile,
-  readerLockFile,
   TRACKER_PROJECT_KEY_SCHEMES,
 } from '@plot-pm/domain/adapters';
 import { stateSyncFile } from '@plot-pm/domain/adapters/state-sync-record/state-sync-file';
 import type { StateSyncRecord } from '@plot-pm/domain/ports/state-sync-record';
-import { detachedNode } from '@plot-pm/domain/adapters/detached/detached-node';
-import { processProbeSystem } from '@plot-pm/domain/adapters/process-probe/process-probe-system';
-import { dispatchLogExists } from './dispatch.js';
-import { planFactsOf, type CardFields, type PlanFactsExtras } from './plan-facts.js';
-import { storyFactsOf, ticketStoriesOf, type StoryFactsContext } from './story-facts.js';
-import { branchUrlBaseFor, issueUrlBaseFor, prsByNumber, pulseFor, pulseCompleteFor, lastCompletePulseFor, recordRefutedIssues } from './fleet.js';
-import { extractTopics, type StoryDocument } from './topics.js';
-import { defaultBranchIn, stateHomeFor } from './state-home.js';
-import { releaseHoldViewFor } from './release-hold-view.js';
-import { prHoldsViewFor } from './pr-hold-view.js';
+import { planFactsOf, type CardFields, type PlanFactsExtras } from './plan-facts.ts';
+import { storyFactsOf, ticketStoriesOf, type StoryFactsContext } from './story-facts.ts';
+import { deliveryReadings, pulseRegistered } from './delivery-readings.ts';
+import { storyTopicInput, type TopicStory } from '@plot-pm/domain';
+import { recordCommitMemo, type RecordCommitMemo } from './record-commit-memo.ts';
+import { prHoldsViewFor } from './pr-hold-view.ts';
 import { makeStageDir, removeStageDir } from '@plot-pm/domain/adapters/stage-dirs';
 import { statusField } from '@plot-pm/domain/adapters/plan-store/plan-store-shell';
 
@@ -202,127 +190,14 @@ export interface BuildBoardOptions {
    */
   hostAdapter?: Host;
   /**
-   * What answers the build questions — the CI connector, or a fixture.
+   * Where the reader's git email is read from. Absent means no reading, and
+   * `gitEmail` is `''`.
    *
-   * SEPARATE FROM `hostAdapter` BECAUSE THE SERVICES ARE SEPARATE. `CI` is a
-   * `## Plot Config` key declared independently of `Git host`, so a board
-   * handed a fixture host and a real CI connector is a valid, testable
-   * configuration — and a single field could not express it.
+   * No default is built here: this module reaches most entry bundles, and the
+   * board server's start-up alone constructs the git adapter.
    */
-  buildAdapter?: BuildPort;
-  /**
-   * Where per-slice spend records are read from. Absent means this repository.
-   *
-   * A port rather than a path so the read is substitutable, and specifically so
-   * the HOIST is testable: the gate on this reading is that `lines()` is called
-   * ONCE PER BOARD BUILD, and a returned value is identical whether the record
-   * was read once or 290 times. Only a counting stub can tell those apart, and
-   * a stub needs a seam.
-   */
-  spendRecord?: SliceSpendRecord;
-  /**
-   * Where the default branch's CI reading is read from. Absent means this
-   * repository's `.plot/state/default-branch.json`.
-   *
-   * A port for the same reason as {@link spendRecord}: a board handed a
-   * fixture store takes no filesystem, and fleetd stays the only writer.
-   */
-  defaultBranchStore?: DefaultBranchStore;
-  /**
-   * Where the gate's own `--spawn-contract` answer is read from. Absent means
-   * the three-tier plugin-registry lookup against this repository.
-   *
-   * A port for the same reason as {@link defaultBranchStore}: a board handed a
-   * fixture reader spawns no `node` process and reads no plugin registry.
-   */
-  gateContract?: GateContractReader;
-  /**
-   * The board's own running bundle — its absolute path and its content hash,
-   * held once at process start — never recomputed per build, unlike every
-   * other field on this options object. `undefined` where the process has none
-   * to offer (a test build with no real process-start hook);
-   * `spawnContractReadingFor` then reads {@link BOARD_BUNDLE_RELATIVE_PATH} and
-   * treats the missing hash the same as a hash it could not read itself: no
-   * drift to report. A `hash` of `null` means the bundle could not be hashed
-   * at start.
-   *
-   * This is the one field on `BuildBoardOptions` that is NOT a port. A port
-   * substitutes WHERE an answer comes from; this is the answer itself,
-   * carried in because it can only be true once, at the moment this process
-   * started — the same role `deps.runningBundle` plays for
-   * `worker-loop.ts`'s own drift check. Computing it fresh inside
-   * `buildBoard` would make bundle drift unobservable: a rebuilt file on
-   * disk and "now" would always read as the same hash.
-   */
-  startBundle?: { path: string; hash: string | null };
-  /**
-   * The PR reader election lock. Absent means this repository's
-   * `.plot/state/index/` directory, through `readerLockFile`.
-   *
-   * A port for the same reason as {@link spendRecord}: a board handed a
-   * fixture lock elects nothing real, starts no process, and a test can
-   * drive `elect`/`follow`/`unknown` without a second board instance.
-   */
-  readerLock?: ReaderLock;
-  /**
-   * The board's channel link, for `/api/fleet`'s liveness facts. Absent means
-   * no hub: the link reads `unknown`.
-   */
-  channelLink?: () => ChannelLink;
-  /**
-   * The hub's copy of fleetd's snapshot and its link. Absent means no hub: the
-   * board never serves from a snapshot.
-   */
-  channelSnapshot?: () => { link: SnapshotLink; held: HeldSnapshot | undefined };
-  /**
-   * The findings the hub holds, or `null` while its subscription is not up.
-   * Absent means no hub: the board reads the release debt itself.
-   */
-  channelFindings?: () => readonly Finding[] | null;
-  /**
-   * Starts the machine's PR reader. Absent means a real detached `node`
-   * process, the same seam `handleNeedsDesign` uses for its own bundle.
-   *
-   * A board test exercising the PR refresh path injects a recording fake
-   * here rather than ever starting a real reader — two board instances in
-   * one test process must never race a real `Detached.node` call.
-   */
-  detached?: Detached;
-  /**
-   * Reads whether the reader lock's holder pid is alive. Absent means the
-   * real process table, through `kill(pid, 0)`.
-   */
-  processProbe?: ProcessProbe;
+  gitIdentity?: GitIdentity;
 }
-
-/** The board's bundle in a checkout of this repository, relative to its root — the path a build with no {@link BuildBoardOptions.startBundle} reads. */
-export const BOARD_BUNDLE_RELATIVE_PATH = path.join('skills', 'plot', 'scripts', 'board', 'board-server.mjs');
-
-/**
- * The absolute path of the artifact this board runs: `board-server.mjs` in the
- * directory the entry point resolved as its own. A plugin-installed repository
- * holds no `skills/plot/`, so {@link BOARD_BUNDLE_RELATIVE_PATH} names no file
- * there.
- *
- * @param here - the directory of the running artifact.
- * @returns the artifact's absolute path.
- */
-export const boardBundlePath = (here: string): string => path.join(here, 'board-server.mjs');
-
-/**
- * The bundle the board records at its own start: the running artifact's
- * absolute path and its content hash, or a `null` hash where `git hash-object`
- * fails on it.
- *
- * @param opts - where `git` runs.
- * @param here - the directory of the running artifact.
- * @returns the value {@link BuildBoardOptions.startBundle} carries.
- */
-export const startBundleFor = (opts: BuildBoardOptions, here: string): { path: string; hash: string | null } => {
-  const bundlePath = boardBundlePath(here);
-  const hashed = refsFor(opts).hashFilesSync([bundlePath]);
-  return { path: bundlePath, hash: hashed.ok ? hashed.value.get(bundlePath) ?? null : null };
-};
 
 /**
  * The ref reader for these options — the caller's, or this repository's.
@@ -478,113 +353,6 @@ export const planStoreFor = (opts: BuildBoardOptions): PlanStore => {
 };
 
 /**
- * Where this board reads per-slice spend records from.
- *
- * Built per call for the same reason as {@link refsFor}: the adapter is a
- * value, not a singleton, and a board handed a fixture takes no filesystem.
- */
-export const spendRecordFor = (opts: BuildBoardOptions): SliceSpendRecord =>
-  opts.spendRecord ?? sliceSpendFile({ cwd: opts.repoRoot });
-
-/**
- * Where this board reads the default branch's CI reading from.
- *
- * Built per call for the same reason as {@link refsFor}: the adapter is a
- * value, not a singleton, and a board handed a fixture store takes no
- * filesystem.
- */
-export const defaultBranchStoreFor = (opts: BuildBoardOptions): DefaultBranchStore =>
-  opts.defaultBranchStore ?? defaultBranchIn(stateHomeFor(opts));
-
-/**
- * Where this board reads the gate's own `--spawn-contract` answer from.
- *
- * Built per call for the same reason as {@link refsFor}: the adapter closes
- * over the plugin registry's path and the expense is in the spawn it makes,
- * which it caches by the gate file's own size and mtime.
- */
-export const gateContractFor = (opts: BuildBoardOptions): GateContractReader =>
-  opts.gateContract ?? (processGateContract ??= gateContractFile());
-
-/** The process's one gate reader, so its stat-keyed `spawnContract` answer outlives a board build. */
-let processGateContract: GateContractReader | undefined;
-
-/**
- * This board's own spawn contract against the gate's — {@link SPAWN_CONTRACT}
- * compiled in, and a fresh hash of the bundle {@link BuildBoardOptions.startBundle} names, the same
- * cost class as `checkoutClean`'s `isClean` call: one local git operation, read
- * once per board build rather than cached across builds, because a rebuilt
- * bundle on disk is exactly what the bundle-drift evidence line exists to
- * show.
- *
- * REPORT ONLY: this reads the gate's number and this bundle's hash, and
- * decides nothing — `spawnerStatus` and `bundleDriftDetected` in
- * `@plot-pm/domain` do that, from the raw fields this returns.
- *
- * @param opts - where to read the gate's answer and this bundle's hash from.
- * @returns the raw wire shape {@link BoardSchema.spawnContract} carries.
- */
-export const spawnContractReadingFor = async (
-  opts: BuildBoardOptions,
-): Promise<Board['spawnContract']> => {
-  const bundlePath = opts.startBundle?.path ?? BOARD_BUNDLE_RELATIVE_PATH;
-  const bundleHash = opts.startBundle?.hash ?? null;
-  // Read fresh on every call, unlike `bundleHash` above — the "now" value
-  // `bundleDriftDetected` compares the process-start value against.
-  const runningBundleHash = bundleHashOf(opts, bundlePath);
-  // `resolve` always answers at least the repo-script fallback tier — it has
-  // no `unaskable` path — so `gatePath` is always populated here.
-  const resolved = await gateContractFor(opts).resolve(opts.repoRoot);
-  const gatePath = resolved.ok ? resolved.value.path : BOARD_BUNDLE_RELATIVE_PATH;
-  const answer = resolved.ok ? await gateContractFor(opts).spawnContract(resolved.value.path) : null;
-  return {
-    spawnContract: SPAWN_CONTRACT,
-    bundlePath,
-    bundleHash,
-    runningBundleHash,
-    gateNumber: answer?.ok ? answer.value : null,
-    gatePath,
-  };
-};
-
-/**
- * The PR reader election lock for these options — the caller's, or this
- * repository's `.plot/state/index/` directory.
- *
- * Built per call for the same reason as {@link refsFor}: the adapter is a
- * value, not a singleton, and a board handed a fixture lock elects nothing
- * real. A fresh `readerLockFile` reads the common git dir from the process's
- * held answers, so a call after the first starts no `git rev-parse`.
- */
-export const readerLockFor = (opts: BuildBoardOptions): ReaderLock => opts.readerLock ?? readerLockFile({ cwd: opts.repoRoot });
-
-/**
- * What starts the machine's PR reader for these options — the caller's, or a
- * real detached `node` process.
- *
- * Built per call for the same reason as {@link refsFor}. The same seam
- * `handleNeedsDesign` already uses for its own bundle, repointed here so a
- * board test never starts a real reader process.
- */
-export const detachedFor = (opts: BuildBoardOptions): Detached => opts.detached ?? detachedNode();
-
-/**
- * The process table for these options — the caller's probe, or the real one.
- *
- * Built per call for the same reason as {@link refsFor}.
- */
-export const processProbeFor = (opts: BuildBoardOptions): ProcessProbe => opts.processProbe ?? processProbeSystem();
-
-/**
- * The bridge the fleet writes, as the board reads it.
- *
- * @param opts - where the repository is.
- * @returns a {@link FleetState} over `opts.repoRoot`.
- */
-export const fleetStateFor = (opts: BuildBoardOptions): FleetState =>
-  fleetStateVouched(opts.repoRoot);
-
-/**
  * One cached `Scripts` per `(repoRoot, scriptsDir)`, built the first time a
  * request asks and reused by every request after — so a board with no
  * injected {@link BuildBoardOptions.config} still shares one held-answers
@@ -631,59 +399,71 @@ export const scriptsFor = (opts: BuildBoardOptions): Scripts => configFor(opts);
  * Resolves the settings file every agent this process starts will receive, and
  * assigns it to the environment those agents inherit.
  *
- * Every agent-runner command is a `claude -p` session and inherits every
- * `SessionStart` hook the operator's plugins declare. Measured 2026-09-30, one
- * plugin's lockless sync ran three times at once at ~300% CPU each, the
- * 1-minute load reached 195, and the supervisor did not tick for 12 minutes. The
- * `Agent settings` key is how a project names what its agents start without.
+ * Reads the `Agent settings` key through {@link readConfigAsync}, resolves a
+ * relative value against `opts.repoRoot`, and checks that the file exists. On
+ * success it assigns the absolute path to `PLOT_AGENT_SETTINGS`. It never
+ * writes the file: only `/plot-init` does. Every agent
+ * command interpolates `${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"}`,
+ * and every agent spawn inherits this process's environment, so no spawn site
+ * reads the key itself.
  *
- * **NO SPAWN SITE IS EDITED.** This sets `PLOT_AGENT_SETTINGS` once and the ten
- * agent-runner spawns inherit it: eight spread `process.env` into their `env`,
- * and two pass no `env` at all. Teaching each site to append `--settings` would
- * need a rule recognising `claude` inside `PLOT_UNATTENDED=1 claude -p …`,
- * `env …`, an absolute path, a wrapper and `npx`. A variable needs no
- * recognition, and each configured command interpolates
- * `${PLOT_AGENT_SETTINGS:+--settings "$PLOT_AGENT_SETTINGS"}` itself.
+ * The board calls it at startup, and `entry/main.ts` calls it again because
+ * `plot-ask.mjs fleet` dispatches agents from its own process.
  *
- * **ONE FUNCTION, TWO PROCESSES.** The board assigns it at startup and
- * `entry/main.ts` assigns it again, because `plot-ask.mjs fleet` runs
- * `maybeAutoDispatch` in its OWN node process which the board's `process.env`
- * never reaches. A second copy of this reading is what would drift.
+ * It never throws. An absent key, a missing file or a failed read leaves the
+ * variable unchanged, and the agents start without `--settings`.
  *
- * **It never throws.** A failed resolve is not fatal: the agents start without
- * the flag, exactly as they did before this existed.
- *
- * @param scripts - the Scripts port; its `agentSettings` operation names the resolver.
+ * @param opts - where the repository and the scripts are.
  * @param env - the environment to assign into; defaults to this process's.
  * @param log - where a resolved path is announced.
- * @param warn - where a refusal or a failure is named.
+ * @param warn - where a declared path with no file, or a failed read, is named.
  * @returns the resolved absolute path, or undefined when none travels.
  */
-export async function primeAgentSettings(
-  scripts: Scripts,
+export const primeAgentSettings = async (
+  opts: BuildBoardOptions,
   env: Record<string, string | undefined> = process.env,
   log: (s: string) => void = (s) => console.log(s),
   warn: (s: string) => void = (s) => console.warn(s),
-): Promise<string | undefined> {
+): Promise<string | undefined> => {
   try {
-    const { stdout, stderr, code } = await scripts.agentSettings();
-    const resolved = stdout.trim();
-    // EXIT 3 IS A REFUSAL; EXIT 0 WITH NO PATH IS AN ABSENT KEY. Reading stdout's
-    // emptiness alone cannot tell them apart, and only the first belongs in a log.
-    if (code === 0 && resolved !== '') {
-      env.PLOT_AGENT_SETTINGS = resolved;
-      log(`[board] agents start with settings: ${resolved}`);
-      return resolved;
+    const declared = await readConfigAsync(opts, 'Agent settings', '');
+    if (declared === '') return undefined;
+    const resolved = path.resolve(opts.repoRoot, declared);
+    if (!fs.statSync(resolved, { throwIfNoEntry: false })?.isFile()) {
+      warn(`[board] agents start without a settings file: Agent settings names ${resolved}, and no file is there`);
+      return undefined;
     }
-    if (code !== 0) {
-      warn(`[board] agents start without a settings file: ${stderr.trim()}`);
-    }
-    return undefined;
+    env.PLOT_AGENT_SETTINGS = resolved;
+    log(`[board] agents start with settings: ${resolved}`);
+    return resolved;
   } catch (err: unknown) {
     warn(`[board] could not resolve the agent settings file: ${String(err)}`);
     return undefined;
   }
-}
+};
+
+/**
+ * Reads the install that the declared `Agent settings` file records, and
+ * whether it exists on this machine.
+ *
+ * Reads the `Agent settings` key through {@link readConfigAsync}, resolves it
+ * against `opts.repoRoot`, and reads the file. Writes nothing and never throws.
+ *
+ * @param opts - where the repository and the scripts are.
+ * @returns the recorded scripts directory and whether it exists; `install` is
+ *   `null` where no key is declared, the file is missing or unreadable, or it
+ *   records no install.
+ */
+export const readAgentSettings = async (opts: BuildBoardOptions): Promise<AgentSettingsReading> => {
+  try {
+    const declared = await readConfigAsync(opts, 'Agent settings', '');
+    if (declared === '') return { install: null, installExists: false };
+    const install = agentSettingsInstall(fs.readFileSync(path.resolve(opts.repoRoot, declared), 'utf8'));
+    return { install, installExists: install !== null && fs.existsSync(install) };
+  } catch {
+    return { install: null, installExists: false };
+  }
+};
 
 /**
  * The host reader for these options — the caller's, or this repository's.
@@ -704,30 +484,12 @@ export async function primeAgentSettings(
 export const hostFor = (opts: BuildBoardOptions): Host =>
   opts.hostAdapter ?? hostShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir });
 
-/**
- * The CI reader for these options — the caller's, or this repository's.
- *
- * A SECOND CONNECTOR, resolved from the `CI` config key rather than from the
- * git host. A team's builds and its pull requests are two remote services, and
- * this repository's being GitHub for both is an accident of this repository.
- *
- * ASYNC WHERE {@link hostFor} IS NOT, because the connector cannot be chosen
- * without reading which system the repository declared — and reading that is a
- * `plot-config.sh` call. A repository that declared none gets `buildNone`,
- * which answers `unaskable` rather than an empty list.
- *
- * @param opts - where to read, and optionally what to read through.
- * @returns the injected CI reader, or the connector the config names.
- */
-export const buildPortFor = async (opts: BuildBoardOptions): Promise<BuildPort> =>
-  opts.buildAdapter ?? buildShell({ repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir });
-
 export {
   agentRunFor,
   useSdkConnector,
   type AgentRunChoice,
   type SdkConnector,
-} from '@plot-pm/fleet/shared/agent-run-for';
+} from './role-run-for.ts';
 
 /**
  * Resolve `repoRoot` through symlinks. Plan files are reported as real paths, so
@@ -1136,7 +898,7 @@ const collectPlanSources = async (
   planDir: string,
   ref: string,
   source?: RecordSource,
-): Promise<{ sources: PlanSource[]; report: PlanSourceReport }> => {
+): Promise<{ sources: PlanSource[]; report: PlanSourceReport; tip: string | null }> => {
   const fromRef = await readPlansFromRef(refs, ref, planDir, source);
   // An empty listing is ambiguous on its own — an unreadable ref and a repo
   // with no plans yet look identical — so the ref is resolved SEPARATELY. Only
@@ -1146,7 +908,9 @@ const collectPlanSources = async (
   // `^{commit}` is carried into the ref rather than being a separate flag: it
   // is what makes an existing-but-not-a-commit ref answer no, and the port
   // takes any revision git accepts.
-  const resolved = (await refs.resolve(`${ref}^{commit}`)).ok;
+  const read = await refs.resolve(`${ref}^{commit}`);
+  const resolved = read.ok;
+  const tip = read.ok && read.value.trim() !== '' ? read.value.trim() : null;
   const sources: PlanSource[] = [];
   for (const [relPath, content] of fromRef) {
     sources.push({ path: relPath, content, local: false });
@@ -1163,6 +927,7 @@ const collectPlanSources = async (
   return {
     sources,
     report: { ref, resolved, localOnly, behind: await measureBehind(refs, ref, resolved) },
+    tip,
   };
 };
 
@@ -1177,11 +942,99 @@ const collectPlanSources = async (
 interface BranchPlan {
   path: string;
   content: string;
+  /**
+   * The git author of the commit on the branch that added the plan; `''` where
+   * the read answered and no commit added it, `undefined` where the read failed.
+   */
+  author: string | undefined;
+  /**
+   * The files directly in the plan's panel directory at the branch tip the plan
+   * was read from; `null` where the listing or a file could not be read.
+   */
+  panel: readonly PanelFile[] | null;
+  /** Whether the plan was read at a local head that no remote ref holds. */
+  local: boolean;
 }
 
 /**
- * Remote-tracking refs under the configured branch prefixes, minus the default
- * branch. Prefixes come from `## Plot Config` (`idea/, feature/, bug/, …`), so
+ * The files directly in a plan's panel directory, `.plot/panels/<plan basename>/`,
+ * at one revision.
+ *
+ * @param refs - the refs port.
+ * @param ref - the revision the plan was read from.
+ * @param planPath - the plan's path relative to the repository root.
+ * @returns each regular file's name and text; `[]` for a missing or empty
+ *   directory; `null` where the listing or a file could not be read.
+ */
+export const panelFilesAt = async (refs: Refs, ref: string, planPath: string): Promise<PanelFile[] | null> => {
+  const dir = panelDir(path.posix.basename(planPath, '.md'));
+  const listed = await refs.listBlobs(ref, dir);
+  if (!listed.ok) return null;
+  const files: PanelFile[] = [];
+  for (const blob of listed.value) {
+    if (blob.mode === '120000' || path.posix.dirname(blob.path) !== dir) continue;
+    const shown = await refs.showFile(ref, blob.path);
+    if (!shown.ok) return null;
+    files.push({ name: path.posix.basename(blob.path), text: shown.value });
+  }
+  return files;
+};
+
+/**
+ * The files directly in a plan's panel directory in the working tree.
+ *
+ * @param repoRoot - the checkout's root.
+ * @param planPath - the plan's path relative to the repository root.
+ * @returns each regular file's name and text; `[]` for a missing directory;
+ *   `null` where the directory or a file could not be read.
+ */
+const panelFilesOnDisk = (repoRoot: string, planPath: string): PanelFile[] | null => {
+  try {
+    const dir = path.join(repoRoot, panelDir(path.basename(planPath, '.md')));
+    if (!fs.existsSync(dir)) return [];
+    return fs.readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => ({ name: entry.name, text: fs.readFileSync(path.join(dir, entry.name), 'utf8') }));
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The shape reading a plan card takes for one Draft or Design plan.
+ *
+ * @param gates - the `Shape gates` level.
+ * @param planText - the plan's text.
+ * @param panel - the plan's panel files from the same tree; `null` for a failed read.
+ * @returns `unrecognised` with the word; `off` under `off`; the level and the
+ *   reading from `shapeReadingAt` under `on`, `disagree` and `all`; `undefined`
+ *   for a failed read, so the card shows no shape reason and the approval
+ *   refuses for its own reason.
+ */
+/**
+ * The shape letter a plan's text declares on its `- **Shape:**` line.
+ *
+ * @param planText - the plan file's text.
+ * @returns the letter; `undefined` where the plan records no shape or names no letter.
+ */
+export const shapeLetterOf = (planText: string): ShapeLetter | undefined => {
+  const { shape } = planShape(planText);
+  return shape === 'NONE' || shape === 'UNKNOWN' ? undefined : shape;
+};
+
+export const cardShapeOf = (
+  gates: ShapeGates, planText: string, panel: readonly PanelFile[] | null,
+): ApproveShape | undefined => {
+  if (gates.gates === 'unrecognised') return { gates: 'unrecognised', word: gates.word };
+  if (gates.gates === 'off') return { gates: 'off' };
+  if (panel === null) return undefined;
+  return { gates: gates.gates, reading: shapeReadingAt(planText, panel) };
+};
+
+/**
+ * Remote-tracking refs and local heads under the configured branch prefixes,
+ * minus the default branch, one entry per branch name as `cardBranchTips`
+ * selects it. A branch only a local head carries is marked `local`. Prefixes come from `## Plot Config` (`idea/, feature/, bug/, …`), so
  * nothing here hardcodes `idea/` — an adopting project renames its prefixes and
  * the board follows.
  *
@@ -1195,7 +1048,7 @@ const prefixedBranches = async (
   repoRoot: string,
   prefixes: string[],
   defaultBranch: string,
-): Promise<{ branch: string; sha: string }[]> => {
+): Promise<CardBranchTip[]> => {
   if (prefixes.length === 0) return [];
   // `repoRoot` must BE the repository, not merely sit inside one. git resolves
   // upwards from the cwd, so a plans directory nested in an unrelated checkout
@@ -1222,9 +1075,19 @@ const prefixedBranches = async (
   // default branch already supplied. Failing loudly here would take an
   // otherwise complete board down over the plans it could not add to it.
   if (!tips.ok) return [];
-  return tips.value.filter(
-    (tip) => tip.branch !== '' && tip.branch !== defaultBranch,
-  ).map((tip) => ({ branch: tip.branch, sha: tip.sha }));
+  const kept = (tip: { branch: string }): boolean => tip.branch !== '' && tip.branch !== defaultBranch;
+  const remote = tips.value.filter(kept);
+  // Local heads, built the way the remote pattern above is. A failed local
+  // listing reads as no local heads: the cards it would add are additive too.
+  const heads = await refs.branchTips(prefixes.map((p) => `refs/heads/${p}*`));
+  const local = heads.ok ? heads.value.filter(kept) : [];
+  const pairs = divergedTips(remote, local);
+  // plot-ancestry: evidence — the answer only chooses which tip of an unmerged
+  // branch a card is read at; `cardBranchTips` decides, and `unknown` reads the
+  // remote tip as before. Nothing here asks whether the branch landed.
+  const ahead = pairs.length === 0 ? null : await refs.containsMany(pairs);
+  const aheadOf = new Map(pairs.map(({ branch }, at) => [branch, ahead?.ok ? ahead.value[at] ?? 'unknown' : 'unknown'] as const));
+  return cardBranchTips(remote, local, aheadOf);
 };
 
 /**
@@ -1298,13 +1161,16 @@ const planPathsInTree = async (
  * Returns the plan CONTENT rather than a file: staging is the caller's problem,
  * and keeping it out of here is what lets the result be cached across requests.
  */
-const readBranchPlans = async (
+export const readBranchPlans = async (
   refs: Refs,
   planDir: string,
-  branches: { branch: string; sha: string }[],
+  branches: { branch: string; sha: string; local?: boolean }[],
   defaultBranch: string,
   stateBranch = '',
 ): Promise<BranchPlan[]> => {
+  // A local tip is read by its commit: no `origin/` ref names it.
+  const refOf = new Map(branches.map(({ branch, sha, local }) => [branch, local === true ? sha : `origin/${branch}`] as const));
+  const localBranches = new Set(branches.filter(({ local }) => local === true).map(({ branch }) => branch));
   // A plan the state ref holds is not a Draft even where the default branch lacks it.
   const onDefault = await planPathsInTree(
     refs,
@@ -1322,26 +1188,38 @@ const readBranchPlans = async (
     // the default branch already carries. A wrong "yes" would skip a branch
     // whose tip is genuinely still ahead, which `contains` does not produce: it
     // answers from real ancestry, never from a squash-merge's rewritten history.
-    const merged = await refs.contains(`origin/${branch}`, `origin/${defaultBranch}`);
+    const merged = await refs.contains(refOf.get(branch) ?? `origin/${branch}`, `origin/${defaultBranch}`);
     const containment = merged.ok ? merged.value : 'unknown';
     if (containment === 'yes') {
       trees.push({ branch, merged: containment, blobs: null });
       continue;
     }
     // An unreadable tree contributes no Draft plans, exactly as a branch that carries none.
-    const listing = await refs.listBlobs(`origin/${branch}`, planDir);
+    const listing = await refs.listBlobs(refOf.get(branch) ?? `origin/${branch}`, planDir);
     trees.push({ branch, merged: containment, blobs: listing.ok ? listing.value : [] });
   }
   const plans: BranchPlan[] = [];
+  const authorsOf = new Map<string, ReadonlyMap<string, string> | null>();
+  const tipOf = new Map(branches.map(({ branch, sha }) => [branch, sha]));
   for (const { branch, path: relPath } of branchPlanSet(trees, onDefault)) {
-    const blob = await refs.showFile(`origin/${branch}`, relPath);
+    const at = refOf.get(branch) ?? `origin/${branch}`;
+    const blob = await refs.showFile(at, relPath);
     // An unreadable or empty blob is skipped rather than parsed, so a branch
     // the board cannot read costs a card and never produces a blank one. The
     // emptiness test is kept alongside the failure test rather than replaced
     // by it: a plan file with no bytes parses to no phase, and a card with no
     // phase belongs in no column.
     if (!blob.ok || !blob.value) continue;
-    plans.push({ path: relPath, content: blob.value });
+    // One author read per branch that contributes a plan: the commits on the
+    // branch that `origin/<default>` lacks. A failed read leaves the author undefined.
+    if (!authorsOf.has(branch)) {
+      const read = await refs.branchPlanAuthors(`origin/${defaultBranch}`, at, planDir);
+      authorsOf.set(branch, read.ok ? read.value : null);
+    }
+    // The panel directory at the branch tip the listing named, so the juror
+    // letter comes from the branch the plan was read from.
+    const panel = await panelFilesAt(refs, tipOf.get(branch) || `origin/${branch}`, relPath);
+    plans.push({ path: relPath, content: blob.value, author: authorsOf.get(branch)?.get(relPath) ?? (authorsOf.get(branch) === null ? undefined : ''), panel, local: localBranches.has(branch) });
   }
   return plans;
 };
@@ -1398,7 +1276,7 @@ const collectBranchPlans = async (
   const defaultTip = await refs.resolve(`origin/${defaultBranch}`);
   const stateTip = stateBranch === '' ? null : await resolveRecordRef(refs, { stateBranch, defaultBranch });
   const stateSha = stateTip?.kind === 'state' ? await refs.resolve(stateTip.ref) : null;
-  const key = `${branches.map((b) => `${b.branch}@${b.sha}`).join(' ')} default@${defaultTip.ok ? defaultTip.value : ''}${stateSha?.ok ? ` state@${stateSha.value}` : ''}`;
+  const key = `${branches.map((b) => `${b.branch}@${b.sha}${b.local ? ':local' : ''}`).join(' ')} default@${defaultTip.ok ? defaultTip.value : ''}${stateSha?.ok ? ` state@${stateSha.value}` : ''}`;
   // An unresolved default branch means the key cannot name what the read
   // depended on, so the answer must not be stored: a later successful read
   // would otherwise find a cache entry it can never match (the key is always
@@ -1433,7 +1311,7 @@ const collectBranchPlans = async (
  * open branches are outstanding work but not startable work, and conflating
  * them would answer a different question than the one a tile is asked.
  */
-export function summariseFromPulse(meta: PlanMeta, pulse: FleetReading | null): SliceSummary {
+export function summariseFromPulse(meta: PlanMeta, pulse: Pulse | null): SliceSummary {
   let branches = 0, deferred = 0;
   for (const w of meta.slices) {
     for (const b of w.branches) {
@@ -1483,7 +1361,7 @@ export { allSlicesConfirmed, allSlicesMerged, deliveryPulse, type Landed } from 
  * cache, or an unmatched name all read as *no claim*, which is the honest
  * answer: the scan has said nothing to the contrary.
  */
-function anyBranchClaimed(meta: PlanMeta, pulse: FleetReading | null): boolean {
+function anyBranchClaimed(meta: PlanMeta, pulse: Pulse | null): boolean {
   const plan = pulse?.plans.find((p) => p.file === path.basename(meta.file));
   if (!plan) return false;
   return plan.slices.some((w) => w.branches.some((b) => b.state === 'claimed'));
@@ -1496,7 +1374,7 @@ function anyBranchClaimed(meta: PlanMeta, pulse: FleetReading | null): boolean {
  * host's `mergedAt` before it writes anything. Absent plan, cold cache, an
  * unmatched name and a plan with no single spike all read as not merged.
  */
-export const spikeBranchMerged = (meta: Pick<PlanMeta, 'file' | 'slices'>, pulse: FleetReading | null): boolean => {
+export const spikeBranchMerged = (meta: Pick<PlanMeta, 'file' | 'slices'>, pulse: Pulse | null): boolean => {
   const branch = spikeOf(meta.slices)?.branch;
   if (branch === undefined) return false;
   const plan = pulse?.plans.find((p) => p.file === path.basename(meta.file));
@@ -1548,7 +1426,7 @@ export const approvedSpikeKey = (planFile: string, branch: string): string =>
  * THE READINGS ARE TAKEN HERE, THE DECISION IS NOT. `planStatus` in
  * `packages/domain/src/rules/phase.ts` takes values and returns a status; this
  * runs the two pulse queries it needs and hands them over. That split is why
- * the rule is testable without a `FleetReading` and why this function has nothing
+ * the rule is testable without a `Pulse` and why this function has nothing
  * left to get wrong except which pulse it read.
  *
  * `anyBranchClaimed` stays here rather than moving with the rule: it is a
@@ -1556,14 +1434,15 @@ export const approvedSpikeKey = (planFile: string, branch: string): string =>
  */
 export function planStatus(
   meta: PlanMeta,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
+  hostLanded?: Landed,
 ): PlanStatus {
   return decidePlanStatus({
     phase: meta.phase,
     review: meta.review,
     started: meta.started_raw.length > 0,
-    landed: allSlicesMerged(meta, pulse, complete),
+    landed: hostLanded ?? allSlicesMerged(meta, pulse, complete),
     anyClaimed: anyBranchClaimed(meta, pulse),
     tracer: meta.tracer,
   });
@@ -1585,7 +1464,7 @@ export function planStatus(
  */
 export function worktreesFromPulse(
   meta: PlanMeta,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
 ): { branch: string; path: string }[] {
   // Same join key as `summariseFromPulse`: the pulse names plans by basename
   // (symlink-resolved), while meta.file is an absolute real path.
@@ -1849,7 +1728,8 @@ export function parseSprintContent(content: string, name: string): SprintCard | 
 }
 
 /**
- * Discover the sprints under `<sprintDir>/active/`.
+ * The Planning, Committed and Active sprints, read from the sprint files at
+ * `ref` and in the working tree.
  *
  * `knownSlugs`, when supplied, is the set of plan slugs the board actually
  * found; a member whose slug is not in it is flagged `known: false` and kept —
@@ -1877,14 +1757,32 @@ export async function collectSprints(
   // {@link workingTreeSprints} does directly and synchronously — this function
   // is the ref half plus that walk, and the split is what keeps a caller with
   // no ref off the await.
-  const fromRef = ref && refs
-    ? await readPlansFromRef(refs, ref, path.join(sprintDir, 'active'))
-    : new Map<string, string>();
-  return mergeSprints(
-    [...fromRef].map(([relPath, content]) => parseSprintContent(content, path.basename(relPath))),
-    repoRoot, sprintDir, knownSlugs, today,
-  );
+  const fromRef = ref && refs ? await refSprintCards(refs, ref, sprintDir) : [];
+  return mergeSprints(fromRef, repoRoot, sprintDir, knownSlugs, today);
 }
+
+/**
+ * The Planning, Committed and Active sprints at `ref`, parsed by
+ * {@link parseSprintContent}.
+ *
+ * `shownSprintFiles` lists the sprint files directly under `sprintDir` and
+ * keeps each whose state `sprintIsShown` accepts. Each sprint is parsed under
+ * its file's basename, the name {@link workingTreeSprints} parses.
+ *
+ * @param refs - the ref reader.
+ * @param ref - the revision to read, such as `origin/main`.
+ * @param sprintDir - the configured sprint directory.
+ * @returns the sprints that parse, in listing order; none where the ref's
+ *   listing or blobs cannot be read.
+ */
+export const refSprintCards = async (refs: Refs, ref: string, sprintDir: string): Promise<SprintCard[]> => {
+  const read = await shownSprintFiles(refs, ref, sprintDir);
+  if (!read.ok) return [];
+  return read.value.flatMap(({ path: file, text }) => {
+    const sprint = parseSprintContent(text, path.basename(file));
+    return sprint === null ? [] : [sprint];
+  });
+};
 
 /**
  * The sprints the ref carries, plus the working-tree sprints it lacks, with
@@ -1964,19 +1862,15 @@ const addSprint = (
 };
 
 /**
- * The sprint files in `<sprintDir>/active/`, from the working tree alone.
+ * The Planning, Committed and Active sprints in the working tree.
  *
- * SYNCHRONOUS, AND THAT IS THE POINT rather than an omission. A filesystem
- * walk is not a spawn — the defect this file was rewritten for is
- * `SyncProcessRunner::Spawn` under a request handler, and `readdirSync` is not
- * one. Keeping it callable without an await is what lets `fleet.ts`'s
- * `sprintMembership` stay synchronous, and `/api/fleet` with it: that route is
- * a later slice's, and reaching into it here to thread one await would be the
- * slice-2 migration done badly, in the wrong plan.
+ * Synchronous: one `readdirSync` of `sprintDir` and one read per regular `.md`
+ * file directly under it, no spawn. A file is kept where its state passes
+ * `sprintIsShown`; symlinks and subdirectories, `active/` included, are not read.
  *
- * It reads the CHECKOUT, so its answer can be older than the ref's. That is
- * why {@link collectSprints} exists and why the board calls that one: this is
- * the lesser source, offered to the callers that have no ref to read.
+ * It reads the checkout, so its answer can be older than the ref's.
+ * {@link collectSprints} and {@link readOwnEstate} read the ref through
+ * {@link refSprintCards} and take from this walk only a sprint the ref lacks.
  *
  * @param repoRoot - the repository holding the sprints.
  * @param sprintDir - the configured sprint directory.
@@ -1984,27 +1878,18 @@ const addSprint = (
  *   yields none.
  */
 export const workingTreeSprints = (repoRoot: string, sprintDir: string): SprintCard[] => {
-  const dir = path.join(repoRoot, sprintDir, 'active');
-  if (!fs.existsSync(dir)) return [];
-  let entries: string[];
+  const dir = path.join(repoRoot, sprintDir);
+  let entries: fs.Dirent[];
   try {
-    entries = fs.readdirSync(dir);
+    entries = fs.readdirSync(dir, { withFileTypes: true });
   } catch {
     return [];
   }
-  const sprints: SprintCard[] = [];
-  for (const entry of entries) {
-    if (!entry.endsWith('.md')) continue;
-    let resolved: string;
-    try {
-      resolved = fs.realpathSync(path.join(dir, entry));
-    } catch {
-      continue;
-    }
-    const sprint = parseSprintFile(resolved);
-    if (sprint) sprints.push(sprint);
-  }
-  return sprints;
+  return entries.flatMap((entry) => {
+    if (!entry.isFile() || !entry.name.endsWith('.md')) return [];
+    const sprint = parseSprintFile(path.join(dir, entry.name));
+    return sprint !== null && sprintIsShown(sprint.phase) ? [sprint] : [];
+  });
 };
 
 /**
@@ -2024,7 +1909,7 @@ function listDesignDocs(storyDir: string): string[] {
  * Parse a story file to extract all metadata and content sections.
  * Story files use story-tracking's YAML front matter.
  */
-function parseStoryFile(absPath: string, slug: string, relPath: string, storyDir: string): StoryCardInput | null {
+function parseStoryFile(absPath: string, slug: string, relPath: string, storyDir: string): StoryInput | null {
   let content: string;
   try {
     content = fs.readFileSync(absPath, 'utf8');
@@ -2063,7 +1948,7 @@ export function parseStoryContent(
   slug: string,
   relPath: string,
   storyDir: string,
-): StoryCardInput | null {
+): StoryInput | null {
   // THE DOMAIN'S PARSE, `storyRecordOf`, which fleetd's `stories` reading
   // calls too. Design docs are listed from disk here.
   const story = storyRecordOf(content, slug, relPath, listDesignDocs(storyDir), STORY_LEGACY_ISSUE_KEY);
@@ -2096,23 +1981,21 @@ export function deriveStoryStatus(
 }
 
 /**
- * Discover stories under docs/stories/<slug>/STORY-<slug>.md. The glob depth
- * (one directory down) naturally excludes docs/stories/archived/<slug>/…, so
- * archived stories never populate the filter list.
+ * Discover live stories under `<storyDir>/<slug>/STORY-<slug>.md`, the shape
+ * `isLiveStoryPath` names; a file under `<storyDir>/archived/` is never one.
  *
  * Also lists each story's plans and sprints from the provided plans, and, with
  * `context`, its card facts.
  */
-export async function collectStories(
+export const collectStories = async (
   repoRoot: string,
   storyDir: string,
   allPlans: PlanMeta[],
   ref?: string,
   refs?: Refs,
   context?: StoryFactsContext,
-): Promise<StoryCard[]> {
-  return (await collectStoryCards(repoRoot, storyDir, allPlans, false, ref, refs, context)).stories;
-}
+): Promise<StoryCard[]> =>
+  (await collectStoryCards(repoRoot, storyDir, allPlans, false, ref, refs, context)).stories;
 
 /**
  * Discover archived stories under `<storyDir>/archived/<slug>/STORY-<slug>.md`.
@@ -2120,16 +2003,15 @@ export async function collectStories(
  * count. Reads the ref first and the working tree second, the ref winning, as
  * `collectStories` does. Returns `[]` where no archived directory exists.
  */
-export async function collectArchivedStories(
+export const collectArchivedStories = async (
   repoRoot: string,
   storyDir: string,
   allPlans: PlanMeta[],
   ref?: string,
   refs?: Refs,
   context?: StoryFactsContext,
-): Promise<StoryCard[]> {
-  return (await collectStoryCards(repoRoot, storyDir, allPlans, true, ref, refs, context)).stories;
-}
+): Promise<StoryCard[]> =>
+  (await collectStoryCards(repoRoot, storyDir, allPlans, true, ref, refs, context)).stories;
 
 /**
  * The stories under one root, live or archived, and whether `ref` was read.
@@ -2145,13 +2027,16 @@ export const collectStoryCards = async (
   context?: StoryFactsContext,
 ): Promise<{ stories: StoryCard[]; refRead: boolean }> => {
   const refFiles = ref && refs ? await readRefFiles(refs, ref, storyDir) : null;
-  return storyCardsOver(repoRoot, storyDir, allPlans, archived, refFiles === null ? null : refStoriesIn(refFiles, archived), context);
+  return storyCardsOver(repoRoot, storyDir, allPlans, archived, refFiles === null ? null : refStoriesIn(refFiles, storyDir, archived), context);
 };
+
+/** A parsed story file: the card's input and the whole `## Objective` section, which the card does not carry. */
+export type StoryInput = StoryCardInput & { objectiveText: string };
 
 /** One story file a ref carries, parsed, with no design documents listed. */
 export interface RefStory {
   slug: string;
-  input: StoryCardInput;
+  input: StoryInput;
   /** The plan slugs the story's plan table names. */
   tablePlans: readonly string[];
 }
@@ -2160,18 +2045,20 @@ export interface RefStory {
  * The stories among a ref's files under the story directory, first-wins by slug.
  *
  * @param files - repository path → file text, in listing order.
- * @param archived - whether to take the files under an `archived` directory, or the others.
+ * @param storyDir - the declared story directory, relative to the repository root.
+ * @param archived - whether to take the archived story files (`isArchivedStoryPath`), or the live ones (`isLiveStoryPath`).
  * @returns each `STORY-<slug>.md`, committed, with no design documents: the
  *   board renders none for a story it read from a ref.
  */
-const refStoriesIn = (files: ReadonlyMap<string, string>, archived: boolean): RefStory[] => {
+const refStoriesIn = (files: ReadonlyMap<string, string>, storyDir: string, archived: boolean): RefStory[] => {
   const found: RefStory[] = [];
   for (const [relPath, content] of files) {
     const m = path.basename(relPath).match(/^STORY-(.+)\.md$/);
     if (!m) continue;
-    // `archived` is skipped on both paths — an archived story never populates
-    // the filter list, which is what the walk below has always done.
-    if (relPath.split('/').includes('archived') !== archived) continue;
+    // An archived story is a file at `<storyDir>/archived/<slug>/STORY-*.md` and
+    // a live one a file at `<storyDir>/<slug>/STORY-*.md`; every other path is
+    // neither. The walk in `storyCardsOver` reads the same two shapes.
+    if (!(archived ? isArchivedStoryPath : isLiveStoryPath)(relPath, storyDir)) continue;
     const slug = m[1];
     if (found.some((story) => story.slug === slug)) continue;
     // No design docs from a ref: `listDesignDocs('')` answers [].
@@ -2195,11 +2082,12 @@ const storyCardsOver = (
   archived: boolean,
   fromRef: readonly RefStory[] | null,
   context?: StoryFactsContext,
-): { stories: StoryCard[]; refRead: boolean } => {
+): { stories: StoryCard[]; refRead: boolean; topicStories: TopicStory[] } => {
   const root = archived
     ? path.join(repoRoot, storyDir, 'archived')
     : path.join(repoRoot, storyDir);
   const stories: StoryCard[] = [];
+  const topicStories: TopicStory[] = [];
   const takenSlugs = new Set<string>();
 
   // Build a map of story slug -> plans for efficient lookup
@@ -2297,9 +2185,11 @@ const storyCardsOver = (
 
     // Parse through Zod to apply defaults and validate
     const parsed = StoryCardSchema.safeParse(fullInput);
-    if (parsed.success) stories.push(parsed.data);
+    if (!parsed.success) continue;
+    stories.push(parsed.data);
+    topicStories.push(storyTopicInput({ ...parsed.data, objectiveText: input.objectiveText }));
   }
-  return { stories, refRead: fromRef !== null };
+  return { stories, refRead: fromRef !== null, topicStories };
 };
 
 /** A story as the default branch holds it: its committed file and what it states. */
@@ -2375,23 +2265,10 @@ const resolveStoryFile = async (
 };
 
 /**
- * One story card as {@link extractTopics}'s `StoryDocument` input: title and
- * plan titles as before, plus the story's own body text (the `objective` and
- * `design` sections `parseStoryContent` already extracted from the file) so a
- * term that appears only in a story's prose — not its title, slug, or plan
- * titles — still surfaces as a topic.
- *
- * Exported so `index.ts` can rebuild the full topic list with tickets folded
- * in, from the same story shape this walker already used.
+ * A board build before its topic set: `topicStories` holds the live stories as
+ * the topic set reads them, and `boardState` replaces it with `topics`.
  */
-export function storyTopicInput(s: StoryCard): StoryDocument {
-  return {
-    slug: s.slug,
-    title: s.title || s.slug.replace(/-/g, ' '),
-    planTitles: (s.plans || []).map((p) => p.title || p.slug.replace(/-/g, ' ')),
-    content: [s.objective, s.design].filter(Boolean).join('\n\n'),
-  };
-}
+export type BuiltBoard = Omit<Board, 'topics'> & { topicStories: readonly TopicStory[] };
 
 /**
  * Build the board JSON: plans (via the plan-format helper) grouped into the
@@ -2399,7 +2276,7 @@ export function storyTopicInput(s: StoryCard): StoryDocument {
  * Plans whose phase is not a board phase (rejected / superseded / legacy) are
  * omitted, matching the previous walker.
  */
-export async function buildBoard(opts: BuildBoardOptions): Promise<Board> {
+export async function buildBoard(opts: BuildBoardOptions): Promise<BuiltBoard> {
   const { refs, cache } = await heldRefsFor(opts);
   cache?.begin();
   const board = await buildBoardOver(opts, refs, undefined, await planningCloneOf(opts));
@@ -2435,7 +2312,25 @@ interface EstateReads {
   openQuestions: Map<string, OpenQuestions | null>;
   /** Each Superseded plan's `Superseded:` record, verbatim, by repository-relative path. */
   superseded: Map<string, string>;
+  /**
+   * Each Draft or Design plan's shape reading, read from the tree the plan was
+   * read from, by repository-relative path. A plan with no entry has no
+   * reading: a failed read, or an estate reader that takes none.
+   */
+  shapes: Map<string, ApproveShape>;
+  /**
+   * Each plan's declared shape letter, in every state, by repository-relative
+   * path. A plan with no entry declares no letter, or its text was not read.
+   */
+  shapeLetters: ReadonlyMap<string, ShapeLetter>;
   planAuthors: ReadonlyMap<string, string>;
+  /**
+   * The repository-relative paths of the plans whose author read failed: every
+   * default-branch plan where `refs.planAuthors` failed, and every branch-only
+   * plan whose branch's author read failed. A working-tree-only plan is never
+   * in it.
+   */
+  authorsUnread: ReadonlySet<string>;
   /** The sprint files the default branch carries, before the working tree adds to them. */
   refSprints: SprintCard[];
   /** The stories the default branch carries, live and archived; null where the ref could not be read. */
@@ -2460,6 +2355,23 @@ interface EstateConfig {
  * The plan estate as the board reads it for itself: from `origin/<default>`,
  * the working tree, the prefixed branches and one `plot-plan-meta.sh` run.
  */
+/** The record-commit answers each repository's builds share, for the life of the process. */
+const recordCommitMemos = new Map<string, RecordCommitMemo>();
+
+/**
+ * The record-commit memo of one repository, read at this build's `origin/<main>`.
+ *
+ * @param tip - the commit this build already resolved `origin/<main>` to, or
+ *   `null`; read from `refs` where omitted.
+ * @returns the memo, its held answers dropped where `origin/<main>` moved.
+ */
+const recordCommitsAt = async (refs: Refs, repoRoot: string, defaultBranch: string, tip?: string | null): Promise<RecordCommitMemo> => {
+  const memo = recordCommitMemos.get(repoRoot) ?? recordCommitMemo();
+  recordCommitMemos.set(repoRoot, memo);
+  await memo.build(refs, defaultBranch, tip);
+  return memo;
+};
+
 const readOwnEstate = async (
   opts: BuildBoardOptions,
   refs: Refs,
@@ -2470,7 +2382,7 @@ const readOwnEstate = async (
   // it. See `collectPlanSources` for the one-directional rule and why the
   // direction is the whole fix.
   const recordSource: RecordSource | undefined = stateBranch === '' ? undefined : { stateBranch, defaultBranch };
-  const { sources: planSources, report: planSource } = await collectPlanSources(
+  const { sources: planSources, report: planSource, tip: mainTip } = await collectPlanSources(
     refs, repoRoot, planDir, `origin/${defaultBranch}`, recordSource,
   );
   // Which plans the ref did not have — carried by repo-relative path, the one
@@ -2534,6 +2446,13 @@ const readOwnEstate = async (
   // therefore not merely incomplete — it makes Draft unreachable, which is why
   // the Discovery column could never fill.
   const staged: string[] = [];
+  // Each staged branch plan's author, read from the commit on its branch that
+  // added it; `planAuthors` below takes it where the default branch has none.
+  const branchAuthors = new Map<string, string>();
+  // Each staged branch plan whose branch's author read failed.
+  const branchAuthorsUnread = new Set<string>();
+  // Each staged branch plan's panel files, read at its branch tip.
+  const branchPanels = new Map<string, readonly PanelFile[] | null>();
   try {
     if (prefixes.length > 0) {
       const branchPlans = await collectBranchPlans(
@@ -2564,6 +2483,11 @@ const readOwnEstate = async (
           fs.writeFileSync(file, plan.content, 'utf8');
           canonicalPath.set(file, plan.path);
           staged.push(file);
+          if (plan.author === undefined) branchAuthorsUnread.add(plan.path);
+          else if (plan.author !== '') branchAuthors.set(plan.path, plan.author);
+          branchPanels.set(plan.path, plan.panel);
+          // A plan read at a local head is on this machine and nowhere else.
+          if (plan.local) localOnlyPaths.add(plan.path);
         }
       }
     }
@@ -2576,6 +2500,11 @@ const readOwnEstate = async (
   // A Draft or Design plan's open questions, read while the staged copies exist; keyed by the plan's canonical path.
   const openQuestionsByPlan = new Map<string, OpenQuestions | null>();
   const supersededByPlan = new Map<string, string>();
+  const shapesByPlan = new Map<string, ApproveShape>();
+  const shapeLettersByPlan = new Map<string, ShapeLetter>();
+  const shapeGates = shapeGatesOf(await readConfigAsync(opts, 'Shape gates', ''));
+  // The plans read from the default branch's tree rather than the working tree.
+  const refReadPaths = new Set(planSources.filter((src) => src.content !== undefined).map((src) => src.path));
   let metas: PlanMeta[];
   try {
     metas = await readPlanMeta(opts, [...files, ...staged]);
@@ -2583,23 +2512,39 @@ const readOwnEstate = async (
     // verification record is read from is taken while they exist. A plan whose
     // delivery commit cannot be read gets no verification: an error is not a
     // reading that agrees with the record.
+    let recordCommits: RecordCommitMemo | undefined;
     for (const meta of metas) {
       const superseded = meta.phase.toLowerCase() === 'superseded';
-      if (meta.phase !== 'delivered' && meta.phase.toLowerCase() !== 'draft' && meta.phase.toLowerCase() !== 'design' && !superseded) continue;
       const text = (() => { try { return fs.readFileSync(meta.file, 'utf8'); } catch { return null; } })();
       if (text === null) continue;
       const canonical = canonicalPath.get(meta.file);
       const rel = canonical ?? path.relative(repoRoot, meta.file);
+      // Every plan's letter, in every state and whatever `Shape gates` says: the header names what the plan declares.
+      const letter = shapeLetterOf(text);
+      if (letter !== undefined) shapeLettersByPlan.set(rel, letter);
+      if (meta.phase !== 'delivered' && meta.phase.toLowerCase() !== 'draft' && meta.phase.toLowerCase() !== 'design' && !superseded) continue;
       if (superseded) {
         supersededByPlan.set(rel, statusField(text, 'Superseded'));
         continue;
       }
       if (meta.phase !== 'delivered') {
         openQuestionsByPlan.set(rel, planOpenQuestions(text));
+        // The panel directory is read where the plan was read: its branch tip,
+        // the default branch's tree, or the working tree.
+        const panel = shapeGates.gates === 'off' || shapeGates.gates === 'unrecognised'
+          ? []
+          : branchPanels.has(rel)
+            ? branchPanels.get(rel) ?? null
+            : refReadPaths.has(rel)
+              ? await panelFilesAt(refs, `origin/${defaultBranch}`, rel)
+              : panelFilesOnDisk(repoRoot, rel);
+        const shape = cardShapeOf(shapeGates, text, panel);
+        if (shape !== undefined) shapesByPlan.set(rel, shape);
         continue;
       }
       // The Delivered record sits at the state ref where one holds the records.
-      const found = await refs.recordCommit(rel, 'Delivered', recordSource === undefined ? `origin/${defaultBranch}` : (await resolveRecordRef(refs, recordSource)).ref);
+      const found = await (recordCommits ??= await recordCommitsAt(refs, repoRoot, defaultBranch, mainTip))
+        .recordCommit(refs, rel, 'Delivered', recordSource === undefined ? `origin/${defaultBranch}` : (await resolveRecordRef(refs, recordSource)).ref);
       if (!found.ok) continue;
       deliveredReadings.set(rel, { text, deliveryCommit: found.value });
     }
@@ -2645,19 +2590,23 @@ const readOwnEstate = async (
   //
   // The author is the git author of the commit that FIRST added the plan
   // file, read off `origin/${defaultBranch}` — the same ref `collectPlanSources`
-  // already walks. A plan not yet on that ref (freshly created, still local)
-  // is simply absent from the map, and gets no `card.author` below, the same
-  // way `card.assignee` is left off a field the parser could not read.
-  const planAuthors = await (async () => {
-    const read = await refs.planAuthors(`origin/${defaultBranch}`, planDir);
-    return read.ok ? read.value : new Map<string, string>();
-  })();
+  // already walks. A plan that exists only on a prefixed branch takes the
+  // author `collectBranchPlans` read from the commit on that branch that added
+  // it, and only where the default branch's map has no entry for the path. A
+  // plan with neither (freshly created, still local) is absent from the map,
+  // and gets no `card.author` below, the same way `card.assignee` is left off
+  // a field the parser could not read.
+  const authorsRead = await refs.planAuthors(`origin/${defaultBranch}`, planDir);
+  const planAuthors = new Map<string, string>(authorsRead.ok ? authorsRead.value : []);
+  for (const [planPath, author] of branchAuthors) {
+    if (!planAuthors.has(planPath)) planAuthors.set(planPath, author);
+  }
+  const authorsUnread = new Set([
+    ...(authorsRead.ok ? [] : planSources.filter((src) => !src.local).map((src) => src.path)),
+    ...branchAuthorsUnread,
+  ]);
   const ref = `origin/${defaultBranch}`;
-  const sprintFiles = await readPlansFromRef(refs, ref, path.join(sprintDir, 'active'));
-  const refSprints = [...sprintFiles].flatMap(([relPath, content]) => {
-    const sprint = parseSprintContent(content, path.basename(relPath));
-    return sprint === null ? [] : [sprint];
-  });
+  const refSprints = await refSprintCards(refs, ref, sprintDir);
   const storyFiles = await readRefFiles(refs, ref, storyDir);
   return {
     defaultBranch,
@@ -2670,9 +2619,12 @@ const readOwnEstate = async (
     delivered: deliveredReadings,
     openQuestions: openQuestionsByPlan,
     superseded: supersededByPlan,
+    shapes: shapesByPlan,
+    shapeLetters: shapeLettersByPlan,
     planAuthors,
+    authorsUnread,
     refSprints,
-    refStories: storyFiles === null ? null : { live: refStoriesIn(storyFiles, false), archived: refStoriesIn(storyFiles, true) },
+    refStories: storyFiles === null ? null : { live: refStoriesIn(storyFiles, storyDir, false), archived: refStoriesIn(storyFiles, storyDir, true) },
     checkoutClean,
     planningRepo: new Map(),
   };
@@ -2841,14 +2793,27 @@ const readServedEstate = async (
   const localMetas = (await readPlanMeta(opts, local.map(([, entry]) => entry.absPath)))
     .map((meta) => ({ ...meta, file: path.relative(repoRoot, meta.file) }));
   const planSourcePaths = new Set([...refPaths, ...local.map(([relPath]) => relPath)]);
-  const branchMetas = served.branchPlans
-    .filter(({ path: planPath }) => !planSourcePaths.has(planPath))
-    .map(({ path: planPath, record }) => planMetaOf(record, planPath));
+  const branchOnly = served.branchPlans.filter(({ path: planPath }) => !planSourcePaths.has(planPath));
+  const branchMetas = branchOnly.map(({ path: planPath, record }) => planMetaOf(record, planPath));
+  // A branch-only plan takes the author of the commit on its branch that
+  // added it, where the default branch's authors have no entry for the path.
+  // An absent `author` is a failed read of its branch's authors.
+  const planAuthors = new Map(Object.entries(served.authors));
+  const authorsUnread = new Set<string>();
+  for (const { path: planPath, author } of branchOnly) {
+    if (planAuthors.has(planPath)) continue;
+    if (author === undefined) authorsUnread.add(planPath);
+    else if (author !== '') planAuthors.set(planPath, author);
+  }
   const metas = [...served.plans.map((plan) => planMetaOf(plan)), ...localMetas, ...branchMetas];
   const delivered = new Map<string, { text: string; deliveryCommit: string | null }>();
   const openQuestions = new Map<string, OpenQuestions | null>();
   const superseded = new Map<string, string>();
+  const shapeLetters = new Map<string, ShapeLetter>();
+  let recordCommits: RecordCommitMemo | undefined;
   for (const meta of metas) {
+    const letter = (() => { try { return shapeLetterOf(fs.readFileSync(path.join(repoRoot, meta.file), 'utf8')); } catch { return undefined; } })();
+    if (letter !== undefined) shapeLetters.set(meta.file, letter);
     if (meta.phase.toLowerCase() === 'superseded') {
       const planText = (() => { try { return fs.readFileSync(path.join(repoRoot, meta.file), 'utf8'); } catch { return null; } })();
       if (planText !== null) superseded.set(meta.file, statusField(planText, 'Superseded'));
@@ -2869,7 +2834,8 @@ const readServedEstate = async (
     // A Delivered plan only the working tree holds: its text and record, read as the board's own path reads them.
     const text = (() => { try { return fs.readFileSync(path.join(repoRoot, meta.file), 'utf8'); } catch { return null; } })();
     if (text === null) continue;
-    const found = await refs.recordCommit(meta.file, 'Delivered', recordSource === undefined ? planRef : (await resolveRecordRef(refs, recordSource)).ref);
+    const found = await (recordCommits ??= await recordCommitsAt(refs, repoRoot, defaultBranch))
+      .recordCommit(refs, meta.file, 'Delivered', recordSource === undefined ? planRef : (await resolveRecordRef(refs, recordSource)).ref);
     if (found.ok) delivered.set(meta.file, { text, deliveryCommit: found.value });
   }
   const storyOf = (record: StoryRecord): RefStory => ({
@@ -2886,7 +2852,11 @@ const readServedEstate = async (
     delivered,
     openQuestions,
     superseded,
-    planAuthors: new Map(Object.entries(served.authors)),
+    // The served inputs carry no panel files, so this reader takes no shape reading.
+    shapes: new Map(),
+    shapeLetters,
+    planAuthors,
+    authorsUnread,
     refSprints: served.sprints.map(({ sprint }) => ({
       ...sprint,
       timebox: 'none',
@@ -2928,6 +2898,8 @@ const withPlanningClone = async (
         delivered: new Map(),
         openQuestions: new Map(),
         superseded: new Map(),
+        shapes: new Map(),
+        shapeLetters: new Map(),
         refSprints: [],
         refStories: null,
         planningRepo: new Map(),
@@ -2962,7 +2934,7 @@ const withPlanningClone = async (
  * @param served - the inputs `boardInputsFrom` answered for the snapshot.
  * @returns the board, in the shape `buildBoard` returns.
  */
-export const buildBoardFrom = async (opts: BuildBoardOptions, served: BoardInputs): Promise<Board> => {
+export const buildBoardFrom = async (opts: BuildBoardOptions, served: BoardInputs): Promise<BuiltBoard> => {
   // NO `begin`/`sweep`: this build reads few cached entries, and a sweep after
   // it would drop the parses and listings the PR beat's `planMetasAtDefault`
   // holds in the same cache, so the next beat would read and parse them again.
@@ -3000,7 +2972,7 @@ async function buildBoardOver(
   refs: Refs,
   served: BoardInputs | undefined,
   clone: PlanningCloneAnswer,
-): Promise<Board> {
+): Promise<BuiltBoard> {
   // SIX INDEPENDENT CONFIG READS, ASKED TOGETHER. Each is its own
   // `plot-config.sh` spawn and none needs another's answer, so awaiting them
   // in sequence would serialise five ~58 ms waits for nothing. They are off
@@ -3034,28 +3006,29 @@ async function buildBoardOver(
   // cache — the board holds no rule for turning a number into an address. null
   // until the first fetch lands, which costs a card its link and never a wrong
   // one.
-  const prLinks = prsByNumber(opts);
+  const delivery = deliveryReadings();
+  const prLinks = delivery.prsByNumber(opts);
   // This repository as `owner/repo`, which a long `→ owner/repo#N` record names.
   const thisRepo = await thisRepoOf(refs, repoRoot);
   // The host's branch-page prefix, read from `origin` by the scan; `''` where unknown.
-  const urlBase = branchUrlBaseFor(opts);
+  const urlBase = delivery.branchUrlBase(opts);
   // The host's issue-page prefix, where the git host answers the issues; `''` otherwise.
-  const issueBase = issueUrlBaseFor(opts, tracker.ok ? tracker.value : null);
+  const issueBase = delivery.issueUrlBase(opts, tracker.ok ? tracker.value : null);
   // Claims live in git refs, so the card's occupancy counts are read from the
   // same cached pulse the Delivery tab classifies from — one source, so a card
   // and a row can no longer disagree about whether work is in flight. null on a
   // cold cache, and the counts are then omitted rather than zeroed.
-  const pulse = pulseFor(opts);
+  const pulse = delivery.pulse(opts);
   // Beside the pulse, never inside it: a partial pulse holds only the plans that
   // arrived before the scan was cut short, and nothing in its shape says so. A
   // card must not read a plan's absence from an unfinished read as its work
   // being unfinished.
-  const pulseComplete = pulseCompleteFor(opts);
+  const pulseComplete = delivery.pulseComplete(opts);
   // THE LAST FINISHED SCAN'S pulse, read once beside the live one. A delivery
   // verdict reads this where the live pulse is a fragment; every other reading
   // below still reads `pulse`, because a partial answer is the honest one for
   // a count and a wrong one only for a decision.
-  const lastComplete = lastCompletePulseFor(opts);
+  const lastComplete = delivery.lastCompletePulse(opts);
   const cards: CardFields[] = [];
   // What each card's facts read beyond its own fields, keyed by the plan's
   // repo-relative path (two plans may share a slug), and completed once the
@@ -3064,53 +3037,21 @@ async function buildBoardOver(
   // Each PR's head branch, for the facts' per-PR branch and the slice refs.
   const prHeads = new Map<number, string>([...(prLinks?.values() ?? [])].map((r) => [r.number, r.head]));
   const prByHead = new Map<string, number>([...prHeads].map(([n, h]) => [h, n]));
-  // WHAT EACH PLAN'S SLICES COST — READ ONCE, ABOVE THE LOOP.
-  //
-  // THE HOIST IS THE WHOLE POINT AND THE LOOP BELOW IS WHY. `planStatus` is
-  // called per plan a few lines down, and the obvious reading — take the spend
-  // beside it — is one `readFile` PER PLAN PER REFRESH: `sliceSpendFile`
-  // caches the resolved DIRECTORY and never the contents, so `lines()` opens
-  // the record on every call. Roughly 290 plans on this estate, on a board
-  // that refreshes every few seconds.
-  //
-  // `readPlanSpend` is deliberately NOT used here for the same reason: it
-  // re-reads the record per call by design, so calling it per plan is the same
-  // defect wearing a helper's name. One `lines()` call, then `planSpend` —
-  // which is a PURE function over those lines and reaches nothing — per plan.
-  //
-  // A FAILED READ IS `null`, NOT AN EMPTY RECORD, and the distinction survives
-  // all the way to the card: `planSpend(null, …)` reports every slice
-  // `unreadable`, where `planSpend([], …)` reports them `absent`. A missing
-  // file is an empty record — the state of every checkout that has measured
-  // nothing yet — and only a failed call is unreadable.
-  const spendLines = await (async () => {
-    const read = await spendRecordFor(opts).lines();
-    return read.ok ? read.value : null;
-  })();
-
-  // fleetd's own file, read once per build — no host call, matching the
-  // spend-record read above. `undefined` where the store has no reading or
-  // the read failed; neither means the branch is green.
-  const defaultBranchReading = await (async () => {
-    const read = await defaultBranchStoreFor(opts).read();
-    return read.ok ? read.value ?? undefined : undefined;
-  })();
-
-  // The person hold of a release: the hold file and the PR index, both local
-  // files, plus the backend word and the default branch's name. No host call.
-  const releaseHold = await releaseHoldViewFor(opts, checksWaitMsOf(await readConfigAsync(opts, 'Checks wait', '3600')));
-
-  // The person holds of the open PRs: one file per PR, read per build, and
-  // the PR index's OPEN rows name which. No host call; no copy kept.
+  // The person holds: one file per PR, read per build. No host call; no copy kept.
   const prHolds = await prHoldsViewFor(opts);
 
-  // The board's own spawn contract against the gate's. `bundleHash` rides in
-  // on `opts.startBundle`, captured once at process start; everything
-  // else here — including the comparison "now" hash — is read fresh per
-  // build, the same split `worker-loop.ts` draws for its own bundle drift.
-  const spawnContract = await spawnContractReadingFor(opts);
-
-
+  // WITH NO PULSE REGISTERED THE HOST DECIDES, as it does for `deliverability`:
+  // an approved plan's landing is asked of the host, so its card can offer
+  // Deliver. A registered pulse is read below and the host is not asked. A plan
+  // that names no non-deferred branch is not asked: no slice of it can merge.
+  const hostLandings = pulseRegistered(delivery)
+    ? new Map<string, Landed>()
+    : await delivery.hostLanded(
+        opts,
+        metas
+          .filter((m) => m.phase.toLowerCase() === 'approved' && m.slices.some((s) => s.branches.some((b) => !b.deferred)))
+          .map((m) => ({ slug: planSlug(m.file), file: m.file })),
+      );
   for (const meta of metas) {
     // A plan's identity is its canonical path, never wherever it was staged for
     // parsing. Restored here, BEFORE anything is derived from it, so the slug
@@ -3131,15 +3072,10 @@ async function buildBoardOver(
     // than `meta.phase` so a plan the mapper already advanced past Development —
     // `delivered`, `released` — is left exactly where it was, untouched.
     // The plan's MEASURED status, computed ONCE and read three ways below: the
-    // card's `status` field, its `deliverable` bit, and the auto-bump into
-    // Testing. `deliverable` is now DERIVED from `status` rather than computed
-    // beside it — `status === 'deliverable'` is the one word the plan settled
-    // the Deliver button's rule on, so the affordance, the column bump and the
-    // reported status cannot disagree by construction. `planStatus` reports
-    // `deliverable` exactly when the plan is approved and every non-deferred
-    // branch has merged, which is the same condition the old inline boolean
-    // tested — with the `mapped === 'Development'` guard folded into its own
-    // phase switch (`released`/`delivered` return before the merge test).
+    // card's `status` field, its Deliver control (`cardControls`' `deliver`),
+    // and the auto-bump into Testing. `planStatus` reports `deliverable` exactly
+    // when the plan is approved and every non-deferred branch has merged
+    // (`proven` for a tracer plan).
     // THE PULSE A DELIVERY VERDICT IS JUDGED AGAINST, chosen per plan rather
     // than taken from the cache. `pulse` is a fragment for most of every scan,
     // and the card then reads *not deliverable yet* on every pulse — the same
@@ -3150,30 +3086,30 @@ async function buildBoardOver(
     // PER PLAN BECAUSE THE RULE IS PER PLAN: a last-complete pulse may judge
     // one plan and not its neighbour, which gained a slice after that scan.
     const judging = chooseDeliveryPulse(meta, pulse, pulseComplete, lastComplete);
-    const status = planStatus(meta, judging, judging !== null);
-    // `proven` is a tracer plan whose slices all merged: it offers Deliver (a person may
-    // deliver a proven tracer with no dependent) but stays in Design, so only the
-    // `deliverable` status feeds the Testing bump.
-    const deliverable = status === 'deliverable' || status === 'proven';
+    const status = planStatus(meta, judging, judging !== null, hostLandings.get(meta.file));
+    // Only the `deliverable` status feeds the Testing bump: a `proven` tracer plan
+    // offers Deliver through `controls.deliver` and stays in Design.
     const phase = phaseOfPlan(phaseMap, { state: meta.phase, deliverable: status === 'deliverable', tracer: meta.tracer });
     if (!phase) continue;
     const slug = planSlug(relPath);
+    const controls = cardControls({
+      state: meta.phase,
+      status,
+      started,
+      slices: meta.slices,
+      spikeApproved: meta.spike_approved_raw,
+      spikeMerged: spikeBranchMerged(meta, pulse),
+    });
     const card: CardFields = {
       slug,
       title: meta.title || slug,
       type: meta.type || 'unknown',
       phase,
-      controls: cardControls({
-        state: meta.phase,
-        status,
-        started,
-        slices: meta.slices,
-        spikeApproved: meta.spike_approved_raw,
-        spikeMerged: spikeBranchMerged(meta, pulse),
-      }),
+      controls,
       path: relPath,
       // The parser emits a GitHub `#N` as a number; the row prints a string.
       issues: meta.issues.map(String),
+      ...(reads.shapeLetters.has(relPath) ? { shape: reads.shapeLetters.get(relPath) } : {}),
       // THE READING WAS ALWAYS HERE AND WAS ALWAYS DROPPED. `prsByNumber` hands
       // back a whole `PrRecord` — `checks` and `mergeable` among them — and
       // this map took `url` and discarded the rest, so the board computed a
@@ -3203,7 +3139,8 @@ async function buildBoardOver(
       // below: "" is a real answer here — this plan records no date for its
       // phase — and a truncating column must be able to tell that apart from a
       // card built by a server too old to have looked.
-      phaseDate: phaseDateOf(deliverable ? 'delivered' : meta.phase, meta),
+      phaseDate: phaseDateOf(controls.deliver ? 'delivered' : meta.phase, meta),
+      created: planCreated(relPath),
       // Filled beside `verification` below, from the same reading; `[]` wherever it is absent.
       refutedIssues: [],
     };
@@ -3235,31 +3172,6 @@ async function buildBoardOver(
     if (meta.rounds !== undefined) card.rounds = meta.rounds;
     const openQuestions = reads.openQuestions.get(relPath);
     if (openQuestions) card.openQuestions = openQuestions;
-    // WHAT THIS PLAN'S SLICES COST, partitioned out of the ONE read taken
-    // above the loop. `planSpend` is pure — it takes the lines as a value and
-    // reaches nothing — so this costs no I/O per plan.
-    //
-    // THE BRANCHES COME FROM THE PLAN, never from globbing the record: one
-    // file holds every branch this machine has measured, and a record naming a
-    // branch no plan lists is not this plan's cost.
-    //
-    // ATTACHED ONLY WHERE THE PLAN NAMES SLICES. A plan with no branches has
-    // no coverage to report — `0 of 0` is not a fact about cost — and leaving
-    // the field off is the same silence `rounds` keeps for an unrecorded count.
-    // `tokens: null` still ATTACHES: that is a plan whose slices exist and were
-    // not measured here, which is exactly the state the card must distinguish
-    // from a free run.
-    if (meta.branches.length > 0) {
-      const spend = planSpend(spendLines, meta.branches);
-      card.cost = {
-        tokens: spend.tokens,
-        measured: spend.measured,
-        absent: spend.absent,
-        unreadable: spend.unreadable,
-        fromRuns: spend.fromRuns,
-        slices: spend.slices.length,
-      };
-    }
     // The wire's Ready/In-progress flag. The card no longer renders it — its
     // facts say the same thing through Start work's place in the action row —
     // and it stays on the wire for the payload's other readers. Gated
@@ -3278,7 +3190,7 @@ async function buildBoardOver(
     // work has all landed is past that question. Gating on `started_raw` would
     // ride the Development affordance into Testing — the very thing this comment
     // forbids. The phase is the correct gate; the record is not.
-    if (meta.phase === 'approved' && !deliverable) card.started = started;
+    if (meta.phase === 'approved' && !controls.deliver) card.started = started;
     // Computed for every plan that HAS slices, single-slice ones included. The
     // old `> 1` guard was right about "2 slices · 3 branches" being noise on a
     // one-slice plan and wrong about the rest: whether anyone is working on a
@@ -3296,21 +3208,17 @@ async function buildBoardOver(
     // true, like the fields above: absent and false are the same statement (*no
     // dispatcher has run this plan*), and the client leaves the entry off either
     // way. The log's contents never ride the pulse — see `dispatchLogExists`.
-    if (dispatchLogExists(repoRoot, slug)) card.hasDispatchLog = true;
+    if (delivery.dispatchLogExists(repoRoot, slug)) card.hasDispatchLog = true;
     // The plan's MEASURED status — always attached, because every card that
-    // reaches the board has one of the seven (a plan the mapper drops never
-    // becomes a card). Unlike `deliverable` below, absent is NOT a meaningful
-    // value here: a card with no status is one an older server built, and the
-    // client falls back to reading `phase` and `deliverable` as it did before
-    // the field. It is derived from the SAME `planStatus` call the `deliverable`
-    // bit and the column bump read, so all three agree by construction.
+    // reaches the board has one of the statuses (a plan the mapper drops never
+    // becomes a card). A card with no status is one an older server built.
+    // The `deliverable` bit and the column bump read the same `planStatus` call.
     card.status = status;
-    // The affordance the Deliver control reads. Attached only when true, like
-    // the fields above: absent and false are the same statement (*this plan is
-    // not deliverable*), and the client leaves the control off either way. It is
-    // `status === 'deliverable'` or `'proven'`, so a card in Testing that is not marked here is
-    // a plan already delivered — its decision made — and must offer nothing.
-    if (deliverable) card.deliverable = true;
+    // The affordance the Deliver control reads, copied from `controls.deliver`.
+    // Attached only when true: absent and false both read as *not deliverable*.
+    if (controls.deliver) card.deliverable = true;
+    const spikeBranches = meta.slices.flatMap(({ branches }) => branches.filter((b) => b.spike).map((b) => b.branch));
+    if (spikeBranches.length > 0) card.spikeBranches = spikeBranches;
     // A plan the REF DID NOT HAVE — written here but not yet pushed, so what
     // this card reports is true of one machine and of nowhere else.
     //
@@ -3326,6 +3234,7 @@ async function buildBoardOver(
     const spikeBranch = spikeOf(meta.slices)?.branch;
     factsExtras.set(relPath, {
       state: meta.phase,
+      authorUnread: reads.authorsUnread.has(relPath),
       records: {
         designRaw: meta.design_raw,
         approvedRaw: meta.approved_raw,
@@ -3345,14 +3254,17 @@ async function buildBoardOver(
         sliceRecordedPrs(meta, thisRepo, reads.planningRepo.get(relPath)),
         [...prLinks.values()],
       ),
-      spendRead: spendLines !== null,
       directory,
+      shapeGate: (() => {
+        const shape = reads.shapes.get(relPath);
+        return shape === undefined ? null : { shape, review: meta.review, branches: meta.branches };
+      })(),
       ...(reads.planningRepo.has(relPath) ? { planningRepo: reads.planningRepo.get(relPath) } : {}),
     });
     cards.push(card);
   }
   // The fleet payload keeps the issue rows these keys name in `planTicketRows`.
-  recordRefutedIssues(opts, cards.flatMap((c) => c.refutedIssues));
+  delivery.recordRefutedIssues(opts, cards.flatMap((c) => c.refutedIssues));
 
   // THE SPRINTS FIRST, then the stories: a story's card facts link the sprints
   // its plans name. The sprint estate and the release directory need nothing
@@ -3479,17 +3391,10 @@ async function buildBoardOver(
     archivedStories,
     // The ticket → story index, from the stories committed on the default branch.
     ticketStories: ticketStoriesOf(allStories, live.refRead && archivedRead.refRead, metas, issueContext),
-    // Computed from `stories` alone here, with no tickets: the issue-index
-    // cache this walker has no dependency on (see the comment below) holds the
-    // tracker rows a complete topic cloud also needs. index.ts recomputes this
-    // with tickets folded in once `ticketLaneData` has answered, the same
-    // split `tickets`/`plansUnreadable`/`storyLanes` already follow.
-    topics: extractTopics(stories.map((s) => storyTopicInput(s))),
-    defaultBranch: defaultBranchReading,
-    ...(releaseHold === undefined ? {} : { releaseHold }),
+    // The live stories as the topic set reads them; `boardState` builds `topics` from them.
+    topicStories: live.topicStories,
     prHolds,
     checkoutClean,
-    spawnContract,
     // Unset until `discoveryLanes` fills them in: the Discovery lane cache
     // lives in `fleet.ts`, which this walker has no dependency on. index.ts
     // overwrites all three at response time, the same hand and the same
@@ -3523,7 +3428,7 @@ async function buildBoardOver(
  */
 export async function planStatusBySlug(
   opts: BuildBoardOptions,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
 ): Promise<Map<string, PlanStatus>> {
   return (await planEstate(opts, pulse, complete)).statusBySlug;
@@ -3583,9 +3488,9 @@ export interface PlanEstate {
  * plus the working tree. `fieldsBySlug` also reads every plan that exists only
  * on a branch under a configured `Branch prefixes` entry — the population
  * `buildBoard`'s cards read through `collectBranchPlans`, and served from the
- * same tip-SHA cache. A branch-only plan has no author, because
- * `refs.planAuthors` walks the default branch only; the card reads it the same
- * way.
+ * same tip-SHA cache. A branch-only plan's author is the author of the
+ * commit on its branch that added it, which `collectBranchPlans` reads through
+ * `refs.branchPlanAuthors`; the card reads it the same way.
  *
  * All answers come from one `plot-plan-meta.sh` parse, so the fleet's sprint
  * counts, its Draft plan list and its rows' owner fields cannot read two
@@ -3593,7 +3498,7 @@ export interface PlanEstate {
  */
 async function readPlanEstate(
   opts: BuildBoardOptions,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
   held?: Refs,
 ): Promise<PlanEstate> {
@@ -3614,8 +3519,9 @@ async function readPlanEstate(
   // EACH PLAN'S AUTHOR, read the same way the Discovery card's `author` field
   // is: one batched `git log` walk over the default branch, keyed by the
   // repository-relative path `planAuthors` returns — the same key `relPath`
-  // below produces. A plan not yet on that ref is absent from the map, and
-  // gets no author, same as the card.
+  // below produces. A plan that exists only on a branch takes the author
+  // `collectBranchPlans` read from that branch's range, as the card does; a
+  // plan on neither is absent from both and gets no author.
   const planAuthors = await (async () => {
     const read = await refs.planAuthors(`origin/${defaultBranch}`, planDir);
     return read.ok ? read.value : new Map<string, string>();
@@ -3650,7 +3556,7 @@ async function readPlanEstate(
     // plan on `idea/<slug>` owns its rows' "no PR" case (#2389), and neither
     // source above carries it. The same exclusion `buildBoard` applies: a plan
     // the working tree already supplies is not staged twice.
-    const branchOnly = new Set<string>();
+    const branchOnly = new Map<string, string>();
     const prefixes = (await readConfigAsync(opts, 'Branch prefixes', ''))
       .split(',')
       .map((p) => p.trim())
@@ -3669,7 +3575,7 @@ async function readPlanEstate(
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(file, plan.content, 'utf8');
       canonicalPath.set(file, plan.path);
-      branchOnly.add(plan.path);
+      branchOnly.set(plan.path, plan.author ?? '');
       files.push(file);
     }
     for (const meta of await readPlanMeta(opts, files)) {
@@ -3682,7 +3588,7 @@ async function readPlanEstate(
         if (!fieldsBySlug.has(slug)) {
           fieldsBySlug.set(slug, {
             assignee: meta.assignee,
-            author: '',
+            author: branchOnly.get(relPath) ?? '',
             approver: approverOf(meta.approved_raw),
           });
         }
@@ -3716,7 +3622,7 @@ async function readPlanEstate(
 
 const planEstateCache = new Map<string, {
   key: string;
-  pulse: FleetReading | null;
+  pulse: Pulse | null;
   complete: boolean;
   estate: Promise<PlanEstate>;
 }>();
@@ -3742,7 +3648,7 @@ const estateInputsKey = async (
     const st = fs.statSync(entry.absPath, { throwIfNoEntry: false });
     return `${rel}:${st?.mtimeMs ?? ''}:${st?.size ?? ''}`;
   });
-  return `${branches.map((b) => `${b.branch}@${b.sha}`).join(' ')} | ${files.join(' ')}`;
+  return `${branches.map((b) => `${b.branch}@${b.sha}${b.local ? ':local' : ''}`).join(' ')} | ${files.join(' ')}`;
 };
 
 /**
@@ -3761,7 +3667,7 @@ const estateInputsKey = async (
  */
 export const planEstate = async (
   opts: BuildBoardOptions,
-  pulse: FleetReading | null,
+  pulse: Pulse | null,
   complete: boolean,
 ): Promise<PlanEstate> => {
   const refs = (await heldRefsFor(opts)).refs;
@@ -3927,7 +3833,29 @@ export interface RenderPlanOptions {
    * direct-URL view (no param) keeps the titlebar for navigation.
    */
   embed?: boolean;
+  /**
+   * The board's root relative to where the page is shown, as
+   * {@link documentRootOf} gives it; the back link and the rewritten document
+   * links start with it. Defaults to `./` for an embedded copy and `../` otherwise.
+   */
+  root?: string;
 }
+
+/**
+ * The board's root, relative to where a document page is shown.
+ *
+ * A proxy can serve the board under a path it strips, so the server cannot name
+ * the root absolutely. The full page resolves its links against its own
+ * address, one or more segments below the root; the embedded copy is shown in
+ * the board page's `srcdoc` and resolves against the board page.
+ *
+ * @param pathname - the request's path below the board's root: `/plan/<file>`,
+ *   `/story/<slug>`, `/design/<story>%2F<doc>` or `/design/<story>/<doc>`.
+ * @param embed - whether the request asked for the embedded copy (`?embed=1`).
+ * @returns `./` for the embedded copy; otherwise one `../` per segment below the route prefix.
+ */
+export const documentRootOf = (pathname: string, embed: boolean): string =>
+  embed ? './' : '../'.repeat(Math.max(1, pathname.split('/').length - 2));
 
 /**
  * Markdown → the standalone, theme-aware page both viewer routes serve.
@@ -3937,18 +3865,18 @@ export interface RenderPlanOptions {
  * the shell is a second place for the front-matter strip or the titlebar to
  * drift. `fallbackTitle` is used only when the document has no `# ` heading.
  */
-function renderMarkdownPage(md: string, fallbackTitle: string, embed: boolean): string {
+function renderMarkdownPage(md: string, fallbackTitle: string, embed: boolean, root: string): string {
   let body = marked.parse(stripFrontMatter(md), { async: false }) as string;
-  // Post-process HTML to rewrite relative plan/story links to absolute routes
+  // Rewrite relative plan/story links to their board routes, under `root`.
   body = body.replace(/href="([^"]+)"/g, (match, href) => {
     const rewritten = planRouteOfDocLink(href);
-    return rewritten !== href ? `href="${rewritten}"` : match;
+    return rewritten !== href ? `href="${root}${rewritten.slice(1)}"` : match;
   });
   const heading = md.match(/^#\s+(.+)$/m);
   const title = heading ? heading[1].trim() : fallbackTitle;
   const titlebar = embed
     ? ''
-    : '<header class="plan-titlebar"><a class="plan-back" href="/">← Board</a></header>';
+    : `<header class="plan-titlebar"><a class="plan-back" href="${root}">← Board</a></header>`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -3970,11 +3898,11 @@ function renderMarkdownPage(md: string, fallbackTitle: string, embed: boolean): 
 export async function renderPlanPage(
   opts: BuildBoardOptions,
   filename: string,
-  { embed = false }: RenderPlanOptions = {},
+  { embed = false, root = embed ? './' : '../' }: RenderPlanOptions = {},
 ): Promise<string | null> {
   const md = await readPlanMarkdown(opts, filename);
   if (md === null) return null;
-  return renderMarkdownPage(md, filename, embed);
+  return renderMarkdownPage(md, filename, embed, root);
 }
 
 /**
@@ -3989,7 +3917,7 @@ export async function renderPlanPage(
 export async function renderStoryPage(
   opts: BuildBoardOptions,
   slug: string,
-  { embed = false }: RenderPlanOptions = {},
+  { embed = false, root = embed ? './' : '../' }: RenderPlanOptions = {},
 ): Promise<string | null> {
   const file = await resolveStoryFile(opts, slug);
   if (!file) return null;
@@ -4001,7 +3929,7 @@ export async function renderStoryPage(
     // rather than a 500 — the answer a reader can act on.
     return null;
   }
-  return renderMarkdownPage(md, slug, embed);
+  return renderMarkdownPage(md, slug, embed, root);
 }
 
 /**
@@ -4017,7 +3945,7 @@ export async function renderStoryPage(
 export async function renderDesignDocPage(
   opts: BuildBoardOptions,
   docPath: string,
-  { embed = false }: RenderPlanOptions = {},
+  { embed = false, root = embed ? './' : '../' }: RenderPlanOptions = {},
 ): Promise<string | null> {
   // Parse the path: <story-slug>/<design-doc-name>
   const parts = docPath.split('/');
@@ -4046,7 +3974,7 @@ export async function renderDesignDocPage(
     return null;
   }
 
-  return renderMarkdownPage(md, docName, embed);
+  return renderMarkdownPage(md, docName, embed, root);
 }
 
 /**
@@ -4057,7 +3985,7 @@ export async function renderDesignDocPage(
  * plan waits on them landing — except a branch the pulse reads `waiting` or
  * `blocked` with a `waits_on` declaration, which names the branches it waits on.
  */
-const waitedOn = (slices: FleetReading['plans'][number]['slices']): string[] => {
+const waitedOn = (slices: Pulse['plans'][number]['slices']): string[] => {
   const pending = slices.find((slice) => slice.verdict !== 'complete' && slice.verdict !== 'empty');
   return (pending?.branches ?? [])
     .filter((b) => !b.deferred && b.state !== 'merged')
@@ -4073,7 +4001,7 @@ const waitedOn = (slices: FleetReading['plans'][number]['slices']): string[] => 
  * no slices; `complete` and `eligible` are `null` where no pulse covers it.
  */
 export const slicesFromPulse = (
-  meta: PlanMeta, pulse: FleetReading | null, prByHead: ReadonlyMap<string, number>,
+  meta: PlanMeta, pulse: Pulse | null, prByHead: ReadonlyMap<string, number>,
 ): PlanSlicesReading | null => {
   // A slice that names no branch (the pulse's `empty`) holds no work, so it is
   // neither counted towards the total nor towards the complete slices.

@@ -1,4 +1,4 @@
-import type { PortResult } from '../port-result.js';
+import type { PortResult } from '../port-result.ts';
 
 /**
  * Runs a child the CALLER OWNS, bounded by a deadline — the opposite of

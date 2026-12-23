@@ -3,7 +3,7 @@ import {
   publication,
   idleNow,
   type DeskReading,
-} from '../src/rules/sample.js';
+} from '../src/rules/sample.ts';
 
 describe('publication — a held finding is published once', () => {
   it('publishes the finding at the moment it first holds', () => {

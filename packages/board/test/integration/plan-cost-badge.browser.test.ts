@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
-import { board, card, column } from '../catalogue/build.js';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
+import { board, card, column } from '../catalogue/build.ts';
 
 /**
  * WHAT THE COST BADGE SHOWS — the half only a real page can settle.

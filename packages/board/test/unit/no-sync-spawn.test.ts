@@ -6,7 +6,7 @@ import {
   prefixCalls,
   walkReadPath,
   walkWholeGraph,
-} from '../gate/no-sync-spawn.js';
+} from '../gate/no-sync-spawn.ts';
 
 /**
  * THE WALKER'S OWN TESTS, over invented sources.

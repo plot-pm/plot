@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseTree } from '../src/rules/git-tree.js';
+import { parseTree } from '../src/rules/git-tree.ts';
 
 const encoder = new TextEncoder();
 

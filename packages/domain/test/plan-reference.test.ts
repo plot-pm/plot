@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planIndexOf, planLinkLabel, planOfIssue, planRefOfIssue, planRefOfRow, planReference, planRoute, planRouteOfDocLink, ticketKeyText, type PlanIndex, type PlanIndexCard } from '../src/rules/plan-reference.js';
+import { planIndexOf, planLinkLabel, planOfIssue, planRefOfIssue, planRefOfRow, planReference, planRoute, planRouteOfDocLink, ticketKeyText, type PlanIndex, type PlanIndexCard } from '../src/rules/plan-reference.ts';
 
 describe('planRoute', () => {
   it('routes to /plan/<basename> from a repo-relative plan path', () => {

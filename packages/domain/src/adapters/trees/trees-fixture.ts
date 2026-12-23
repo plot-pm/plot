@@ -1,10 +1,8 @@
-import type { Mergeability } from '../../entities/pr.js';
-import type { Worktree } from '../../entities/worktree.js';
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { ContinueLockReading } from '../../rules/continue-lock.js';
-import type { Trees } from '../../ports/trees.js';
-import type { TreePresence } from '../../rules/reapable.js';
-import type { CommitReading } from '../../rules/sample.js';
+import type { Mergeability } from '../../entities/pr.ts';
+import type { Worktree } from '../../entities/worktree.ts';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { ContinueLockReading, TreePresence, Trees } from '../../ports/trees.ts';
+import type { CommitReading } from '../../rules/sample.ts';
 
 /** The desks a fixture `Trees` answers from. */
 export interface TreesFixture {
@@ -32,18 +30,6 @@ export interface TreesFixture {
    * A path absent from the table carries none — an answer, not a failure.
    */
   markers?: Readonly<Record<string, readonly string[]>>;
-  /**
-   * The paths each worktree holds on the floor, keyed by path.
-   *
-   * Already FILTERED, as the port returns them: a fixture states what the
-   * caller would see, not what `git status` printed before the exclusions ran.
-   * A test that wants to prove the filter itself needs the git adapter, since
-   * the filter lives in the shell and a fixture cannot stand in for it.
-   *
-   * A path absent from the table holds nothing — an answer, not a failure,
-   * which is the same direction {@link markers} answers in.
-   */
-  dirty?: Readonly<Record<string, readonly string[]>>;
   /**
    * The porcelain lines {@link dirtyPathsWithStatus} would read, keyed by
    * path, status code included (`?? half-done.txt`). A path absent from the
@@ -77,11 +63,6 @@ export interface TreesFixture {
    */
   ahead?: Readonly<Record<string, number>>;
   /**
-   * The `user.email` each checkout reports, keyed by path. A path absent from
-   * the table has none configured, which `userEmail` answers as `failed`.
-   */
-  emails?: Readonly<Record<string, string>>;
-  /**
    * What each checkout reports as changed, keyed by path.
    *
    * The porcelain text verbatim, so a caller comparing two readings can see a
@@ -90,12 +71,6 @@ export interface TreesFixture {
    * takes for a path it was told about.
    */
   statuses?: Readonly<Record<string, string>>;
-  /**
-   * Seconds since the newest change in each tree, keyed by path. A path absent
-   * from the table reads `null` — nothing to read — and `null` is also how a
-   * test states an unreadable tree.
-   */
-  quiet?: Readonly<Record<string, number | null>>;
   /**
    * What `hasCommits` answers, keyed by path. A path absent from the table
    * reads `unanswerable`, the direction the git adapter fails in.
@@ -113,6 +88,8 @@ export interface TreesFixture {
   mergeConflicts?: Readonly<Record<string, Mergeability>>;
   /** Paths where `resetOnto` refuses — the checkout-failure case. */
   resetRefusedAt?: readonly string[];
+  /** The git stderr line `resetOnto` answers as its `reason` at a refused path; none where absent. */
+  resetRefusalCause?: Readonly<Record<string, string>>;
   /** Paths where `resetBranch` refuses — the checkout-failure case. */
   resetBranchRefusedAt?: readonly string[];
   /** Paths where `checkoutSync` refuses — the checkout-failure case. */
@@ -135,6 +112,11 @@ export interface TreesFixture {
    * table reads `failed`, the direction the git adapter fails in.
    */
   unpushedPatches?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * What `claimBaseTrailer` answers, keyed by branch. `null` reads `failed`;
+   * a branch absent from the table reads `''`.
+   */
+  claimBaseTrailers?: Readonly<Record<string, string | null>>;
   /** Paths where `commit` fails. */
   commitFailsAt?: readonly string[];
   /** Paths where `push` fails. */
@@ -166,7 +148,7 @@ export interface TreesFixture {
   /** Every call received, for a test to assert against. */
   calls?: {
     resets: { path: string; branch: string; base: string }[];
-    commits: { path: string; message: string }[];
+    commits: { path: string; message: string; trailers?: readonly string[] }[];
     pushes: { path: string; branch: string }[];
     commitsAs: { path: string; who: string; message: string }[];
     fetches?: { path: string; branch: string | readonly string[] }[];
@@ -197,7 +179,6 @@ export const treesFixture = (fixture: TreesFixture = {}): Trees => {
   const ignoredLines = new Set(fixture.ignored ?? []);
   const clean = new Set(fixture.clean ?? []);
   const markers = fixture.markers ?? {};
-  const dirty = fixture.dirty ?? {};
   const branches = fixture.branches ?? {};
   const statuses = fixture.statuses ?? {};
   const worktrees: readonly Worktree[] = (fixture.worktrees ?? []).map((tree, at) => ({
@@ -233,7 +214,6 @@ export const treesFixture = (fixture: TreesFixture = {}): Trees => {
     markers: async (path, prefix) =>
       answered((markers[path] ?? []).filter((name) => name.startsWith(prefix))),
 
-    dirtyPaths: async (path) => answered(dirty[path] ?? []),
     dirtyPathsWithStatus: async (path) => answered(fixture.dirtyWithStatus?.[path] ?? []),
     continueLock: async (path) => {
       const reading = fixture.continueLocks?.[path] ?? { held: false };
@@ -244,7 +224,6 @@ export const treesFixture = (fixture: TreesFixture = {}): Trees => {
 
     locked: async (path) => answered((fixture.locked ?? []).includes(path)),
 
-    quietSeconds: async (path) => answered<number | null>(fixture.quiet?.[path] ?? null),
 
     hasCommits: async (path) =>
       answered<CommitReading>(fixture.commits?.[path] ?? 'unanswerable'),
@@ -268,11 +247,6 @@ export const treesFixture = (fixture: TreesFixture = {}): Trees => {
     aheadOfUpstream: async (path) => {
       const count = fixture.ahead?.[path];
       return count === undefined ? failed<number>() : answered(count);
-    },
-
-    userEmail: async (path) => {
-      const email = fixture.emails?.[path];
-      return email === undefined ? failed<string>() : answered(email);
     },
 
     // Both writes SUCCEED and change nothing. A fixture holds no git records to
@@ -301,6 +275,8 @@ export const treesFixture = (fixture: TreesFixture = {}): Trees => {
     deleteBranch: async (branch): Promise<PortResult<void>> =>
       (fixture.deleteRefusedFor ?? []).includes(branch) ? failed<void>() : answered(undefined),
 
+    dropRemoteTracking: async (): Promise<PortResult<void>> => answered(undefined),
+
     deleteRemoteBranch: async (branch, expectedTip): Promise<PortResult<void>> => {
       fixture.calls?.deletesRemote?.push({ branch, expectedTip });
       return (fixture.deleteRemoteRefusedFor ?? []).includes(branch) ? failed<void>() : answered(undefined);
@@ -321,14 +297,20 @@ export const treesFixture = (fixture: TreesFixture = {}): Trees => {
     listSync: () => answered(worktrees),
 
     resetOnto: async (path, branch, base): Promise<PortResult<void>> => {
-      if ((fixture.resetRefusedAt ?? []).includes(path)) return failed<void>();
+      if ((fixture.resetRefusedAt ?? []).includes(path)) return failed<void>(fixture.resetRefusalCause?.[path]);
       fixture.calls?.resets.push({ path, branch, base });
       return answered(undefined);
     },
 
-    commit: async (path, message): Promise<PortResult<void>> => {
+    claimBaseTrailer: async (_path, branch): Promise<PortResult<string>> => {
+      const trailer = fixture.claimBaseTrailers?.[branch];
+      if (trailer === null) return failed<string>();
+      return answered(trailer ?? '');
+    },
+
+    commit: async (path, message, trailers): Promise<PortResult<void>> => {
       if ((fixture.commitFailsAt ?? []).includes(path)) return failed<void>();
-      fixture.calls?.commits.push({ path, message });
+      fixture.calls?.commits.push({ path, message, ...(trailers !== undefined && trailers.length > 0 ? { trailers } : {}) });
       return answered(undefined);
     },
 

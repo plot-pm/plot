@@ -1,5 +1,5 @@
-import type { PortResult } from '../port-result.js';
-import type { ForwardRefusal, SyncPrRefresh } from '../rules/state-sync.js';
+import type { PortResult } from '../port-result.ts';
+import type { ForwardRefusal, SyncPrRefresh } from '../rules/state-sync.ts';
 
 /**
  * What the forward sync reads from, and writes to, the machine it runs on.

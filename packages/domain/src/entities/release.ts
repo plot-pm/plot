@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { normalizeVersion } from './version.js';
+import { normalizeVersion } from './version.ts';
 
 /**
  * Where a release sits in its life.
@@ -41,7 +41,7 @@ export interface Release {
   checklist: string | null;
 }
 
-export { normalizeVersion } from './version.js';
+export { normalizeVersion } from './version.ts';
 
 /**
  * Whether two recorded versions name the same release.

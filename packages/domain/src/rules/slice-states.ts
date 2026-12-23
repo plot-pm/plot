@@ -3,7 +3,7 @@ import {
   type DeliveryInput,
   type DeliveryReadings,
   type WorkItemReading,
-} from './delivery-placement.js';
+} from './delivery-placement.ts';
 
 /** The five states a counted slice takes, in the order the rule tests them. */
 export const SLICE_STATES = ['delivered', 'blocked', 'at-a-gate', 'being-built', 'not-started'] as const;

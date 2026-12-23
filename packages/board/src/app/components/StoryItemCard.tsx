@@ -1,8 +1,9 @@
-import type { Card as PlanCardData, DispatchInfo, StoryCard } from '../../contract/schema.js';
-import { linkTargetOf, storyHref, type BoardLinks } from '../lib/plan.js';
-import { presentCard, UNREADABLE_CARD, type PresentedAction } from '../lib/card-presentation.js';
-import { Card, type LinkFor } from './Card.js';
-import { AddPlanButton } from './AddPlanButton.js';
+import type { Card as PlanCardData, DispatchInfo, StoryCard } from '../../contract/schema.ts';
+import { linkTargetOf, storyHref, type BoardLinks } from '../lib/plan.ts';
+import { presentCard, UNREADABLE_CARD, type PresentedAction } from '../lib/card-presentation.ts';
+import { Card, type LinkFor } from './Card.tsx';
+import { AddPlanButton } from './AddPlanButton.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 export interface StoryItemCardProps {
   story: StoryCard;
@@ -35,7 +36,7 @@ export const StoryItemCard = ({ story, idea, links, onOpenStory, onOpenPlan, onO
         className="flex flex-col gap-1.5 rounded-xl border border-(--card-border) bg-(--card-surface) p-4 shadow-(--card-shadow)"
       >
         <a
-          href={href}
+          href={boardUrl(href)}
           data-card-title
           onClick={(e) => {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;

@@ -1,29 +1,32 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Board, Card, Fleet, SprintCard, StoryCard, TicketLaneGroups } from '../contract/schema.js';
-import type { CardFacts } from '@plot-pm/domain/entities/card-facts';
-import { AgentList } from './components/AgentList.js';
-import { BoardView } from './components/Board.js';
-import { Swimlanes } from './components/Swimlanes.js';
-import { SettingsView } from './components/SettingsView.js';
-import { readRegistration } from './lib/passkey-client.js';
-import { PlanModal } from './components/PlanModal.js';
-import { SprintModal } from './components/SprintModal.js';
-import { boardTabOf, type BoardTab } from '@plot-pm/domain/rules/board-tab';
+import type { Board, Card, SprintCard, StoryCard } from '../contract/schema.ts';
+import { BoardView } from './components/Board.tsx';
+import { Swimlanes } from './components/Swimlanes.tsx';
+import { SettingsView } from './components/SettingsView.tsx';
+import { readRegistration } from './lib/passkey-client.ts';
+import { ReleaseSection } from './components/ReleaseSection.tsx';
+import { releaseSectionShown } from '@plot-pm/domain/rules/release-section-shown';
+import { PlanModal } from './components/PlanModal.tsx';
+import { SprintModal } from './components/SprintModal.tsx';
+import { BUILT_IN_BOARD_TABS, boardTabOf, boardTabPending, boardTabWaits, type BoardTab, type BuiltInBoardTab } from '@plot-pm/domain/rules/board-tab';
+import type { BoardExtensionListing } from '../contract/extension.ts';
+import { ExtensionTab } from './components/ExtensionTab.tsx';
 import { passkeySettings, type PasskeyRegistration } from '@plot-pm/domain/rules/passkey-settings';
 import { planLinkClick } from '@plot-pm/domain/rules/plan-link-click';
 import { revealsReleased } from '@plot-pm/domain/rules/workflow-phases';
 import type { DiscoveryShow, MineMode } from '@plot-pm/domain';
 import { mineDisabledReason, mineMode, mineStrictControl, comparableLogin, planIndexOf, planRoute } from '@plot-pm/domain';
-import { MineStrictToggle } from './components/MineStrictToggle.js';
+import { MineStrictToggle } from './components/MineStrictToggle.tsx';
 import { sanitizeSelection } from '@plot-pm/domain/rules/sprint-selection';
-import { StoriesTab } from './components/StoriesTab.js';
-import { StoryModal } from './components/StoryModal.js';
-import { boardLinksOf } from './lib/plan.js';
-import { TicketHrefContext, type TicketHref } from './components/PlanTicketKeys.js';
-import { BLOCKED_REASON, UnreachableOverlay } from './components/UnreachableOverlay.js';
-import { MultiSelect } from './components/ui/MultiSelect.js';
-import { listenForEvents, pollWhileShown } from './lib/event-listener.js';
-import { synthesizedSprintMembers } from './lib/sprint.js';
+import { finishLoad, IDLE_LOAD_GATE, requestLoad, type BoardLoadGate, type LoadCause } from '@plot-pm/domain/rules/board-load-gate';
+import { StoriesTab } from './components/StoriesTab.tsx';
+import { StoryModal } from './components/StoryModal.tsx';
+import { boardLinksOf } from './lib/plan.ts';
+import { TicketHrefContext, type TicketHref } from './components/PlanTicketKeys.tsx';
+import { UnreachableOverlay } from './components/UnreachableOverlay.tsx';
+import { MultiSelect } from './components/ui/MultiSelect.tsx';
+import { listenForEvents, pollWhileShown } from './lib/event-listener.ts';
+import { synthesizedSprintMembers } from './lib/sprint.ts';
 import {
   boardForReader,
   readMineOnly,
@@ -31,20 +34,22 @@ import {
   readerFrom,
   writeMineOnly,
   writeMineStrict,
-} from './lib/agent-rows/mine-filter.js';
-import { planFileForSlug } from './lib/agent-rows/plan-level-row.js';
-import { archivedOn, boardPath, withArchived } from './lib/archived-toggle.js';
-import { showOf, withShow } from './lib/show-toggle.js';
+} from './lib/mine-preference.ts';
+import { deliveryTab, shownExtensions } from './lib/tab-renderers.ts';
+import { archivedOn, boardPath, withArchived } from './lib/archived-toggle.ts';
+import { showOf, withShow } from './lib/show-toggle.ts';
 import {
   NO_SPRINT,
   NO_STORY,
   readList,
   sprintFilterOptions,
-  sprintMembershipLookup,
+  activeSprintMembership,
   withCounts,
   withSprintCounts,
   writeList,
-} from './lib/filters.js';
+} from './lib/filters.ts';
+import { boardUrl } from './lib/board-path.ts';
+import { answerSourceOf, LIVE, OFFLINE_REASON, offlineCopyOf, offlineLine, writeBlockOf, WriteBlock, type AnswerSource } from './lib/offline-copy.ts';
 
 // Artifacts move in days, agents in minutes — different time axes, and the
 // reason these are two tabs rather than one view. The split is also what lets
@@ -89,6 +94,8 @@ const FLEET_POLL_MS = 4_000;
  * four minutes of a lie: the banner, the frozen footer and the stopped clocks
  * are already saying the numbers are old from the first failure. Only the
  * *posture* waits.
+ *
+ * A follow-up request that `load()` runs for a demand counts as one more attempt.
  */
 export const DIM_AFTER_FAILURES = 8;
 
@@ -108,7 +115,7 @@ const STARTING_POLL_MS = FLEET_POLL_MS;
  * How long a poll waits before it counts as a failure.
  *
  * A poll MUST be bounded, and the reason is sharper here than for the doc
- * viewers. Everything below — `boardFailures`, `fleetUnreachable`, the overlay
+ * viewers. Everything below — `boardFailures`, the overlay
  * that tells the reader to restart `pnpm board` — increments inside a `catch`.
  * A fetch killed mid-response by a `node --watch` restart never rejects, so it
  * increments NOTHING: the apparatus built to announce a dead server is silenced
@@ -167,8 +174,9 @@ const PENDING_PLAN_TIMEOUT_MS = 30_000;
  * This bound alone does NOT keep at most one board request live: the 4 s
  * starting-poll (`STARTING_POLL_MS`) and a channel-triggered refetch
  * (`listenForEvents`) can both fire well inside 12 s. What keeps the overlap
- * from happening is `boardLoadInFlight` below — a request already outstanding
- * makes `load()` skip starting a second one rather than merely racing it.
+ * from happening is `boardLoadGate` below: while a request is outstanding,
+ * `load()` drops a poll, and records a demand that then runs once after the
+ * request ends, so a second request never races the first.
  */
 const BOARD_POLL_TIMEOUT_MS = 12_000;
 
@@ -186,27 +194,46 @@ const CLOSED_TIMEOUT_MS = 60_000;
  */
 type Tab = BoardTab;
 
+/** The labels of the built-in tabs. */
+const BUILT_IN_TAB_LABELS: Readonly<Record<BuiltInBoardTab, string>> = { discovery: 'Discovery', planning: 'Planning' };
+
+/** Replaces the URL's `?tab=` value without a history entry. */
+const writeTabRedirect = (redirect: Tab): void => {
+  const url = new URL(location.href);
+  url.searchParams.set('tab', redirect);
+  history.replaceState(null, '', url);
+};
+
 /**
  * Parse the tab from the URL. The decision is the domain's (`boardTabOf`); a
- * legacy value is replaced in the URL silently so existing bookmarks work.
+ * legacy value is replaced in the URL silently so existing bookmarks work. A
+ * value whose answer depends on the installed extensions (`boardTabWaits`)
+ * stays as it is until `/api/extensions` answers.
  */
-function parseTab(): Tab {
-  const { tab, redirect } = boardTabOf(new URLSearchParams(location.search).get('tab'));
-  if (redirect !== null) {
-    const url = new URL(location.href);
-    url.searchParams.set('tab', redirect);
-    history.replaceState(null, '', url);
-  }
+const parseTab = (): Tab => {
+  const param = new URLSearchParams(location.search).get('tab');
+  if (param !== null && boardTabWaits(param)) return param;
+  const { tab, redirect } = boardTabOf(param, []);
+  if (redirect !== null) writeTabRedirect(redirect);
   return tab;
-}
+};
 
-/** The board's ticket card facts by ticket id, for the rows that offer *Create plan*. */
-const ticketFactsOf = (tickets: TicketLaneGroups | null | undefined): Map<string, CardFacts> => {
-  const byId = new Map<string, CardFacts>();
-  for (const lane of [tickets?.open, tickets?.['in-progress'], tickets?.done]) {
-    for (const row of lane ?? []) if (row.facts) byId.set(row.id, row.facts);
+/**
+ * The installed board extensions as `/api/extensions` lists them, or `null`
+ * where the read fails or the answer holds no list: a failed read is unknown,
+ * not empty.
+ */
+const readExtensions = async (): Promise<BoardExtensionListing[] | null> => {
+  try {
+    // Bounded like the board and fleet polls: a read that never settles would
+    // hold the one-at-a-time guard and stop every later retry.
+    const res = await fetch(boardUrl('/api/extensions'), { signal: AbortSignal.timeout(POLL_TIMEOUT_MS) });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { extensions?: unknown };
+    return Array.isArray(body.extensions) ? (body.extensions as BoardExtensionListing[]) : null;
+  } catch {
+    return null;
   }
-  return byId;
 };
 
 export function App() {
@@ -214,8 +241,19 @@ export function App() {
   // A stable identity, not a fresh object per render: `StoriesTab`'s own
   // `useMemo` keys on this prop, and a new object every render would defeat it.
   const reader = useMemo(() => readerFrom(board?.server), [board?.server]);
-  const [fleet, setFleet] = useState<Fleet | null>(null);
   const [tab, setTab] = useState<Tab>(parseTab);
+  // The installed board extensions; `null` until `/api/extensions` answers.
+  const [extensions, setExtensions] = useState<BoardExtensionListing[] | null>(null);
+  // A tab that waited for the extension list resolves once the list is known.
+  useEffect(() => {
+    if (extensions === null || !boardTabWaits(tab)) return;
+    const answer = boardTabOf(
+      tab,
+      extensions.map((extension) => extension.id),
+    );
+    if (answer.redirect !== null) writeTabRedirect(answer.redirect);
+    if (answer.tab !== tab) setTab(answer.tab);
+  }, [extensions, tab]);
   // Swimlanes are a LAYOUT of the same board, not a third tab: the question is
   // still "where does this work stand", only grouped by story as well as phase.
   // Off by default — with one story, rows cost width and add nothing.
@@ -286,7 +324,7 @@ export function App() {
   // lanes the kept rows into Done on the server.
   const loadClosed = useCallback(async () => {
     try {
-      const res = await fetch('/api/issues/closed', { signal: AbortSignal.timeout(CLOSED_TIMEOUT_MS) });
+      const res = await fetch(boardUrl('/api/issues/closed'), { signal: AbortSignal.timeout(CLOSED_TIMEOUT_MS) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as { absence?: string | null };
       setClosedAbsence(data.absence ?? null);
@@ -330,7 +368,7 @@ export function App() {
   // surface's default and `'0'` is a choice, and `mineMode` tells them apart.
   const [mineStrict, setMineStrict] = useState<string | undefined>(() => readMineStrict());
   useEffect(() => setMineStrict(readMineStrict()), [tab]);
-  const mode: MineMode = mineMode(reader, { mineOnly: mineOnly ? '1' : '0', strict: mineStrict }, tab);
+  const mode: MineMode = mineMode(reader, { mineOnly: mineOnly ? '1' : '0', strict: mineStrict }, tab === 'discovery' ? 'discovery' : tab === 'delivery' ? 'delivery' : 'planning');
   // The control writes the opposite of the effective mode, not the negation of
   // the stored key: on Discovery with no stored key the mode is already `mine`.
   const onMineStrict = () => {
@@ -367,66 +405,51 @@ export function App() {
   const [highlight, setHighlight] = useState<string>(
     () => new URLSearchParams(location.search).get('plan') ?? '',
   );
-  // The branch just revealed from an agent panel, and a nonce that lets the
-  // SAME branch be revealed twice.
-  //
-  // Not URL-synced, unlike `?plan=`: a branch reveal is an in-page move on the
-  // Delivery tab triggered by a panel click, not something worth sending to
-  // someone — the board's convention is that the query string holds only what
-  // is shareable. The nonce is the arrival's identity: scrolling is idempotent,
-  // so re-clicking a branch whose name has not changed would otherwise fire an
-  // effect that does nothing, and the row would sit un-scrolled-to the second
-  // time.
-  const [highlightBranch, setHighlightBranch] = useState('');
-  const [revealNonce, setRevealNonce] = useState(0);
   // Counts board refreshes, not seconds. A Start work button waits for the row
   // to move, and what moves the row is a re-read of git — so re-reads are the
   // thing worth counting.
   const [pulse, setPulse] = useState(0);
+  // The extension list is read at mount, and again after each board poll
+  // until a read answers, so a board opened offline finds its tabs once it is
+  // back online. One read at a time.
+  const readingExtensions = useRef(false);
+  useEffect(() => {
+    if (extensions !== null || readingExtensions.current) return;
+    readingExtensions.current = true;
+    void readExtensions().then((list) => {
+      readingExtensions.current = false;
+      // A `delivery` entry with no Delivery renderer in this client is not a tab.
+      if (list !== null) setExtensions(shownExtensions(list, deliveryTab() !== undefined));
+    });
+  }, [extensions, pulse]);
   // How many Start work clicks are outstanding. Only used to decide the poll
   // rate: a live control deserves a live view, and only while it is live.
   const [starting, setStarting] = useState(0);
-  // When the fleet endpoint last answered, and whether it has failed since.
-  //
-  // The pair exists because a dead server is invisible from inside the payload:
-  // `fleet.error` is the server REPORTING a failed scan, which requires a
-  // server that answered. A server that answers nothing leaves the last payload
-  // on screen looking exactly as trustworthy as it did a second before it died
-  // — which is what happened on 2026-08-16 and cost a three-hypothesis
-  // misdiagnosis of a page that was simply not connected to anything.
-  const [fleetHeardAt, setFleetHeardAt] = useState<number | null>(null);
-  const [fleetUnreachable, setFleetUnreachable] = useState(false);
-
-  // Consecutive failed polls, per endpoint. The pair the dimming reads.
-  //
-  // TWO counters rather than one, because the two endpoints are polled at
-  // different rates and only one tab polls the fleet at all: a shared counter
-  // would let the board's four-minute silence and the fleet's thirty-second
-  // one add up into a number describing neither. The tab in front decides
-  // which one is asked, below.
-  //
-  // Counting rather than timing is what makes the STATEMENT the same on both
-  // — see DIM_AFTER_FAILURES.
+  // Consecutive failed board polls, which the dimming reads. Counting rather
+  // than timing is what the statement rests on — see DIM_AFTER_FAILURES.
   const [boardFailures, setBoardFailures] = useState(0);
-  const [fleetFailures, setFleetFailures] = useState(0);
 
   // Whether a `/api/board` request has failed to reach the server at all —
-  // the BOARD's own signal, counted on the board's own cadence, and distinct
-  // from `fleetUnreachable` for the reason `boardFailures`/`fleetFailures`
-  // are two counters rather than one: a board poll that has not answered YET
+  // distinct from `boardFailures`, because a board poll that has not answered YET
   // is not the same fact as a board poll that has FAILED, and only the
   // pending-click path below needs the latter without waiting for
   // `DIM_AFTER_FAILURES` consecutive misses.
   const [boardUnreachable, setBoardUnreachable] = useState(false);
 
-  // Whether a `/api/board` request is currently outstanding. A ref rather
-  // than state: `load()` reads and writes it synchronously inside its own
-  // body, and a `useCallback` with an empty dependency array would otherwise
-  // close over a stale value from the render that created it. This is what
-  // stops the 4 s starting-poll or a channel refetch from starting a SECOND
-  // request while the first has not yet answered — the overlap
-  // `BOARD_POLL_TIMEOUT_MS`'s comment above warns about.
-  const boardLoadInFlight = useRef(false);
+  // Whether the last `/api/board` answer came from the service worker's copy.
+  // A copy is a fetch that succeeded, so the failure counter above never sees
+  // it; this carries the stored time instead.
+  const [boardSource, setBoardSource] = useState<AnswerSource>(LIVE);
+
+  // Whether a `/api/board` request is outstanding, and whether a demand waits
+  // for it to end (`requestLoad`, `finishLoad`). A ref rather than state:
+  // `load()` reads and writes it synchronously inside its own body, and a
+  // `useCallback` with an empty dependency array would otherwise close over a
+  // stale value from the render that created it. A poll during a request is
+  // dropped; a demand is recorded and runs once after the request, so at most
+  // one board request is live — the overlap `BOARD_POLL_TIMEOUT_MS`'s comment
+  // above warns about.
+  const boardLoadGate = useRef<BoardLoadGate>(IDLE_LOAD_GATE);
 
   /**
    * Whether a fetch failure means the SERVER IS NOT THERE.
@@ -443,14 +466,7 @@ export function App() {
    * distinction is the discriminator, and it is drawn at the one place that can
    * see it.
    */
-  const load = useCallback(async () => {
-    // The guard the comment on `BOARD_POLL_TIMEOUT_MS` promises: a request
-    // already outstanding makes every caller — the resting poll, the 4 s
-    // starting-poll, and a channel refetch alike — skip starting a second
-    // one, rather than letting two land out of order and show older data
-    // than the screen already has.
-    if (boardLoadInFlight.current) return;
-    boardLoadInFlight.current = true;
+  const loadOnce = useCallback(async () => {
     let reached = true;
     try {
       let res: Response;
@@ -477,6 +493,7 @@ export function App() {
       const data = (await res.json()) as Board | { error: string };
       if ('error' in data) throw new Error(data.error);
       setBoard(data);
+      setBoardSource(answerSourceOf(res.headers));
       setError(null);
       setBoardFailures(0);
       setBoardUnreachable(false);
@@ -486,13 +503,12 @@ export function App() {
       // this a 500 would creep the page toward an overlay that would then tell
       // the reader to restart something already running.
       setBoardFailures((n) => (reached ? 0 : n + 1));
-      // The FIRST failure is enough, same reasoning as `fleetUnreachable`:
+      // The FIRST failure is enough, because
       // what a false alarm costs here is a pending click that resolves to
       // navigation instead of waiting out `PENDING_PLAN_TIMEOUT_MS` for an
       // answer that was only ever a poll cycle away.
       setBoardUnreachable(!reached);
     } finally {
-      boardLoadInFlight.current = false;
       // Bumped even on a failed poll: the button is counting attempts to learn
       // the outcome, and an attempt that failed still did not confirm anything.
       // Without this a dropped poll would leave the button spinning forever.
@@ -500,75 +516,39 @@ export function App() {
     }
   }, []);
 
+  const load = useCallback(
+    async (cause: LoadCause = 'demand') => {
+      // The guard the comment on `BOARD_POLL_TIMEOUT_MS` promises: while a
+      // request is outstanding, a poll is dropped, because the request in
+      // flight reads the same scope; a demand is recorded and runs once after
+      // the request, successful or not. Each request reads `location.search`
+      // at its own start, so a scope changed during a request rides on the
+      // follow-up.
+      const asked = requestLoad(boardLoadGate.current, cause);
+      boardLoadGate.current = asked.gate;
+      if (asked.answer !== 'start') return;
+      for (;;) {
+        await loadOnce();
+        const finished = finishLoad(boardLoadGate.current);
+        boardLoadGate.current = finished.gate;
+        if (!finished.runAgain) return;
+      }
+    },
+    [loadOnce],
+  );
+
   const onStarting = useCallback((active: boolean) => {
     setStarting((n) => Math.max(0, n + (active ? 1 : -1)));
   }, []);
 
-  const loadFleet = useCallback(async () => {
-    let reached = true;
-    try {
-      let res: Response;
-      try {
-        // Bounded, same reason as the board poll: a hung fetch would leave
-        // `fleetUnreachable` false and the stale banner unshown, which is the
-        // 2026-08-16 misdiagnosis this file's comments already describe.
-        res = await fetch('/api/fleet', { signal: AbortSignal.timeout(POLL_TIMEOUT_MS) });
-      } catch (e) {
-        reached = false;
-        throw e;
-      }
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      // A Fleet carries its own `error` field (a failed scan, last pulse kept),
-      // so presence of the key is not the discriminator the board endpoint uses
-      // — `rows` is. A 500 body has no rows.
-      const data = (await res.json()) as Fleet | { error: string };
-      if (!('rows' in data)) throw new Error(data.error);
-      setFleet(data);
-      // Recovery is automatic, and it has to be: with a first-failure threshold
-      // a single hiccup would otherwise strand the view in permanent distrust
-      // until someone reloaded. The polling never stopped, so the page can
-      // observe its own recovery — asking the reader to confirm one is ceremony.
-      setFleetHeardAt(Date.now());
-      setFleetUnreachable(false);
-      setFleetFailures(0);
-    } catch {
-      // The fetch did not reach the server. Keep the last good fleet on screen
-      // — it is still the best information available, and blanking it would
-      // destroy what the reader came for — but stop vouching for it.
-      //
-      // The FIRST failure is enough. The two outcomes are not symmetric: what a
-      // false alarm costs is a banner that clears itself four seconds later,
-      // while a dead server that looks healthy costs a misdiagnosis. It cost
-      // one on 2026-08-16, when two screenshots of a frozen page were reported
-      // as regressions that did not exist on the live board.
-      //
-      // Two pieces of state rather than one, because they answer two questions
-      // and a single timestamp cannot answer both: `fleetHeardAt` is WHEN the
-      // last answer arrived, and it must survive the failure — it is the number
-      // the banner reports. `fleetUnreachable` is WHETHER a fetch has failed
-      // since. Deriving the second from the first ("stale once the last success
-      // is older than N") would reintroduce a threshold the plan rejected, and
-      // would call a view stale during the ordinary gap between two polls.
-      //
-      // A server that ANSWERED badly is excluded, which is a correction the
-      // banner needed too: a 500 left it reading "Not reaching the board
-      // server" about a server that was reaching back. `fleet.error` and the
-      // scan-failure banner already cover the case where the server reports
-      // its own trouble, and an unparseable 500 body now leaves the last good
-      // pulse and no false claim of silence.
-      setFleetUnreachable(!reached);
-      setFleetFailures((n) => (reached ? 0 : n + 1));
-    }
-  }, []);
-
   // Load once, then poll — no manual refresh needed. The rate goes live while a
   // start is outstanding and drops back on its own. The poll runs only while the
-  // page is visible; the visibility handler below reloads on return.
+  // page is visible; the listener's show-time refetch reloads on return.
   useEffect(() => {
     void load();
   }, [load, starting]);
   useEffect(
-    () => pollWhileShown(document, () => void load(), starting > 0 ? STARTING_POLL_MS : POLL_MS),
+    () => pollWhileShown(document, () => void load('poll'), starting > 0 ? STARTING_POLL_MS : POLL_MS),
     [load, starting],
   );
 
@@ -577,39 +557,37 @@ export function App() {
   // here fires. A hidden page closes its stream and reopens it when visible.
   useEffect(() => listenForEvents({ refetch: () => void load() }), [load]);
 
-  // The fleet only polls while its tab is open and the page is visible: a
-  // background 4 s poll would cost the same as a foreground one and answer a
-  // question nobody is asking.
-  useEffect(() => {
-    if (tab !== 'delivery') return;
-    void loadFleet();
-    return pollWhileShown(document, () => void loadFleet(), FLEET_POLL_MS);
-  }, [tab, loadFleet]);
-
-  /**
-   * Failed polls for the endpoint the tab in front actually depends on.
-   *
-   * Per tab rather than combined, because the answer has to be about the data
-   * the reader is looking at. The Delivery tab is drawn from the fleet, and its
-   * board poll continues in the background — a board endpoint that recovered
-   * would otherwise silently clear an overlay over rows that are still frozen.
-   *
-   * Both endpoints are the SAME server, so in the case this is for — the
-   * process is gone — the two counts fail together. They are separated for the
-   * cases where they do not: a route that 500s while its neighbour is fine.
-   */
-  const failures = tab === 'delivery' ? fleetFailures : boardFailures;
+  const failures = boardFailures;
 
   /**
    * Dimmed: the server has not answered several times running.
    *
-   * `board`/`fleet` being non-null is part of it, and load-bearing. A tab whose
+   * `board` being non-null is part of it, and load-bearing. A tab whose
    * very FIRST poll fails has never had an answer, so it has no last payload to
    * dim and no silence to measure from — it shows "Loading…", which is a
    * different and true statement. Dimming an empty page would claim data it
    * never held, the same distinction the staleness banner already draws.
    */
-  const dimmed = failures >= DIM_AFTER_FAILURES && (tab === 'delivery' ? fleet : board) !== null;
+  const dimmed = failures >= DIM_AFTER_FAILURES && board !== null;
+
+  /** The service worker's copy the page shows, or `null` where its answers are live. */
+  const offlineCopy = offlineCopyOf(boardSource, LIVE, false);
+
+  /**
+   * Why every write control is disabled, or `null` where none is: a copy
+   * counts as unreachable, with its own reason.
+   */
+  const offline = offlineCopy !== null;
+  const blockedReason = writeBlockOf(offline, dimmed);
+
+  // Ages the offline line from the wall clock while the page shows a copy.
+  const [offlineNow, setOfflineNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!offline) return;
+    setOfflineNow(Date.now());
+    const id = setInterval(() => setOfflineNow(Date.now()), 1_000);
+    return () => clearInterval(id);
+  }, [offline]);
 
   /**
    * What the action controls are told while the page is dimmed.
@@ -630,8 +608,8 @@ export function App() {
    * lost and again when it returns — and a page that rearranges itself while
    * frozen is worse than one that simply admits it is.
    */
-  const dispatchInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
+  const dispatchInfo = blockedReason !== null
+    ? { available: false, reason: blockedReason }
     : board?.dispatch;
 
   /**
@@ -665,34 +643,16 @@ export function App() {
    * Dimmed by the same rule as dispatch: a frozen page must not offer to write
    * to the host on data it cannot vouch for.
    */
-  const approveInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
+  const approveInfo = blockedReason !== null
+    ? { available: false, reason: blockedReason }
     : board?.approve;
 
   /** Interrogate, dimmed on a frozen page by the same rule; it starts a panel agent. */
-  const interrogateInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
+  const interrogateInfo = blockedReason !== null
+    ? { available: false, reason: blockedReason }
     : board?.interrogate;
 
-  /**
-   * The SAME treatment again for continuing an answered agent.
-   *
-   * Dimmed by the same rule as the two above, and for a reason that bites
-   * harder here: this control spawns a PROCESS in a worktree. A frozen page is
-   * a page whose `waiting` rows may already have been answered by someone else,
-   * and a click on stale state would start a second worker in a tree that holds
-   * a live one. The route refuses that anyway — no marker, no continuation —
-   * but a control that is dark while the page cannot vouch for its data says so
-   * before the click rather than after it.
-   */
-  const continueInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
-    : board?.continue;
 
-  /** Dimmed by the same rule: Restart spawns a process in a worktree, and a frozen page cannot vouch for the worker's state. */
-  const restartInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
-    : board?.restart;
 
   /**
    * The SAME treatment for turning an issue into a plan.
@@ -704,8 +664,8 @@ export function App() {
    * know it has. The route refuses a second plan for one issue anyway, but a
    * dark control says so before the click rather than after it.
    */
-  const ideaInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
+  const ideaInfo = blockedReason !== null
+    ? { available: false, reason: blockedReason }
     : board?.idea;
 
   /**
@@ -723,26 +683,10 @@ export function App() {
    * its payload rather than parsing it, so a Zod default does not apply on this
    * side — and `AgentList` supplies the unavailable fallback for exactly that.
    */
-  const storyInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
+  const storyInfo = blockedReason !== null
+    ? { available: false, reason: blockedReason }
     : board?.story;
 
-  /**
-   * The SAME treatment for Slice this plan — the sixth spawn, which sends an
-   * `unsliced-wave` to `/plot-reslice`. Dimmed on a frozen page for the reason
-   * the two above are: it spawns an agent that rewrites a plan's `## Branches` on
-   * disk, and a page that cannot re-read git cannot know the slice has already
-   * been sliced.
-   *
-   * `board?.reslice` may be `undefined` even off a frozen page — the board CASTS
-   * its payload rather than parsing it, so the schema `.default` never runs
-   * client-side, and a pulse produced before this field existed carries no
-   * `reslice`. `ResliceButton` reads `reslice.available`, so the coalesce here is
-   * what makes a stale payload refuse rather than throw.
-   */
-  const resliceInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
-    : board?.reslice ?? { available: false, reason: '' };
 
   /**
    * The SAME treatment for Deliver — the seventh spawn, which sends a
@@ -757,107 +701,11 @@ export function App() {
    * `deliver`. `DeliverButton` reads `deliver.available`, so the coalesce here is
    * what makes a stale payload refuse rather than throw.
    */
-  const deliverInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
+  const deliverInfo = blockedReason !== null
+    ? { available: false, reason: blockedReason }
     : board?.deliver ?? { available: false, reason: '' };
 
-  /**
-   * The SAME treatment for Implement — the eighth spawn, which prepares an
-   * approved plan for implementation via `/plot-implement`. Dimmed on a frozen
-   * page for the reason the ones above are: it spawns an agent that creates a
-   * branch and a brief on disk, and a page that cannot re-read git cannot know
-   * the plan has already been started, or that its ground has moved.
-   *
-   * `board?.implement` may be `undefined` even off a frozen page — the board
-   * CASTS its payload rather than parsing it, so the schema `.default` never
-   * runs client-side, and a pulse produced before this field existed carries no
-   * `implement`. `ImplementButton` reads `implement.available`, so the coalesce
-   * here is what makes a stale payload refuse rather than throw.
-   */
-  const implementInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
-    : board?.implement ?? { available: false, reason: '' };
 
-  /**
-   * The SAME treatment for Drop — the ninth write, which removes a registry
-   * manifest. Unlike the eight above this does NOT spawn an agent: the endpoint
-   * removes the file synchronously. Dimmed on a frozen page for the reason the
-   * ones above are: it writes to this disk, and a page that cannot re-read the
-   * registry cannot know the entry has already been dropped.
-   *
-   * `board?.drop` may be `undefined` even off a frozen page — the board CASTS
-   * its payload rather than parsing it, so the schema `.default` never runs
-   * client-side, and a pulse produced before this field existed carries no
-   * `drop`. `DropAgentButton` reads `drop.available`, so the coalesce here is
-   * what makes a stale payload refuse rather than throw.
-   */
-  const dropInfo = dimmed
-    ? { available: false, reason: BLOCKED_REASON }
-    : board?.drop ?? { available: false, reason: '' };
-
-  /**
-   * Coming back to a hidden tab RE-CHECKS instead of counting.
-   *
-   * Browsers throttle timers in hidden tabs, so a minimised window would
-   * otherwise return holding a failure count assembled from however often it
-   * was allowed to wake — which is the same defect `App.tsx` already warns
-   * about for the staleness clock: "a board that has heard nothing for an hour
-   * has to say an hour, not 'as many seconds as the browser felt like waking
-   * me'." A count is worse than a duration here, because it cannot even be
-   * recomputed from the wall clock afterwards.
-   *
-   * So visibility returning issues a poll. It either succeeds — and the count
-   * resets, and any overlay goes — or it fails, and the overlay is honest.
-   * Nobody should stare at a dim page for a server that came back two minutes
-   * ago.
-   *
-   * Both endpoints are asked, not merely the tab's own: switching tabs after
-   * returning must not be the moment the page finds out.
-   */
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState !== 'visible') return;
-      void load();
-      if (tab === 'delivery') void loadFleet();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [load, loadFleet, tab]);
-
-  // Ages the "last heard" number while the server is unreachable.
-  //
-  // The ONE clock that must keep running when everything else freezes, and the
-  // asymmetry is the point: every other number describes a scan that is not
-  // happening, so advancing them states something false. This one describes the
-  // SILENCE, which is genuinely getting longer with every second — the reader
-  // wants to know whether it has been four seconds or four minutes, and those
-  // are very different situations.
-  //
-  // Runs only while unreachable and only with the tab open, so a healthy board
-  // pays nothing for it.
-  //
-  // Each tick RECOMPUTES the age from the wall clock rather than incrementing a
-  // counter, so a throttled background timer still reports true elapsed time
-  // instead of the number of ticks it managed to fire. A page left on a dead
-  // server for an hour has to say an hour, not "as many seconds as the browser
-  // felt like waking me".
-  //
-  // Null is the whole vocabulary of "not stale": the component reads the
-  // absence of a number as the statement that there is nothing to report, so a
-  // healthy board never has to reason about a flag and a number agreeing.
-  const [fleetStaleSeconds, setFleetStaleSeconds] = useState<number | null>(null);
-  useEffect(() => {
-    if (tab !== 'delivery' || !fleetUnreachable || fleetHeardAt === null) {
-      setFleetStaleSeconds(null);
-      return;
-    }
-    const since = () => Math.max(0, Math.round((Date.now() - fleetHeardAt) / 1_000));
-    // Immediately, not on the first tick: the banner must appear with the
-    // failure rather than a second after it.
-    setFleetStaleSeconds(since());
-    const id = setInterval(() => setFleetStaleSeconds(since()), 1_000);
-    return () => clearInterval(id);
-  }, [tab, fleetUnreachable, fleetHeardAt]);
 
   const onLanes = (next: boolean) => {
     setLanes(next);
@@ -867,6 +715,8 @@ export function App() {
     history.replaceState(null, '', url);
   };
 
+  const releaseShown = releaseSectionShown(extensions);
+
   const onTab = (next: Tab) => {
     setTab(next);
     const url = new URL(location.href);
@@ -874,11 +724,6 @@ export function App() {
     if (next === 'planning') url.searchParams.delete('tab');
     else url.searchParams.set('tab', next);
     history.replaceState(null, '', url);
-    // Leaving the Delivery tab is the reader moving on, so the branch arrival
-    // marker goes — the same reason the plan highlight clears on the next
-    // filter change. Kept while staying on the tab: switching to Delivery is how
-    // `revealBranch` itself gets here.
-    if (next !== 'delivery') setHighlightBranch('');
   };
 
   /**
@@ -903,27 +748,6 @@ export function App() {
     });
   }, []);
 
-  /**
-   * Reveal a branch's fleet row — the agent panel's BRANCH fact's destination.
-   *
-   * The Delivery tab is forced on first, for the same reason `scrollToStoryLane`
-   * forces lanes: the row only exists in that tab, and a scroll to an element
-   * that is not in the document looks exactly like a broken link. The panel that
-   * triggered this has already closed itself (the modal composes `onClose`
-   * before the reveal), so the row it lands on is not sitting behind an overlay.
-   *
-   * The nonce bump is what makes a second click on the same branch scroll again
-   * — see `highlightBranch`. The effect below does the scroll once the row is in
-   * the document.
-   */
-  const revealBranch = useCallback((branch: string) => {
-    setTab('delivery');
-    const url = new URL(location.href);
-    url.searchParams.set('tab', 'delivery');
-    history.replaceState(null, '', url);
-    setHighlightBranch(branch);
-    setRevealNonce((n) => n + 1);
-  }, []);
 
   /**
    * The board card for a plan FILENAME, or null.
@@ -942,19 +766,6 @@ export function App() {
         .flatMap((c) => c.cards)
         .find((c) => basename(c.path) === basename(planFile)) ?? null;
     },
-    [board],
-  );
-
-  /**
-   * The plan file of the board card whose `slug` is `slug`, or `''`.
-   *
-   * A plan-level row names a plan by slug and carries no file, so its plan link
-   * reads the file from the card. `''` before the board loads or where no card
-   * holds the slug: the row then renders the slug with no link.
-   */
-  const planFileForSlugOnBoard = useCallback(
-    (slug: string): string =>
-      board ? planFileForSlug(board.columns.flatMap((c) => c.cards), slug) : '',
     [board],
   );
 
@@ -998,7 +809,7 @@ export function App() {
     if (card) {
       setOpenPlan(card);
     } else {
-      location.assign(planRoute(file));
+      location.assign(boardUrl(planRoute(file)));
     }
   }, [pendingPlan, board, cardForPlanFile]);
 
@@ -1011,7 +822,7 @@ export function App() {
     const file = pendingPlan;
     const id = setTimeout(() => {
       setPendingPlan('');
-      location.assign(planRoute(file));
+      location.assign(boardUrl(planRoute(file)));
     }, PENDING_PLAN_TIMEOUT_MS);
     return () => clearTimeout(id);
   }, [pendingPlan]);
@@ -1026,7 +837,7 @@ export function App() {
     if (!pendingPlan || !boardUnreachable) return;
     const file = pendingPlan;
     setPendingPlan('');
-    location.assign(planRoute(file));
+    location.assign(boardUrl(planRoute(file)));
   }, [pendingPlan, boardUnreachable]);
 
   /**
@@ -1093,8 +904,6 @@ export function App() {
   const discoveryLinks = useMemo(() => (board ? boardLinksOf(board) : undefined), [board]);
   // Every plan link below links its ticket keys through the same lookup the cards use.
   const ticketHref = useMemo<TicketHref>(() => (key) => discoveryLinks?.ticketHref(key), [discoveryLinks]);
-  /** Each ticket's card facts by id, for the agent rows' menus. */
-  const ticketFacts = useMemo(() => ticketFactsOf(board?.tickets), [board?.tickets]);
 
   /**
    * Close the overlay, switch to the board, and filter to this story — the
@@ -1205,7 +1014,7 @@ export function App() {
   const planIndex = planIndexOf({ cards: allCards });
   const sprintChoices = sprintFilterOptions(board);
   const membership = useMemo(
-    () => sprintMembershipLookup(board?.sprints ?? []),
+    () => activeSprintMembership(board?.sprints ?? []),
     [board?.sprints],
   );
   const sprintOptions = withSprintCounts(
@@ -1268,6 +1077,9 @@ export function App() {
 
   return (
     <TicketHrefContext.Provider value={ticketHref}>
+    {/* The offline reason for every write control that reads no `*Info`
+        object. A copy dims nothing, so no scrim blocks those controls. */}
+    <WriteBlock.Provider value={offline ? OFFLINE_REASON : null}>
     <div className="mx-auto min-h-screen max-w-[1600px] px-4 py-4">
       <header className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="text-lg font-bold tracking-tight">Plot</h1>
@@ -1313,11 +1125,10 @@ export function App() {
         */}
         {/* Tab order: Discovery · Planning · Delivery — strategy → artifacts → execution */}
         <nav className="mr-auto flex min-w-0 flex-wrap gap-1" aria-label="Views">
-          {([
-            ['discovery', 'Discovery'],
-            ['planning', 'Planning'],
-            ['delivery', 'Delivery'],
-          ] as const).map(([key, label]) => (
+          {[
+            ...BUILT_IN_BOARD_TABS.map((key) => [key, BUILT_IN_TAB_LABELS[key]] as const),
+            ...(extensions ?? []).map((extension) => [extension.id, extension.label] as const),
+          ].map(([key, label]) => (
             <button
               key={key}
               type="button"
@@ -1420,6 +1231,18 @@ export function App() {
       </header>
       {settingsOpen && <SettingsView held={passkey} onRegistration={setPasskey} onClose={() => writeSettings(false)} />}
       <main hidden={settingsOpen}>
+        {/* The status line for a page that shows the service worker's copy.
+            The failure banners stay silent then, because the copy's fetches
+            succeed. */}
+        {offlineCopy !== null && (
+          <p
+            role="status"
+            data-offline-line
+            className="mb-4 rounded-md bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:bg-rose-950/40 dark:text-rose-300"
+          >
+            {offlineLine(offlineCopy.storedAt, offlineNow)}
+          </p>
+        )}
         {tab === 'discovery' ? (
           // Discovery tab — the strategic layer above plans. Shows story cards
           // grouped by status (Draft/Active/Done/Archived), with tag cloud.
@@ -1430,6 +1253,7 @@ export function App() {
               plansUnreadable={board.plansUnreadable ?? false}
               closedAbsence={showArchived ? closedAbsence : null}
               issueAbsence={board.issueAbsence ?? null}
+              issueError={board.issueError ?? null}
               topics={board.topics ?? []}
               showArchived={showArchived}
               onShowArchived={onShowArchived}
@@ -1449,108 +1273,20 @@ export function App() {
           ) : (
             <p className="text-sm text-slate-500">Loading…</p>
           )
-        ) : tab === 'delivery' ? (
-          fleet ? (
-            // The poll rate is the client's own, and it is passed rather than
-            // re-declared so the countdown cannot drift from the interval it
-            // counts toward. null when the tab is not open — and it always is
-            // here, which is why the hidden case is asserted at the component.
-            <AgentList
-              fleet={fleet}
-              ticketFacts={ticketFacts}
-              phaseMap={board?.phaseMap}
-              stories={board ? (board.storyLanes ?? []).filter((l) => l.lane === 'Draft' || l.lane === 'Active').flatMap((l) => l.stories) : []}
-              pollSeconds={FLEET_POLL_MS / 1000}
-              staleSeconds={fleetStaleSeconds}
-              onOpenPlan={onOpenPlanFile}
-              // The Start work button on an eligible row needs the same three
-              // things the cards give it. `cardForPlanFile` is the lookup the
-              // plan link already uses — a row is not a Card, and a plan with
-              // no card gets no button rather than a broken one. `pulse` counts
-              // BOARD refreshes, which is what moves a started row.
-              cardForPlanFile={cardForPlanFile}
-              planFileForSlug={planFileForSlugOnBoard}
-              // The board's own Planning cards — `AgentList` builds its plan
-              // index from these plus the fleet's draft plans, so every row
-              // naming a plan resolves through the same index a card's own
-              // `PlanLink` does.
-              cards={allCards}
-              dispatch={dispatchInfo}
-              // The other half of what a row can DO. Until now the Delivery tab
-              // was given only dispatch, so its menu could offer only `Start
-              // work` — and a Draft plan's row, whose one available act is
-              // approving, got a dead menu.
-              approve={approveInfo}
-              // The third act a row can offer, and the only one on this slice.
-              // It reaches the agent panel rather than the row menu: the
-              // control needs a text box for the answer, which a menu item has
-              // nowhere to put.
-              continueWith={continueInfo}
-              restartWith={restartInfo}
-              // The fourth act, and the only one belonging to a row that is not
-              // a branch. It reaches the ISSUE rows in WAITING ON YOU, which
-              // read it together with `fleet.issueAnswer` — this flag says the
-              // board can act, that one says the tracker can be asked, and an
-              // action needs both.
-              idea={ideaInfo}
-              story={storyInfo}
-              // The fifth act, and the only one belonging to a SLICE rather than
-              // a plan or a branch: Slice this plan sends an `unsliced-wave` to
-              // `/plot-reslice`. It shares the idea binding today, and reaches
-              // the slice rows in the review sections where a tangled slice lands.
-              reslice={resliceInfo}
-              // The sixth act, and the only one belonging to a plan on the
-              // OTHER end of the lifecycle: Deliver sends a fully-merged plan to
-              // `/plot-deliver`. It reaches the same PLAN rows Approve does, in
-              // the row menu, gated on the card's `deliverable` bit rather than
-              // on a Draft phase.
-              deliver={deliverInfo}
-              // The seventh act, and the complement of Dispatch on an approved
-              // plan: Implement prepares one slice via `/plot-implement`. It
-              // reaches the same PLAN rows Approve and Deliver do, in the row
-              // menu, gated on the card having eligible work.
-              implement={implementInfo}
-              // The eighth act, and the only one belonging to a BROKEN agent
-              // rather than a plan or branch: Drop removes a registry manifest.
-              // It reaches the agent rows in WAITING ON YOU.
-              drop={dropInfo}
-              pulse={pulse}
-              onStarting={onStarting}
-              // The agent panel's BRANCH and PLAN facts are destinations.
-              // `onOpenPlanFile` is already passed as `onOpenPlan`; this is the
-              // branch half, and the row it reveals wears the ring below.
-              onRevealBranch={revealBranch}
-              highlightBranch={highlightBranch}
-              revealNonce={revealNonce}
-              // WHO IS READING, for the "only my work" filter. It rides on the
-              // BOARD payload while the rows ride on the fleet, and the two are
-              // fetched separately — so this is `undefined` until the first board
-              // lands, which the filter reads as an unknown reader and hides
-              // nothing. A filter that emptied the view for one poll interval
-              // while the identity caught up would be the worse failure.
-              server={board?.server}
-              // THE REPOSITORY'S CI READING, same rule as `server` above: it
-              // rides on the BOARD payload, not the fleet, so this is
-              // `undefined` until the first board lands — which
-              // `defaultBranchStatus` reads as "no reading" and shows nothing,
-              // never a guessed green.
-              defaultBranch={board?.defaultBranch}
-              // THE BOARD'S OWN CHECKOUT, same rule as `defaultBranch` above:
-              // rides on the BOARD payload, undefined until the first board
-              // lands, which `checkoutHealthStatus` reads as "say nothing".
-              checkoutClean={board?.checkoutClean}
-              // THE BOARD'S OWN SPAWN CONTRACT, same rule as `checkoutClean`
-              // above: rides on the BOARD payload, undefined until the first
-              // board lands, which `spawnerStatus` reads as "unknown".
-              spawnContract={board?.spawnContract}
-              passkey={passkey}
-              lastRelease={board?.lastRelease ?? null}
-              releaseHold={board?.releaseHold}
-              prHolds={board?.prHolds}
-            />
-          ) : (
-            <p className="text-sm text-slate-500">Loading…</p>
-          )
+        ) : boardTabPending(
+            tab,
+            extensions === null ? null : extensions.map((extension) => extension.id),
+          ) ? (
+          // Until the list answers, and for the one render before a redirect
+          // lands, a waiting tab shows no other tab's content.
+          <p className="text-sm text-slate-500">Loading…</p>
+        ) : tab !== 'planning' && extensions?.some((extension) => extension.id === tab) ? (
+          <ExtensionTab
+            key={tab}
+            listing={extensions.find((extension) => extension.id === tab)!}
+            board={board}
+            onOpenPlanFile={onOpenPlanFile}
+          />
         ) : error && !board ? (
           // DEGRADE, DO NOT HIDE — applied where it had not reached yet.
           //
@@ -1596,6 +1332,23 @@ export function App() {
                 one below.
               </p>
             )}
+          {/* The release, read from git and the host through its own route, never from the fleet payload,
+              unless a shown extension replaces it: then one line points to that extension's tab. */}
+          {releaseShown.show === 'section' ? (
+            <ReleaseSection passkey={passkey} />
+          ) : (
+            <p data-testid="release-pointer" className="mb-4 min-w-0 max-w-full text-sm text-slate-700 dark:text-slate-300">
+              Release: on the{' '}
+              <button
+                type="button"
+                onClick={() => onTab(releaseShown.id)}
+                className="font-medium text-sky-700 underline hover:text-sky-900 dark:text-sky-400 dark:hover:text-sky-300"
+              >
+                {releaseShown.label}
+              </button>{' '}
+              tab
+            </p>
+          )}
           {lanes ? (
             <Swimlanes
               board={withEffectiveDispatch(planningBoard ?? board)}
@@ -1681,6 +1434,7 @@ export function App() {
         />
       )}
     </div>
+    </WriteBlock.Provider>
     </TicketHrefContext.Provider>
   );
 }

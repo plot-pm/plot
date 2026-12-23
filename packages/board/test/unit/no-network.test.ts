@@ -80,6 +80,14 @@ const withoutFetchMethod = (code: string): string => {
   return without(without(code, 'fetch'), 'fetchRef');
 };
 
+/**
+ * `code` with the worker's DOM event name removed: `'fetch'` as the type an
+ * `addEventListener` call or a listener signature names. The worker runs in
+ * the browser and starts no process, so its `fetch` is the page's request and
+ * never `git fetch`; any other quoted `fetch` in the file is still caught.
+ */
+const withoutFetchEvent = (code: string) => code.replace(/(addEventListener\(\s*|type:\s*)['"]fetch['"]/g, '$1');
+
 const read = (file: string, at: string) => ({
   file,
   text: fs.readFileSync(at, 'utf8'),
@@ -112,8 +120,16 @@ describe('the board never reaches the network to read refs', () => {
     // `Trees.fetch`'s own body, in `trees-git.ts`, is exempt: the lifecycle
     // writes (`entry/approve.ts`) call it once before booking. The request path
     // is the server directory, and it is swept below for a call to that method.
-    const offenders = sources.filter((s) => /['"]fetch['"]/.test(s.file === 'trees-git.ts' ? withoutFetchMethod(s.code) : s.code));
+    // `service-worker.ts` names `'fetch'` as a DOM event type, which
+    // `withoutFetchEvent` removes; the worker spawns nothing, asserted below.
+    const swept = (s: { file: string; code: string }) =>
+      s.file === 'trees-git.ts' ? withoutFetchMethod(s.code)
+        : s.file === 'service-worker.ts' ? withoutFetchEvent(s.code)
+        : s.code;
+    const offenders = sources.filter((s) => /['"]fetch['"]/.test(swept(s)));
     expect(offenders.map((s) => s.file)).toEqual([]);
+    const worker = sources.find((s) => s.file === 'service-worker.ts');
+    expect(worker?.code ?? '').not.toMatch(/\bimport\b|runProcess|spawn|execFile/);
     // `refs-git.ts` holds the one other caller: `pulse()` IS the scan, and the
     // scan fetches on its own timer, so its in-process walk keeps that fetch.
     const callers = sources.filter((s) => s.file !== 'refs-git.ts' && /\btrees\.fetch\(/.test(s.code));
@@ -142,26 +158,21 @@ describe('the board never reaches the network to read refs', () => {
   });
 
   it('reads branch names through the port, never on a bare request path', () => {
-    // TWO BRANCH READINGS HAPPEN IN THE SERVER, and neither spawns any more.
+    // ONE BRANCH READING HAPPENS IN THE SERVER, and it spawns nothing.
     //
-    // 1. `server-info.ts`: the branch the SERVER serves from, answering
-    //    `server.branch` in the /api/board payload — no longer drawn in the
-    //    header, but still travelling with the payload for
-    //    UnreachableOverlay's sake. Reads `Trees.currentBranch(repoRoot)`.
+    // `server-info.ts`: the branch the SERVER serves from, answering
+    // `server.branch` in the /api/board payload — no longer drawn in the
+    // header, but still travelling with the payload for
+    // UnreachableOverlay's sake. Reads `Trees.currentBranch(repoRoot)`.
     //
-    // 2. `fleet.ts`: the branch the MAIN CHECKOUT is on — where the operator
-    //    actually works, as distinct from whichever worktree the board server
-    //    started in. Reads `Trees.list()` and takes the `isMain` entry, which
-    //    is one call where it used to be two spawns.
-    //
-    // Both keep their 5 s TTL, and the TTL now saves a process launch rather
+    // It keeps its 5 s TTL, and the TTL saves a process launch rather
     // than a blocked event loop: `execFileSync` cannot yield, so until
-    // 2026-09-01 a static file could time out at 15 s beside one of these.
+    // 2026-09-01 a static file could time out at 15 s beside it.
     //
     // THE GUARD FOLLOWS THE CALLS. `git branch --show-current` lives in
     // `trees-git.ts`, so that is the only file allowed to name it, and every
-    // server file is forbidden — including `server-info.ts` and `fleet.ts`,
-    // which held it until this migration. Leaving them on the allowlist would
+    // server file is forbidden — including `server-info.ts`, which held it
+    // until this migration. Leaving it on the allowlist would
     // be a check that passes when the spawn comes back.
     const offenders = sources.filter(
       (s) => s.file !== 'trees-git.ts' && /--show-current/.test(s.code),
@@ -171,13 +182,11 @@ describe('the board never reaches the network to read refs', () => {
     // the port question it asks — otherwise deleting the feature would pass too.
     const trees = sources.find((s) => s.file === 'trees-git.ts');
     const info = sources.find((s) => s.file === 'server-info.ts');
-    const fleet = sources.find((s) => s.file === 'fleet.ts');
     expect(trees!.code).toMatch(/'--show-current'/);
     expect(info!.code).toMatch(/currentBranch\(opts\.repoRoot\)/);
-    expect(fleet!.code).toMatch(/treesFor\(opts\)\.list\(\)/);
   });
 
-  it('runs no synchronous spawn in the two files this wave migrated', () => {
+  it('runs no synchronous spawn in the file this wave migrated', () => {
     // THE MEASUREMENT THAT FOUND THE DEFECT, pinned as a call. `sample <pid> 5`
     // on a wedged board caught `node::SyncProcessRunner::Spawn` under the
     // request handler in 4258 of 4262 main-thread samples, and a synchronous
@@ -193,7 +202,8 @@ describe('the board never reaches the network to read refs', () => {
     // never reaches it, because `primeWorktreeRoot` fills the cache through the
     // port before anything serves. Pinning it would pin the migration
     // `production-calls-the-domain-one-rule-at-a-time` owns.
-    const migrated = new Set(['fleet.ts', 'server-info.ts']);
+    const migrated = new Set(['server-info.ts']);
+    expect(sources.filter((s) => migrated.has(s.file))).toHaveLength(migrated.size);
     const offenders = sources.filter(
       (s) => migrated.has(s.file) && /execFileSync/.test(s.code),
     );

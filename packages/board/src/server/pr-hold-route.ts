@@ -1,10 +1,10 @@
 import http from 'node:http';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
 import type { PrHoldPorts } from '@plot-pm/domain/workflows/pr-hold';
-import type { BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
-import { holdWho } from './entry/release-hold.js';
-import { prHoldAt, prHoldLiftAt, prHoldPortsFor, type PrHoldResult } from './entry/pr-hold.js';
+import type { BuildBoardOptions } from './board.ts';
+import { isSameOrigin, readJsonBody } from './http.ts';
+import { holdWho } from './entry/hold-who.ts';
+import { prHoldAt, prHoldLiftAt, prHoldPortsFor, type PrHoldResult } from './entry/pr-hold.ts';
 
 /** What the two PR hold routes need of the server. */
 export interface PrHoldOptions extends BuildBoardOptions {

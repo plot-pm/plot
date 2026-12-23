@@ -1,4 +1,4 @@
-import { compareVersions } from '../entities/version.js';
+import { compareVersions } from '../entities/version.ts';
 
 /** The oldest git the object reader runs on: `--batch-command` needs 2.36 and `-z` input 2.42. */
 export const GIT_MINIMUM = '2.42.0';

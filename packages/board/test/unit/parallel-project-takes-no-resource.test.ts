@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stripFixtures } from '../gate/needs-real-board.js';
+import { stripFixtures } from '../gate/needs-real-board.ts';
 
 /**
  * `vitest.config.ts` runs `test/unit` in parallel and `test/integration`

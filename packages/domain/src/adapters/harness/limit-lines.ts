@@ -36,8 +36,8 @@
  * the limit, until it is measured and added.
  */
 
-import type { LimitPatterns } from '../../rules/prompt-exit.js';
-import type { StartRefusalPatterns } from '../../rules/failed-start.js';
+import type { LimitPatterns } from '../../rules/prompt-exit.ts';
+import type { StartRefusalPatterns } from '../../rules/failed-start.ts';
 
 /**
  * The limit patterns per harness name, keyed as the launch names the harness.

@@ -27,7 +27,9 @@ export interface IndexSymlinkReading {
 
 /** The two paths the caller must reconcile, and the link's target. */
 export interface IndexSymlinkPlacement {
-  /** The `active/<slug>.md` path to remove, if present. */
+  /** The configured active index directory, as the reading gave it. */
+  readonly activeDir: string;
+  /** The `active/<slug>.md` path. */
   readonly activeLink: string;
   /** The `delivered/<slug>.md` path to create or confirm. */
   readonly deliveredLink: string;
@@ -45,9 +47,37 @@ const join = (dir: string, name: string): string => (dir.endsWith('/') ? `${dir}
  * @returns the active link to remove, the delivered link to ensure, and its target.
  */
 export const indexSymlinkPlacement = (reading: IndexSymlinkReading): IndexSymlinkPlacement => ({
+  activeDir: reading.activeDir,
   activeLink: join(reading.activeDir, `${reading.slug}.md`),
   deliveredLink: join(reading.deliveredDir, `${reading.slug}.md`),
   // `../<basename>`, matching the shell's `ln -sfn "../$plan_basename"` — one
   // level up from `delivered/` to the plan directory shared with `active/`.
   target: `../${reading.planBasename}`,
 });
+
+/** One entry of the active index directory. */
+export interface ActiveIndexEntry {
+  /** The entry's name inside the active index directory. */
+  readonly name: string;
+  /** The entry's link target as stored, or `null` where the entry is not a symlink. */
+  readonly target: string | null;
+}
+
+/**
+ * Selects the active index links that point at a plan, whatever their names.
+ *
+ * An entry is the plan's link where its stored target equals `target`, the
+ * relative target `indexSymlinkPlacement` returns for the plan. The entry name
+ * does not decide: a dated link such as `2026-12-12-a-plan.md` is selected, and
+ * a link named for the slug that points at another plan is not.
+ *
+ * @param activeDir - the configured active index directory.
+ * @param entries - every entry of the active index directory, with its link target.
+ * @param target - the plan's relative link target, such as `../2026-10-03-a-plan.md`.
+ * @returns the repository-relative paths of the plan's active links, in entry order; empty where none points at the plan.
+ */
+export const activeLinksOfPlan = (
+  activeDir: string,
+  entries: readonly ActiveIndexEntry[],
+  target: string,
+): string[] => entries.filter((entry) => entry.target === target).map((entry) => join(activeDir, entry.name));

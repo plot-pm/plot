@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.js';
-import { answered, failed, type PortResult } from '../src/port-result.js';
-import type { PlanBlobRef, PlanStore } from '../src/ports/plan-store.js';
-import type { BranchTip, Containment, Refs, TreeBlob } from '../src/ports/refs.js';
-import { readBranchPlans, readDeliveredInputs, readSprints, readStories } from '../src/workflows/board-card-reads.js';
+import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.ts';
+import { answered, failed, type PortResult } from '../src/port-result.ts';
+import type { PlanBlobRef, PlanStore } from '../src/ports/plan-store.ts';
+import type { BranchTip, Containment, Refs, TreeBlob } from '../src/ports/refs.ts';
+import { readBranchPlans, readDeliveredInputs, readSprints, readStories } from '../src/workflows/board-card-reads.ts';
 
 const MAIN = 'a'.repeat(40);
 const EMPTY = 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391';
@@ -17,6 +17,7 @@ const refsOf = (over: {
   blobsFail?: boolean;
   contains?: PortResult<readonly Containment[]>;
   commits?: Record<string, PortResult<string | null>>;
+  authors?: Record<string, PortResult<ReadonlyMap<string, string>>>;
 }): Refs & { asked: string[] } => {
   const asked: string[] = [];
   return {
@@ -32,6 +33,10 @@ const refsOf = (over: {
         : answered(new Map(shas.flatMap((sha) => (over.blobs?.[sha] === undefined ? [] : [[sha, over.blobs[sha]!] as const])))),
     containsMany: async () => over.contains ?? failed(),
     recordCommit: async (file: string) => over.commits?.[file] ?? failed(),
+    branchPlanAuthors: async (base: string, tip: string, dir: string) => {
+      asked.push(`authors ${base}..${tip} ${dir}`);
+      return over.authors?.[`${base}..${tip}`] ?? answered(new Map());
+    },
     resolve: async () => failed(),
   } as unknown as Refs & { asked: string[] };
 };
@@ -98,6 +103,40 @@ describe('readBranchPlans', () => {
     expect(read.ok && read.value.map((p) => p.path)).toEqual(['docs/plans/x.md', 'docs/plans/y.md']);
   });
 
+  it('carries each picked plan\'s branch author, asked once per contributing branch: \'\' where the read answers no entry, absent where it fails', async () => {
+    const refs = refsOf({
+      tips: answered([
+        { branch: 'feature/x', sha: 'b'.repeat(40) },
+        { branch: 'idea/broken', sha: 'c'.repeat(40) },
+        { branch: 'feature/none', sha: 'd'.repeat(40) },
+      ]),
+      contains: answered(['no', 'no', 'no']),
+      trees: {
+        [`${MAIN} docs/plans/`]: answered([]),
+        'origin/feature/x docs/plans/': answered([
+          md('docs/plans/x1.md', '2'.repeat(40)), md('docs/plans/x2.md', '3'.repeat(40)), md('docs/plans/x3.md', '5'.repeat(40)),
+        ]),
+        'origin/idea/broken docs/plans/': answered([md('docs/plans/b.md', '4'.repeat(40))]),
+        'origin/feature/none docs/plans/': answered([md('docs/plans/x1.md', '2'.repeat(40))]),
+      },
+      authors: {
+        [`${MAIN}..origin/feature/x`]: answered(new Map([['docs/plans/x1.md', 'Ada'], ['docs/plans/x2.md', 'Max Albrecht']])),
+        [`${MAIN}..origin/idea/broken`]: failed(),
+      },
+    });
+    const read = await readBranchPlans(refs, storeOf(), input);
+    expect(read.ok && read.value.map((plan) => [plan.path, 'author' in plan ? plan.author : 'absent'])).toEqual([
+      ['docs/plans/x1.md', 'Ada'],
+      ['docs/plans/x2.md', 'Max Albrecht'],
+      ['docs/plans/x3.md', ''],
+      ['docs/plans/b.md', 'absent'],
+    ]);
+    expect(refs.asked.filter((line) => line.startsWith('authors '))).toEqual([
+      `authors ${MAIN}..origin/feature/x docs/plans/`,
+      `authors ${MAIN}..origin/idea/broken docs/plans/`,
+    ]);
+  });
+
   it('answers none with no prefix and none with no branch, and fails where a listing or the parse fails', async () => {
     expect(await readBranchPlans(refsOf({}), storeOf(), { ...input, prefixes: [] })).toEqual(answered([]));
     expect(await readBranchPlans(refsOf({ tips: answered([{ branch: 'main', sha: MAIN }]) }), storeOf(), input)).toEqual(answered([]));
@@ -135,25 +174,35 @@ describe('readDeliveredInputs', () => {
 });
 
 describe('readSprints', () => {
-  it('parses the sprint files under active/ and skips one that is not a sprint', async () => {
+  it('parses the shown sprint files at the top of the directory and skips one that is not a sprint', async () => {
     const refs = refsOf({
       trees: {
-        'origin/main docs/sprints/active': answered([
-          md('docs/sprints/active/2026-W45-s.md', '1'.repeat(40)),
-          md('docs/sprints/active/README.md', '2'.repeat(40)),
-          md('docs/sprints/active/gone.md', '3'.repeat(40)),
+        'origin/main docs/sprints': answered([
+          md('docs/sprints/2026-W45-s.md', '1'.repeat(40)),
+          md('docs/sprints/2026-W46-p.md', '4'.repeat(40)),
+          md('docs/sprints/2026-W40-c.md', '5'.repeat(40)),
+          md('docs/sprints/README.md', '2'.repeat(40)),
+          md('docs/sprints/gone.md', '3'.repeat(40)),
         ]),
       },
-      blobs: { ['1'.repeat(40)]: '## Status\n\n- **State:** Active\n', ['2'.repeat(40)]: '# Readme\n' },
+      blobs: {
+        ['1'.repeat(40)]: '## Status\n\n- **State:** Active\n',
+        ['4'.repeat(40)]: '## Status\n\n- **State:** Planning\n',
+        ['5'.repeat(40)]: '## Status\n\n- **State:** Closed\n',
+        ['2'.repeat(40)]: '# Readme\n',
+      },
     });
     const read = await readSprints(refs, 'origin/main', 'docs/sprints/');
-    expect(read.ok && read.value.map(({ path, sprint }) => [path, sprint.slug, sprint.phase])).toEqual([['docs/sprints/active/2026-W45-s.md', 's', 'Active']]);
+    expect(read.ok && read.value.map(({ path, sprint }) => [path, sprint.slug, sprint.phase])).toEqual([
+      ['docs/sprints/2026-W45-s.md', 's', 'Active'],
+      ['docs/sprints/2026-W46-p.md', 'p', 'Planning'],
+    ]);
   });
 
   it('answers none for an empty directory, and fails where the listing or the blobs cannot be read', async () => {
-    expect(await readSprints(refsOf({ trees: { 'origin/main docs/sprints/active': answered([]) } }), 'origin/main', 'docs/sprints')).toEqual(answered([]));
+    expect(await readSprints(refsOf({ trees: { 'origin/main docs/sprints': answered([]) } }), 'origin/main', 'docs/sprints')).toEqual(answered([]));
     expect((await readSprints(refsOf({}), 'origin/main', 'docs/sprints')).ok).toBe(false);
-    const listed = { 'origin/main docs/sprints/active': answered([md('docs/sprints/active/s.md', '1'.repeat(40))]) };
+    const listed = { 'origin/main docs/sprints': answered([md('docs/sprints/s.md', '1'.repeat(40))]) };
     expect((await readSprints(refsOf({ trees: listed, blobsFail: true }), 'origin/main', 'docs/sprints')).ok).toBe(false);
   });
 });
@@ -180,5 +229,14 @@ describe('readStories', () => {
 
   it('fails where the listing cannot be read', async () => {
     expect((await readStories(refsOf({}), 'origin/main', 'docs/stories/', 'jira')).ok).toBe(false);
+  });
+
+  it('answers none for an empty directory, skips a story whose blob is absent, and fails where the blobs cannot be read', async () => {
+    const empty = await readStories(refsOf({ trees: { 'origin/main docs/stories/': answered([]) } }), 'origin/main', 'docs/stories/', 'jira');
+    expect(empty.ok && [empty.value.live, empty.value.archived]).toEqual([[], []]);
+    const listed = { 'origin/main docs/stories/': answered([md('docs/stories/s/STORY-s.md', '1'.repeat(40))]) };
+    const absent = await readStories(refsOf({ trees: listed }), 'origin/main', 'docs/stories/', 'jira');
+    expect(absent.ok && absent.value.live).toEqual([]);
+    expect((await readStories(refsOf({ trees: listed, blobsFail: true }), 'origin/main', 'docs/stories/', 'jira')).ok).toBe(false);
   });
 });

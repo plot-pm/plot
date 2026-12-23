@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page } from 'playwright';
-import { openCatalogue, board as buildBoard, fleet as buildFleet, story as buildStory, type Catalogue } from '../catalogue/index.js';
-import type { TicketLaneGroups, TicketLaneRow } from '../../src/contract/schema.js';
-import { withTicketFacts } from '../catalogue/ticket-lanes.js';
+import { openCatalogue, board as buildBoard, card, column, fleet as buildFleet, story as buildStory, type Catalogue } from '../catalogue/index.ts';
+import type { TicketLaneGroups, TicketLaneRow } from '../../src/contract/schema.ts';
+import { withTicketFacts } from '../catalogue/ticket-lanes.ts';
 
 /**
  * THE DISCOVERY GROUPS HAVE A TOGGLE — the browser half. What each group shows
@@ -32,7 +32,14 @@ const TICKETS: TicketLaneGroups = {
 
 // 2 active + 6 done: eight stories; Done shows five and pages the rest behind [+].
 const STORY_LANES = [
-  { lane: 'Active' as const, stories: [buildStory({ slug: 'berry', title: 'Berry story' }), buildStory({ slug: 'plum', title: 'Plum story' })] },
+  // Berry was created first and updated last: an order by activity puts it first, an order by age puts plum first.
+  {
+    lane: 'Active' as const,
+    stories: [
+      buildStory({ slug: 'berry', title: 'Berry story', created: '2026-12-01', updated: '2026-12-19' }),
+      buildStory({ slug: 'plum', title: 'Plum story', created: '2026-12-10', updated: '2026-12-11' }),
+    ],
+  },
   {
     lane: 'Done' as const,
     stories: Array.from({ length: 6 }, (_, i) => buildStory({ slug: `done-${i}`, title: `Done story ${i}`, status: 'done' })),
@@ -91,6 +98,39 @@ describe('the Discovery groups have a toggle', () => {
       expect(await group(page, 'stories').innerText()).toBe('Stories (8)');
     } finally {
       await page.close();
+    }
+  });
+
+  it('shows a lane\'s stories and a column\'s plans newest-created first', async () => {
+    const page = await open();
+    try {
+      const stories = () => page.locator('[id^="story-"]').evaluateAll((els) => els.map((e) => e.id));
+      await expect.poll(async () => (await stories()).filter((id) => id === 'story-berry' || id === 'story-plum'))
+        .toEqual(['story-plum', 'story-berry']);
+    } finally {
+      await page.close();
+    }
+    // Apple was written first and changed phase last; pear the other way round.
+    const plans = await cat.open('an-empty-estate', {
+      over: {
+        board: buildBoard({
+          columns: [column({
+            phase: 'Development',
+            cards: [
+              card({ slug: 'apple', title: 'Apple', path: 'docs/plans/2026-12-01-apple.md', created: '2026-12-01', phaseDate: '2026-12-19' }),
+              card({ slug: 'pear', title: 'Pear', path: 'docs/plans/2026-12-10-pear.md', created: '2026-12-10', phaseDate: '2026-12-11' }),
+            ],
+          })],
+        }),
+        fleet: buildFleet(),
+      },
+      tab: 'board',
+    });
+    try {
+      await expect.poll(() => plans.locator('[id^="plan-"]').evaluateAll((els) => els.map((e) => e.id)), { timeout: 10_000 })
+        .toEqual(['plan-pear', 'plan-apple']);
+    } finally {
+      await plans.close();
     }
   });
 

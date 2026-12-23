@@ -28,21 +28,21 @@
 #
 # BUNDLE EVIDENCE. A bundle `board/<name>.mjs` counts when one of two holds in
 # HEAD: the built file skills/plot/scripts/board/<name>.mjs exists, or
-# `packages/board/build.mjs` declares it and the declaration's entry source
+# `packages/board/build.ts` declares it and the declaration's entry source
 # exists. A PR carries no built bundle (`check-no-bundle-diff.sh`), and main
 # builds every declared bundle after the merge, so the declaration is the
 # evidence a PR can carry. A declaration is a `const shipped<Name>` path to
 # skills/plot/scripts/board/<name>.mjs plus an esbuild call whose `entryPoints`
 # path and `outfile` (a `const` bound to dist/<name>.mjs) name the same bundle.
-# A `build.mjs` that is absent, or in which no declaration parses, fails the
+# A `build.ts` that is absent, or in which no declaration parses, fails the
 # gate rather than reading as "nothing declared". The parser is
 # `read_declared_bundles` in `lib-declared-bundles.sh`, sourced by this script
 # and by `check-helper-table.sh` — one parser, because a second one drifts
-# when `build.mjs` changes shape.
+# when `build.ts` changes shape.
 #
 # THE NAME IS THE BACKTICKED TOKEN in the first cell, as `check-helper-table.sh`
 # reads it, so `` `x.sh` (sourced) `` names `x.sh`. A table row whose first cell
-# holds no backticked `.sh` or `.mjs` name fails. The bundle rows
+# holds no backticked `.sh`, `.mjs` or `.ts` name fails. The bundle rows
 # (`board/*.mjs`) share the table, have no Kind, and are not counted.
 #
 # THE TABLE ENDS AT ITS FIRST NON-TABLE LINE. A `.sh` row anywhere else in the
@@ -91,7 +91,7 @@ rows() {
     intable && /^\|[- |]+\|?$/ { next }
     intable && /^\|/ {
       name = token($2)
-      if (name ~ /\.mjs$/) next
+      if (name ~ /\.(mjs|ts)$/) next
       if (name !~ /\.sh$/) { print "!" NR ": the first cell names no backticked .sh script: " trim($2); next }
       kind = tolower(trim($(NF - 3)))
       if (NF != headerCells && index(known, " " kind " ") == 0) {
@@ -121,7 +121,7 @@ $errs"
 declared=""
 declared_read=0
 
-# True when board/<name>.mjs is built in HEAD, or declared in build.mjs with an
+# True when board/<name>.mjs is built in HEAD, or declared in build.ts with an
 # entry source that exists in HEAD.
 bundle_holds() { # <path as named in Replaced by>
   local b entry
@@ -187,7 +187,7 @@ report() { # <label> <before-rev> <before-desc>
   if [ -n "$bad" ]; then
     echo "check-decision-count: kind changed without evidence in Replaced by:" >&2
     printf '%s\n' "$bad" | sed 's/^/  /' >&2
-    echo "  launcher and readings need a .mjs bundle built under skills/plot/scripts/ or declared in packages/board/build.mjs with its entry source; paired needs a rules/*.ts file under packages/domain/src/ and a *.corpus.test.ts file under packages/domain/corpus/, both in HEAD." >&2
+    echo "  launcher and readings need a .mjs bundle built under skills/plot/scripts/ or declared in packages/board/build.ts with its entry source; paired needs a rules/*.ts file under packages/domain/src/ and a *.corpus.test.ts file under packages/domain/corpus/, both in HEAD." >&2
     return 1
   fi
   if [ "$after" -gt "$before" ]; then

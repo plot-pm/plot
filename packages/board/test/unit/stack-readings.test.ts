@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readingsFrom } from '../../src/server/entry/stack-readings.js';
+import { readingsFrom } from '../../src/server/entry/probe-readings.ts';
 import { proposeCi, proposeDefaultBranch } from '@plot-pm/domain/rules/stack';
 
 /**
@@ -120,5 +120,17 @@ describe('readingsFrom — which bb answers', () => {
 
   it('reads a Bitbucket report from a probe with no bb fields as not asked', () => {
     expect(readingsFrom({ git_host: 'bitbucket' }).bbVersionLine).toBeNull();
+  });
+});
+
+describe('readingsFrom — the shipped Node floor', () => {
+  it('carries the probe\'s `node_shipped_floor` as a reading', () => {
+    expect(readingsFrom({ node_shipped_floor: '22.18.0' }).nodeShippedFloor).toBe('22.18.0');
+  });
+
+  it('leaves the reading absent where the probe reported none', () => {
+    expect('nodeShippedFloor' in readingsFrom({})).toBe(false);
+    expect('nodeShippedFloor' in readingsFrom({ node_shipped_floor: '' })).toBe(false);
+    expect('nodeShippedFloor' in readingsFrom({ node_shipped_floor: 22.18 })).toBe(false);
   });
 });

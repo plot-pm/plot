@@ -1,5 +1,5 @@
-import type { ItemStatus } from '../entities/sprint.js';
-import type { SprintOwner } from './issue-source.js';
+import type { ItemStatus } from '../entities/sprint.ts';
+import type { SprintOwner } from './issue-source.ts';
 
 /**
  * Compares a Plot sprint's items against a tracker Release's issues.

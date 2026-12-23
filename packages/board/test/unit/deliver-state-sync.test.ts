@@ -8,7 +8,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, re
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { run } from '../../src/server/entry/deliver.js';
+import { run } from '../../src/server/entry/deliver.ts';
 
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../skills/plot/scripts');
 const PLAN = 'docs/plans/2026-10-17-p.md';
@@ -34,7 +34,7 @@ describe('a delivery asks for the sync PR as the command caller', () => {
       writeFileSync(file, '#!/usr/bin/env bash\necho "summary: tracker=none"\n');
       chmodSync(file, 0o755);
     }
-    // Where `build.mjs` ships the bundle: `skills/plot/scripts/board/`.
+    // Where `build.ts` ships the bundle: `skills/plot/scripts/board/`.
     const sync = path.join(scripts, 'board', 'plot-state-sync.mjs');
     mkdirSync(path.dirname(sync), { recursive: true });
     rmSync(sync, { force: true });

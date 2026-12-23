@@ -9,7 +9,7 @@ import {
   predictedLimit,
   unknownLimit,
   type LimitReading,
-} from '../src/entities/limit.js';
+} from '../src/entities/limit.ts';
 
 /**
  * What a connector answers about its own limit, and how well it knows it.

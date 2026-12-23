@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import http from 'node:http';
-import { readConfig, type BuildBoardOptions } from './board.js';
-import { readRunState } from './board-run.js';
+import { readAgentSettings, readConfig, type BuildBoardOptions } from './board.ts';
+import { agentSettingsBlock } from '@plot-pm/domain/rules/adoption';
+import { readRunState } from './board-run.ts';
 import {
   IMPLEMENT_COMMAND_KEY,
   IMPLEMENT_TIMEOUT_MS,
@@ -14,7 +15,7 @@ import {
   readImplementBranch,
   startImplement,
   type ImplementStartFailure,
-} from '@plot-pm/fleet/shared/implement-run';
+} from './implement-run.ts';
 
 export {
   IMPLEMENT_COMMAND_KEY,
@@ -29,15 +30,20 @@ export {
   startImplement,
   type ImplementStartFailure,
 };
-import { bodyBranch, briefBranchOf, nothingStartableDetail, startReadingFromPulses } from '@plot-pm/fleet/shared/dispatch-command';
-import type { DispatchReadingFor, NamedBranchRefusal } from '@plot-pm/domain/rules/auto-dispatch';
-import { originPlanHome } from '@plot-pm/fleet/shared/origin-desk';
-import { readAllBriefSpent, removeBriefSpent } from '@plot-pm/fleet/shared/brief-spent';
+import {
+  bodyBranch,
+  briefBranchOf,
+  noPulseReading,
+  nothingStartableDetail,
+  type DispatchReadingFor,
+  type NamedBranchRefusal,
+} from './dispatch-reading.ts';
+import { originPlanHome } from './origin-plan-home.ts';
+import { readAllBriefSpent, removeBriefSpent } from './brief-spent.ts';
 import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
-import { lastCompletePulseFor, pulseCompleteFor, pulseFor } from './fleet.js';
-import { isSameOrigin, readJsonBody, SLUG_RE } from './dispatch.js';
-import { lastLines, usableCommand, type IdeaState } from './idea.js';
-import { localCapability } from './controllers/caller.js';
+import { isSameOrigin, readJsonBody, SLUG_RE } from './http.ts';
+import { lastLines, usableCommand, type IdeaState } from './idea.ts';
+import { localCapability } from './controllers/caller.ts';
 
 /**
  * Preparing an approved plan for implementation — the route behind the board's
@@ -74,6 +80,8 @@ import { localCapability } from './controllers/caller.js';
 export type ImplementRefusal =
   /** No `Implement command` is configured, so no agent can be started. */
   | 'no-implement-command'
+  /** The agent settings record an install that does not exist, so a session would refuse every script call. */
+  | 'agent-settings-stale'
   /** The plan's only unsettled branches wait on an open prerequisite. */
   | 'nothing-startable'
   /** The body names a branch the pulse does not show as startable for the plan. */
@@ -174,11 +182,37 @@ export const implementStatus = (opts: BuildBoardOptions, slug: string): Implemen
 export interface ImplementDeps {
   /** The configured `Implement command`. */
   config?: (opts: BuildBoardOptions, key: string, fallback: string) => string;
-  /** What to do about starting a plan; `startReadingFromPulses` over the board's pulses where absent. */
-  startReading?: (opts: BuildBoardOptions, slug: string, branch?: string) => DispatchReadingFor;
+  /** What to do about starting a plan; {@link noPulseReading} where absent. */
+  startReading?: (opts: BuildBoardOptions, slug: string, branch?: string, missingBriefs?: ReadonlySet<string>) => DispatchReadingFor;
+  /** Which of a plan's startable branches have no brief on origin; none is read where absent. */
+  briefs?: (opts: BuildBoardOptions, slug: string) => BriefsRead | null;
   /** The sprint branch the plan lives on, `''` for the default branch; {@link planHomeOf} where absent. */
   home?: (opts: BuildBoardOptions, slug: string, branch: string | null) => Promise<string>;
 }
+
+/** The startable branches of a plan whose brief is absent, and those whose brief was not read. */
+export interface BriefsRead {
+  readonly absent: ReadonlySet<string>;
+  readonly unread: ReadonlySet<string>;
+}
+
+/**
+ * The refusal detail for a `briefed` reading: every startable branch already
+ * has its brief, and a branch whose brief was not read is named apart.
+ *
+ * @param branches - the startable branches.
+ * @param unread - the branches whose brief was not read.
+ * @returns the detail.
+ */
+export const briefedDetail = (branches: readonly string[], unread: ReadonlySet<string>): string => {
+  const briefed = branches.filter((b) => !unread.has(b));
+  const notRead = branches.filter((b) => unread.has(b));
+  const parts = [
+    ...(briefed.length > 0 ? [`every startable branch has its brief (${briefed.join(', ')}); dispatch the plan to start it`] : []),
+    ...(notRead.length > 0 ? [`the brief of ${notRead.join(', ')} could not be read; ask again or name the branch`] : []),
+  ];
+  return `nothing to brief: ${parts.join('; ')}`;
+};
 
 /**
  * The sprint branch a plan lives on, read on origin by `originPlanHome`: the
@@ -211,6 +245,7 @@ export const planHomeOf = (opts: BuildBoardOptions, slug: string, branch: string
  * | cross-origin | any page can POST to localhost; the binding cannot cover that |
  * | malformed slug | the value reaches a skill that finds a plan by it; a non-slug is a caller bug |
  * | `no-implement-command` | no script can do `/plot-implement`'s judgement; accepting the click and doing nothing is the silent failure |
+ * | `agent-settings-stale` | the agent settings record an install that no longer exists, so the session refuses every script call and stops; the same reading disables the button |
  */
 export async function handleImplement(
   req: http.IncomingMessage,
@@ -278,13 +313,22 @@ export async function handleImplement(
     return;
   }
 
+  // Read on every request, so an install removed after the page loaded refuses here.
+  const stale = agentSettingsBlock(await readAgentSettings(opts));
+  if (stale !== '') {
+    refuse(409, 'agent-settings-stale', slug, stale);
+    return;
+  }
+
   // ONE SPAWN, SHARED WITH `/api/dispatch`. This route used to hold its own
   // copy; the two drifted in the one way that mattered — only this one wrote
   // the state file the status route reads — so the child belongs to
   // `startImplement` and both callers get the same log, bound and recording.
-  const reading = (
-    deps.startReading ?? ((o, s, b) => startReadingFromPulses(pulseFor(o), pulseCompleteFor(o), lastCompletePulseFor(o), s, b))
-  )(opts, slug, named.branch);
+  // A BRANCHLESS RUN BRIEFS THE FIRST BRANCH WITH NO BRIEF. The absent briefs
+  // pick it; a brief that was not read picks nothing, because an unread ref is
+  // not an absent brief.
+  const briefs = named.branch === undefined && deps.briefs !== undefined ? deps.briefs(opts, slug) : null;
+  const reading = (deps.startReading ?? ((_o, s, b) => noPulseReading(s, b)))(opts, slug, named.branch, briefs?.absent);
   if (reading.kind === 'pulse-partial') {
     refuse(409, 'pulse-partial', slug, reading.detail);
     return;
@@ -295,6 +339,10 @@ export async function handleImplement(
   }
   if (reading.kind === 'held') {
     refuse(409, 'nothing-startable', slug, nothingStartableDetail(reading));
+    return;
+  }
+  if (reading.kind === 'briefed') {
+    refuse(409, 'nothing-startable', slug, briefedDetail(reading.branches, briefs?.unread ?? new Set()));
     return;
   }
   const branch = briefBranchOf(reading);

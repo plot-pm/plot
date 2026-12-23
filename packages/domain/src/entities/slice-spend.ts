@@ -1,23 +1,5 @@
 import { z } from 'zod';
-
-/**
- * The four counters as they are written to the record.
- *
- * **FOUR KEYS, AND THE KEY SET IS THE CONTRACT.** No summed fifth field is
- * written, and a test asserts the key set rather than the values — prose cannot
- * catch a total appearing beside them, which is a two-line change no review
- * would flag. See `rules/slice-tokens.ts` for the measurement that forbids it:
- * cache reads are 99.36% of a naive total, so a four-field sum is a cache-read
- * count wearing a cost's name.
- */
-export const TokenCountsSchema = z
-  .object({
-    inputTokens: z.number().nonnegative(),
-    outputTokens: z.number().nonnegative(),
-    cacheCreationTokens: z.number().nonnegative(),
-    cacheReadTokens: z.number().nonnegative(),
-  })
-  .strict();
+import { TokenCountsSchema } from './token-counts.ts';
 
 /**
  * One finished slice's seal line — the whole-run sum `recordSliceSpend` takes
@@ -129,7 +111,6 @@ export type SliceSpendRun = z.infer<typeof SliceSpendRunSchema>;
 export const SliceSpendSchema = z.union([SliceSpendSealSchema, SliceSpendRunSchema]);
 
 export type SliceSpend = z.infer<typeof SliceSpendSchema>;
-export type TokenCountsRecord = z.infer<typeof TokenCountsSchema>;
 
 /**
  * Parses one line of the record, or null where it is not one.
@@ -175,3 +156,5 @@ export const encodeSliceSpend = (record: SliceSpend): string => JSON.stringify(r
  * @returns `true` for a run line, `false` for a seal line.
  */
 export const isRunLine = (record: SliceSpend): record is SliceSpendRun => 'kind' in record;
+
+export { TokenCountsSchema, type TokenCountsRecord } from './token-counts.ts';

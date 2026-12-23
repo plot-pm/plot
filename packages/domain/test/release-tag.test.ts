@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { releasePr, releaseTag, type ReleasePrRow, type ReleaseTagPrRow } from '../src/rules/release-tag.js';
+import { releasePr, releaseTag, type ReleasePrRow, type ReleaseTagPrRow } from '../src/rules/release-tag.ts';
 
 const row = (repo: string, number: number, deferred = false): ReleasePrRow => ({
   reference: { repo, number },

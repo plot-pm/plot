@@ -1,4 +1,4 @@
-import { commitDirs, gitCallsWhere } from './main-checkout-write.js';
+import { commitDirs, gitCallsWhere } from './main-checkout-write.ts';
 
 /** The `git add` arguments that name the whole tree rather than a pathspec. */
 export const TREE_FLAGS: readonly string[] = ['-A', '--all', '-a', '.', '-u', '--update'];

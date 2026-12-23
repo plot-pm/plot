@@ -1,6 +1,6 @@
-import { checksUnaskable, planRoute } from '@plot-pm/domain';
+import { planRoute } from '@plot-pm/domain/rules/plan-reference';
 import type { Ref } from '@plot-pm/domain/entities/card-facts';
-import type { Board, Card, StoryCard } from '../../contract/schema.js';
+import type { Board, Card, StoryCard } from '../../contract/schema.ts';
 
 /**
  * The board-server route that renders a story's own file — or "" where the
@@ -22,11 +22,9 @@ export function storyHref(story: Pick<StoryCard, 'slug' | 'path'>): string {
 /**
  * Whether the host could not report checks for ANY pull request on this board.
  *
- * THE RULE IS THE DOMAIN'S; THIS ONLY COLLECTS. `checksUnaskable` decides —
- * including that an EMPTY set is not a refusal, because a board that has not
- * fetched yet has no evidence either way and a warning there would be
- * permanent on a first load. All this does is flatten the columns into the
- * readings that rule takes.
+ * Every PR reading must be `unknown`. An EMPTY set is not a refusal, because
+ * a board that has not fetched yet has no evidence either way and a warning
+ * there would be permanent on a first load.
  *
  * It reads every card's PRs rather than a sample: a service-level claim has to
  * be true of every reading the board holds, and a sample would let one green
@@ -36,15 +34,10 @@ export function storyHref(story: Pick<StoryCard, 'slug' | 'path'>): string {
  * @param board - the board payload as it arrived.
  * @returns true when there are PRs and the host answered `unknown` for all.
  */
-export function checksUnaskableOn(board: Pick<Board, 'columns'>): boolean {
-  return checksUnaskable(
-    board.columns.flatMap((column) =>
-      column.cards.flatMap((card) =>
-        card.prs.map((pr) => ({ checks: pr.checks, mergeable: pr.mergeable })),
-      ),
-    ),
-  );
-}
+export const checksUnaskableOn = (board: Pick<Board, 'columns'>): boolean => {
+  const checks = board.columns.flatMap((column) => column.cards.flatMap((card) => card.prs.map((pr) => pr.checks)));
+  return checks.length > 0 && checks.every((one) => one === 'unknown');
+};
 
 /** The board's lookups for the items a card names, each by its identifier. */
 export interface BoardLinks {

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { type Page } from 'playwright';
-import { openCatalogue, type Catalogue } from '../catalogue/index.js';
+import { type Page, type Route } from 'playwright';
+import { openCatalogue, type Catalogue } from '../catalogue/index.ts';
 
 // The board at phone width, one `it` per surface, all against the scenario
 // `the-board-at-phone-width`. The plan `the-board-fits-a-phone-screen` names the
@@ -23,6 +23,15 @@ const overflowingChildren = (page: Page, container: string): Promise<string[]> =
     return out;
   }, container);
 
+/** One listed extension, so the header holds the most tabs it can show: Discovery, Planning and the extension's tab. */
+const ONE_EXTENSION = {
+  '**/api/extensions': (route: Route) =>
+    route.fulfill({ json: { extensions: [{ id: 'delivery', label: 'Delivery', client: true }] } }),
+  // The board ships no Delivery renderer, so the listed tab shows only with its own client.
+  '**/api/ext/delivery/client.js': (route: Route) =>
+    route.fulfill({ contentType: 'text/javascript', body: 'export const mount = (el) => { el.textContent = "outside delivery"; };\n' }),
+};
+
 describe('the board fits a phone screen (real browser renders the shipped artifact)', () => {
   let cat: Catalogue;
 
@@ -34,7 +43,7 @@ describe('the board fits a phone screen (real browser renders the shipped artifa
   });
 
   it('Header: every view tab stays inside the viewport at 320 px with a 20 px root font, and a click selects it', async () => {
-    const page = await cat.open('the-board-at-phone-width', { tab: 'planning', viewport: NARROW });
+    const page = await cat.open('the-board-at-phone-width', { tab: 'planning', viewport: NARROW, route: ONE_EXTENSION });
     try {
       const tabs = page.locator('nav[aria-label="Views"] button');
       await tabs.first().waitFor({ timeout: 10_000 });
@@ -81,113 +90,6 @@ describe('the board fits a phone screen (real browser renders the shipped artifa
       for (const t of titles.filter((x) => x.cut)) expect(t.title).toBe(t.text);
     } finally {
       await page.close();
-    }
-  });
-
-  it('Delivery: at 375 and 320 px, no page scroll, no content past its card, and every work-grid status pill shows whole inside its cell, and a branch name stays on one line', async () => {
-    for (const viewport of [PHONE, NARROW]) {
-      const page = await cat.open('the-board-at-phone-width', { tab: 'delivery', viewport });
-      try {
-        await page.locator('.delivery-card').first().waitFor({ timeout: 10_000 });
-        // The shapes the scenario adds for this case, so the edge walk has something to catch.
-        await page.locator('[data-agent-sprint]').first().waitFor({ timeout: 10_000 });
-        await page.locator('[data-item-links] a[href$="bug/main-repair-0a4fed7b6afc"]').first().waitFor({ timeout: 10_000 });
-        const workPills = page.locator('[data-row-cell="status"] [data-status-pill]');
-        const pillsPerCell = await page.locator('[data-row-cell="status"]').evaluateAll((cells) =>
-          cells.map((cell) => cell.querySelectorAll('[data-status-pill]').length));
-        expect(Math.max(...pillsPerCell)).toBeGreaterThanOrEqual(2);
-
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${viewport.width} px`)
-          .toBeLessThanOrEqual(0);
-        // A card's `overflow-hidden` hides an element from the page scroll; the per-card walk does not.
-        expect(await overflowingChildren(page, '.delivery-card'), `${viewport.width} px`).toEqual([]);
-
-        // A fix that clips the pill instead of wrapping it fails here: every pill shows its whole words inside its cell.
-        const pills = await workPills.evaluateAll((els) => els.map((el) => {
-          const r = el.getBoundingClientRect();
-          const cell = el.closest('[data-row-cell="status"]')!.getBoundingClientRect();
-          return {
-            word: el.getAttribute('data-status-pill') ?? '',
-            text: (el.textContent ?? '').trim(),
-            shown: r.width > 0 && el.scrollWidth <= el.clientWidth,
-            inside: r.right <= cell.right + 0.5,
-          };
-        }));
-        for (const p of pills) expect({ ...p, width: viewport.width }).toEqual({ word: p.word, text: p.word, shown: true, inside: true, width: viewport.width });
-
-        // A Release plan row takes two lines: the name on the first, and phase, strip, owner and menu on the second.
-        // `[data-plan-row]` also marks plan heads outside the Release table, so the walk reads the table only.
-        const planRows = await page.locator('[data-plan-table] [data-plan-row]').evaluateAll((els) => els.map((el) => {
-          const box = (sel: string) => {
-            const found = el.querySelector(sel);
-            if (found === null) return null;
-            const r = found.getBoundingClientRect();
-            return { top: r.top, width: r.width };
-          };
-          return {
-            plan: el.getAttribute('data-plan-row') ?? '',
-            name: box('.delivery-release-plan'),
-            phase: box('[data-plan-phase-chip]'),
-            strip: box('[data-plan-strip]'),
-            owner: box('[data-plan-owner]'),
-            menu: box('[data-row-cell="do"] button'),
-            scroll: el.scrollWidth - el.clientWidth,
-          };
-        }));
-        // An empty walk passes every check below, so the scenario's plan row must be there, with every part shown.
-        // A fix that hides a part passes the shared-line check and fails here.
-        const long = planRows.find((r) => r.plan === 'a-release-plan-row-takes-two-phone-lines');
-        expect(long, `${viewport.width} px`).toBeDefined();
-        for (const part of [long!.name, long!.phase, long!.strip, long!.owner, long!.menu]) expect(part?.width ?? 0, `${viewport.width} px`).toBeGreaterThan(0);
-        // A plan with no phase or no owner renders no chip or no owner, so each row is checked over the parts it has.
-        for (const r of planRows) {
-          const at = `${r.plan} at ${viewport.width} px`;
-          expect(r.scroll, at).toBeLessThanOrEqual(0);
-          const line = [r.phase, r.strip, r.owner, r.menu].filter((part) => part !== null && part.width > 0);
-          // A fix that puts everything on one overflowing line passes the shared-line check and fails here.
-          for (const part of line) expect(r.name!.top, at).toBeLessThan(part!.top);
-          for (const part of line) expect(Math.abs(part!.top - line[0]!.top), at).toBeLessThanOrEqual(4);
-        }
-
-        // A branch name truncates on one line, and its link's title keeps the whole name.
-        // The union also selects a branch link in Work items or Fleet that lacks `data-tuple-link`, by its title.
-        const branchLinks = await page.locator('a[data-tuple-link="branch"], a[title^="branch: "]').evaluateAll((els) => els.map((el) => {
-          const head = el.querySelector('[aria-hidden] > .truncate');
-          return {
-            branch: el.getAttribute('data-branch') ?? '',
-            tupleLink: el.getAttribute('data-tuple-link'),
-            title: el.getAttribute('title'),
-            text: (el.textContent ?? '').trim(),
-            height: el.getBoundingClientRect().height,
-            headCut: head !== null && head.scrollWidth > head.clientWidth,
-            headEllipsis: head === null ? null : getComputedStyle(head).textOverflow,
-          };
-        }));
-        // An empty walk passes every per-link check, so the scenario's five branch rows must each render a link.
-        expect(branchLinks.length, `${viewport.width} px`).toBeGreaterThanOrEqual(5);
-        for (const l of branchLinks) {
-          const at = `${l.branch} at ${viewport.width} px`;
-          expect(l.tupleLink, at).toBe('branch');
-          // One line is about 24 px; a wrapped name measured 47 px.
-          expect(l.height, at).toBeLessThanOrEqual(28);
-          // Absent is not false: a branch link with no title fails here.
-          expect(l.title, at).toBe(`branch: ${l.branch}`);
-        }
-        // A fix that hides the tail passes the height check and fails here: the visible text still ends in the 12-character tail.
-        // `bug/main-repair-0a4fed7b6afc` renders as an elided segment; `bug/a-release-plan-row-takes-two-lines` has no segment, so it renders through `FoldedLabel` and measured 47 px before the fix.
-        for (const name of ['bug/main-repair-0a4fed7b6afc', 'bug/a-release-plan-row-takes-two-lines']) {
-          const link = branchLinks.find((l) => l.branch === name);
-          expect(link, `${name} at ${viewport.width} px`).toBeDefined();
-          expect(link!.text.endsWith(name.slice(-12)), `${link!.text} at ${viewport.width} px`).toBe(true);
-        }
-        // A fix that clips the whole label with no ellipsis passes both checks above and fails here.
-        const folded = branchLinks.find((l) => l.branch === 'bug/a-release-plan-row-takes-two-lines')!;
-        expect({ cut: folded.headCut, ellipsis: folded.headEllipsis, width: viewport.width })
-          .toEqual({ cut: true, ellipsis: 'ellipsis', width: viewport.width });
-        for (const l of branchLinks.filter((x) => x.headCut)) expect(l.headEllipsis, `${l.branch} at ${viewport.width} px`).toBe('ellipsis');
-      } finally {
-        await page.close();
-      }
     }
   });
 

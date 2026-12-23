@@ -12,12 +12,12 @@ import {
   validRecordKey,
   validVersion,
   type ReleaseFinishRecord,
-} from '../src/entities/release-finish-record.js';
+} from '../src/entities/release-finish-record.ts';
 import {
   releaseFinishRecordFile,
   releaseFinishRecordPath,
-} from '../src/adapters/release-finish-record/release-finish-record-file.js';
-import type { StateHome } from '../src/entities/state-home.js';
+} from '../src/adapters/release-finish-record/release-finish-record-file.ts';
+import type { StateHome } from '../src/entities/state-home.ts';
 
 const record = (over: Partial<ReleaseFinishRecord> = {}): ReleaseFinishRecord => ({
   v: RELEASE_FINISH_RECORD_VERSION,

@@ -2,8 +2,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseSprintFile, collectSprints } from '../../src/server/board.js';
-import { sprintMembership } from '../../src/server/fleet.js';
+import { parseSprintFile, collectSprints } from '../../src/server/board.ts';
 
 // EVERY TEMP PATH THIS FILE CREATES, REMOVED BY THE EXACT NAME `mkdtempSync`
 // RETURNED. This file created sandboxes and removed none, so each run left them
@@ -15,7 +14,7 @@ import { sprintMembership } from '../../src/server/fleet.js';
 // which is what a teardown racing a still-running child throws.
 //
 // Never a glob and never a prefix sweep over the shared temp directory.
-import { rmTree } from '../helpers.mjs';
+import { rmTree } from '../helpers.ts';
 const trackTemp = <T extends string>(dir: T): T => {
   trackedTempPaths.push(dir);
   return dir;
@@ -212,14 +211,14 @@ describe('parseSprintFile — members', () => {
 });
 
 describe('collectSprints — a slug naming no plan is reported, not dropped', () => {
-  /** Build a sprint directory with `active/<file>` and return its repoRoot + sprintDir. */
-  function withSprintDir(fileName: string, body: string): { repoRoot: string; sprintDir: string } {
+  /** Build a sprint directory holding `<file>` and return its repoRoot + sprintDir. */
+  const withSprintDir = (fileName: string, body: string): { repoRoot: string; sprintDir: string } => {
     const repoRoot = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), 'sprint-collect-')));
-    const activeDir = path.join(repoRoot, 'docs/sprints/active');
-    fs.mkdirSync(activeDir, { recursive: true });
-    fs.writeFileSync(path.join(activeDir, fileName), body, 'utf8');
+    const sprintDir = path.join(repoRoot, 'docs/sprints');
+    fs.mkdirSync(sprintDir, { recursive: true });
+    fs.writeFileSync(path.join(sprintDir, fileName), body, 'utf8');
     return { repoRoot, sprintDir: 'docs/sprints' };
-  }
+  };
 
   it('flags a member whose slug matches no known plan, keeping it in the list', async () => {
     const { repoRoot, sprintDir } = withSprintDir(
@@ -266,79 +265,40 @@ describe('collectSprints — a slug naming no plan is reported, not dropped', ()
   });
 });
 
-describe('sprintMembership — which active sprint claims each plan', () => {
-  /**
-   * A temp repo whose `docs/sprints/active/` holds one file per sprint. The real
-   * estate symlinks active sprints into that dir; a test can write the files
-   * directly, since `collectSprints` reads whatever is there and this map filters
-   * on the phase itself rather than trusting the directory.
-   */
-  function withSprints(files: Record<string, string>): { repoRoot: string; scriptsDir: string } {
-    const repoRoot = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), 'sprint-membership-')));
-    const activeDir = path.join(repoRoot, 'docs/sprints/active');
-    fs.mkdirSync(activeDir, { recursive: true });
-    for (const [name, body] of Object.entries(files)) {
-      fs.writeFileSync(path.join(activeDir, name), body, 'utf8');
-    }
-    return { repoRoot, scriptsDir: path.join(repoRoot, 'scripts') };
-  }
+describe('collectSprints — the sprint files decide, not the active/ index', () => {
+  /** A sprint directory holding one `2026-W51-fixture.md` in `state`, with no `active/` link. */
+  const unlinked = (state: string): { repoRoot: string; sprintDir: string } => {
+    const repoRoot = trackTemp(fs.mkdtempSync(path.join(os.tmpdir(), 'sprint-unlinked-')));
+    const sprintDir = path.join(repoRoot, 'docs/sprints');
+    fs.mkdirSync(sprintDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(sprintDir, '2026-W51-fixture.md'),
+      `# Sprint: Fixture\n\n## Status\n\n- **State:** ${state}\n\n### Must Have\n\n- [ ] [a-plan] x\n`,
+      'utf8',
+    );
+    return { repoRoot, sprintDir: 'docs/sprints' };
+  };
 
-  const ACTIVE = `## Status\n\n- **Phase:** Active\n`;
-  const CLOSED = `## Status\n\n- **Phase:** Closed\n`;
-
-  it('maps each member plan slug to the sprint that lists it', async () => {
-    // The sprint's own slug comes from its FILENAME (`\d{4}-W\d{2}-<slug>.md`),
-    // not its `# Sprint:` title — the same rule `parseSprintFile` follows.
-    const opts = withSprints({
-      '2026-W40-alpha.md':
-        `# Sprint: Alpha Title\n\n${ACTIVE}\n### Must Have\n\n- [ ] [plan-one] a\n- [ ] [plan-two] b\n`,
-    });
-    const map = await sprintMembership(opts);
-    expect(map.get('plan-one')).toBe('alpha');
-    expect(map.get('plan-two')).toBe('alpha');
-    // A plan no sprint lists is simply absent — the caller reads that as "".
-    expect(map.has('plan-three')).toBe(false);
+  it('returns one card with phase Planning for a Planning file with no active/ link', async () => {
+    const { repoRoot, sprintDir } = unlinked('Planning');
+    const sprints = await collectSprints(repoRoot, sprintDir);
+    expect(sprints.map((s) => [s.slug, s.phase])).toEqual([['fixture', 'Planning']]);
   });
 
-  it('ignores a Closed sprint left in the active dir — a stale link must not claim a row', async () => {
-    // `collectSprints` reads the active/ dir, which is a symlink index the estate
-    // curates. This function does not trust it: a Closed sprint reachable there by
-    // drift is excluded on its own phase, so the field never reads a commitment
-    // that has ended.
-    const opts = withSprints({
-      '2026-W40-live.md':
-        `# Sprint: Active One\n\n${ACTIVE}\n### Must Have\n\n- [ ] [live-plan] a\n`,
-      '2026-W39-gone.md':
-        `# Sprint: Closed One\n\n${CLOSED}\n### Must Have\n\n- [ ] [old-plan] b\n`,
-    });
-    const map = await sprintMembership(opts);
-    expect(map.get('live-plan')).toBe('live');
-    expect(map.has('old-plan')).toBe(false);
+  it('returns one card with phase Committed for a Committed file with no active/ link', async () => {
+    const { repoRoot, sprintDir } = unlinked('Committed');
+    expect((await collectSprints(repoRoot, sprintDir)).map((s) => s.phase)).toEqual(['Committed']);
   });
 
-  it('gives a plan two active sprints both list to the FIRST — deterministic', async () => {
-    // Two Active sprints are permitted (two teams, one train). The field records
-    // one sprint per row; the first to list a plan wins, matching the first-wins
-    // dedup the member list itself uses, so the answer does not depend on which
-    // way collectSprints happened to order the directory.
-    const opts = withSprints({
-      '2026-W40-first.md':
-        `# Sprint: First\n\n${ACTIVE}\n### Must Have\n\n- [ ] [shared-plan] a\n`,
-      '2026-W40-second.md':
-        `# Sprint: Second\n\n${ACTIVE}\n### Must Have\n\n- [ ] [shared-plan] a\n`,
-    });
-    const map = await sprintMembership(opts);
-    // Whichever sprint won, it is ONE of the two and stable across calls — the
-    // property that matters is that the map holds a single deterministic answer.
-    expect((await sprintMembership(opts)).get('shared-plan')).toBe(map.get('shared-plan'));
-    expect(['first', 'second']).toContain(map.get('shared-plan'));
+  it('returns none for a Closed file', async () => {
+    const { repoRoot, sprintDir } = unlinked('Closed');
+    expect(await collectSprints(repoRoot, sprintDir)).toEqual([]);
   });
 
-  it('is empty when no sprint is active — the caller then leaves every row unclaimed', async () => {
-    const opts = withSprints({
-      '2026-W39-closed.md':
-        `# Sprint: Closed\n\n${CLOSED}\n### Must Have\n\n- [ ] [some-plan] a\n`,
-    });
-    expect((await sprintMembership(opts)).size).toBe(0);
+  it('reads an Active sprint linked under active/ once, by its dated file', async () => {
+    const { repoRoot, sprintDir } = unlinked('Active');
+    fs.mkdirSync(path.join(repoRoot, sprintDir, 'active'));
+    fs.symlinkSync('../2026-W51-fixture.md', path.join(repoRoot, sprintDir, 'active', 'fixture.md'));
+    expect((await collectSprints(repoRoot, sprintDir)).map((s) => [s.slug, s.phase])).toEqual([['fixture', 'Active']]);
   });
 });

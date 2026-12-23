@@ -4,13 +4,11 @@ import { join } from 'node:path';
 
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
-import { buildActions } from '../src/adapters/build/build-actions.js';
-import { exportedIssue, githubIssueList } from '../src/adapters/host/github-issue-list.js';
-import { githubRuns } from '../src/adapters/host/github-runs.js';
-import type { ShellContext } from '../src/adapters/scripts.js';
-import { trackerGithub } from '../src/adapters/tracker/tracker-github.js';
-import { refusalKind } from '../src/rules/refusal.js';
-import { exchangeClient, readExchangeFixtures, startExchangeReplay, type ExchangeOverride, type ExchangeReplay } from './fixtures/github-exchange-replay.js';
+import { exportedIssue, githubIssueList } from '../src/adapters/host/github-issue-list.ts';
+import type { ShellContext } from '../src/adapters/scripts.ts';
+import { trackerGithub } from '../src/adapters/tracker/tracker-github.ts';
+import { refusalKind } from '../src/rules/refusal.ts';
+import { exchangeClient, readExchangeFixtures, startExchangeReplay, type ExchangeOverride, type ExchangeReplay } from './fixtures/github-exchange-replay.ts';
 
 const roots: string[] = [];
 const open: { replay: ExchangeReplay; cleanup: () => void }[] = [];
@@ -167,76 +165,5 @@ describe('the in-process issue listing', () => {
       number: 1, title: '', url: '', createdAt: '0001-01-01T00:00:00Z', assignees: [], issueType: { name: '' }, milestone: { title: '' }, updatedAt: '0001-01-01T00:00:00Z', state: '', closedAt: null,
     });
     expect(exportedIssue(null, 'closed')).toMatchObject({ issueType: null, milestone: null, closedAt: null, labels: [] });
-  });
-});
-
-describe('the in-process runsForSha', () => {
-  const SHA = runFixtures.get('several-workflows')?.sha as string;
-
-  it('picks every run for the commit, newest first, with the workflow names gh resolves', async () => {
-    // The recording holds no jobs exchanges; a failed or cancelled run's jobs read answers none.
-    const { api } = await clientOver('several-workflows', (sent) => (/\/actions\/runs\/\d+\/jobs/.test(sent.path) ? { status: 200, body: { jobs: [] } } : null));
-    const build = buildActions(hostThat('exit 9'), api);
-    const read = await build.runsForSha('main', SHA);
-    expect(read.ok && read.value.map((r) => [r.workflow, r.conclusion])).toEqual([
-      ['CI', 'success'], ['Board', 'failure'], ['Release', null], ['CI', 'cancelled'], ['Board', 'action_required'], ['Release', 'skipped'], ['', 'neutral'],
-    ]);
-    expect(build.lastRefusal()).toBeNull();
-    expect(build.lastHostRefusal()).toBeNull();
-  });
-
-  it('a refused request answers unaskable with GitHub’s message, as a failing gh does', async () => {
-    const { api } = await clientOver(null, () => ({ status: 403, body: { message: SECONDARY }, headers: { 'Retry-After': '30' } }));
-    const build = buildActions(hostThat('exit 9'), api);
-    expect(await build.runsForSha('main', SHA)).toEqual({ ok: false, why: 'unaskable', reason: SECONDARY });
-    expect(build.lastRefusal()).toBe(SECONDARY);
-    expect(build.lastHostRefusal()).toEqual({ kind: 'secondary', said: SECONDARY, waitMs: 30_000 });
-  });
-
-  it('a script read after an in-process one reports the script’s refusal again', async () => {
-    const { api } = await clientOver(null, () => ({ status: 502, body: { message: 'down' } }));
-    const build = buildActions(hostThat('echo boom >&2; exit 1'), api);
-    await build.runsForSha('main', SHA);
-    expect(build.lastRefusal()).toMatch(/down/);
-    expect(await build.runs('main')).toEqual({ ok: false, why: 'failed' });
-    expect(build.lastRefusal()).toBe('boom');
-    for (const call of [() => build.runForSha('main', SHA), () => build.rerunFailed('main', SHA), () => build.rerunAll('main', SHA), () => build.limit()]) {
-      expect(await call()).toEqual({ ok: false, why: 'failed' });
-    }
-  });
-
-  it('the shell route still runs plot-host.sh runs-for-sha', async () => {
-    const build = buildActions(hostThat(`printf '[]'`));
-    expect(await build.runsForSha('main', SHA)).toEqual({ ok: true, value: [] });
-    expect(build.lastHostRefusal()).toBeNull();
-  });
-
-  it('an origin with no repository answers a refusal and sends nothing', async () => {
-    const { api, replay } = await clientOver(null, undefined, null);
-    expect(await githubRuns(api).list('main')).toMatchObject({ ok: false, refusal: { kind: 'failed' } });
-    expect(replay.sent).toEqual([]);
-  });
-
-  /** A runs answer of one run on workflow `id`. */
-  const oneRun = (workflow: number) => ({ status: 200, body: { total_count: 1, workflow_runs: [{ id: 1, head_sha: 'a', status: 'completed', conclusion: null, html_url: 'u', run_started_at: null, workflow_id: workflow }] } });
-
-  it('pages the workflows until it has their total, and stops on an empty page', async () => {
-    const flows = (from: number, count: number, total: number) => ({ status: 200, body: { total_count: total, workflows: Array.from({ length: count }, (_, i) => ({ id: from + i, name: `w${from + i}` })) } });
-    const { api, replay } = await clientOver(null, (_sent, index) => (index === 0 ? oneRun(150) : index === 1 ? flows(1, 100, 160) : flows(101, 60, 160)));
-    expect(await githubRuns(api).list('main')).toEqual({ ok: true, runs: [{ headSha: 'a', conclusion: '', status: 'completed', startedAt: '0001-01-01T00:00:00Z', url: 'u', databaseId: 1, workflowName: 'w150' }] });
-    expect(replay.sent.map((s) => s.path)).toEqual([
-      '/repos/plot-fixture/issues/actions/runs?branch=main&exclude_pull_requests=true&per_page=20',
-      '/repos/plot-fixture/issues/actions/workflows?page=1&per_page=100',
-      '/repos/plot-fixture/issues/actions/workflows?page=2&per_page=100',
-    ]);
-    const empty = await clientOver(null, (_sent, index) => (index === 0 ? oneRun(7) : index === 1 ? { status: 200, body: { total_count: 9, workflows: [] } } : { status: 200, body: { id: 7, name: 'Seven' } }));
-    expect(await githubRuns(empty.api).list('main')).toMatchObject({ ok: true, runs: [{ workflowName: 'Seven' }] });
-  });
-
-  it('a refused workflows page or workflow lookup refuses the read; a 404 lookup names no workflow', async () => {
-    const pageRefused = await clientOver(null, (_sent, index) => (index === 0 ? oneRun(7) : { status: 502, body: { message: 'down' } }));
-    expect(await githubRuns(pageRefused.api).list('main')).toMatchObject({ ok: false, refusal: { kind: 'failed' } });
-    const lookupRefused = await clientOver(null, (_sent, index) => (index === 0 ? oneRun(7) : index === 1 ? { status: 200, body: { total_count: 0, workflows: [] } } : { status: 502, body: { message: 'down' } }));
-    expect(await githubRuns(lookupRefused.api).list('main')).toMatchObject({ ok: false, refusal: { kind: 'failed' } });
   });
 });

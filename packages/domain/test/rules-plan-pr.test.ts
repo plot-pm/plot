@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { Pr } from '../src/entities/pr.js';
+import type { Pr } from '../src/entities/pr.ts';
 import {
   isPlanFile,
   namesPlan,
@@ -8,7 +8,7 @@ import {
   planSlugOf,
   type OpenPr,
   type PlanPrReadings,
-} from '../src/rules/plan-pr.js';
+} from '../src/rules/plan-pr.ts';
 
 const DIR = 'docs/plans/';
 const FIRST = 'docs/plans/2026-10-12-first-plan.md';
@@ -286,6 +286,19 @@ describe('planPrOf — a plan the default branch holds', () => {
     });
     const unnamed = planPrOf(landed({ confirmed: { state: 'MERGED', mergeCommit: '' } }));
     expect(unnamed.outcome).toBe('found');
+  });
+
+  it('answers the listed merged PR the host confirms at the short form of the merge commit, as Bitbucket reports it', () => {
+    const merge = '3fc3555938a85b8ed5c29d295bb90ad59e779592';
+    const head = 'de4cef2a1b2a46135ec5c5241fb7d7d912e034ae';
+    const readings = landed({
+      addition: { sha: merge, secondParent: head },
+      merged: [{ number: 250, headSha: head.slice(0, 12), head: 'idea/sprint' }],
+      confirmed: { state: 'MERGED', mergeCommit: merge.slice(0, 12) },
+    });
+    expect(planPrOf(readings)).toMatchObject({ outcome: 'found', number: 250, route: 'merged', branch: 'idea/sprint' });
+    expect(planPrOf({ ...readings, confirmed: { state: 'MERGED', mergeCommit: merge.slice(0, 6) } }))
+      .toMatchObject({ outcome: 'unnamed', via: 'list', cause: { cause: 'confirm-disagreed', number: 250 } });
   });
 
   it('answers confirm-disagreed by list where the host holds no such PR, does not say MERGED, or names another merge commit', () => {

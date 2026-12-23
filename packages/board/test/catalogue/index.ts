@@ -2,13 +2,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium, type Browser, type Page, type Route } from 'playwright';
-import { removeTree } from '../rm-tree.mjs';
-import { startMockBoard, type MockBoard } from './mock-board.js';
-import type { Scenario, ScenarioName } from './states.js';
+import { removeTree } from '../rm-tree.ts';
+import { startMockBoard, type MockBoard } from './mock-board.ts';
+import type { Scenario, ScenarioName } from './states.ts';
 
-export { startMockBoard, type MockBoard } from './mock-board.js';
-export { SCENARIOS, scenario, type Scenario, type ScenarioName } from './states.js';
-export { agent, board, card, column, fleet, row, sprint, story, slice, generatedAt } from './build.js';
+export { startMockBoard, type MockBoard } from './mock-board.ts';
+export { SCENARIOS, scenario, type Scenario, type ScenarioName } from './states.ts';
+export { agent, board, card, column, fleet, row, sprint, story, slice, generatedAt } from './build.ts';
 
 /**
  * A browser and a mock, opened together and closed together.
@@ -90,7 +90,7 @@ export interface Catalogue {
 const DEFAULT_VIEWPORT = { width: 1400, height: 1200 };
 
 /**
- * The Slice row's attribute and its two folds — a copy of `helpers.mjs`'s
+ * The Slice row's attribute and its two folds — a copy of `helpers.ts`'s
  * constants of the same names, copied for the same reason its
  * `expandAgentFolds` is: that module exports `startServer`, and importing it
  * here would put the board-spawning helper one auto-import away from every
@@ -106,7 +106,7 @@ const SLICE_FOLDS = ['[data-slice-toggle]', '[data-slice-branch-toggle]'];
 /**
  * Open every fold on the Agents tab, plans first and then waves.
  *
- * A copy of `helpers.mjs`'s helper of the same name, and copied DELIBERATELY:
+ * A copy of `helpers.ts`'s helper of the same name, and copied DELIBERATELY:
  * that module also exports `startServer`, so importing it here would put the
  * board-spawning helper one auto-import away from every catalogue consumer —
  * the shortcut this whole slice exists to keep out of reach. Six lines of

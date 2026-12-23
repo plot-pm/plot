@@ -158,8 +158,8 @@
 #                  one block of code — a field line would need two spellings,
 #                  and the template writes the list dialect.
 #                  `<!-- agent: reviewer -->` names which KIND of agent this
-#                  slice needs, reported as `waves[].branches[].agent` and read
-#                  by plot-dispatch.sh where `--agent` is absent. OPTIONAL, and
+#                  slice needs, reported as `waves[].branches[].agent` for a
+#                  caller that picks an agent charter. OPTIONAL, and
 #                  the key is ABSENT where none was written, never "" — dispatch
 #                  reads presence, so a blank would send it looking for a charter
 #                  called "". The value runs to the closing marker, as `builds:`
@@ -183,7 +183,8 @@
 #                  repo part is matched but not retained: callers ask which PRs
 #                  are a plan's evidence, and plot-host.sh resolves where each
 #                  one lives. An absent PR contributes nothing — not "", not 0 —
-#                  the same rule `Issue:` follows.
+#                  the same rule `Issue:` follows. An arrow inside an HTML
+#                  comment or a code span is quoted and adds nothing (unquoted).
 #   deferred_prs   PR numbers read from a branch line or slice heading that
 #                  carries a `deferred:`/`moved:` annotation, in document order.
 #                  Every one is also in `prs`. The release record reads the last
@@ -252,10 +253,15 @@
 #                  branch named in prose rather than claimed, which the claim
 #                  grammar never reads at all (unlike unread_heading_items,
 #                  whose items are already claims the heading cannot
-#                  attribute). `idea/` tokens, names holding `*`, and file
-#                  paths (a `.` after the prefix) are not read as a branch. An
-#                  item carrying `<!-- deferred: ... -->` is excluded: a
-#                  person already accepted it has no branch yet. `wave` is the
+#                  attribute). A token loses its trailing punctuation and
+#                  markup first; `idea/` tokens, names holding `*`, and file
+#                  paths (a `.` after the prefix) are not read as a branch.
+#                  `branch` is the first token on the item that no claim reads
+#                  under the key (repository, branch), and an item whose every
+#                  token is claimed is dropped; claims are read from the whole
+#                  plan, deferred claims included. An item carrying
+#                  `<!-- deferred: ... -->` or `<!-- moved -->` is excluded:
+#                  a person already accepted it. `wave` is the
 #                  wave NAME, "" when the item precedes any heading. ALWAYS
 #                  present; [] when none.
 #   issues         tracker issue numbers this plan answers, from the `## Status`
@@ -434,8 +440,7 @@ function parse_waits(s, outArr,   raw, parts, np, i, seen, n_out) {
   gsub(/`[^`]*`/, "", s)
   while (match(s, /<!--[ \t]*waits:[ \t]*/)) {
     s = substr(s, RSTART + RLENGTH)
-    raw = s
-    sub(/-->.*$/, "", raw)
+    raw = substr(s, 1, index(s "-->", "-->") - 1)
     np = split(trim(raw), parts, /[ \t]*,[ \t]*/)
     for (i = 1; i <= np; i++) {
       if (parts[i] == "") continue
@@ -444,8 +449,7 @@ function parse_waits(s, outArr,   raw, parts, np, i, seen, n_out) {
       seen[parts[i]] = 1
     }
   }
-  outArr[0] = n_out
-  return n_out
+  return outArr[0] = n_out
 }
 # The value of the LAST `<!-- key: value -->` marker on a line, trimmed, the
 # text up to its closing `-->`. `key` is a regex alternation (`deferred|moved`).
@@ -497,6 +501,14 @@ function mask_code(s,   out, n, tick, shut) {
   }
   return out s
 }
+# The text a PR arrow is read from: every terminated `<!-- … -->` on the line
+# becomes a space, then mask_code() drops its code spans. An arrow quoted in a
+# comment or a span names no PR. Comments go first, so a backtick inside one
+# opens no span. The pattern is the shortest comment: its body holds no `-->`,
+# which the longest match of awk needs spelt out. The domain rule `unquoted`
+# (rules/cross-repo-reference.ts) holds the same rule, and
+# corpus/branch-claims.corpus.test.ts holds the pair.
+function unquoted(s) { gsub(/<!--([^-]|-[^-]|--+[^->])*--+>/, " ", s); return mask_code(s) }
 # First known phase token wins; NONE if empty; UNKNOWN otherwise.
 function norm_phase(raw,   lower, toks, n, i, t) {
   if (raw == "") return "NONE"
@@ -574,12 +586,13 @@ function reset_state() {
   delete unread_waits_branch; delete unread_waits_value; n_unread_waits = 0
   delete unread_heading_item_wave; delete unread_heading_item_branch; n_unread_heading_items = 0
   delete unread_branch_item_wave; delete unread_branch_item_branch; delete unread_branch_item_line; n_unread_branch_items = 0
+  delete claim_key; delete claim_repo
   heading_branch = ""; heading_branch_n = 0
   delete builds_of; delete agent_of; delete commits_of; delete started; n_started = 0
   fm_changelog = ""
   delete changelog; n_changelog = 0; changelog_seen = 0; cl_open = 0
 }
-function emit_record(   fmt, praw, palt_raw, traw, title, sprint, story, assignee, review, impl, design, approved, delivered, issue, issue2, i, j, k, v, is_dup, out, sorted_b, sorted_p, sorted_i, nb, np, ni, num_issues, str_issues, n_num_i, n_str_i, issue_is_str) {
+function emit_record(   fmt, praw, palt_raw, traw, title, sprint, story, assignee, review, impl, design, approved, delivered, issue, issue2, i, j, k, v, is_dup, out, sorted_b, sorted_p, sorted_i, nb, np, ni, num_issues, str_issues, n_num_i, n_str_i, issue_is_str, ubi, ur, nt, utoks, t) {
   # THE PHASE IS READ FROM THE FIELD PLOT WRITES. A canonical `State:`/`Phase:`
   # outranks front matter, because every lifecycle script writes the canonical
   # body and none writes front matter: `plot-approve.sh` holds zero front-matter
@@ -797,6 +810,20 @@ function emit_record(   fmt, praw, palt_raw, traw, title, sprint, story, assigne
   # store_waits(), so it stays silent, as today.
   out = out ",\"unread_waits\":[" emit_pairs(n_unread_waits, "branch", unread_waits_branch, "value", unread_waits_value) "]"
   out = out ",\"unread_heading_items\":[" emit_pairs(n_unread_heading_items, "wave", unread_heading_item_wave, "branch", unread_heading_item_branch) "]"
+  # unread_branch_items[]: each item reports its first token no claim in the
+  # repository the item names reads (item_repo, note_claim); an item whose
+  # every token is claimed there is dropped. Judged here, after every claim of
+  # the plan is read, because a claim may follow the item it clears.
+  ubi = 0
+  for (i = 1; i <= n_unread_branch_items; i++) {
+    ur = item_repo(unread_branch_item_line[i])
+    nt = split(unread_branch_item_branch[i], utoks, " ")
+    t = 1
+    while (t <= nt && ((ur SUBSEP utoks[t]) in claim_key)) t++
+    if (t > nt) continue
+    unread_branch_item_wave[++ubi] = unread_branch_item_wave[i]; unread_branch_item_branch[ubi] = utoks[t]; unread_branch_item_line[ubi] = unread_branch_item_line[i]
+  }
+  n_unread_branch_items = ubi
   out = out ",\"unread_branch_items\":[" emit_pairs(n_unread_branch_items, "wave", unread_branch_item_wave, "branch", unread_branch_item_branch, "line", unread_branch_item_line) "]"
   out = out ",\"review_raw\":\"" jesc(review) "\",\"review\":\"" norm_review(review) "\""
   out = out ",\"impl_raw\":\"" jesc(impl) "\",\"impl\":\"" norm_impl(impl) "\""
@@ -1014,7 +1041,7 @@ function keep_branch(n, b, overlay,   is_deferred, c, parts, j, m) {
   # heading already wrote: the flag is set whenever this line claims
   # deferred, but the reason is overwritten only when this line carries one.
   if (!overlay || is_deferred) deferred_of[n] = is_deferred ? "true" : "false"
-  if (!overlay || defer_note != "") deferred_why[n] = defer_note
+  if (!overlay || (is_deferred ? defer_note != "" : 0)) deferred_why[n] = is_deferred ? defer_note : ""
   if (!overlay || $0 ~ /<!--[ \t]*spike[ \t]*-->/) spike_of[n] = ($0 ~ /<!--[ \t]*spike[ \t]*-->/) ? 1 : 0
   # Claim reflection, written by the worker after its ref push succeeds. This
   # is a reflection, not the claim: git refs remain authoritative.
@@ -1030,7 +1057,7 @@ function keep_branch(n, b, overlay,   is_deferred, c, parts, j, m) {
   ordered_b[n] = b
   # Commits merge like waits: a list item adds its own to those of the heading,
   # minus any ref both lines already name, in first-seen order.
-  c = commit_list($0)
+  c = commit_list(unquoted($0))
   if (overlay && commits_of[n] != "") { m = split(c, parts, ","); for (j = 1; j <= m; j++) if (parts[j] != "" && index("," commits_of[n] ",", "," parts[j] ",") == 0) commits_of[n] = commits_of[n] "," parts[j] } else commits_of[n] = c
 }
 # `→ #N` and `→ owner/repo#N` are both annotations: /plot-deliver instructs
@@ -1046,53 +1073,85 @@ function keep_branch(n, b, overlay,   is_deferred, c, parts, j, m) {
 # DEFER (optional) files every PR on this line as deferred: a heading-shape list
 # item passes the deferral of its branch, which the heading line may carry alone.
 function extract_prs(raw, defer,   line, p) {
-  line = raw
+  line = unquoted(raw)
   while (match(line, /→ ([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)?#[0-9]+/)) {
     p = substr(line, RSTART, RLENGTH); sub(/^.*#/, "", p)
     prs[++n_prs] = p; if (defer || raw ~ /<!--[ \t]*(deferred|moved)[ \t]*(:|-->)/) dprs[++n_dprs] = p
     line = substr(line, RSTART + RLENGTH)
   }
-  line = raw
+  line = unquoted(raw)
   while (match(line, /→#[0-9]+/)) { malformed_prs[++n_malformed_prs] = substr(line, RSTART, RLENGTH); line = substr(line, RSTART + RLENGTH) }
 }
-# The first branch-prefixed token on a NON-CLAIM list item, read for
-# unread_branch_items. Scans $0 AS WRITTEN — backticks included — since the
-# 3819 line (`` - Umsetzung: `bug/…` ``) names its branch inside a code span,
-# unlike mask_code() callers, which strip spans before reading. A boundary
-# character ahead of the prefix keeps "feature/x" from matching inside a
-# longer word such as "mifeature/x"; none of the real prefixes end a word
-# that would otherwise collide.
+# The branch-prefixed tokens on a NON-CLAIM list item, read for
+# unread_branch_items, space-separated in line order, "" when none. Scans $0
+# AS WRITTEN — backticks included — since the 3819 line
+# (`` - Umsetzung: `bug/…` ``) names its branch inside a code span, unlike
+# mask_code() callers, which strip spans before reading. A boundary character
+# ahead of the prefix keeps "feature/x" from matching inside a longer word
+# such as "mifeature/x"; none of the real prefixes end a word that would
+# otherwise collide.
 #
-# Three kinds of token read as something OTHER than a branch, and are
+# Each token loses its trailing run of `.` `!` `?` `;` `]` `}` `>`, the
+# straight quotes, and `“` `”` `»` `’` `›` first, so `bug/foo.`, `"bug/foo"` and `«bug/ch»`
+# read as the branch. A trailing `*` run strips too, but only where the
+# boundary character ahead of the prefix is `*` (`**bug/foo**`); a bold glob
+# `**bug/fix***` therefore reads `bug/fix`.
+#
+# Three kinds of stripped token read as something OTHER than a branch, and are
 # skipped rather than reported: `idea/` names a plan, not a branch a slice
 # can claim; a name holding `*` is a glob a plan writes to mean "every
 # branch"; and a `.` anywhere after the prefix means a file path
 # (`docs/plans/x.md`), since no branch name in this estate ever carries one.
-# Loops past a skipped token rather than stopping at the first
-# match, so a line naming an excluded token before a real one (prose citing
-# both an `idea/` plan and a `bug/` branch) still reports the real one.
-function unread_branch_token(s,   re, tok, pfx, rest) {
+# A markdown link `[bug/foo](https://x)` reads `bug/foo](https`.
+function unread_branch_token(s,   re, tok, rest, out) {
   re = "(^|[^A-Za-z0-9_/-])(" PREFIXES ")/[^ \t,)`:]+"
   while (match(s, re)) {
     tok = substr(s, RSTART, RLENGTH)
+    sub("([.!?;\047\042\\]}>" (substr(tok, 1, 1) == "*" ? "*" : "") "]|“|”|»|’|›)+$", "", tok)
     sub("^[^A-Za-z0-9_/-]*", "", tok)
     s = substr(s, RSTART + RLENGTH)
-    pfx = tok; sub(/\/.*/, "", pfx)
-    rest = substr(tok, length(pfx) + 2)
-    if (pfx != "idea" && index(tok, "*") == 0 && index(rest, ".") == 0) return tok
+    rest = substr(tok, index(tok, "/") + 1)
+    if (tok !~ /^idea\// && rest != "" && index(tok, "*") == 0 && index(rest, ".") == 0) out = out (out == "" ? "" : " ") tok
   }
-  return ""
+  return out
 }
 # Records $0 into unread_branch_items when it is a non-claim list item naming
 # a branch token — the one guard and the one recording shape both slice
-# dialects share in their non-claim arm.
+# dialects share in their non-claim arm. Stores EVERY token; emit_record()
+# picks the first one no claim reads, once every claim of the plan is known.
 function record_unread_branch_item(   utok) {
   if ($0 !~ /^[ \t]*-[ \t]+/ || $0 ~ /<!--[ \t]*(deferred|moved)[ \t]*(:|-->)/) return
-  utok = unread_branch_token($0)
-  if (utok == "") return
+  if ((utok = unread_branch_token($0)) == "") return
   unread_branch_item_wave[++n_unread_branch_items] = (n_waves > 0 ? wave_names[n_waves] : "")
   unread_branch_item_branch[n_unread_branch_items] = utok
   unread_branch_item_line[n_unread_branch_items] = trim($0)
+}
+# Records claim B of the current line under the key (repository, branch). A
+# `→ owner/repo#N` arrow puts the claim in repo; a `→ #N` arrow puts it in "",
+# the own repository of the plan. With no arrow, a `— <repo>:` prefix whose
+# word is a lowercase repository name (`— billing:`, `— ewz-kus-contracts:`)
+# puts the claim in that repository AND in "": the prefix alone does not tell
+# a repository from a label (`— diagnostic:`). `— #1355:`, `— Domain:` and a
+# backticked `` — `x.sh:89` `` are no repository names, so the claim reads in "".
+# Both patterns admit only [A-Za-z0-9._-], so the key escapes `.` as `[.]` and
+# item_repo() reads it as a regex that matches the name and nothing else.
+function note_claim(b,   r, s) {
+  if (match(s = unquoted($0), /→ [A-Za-z0-9._-]+\/[A-Za-z0-9._-]+#/)) r = substr(s, RSTART, RLENGTH - 1)
+  else if (s !~ /→ #[0-9]/ && match(s, /— [a-z0-9][a-z0-9._-]*:/)) {
+    r = substr(s, RSTART, RLENGTH - 1)
+    claim_repo[""] = claim_key["" SUBSEP b] = 1
+  }
+  sub(/^(→ [^\/]*\/|— )/, "", r)
+  gsub(/\./, "[.]", r)
+  claim_repo[r] = claim_key[r SUBSEP b] = 1
+}
+# The repository a non-claim item names: a claim repository it names as a
+# whole word; else "\001", a repository no claim names, where it holds an
+# `owner/repo` token or a hyphenated word outside its branch tokens; else "".
+function item_repo(s,   r) {
+  gsub("(^|[^A-Za-z0-9_/-])(" PREFIXES ")/[^ \t,)`:]+", " ", s)
+  for (r in claim_repo) if (r != "" && s ~ ("(^|[^A-Za-z0-9_-])" r "($|[^A-Za-z0-9_-])")) return r
+  return (s ~ /[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+|[A-Za-z0-9]+(-[A-Za-z0-9]+)+/) ? "\001" : ""
 }
 # The longest wave name that still reads as a label, not prose. A JUDGEMENT, not
 # a measurement: the longest legitimate name in the estate is `Offered first`
@@ -1104,7 +1163,7 @@ function record_unread_branch_item(   utok) {
 # This matched a backticked branch name ANYWHERE on a line, so a plan that
 # merely CITED another plan branch under `## Branches` claimed it. Measured on
 # the board 2026-08-23: two branches rendered twice, in two sections, wearing
-# `claimed twice` — and /plot-dispatch would have fanned out a branch the plan
+# `claimed twice` — and a dispatch would have fanned out a branch the plan
 # does not own. Both second claims were dependency citations, written exactly as
 # a `## Branches` section should write them.
 #
@@ -1384,6 +1443,7 @@ section == "slices" && slice_shape != "heading" {
     b = substr(claim, index(claim, "`") + 1)
     sub(/`$/, "", b)
     branches[++n_branches] = b
+    note_claim(b)
     if (n_waves == 0) { wave_names[++n_waves] = "" }
     wave_of[n_branches] = n_waves; ++wave_count[n_waves]
     keep_branch(n_branches, b, 0)
@@ -1450,6 +1510,7 @@ section == "slices" && slice_shape == "heading" {
       sub(/^Branch:[ \t]*/, "", b)
       gsub(/`/, "", b)
       branches[++n_branches] = b
+      note_claim(b)
       wave_of[n_branches] = n_waves; ++wave_count[n_waves]
       keep_branch(n_branches, b, 0)
       heading_branch = b; heading_branch_n = n_branches
@@ -1483,6 +1544,7 @@ section == "slices" && slice_shape == "heading" {
       # Deferral is decided per BRANCH once both lines are read: a deferral on
       # either line files the PR of the heading and the PRs of this line as deferred.
       was_deferred = deferred_of[heading_branch_n]
+      note_claim(item_branch)
       read_notes()
       keep_branch(heading_branch_n, heading_branch, 1)
       if (was_deferred != "true" && deferred_of[heading_branch_n] == "true" && heading_pr != "") dprs[++n_dprs] = heading_pr

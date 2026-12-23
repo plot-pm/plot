@@ -1,13 +1,13 @@
-import { normalizeVersion } from '../entities/version.js';
-import { resolvePerson, samePerson, type Person, type PersonDirectory } from '../entities/person.js';
-import type { DeliveryInput, DeliveryReadings } from './delivery-placement.js';
-import type { PasskeyRegistration } from './passkey-settings.js';
-import { passkeyOriginReason } from './release-hold-person.js';
-import { unsprintedPlans } from './release-plan-rows.js';
-import { releaseApprovable, type ReleaseApprovable, type ReleasePrReading } from './release-approvable.js';
-import { countSliceStatesOver, SLICE_STATES, type CountedSlice } from './slice-states.js';
-import type { BarSegment, SprintCardSprint } from './sprint-card.js';
-import type { ReleaseUnbooked, ReleaseUnbookedAnswer } from './release-unbooked.js';
+import { normalizeVersion } from '../entities/version.ts';
+import { resolvePerson, samePerson, type Person, type PersonDirectory } from '../entities/person.ts';
+import type { DeliveryInput, DeliveryReadings } from './delivery-placement.ts';
+import type { PasskeyRegistration } from './passkey-settings.ts';
+import { passkeyOriginReason } from './passkey-settings.ts';
+import { unsprintedPlans } from './release-plan-rows.ts';
+import { releaseApprovable, type ReleaseApprovable, type ReleasePrReading } from './release-approvable.ts';
+import { countSliceStatesOver, SLICE_STATES, type CountedSlice } from './slice-states.ts';
+import type { BarSegment, SprintCardSprint } from './sprint-card.ts';
+import type { ReleaseUnbooked, ReleaseUnbookedAnswer } from './release-unbooked.ts';
 
 /** The sprint fields a release card reads. */
 export type ReleaseCardSprint = Pick<SprintCardSprint, 'slug' | 'release' | 'ownerHandle' | 'members'>;
@@ -92,7 +92,7 @@ export interface ReleaseCardView {
   readonly rowId: string | null;
   /** Why the Approve button is disabled before any PR reading, `''` where a row binds or a tag released the version. */
   readonly unboundReason: string;
-  /** The tag that released the version where no row binds; `null` otherwise. A released card offers no approval. */
+  /** The tag that released the version, whether or not a row binds; `null` otherwise. A released card offers no approval. */
   readonly released: ReleaseCardReleased | null;
 }
 
@@ -165,7 +165,7 @@ export const peopleOf = (handles: readonly string[], directory: PersonDirectory)
  * @param input - the `Auto-review` key and the `Correction budget`.
  * @param carried - the Release delivery section's plans and counted slices; absent reads as none.
  * @param tagged - the release tags and `releaseUnbooked`'s answer; absent reads the tags as unaskable. A
- *   targeted card no row binds whose version a tag carries reads `released` (`releasedCard`); a bound row wins.
+ *   card whose version a tag carries reads `released` (`releasedCard`), targeted or untargeted; a tag wins over a bound row.
  */
 export const releaseCards = (
   sprints: readonly ReleaseCardSprint[],
@@ -191,7 +191,7 @@ export const releaseCards = (
     if (row !== undefined) bound.add(row.id);
     const counts = countSliceStatesOver(slicesByPlan, named.flatMap(planKeysOf), readings, input);
     const people = peopleOf(named.map((s) => s.ownerHandle), directory);
-    const released = row === undefined ? releasedCard(version, tagged) : null;
+    const released = releasedCard(version, tagged);
     return {
       key: `release:${version}`,
       kind: 'targeted',
@@ -233,7 +233,7 @@ export const releaseCards = (
       stateText: stateOf(row),
       rowId: row.id,
       unboundReason: '',
-      released: null,
+      released: releasedCard(version, tagged),
     });
   }
   if (cards.length > 0) return cards;
@@ -262,14 +262,17 @@ export const releaseCards = (
  * @param card - the card.
  * @param pr - the bound row's PR reading, `null` where none was read.
  * @param held - the passkey registration answer, `null` while unread.
- * @returns disabled with `unboundReason` where no row binds; otherwise `releaseApprovable` of the bound row.
+ * @returns disabled with no reason where a tag released the card's version; disabled with `unboundReason` where no row
+ *   binds; otherwise `releaseApprovable` of the bound row.
  */
 export const releaseCardApprovable = (
-  card: Pick<ReleaseCardView, 'rowId' | 'unboundReason'>,
+  card: Pick<ReleaseCardView, 'rowId' | 'unboundReason' | 'released'>,
   pr: ReleasePrReading | null,
   held: PasskeyRegistration | null,
 ): ReleaseApprovable =>
-  card.rowId === null ? { state: 'disabled', reason: card.unboundReason } : releaseApprovable(pr, held);
+  card.released !== null ? { state: 'disabled', reason: '' }
+    : card.rowId === null ? { state: 'disabled', reason: card.unboundReason }
+    : releaseApprovable(pr, held);
 
 /** One release approval a card owes the to-do list. */
 export interface ReleaseTodoEntry {
@@ -284,7 +287,7 @@ export interface ReleaseTodoEntry {
 }
 
 /**
- * The to-do entries the cards owe: one per card a release row binds.
+ * The to-do entries the cards owe: one per card a release row binds and no tag released.
  *
  * @param cards - the release cards.
  * @param prs - each bound row's PR reading, by `rowId`; a missing key reads as no reading.
@@ -301,7 +304,7 @@ export const releaseTodoEntries = (
   origin?: string,
 ): ReleaseTodoEntry[] =>
   cards.flatMap((c) => {
-    if (c.rowId === null) return [];
+    if (c.rowId === null || c.released !== null) return [];
     const away = origin === undefined || held === null ? null : passkeyOriginReason(origin, held.port, held.origins);
     const answer = away !== null ? { state: 'disabled' as const, reason: away } : releaseCardApprovable(c, prs[c.rowId] ?? null, held);
     return [{

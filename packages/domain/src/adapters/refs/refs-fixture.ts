@@ -1,7 +1,6 @@
-import { globToRegExp } from '../../rules/local-checks.js';
-import type { FleetReading } from '../../entities/fleet.js';
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
-import type { RemoteTipReading } from '../../rules/checks-verdict.js';
+import { globToRegExp } from '../../rules/local-checks.ts';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
+import type { RemoteTipReading } from '../../rules/checks-verdict.ts';
 import type {
   BranchDate,
   BranchTip,
@@ -12,6 +11,7 @@ import type {
   FirstParentCommit,
   MergeCommit,
   MergeStatus,
+  Pulse,
   RefScope,
   RefState,
   Refs,
@@ -22,7 +22,7 @@ import type {
   StagedPath,
   TreeBlob,
   TreeEntry,
-} from '../../ports/refs.js';
+} from '../../ports/refs.ts';
 
 /** The estate a fixture `Refs` answers from. */
 export interface RefsFixture {
@@ -77,6 +77,10 @@ export interface RefsFixture {
   pickedHead?: string | null;
   /** The tree the index holds — for {@link Refs.indexTree}; absent means the read fails. */
   indexTree?: string;
+  /** Directory to the commit its `HEAD` names — for {@link Refs.headOf}; a directory absent here is in no repository. */
+  heads?: Readonly<Record<string, string>>;
+  /** Configuration key to its value — for {@link Refs.configValue}; a key absent here is unset. */
+  config?: Readonly<Record<string, string>>;
   /**
    * The space-joined revisions to their merge-base sha, for {@link Refs.mergeBase}.
    *
@@ -130,7 +134,7 @@ export interface RefsFixture {
    * with nothing — an estate with no pulse is `unaskable`, which is what stops
    * a fixture that forgot to state one from reading as an empty fleet.
    */
-  pulse?: FleetReading;
+  pulse?: Pulse;
   /**
    * Whether git can be asked about this estate at all.
    *
@@ -164,6 +168,12 @@ export interface RefsFixture {
   additions?: Readonly<Record<string, string>>;
   /** Each file's repository-relative path to its adding commit's author name. */
   authors?: Readonly<Record<string, string>>;
+  /**
+   * `<base>..<tip>` to each file's repository-relative path and the author
+   * of the commit in that range that added it, for {@link Refs.branchPlanAuthors}.
+   * A range absent here answers no file.
+   */
+  branchAuthors?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /** The merge commits on the default branch, newest first. */
   merges?: readonly MergeCommit[];
   /**
@@ -172,7 +182,7 @@ export interface RefsFixture {
    */
   ancestry?: Readonly<Record<string, Containment>>;
   /** The operations that fail on this estate, by port member name. */
-  failing?: readonly ('planAdditions' | 'planAuthors' | 'mergeSubjects' | 'contains' | 'containsMany' | 'commitSubjects' | 'firstParentCommits' | 'commitFiles')[];
+  failing?: readonly ('planAdditions' | 'planAuthors' | 'branchPlanAuthors' | 'mergeSubjects' | 'contains' | 'containsMany' | 'commitSubjects' | 'firstParentCommits' | 'commitFiles')[];
   /**
    * The branches whose `remoteHead` call fails, answering `unknown`.
    *
@@ -271,6 +281,7 @@ export const refsFixture = (fixture: RefsFixture = {}): Refs => {
   const firstParentCommitLists = fixture.firstParentCommitLists ?? {};
   const additions = fixture.additions ?? {};
   const authors = fixture.authors ?? {};
+  const branchAuthors = fixture.branchAuthors ?? {};
   const merges = fixture.merges ?? [];
   const ancestry = fixture.ancestry ?? {};
   const failing = new Set(fixture.failing ?? []);
@@ -375,6 +386,13 @@ export const refsFixture = (fixture: RefsFixture = {}): Refs => {
     indexTree: async () =>
       fixture.indexTree === undefined ? failed<string>() : answered(fixture.indexTree),
 
+    headOf: async (dir) => {
+      const sha = fixture.heads?.[dir];
+      return sha === undefined ? unaskable<string>(`${dir} is not in a repository`) : answered(sha);
+    },
+
+    configValue: async (key) => answered(fixture.config?.[key] ?? null),
+
     filesNaming: async (term, globs) => {
       const patterns = globs.map(globToRegExp);
       return answered((fixture.filesNaming?.[term] ?? []).filter((file) => patterns.some((p) => p.test(file))));
@@ -392,7 +410,7 @@ export const refsFixture = (fixture: RefsFixture = {}): Refs => {
     recordCommit: async (file, field, _ref) => answered(fixture.recordCommits?.[`${file}\t${field}`] ?? null),
 
     pulse: async () =>
-      fixture.pulse === undefined ? unaskable<FleetReading>() : answered(fixture.pulse),
+      fixture.pulse === undefined ? unaskable<Pulse>() : answered(fixture.pulse),
 
     listBlobs: async (ref, dir) =>
       answered((trees[ref] ?? []).filter((blob) => blob.path.startsWith(dir))),
@@ -505,6 +523,14 @@ export const refsFixture = (fixture: RefsFixture = {}): Refs => {
       const prefix = dir.endsWith('/') ? dir : `${dir}/`;
       return answered<ReadonlyMap<string, string>>(
         new Map(Object.entries(authors).filter(([path]) => path.startsWith(prefix))),
+      );
+    },
+
+    branchPlanAuthors: async (base, tip, dir) => {
+      if (failing.has('branchPlanAuthors')) return failed<ReadonlyMap<string, string>>();
+      const prefix = dir.endsWith('/') ? dir : `${dir}/`;
+      return answered<ReadonlyMap<string, string>>(
+        new Map(Object.entries(branchAuthors[`${base}..${tip}`] ?? {}).filter(([path]) => path.startsWith(prefix))),
       );
     },
 

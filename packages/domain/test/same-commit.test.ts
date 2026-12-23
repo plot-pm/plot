@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sameCommit } from '../src/rules/same-commit.js';
+import { sameCommit } from '../src/rules/same-commit.ts';
 
 const HEAD40 = '66836536f8c9'.padEnd(40, 'a');
 

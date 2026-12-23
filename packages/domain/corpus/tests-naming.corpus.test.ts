@@ -4,11 +4,11 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { refsGit } from '../src/adapters/refs/refs-git.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { isAnswered } from '../src/port-result.js';
-import { searchTerms, testsNaming, type TestFile } from '../src/rules/local-checks.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { isAnswered } from '../src/port-result.ts';
+import { searchTerms, testsNaming, type TestFile } from '../src/rules/local-checks.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * The script-to-test map on this repository's estate: `testsNaming`, which CI
@@ -28,7 +28,7 @@ import { compareField, describingAs, type Disagreement, type Sides } from './com
 const ROOT = new URL('../../..', import.meta.url).pathname.replace(/\/$/, '');
 
 /** The test files the map reads: the contract tests and every package test file. */
-const TEST_GLOBS = ['test/reconcile/*.test.mjs', 'packages/*/test/**/*.test.ts', 'packages/*/corpus/*.test.ts'];
+const TEST_GLOBS = ['test/reconcile/*.test.ts', 'packages/*/test/**/*.test.ts', 'packages/*/corpus/*.test.ts'];
 
 const SIDES: Sides = { left: 'rule', right: 'git-grep' };
 const report = describingAs(SIDES);
@@ -43,7 +43,7 @@ describe('testsNaming agrees with git grep over the estate', () => {
     path: file,
     text: readFileSync(path.join(ROOT, file), 'utf8'),
   }));
-  const subjects = tracked([':(glob)skills/**/*.sh', ':(glob)skills/**/*.mjs', ':(glob)scripts/*.sh']);
+  const subjects = tracked([':(glob)skills/**/*.sh', ':(glob)skills/**/*.mjs', ':(glob)skills/**/*.ts', ':(glob)scripts/*.sh']);
 
   it('reads a non-empty estate', () => {
     expect(tests.length).toBeGreaterThan(100);
@@ -52,7 +52,7 @@ describe('testsNaming agrees with git grep over the estate', () => {
 
   it('maps plot-host.sh to the contract test that runs it', () => {
     const map = testsNaming(['skills/plot/scripts/plot-host.sh'], tests);
-    expect(map.get('skills/plot/scripts/plot-host.sh')).toContain('test/reconcile/host.test.mjs');
+    expect(map.get('skills/plot/scripts/plot-host.sh')).toContain('test/reconcile/host.test.ts');
   });
 
   it('names the same test files as git grep for every script and bundle', async () => {

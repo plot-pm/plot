@@ -10,7 +10,15 @@
     "noFallthroughCasesInSwitch": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
-  "include": ["src", "test", "corpus"]
+  "include": ["src", "test", "corpus"],
+  "exclude": [
+    "corpus/record-bitbucket-pr-listing.ts",
+    "corpus/record-github-issues-runs.ts",
+    "corpus/record-github-pr-listing.ts",
+    "corpus/record-jenkins-reads.ts",
+    "corpus/record-jira-issue-reads.ts"
+  ]
 }

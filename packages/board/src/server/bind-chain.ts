@@ -10,7 +10,7 @@
  * gap before the second bind completed got `ECONNREFUSED 127.0.0.1`. Measured
  * 2026-10-16 in a Linux container (Ubuntu 24.04, node 24, `--cpus=4`): some runs
  * of the board tests failed with that exact error, at the same rate with or
- * without the #1899 same-origin fix — `port.test.mjs`'s "the board answers on
+ * without the #1899 same-origin fix — `port.test.ts`'s "the board answers on
  * both loopback families" suite requests `127.0.0.1` right after the ready
  * line, which is the likely flaky test.
  *

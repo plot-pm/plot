@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { allSlicesMerged, type FleetReading, type BranchState, type SliceVerdict } from '../src/index.js';
-import { sliceVerdict, sliceVerdicts } from '../src/rules/eligible.js';
+import { allSlicesMerged, type Pulse, type BranchState, type SliceVerdict } from '../src/index.ts';
+import { sliceVerdict, sliceVerdicts } from '../src/rules/eligible.ts';
 
 /**
  * A SLICE THAT NAMES NO BRANCH, held to ONE answer by both rules that read it.
@@ -48,15 +48,9 @@ const slice = (
   })),
 });
 
-const pulse = (file: string, slices: ReturnType<typeof slice>[]): FleetReading => ({
-  main: 'main',
-  head: 'abc1234',
+const pulse = (file: string, slices: ReturnType<typeof slice>[]): Pulse => ({
   plans: [{ file, slices }],
-  summary: {
-    plans: 1, waves: slices.length, branches: 0, claimed: 0,
-    eligible: 0, blocked: 0, deferred: 0,
-  },
-} as FleetReading);
+} as Pulse);
 
 const PLAN = '2026-09-06-a-slices-section-can-be-satisfied-by-prose.md';
 

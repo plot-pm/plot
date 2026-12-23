@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ACTING_ON_CHARS, WORK_BRANCH_CHARS, charsFor, elideMiddle } from '../src/rules/elide-middle.js';
+import { ACTING_ON_CHARS, WORK_BRANCH_CHARS, charsFor, elideMiddle } from '../src/rules/elide-middle.ts';
 
 describe('elideMiddle', () => {
   it('keeps infra/ and the end of infra/base-without-probe at 18 characters', () => {

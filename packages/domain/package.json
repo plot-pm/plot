@@ -12,6 +12,12 @@
     "./adapters/*": "./src/adapters/*.ts",
     "./entities/*": "./src/entities/*.ts",
     "./ports/*": "./src/ports/*.ts",
+    "./rules/board-watch": "./src/subpath/rules-board-watch.ts",
+    "./rules/controller-gate": "./src/subpath/rules-controller-gate.ts",
+    "./rules/main-checkout-write": "./src/subpath/rules-main-checkout-write.ts",
+    "./workflows/release-approve": "./src/subpath/workflows-release-approve.ts",
+    "./workflows/state-sync": "./src/subpath/workflows-state-sync.ts",
+    "./workflows/reconcile": "./src/subpath/workflows-reconcile.ts",
     "./rules/*": "./src/rules/*.ts",
     "./transitions/*": "./src/transitions/*.ts",
     "./workflows/*": "./src/workflows/*.ts"
@@ -22,6 +28,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:coverage:changed": "node scripts/coverage-of-changed.ts",
     "test:corpus": "vitest run --config vitest.corpus.config.ts"
   },
   "devDependencies": {
@@ -33,7 +40,7 @@
     "@anthropic-ai/claude-agent-sdk": "0.3.288",
     "@anthropic-ai/sdk": "0.131.0",
     "@modelcontextprotocol/sdk": "1.32.0",
-    "zod": "^4.4.0"
+    "zod": "^4.6.6"
   },
   "engines": {
     "node": ">=26"

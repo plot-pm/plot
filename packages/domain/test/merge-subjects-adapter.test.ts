@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { mergeSubjectForms } from '../src/adapters/host/merge-subjects.js';
-import { mergedBySubject } from '../src/rules/merge-subject.js';
+import { mergeSubjectForms } from '../src/adapters/host/merge-subjects.ts';
+import { mergedBySubject } from '../src/rules/merge-subject.ts';
 
 /**
  * The host adapter's forms, pinned against real subjects.

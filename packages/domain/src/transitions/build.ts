@@ -1,4 +1,4 @@
-import { BuildStateSchema, buildIsRunning, type Build, type BuildState } from '../entities/build.js';
+import { BuildStateSchema, buildIsRunning, type Build, type BuildState } from '../entities/build.ts';
 
 /*
  * THE HOST OWNS THIS LIFECYCLE AND PLOT ONLY READS IT, exactly as with the pull

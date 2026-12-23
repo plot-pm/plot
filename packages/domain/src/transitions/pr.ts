@@ -1,4 +1,4 @@
-import { PrStateSchema, prHasLanded, type Pr, type PrState } from '../entities/pr.js';
+import { PrStateSchema, prHasLanded, type Pr, type PrState } from '../entities/pr.ts';
 
 /*
  * THE HOST OWNS THIS LIFECYCLE AND PLOT ONLY READS IT. A pull request opens,

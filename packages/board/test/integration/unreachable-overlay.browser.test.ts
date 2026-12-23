@@ -1,14 +1,14 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Browser, type Page } from 'playwright';
 import {
-  openCatalogue, expandAgentFolds, scenario, board, fleet, row, slice, card, column,
+  openCatalogue, scenario, board, fleet, row, slice, card, column,
   type Catalogue,
-} from '../catalogue/index.js';
-import { ELIGIBLE_NOTE, type Fleet } from '../../src/contract/schema.js';
+} from '../catalogue/index.ts';
+import { ELIGIBLE_NOTE, type Fleet } from '../../src/contract/schema.ts';
 // The threshold under test, IMPORTED rather than restated: a copy here would
 // drift in exactly the way that matters — raise it in App.tsx and a hard-coded
 // 8 would keep passing while asserting nothing about the shipped behaviour.
-import { DIM_AFTER_FAILURES } from '../../src/app/App.js';
+import { DIM_AFTER_FAILURES } from '../../src/app/App.tsx';
 
 /**
  * A frozen board stops INVITING, not merely stops lying.
@@ -189,57 +189,6 @@ describe('tiny-garden: a frozen board stops inviting', () => {
   const overlay = (page: Page) => page.locator('[data-unreachable-overlay]');
   const scrim = (page: Page) => page.locator('[data-unreachable-scrim]');
   /**
-   * The row action menu — where `Start work` lives since
-   * `board-becomes-operable` moved it off the row.
-   *
-   * The menu rather than the button is what these tests reach for, and that is
-   * the correct target: the plan names this control by name ("the row action
-   * menu keeps offering `Start work` on data minutes old"). A scrim does not
-   * reach it, because a keyboard reader never touches a scrim — so the menu has
-   * to refuse on its own.
-   */
-  const rowMenu = (page: Page) => page.locator('[data-row-actions]');
-
-  /**
-   * The menu on the ELIGIBLE row — the only one that is ever offered.
-   *
-   * Named by its row rather than taken with `.first()`, which would pick a
-   * `working` row whose menu is disabled for its own unrelated reason ("no
-   * action available — last commit 3 min ago"). That row proves nothing here:
-   * it was never an invitation, so withdrawing it is not the claim.
-   */
-  const eligibleMenu = (page: Page) =>
-    // THE MENU ON THE ROW THAT NAMES THIS BRANCH, whatever kind of row that is.
-    //
-    // An eligible branch renders as its WAVE since `a-wave-is-a-kind`, and the
-    // wave row carries the menu — `Start work` acts on a plan and a dispatch
-    // binding, never on a branch, so the wave is where it belongs. `data-row-actions`
-    // was the branch row's hook; `data-slice-actions` is the wave's, and this
-    // accepts either so the test asks *is the menu reachable* rather than *which
-    // component drew it*.
-    // FOUND BY `data-branch`, not by exact text. A branch name is folded in the
-    // middle across two `aria-hidden` spans — `splitBranch` keeps the last
-    // twelve characters visible — so no single element holds the whole name as
-    // text and `getByText(exact)` matches nothing at all. The attribute carries
-    // the name whole, which is what it is for.
-    page.locator('li')
-      .filter({ has: page.locator('[data-branch="feature/untaken"]') })
-      .locator('[data-row-actions], [data-slice-actions]')
-      .last();
-
-  /**
-   * Opens the eligible row's `⋯` through its click handler, past the scrim as a keyboard reader goes, and returns
-   * its `Start work` item. A menu left open from an earlier call is closed first, so each call reads a fresh render.
-   */
-  const startItem = async (page: Page) => {
-    await page.keyboard.press('Escape');
-    await eligibleMenu(page).dispatchEvent('click');
-    const item = page.locator('[data-menu-item="start-work"]');
-    await item.waitFor({ timeout: 5_000 });
-    return item;
-  };
-
-  /**
    * How a real backgrounded tab comes back — and, here, the lever that drives
    * failures at speed.
    *
@@ -282,7 +231,7 @@ describe('tiny-garden: a frozen board stops inviting', () => {
    */
   type Mode = 'ok' | 'dead' | 'http500' | 'garbage';
   async function open(
-    tab: 'board' | 'agents',
+    _tab: 'board',
     payload: Fleet = localFleet(),
   ): Promise<{ page: Page; set: (m: Mode) => void }> {
     let mode: Mode = 'ok';
@@ -316,211 +265,13 @@ describe('tiny-garden: a frozen board stops inviting', () => {
       if (mode === 'ok') return route.fallback();
       return answer(route, '');
     });
-    await page.goto(tab === 'agents' ? `${baseURL}?tab=agents` : baseURL);
+    await page.goto(baseURL);
     // Wait for real content, so there is a payload to degrade FROM.
-    if (tab === 'agents') await page.locator('[data-delivery-section="you"]').waitFor({ timeout: 10_000 });
-    else await page.getByText(CARD).waitFor({ timeout: 10_000 });
-    // AFTER the branch, not inside it: a line inserted between `if` and `else`
-    // is a parse error, and this file carried one — the whole suite failed to
-    // load rather than failing an assertion.
-    if (tab === 'agents') await expandAgentFolds(page);
-    // The Agents tab needs the board's cards too — that is where Start work
-    // and the restart command come from.
-    if (tab === 'agents') {
-      await page.getByRole('button', { name: 'Planning' }).click();
-      await page.getByText(CARD).waitFor({ timeout: 10_000 });
-      await page.getByRole('button', { name: 'Delivery' }).click();
-      await page.locator('[data-delivery-section="you"]').waitFor({ timeout: 10_000 });
-    await expandAgentFolds(page);
-    }
+    await page.getByText(CARD).waitFor({ timeout: 10_000 });
     return { page, set: (m: Mode) => { mode = m; } };
   }
 
-  // ── A short silence dims nothing ──────────────────────────────────────────
-
-  it('leaves the page fully operable after ONE failed poll — banner only', async () => {
-    // The assertion a threshold-free implementation fails, and the reason the
-    // threshold exists at all: `pnpm board` runs under `node --watch`, so an
-    // ordinary edit restarts the server and the tab loses contact several times
-    // an hour. Dimming for that would be a strobe, and it would teach the
-    // reader to ignore the dimming.
-    const { page, set } = await open('agents');
-    try {
-      set('dead');
-      await failPolls(page, 1);
-      expect(await overlay(page).count()).toBe(0);
-      expect(await scrim(page).count()).toBe(0);
-      // The banner IS there: the page says the numbers are old from the first
-      // failure. Only the posture waits.
-      await page.getByText(/Not reaching the board server/).waitFor({ timeout: 10_000 });
-    } finally {
-      await page.close();
-    }
-  });
-
-  it('still dims nothing one poll short of the threshold', async () => {
-    // The off-by-one, asserted from the other side. An implementation that
-    // dimmed at 7 (or at 1) passes the single-failure test above only by
-    // accident of where the line was drawn.
-    const { page, set } = await open('agents');
-    try {
-      set('dead');
-      await failPolls(page, DIM_AFTER_FAILURES - 1);
-      expect(await overlay(page).count()).toBe(0);
-    } finally {
-      await page.close();
-    }
-  });
-
-  // ── A sustained silence dims AND blocks ───────────────────────────────────
-
-  it('dims and blocks after a sustained silence — both halves', async () => {
-    // Both, deliberately: the visual state alone would pass on an overlay that
-    // draws a scrim nothing actually stops.
-    const { page, set } = await open('agents');
-    try {
-      set('dead');
-      await failPolls(page, DIM_AFTER_FAILURES);
-      await overlay(page).waitFor({ timeout: 10_000 });
-
-      // The action cannot be activated. Asserted two ways, because each
-      // catches a different weak implementation: the pointer being BLOCKED by
-      // the scrim, and the menu's `Start work` item listed disabled with its
-      // reason even when the trigger's own click handler runs. The trigger
-      // itself never shows disabled: it opens, and the item names the refusal.
-      const menu = eligibleMenu(page);
-      await expect.poll(() => menu.count()).toBe(1);
-
-      // The scrim covers the board, so a pointer cannot reach the control
-      // underneath it at all. `trial` is the point: Playwright refuses a click
-      // that would land on another element, exactly as a real pointer does.
-      const blocked = await menu
-        .click({ timeout: 1_500, trial: true })
-        .then(() => false)
-        .catch(() => true);
-      expect(blocked).toBe(true);
-
-      // And with the scrim bypassed entirely — which is what a keyboard reader
-      // does — the menu opens and `Start work` is listed disabled, never a button.
-      const item = await startItem(page);
-      expect(await item.getAttribute('aria-disabled')).toBe('true');
-      expect(await item.getAttribute('data-menu-reason')).toContain('not answering');
-      expect(await page.getByRole('button', { name: /Start work/ }).count()).toBe(0);
-    } finally {
-      await page.close();
-    }
-  });
-
-  it('keeps the rows readable underneath — degrade, do not hide', async () => {
-    // Hiding the payload would break the rule `board-tells-the-truth` settled.
-    // A reader mid-triage still wants to see which branch was where, even
-    // knowing the figures are minutes old.
-    const { page, set } = await open('agents');
-    try {
-      set('dead');
-      await failPolls(page, DIM_AFTER_FAILURES);
-      await overlay(page).waitFor({ timeout: 10_000 });
-
-      const branch = page.getByText('feature/beans-a', { exact: true });
-      // The agent row under Fleet and the branch under its slice row both name the branch.
-      expect(await branch.count()).toBeGreaterThan(0);
-      // Present is not the same as legible: a payload dimmed to invisibility
-      // would pass a count. The element must still have a rendered box.
-      const box = await branch.first().boundingBox();
-      expect(box?.width ?? 0).toBeGreaterThan(0);
-      expect(box?.height ?? 0).toBeGreaterThan(0);
-      // And the text itself is not blanked or replaced. `beans-a` is a WORKING
-      // row, which renders from the registry now — its worker's status is the
-      // line a reader keeps, where a branch row would show its commit note. Its
-      // running worker reads `running`; `a-state-is-a-word-not-a-sentence`
-      // withdrew the old `someone is on it`, so the status is scoped to the row
-      // rather than matched as free text.
-      // The agent's one row under Fleet names the branch and what the agent does now.
-      const beansRow = page.locator('li[data-fleet-agent-row]').filter({ has: page.getByText('feature/beans-a', { exact: true }) });
-      await expect.poll(() => beansRow.last().textContent()).toContain('writing code');
-      expect(await page.getByText('someone is on it').count()).toBe(0);
-    } finally {
-      await page.close();
-    }
-  });
-
-  it('keeps the overlay\'s OWN controls usable while the board\'s are not', async () => {
-    // An overlay that blocks the way out is a dead end with a lock on it. The
-    // restart command is the one thing on screen that still works.
-    const { page, set } = await open('agents');
-    try {
-      set('dead');
-      await failPolls(page, DIM_AFTER_FAILURES);
-      await overlay(page).waitFor({ timeout: 10_000 });
-
-      const command = page.locator('[data-restart-command]');
-      await expect.poll(() => command.count()).toBe(1);
-      // Reachable by a real pointer — the assertion that separates "inside the
-      // overlay" from "under the scrim like everything else".
-      await command.click({ timeout: 2_000 });
-      // And selectable: a command you cannot copy is a command you must retype.
-      const selected = await page.evaluate(() => {
-        const el = document.querySelector('[data-restart-command]') as HTMLElement;
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        const sel = window.getSelection();
-        sel?.removeAllRanges();
-        sel?.addRange(range);
-        return sel?.toString() ?? '';
-      });
-      expect(selected).toContain('pnpm board');
-    } finally {
-      await page.close();
-    }
-  });
-
-  it('leaves blocked actions VISIBLE and aria-disabled, with the layout unmoved', async () => {
-    // Buttons that vanish make the layout jump twice — once when contact is
-    // lost and again when it returns — and a page that rearranges itself while
-    // frozen is worse than one that simply admits it is. Measured as a box,
-    // before and after, because "still present" passes on a control that
-    // collapsed to nothing.
-    const { page, set } = await open('agents');
-    try {
-      const button = eligibleMenu(page);
-      await expect.poll(() => button.count()).toBe(1);
-      const before = await button.boundingBox();
-      const offsetBefore = await button.evaluate((el) => {
-        const row = el.closest('li') as HTMLElement;
-        return el.getBoundingClientRect().top - row.getBoundingClientRect().top;
-      });
-
-      set('dead');
-      await failPolls(page, DIM_AFTER_FAILURES);
-      await overlay(page).waitFor({ timeout: 10_000 });
-
-      expect(await button.count()).toBe(1);
-      const after = await button.boundingBox();
-      // Same size and same horizontal position: the control did not vanish,
-      // collapse, or get replaced by something of another shape.
-      expect(after?.x).toBe(before?.x);
-      expect(after?.width).toBe(before?.width);
-      expect(after?.height).toBe(before?.height);
-      // Its vertical position is measured RELATIVE TO ITS OWN ROW rather than
-      // to the viewport, because the whole page does move down — the staleness
-      // banner from `board-tells-the-truth` (#141) is inserted above the rows,
-      // by design, from the first failed poll. That shift is the banner's and
-      // predates this work; what this asserts is that nothing shifted WITHIN
-      // the row, which is what a vanishing button would cause.
-      const offsetInRow = async () =>
-        button.evaluate((el) => {
-          const row = el.closest('li') as HTMLElement;
-          return el.getBoundingClientRect().top - row.getBoundingClientRect().top;
-        });
-      expect(await offsetInRow()).toBe(offsetBefore);
-      // The reason travels with the item it refuses, so a disabled control never reads as a bug.
-      expect(await (await startItem(page)).getAttribute('data-menu-reason')).toContain('not answering');
-    } finally {
-      await page.close();
-    }
-  });
-
-  // ── Both tabs ─────────────────────────────────────────────────────────────
+  // ── The board tab ─────────────────────────────────────────────────────────
 
   it('dims the BOARD tab too — it only ever set an error string before', async () => {
     // The assertion an Agents-only implementation fails while passing every
@@ -556,27 +307,6 @@ describe('tiny-garden: a frozen board stops inviting', () => {
       expect(await page.getByText(/^Failed to load board:/).count()).toBe(0);
     } finally {
       await page.close();
-    }
-  });
-
-  it('dims both tabs after the SAME number of failures, despite the 7.5x rate gap', async () => {
-    // The assertion a seconds-based threshold fails. `POLL_MS` is 30 s and
-    // `FLEET_POLL_MS` is 4 s, so one seconds-count would mean seven and a half
-    // missed polls on one tab and a single one on the other — dimming on the
-    // first hiccup in one place and only after a real outage in the other.
-    //
-    // Driven identically on both, and the count is what is held equal.
-    for (const tab of ['board', 'agents'] as const) {
-      const { page, set } = await open(tab);
-      try {
-        set('dead');
-        await failPolls(page, DIM_AFTER_FAILURES - 1);
-        expect(await overlay(page).count(), `${tab} dimmed early`).toBe(0);
-        await failPolls(page, 1);
-        await overlay(page).waitFor({ timeout: 10_000 });
-      } finally {
-        await page.close();
-      }
     }
   });
 
@@ -697,26 +427,6 @@ describe('tiny-garden: a frozen board stops inviting', () => {
   });
 
   // ── Recovery ──────────────────────────────────────────────────────────────
-
-  it('recovers on the next successful poll, with no reload', async () => {
-    // A dimming that needs dismissing is a dimming that outlives its cause.
-    const { page, set } = await open('agents');
-    try {
-      const before = page.url();
-      set('dead');
-      await failPolls(page, DIM_AFTER_FAILURES);
-      await overlay(page).waitFor({ timeout: 10_000 });
-      set('ok');
-      await expect.poll(() => overlay(page).count(), { timeout: 15_000 }).toBe(0);
-      expect(await scrim(page).count()).toBe(0);
-      expect(page.url()).toBe(before);
-      // The control is live again — the block lifted with the overlay rather
-      // than outliving it.
-      await expect.poll(async () => (await startItem(page)).getAttribute('aria-disabled'), { timeout: 10_000 }).toBe(null);
-    } finally {
-      await page.close();
-    }
-  });
 
   // ── The message names the state and the way out ───────────────────────────
 
@@ -876,23 +586,6 @@ describe('tiny-garden: a frozen board stops inviting', () => {
       const reasonId = await deliver.getAttribute('aria-describedby');
       expect(reasonId).toBeTruthy();
       expect(await page.locator(`[id="${reasonId}"]`).getAttribute('role')).toBe('tooltip');
-    } finally {
-      await page.close();
-    }
-  });
-
-  it('gives a screen reader the REASON a blocked control will not act', async () => {
-    // `aria-disabled` says *this will not work*; on its own it does not say
-    // why, and `title` is read inconsistently and never shown on touch.
-    const { page, set } = await open('agents');
-    try {
-      set('dead');
-      await failPolls(page, DIM_AFTER_FAILURES);
-      await overlay(page).waitFor({ timeout: 10_000 });
-      // The accessible NAME, not a title: `title` is read inconsistently and is
-      // never shown on touch. A reader who cannot see the dim must still be
-      // told why the control will not act.
-      expect(await (await startItem(page)).textContent()).toContain('not answering');
     } finally {
       await page.close();
     }

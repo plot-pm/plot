@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { awaitsSpike, confirmRefusal, slicesPushedOf, spikeCardState, type ConfirmReadings, type PlanCopies } from '../src/rules/spike-confirm.js';
+import { awaitsSpike, confirmRefusal, slicesPushedOf, spikeCardState, type ConfirmReadings, type PlanCopies } from '../src/rules/spike-confirm.ts';
 
 const slices = [
   { name: 'Spike', branches: [{ branch: 'feature/spike', spike: true }] },

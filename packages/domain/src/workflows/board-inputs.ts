@@ -1,6 +1,13 @@
-import type { DeliveredInput, SprintsValue, StoriesValue } from '../entities/board-readings.js';
-import type { BranchPlansValue, PlanEntry, ReadingKey, RefEntry, RepoSnapshot } from '../entities/snapshot.js';
-import { parsedPlans } from '../rules/parsed-plans.js';
+import type { DeliveredInput, SprintsValue, StoriesValue } from '../entities/board-readings.ts';
+import type {
+  BranchPlansValue,
+  PlanEntry,
+  PlansValue,
+  RefEntry,
+  RefsValue,
+  SnapshotReading,
+} from '../entities/plan-readings.ts';
+import { parsedPlans } from '../rules/parsed-plans.ts';
 
 /** The remote prefix of the ref the `plans` reading names, such as `origin/main`. */
 const REMOTE_PREFIX = 'origin/';
@@ -36,8 +43,23 @@ export interface BoardInputs {
   readonly refs: readonly RefEntry[];
 }
 
+/** The readings of a snapshot that {@link boardInputsFrom} reads, keyed as the snapshot keys them. */
+export interface BoardInputReadings {
+  readonly readings: {
+    readonly refs: SnapshotReading<RefsValue>;
+    readonly plans: SnapshotReading<PlansValue>;
+    readonly branchPlans: SnapshotReading<BranchPlansValue>;
+    readonly sprints: SnapshotReading<SprintsValue>;
+    readonly stories: SnapshotReading<StoriesValue>;
+  };
+}
+
 /** A value {@link boardInputsFrom} cannot answer from: a reading key, or one answer inside the `plans` reading. */
-export type BoardInputGap = ReadingKey | 'plans.ref' | 'plans.authors' | 'plans.delivered';
+export type BoardInputGap =
+  | keyof BoardInputReadings['readings']
+  | 'plans.ref'
+  | 'plans.authors'
+  | 'plans.delivered';
 
 /**
  * The board's plan-card inputs from one snapshot.
@@ -49,7 +71,7 @@ export type BoardInputGap = ReadingKey | 'plans.ref' | 'plans.authors' | 'plans.
  *   read from the checkout or from a ref outside `origin/`; `plans.authors` or
  *   `plans.delivered` where that answer failed.
  */
-export const boardInputsFrom = (snapshot: RepoSnapshot): { inputs: BoardInputs } | { unknown: BoardInputGap } => {
+export const boardInputsFrom = (snapshot: BoardInputReadings): { inputs: BoardInputs } | { unknown: BoardInputGap } => {
   const { refs, plans, branchPlans, sprints, stories } = snapshot.readings;
   if (refs.state !== 'read') return { unknown: 'refs' };
   if (plans.state !== 'read') return { unknown: 'plans' };

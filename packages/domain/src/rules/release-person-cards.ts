@@ -1,7 +1,7 @@
-import { declaresSpelling, resolvePerson, samePerson, type PersonDirectory } from '../entities/person.js';
-import type { DeliveryInput, DeliveryReadings } from './delivery-placement.js';
-import type { CountedSlice } from './slice-states.js';
-import { sprintBarOf, type BarSegment, type SprintCardSprint } from './sprint-card.js';
+import { declaresSpelling, resolvePerson, samePerson, type PersonDirectory } from '../entities/person.ts';
+import type { DeliveryInput, DeliveryReadings } from './delivery-placement.ts';
+import type { CountedSlice } from './slice-states.ts';
+import { sprintBarOf, type BarSegment, type SprintCardSprint } from './sprint-card.ts';
 
 /** The sprint fields a person card reads. */
 export type PersonCardSprint = Pick<SprintCardSprint, 'slug' | 'title' | 'release' | 'ownerHandle' | 'members'>;

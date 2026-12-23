@@ -90,6 +90,7 @@ The variable says *there is nobody to answer*, which is the only fact a question
 site needs.
 
 Set it in the `Worker command`, in `ralph-plot-sprint`'s loop, or in a CI job.
+A run started outside Plot's spawn code carries no spawn contract (`PLOT_SPAWN_CONTRACT` is unset), and a main-checkout refusal says so.
 A repo that never runs Plot unattended never sets it and sees no change at all —
 Plot is not asking anyone to configure anything.
 

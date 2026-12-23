@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.js';
-import type { PlanRecordBranch } from '../src/ports/plan-store.js';
-import { recordedPrNumbers, sliceRecordedPrs } from '../src/rules/recorded-slice-prs.js';
-import { unrecordedSlicePrs, type SliceHeadRow } from '../src/rules/unrecorded-slice-prs.js';
+import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.ts';
+import type { PlanRecordBranch } from '../src/ports/plan-store.ts';
+import { recordedPrNumbers, sliceRecordedPrs } from '../src/rules/recorded-slice-prs.ts';
+import { unrecordedSlicePrs, type SliceHeadRow } from '../src/rules/unrecorded-slice-prs.ts';
 
 const branch = (name: string, line?: string): PlanRecordBranch =>
   ({ branch: name, deferred: false, deferredReason: '', claimed: '', waitsOn: [], ...(line === undefined ? {} : { line }) });

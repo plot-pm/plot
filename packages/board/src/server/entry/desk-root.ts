@@ -1,7 +1,6 @@
 // THROUGH THE NARROW PATH, not the package root, for the reason
 // `agent-settings.ts` gives: the root import bundles every entity and rule.
 import { deskRoot, deskRootPlacement, deskRootRefusal } from '@plot-pm/domain/rules/desk-root';
-import { filesystemTypeOf } from '@plot-pm/domain/adapters/desk/desk-filesystem';
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
@@ -20,11 +19,10 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * # exit 3  — the desk root lies on a network filesystem; stderr names the type
  * ```
  *
- * Both readings arrive as arguments from the shell that took them. The one
- * filesystem read is the desk root's filesystem type, once per call: a root on
- * `nfs`, `smbfs`, `cifs`, `afpfs` or `webdav` is refused, because a liveness
- * token there cannot answer for a holder on another host.
- * `PLOT_DESK_FS_TYPE` stands in for the read. It runs no git. The repository root is the MAIN
+ * Both readings arrive as arguments from the shell that took them. The desk
+ * root's filesystem type is read from `PLOT_DESK_FS_TYPE` only: a root of type
+ * `nfs`, `smbfs`, `cifs`, `afpfs` or `webdav` is refused, and an unset type
+ * refuses nothing. It reads no filesystem and runs no git. The repository root is the MAIN
  * checkout: inside a desk, `--show-toplevel` answers that desk, and a default
  * of `.worktrees` would then resolve beneath it.
  *
@@ -54,14 +52,14 @@ export const EXIT = {
  * @param args - `--exclude-line` optionally, then the repository root and the
  *   configured `Worktree root`.
  * @param write - where the answer goes.
- * @param fsType - reads the filesystem type of a path.
+ * @param fsType - the filesystem type of a path, or `null` where it is not read.
  * @param warn - where a refusal goes.
  * @returns the process exit code.
  */
 export const run = (
   args: readonly string[],
   write: (s: string) => void = (s) => process.stdout.write(s),
-  fsType: (path: string) => string | null = (path) => process.env.PLOT_DESK_FS_TYPE || filesystemTypeOf(path),
+  fsType: (path: string) => string | null = () => process.env.PLOT_DESK_FS_TYPE || null,
   warn: (s: string) => void = (s) => process.stderr.write(s),
 ): number => {
   const wantsExclude = args[0] === '--exclude-line';

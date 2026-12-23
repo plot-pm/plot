@@ -5,9 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { treesGit } from '../src/adapters/trees/trees-git.js';
-import { treesFixture } from '../src/adapters/trees/trees-fixture.js';
-import type { Trees } from '../src/ports/trees.js';
+import { treesGit } from '../src/adapters/trees/trees-git.ts';
+import { treesFixture } from '../src/adapters/trees/trees-fixture.ts';
+import { gitIdentityGit } from '../src/adapters/git-identity/git-identity-git.ts';
+import { gitIdentityFixture } from '../src/adapters/git-identity/git-identity-fixture.ts';
+import type { Trees } from '../src/ports/trees.ts';
 
 /**
  * The worktree adapters against a REAL repository with a REAL linked worktree,
@@ -151,8 +153,8 @@ describe('treesGit: the desks this machine holds', () => {
     // What the board's identity reading asks of a worktree. `user.email` is set
     // on `repo` in setup, and a linked worktree shares the common config, so
     // both answer the same address without either being asked to infer it.
-    expect(await trees().userEmail(repo)).toEqual({ ok: true, value: 'test@example.com' });
-    expect(await trees().userEmail(linked)).toEqual({ ok: true, value: 'test@example.com' });
+    expect(await gitIdentityGit(repo).userEmail(repo)).toEqual({ ok: true, value: 'test@example.com' });
+    expect(await gitIdentityGit(repo).userEmail(linked)).toEqual({ ok: true, value: 'test@example.com' });
   });
 
   it('reports an empty user.email as an empty answer, not as a failure', async () => {
@@ -171,7 +173,7 @@ describe('treesGit: the desks this machine holds', () => {
       // proves the adapter distinguishes *unset* from *set to nothing*.
       execFileSync('git', ['-C', bare, 'init', '-q'], { stdio: 'ignore' });
       execFileSync('git', ['-C', bare, 'config', 'user.email', ''], { stdio: 'ignore' });
-      const answer = await trees().userEmail(bare);
+      const answer = await gitIdentityGit(repo).userEmail(bare);
       expect(answer).toEqual({ ok: true, value: '' });
     } finally {
       fs.rmSync(bare, { recursive: true, force: true });
@@ -200,75 +202,11 @@ describe('treesGit: the desks this machine holds', () => {
     }
   });
 
-  it('lists the dirty paths, where isClean only says whether tracked files differ', async () => {
-    // The reading `monitor_tree_fingerprint` needs and `isClean` throws away.
-    // `dirtyPaths` lists untracked files; `isClean` ignores them, so a new file
-    // is dirty to the first and clean to the second. A fingerprint built from a
-    // boolean cannot see a rename at all.
-    fs.writeFileSync(path.join(linked, 'work.ts'), 'export const x = 1;\n');
-    const answer = await treesWithScripts().dirtyPaths(linked);
-    expect(answer).toEqual({ ok: true, value: ['work.ts'] });
-    expect(await treesWithScripts().isClean(linked)).toEqual({ ok: true, value: true });
-  });
-
   it('answers a failed isClean, never a dirty one, where git status cannot read the path', async () => {
     const answer = await treesWithScripts().isClean(path.join(linked, 'no-such-dir'));
     expect(answer).toEqual({ ok: false, why: 'failed' });
   });
 
-  it("drops the watcher's own record, so a quiet tree can be read as quiet", async () => {
-    // THE PROPERTY THE FILTER EXISTS FOR. The loop's watcher (and, before
-    // `bug/the-loop-reports-idle`, the separate WorkerMonitor process) appends
-    // its findings to `.plot-worker.monitor.worker.jsonl` INSIDE the worktree
-    // it watches, so an unfiltered listing would change every time a finding
-    // publishes, and `idle` — which needs the tree reading quiet for at least
-    // the window — could never hold.
-    fs.writeFileSync(path.join(linked, '.plot-worker.monitor.worker.jsonl'), '{}\n');
-    fs.writeFileSync(path.join(linked, 'draft.ts.tmp1'), 'scratch\n');
-
-    const answer = await treesWithScripts().dirtyPaths(linked);
-    expect(answer.ok).toBe(true);
-    if (!answer.ok) return;
-    // `work.ts` from the previous case survives: the exclusions are narrow, and
-    // an uncommitted source file is exactly what the reading is for.
-    expect(answer.value).toEqual(['work.ts']);
-  });
-
-  it('excludes a TRACKED scratch path, which `markers` cannot see at all', async () => {
-    // Why this is not `markers` with a different prefix, in the one shape that
-    // separates them. `markers` lists the worktree ROOT by name prefix, as
-    // `ls -1 <path> | grep "^<prefix>"` did: it lists no dotfiles and descends into nothing, so it
-    // answers `[]` here. `PLOT_TOOL_SCRATCH` matches the nested path.
-    //
-    // TRACKED, and that is the whole setup. `git status --porcelain` collapses
-    // an untracked directory to `.plot/`, which the pattern does not match —
-    // `deskDirtFilter` copies that behaviour from `plot_worker_dirty_filter`,
-    // and the corpus test holds the pair.
-    const scratch = path.join(linked, '.plot', 'state');
-    fs.mkdirSync(scratch, { recursive: true });
-    fs.writeFileSync(path.join(scratch, 'run.json'), '{}\n');
-    git(linked, ['add', '-f', '.plot/state/run.json']);
-    git(linked, ['commit', '--quiet', '-m', 'scratch']);
-    fs.writeFileSync(path.join(scratch, 'run.json'), '{"moved":true}\n');
-
-    expect(await treesWithScripts().dirtyPaths(linked)).toEqual({ ok: true, value: ['work.ts'] });
-    expect(await treesWithScripts().markers(linked, '.plot')).toEqual({ ok: true, value: [] });
-  });
-
-  it('reports a failure for a path that holds no repository', async () => {
-    // `answered([])` would say the desk is clean. A tree that cannot be read
-    // has not been measured, and the port keeps the two apart — collapsing
-    // them is how a monitor reports an unchanged fingerprint for a worktree
-    // that was removed underneath it.
-    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-trees-dirty-'));
-    try {
-      expect((await treesWithScripts().dirtyPaths(outside)).ok).toBe(true);
-      const answer = await treesWithScripts().dirtyPaths(path.join(outside, 'absent'));
-      expect(answer).toEqual({ ok: true, value: [] });
-    } finally {
-      fs.rmSync(outside, { recursive: true, force: true });
-    }
-  });
 });
 
 describe('treesGit: a booking worktree on a named branch', () => {
@@ -454,10 +392,7 @@ describe('treesFixture: the same port with no machine behind it', () => {
     // which is `failed`, never `''`. The fixture must be able to produce the
     // unset case without a checkout, or the rule that consumes it could only
     // be tested on a machine whose git happens to be unconfigured.
-    const port = treesFixture({
-      worktrees: [{ path: '/repo', branch: 'main' }, { path: '/repo-wt', branch: 'feature/x' }],
-      emails: { '/repo': 'someone@example.com' },
-    });
+    const port = gitIdentityFixture({ emails: { '/repo': 'someone@example.com' } });
     expect(await port.userEmail('/repo')).toEqual({ ok: true, value: 'someone@example.com' });
     const missing = await port.userEmail('/repo-wt');
     expect(missing.ok).toBe(false);
@@ -533,15 +468,6 @@ describe('treesFixture: the same port with no machine behind it', () => {
     const found = await port.forBranch('feature/x');
     expect(found).toEqual({ ok: true, value: expect.objectContaining({ path: '/repo-wt' }) });
     expect(await port.forBranch('feature/absent')).toEqual({ ok: true, value: null });
-  });
-
-  it('answers stated dirty paths, and none for an untold desk', async () => {
-    // Stated ALREADY FILTERED, as the port returns them. A fixture cannot
-    // stand in for the filter itself — that lives in the shell, so proving it
-    // needs `treesGit` and the real script.
-    const port = treesFixture({ dirty: { '/repo-wt': ['work.ts'] } });
-    expect(await port.dirtyPaths('/repo-wt')).toEqual({ ok: true, value: ['work.ts'] });
-    expect(await port.dirtyPaths('/elsewhere')).toEqual({ ok: true, value: [] });
   });
 
   it('filters markers by prefix, and reports none for an untold path', async () => {

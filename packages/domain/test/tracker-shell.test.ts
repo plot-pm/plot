@@ -4,18 +4,18 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { boardOf, trackerGithub } from '../src/adapters/tracker/tracker-github.js';
-import { keyIn, trackerJira } from '../src/adapters/tracker/tracker-jira.js';
-import { trackerNone } from '../src/adapters/tracker/tracker-none.js';
-import { trackerFor } from '../src/adapters/tracker/tracker-resolve.js';
-import { trackerFixture } from '../src/adapters/tracker/tracker-fixture.js';
-import { issueOf } from '../src/adapters/tracker/tracker-shell.js';
-import type { ShellContext } from '../src/adapters/scripts.js';
-import { isAnswered, type PortResult } from '../src/port-result.js';
-import type { IssueRead, StatusOutcome, StatusWrite, Tracker } from '../src/ports/tracker.js';
-import type { Issue } from '../src/entities/issue.js';
-import type { LimitReading } from '../src/entities/limit.js';
-import { tempDirs } from './fixtures/temp-dirs.js';
+import { boardOf, trackerGithub } from '../src/adapters/tracker/tracker-github.ts';
+import { keyIn, trackerJira } from '../src/adapters/tracker/tracker-jira.ts';
+import { trackerNone } from '../src/adapters/tracker/tracker-none.ts';
+import { trackerFor } from '../src/adapters/tracker/tracker-resolve.ts';
+import { trackerFixture } from '../src/adapters/tracker/tracker-fixture.ts';
+import { issueOf } from '../src/adapters/tracker/tracker-shell.ts';
+import type { ShellContext } from '../src/adapters/scripts.ts';
+import { isAnswered, type PortResult } from '../src/port-result.ts';
+import type { IssueRead, StatusOutcome, StatusWrite, Tracker } from '../src/ports/tracker.ts';
+import type { Issue } from '../src/entities/issue.ts';
+import type { LimitReading } from '../src/entities/limit.ts';
+import { tempDirs } from './fixtures/temp-dirs.ts';
 
 const tempDir = tempDirs();
 

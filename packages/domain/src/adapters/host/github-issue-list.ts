@@ -1,7 +1,7 @@
-import type { HostRefusal } from '../../ports/host.js';
-import type { GhIssue } from '../../rules/github-issue-row.js';
-import type { GithubApi } from './github-api.js';
-import { graphqlErrors } from './github-pr-listing.js';
+import type { HostRefusal } from '../../ports/host.ts';
+import type { GhIssue } from '../../rules/github-issue-row.ts';
+import type { GithubApi } from './github-api.ts';
+import { graphqlErrors } from './github-pr-listing.ts';
 
 /** The fields every `issue-list` read asks, in `gh`'s fragment syntax. */
 const BASE_FIELDS =

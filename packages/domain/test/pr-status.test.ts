@@ -8,7 +8,7 @@ import {
   prStaleness,
   prStatus,
   prStatusLevel,
-} from '../src/rules/pr-status.js';
+} from '../src/rules/pr-status.ts';
 
 /**
  * THE PROPERTY THIS FILE EXISTS FOR: the PR footer's level, cause and backoff
@@ -137,6 +137,19 @@ describe('extractHostNotices — plot-host notices split from the real failure t
       },
     ]);
     expect(remainder).toBeNull();
+  });
+});
+
+describe('extractHostNotices — the operator fallback of the Bitbucket status write', () => {
+  it('extracts the operator-account notice in full, for each credential and source', () => {
+    for (const what of ['BB_EMAIL and BB_TOKEN', 'BB_ACCESS_TOKEN']) {
+      for (const from of ['the environment', '.env', "the main checkout's .env"]) {
+        const text = `commit-status writes as the operator account (${what} read from ${from}); set BITBUCKET_REVIEW_USER and BITBUCKET_REVIEW_APP_PASSWORD for a separate review account, or declare 'Review identity: separate'`;
+        const { notices, remainder } = extractHostNotices(`plot-host: ${text}\nplot-host: commit-status — HTTP 401 writing plot/review on abc`);
+        expect(notices).toEqual([{ text }]);
+        expect(remainder).toBe('plot-host: commit-status — HTTP 401 writing plot/review on abc');
+      }
+    }
   });
 });
 

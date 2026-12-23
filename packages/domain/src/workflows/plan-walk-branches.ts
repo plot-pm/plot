@@ -1,8 +1,8 @@
-import { mergeSubjectForms } from '../adapters/host/merge-subjects.js';
-import type { Pr } from '../entities/pr.js';
-import { answered, failed, type PortResult } from '../port-result.js';
-import type { Host, HostRefusal } from '../ports/host.js';
-import type { Containment, Refs } from '../ports/refs.js';
+import { mergeSubjectForms } from '../adapters/host/merge-subjects.ts';
+import type { Pr } from '../entities/pr.ts';
+import { answered, failed, type PortResult } from '../port-result.ts';
+import type { Host, HostRefusal, PrLookup } from '../ports/host.ts';
+import type { Containment, Refs } from '../ports/refs.ts';
 import {
   branchState,
   namedSlices,
@@ -10,21 +10,24 @@ import {
   type HostReach,
   type PrReading,
   type WaitsReading,
-} from '../rules/branch-state.js';
-import { realCommits } from '../rules/empty-claim.js';
-import { bbThrottleCause, type BbThrottleCause } from '../rules/bb-ledger.js';
-import { refusalKindOfWords } from '../rules/refusal.js';
-import { encodeListingKey, type CarriedPrStates, type ReportedListingRow } from '../rules/scan-listing.js';
-import { mergeDetectOf, mergedBySubject, type MergeDetect } from '../rules/merge-subject.js';
-import { ownerOfRemote } from '../rules/remote-owner.js';
-import type { Estate } from './plan-walk-estate.js';
-import { planIsFinished } from '../rules/plan-names-branch.js';
-import type { CrossRepoReference } from '../rules/cross-repo-reference.js';
-import { foreignPrMemo, type ForeignPrMemo } from './plan-walk-cache.js';
-import { indexSettlesBranch } from '../rules/known-pr.js';
-import { foreignPrKey } from '../rules/foreign-pr-store.js';
-import { staleReadingAt, type StoreReadTimes } from '../rules/stale-reading.js';
-import { repoOfRemote, sliceForeignReference, sliceForeignRepo } from '../rules/slice-foreign-repo.js';
+} from '../rules/branch-state.ts';
+import { realCommits } from '../rules/empty-claim.ts';
+import { bbThrottleCause, type BbThrottleCause } from '../rules/pr-status.ts';
+import { refusalKindOfWords } from '../rules/refusal.ts';
+import { maskSecrets } from '../rules/mask-secrets.ts';
+import { encodeListingKey, type CarriedPrStates, type ReportedListingRow } from '../rules/carried-states.ts';
+import { mergeDetectOf, mergedBySubject, type MergeDetect } from '../rules/merge-subject.ts';
+import { ownerOfRemote } from '../rules/remote-owner.ts';
+import type { Estate } from './plan-walk-estate.ts';
+import { planIsFinished } from '../rules/plan-names-branch.ts';
+import type { CrossRepoReference } from '../rules/cross-repo-reference.ts';
+import { foreignPrMemo, type ForeignPrMemo } from './plan-walk-cache.ts';
+import { BRANCH_NAME_REUSED, reusedSliceBranches } from '../rules/branch-reuse.ts';
+import { indexSettlesBranch } from '../rules/tip-settled.ts';
+import { foreignPrKey } from '../rules/cross-repo-reference.ts';
+import { staleReadingAt, type StoreReadTimes } from '../rules/stale-reading.ts';
+import { repoOfRemote, sliceForeignReference, sliceForeignRepo } from '../rules/slice-foreign-repo.ts';
+import { slicePrNumber } from '../rules/slice-pr-number.ts';
 
 /** How many merge commits the subject lookup walks, as the shell scan caps it. */
 const MERGE_WALK = 20000;
@@ -207,6 +210,14 @@ export interface BranchReading {
    * store's read time is missing or does not parse.
    */
   readingAge?: string;
+  /**
+   * `branch-name-reused` where another plan's slice names the same branch and
+   * a merged PR or a merge subject answers it (`reusedSliceBranches`): the
+   * branch's readings carry `nameReused`, so it reads `unknown` rather than
+   * `merged`. Absent where nothing holds the branch, and on a line that names
+   * commits, which its commits decide.
+   */
+  hold?: typeof BRANCH_NAME_REUSED;
 }
 
 /** What the branch stage reads: one entry per branch line of every live plan. */
@@ -224,6 +235,13 @@ export interface BranchStageReadings {
    * `bbThrottleCause`; absent where `hostReach` is not `throttled`.
    */
   hostCause?: BbThrottleCause;
+  /**
+   * What the host connector said when the PR list was refused: the first line
+   * of its words, credentials masked, cut to {@link HOST_SAID_LIMIT}
+   * characters. Present only where `hostReach` is `failed` or `unasked` and the
+   * words are not empty.
+   */
+  hostSaid?: string;
   /** The merge commits the subject lookup walked, newest first. */
   merges: ReadonlyArray<{ sha: string; subject: string }>;
   /** Each plan file to the commit that first added it, for the plans that have one. */
@@ -236,6 +254,23 @@ export interface BranchStageReadings {
    */
   listing?: { rows: readonly ReportedListingRow[]; complete: boolean; tracked: number };
 }
+
+/** The longest `hostSaid` the stage carries, in characters. */
+export const HOST_SAID_LIMIT = 200;
+
+/**
+ * The `hostSaid` entry for a reach: the first line of the refusal's words,
+ * masked, then cut.
+ *
+ * @param hostReach - how far the PR list reached.
+ * @param said - what the connector said.
+ * @returns `{ hostSaid }` for a `failed` or `unasked` reach with words, `{}` otherwise.
+ */
+const hostSaidOf = (hostReach: HostReach, said: string): { hostSaid?: string } => {
+  if (hostReach !== 'failed' && hostReach !== 'unasked') return {};
+  const text = maskSecrets(said.replace(/[\r\n][\s\S]*/, '')).slice(0, HOST_SAID_LIMIT).trim();
+  return text === '' ? {} : { hostSaid: text };
+};
 
 /**
  * Classifies a failed host list call into the reach the branch rule takes.
@@ -301,6 +336,15 @@ const readingOfPr = (pr: Pr | null): PrReading => {
  *
  * A PR LISTING THE CALLER HOLDS REPLACES THE HOST CALL. With `input.prs`
  * the stage calls no `Host.prList`; see {@link BranchStageInput.prs}.
+ *
+ * THE PER-NAME HOST QUESTIONS are bounded by names the listing cannot answer:
+ * a branch with no remote ref, a prerequisite, and the PR a refless native
+ * slice's line names (`→ #N` or `PR: #N`, read by `slicePrNumber`). Each named
+ * PR is asked by number, in line order and once per walk, even where the
+ * listing is complete. The first `MERGED` answer whose head is the slice's
+ * branch moves `pr` and ends the asks for that slice. A
+ * squashed slice whose line names no PR still reads `open` from a complete
+ * listing; `→ commit <sha>` on its line proves it.
  *
  * THE STORES ANSWER FIRST. A branch the PR index settles as merged, and a
  * foreign PR the foreign PR store holds, read `MERGED` before the listing,
@@ -436,6 +480,7 @@ export const readBranchReadings = async (
   // prerequisite (its plan may be delivered and its ref gone). A branch with a
   // ref is never asked here, so a recreated name cannot inherit an earlier
   // merge. Each name is asked once per walk; a failed ask reads `unreadable`.
+  // The PR a refless slice's line names is asked by number, below.
   const asked = new Map<string, PrReading>();
   const mayAsk = input.askAbsent === true && !offline && backend !== 'none';
   const askHost = async (branch: string): Promise<PrReading> => {
@@ -452,6 +497,21 @@ export const readBranchReadings = async (
     if (!mayAsk || (listed && prListComplete && input.askAlways !== true)) return prFor(branch);
     return askHost(branch);
   };
+  // A REFLESS SLICE ASKS THE PR ITS LINE NAMES, by number: a squash merge
+  // deletes the ref and leaves no merge commit, and a complete listing that
+  // lists per tracked branch omits the name. Each number is asked once per
+  // walk, under the same gate as `askHost`. Only a `MERGED` answer whose head
+  // is the slice's own branch counts; any other answer proves nothing.
+  const askedNumbers = new Map<number, PortResult<PrLookup>>();
+  const namedPrMerged = async (branch: string, number: number): Promise<boolean> => {
+    let answer = askedNumbers.get(number);
+    if (answer === undefined) {
+      answer = await host.prState(number);
+      askedNumbers.set(number, answer);
+    }
+    return answer.ok && answer.value !== null && answer.value.head === branch && readingOfPr(answer.value) === 'MERGED';
+  };
+
   // THE STORE IS READ FIRST, for every name of this repository. A settled
   // merged row answers `MERGED` with no listing read and no host question; a
   // name with a ref is settled only where a merged row's head is its tip, so a
@@ -501,6 +561,11 @@ export const readBranchReadings = async (
   };
 
   const live = estate.plans.filter((p) => !planIsFinished(p.record.phase));
+  // A NAME ANOTHER PLAN'S SLICE ALSO NAMES holds where a merge answers it: the
+  // merge may be the other plan's, so it settles nothing here.
+  const reused = new Set(
+    reusedSliceBranches(estate.plans.map((p) => p.record)).map((r) => `${r.plan}\t${r.branch}`),
+  );
   const sliceNames = namedSlices(
     estate.plans.map((p) => ({
       phase: p.record.phase,
@@ -609,16 +674,31 @@ export const readBranchReadings = async (
         // A branch the index settles reads `MERGED` and asks nothing. Else a
         // branch with a ref answers from the list alone; a merge subject or a
         // landed commit already proves a refless one, so neither is asked. A
-        // foreign branch is never asked of this repository's host.
-        const pr: PrReading = ownStored
-          ? 'MERGED'
-          : refTip === null && !proven && !commitsLanded && foreignRepo === null
-            ? await askedPrFor(line.branch)
-            : prFor(line.branch);
+        // foreign branch is never asked of this repository's host. A refless
+        // native branch the walk does not read as merged asks each PR its line
+        // names, even where the listing is complete.
+        const refless = !ownStored && refTip === null && !proven && !commitsLanded && foreignRepo === null;
+        let pr: PrReading = ownStored ? 'MERGED' : refless ? await askedPrFor(line.branch) : prFor(line.branch);
+        const named = refless && pr !== 'MERGED' && mayAsk && line.line !== undefined ? slicePrNumber(line.line) : [];
+        for (const number of named) {
+          if (await namedPrMerged(line.branch, number)) {
+            pr = 'MERGED';
+            break;
+          }
+        }
+        // A REUSED NAME HOLDS ON THE QUEUE'S EVIDENCE: a merged PR answer, or a
+        // merge subject that proves the refless branch. A line that names
+        // commits is decided by those commits alone, as delivery decides it, so
+        // a merge under the name holds nothing there.
+        const nameReused = reused.has(`${record.file}\t${line.branch}`)
+          && foreignRepo === null
+          && (line.commits ?? []).length === 0
+          && (pr === 'MERGED' || proven);
         branches.push({
           plan: record.file,
           branch: line.branch,
           readings: {
+            ...(nameReused ? { nameReused: true } : {}),
             deferredByPlan: line.deferred,
             foreignRepo,
             ...(foreignRepo !== null && (foreignAskable(line.branch) || foreignStored(line.branch)) ? { foreignPr: await foreignPrFor(line.branch) } : {}),
@@ -638,6 +718,7 @@ export const readBranchReadings = async (
           subjectPredatesPlan: predates,
           ...(input.loose === true ? { prDetail: detailOf(line.branch) } : {}),
           ...(readingAge === undefined ? {} : { readingAge }),
+          ...(nameReused ? { hold: BRANCH_NAME_REUSED } : {}),
         });
       }
     }
@@ -670,6 +751,7 @@ export const readBranchReadings = async (
     origin,
     hostReach,
     ...(hostReach === 'throttled' ? { hostCause: bbThrottleCause(refusalSaid) } : {}),
+    ...hostSaidOf(hostReach, refusalSaid),
     merges: merges.value,
     added: addedByPlan,
     branches,

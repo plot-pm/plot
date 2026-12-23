@@ -13,15 +13,15 @@
 - **State:** Draft
 - **Type:** feature | bug | docs | infra
 - **Sprint:** <!-- optional, filled when plan is added to a sprint -->
+- **Base:** <!-- optional, the branch every slice of this plan is cut from and its PRs target, without `origin/`. Leave it out for a plan whose slices start from the default branch. `ci.yml:5` runs pull-request CI only into `main` and `sprint/**`, so a slice PR into any other base gets no `validate` check. A base that is absent or does not read holds the slice as `base-unreadable`; edit or remove `Base:` to clear the hold -->
 - **Issue:** <!-- optional, tracker issue(s) this plan answers (`#228`, or `#226, #228`) — the board removes an issue from its inbox once a plan names it here -->
 - **Story:** <!-- optional, story slug this plan is part of (docs/stories/<slug>/) -->
 - **Review:** <!-- pr | in-session | ballot — how is this plan reviewed & approved? -->
 - **Impl:** <!-- own branches | same branch | other repo | none — where does implementation happen? -->
 - **Rounds:** <!-- optional, how many rounds of interrogation this plan has had. Written by /challenge-the-plan, and by hand for an interrogation run without it — the board shows a rounds badge from this field. Absent means nobody has questioned the plan; `0` says it was questioned and nothing came of it, so leave the line out rather than writing zero -->
-<!-- Transition records — written by the workflow commands, not by hand:
-- **Approved:** <date>, <who>, <channel>
-- **Started:** <date>, <who>, <branch>   (one line per started branch)
--->
+- **Shape:** <!-- optional, the feature shape in three parts: the letter (V, A, H, I or O; see the feature-shapes skill), the layer that holds the complexity, and who resolves it (a technology expert, a domain expert or user, or nobody special) — for example `A — data model and its technology; a technology expert`. Only the first word is read as the letter. Absent or left as this comment reads as no shape -->
+- **Domain expert:** <!-- optional, required for an O plan under `Shape gates: all`: the person who knows the domain's rules and confirms the examples under `### Domain examples`. Absent, empty or left as this comment reads as unnamed -->
+<!-- Transition records — the workflow commands write the approval record and one start record per started branch here; never write them by hand -->
 
 ## Changelog
 
@@ -53,6 +53,14 @@
      implications — call them out here. Design decisions must pass the
      MANIFESTO.md 9-question checklist. -->
 
+### Kept behaviour
+
+<!-- The existing behaviour this plan touches and must keep: one list item per behaviour, naming the behaviour and where it lives (file and symbol, or command). Write `None: <reason>` only where the plan touches no existing behaviour, and `Not derived: <reason>` where the author could not derive the list. No parser reads this list and no gate refuses a plan without it; the panel's juror reads it. -->
+
+### Domain examples
+
+<!-- Required for an O plan, or a plan with an O slice letter, under `Shape gates: all`; remove the section otherwise. At least one Gherkin `Scenario:` line or one example table row, each from the domain expert. Only lines in this section count. -->
+
 ### Open Questions
 
 <!-- A point that another place refers to gets a name with a short prefix for its kind (decision-, question-, risk-, bug-, task-), not a number. The name follows the marker, is unique within this plan, and stays fixed once another place cites it. -->
@@ -66,7 +74,9 @@
      parses as one — but a nameless slice renders as an empty cell on the board,
      where the reader cannot tell "this slice has no name" from "this field is
      blank". A single slice still earns a name: it says what the slice is FOR,
-     which is the one thing a branch list does not. -->
+     which is the one thing a branch list does not. /plot-approve refuses a
+     plan that names a branch under no heading (`slice-unnamed`). Replace
+     `<Name>` below. -->
 
 <!-- Optional: define a tracer bullet (thin vertical slice) first. -->
 <!-- See the tracer-bullets skill for guidance. -->
@@ -115,6 +125,8 @@
      written where `reviewer` is declared stays dispatchable where it is not. -->
 
 <!-- Spike: mark the slice that proves the design by writing the word spike as an HTML comment on its branch line, beside deferred:/claimed:/waits:. Optional; a plan marking none has no spike. -->
+
+### <Name>
 
 - `feature/<slug>` — <description>
 

@@ -3,13 +3,15 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { PersonCard, PlanLinkKey } from '@plot-pm/domain';
 import { slicePills } from '@plot-pm/domain';
-import { lineBody, LineState, PhaseChip, PlanName, PLAN_TRACKS, PlanStrip, ReleaseHeaderCounts, ReleaseLine } from '../../src/app/components/ReleasePlanParts.js';
-import { ReleasePersonCards } from '../../src/app/components/ReleasePersonCards.js';
-import { TicketHrefContext } from '../../src/app/components/PlanTicketKeys.js';
-import { SEGMENT_CLASS } from '../../src/app/lib/agent-rows/state-classes.js';
+import { releaseRowTier, type ReleaseTierSprint } from '@plot-pm/domain/rules/sprint-tier';
+import type { TierLabel } from '@plot-pm/domain/rules/sprint-tier-groups';
+import { lineBody, LineState, PhaseChip, PlanName, PLAN_TRACKS, PlanStrip, ReleaseHeaderCounts, ReleaseLine } from '../../src/app/components/ReleasePlanParts.tsx';
+import { ReleasePersonCards } from '../../src/app/components/ReleasePersonCards.tsx';
+import { TicketHrefContext } from '../../src/app/components/PlanTicketKeys.tsx';
+import { SEGMENT_CLASS } from '../../src/app/lib/segment-classes.ts';
 
 const strip = (over: Partial<Parameters<typeof PlanStrip>[0]['plan']> = {}) =>
-  renderToStaticMarkup(createElement(PlanStrip, { plan: { strip: [], stripText: '', unread: 0, ...over } }));
+  renderToStaticMarkup(createElement(PlanStrip, { plan: { strip: [], stripForm: 'segments', stripText: '', unread: 0, ...over } }));
 
 const blocks = (html: string) => [...html.matchAll(/class="delivery-strip-block ([^"]+)"/g)].map((m) => m[1]);
 
@@ -30,6 +32,25 @@ describe('the Release plan strip', () => {
     const html = strip({ strip: [{ state: 'delivered', count: 1 }], unread: 2 });
     expect(blocks(html)).toEqual(['delivery-state-delivered']);
     expect(html).toContain('<span data-strip-unread="true" class="delivery-release-strip-text min-w-0 truncate sm:min-w-auto sm:overflow-visible sm:whitespace-normal">2 not read</span>');
+  });
+
+  it('in segments form draws one aria-hidden block per slice', () => {
+    const html = strip({ strip: [{ state: 'delivered', count: 4 }, { state: 'being-built', count: 3 }], stripForm: 'segments' });
+    expect([...html.matchAll(/<span aria-hidden="true" class="delivery-strip-block /g)]).toHaveLength(7);
+    expect(html).not.toContain('delivery-strip-fill');
+  });
+
+  it('in proportional form draws one fill per state, each growing by its count, and no per-slice blocks', () => {
+    const html = strip({ strip: [{ state: 'delivered', count: 6 }, { state: 'not-started', count: 14 }], stripForm: 'proportional', stripText: '6 / 20 delivered' });
+    expect(blocks(html)).toEqual([]);
+    const fills = [...html.matchAll(/<span data-strip-segment="([^"]+)" class="delivery-strip-fill ([^"]+)" style="flex-grow:(\d+)">/g)]
+      .map((m) => [m[1], m[2], m[3]]);
+    expect(fills).toEqual([
+      ['delivered', SEGMENT_CLASS.delivered, '6'],
+      ['not-started', SEGMENT_CLASS['not-started'], '14'],
+    ]);
+    expect(html).toContain('<span class="sr-only">6 delivered</span>');
+    expect(html).toContain('title="6 delivered, 14 not-started"');
   });
 });
 
@@ -152,5 +173,35 @@ describe('the Plan cell', () => {
     const html = cell('');
     expect(html).not.toContain('<a ');
     expect(html).toMatch(/<span data-tuple-text="plan"[^>]*>.*red-hold<\/span><\/span>/);
+  });
+});
+
+describe('the tier column of the Plan cell', () => {
+  const block: ReleaseTierSprint = { slug: 'week-12-checkout', members: [{ slug: 'red-hold', tier: 'must' }] };
+  const other: ReleaseTierSprint = { slug: 'week-13', members: [] };
+  const cell = (tier: TierLabel | null) => renderToStaticMarkup(createElement(
+    PlanName,
+    { plan: { plan: 'red-hold', label: 'red-hold', keys: [], planFile: '2026-11-09-red-hold.md', href: '/plan/x.md', tier }, open: false, onToggle: () => {} },
+  ));
+
+  it('starts the row with the tier letter, its word in title and aria-label', () => {
+    const html = cell(releaseRowTier('red-hold', ['week-12-checkout'], [block]));
+    expect(html).toMatch(/<span data-tier-cell="must" title="Must" aria-label="Must" class="[^"]*w-\[1ch\][^"]*">M<\/span>/);
+    expect(html.indexOf('data-tier-cell')).toBeLessThan(html.indexOf('data-plan-toggle'));
+  });
+
+  it('names the sprint in title and aria-label where two selected sprints are read', () => {
+    const html = cell(releaseRowTier('red-hold', ['week-12-checkout', 'week-13'], [block, other]));
+    expect(html).toContain('aria-label="Must — week-12-checkout"');
+    expect(html).toMatch(/data-tier-cell="must"[^>]*>M<\/span>/);
+  });
+
+  it('keeps an empty column of the same width for a row with no tier', () => {
+    const html = cell(releaseRowTier('red-hold', ['week-13'], [block, other]));
+    expect(html).toMatch(/<span data-tier-cell="" aria-hidden="true" class="[^"]*w-\[1ch\][^"]*"><\/span>/);
+  });
+
+  it('shows no column with an empty selection', () => {
+    expect(cell(releaseRowTier('red-hold', [], [block]))).not.toContain('data-tier-cell');
   });
 });

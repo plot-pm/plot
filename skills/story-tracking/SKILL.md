@@ -1,12 +1,12 @@
 ---
 name: story-tracking
-description: "Use when user says \"continue on\", \"work on\", \"create story\", \"new story\", \"resume\", or references a JIRA ticket for multi-session work. NOT for Storybook UI component stories."
+description: Tracks work over several sessions in markdown story folders. A story holds the research, the decisions and the session notes around one or more plans. Use when the user says "continue on", "work on", "create story", "new story" or "resume", or names a Jira ticket for work over several sessions. Not for Storybook UI component stories.
 globs: []
 license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: "2.1.1"
+  version: "2.1.2"
   source: "Adopted from quatico-solutions/agent-skills"
 compatibility: Designed for Claude Code and Cursor. Requires git.
 ---

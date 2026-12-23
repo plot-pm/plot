@@ -1,7 +1,7 @@
-import type { Issue } from '../../entities/issue.js';
-import { ISSUE_PAGE_ROWS } from '../../entities/issue-index.js';
-import type { LimitReading } from '../../entities/limit.js';
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
+import type { Issue } from '../../entities/issue.ts';
+import { GH_PAGE_ROWS } from '../../rules/listing-page.ts';
+import type { LimitReading } from '../../entities/limit.ts';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
 import type {
   ClosedIssues,
   IssueCommentOutcome,
@@ -14,15 +14,15 @@ import type {
   TrackerConfig,
   TrackerSpender,
   VersionRead,
-} from '../../ports/tracker.js';
-import type { HostRefusal } from '../../ports/host.js';
-import { githubIssueRow } from '../../rules/github-issue-row.js';
-import type { GithubApi } from '../host/github-api.js';
-import { githubIssueList, type GithubIssueList, type GithubIssueQuery } from '../host/github-issue-list.js';
-import { runProcess } from '../run-script.js';
-import { scriptPath, type ShellContext } from '../scripts.js';
-import { githubIssueClose, githubIssueLabel, githubPlanStateWrite } from './tracker-plan-state.js';
-import { issueOf, issueOpenOf, newestCloseFirst, trackerReads } from './tracker-shell.js';
+} from '../../ports/tracker.ts';
+import type { HostRefusal } from '../../ports/host.ts';
+import { githubIssueRow } from '../../rules/github-issue-row.ts';
+import type { GithubApi } from '../host/github-api.ts';
+import { githubIssueList, type GithubIssueList, type GithubIssueQuery } from '../host/github-issue-list.ts';
+import { runProcess } from '../run-script.ts';
+import { scriptPath, type ShellContext } from '../scripts.ts';
+import { githubIssueClose, githubIssueLabel, githubPlanStateWrite } from './tracker-plan-state.ts';
+import { issueOf, issueOpenOf, newestCloseFirst, trackerReads } from './tracker-shell.ts';
 
 /** The scheme `plot-host.sh` knows this connector's read arm by. */
 const SCHEME = 'github-issues';
@@ -139,7 +139,8 @@ export interface InProcessReads {
  * for the same call: the rows through `githubIssueRow` and `issueOf`;
  * `complete` where the last page named no further page and the rows number
  * fewer than the limit; and `pages` as the larger of 1 and the listing pages
- * read, which is `ceil(rows / ISSUE_PAGE_ROWS)` for every answer `gh` gives.
+ * read, which is `ceil(rows / GH_PAGE_ROWS)` for every answer `gh` gives,
+ * because `gh` reads `GH_PAGE_ROWS` rows per request.
  * A refusal answers `failed` and records GitHub's message for `lastRefusal`
  * and the whole refusal for `lastHostRefusal`. An origin with no GitHub
  * `owner/repo` answers `unaskable` and sends no request.
@@ -165,7 +166,7 @@ export const githubInProcessReads = (api: GithubApi, refuse: (refusal: HostRefus
     return answered({
       issues,
       complete: answer.ended && issues.length < limit,
-      pages: Math.max(1, answer.pages, Math.ceil(issues.length / ISSUE_PAGE_ROWS)),
+      pages: Math.max(1, answer.pages, Math.ceil(issues.length / GH_PAGE_ROWS)),
     });
   };
   return {

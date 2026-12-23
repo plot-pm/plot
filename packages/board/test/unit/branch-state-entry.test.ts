@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answer, readingsFrom, run } from '../../src/server/entry/branch-state.js';
+import { answer, readingsFrom, run } from '../../src/server/entry/branch-state.ts';
 
 /**
  * THE ENTRY IS AN ADAPTER AND THESE TEST THE ADAPTATION.

@@ -20,12 +20,12 @@
  */
 import { open, stat } from 'node:fs/promises';
 
-import { answered, failed, type PortResult } from '../../port-result.js';
-import type { AgentRun, AgentRunRequest, AgentRunResult } from '../../ports/agent-run.js';
-import type { BoundedRun } from '../../ports/bounded-run.js';
-import { backgroundGateEnv } from '../../rules/agent-run-env.js';
-import { promptExit, type LimitPatterns } from '../../rules/prompt-exit.js';
-import { spawnContractEnv } from '../../rules/spawn-contract.js';
+import { answered, failed, type PortResult } from '../../port-result.ts';
+import type { AgentRun, AgentRunRequest, AgentRunResult } from '../../ports/agent-run.ts';
+import type { BoundedRun } from '../../ports/bounded-run.ts';
+import { backgroundGateEnv } from '../../rules/agent-run-env.ts';
+import { promptExit, type LimitPatterns } from '../../rules/prompt-exit.ts';
+import { spawnContractEnv } from '../../rules/spawn-contract.ts';
 
 /** What this adapter needs beyond the request itself. */
 export interface AgentRunCommandDeps {

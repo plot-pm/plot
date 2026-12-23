@@ -8,8 +8,8 @@ import {
   ticketStoryIndex,
   type IndexedStory,
   type StoryIssueContext,
-} from '../src/rules/story-issue.js';
-import { TRACKER_PROJECT_KEY_SCHEMES as KEY_SCHEMES } from '../src/adapters/tracker/tracker-listers.js';
+} from '../src/rules/story-issue.ts';
+import { TRACKER_PROJECT_KEY_SCHEMES as KEY_SCHEMES } from '../src/adapters/tracker/tracker-listers.ts';
 
 const github: StoryIssueContext = { issuePrefix: 'https://github.com/plot-pm/plot/issues/', jiraProjects: [] };
 const bitbucket: StoryIssueContext = { issuePrefix: 'https://bitbucket.org/quatico/site/issues/', jiraProjects: [] };

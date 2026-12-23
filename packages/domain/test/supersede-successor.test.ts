@@ -8,8 +8,8 @@ import {
   successorPreconditions,
   successorReference,
   supersessionRefusalReason,
-} from '../src/rules/supersede-successor.js';
-import { supersede, type TransitionPlan } from '../src/transitions/plan.js';
+} from '../src/rules/supersede-successor.ts';
+import { supersede, type TransitionPlan } from '../src/transitions/plan.ts';
 
 const plan: TransitionPlan = {
   slug: 'old',

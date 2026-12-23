@@ -1,0 +1,1 @@
+../2026-12-17-the-release-section-yields-to-an-extension.md

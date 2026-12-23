@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { filteredEstateTotals } from '../src/rules/filtered-estate-totals.js';
-import type { PlanStatus } from '../src/rules/phase.js';
+import { filteredEstateTotals } from '../src/rules/filtered-estate-totals.ts';
+import type { PlanStatus } from '../src/rules/phase.ts';
 
 const ESTATE: PlanStatus[] = [
   ...Array(3).fill('draft'),

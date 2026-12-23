@@ -1,4 +1,4 @@
-import { DEFAULT_PHASE_MAP, PHASE_LEADERSHIP, phaseWorkflows } from '../rules/workflow-phases.js';
+import { DEFAULT_PHASE_MAP, PHASE_LEADERSHIP, phaseWorkflows } from '../rules/workflow-phases.ts';
 
 /**
  * The development workflow: the phases work passes through, in order, who leads
@@ -41,8 +41,8 @@ export const BOARD_PHASES = [
 /** One phase of the development workflow. */
 export type Phase = (typeof BOARD_PHASES)[number];
 
-export { PHASE_LEADERSHIP } from '../rules/workflow-phases.js';
-export type { PhaseLeadership } from '../rules/workflow-phases.js';
+export { PHASE_LEADERSHIP } from '../rules/workflow-phases.ts';
+export type { PhaseLeadership } from '../rules/workflow-phases.ts';
 
 /**
  * A phase's position in the workflow, counting from zero.
@@ -99,7 +99,7 @@ export type WorkflowName =
  * A phase acting on no workflow gets an empty list, which states that this package expresses
  * none of its work, not that the phase is idle.
  */
-export const PHASE_WORKFLOWS = phaseWorkflows(DEFAULT_PHASE_MAP) as Record<Phase, readonly WorkflowName[]>;
+export const PHASE_WORKFLOWS: Record<Phase, readonly WorkflowName[]> = phaseWorkflows(DEFAULT_PHASE_MAP);
 
 /**
  * The phase a workflow belongs to, or `null` where it belongs to none.

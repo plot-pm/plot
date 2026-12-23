@@ -5,7 +5,7 @@ import {
   refused,
   type ImplementReadings,
   type Write,
-} from '../src/workflows/index.js';
+} from '../src/workflows/index.ts';
 
 const ready = (over: Partial<ImplementReadings> = {}): ImplementReadings => ({
   slug: 'a-plan',

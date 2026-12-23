@@ -10,184 +10,101 @@
  *
  * That is the difference between a gate and a rule.
  */
-export * from './entities/fleet.js';
-export * from './port-result.js';
-export * from './entities/identity.js';
-export * from './entities/person.js';
-export * from './entities/machine.js';
-export * from './entities/worktree.js';
-export * from './entities/pr.js';
-export * from './entities/agent.js';
-export * from './entities/declaration.js';
-export * from './entities/charter.js';
-export * from './entities/ending.js';
-export * from './entities/release.js';
-export * from './entities/release-hold-person.js';
-export * from './entities/pr-hold-person.js';
-export * from './entities/build.js';
-export * from './entities/story.js';
-export * from './entities/sprint.js';
-export * from './entities/issue.js';
-export * from './entities/limit.js';
-export * from './entities/budget.js';
-export * from './entities/slice-spend.js';
-export * from './entities/pr-index.js';
-export * from './entities/reader-state.js';
-export * from './entities/issue-index.js';
-export * from './entities/issue-write.js';
-export * from './entities/supervision-report.js';
-export * from './entities/wave.js';
-export * from './entities/finding.js';
-export * from './entities/subscription.js';
-export * from './entities/pulse.js';
-export * from './entities/channel-message.js';
-export * from './entities/workflow.js';
-export * from './entities/plan.js';
-export * from './entities/default-branch.js';
-export * from './entities/state-home.js';
-export * from './entities/snapshot.js';
-export * from './entities/fleetd-heartbeat.js';
-export * from './entities/fleet-stopped.js';
-export * from './entities/fixer-attempts.js';
-export * from './entities/ticket-record.js';
-export * from './entities/continue-refusal.js';
-export * from './rules/deliverable.js';
-export * from './rules/checked-review.js';
-export * from './rules/pending-reask.js';
-export * from './rules/plan-walk-estate.js';
-export * from './workflows/plan-walk-estate.js';
-export * from './rules/story-date.js';
-export * from './rules/reapable.js';
-export * from './rules/recorded-reap.js';
-export * from './rules/channel.js';
-export * from './rules/fleetd-live.js';
-export * from './rules/fleetd-supervisor.js';
-export * from './rules/event-window.js';
-export * from './rules/board-watch.js';
-export * from './rules/index-findings.js';
-export * from './rules/eligible.js';
-export * from './rules/spike.js';
-export * from './rules/spike-confirm.js';
-export * from './rules/draft-placement.js';
-export * from './rules/pr-row.js';
-export * from './rules/gates.js';
-export * from './rules/resume.js';
-export * from './rules/fresh-agent.js';
-export * from './rules/movable.js';
-export * from './rules/old-label-migration.js';
-export * from './rules/fleetctl-start.js';
-export * from './rules/process-candidates.js';
-export * from './rules/phase.js';
-export * from './rules/board-tab.js';
-export * from './rules/workflow-phases.js';
-export * from './rules/ticket-lane.js';
-export * from './rules/ticket-lanes.js';
-export * from './rules/ticket-phase.js';
-export * from './rules/ticket-card.js';
-export * from './rules/ticket-card-facts.js';
-export * from './rules/plan-card-facts.js';
-export * from './rules/unrecorded-slice-prs.js';
-export * from './rules/story-card-facts.js';
-export * from './rules/story-issue.js';
-export * from './rules/lanes-for-topic.js';
-export * from './rules/lanes-for-reader.js';
-export * from './rules/chip-row.js';
-export * from './rules/plan-status-counts.js';
-export * from './rules/sprint-line.js';
-export * from './rules/filtered-estate-totals.js';
-export * from './rules/discovery-groups.js';
-export * from './rules/create-from-issue.js';
-export * from './rules/story-lane.js';
-export * from './rules/story-status-edit.js';
-export * from './rules/story-plan-table.js';
-export * from './rules/card-controls.js';
-export * from './rules/plan-link-click.js';
-export * from './rules/plan-reference.js';
-export * from './rules/pulse.js';
-export * from './rules/clock-drift.js';
-export * from './rules/next-deadline.js';
-export * from './rules/missed-changes.js';
-export * from './rules/verdict.js';
-export * from './rules/restart-offer.js';
-export * from './rules/loose-delete.js';
-export * from './rules/plan-names-branch.js';
-export * from './rules/elide-middle.js';
-export * from './rules/attention.js';
-export * from './rules/monitor-log.js';
-export * from './rules/budget-record.js';
-export * from './rules/budget-estimate.js';
-export * from './rules/state-sync-trigger.js';
-export * from './rules/slice-spend-record.js';
-export * from './rules/pr-index.js';
-export * from './rules/reader-election.js';
-export * from './rules/plan-spend.js';
-export * from './rules/cadence.js';
-export * from './rules/reaction.js';
-export * from './rules/concurrency.js';
-export * from './rules/implement-lock.js';
-export * from './rules/continue-lock.js';
-export * from './rules/refusal.js';
-export * from './rules/pr-status.js';
-export * from './rules/sample.js';
-export * from './rules/acting.js';
-export * from './rules/free.js';
-export * from './rules/queue.js';
-export * from './rules/fleet-size.js';
-export * from './rules/parallel-agents-cap.js';
-export * from './rules/brief-budget.js';
-export * from './rules/sweepable.js';
-export * from './rules/prompt.js';
-export * from './rules/panel.js';
-export * from './rules/ended-desk.js';
-export * from './rules/quiet.js';
-export * from './rules/unworked-branch.js';
-export * from './rules/brief-writer.js';
-export * from './rules/supervisor-reading.js';
-export * from './rules/supervision-debt.js';
-export * from './rules/checks-reading.js';
-export * from './rules/default-branch.js';
-export * from './rules/main-hold-status.js';
-export * from './rules/state-home.js';
-export * from './rules/snapshot-record.js';
-export * from './rules/snapshot-change.js';
-export * from './rules/scan-trigger.js';
-export * from './rules/snapshot-stale.js';
-export * from './rules/fixer-attempts.js';
-export * from './rules/fixer-concurrency.js';
-export * from './rules/ticket.js';
-export * from './rules/fixer-start.js';
-export * from './rules/task.js';
-export * from './rules/landed.js';
-export * from './rules/stack.js';
-export * from './rules/node-pin.js';
-export * from './rules/adoption.js';
-export * from './rules/slice-pr.js';
-export * from './rules/ownership.js';
-export * from './rules/sprint-ownership.js';
-export * from './rules/mine-mode.js';
-export * from './rules/release-plan-shown.js';
-export * from './rules/waiting-tickets.js';
-export * from './rules/handed-to.js';
-export * from './rules/question-escalation.js';
-export * from './rules/escalation.js';
-export * from './rules/poll-refusal.js';
-export * from './rules/agent-run-env.js';
-export * from './rules/run-limit.js';
-export * from './rules/runner-choice.js';
-export * from './rules/fragment-model.js';
-export * from './rules/fragment-strict-mcp.js';
-export * from './rules/loop-restart.js';
+export * from './entities/fleet.ts';
+export * from './port-result.ts';
+export * from './entities/person.ts';
+export * from './entities/worktree.ts';
+export * from './entities/pr.ts';
+export * from './entities/declaration.ts';
+export * from './entities/release.ts';
+export * from './entities/pr-hold-person.ts';
+export * from './entities/story.ts';
+export * from './entities/sprint.ts';
+export * from './entities/issue.ts';
+export * from './entities/limit.ts';
+export * from './entities/finding.ts';
+export * from './entities/workflow.ts';
+export * from './entities/plan.ts';
+export * from './entities/state-home.ts';
+export * from './entities/shape-round-record.ts';
+export * from './entities/continue-refusal.ts';
+export * from './rules/deliverable.ts';
+export * from './rules/checked-review.ts';
+export * from './rules/plan-walk-estate.ts';
+export * from './workflows/plan-walk-estate.ts';
+export * from './rules/story-date.ts';
+export * from './rules/story-path.ts';
+export * from './rules/board-load-gate.ts';
+export * from './rules/board-watch.ts';
+export * from './rules/eligible.ts';
+export * from './rules/spike.ts';
+export * from './rules/spike-confirm.ts';
+export * from './rules/draft-placement.ts';
+export * from './rules/pr-row.ts';
+export * from './rules/gates.ts';
+export * from './rules/old-label-migration.ts';
+export * from './rules/phase.ts';
+export * from './rules/board-tab.ts';
+export * from './rules/workflow-phases.ts';
+export * from './rules/ticket-lane.ts';
+export * from './rules/ticket-lanes.ts';
+export * from './rules/ticket-phase.ts';
+export * from './rules/ticket-card.ts';
+export * from './rules/ticket-card-facts.ts';
+export * from './rules/plan-card-facts.ts';
+export * from './rules/plan-header.ts';
+export * from './rules/unrecorded-slice-prs.ts';
+export * from './rules/story-card-facts.ts';
+export * from './rules/story-issue.ts';
+export * from './rules/lanes-for-topic.ts';
+export * from './rules/topic-set.ts';
+export * from './rules/lanes-for-reader.ts';
+export * from './rules/chip-row.ts';
+export * from './rules/plan-status-counts.ts';
+export * from './rules/sprint-line.ts';
+export * from './rules/filtered-estate-totals.ts';
+export * from './rules/discovery-groups.ts';
+export * from './rules/create-from-issue.ts';
+export * from './rules/story-lane.ts';
+export * from './rules/story-status-edit.ts';
+export * from './rules/story-plan-table.ts';
+export * from './rules/card-controls.ts';
+export * from './rules/plan-status-word.ts';
+export * from './rules/plan-link-click.ts';
+export * from './rules/plan-reference.ts';
+export * from './rules/verdict.ts';
+export * from './rules/plan-names-branch.ts';
+export * from './rules/elide-middle.ts';
+export * from './rules/attention.ts';
+export * from './rules/state-sync-trigger.ts';
+export * from './rules/plan-spend.ts';
+export * from './rules/implement-lock.ts';
+export * from './rules/refusal.ts';
+export * from './rules/pr-status.ts';
+export * from './rules/sample.ts';
+export * from './rules/free.ts';
+export * from './rules/prompt.ts';
+export * from './rules/panel.ts';
+export * from './rules/quiet.ts';
+export * from './rules/state-home.ts';
+export * from './rules/ticket.ts';
+export * from './rules/task.ts';
+export * from './rules/landed.ts';
+export * from './rules/stack.ts';
+export * from './rules/node-pin.ts';
+export * from './rules/adoption.ts';
+export * from './rules/slice-pr.ts';
+export * from './rules/ownership.ts';
+export * from './rules/sprint-ownership.ts';
+export * from './rules/mine-mode.ts';
+export * from './rules/release-plan-shown.ts';
+export * from './rules/waiting-tickets.ts';
+export * from './rules/poll-refusal.ts';
 export {
   limitAnswer,
   type LimitVerdict,
   type ResetReading,
-} from './rules/prompt-exit.js';
-export {
-  sdkRunExit,
-  type SdkRunReading,
-  type SdkRunExit,
-  type SdkHandBack,
-} from './rules/sdk-run-exit.js';
+} from './rules/prompt-exit.ts';
 /**
  * The BranchState producer, beside the three rules that consume it.
  *
@@ -197,26 +114,22 @@ export {
  * module: `BranchReadings` is what the derivation takes, `RefReadings` is what
  * the ref guard takes.
  */
-export { branchState, REPLACEABLE_BY_PREREQUISITE, withPlanLandings } from './rules/branch-state.js';
+export { branchState, REPLACEABLE_BY_PREREQUISITE, withPlanLandings } from './rules/branch-state.ts';
 export type {
   BranchReadings,
   HostReach,
   PrReading,
   WaitsReading,
-} from './rules/branch-state.js';
-export * from './rules/spend.js';
-export * from './rules/slice-tokens.js';
-export * from './rules/issue-status.js';
-export * from './rules/issue-source.js';
-export * from './rules/issue-offline-fallback.js';
-export * from './rules/fold-issue-rows.js';
-export * from './rules/release-of.js';
-export * from './rules/release-tickets.js';
-export * from './rules/issue-write-through.js';
-export * from './rules/listing-page.js';
-export * from './rules/listing-spend.js';
-export * from './rules/listing-backoff.js';
-export * from './rules/timebox.js';
+} from './rules/branch-state.ts';
+export * from './rules/issue-status.ts';
+export * from './rules/issue-source.ts';
+export * from './rules/issue-offline-fallback.ts';
+export * from './rules/fold-issue-rows.ts';
+export * from './rules/release-of.ts';
+export * from './rules/release-tickets.ts';
+export * from './rules/issue-write-through.ts';
+export * from './rules/listing-page.ts';
+export * from './rules/timebox.ts';
 /**
  * The per-agent half of the tick, disambiguated for the same reason the phase
  * transitions are: `rules/supervision.ts` and `workflows/supervise.ts` both
@@ -227,13 +140,6 @@ export * from './rules/timebox.js';
  * The workflow keeps the plain name because it is what a daemon calling one
  * tick means. The rule takes the qualified one.
  */
-export { supervise as superviseAgent, boundRefusal, missingDeclarationFailure, MAX_ATTEMPTS } from './rules/supervision.js';
-export type {
-  Supervision,
-  SupervisionReadings,
-  SupervisionVerdict,
-  SupervisionCause,
-} from './rules/supervision.js';
 /**
  * The phase transitions — `plan -> phase + record`, the NARROW question of
  * which `## Status` line a lifecycle step writes.
@@ -282,7 +188,7 @@ export {
   undeliverable,
   isDecision,
   isRefusal,
-} from './transitions/plan.js';
+} from './transitions/plan.ts';
 export type {
   PlanState,
   ReviewChannel,
@@ -303,7 +209,7 @@ export type {
   SupersedeInput,
   UndeliverInput,
   BranchReading,
-} from './transitions/plan.js';
+} from './transitions/plan.ts';
 
 /**
  * The story's transitions, disambiguated the way the plan's are and for the
@@ -331,7 +237,7 @@ export type {
  * zero. The four names below DO collide with `transitions/plan.ts`, for the
  * same reason `transitions/story.ts`'s do.
  */
-export { recordRound, isDecision as isRoundDecision, isRefusal as isRoundRefusal } from './transitions/round.js';
+export { recordRound, isDecision as isRoundDecision, isRefusal as isRoundRefusal } from './transitions/round.ts';
 export type {
   RecordRoundInput,
   Decision as RoundDecision,
@@ -339,7 +245,7 @@ export type {
   Precondition as RoundPrecondition,
   RefusalReason as RoundRefusalReason,
   TransitionResult as RoundTransitionResult,
-} from './transitions/round.js';
+} from './transitions/round.ts';
 
 export {
   setStoryStatus,
@@ -352,7 +258,7 @@ export {
   STORY_LIFECYCLE,
   isDecision as isStoryDecision,
   isRefusal as isStoryRefusal,
-} from './transitions/story.js';
+} from './transitions/story.ts';
 export type {
   StoryStanding,
   StoryPlanReading,
@@ -363,7 +269,7 @@ export type {
   TransitionResult as StoryTransitionResult,
   Decision as StoryDecision,
   Refusal as StoryRefusal,
-} from './transitions/story.js';
+} from './transitions/story.ts';
 
 /**
  * The agent's transitions, disambiguated the way the plan's and the story's
@@ -380,30 +286,6 @@ export type {
  * `elsewhereIsHonest` collide with nothing, and an alias on an uncollided name
  * is the residue `scripts/count-domain-aliases.sh` holds at zero.
  */
-export {
-  observeAgentState,
-  agentStateObservable,
-  endingIsAttributable,
-  manifestIsRegistryWritten,
-  elsewhereIsHonest,
-  STATE_SOURCE,
-  ENDING_ACTORS,
-  isDecision as isAgentDecision,
-  isRefusal as isAgentRefusal,
-} from './transitions/agent.js';
-export type {
-  StateSource,
-  ManifestWriter,
-  ObserveStateInput,
-  EndingAttributionInput,
-  ManifestWriterInput,
-  ElsewhereInput,
-  Precondition as AgentPrecondition,
-  RefusalReason as AgentRefusalReason,
-  TransitionResult as AgentTransitionResult,
-  Decision as AgentDecision,
-  Refusal as AgentRefusal,
-} from './transitions/agent.js';
 
 /**
  * The worktree's transitions, disambiguated the way the other three are — the
@@ -420,24 +302,6 @@ export type {
  * an alias on an uncollided name is the residue
  * `scripts/count-domain-aliases.sh` holds at zero.
  */
-export {
-  observeWorktreeState,
-  worktreeStateObservable,
-  removalIsRecreatable,
-  REMOVAL_IS_RECREATABLE,
-  isDecision as isWorktreeDecision,
-  isRefusal as isWorktreeRefusal,
-} from './transitions/worktree.js';
-export type {
-  RemovalTarget,
-  ObserveStateInput as WorktreeObserveStateInput,
-  RemovalInput,
-  Precondition as WorktreePrecondition,
-  RefusalReason as WorktreeRefusalReason,
-  TransitionResult as WorktreeTransitionResult,
-  Decision as WorktreeDecision,
-  Refusal as WorktreeRefusal,
-} from './transitions/worktree.js';
 
 /**
  * The slice's transitions, disambiguated the way the other four are — the same
@@ -462,7 +326,7 @@ export {
   SLICE_LIFECYCLE,
   isDecision as isSliceDecision,
   isRefusal as isSliceRefusal,
-} from './transitions/slice.js';
+} from './transitions/slice.ts';
 export type {
   PrerequisiteReading,
   ObserveVerdictInput,
@@ -471,7 +335,7 @@ export type {
   TransitionResult as SliceTransitionResult,
   Decision as SliceDecision,
   Refusal as SliceRefusal,
-} from './transitions/slice.js';
+} from './transitions/slice.ts';
 
 /**
  * The six the state-declaration gate found the day it shipped, each now
@@ -483,11 +347,6 @@ export type {
  * scope. The VERBS are not aliased — `observeBranchState`, `setSprintState` and
  * the rest collide with nothing, and an alias on an uncollided name is the
  * residue `scripts/count-domain-aliases.sh` holds at zero.
- *
- * `transitions/worker.ts` exports no move graph. `entities/fleet.ts:122`
- * already states that the scan's eight are the Agent's eight and that the rule
- * they want is `transitions/agent.ts`; `workerStateSource` reads that file's
- * `STATE_SOURCE` rather than restating it.
  */
 export {
   observeBranchState,
@@ -497,7 +356,7 @@ export {
   BRANCH_LIFECYCLE,
   isDecision as isBranchDecision,
   isRefusal as isBranchRefusal,
-} from './transitions/branch.js';
+} from './transitions/branch.ts';
 export type {
   ObserveBranchInput,
   RefReadings,
@@ -507,24 +366,8 @@ export type {
   TransitionResult as BranchTransitionResult,
   Decision as BranchDecision,
   Refusal as BranchRefusal,
-} from './transitions/branch.js';
+} from './transitions/branch.ts';
 
-export {
-  readWorkerState,
-  workerStateReadable,
-  workerStateSource,
-  WORKER_LIFECYCLE,
-  isDecision as isWorkerStateDecision,
-  isRefusal as isWorkerStateRefusal,
-} from './transitions/worker.js';
-export type {
-  WorkerStateReading,
-  Precondition as WorkerStatePrecondition,
-  RefusalReason as WorkerStateRefusalReason,
-  TransitionResult as WorkerStateTransitionResult,
-  Decision as WorkerStateDecision,
-  Refusal as WorkerStateRefusal,
-} from './transitions/worker.js';
 
 export {
   setSprintState,
@@ -533,7 +376,7 @@ export {
   SPRINT_LIFECYCLE,
   isDecision as isSprintDecision,
   isRefusal as isSprintRefusal,
-} from './transitions/sprint.js';
+} from './transitions/sprint.ts';
 export type {
   SetSprintStateInput,
   Precondition as SprintPrecondition,
@@ -541,13 +384,13 @@ export type {
   TransitionResult as SprintTransitionResult,
   Decision as SprintDecision,
   Refusal as SprintRefusal,
-} from './transitions/sprint.js';
+} from './transitions/sprint.ts';
 
 export {
   addSprintMember,
   deferSprintMember,
   removeSprintMember,
-} from './transitions/sprint-member.js';
+} from './transitions/sprint-member.ts';
 export type {
   SprintMemberTier,
   SprintMemberRefusalReason,
@@ -556,7 +399,7 @@ export type {
   SprintMemberWrite,
   SprintMemberResult,
   SprintMemberContext,
-} from './transitions/sprint-member.js';
+} from './transitions/sprint-member.ts';
 
 export {
   observeReleaseState,
@@ -564,7 +407,7 @@ export {
   RELEASE_LIFECYCLE,
   isDecision as isReleaseDecision,
   isRefusal as isReleaseRefusal,
-} from './transitions/release.js';
+} from './transitions/release.ts';
 export type {
   ObserveReleaseInput,
   Precondition as ReleasePrecondition,
@@ -572,7 +415,7 @@ export type {
   TransitionResult as ReleaseTransitionResult,
   Decision as ReleaseDecision,
   Refusal as ReleaseRefusal,
-} from './transitions/release.js';
+} from './transitions/release.ts';
 
 export {
   observePrState,
@@ -581,7 +424,7 @@ export {
   PR_LIFECYCLE,
   isDecision as isPrDecision,
   isRefusal as isPrRefusal,
-} from './transitions/pr.js';
+} from './transitions/pr.ts';
 export type {
   ObservePrInput,
   Precondition as PrPrecondition,
@@ -589,30 +432,15 @@ export type {
   TransitionResult as PrTransitionResult,
   Decision as PrDecision,
   Refusal as PrRefusal,
-} from './transitions/pr.js';
+} from './transitions/pr.ts';
 
-export {
-  observeBuildState,
-  buildStateObservable,
-  BUILD_LIFECYCLE,
-  isDecision as isBuildDecision,
-  isRefusal as isBuildRefusal,
-} from './transitions/build.js';
-export type {
-  ObserveBuildInput,
-  Precondition as BuildPrecondition,
-  RefusalReason as BuildRefusalReason,
-  TransitionResult as BuildTransitionResult,
-  Decision as BuildDecision,
-  Refusal as BuildRefusal,
-} from './transitions/build.js';
 
 /**
  * The lifecycle workflows — `readings -> Decision | Refusal`, deciding and
  * performing nothing. Exported from the pure barrel because they are pure:
  * every rule is reachable from a plain call with no adapter in scope.
  */
-export * from './workflows/index.js';
+export * from './workflows/index.ts';
 
 /**
  * The ports — the interfaces the domain owns, and the only shapes through
@@ -632,108 +460,58 @@ export * from './workflows/index.js';
  * the disambiguation sits at the barrel — the one place both names are in
  * scope — and each module keeps the name its own spec gives it.
  */
-export type * from './ports/plan-store.js';
-export type * from './ports/refs.js';
-export type * from './ports/host.js';
-export type * from './ports/tracker.js';
-export type * from './ports/issue-write-spool.js';
-export type * from './ports/notifier.js';
-export type * from './ports/build.js';
-export type * from './ports/budget.js';
-export type * from './ports/slice-spend.js';
-export type * from './ports/worker-records.js';
-export type * from './ports/release-hold-person.js';
-export type * from './ports/pr-hold-person.js';
-export type * from './ports/fresh-agent-record.js';
-export * from './ports/run-log.js';
-export type * from './ports/ending-ask-record.js';
-export type * from './ports/refused-slices.js';
-export type * from './ports/pinned-tips.js';
-export type * from './ports/reap-record.js';
-export type * from './ports/supervision-report.js';
-export type * from './ports/fleetd-heartbeat.js';
-export type * from './ports/slots.js';
-export type * from './ports/processes.js';
-export type * from './ports/performer.js';
-export type * from './ports/agents.js';
-export type * from './ports/trees.js';
-export type * from './ports/clock.js';
-export type * from './ports/watch.js';
-export type * from './ports/scripts.js';
-export type * from './ports/bounded-run.js';
-export type * from './ports/desk.js';
-export type * from './ports/desk-monitors.js';
-export type * from './ports/claim-release.js';
-export type * from './ports/agent-run.js';
-export type { MachineReading } from './ports/machine.js';
-export type { Machine as MachinePort } from './ports/machine.js';
-export type * from './ports/detached.js';
-export type * from './ports/process-probe.js';
-export type * from './ports/agent-capabilities.js';
-export type * from './ports/reexec.js';
-export type * from './ports/fleet-state.js';
-export type * from './ports/fixer-attempts.js';
-export type * from './ports/ticket-record.js';
-export * from './rules/auto-dispatch.js';
-export * from './rules/auto-deliver.js';
-export * from './rules/claim-only-slice.js';
-export * from './rules/branch-given-up.js';
-export * from './rules/restart-kept.js';
-export * from './rules/merge-stopped.js';
-export * from './rules/fleet-run.js';
-export * from './rules/auto-verify.js';
-export * from './rules/design-work.js';
-export * from './rules/sprint-selection.js';
-export * from './rules/plan-ref-age.js';
-export * from './rules/sprint-item-destination.js';
-export * from './rules/release-branch.js';
-export * from './rules/release-version.js';
-export * from './rules/release-row-pr.js';
-export * from './rules/release-head.js';
-export * from './rules/release-prepare.js';
-export * from './rules/release-hold-person.js';
-export * from './rules/pr-hold-person.js';
-export * from './rules/release-unbooked.js';
-export * from './rules/sprint-scope.js';
-export * from './rules/sprint-membership.js';
-export * from './rules/sprint-member-gate.js';
-export * from './rules/desk-dead.js';
-export * from './rules/review-run.js';
-export * from './rules/merge-identity.js';
-export * from './rules/slice-pr-next.js';
-export * from './rules/conflict-action.js';
-export * from './rules/fleet-scope.js';
-export * from './rules/pulse-branch.js';
-export * from './rules/log-miss.js';
-export * from './rules/delivery-placement.js';
-export * from './rules/release-plan-rows.js';
-export * from './rules/plan-owner.js';
-export * from './rules/release-person-cards.js';
-export * from './rules/slice-states.js';
-export * from './rules/sprint-card.js';
-export * from './rules/release-card.js';
-export * from './rules/release-group.js';
-export * from './rules/release-approve-button.js';
-export * from './rules/delivery-scope.js';
-export * from './rules/sprint-delivery.js';
-export * from './rules/tickets-section.js';
-export * from './rules/agent-roles.js';
-export * from './rules/agent-acts-on-branch.js';
-export * from './rules/agent-time-left.js';
-export * from './rules/agent-run-tokens.js';
-export * from './rules/delivery-row-form.js';
-export * from './rules/plan-head-lines.js';
-export * from './rules/delivery-work-columns.js';
-export * from './rules/status-pill.js';
-export * from './rules/fleet-section.js';
-export * from './rules/host-transport.js';
-export * from './rules/tracker-transport.js';
-export * from './rules/plan-open-questions.js';
-export * from './rules/you-header.js';
-export * from './rules/delivery-header.js';
-export * from './rules/section-summary.js';
-export * from './rules/todo-list.js';
-export * from './rules/link-icon.js';
-export * from './rules/fleet-not-working.js';
-export * from './rules/scope-tickets.js';
-export * from './rules/checkout-restore.js';
+export type * from './ports/plan-store.ts';
+export type * from './ports/refs.ts';
+export type * from './ports/host.ts';
+export type * from './ports/tracker.ts';
+export type * from './ports/pr-hold-person.ts';
+export * from './rules/route-outcome.ts';
+export * from './rules/shape-route.ts';
+export * from './rules/person-outcome.ts';
+export * from './rules/sprint-findings.ts';
+export * from './rules/refused-retry.ts';
+export type * from './ports/trees.ts';
+export type * from './ports/git-identity.ts';
+export type * from './ports/clock.ts';
+export type * from './ports/scripts.ts';
+export type * from './ports/detached.ts';
+export type * from './ports/process-probe.ts';
+export type * from './ports/shape-round-record.ts';
+export * from './rules/branch-given-up.ts';
+export * from './rules/design-work.ts';
+export * from './rules/sprint-selection.ts';
+export * from './rules/plan-ref-age.ts';
+export * from './rules/sprint-item-destination.ts';
+export * from './rules/release-branch.ts';
+export * from './rules/release-version.ts';
+export * from './rules/release-row-pr.ts';
+export * from './rules/release-head.ts';
+export * from './rules/release-prepare.ts';
+export * from './rules/pr-hold-person.ts';
+export * from './rules/release-unbooked.ts';
+export * from './rules/sprint-scope.ts';
+export * from './rules/sprint-membership.ts';
+export * from './rules/sprint-member-gate.ts';
+export * from './rules/delivery-placement.ts';
+export * from './rules/release-plan-rows.ts';
+export * from './rules/plan-owner.ts';
+export * from './rules/release-person-cards.ts';
+export * from './rules/slice-states.ts';
+export * from './rules/sprint-card.ts';
+export * from './rules/release-card.ts';
+export * from './rules/release-group.ts';
+export * from './rules/release-approve-button.ts';
+export * from './rules/delivery-scope.ts';
+export * from './rules/sprint-delivery.ts';
+export * from './rules/tickets-section.ts';
+export * from './rules/plan-head-lines.ts';
+export * from './rules/plan-head-fold.ts';
+export * from './rules/status-pill.ts';
+export * from './rules/host-transport.ts';
+export * from './rules/tracker-transport.ts';
+export * from './rules/plan-open-questions.ts';
+export * from './rules/todo-list.ts';
+export * from './rules/link-icon.ts';
+export * from './rules/scope-tickets.ts';
+export * from './rules/event-window.ts';
+export * from './rules/stream-reopen-delay.ts';

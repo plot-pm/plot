@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { PlanningRepoRefusal } from '../../src/app/components/PlanningRepoRefusal.js';
+import { PlanningRepoRefusal } from '../../src/app/components/PlanningRepoRefusal.tsx';
 
 /** An unknown Plan source shows its sentence; an older server's payload, which carries none, shows nothing. */
 describe('PlanningRepoRefusal', () => {

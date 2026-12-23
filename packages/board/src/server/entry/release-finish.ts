@@ -4,18 +4,19 @@ import path from 'node:path';
 import type { Caller, PlanStore, Refs, Host, Scripts, Trees } from '@plot-pm/domain';
 import { parseChangeset } from '@plot-pm/domain/rules/changeset';
 import { releaseScopeSprintOf } from '@plot-pm/domain/rules/release-scope';
-import { planSlug, type ReleaseChangeset } from '@plot-pm/domain';
+import type { ReleaseChangeset } from '@plot-pm/domain';
+import { planSlug } from '@plot-pm/domain/rules/release-scope';
 import { releaseFinish, type FinishSprint, type ScopePlan } from '@plot-pm/domain/workflows/release-finish';
 import { flipFrontMatterPhase, flipStatusValue, insertStatusRecord } from '@plot-pm/domain/rules/plan-record-edit';
 import { deskRoot } from '@plot-pm/domain/rules/desk-root';
 import { prRecordKey, RELEASE_FINISH_RECORD_VERSION } from '@plot-pm/domain/entities/release-finish-record';
 import type { ReleaseFinishRecordStore } from '@plot-pm/domain/ports/release-finish-record';
 
-import { releaseFinishRecordIn, stateHomeFor } from '../state-home.js';
+import { releaseFinishRecordIn, stateHomeFor } from '../state-home.ts';
 
-import { commitAndPush, cutBooking, localDate, recordStateReceipt, Refused, type Printer, type PushLock } from './ladder.js';
-import { tellTrackerAbout } from './release-tracker.js';
-import { readTagSlices, type TagSlicesPlan } from '@plot-pm/fleet/shared/release-tag-slices';
+import { commitAndPush, cutBooking, localDate, recordStateReceipt, Refused, type Printer, type PushLock } from './ladder.ts';
+import { tellTrackerAbout } from './release-tracker.ts';
+import { readTagSlices, type TagSlicesPlan } from '../release-tag-slices.ts';
 
 /** The ports and settings the finish reads and writes through. */
 export interface FinishContext {
@@ -340,8 +341,14 @@ const finishTail = async (
   const sprintDir = sprintDirCfg.ok ? sprintDirCfg.value.trim() : 'docs/sprints/';
   const wtRoot = deskRoot({ configured: worktreeCfg.ok ? worktreeCfg.value.trim() : '', repoRoot: ctx.repoRoot });
   const bookbr = `plot/release-${tag}`;
-  const tmpwt = path.join(wtRoot, `.plot-release-finish-${process.pid}`);
-  const added = await cutBooking(ctx, tmpwt, bookbr, mainBranch, 'add');
+  const tmpwt = path.join(wtRoot, `.plot-release-finish-${tag}.${process.pid}`);
+  let added: { ok: boolean };
+  try {
+    added = await cutBooking(ctx, tmpwt, bookbr, mainBranch, 'add');
+  } catch (err) {
+    if (err instanceof Refused) return refusedWith(label, warn, 'booking-unprepared', err.message);
+    throw err;
+  }
   if (!added.ok) {
     return refusedWith(label, warn, 'booking-unprepared', `could not prepare a booking worktree at ${tmpwt}; the finish writes nothing.`);
   }

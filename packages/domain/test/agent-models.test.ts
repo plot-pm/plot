@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentModelFor, agentRunSettings, type AgentModelReading } from '../src/rules/agent-models.js';
+import { agentModelFor, agentRunSettings, type AgentModelReading } from '../src/rules/agent-models.ts';
 
 const reading = (over: Partial<AgentModelReading> = {}): AgentModelReading => ({
   charterModel: '',

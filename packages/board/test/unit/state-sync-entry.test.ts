@@ -14,7 +14,7 @@ import { stateSyncFile } from '@plot-pm/domain/adapters/state-sync-record/state-
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
 import type { StateSyncRecord } from '@plot-pm/domain/ports/state-sync-record';
 import { readRecordFindings } from '@plot-pm/domain/workflows/record-listing';
-import { forwardOnce, prOnce, run, type StateSyncDeps } from '../../src/server/entry/state-sync.js';
+import { forwardOnce, prOnce, run, type StateSyncDeps } from '../../src/server/entry/state-sync.ts';
 
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../skills/plot/scripts');
 const PLAN = 'docs/plans/2026-11-01-p.md';
@@ -84,7 +84,6 @@ const fixture = (key: string, over: Partial<StateSyncDeps> = {}, prs: unknown[] 
       },
     },
     record: stateSyncFile({ home: path.join(repo, '.git') }),
-    lock: { heartbeats: async () => ({ ok: true, value: [] }) },
     now: Date.now,
     tmpWorktree: () => path.join(root, `wt-${Date.now()}-${Math.random().toString(16).slice(2)}`),
     pushFrom: async (tree, pushRef) => {
@@ -218,14 +217,15 @@ describe('the sync pull request through the entry', () => {
     expect(g.commented).toEqual([5]);
   });
 
-  it('opens it from /plot-deliver with no fleet heartbeat and not with one', async () => {
+  it('opens it from /plot-deliver in a repository with no runtime, and refreshes an open one', async () => {
     const f = fixture('plot/state');
     deliver(f);
     expect((await prOnce(f.deps, 'command'))?.report).toMatchObject({ done: 'opened' });
+    expect(f.created.length).toBe(1);
 
-    const g = fixture('plot/state', { lock: { heartbeats: async () => ({ ok: true, value: [{ name: 'fleetd', at: Date.now() }] }) } });
+    const g = fixture('plot/state', {}, [{ number: 5, head: 'plot/state', base: 'main', state: 'OPEN' }]);
     deliver(g);
-    expect((await prOnce(g.deps, 'command'))?.report).toEqual({ done: 'none', reason: 'fleet-owns-it' });
+    expect((await prOnce(g.deps, 'command'))?.report).toMatchObject({ pr: 5 });
     expect(g.created).toEqual([]);
   });
 

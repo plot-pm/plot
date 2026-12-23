@@ -6,15 +6,43 @@
 // duplicate of the pair `state-receipt.corpus.test.ts` already keeps in sync
 // against the shell.
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readlinkSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readlinkSync, realpathSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import type { Scripts, Trees } from '@plot-pm/domain';
+import type { PortResult, Refs, Scripts, Trees } from '@plot-pm/domain';
+import type { Processes } from '@plot-pm/domain/ports/processes';
+import { bookingLeftovers, staleBookingTree } from '@plot-pm/domain/rules/stale-booking';
 import { cutRef, writeTarget, type StateWriteTarget } from '@plot-pm/domain/rules/write-target';
-import type { IndexSymlinkPlacement } from '@plot-pm/domain/rules/index-symlink';
+import { activeLinksOfPlan, type ActiveIndexEntry, type IndexSymlinkPlacement } from '@plot-pm/domain/rules/index-symlink';
 
 /** Prints to stdout, matching the scripts' unprefixed `step:`/`summary:` lines. */
 export type Printer = (s: string) => void;
+
+/** Pins a branch tip under `refs/plot/reaped/<branch>/<sha>`, so a removed branch can be restored by name. */
+export interface TipPin {
+  /**
+   * @param branch - the branch whose tip is pinned.
+   * @param sha - the tip.
+   * @returns the pin ref, or `failed` where the branch or sha is empty or `git update-ref` fails.
+   */
+  pin: (branch: string, sha: string) => Promise<PortResult<string>>;
+}
+
+/**
+ * The {@link TipPin} that writes the pin ref with `git update-ref` in `cwd`.
+ *
+ * @param cwd - the repository the ref is written in.
+ * @returns the pin.
+ */
+export const gitTipPin = (cwd: string): TipPin => ({
+  pin: async (branch, sha) => {
+    if (branch === '' || sha === '') return { ok: false, why: 'failed' };
+    const ref = `refs/plot/reaped/${branch}/${sha}`;
+    const { runProcess } = await import('@plot-pm/domain/adapters/run-script');
+    const write = await runProcess('git', ['update-ref', ref, sha], { cwd });
+    return write.code === 0 ? { ok: true, value: ref } : { ok: false, why: 'failed' };
+  },
+});
 
 /**
  * Takes or releases the default-branch push lock for one holder.
@@ -42,6 +70,12 @@ export interface LadderContext {
   retryWait?: () => Promise<void>;
   /** The default-branch push lock; {@link realLockFor} where absent. */
   lock?: PushLock;
+  /** Answers whether a leftover booking's pid is alive; `processesShell` where absent. */
+  processes?: Pick<Processes, 'isAlive'>;
+  /** Resolves a leftover booking branch's tip; `refsGit` where absent. */
+  refs?: Pick<Refs, 'resolve'>;
+  /** Pins a leftover booking branch's tip before its removal; {@link gitTipPin} where absent. */
+  pinnedTips?: TipPin;
 }
 
 /** The maintainer's number (issue #1737): five attempts in total before `commitAndPush` gives up. */
@@ -142,14 +176,14 @@ export class Refused extends Error {}
  * The board runs as one Node process handling several `/api/*` requests at
  * once — the measured incident (53 parallel `/api/release` calls) is exactly
  * that. `process.pid` alone would make every in-process call look like the
- * SAME holder to `plot-push-lock.mjs`'s `PLOT_PUSH_LOCK_HOLDER` check, so two
+ * SAME holder to `plot-push-lock.ts`'s `PLOT_PUSH_LOCK_HOLDER` check, so two
  * unrelated pushes would each think the other had already taken the lock.
  */
 let holderSeq = 0;
 
 /**
  * A lock-holder id unique to one `commitAndPush` call, even across concurrent
- * calls in this process: `<pid>.<seq>`. `plot-push-lock.mjs` reads the part
+ * calls in this process: `<pid>.<seq>`. `plot-push-lock.ts` reads the part
  * before the dot as the OS pid that keeps the lock alive.
  */
 const nextHolderId = (): string => `${process.pid}.${++holderSeq}`;
@@ -171,10 +205,10 @@ export const pushUnderLock = (
 ) => ctx.scripts.awaited('plot-push-main.sh', [source, target], { env });
 
 /** The default-branch lock helper `plot-push-main.sh` also takes. */
-const LOCK = 'plot-push-lock.mjs';
+const LOCK = 'plot-push-lock.ts';
 
 /**
- * The outer bound on one `plot-push-lock.mjs take`: its no-progress bound
+ * The outer bound on one `plot-push-lock.ts take`: its no-progress bound
  * (`PLOT_PUSH_LOCK_WAIT`, 120 s) plus its stale bound (`PLOT_PUSH_LOCK_STALE_S`,
  * 600 s) plus 60 s, so the helper's own exit 6 or stale break always comes
  * first. The `Scripts` port's 120 s default would end the take before either.
@@ -191,7 +225,7 @@ export const lockTakeTimeoutMs = (env: NodeJS.ProcessEnv = process.env): number 
 };
 
 /**
- * The real {@link PushLock}: `plot-push-lock.mjs`, run through the `Scripts`
+ * The real {@link PushLock}: `plot-push-lock.ts`, run through the `Scripts`
  * port's `awaited`, which runs a `.mjs` helper under Node in `repoRoot`.
  *
  * `take` makes one attempt per call; a 6 (`locked`, the wait outlived
@@ -246,6 +280,108 @@ export type BookingOnto = 'default' | 'named';
 /** The ref a booking pushes at: the full state ref where one is declared, else `main`. */
 export const pushTargetOf = (target: StateWriteTarget | null, main: string): string => (target === null ? main : target.pushRef);
 
+/** A worktree that still holds the booking branch after {@link clearStaleBooking} ran. */
+export interface KeptBooking {
+  /** The worktree's path, as git lists it. */
+  path: string;
+  /** The pid its path names, or `null` where the path names none. */
+  pid: number | null;
+  /** The pid's liveness: `true` alive, `false` gone, `null` unasked or unanswered. */
+  alive: boolean | null;
+}
+
+/** Writes one line to stderr. */
+const toStderr: Printer = (s) => {
+  process.stderr.write(s.endsWith('\n') ? s : `${s}\n`);
+};
+
+/** `tmpwt` with its directory resolved as git lists worktree paths, or as given where that directory does not resolve. */
+const asListed = (tmpwt: string): string => {
+  try {
+    return path.join(realpathSync(path.dirname(tmpwt)), path.basename(tmpwt));
+  } catch {
+    return tmpwt;
+  }
+};
+
+/**
+ * Removes a leftover booking worktree that holds `bookbr` at the caller's own
+ * path prefix with a pid that is gone, so the booking's cut can take the branch.
+ *
+ * Reads `Trees.list()` and `Processes.isAlive` per candidate pid, and asks
+ * `staleBookingTree` which path to remove. It resolves `refs/heads/<bookbr>`
+ * and pins it through `TipPin.pin` first; a tip that does not resolve or a
+ * pin that does not land removes nothing. It then runs `Trees.removeOnly` and
+ * `Trees.deleteBranch`, reads `Trees.list()` again, and prints the removal
+ * line only where no worktree holds `bookbr` any more. A failed list, or a
+ * `Trees` with no `list`, removes nothing.
+ *
+ * @param ctx - the ladder's ports.
+ * @param tmpwt - the caller's own booking worktree, `<prefix>.<pid>`.
+ * @param bookbr - the booking branch.
+ * @param write - where the removal line goes; stderr where absent.
+ * @returns the worktree that still holds `bookbr` and is not the main
+ *   checkout, or `null` where none does or the list could not be read.
+ */
+export const clearStaleBooking = async (
+  ctx: LadderContext,
+  tmpwt: string,
+  bookbr: string,
+  write: Printer = toStderr,
+): Promise<KeptBooking | null> => {
+  if (typeof ctx.trees.list !== 'function') return null;
+  const listed = await ctx.trees.list();
+  if (!listed.ok) return null;
+  const holder = listed.value.find((tree) => !tree.isMain && tree.branch === bookbr);
+  if (holder === undefined) return null;
+
+  const ownPath = asListed(tmpwt);
+  // The adapters load here and not at the top: a module that imports this
+  // file and never books, such as the state gate's test, loads none of them.
+  const { shellContext } = await import('@plot-pm/domain/adapters/scripts');
+  const { processesShell } = await import('@plot-pm/domain/adapters/processes/processes-shell');
+  const processes = ctx.processes ?? processesShell(shellContext(ctx.repoRoot));
+  const leftovers = bookingLeftovers(ownPath, bookbr, listed.value);
+  const answers = new Map<number, boolean | null>();
+  for (const leftover of leftovers) {
+    const read = await processes.isAlive(leftover.pid);
+    answers.set(leftover.pid, read.ok ? read.value : null);
+  }
+  const named = leftovers.find((leftover) => leftover.path === holder.path);
+  const kept: KeptBooking = { path: holder.path, pid: named?.pid ?? null, alive: named === undefined ? null : (answers.get(named.pid) ?? null) };
+
+  const stale = staleBookingTree({ ownPath, bookbr, trees: listed.value, alive: (pid) => answers.get(pid) ?? null });
+  if (stale === null) return kept;
+
+  const { refsGit } = await import('@plot-pm/domain/adapters/refs/refs-git');
+  const refs = ctx.refs ?? refsGit(shellContext(ctx.repoRoot));
+  const tip = await refs.resolve(`refs/heads/${bookbr}`);
+  if (!tip.ok) return kept;
+  const pinnedTips = ctx.pinnedTips ?? gitTipPin(ctx.repoRoot);
+  const pinned = await pinnedTips.pin(bookbr, tip.value);
+  if (!pinned.ok) return kept;
+
+  const removed = await ctx.trees.removeOnly(stale);
+  if (removed.ok) await ctx.trees.deleteBranch(bookbr);
+  const after = await ctx.trees.list();
+  if (!after.ok || after.value.some((tree) => !tree.isMain && tree.branch === bookbr)) return kept;
+  write(`removed a leftover booking worktree ${stale} (pid ${kept.pid} is gone); its tip is pinned at ${pinned.value}`);
+  return null;
+};
+
+/**
+ * The refusal for a booking whose branch a leftover worktree still holds.
+ *
+ * @param kept - the worktree {@link clearStaleBooking} kept.
+ * @param bookbr - the booking branch.
+ * @returns the refusal text, naming the path, its pid, the pid's liveness and the command that clears it.
+ */
+export const keptBookingRefusal = (kept: KeptBooking, bookbr: string): string => {
+  const liveness = kept.alive === true ? 'alive' : kept.alive === false ? 'gone' : 'liveness unknown';
+  const pid = kept.pid === null ? 'its path names no pid' : `pid ${kept.pid}, ${liveness}`;
+  return `a leftover booking worktree ${kept.path} holds ${bookbr} (${pid}).\n  Once that process is no booking, clear it: git worktree remove --force ${kept.path} && git branch -D ${bookbr}`;
+};
+
 /**
  * Cuts the booking branch for a lifecycle write, in `tmpwt`.
  *
@@ -272,7 +408,12 @@ export const cutBooking = async (
   mode: 'add' | 'reset',
 ): Promise<{ ok: boolean }> => {
   const target = await stateTargetOf(ctx, main);
-  const cut = (start: string) => (mode === 'add' ? ctx.trees.addBranch(tmpwt, bookbr, start) : ctx.trees.resetBranch(tmpwt, bookbr, start));
+  const kept = mode === 'add' ? await clearStaleBooking(ctx, tmpwt, bookbr) : null;
+  const cut = async (start: string): Promise<{ ok: boolean }> => {
+    const done = mode === 'add' ? await ctx.trees.addBranch(tmpwt, bookbr, start) : await ctx.trees.resetBranch(tmpwt, bookbr, start);
+    if (!done.ok && kept !== null) throw new Refused(keptBookingRefusal(kept, bookbr));
+    return done;
+  };
   if (target === null) return cut(`origin/${main}`);
 
   const state = await ctx.trees.fetchRef(ctx.repoRoot, target.pushRef, target.trackRef);
@@ -337,7 +478,7 @@ export const commitAndPush = async (
   main: string,
   who: string,
   message: string,
-  noun: 'approval' | 'delivery' | 'release' | 'verification' | 'design move' | 'PR record' | 'brief booking' | 'supersession' | 'story status',
+  noun: 'approval' | 'delivery' | 'release' | 'verification' | 'design move' | 'PR record' | 'brief booking' | 'supersession' | 'story status' | 'admission',
   nothingMessage: string,
   reapply: (tmpwt: string) => Promise<void>,
   write: Printer,
@@ -470,23 +611,50 @@ const isSymlink = (p: string): boolean => {
 };
 
 /**
- * Moves a plan's index link from the active index to the delivered index in
- * the booking worktree `wt`, and stages both link paths.
+ * Reads the active index directory's entries with their link targets.
  *
- * Creates the delivered link where it is absent and removes the active link.
- * Where the delivered link cannot be created, the active link stays.
+ * @returns the entries, an empty list where the directory does not exist, and
+ *   `null` where it exists and cannot be read.
+ */
+const readActiveIndex = (dirAbs: string): ActiveIndexEntry[] | null => {
+  let names: string[];
+  try {
+    names = readdirSync(dirAbs);
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? [] : null;
+  }
+  return names.map((name) => {
+    try {
+      return { name, target: readlinkSync(path.join(dirAbs, name)) };
+    } catch {
+      return { name, target: null };
+    }
+  });
+};
+
+/**
+ * Moves a plan's index link from the active index to the delivered index in
+ * the booking worktree `wt`, and stages every link path it touches.
+ *
+ * Creates the delivered link where it is absent and removes every active link
+ * whose target is the plan, whatever its name (`activeLinksOfPlan`). Where the
+ * active index cannot be read, or the delivered link cannot be created,
+ * nothing changes and the active links stay.
  *
  * @param trees - the trees port that stages the links.
  * @param wt - the booking worktree, absolute.
  * @param placement - the link paths and target `indexSymlinkPlacement` computed.
  * @returns `moved` where this call created the delivered link, `already` where
- *   it was present, and `skipped` where it could not be created.
+ *   it was present, and `skipped` where the active index could not be read or
+ *   the delivered link could not be created.
  */
 export const moveIndexLink = async (
   trees: Trees,
   wt: string,
   placement: IndexSymlinkPlacement,
 ): Promise<'moved' | 'already' | 'skipped'> => {
+  const entries = readActiveIndex(path.join(wt, placement.activeDir));
+  if (entries === null) return 'skipped';
   const deliveredAbs = path.join(wt, placement.deliveredLink);
   mkdirSync(path.dirname(deliveredAbs), { recursive: true });
   const present = existsSync(deliveredAbs) || isSymlink(deliveredAbs);
@@ -497,10 +665,10 @@ export const moveIndexLink = async (
       return 'skipped';
     }
   }
-  const activeAbs = path.join(wt, placement.activeLink);
-  if (existsSync(activeAbs) || isSymlink(activeAbs)) unlinkSyncSafe(activeAbs);
+  const activeLinks = activeLinksOfPlan(placement.activeDir, entries, placement.target);
+  for (const link of activeLinks) unlinkSyncSafe(path.join(wt, link));
   // A path git never tracked and that is absent fails to stage; that leaves nothing to record.
-  await trees.stage(wt, [placement.activeLink]);
+  for (const link of [placement.activeLink, ...activeLinks]) await trees.stage(wt, [link]);
   await trees.stage(wt, [placement.deliveredLink]);
   return present ? 'already' : 'moved';
 };

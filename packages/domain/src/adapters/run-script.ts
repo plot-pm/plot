@@ -1,6 +1,6 @@
 import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process';
 
-import { answered, failed, unaskable, type PortResult } from '../port-result.js';
+import { answered, failed, unaskable, type PortResult } from '../port-result.ts';
 
 /**
  * What a finished process left behind.

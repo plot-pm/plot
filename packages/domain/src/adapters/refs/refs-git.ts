@@ -1,10 +1,9 @@
 import { realpathSync } from 'node:fs';
 import { isAbsolute, relative, sep } from 'node:path';
 
-import { FleetReadingSchema, type FleetReading } from '../../entities/fleet.js';
-import { compareVersions } from '../../entities/version.js';
-import { answered, failed, unaskable, type PortResult } from '../../port-result.js';
-import type { RemoteTipReading } from '../../rules/checks-verdict.js';
+import { compareVersions } from '../../entities/version.ts';
+import { answered, failed, unaskable, type PortResult } from '../../port-result.ts';
+import type { RemoteTipReading } from '../../rules/checks-verdict.ts';
 import type {
   BranchDate,
   BranchTip,
@@ -15,6 +14,7 @@ import type {
   FirstParentCommit,
   MergeCommit,
   MergeStatus,
+  Pulse,
   RefScope,
   RefState,
   Refs,
@@ -25,7 +25,7 @@ import type {
   StagedPath,
   TreeBlob,
   TreeEntry,
-} from '../../ports/refs.js';
+} from '../../ports/refs.ts';
 import {
   asLines,
   asText,
@@ -35,24 +35,20 @@ import {
   runScript,
   runScriptSync,
   resultOf,
-} from '../run-script.js';
-import { parseDiff } from './diff-parse.js';
-import { listBlobsThrough, type ObjectsBatch } from './objects-batch.js';
-import { processObjects, type ObjectReaders } from './object-readers.js';
-import { refFilesFs, type RefFiles } from './ref-files-fs.js';
-import { parseTree } from '../../rules/git-tree.js';
-import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.js';
-import { agentsFs } from '../agents/agents-fs.js';
-import { hostForReads } from '../host/process-host-reads.js';
-import { planStoreRef } from '../plan-store/plan-store-ref.js';
-import { processesFiles } from '../processes/processes-files.js';
-import { scriptsShell } from '../scripts/scripts-shell.js';
-import { treesGit } from '../trees/trees-git.js';
-import { type ShellContext } from '../scripts.js';
-import { readBranchConflicts, readBranchReadings } from '../../workflows/plan-walk-branches.js';
-import { readDeskReadings } from '../../workflows/plan-walk-desks.js';
-import { readEstate } from '../../workflows/plan-walk-estate.js';
-import { assemblePlanWalk, fleetReading } from '../../workflows/plan-walk-assembly.js';
+} from '../run-script.ts';
+import { parseDiff } from './diff-parse.ts';
+import { listBlobsThrough, type ObjectsBatch } from './objects-batch.ts';
+import { processObjects, type ObjectReaders } from './object-readers.ts';
+import { refFilesFs, type RefFiles } from './ref-files-fs.ts';
+import { parseTree } from '../../rules/git-tree.ts';
+import { processAnswers, type FixedAnswers } from '../git-dirs/git-dirs.ts';
+import { hostForReads } from '../host/process-host-reads.ts';
+import { planStoreRef } from '../plan-store/plan-store-ref.ts';
+import { scriptsShell } from '../scripts/scripts-shell.ts';
+import { type ShellContext } from '../scripts.ts';
+import { readBranchConflicts, readBranchReadings } from '../../workflows/plan-walk-branches.ts';
+import { readEstate } from '../../workflows/plan-walk-estate.ts';
+import { assemblePlanWalk, assembledPulse } from '../../workflows/plan-walk-assembly.ts';
 
 /**
  * Sixty-four megabytes, for the batch read.
@@ -416,17 +412,17 @@ export const stagedEntriesOf = (stdout: string): readonly StagedEntry[] =>
  * runs, over the remote-tracking refs as the last scan fetched them. It starts
  * no `git fetch`: a caller that runs once per open PR (the sprint scope of an
  * auto-review, auto-merge or fixer step) would otherwise fetch once per PR on
- * every idle pass. The reading carries `fetch_failed: false`.
+ * every idle pass.
  *
  * It asks the host about no pull request: the branch stage walks offline, so
- * the reading carries `host: 'unasked'` and no branch holds a PR state. A
+ * no branch holds a PR state. A
  * merge commit on the default branch still asks the backend once, for the
  * merge subject's form.
  *
  * @param context - where the scripts and the repository are.
  * @param refs - the ref reader the stages read through.
  * @returns the pulse.
- * @throws where a stage fails or the assembled document is not a pulse.
+ * @throws where a stage fails or a plan row does not parse as a plan.
  */
 const walkPulse = async (context: ShellContext, refs: Refs) => {
   const scripts = scriptsShell(context);
@@ -445,22 +441,19 @@ const walkPulse = async (context: ShellContext, refs: Refs) => {
     const found = await refs.defaultBranch();
     mainBranch = found.ok && found.value !== '' ? found.value : 'main';
   }
-  const trees = treesGit(context);
   const short = async (ref: string): Promise<string> => {
     const sha = await runScript('git', ['rev-parse', '--short', ref], asText, { cwd: context.repoRoot });
     return sha.ok && sha.value.trim() !== '' ? sha.value.trim() : 'unknown';
   };
   const readRef = await short(`origin/${mainBranch}`);
-  const localHead = await short('HEAD');
-  const stateBranch = await cfg('State branch', '');
+    const stateBranch = await cfg('State branch', '');
   const estate = await readEstate(refs, planStoreRef(refs, context, `origin/${mainBranch}`), {
     mainBranch, stateBranch, planDir, activeDir, deliveredDir, prefixes: prefixes.length > 0 ? prefixes : ['idea', 'feature', 'bug', 'docs', 'infra'],
   });
   const host = hostForReads(context);
   const branches = estate.ok ? await readBranchReadings(refs, host, estate.value, { mainBranch, planDir, offline: true }) : estate;
-  const desks = branches.ok
-    ? await readDeskReadings(trees, agentsFs(context), processesFiles(context), branches.value)
-    : branches;
+  // The planning core reads no desk: the walk assembles with no desk reading on any branch.
+  const desks = branches.ok ? answered({ mainSha: branches.value.mainSha, desks: [] }) : branches;
   const assembled = assemblePlanWalk({ estate, branches: branches as never, desks: desks as never }, { slug: '', offer: false });
   if (!assembled.ok) {
     const stage = !estate.ok ? 'estate' : !branches.ok ? 'branches' : !desks.ok ? 'desks' : 'assembly';
@@ -471,22 +464,7 @@ const walkPulse = async (context: ShellContext, refs: Refs) => {
     mainBranch,
     assembled.value.plans.flatMap((plan) => plan.slices.flatMap((slice) => slice.branches)),
   );
-  const reading = FleetReadingSchema.safeParse(
-    fleetReading(assembled.value, {
-      main: mainBranch,
-      readRef,
-      localHead,
-      fetchFailed: false,
-      fetchError: '',
-      planDir,
-      host: branches.ok ? branches.value.hostReach : 'failed',
-      ...(branches.ok && branches.value.hostCause !== undefined ? { hostCause: branches.value.hostCause } : {}),
-      mergeDetect: 'unaskable',
-      nowSeconds: Math.floor(Date.now() / 1000),
-    }, conflicts),
-  );
-  if (!reading.success) throw new Error('pulse: the walk produced a document that is not a pulse');
-  return reading.data;
+  return assembledPulse(assembled.value, { readRef, planDir, nowSeconds: Math.floor(Date.now() / 1000) }, conflicts);
 };
 
 /**
@@ -733,6 +711,25 @@ export const refsGit = (
     mergeBase: (a, b, ...more) =>
       runScript('git', ['merge-base', a, b, ...more], asText, inRepo),
 
+    headOf: async (dir) => {
+      // The repository is asked first, so a directory outside one answers
+      // `unaskable` rather than reading as a HEAD with no commit.
+      const repo = await runProcess('git', ['rev-parse', '--git-dir'], { cwd: dir });
+      if (repo.code !== 0) return unaskable<string>(`${dir} is not in a repository`);
+      return runScript('git', ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], asText, { cwd: dir });
+    },
+
+    configValue: async (key) => {
+      const repo = await runProcess('git', ['rev-parse', '--git-dir'], inRepo);
+      if (repo.code !== 0) return unaskable<string | null>(`${context.repoRoot} is not in a repository`);
+      // `git config --get` exits 1 for a key no level sets: an answer, not a failure.
+      const read = await runProcess('git', ['config', '--get', key], inRepo);
+      if (read.code === 0) return answered<string | null>(read.stdout.replace(/\n$/, ''));
+      if (read.code === 1) return answered<string | null>(null);
+      return failed<string | null>();
+    },
+
+
     entriesAt: async (ref, paths) =>
       paths.length === 0
         ? answered<Readonly<Record<string, TreeEntry | null>>>({})
@@ -931,7 +928,7 @@ export const refsGit = (
       try {
         return answered(await walkPulse(context, self));
       } catch {
-        return failed<FleetReading>();
+        return failed<Pulse>();
       }
     },
 
@@ -1172,6 +1169,14 @@ export const refsGit = (
       runScript(
         'git',
         ['log', ref, '--diff-filter=AR', '--name-status', '--format=@%H\t%an', '--', dir],
+        authorsOf,
+        { ...inRepo, maxBuffer: REFS_MAX_BUFFER },
+      ),
+
+    branchPlanAuthors: (base, tip, dir) =>
+      runScript(
+        'git',
+        ['log', `${base}..${tip}`, '--diff-filter=AR', '--name-status', '--format=@%H\t%an', '--', dir],
         authorsOf,
         { ...inRepo, maxBuffer: REFS_MAX_BUFFER },
       ),

@@ -1,0 +1,321 @@
+// Contract test for docs/how-plot-fits.md, the page that maps each station
+// from an approved plan to a release onto how a person runs it and the keys
+// that change it, in Plot's planning core. docs/automation-spectrum.md, which
+// held the station table before it, is a pointer to that page.
+//
+// The page is kept by hand, so this test holds it to the code in both
+// directions: a key the page names must exist in the code, and a key the code
+// reads must be on the page or named in EXCLUDED_KEYS with a reason. It also
+// compares each documented default with the source it comes from, counts the
+// station rows and cells, refuses the words of the agent runtime that left the
+// repository, and resolves the relative links of the six files that link the
+// page.
+//
+// It reads the repository and writes nothing, so it creates no temp entry.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.join(here, '..', '..');
+const read = (rel: string) => readFileSync(path.join(repoRoot, rel), 'utf8');
+const PAGE = 'docs/how-plot-fits.md';
+const page = read(PAGE);
+
+const walk = (dir: string, out: string[] = []): string[] => {
+  for (const name of readdirSync(dir)) {
+    if (name === 'node_modules' || name === 'dist') continue;
+    const p = path.join(dir, name);
+    if (statSync(p).isDirectory()) walk(p, out);
+    else out.push(p);
+  }
+  return out;
+};
+
+// The generated bundles under skills/plot/scripts/board/ repeat the sources, so
+// they are left out: a key found only in a bundle is not a key of the code.
+const sourceFiles = (rel: string, pattern: RegExp) =>
+  walk(path.join(repoRoot, rel))
+    .filter((p) => pattern.test(p) && !/\.test\.tsx?$/.test(p))
+    .filter((p) => !p.includes(`${path.sep}scripts${path.sep}board${path.sep}`));
+
+const tsSources = readdirSync(path.join(repoRoot, 'packages'))
+  .filter((pkg) => existsSync(path.join(repoRoot, 'packages', pkg, 'src')))
+  .flatMap((pkg) => sourceFiles(`packages/${pkg}/src`, /\.tsx?$/))
+  .map((file) => ({ file, text: readFileSync(file, 'utf8') }));
+const shellSources = sourceFiles('skills/plot/scripts', /\.sh$/).map((file) => ({ file, text: readFileSync(file, 'utf8') }));
+
+// ---------------------------------------------------------------------------
+// Page sections and the station table
+// ---------------------------------------------------------------------------
+
+const h2 = [...page.matchAll(/^## (.+)$/gm)].map((m) => m[1].trim());
+
+const section = (title: string) => {
+  const start = page.indexOf(`\n## ${title}\n`);
+  assert.notEqual(start, -1, `${PAGE} has no section "## ${title}"`);
+  const rest = page.slice(start + title.length + 5);
+  const end = rest.search(/^## /m);
+  return end === -1 ? rest : rest.slice(0, end);
+};
+
+const splitRow = (line: string) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c: string) => c.trim());
+
+const tableLines = section('The stations').split('\n').filter((l) => l.startsWith('|'));
+const header = splitRow(tableLines[0]);
+const stationRows = tableLines.slice(2).map(splitRow);
+const column = (name: string) => {
+  const i = header.indexOf(name);
+  assert.notEqual(i, -1, `the station table has no column "${name}"`);
+  return i;
+};
+const row = (n: string|number) => {
+  const r = stationRows.find((cells) => cells[0] === String(n));
+  assert.ok(r, `the station table has no row ${n}`);
+  return r;
+};
+
+test('the hand path comes directly before the station table', () => {
+  const at = h2.indexOf('Plot by hand');
+  assert.notEqual(at, -1, `${PAGE} has no section "Plot by hand"`);
+  assert.equal(h2[at + 1], 'The stations');
+});
+
+test('the hand path states what it needs', () => {
+  assert.ok(section('Plot by hand').includes('needs the plugin and a `## Plot Config` section'));
+});
+
+test('the station table has 9 rows, numbered 0 to 8, with no empty cell where a cell is owed', () => {
+  assert.deepEqual(stationRows.map((r) => r[0]), Array.from({ length: 9 }, (_, i) => String(i)));
+  for (const r of stationRows) assert.equal(r.length, header.length, `row ${r[0]} has ${r.length} cells, the header ${header.length}`);
+  for (const name of ['A person does it', 'Keys', 'Default', "Plot's own"]) {
+    for (const r of stationRows) {
+      const value = r[column(name)];
+      assert.ok(value !== '' && !/^[-–—]$/.test(value), `row ${r[0]} has an empty "${name}" cell`);
+    }
+  }
+});
+
+test('the merge and release rows carry their fixed phrases', () => {
+  const wanted = {
+    5: ['plot-ask.mjs merge', '`Merger app`', '`gh` identity', '`Review app`'],
+    8: ['PLOT_BOARD_ORIGINS', 'Book as Released', '--match-head-commit'],
+  };
+  for (const [n, phrases] of Object.entries(wanted)) {
+    const text = row(n).join(' | ');
+    for (const phrase of phrases) assert.ok(text.includes(phrase), `row ${n} does not hold "${phrase}"`);
+  }
+});
+
+// The agent runtime left this repository (infra/remove-the-agent-runtime), and
+// no public text names what it moved.
+const RUNTIME_WORDS = ['fleetd', 'Delivery tab', 'Worker command', '--start-agents', 'fleet-controls.json', '/plot-dispatch', '/plot-merge-queue', '/plot-fleet'];
+
+test('the page names nothing the agent runtime took with it', () => {
+  assert.deepEqual(RUNTIME_WORDS.filter((word) => page.includes(word)), []);
+});
+
+test('the page names no renamed file and cites no changelog line', () => {
+  assert.ok(!page.includes('fixer-scope.ts'));
+  assert.ok(!/CHANGELOG\.md:[0-9]/.test(page));
+});
+
+// ---------------------------------------------------------------------------
+// Keys: page to code
+// ---------------------------------------------------------------------------
+
+// A backticked key of the Keys column: a capitalised word
+// with lowercase words after it (`Worker bound`, `Auto-dispatch`, `CI`), with
+// any `: value` dropped, or a `--flag`. Code names, paths and constants are
+// not keys.
+const KEY_SHAPE = /^(?:[A-Z][A-Za-z]*(?:-[a-z]+)?(?: [a-z]+)*|CI|--[a-z][a-z-]+)$/;
+
+const keysInCells = (names: string[]) =>
+  [...new Set(
+    stationRows
+      .flatMap((r) => names.map((name) => r[column(name)]))
+      .flatMap((text) => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1].replace(/:.*$/, '').trim()))
+      .filter((token) => KEY_SHAPE.test(token)),
+  )];
+
+const occursInCode = (key: string) =>
+  tsSources.some(({ text }) => text.includes(key)) || shellSources.some(({ text }) => text.includes(key));
+
+test('every key in the Keys column occurs in the code', () => {
+  const keys = keysInCells(['Keys']);
+  assert.ok(keys.length >= 12, `only ${keys.length} keys read from the table: ${keys.join(', ')}`);
+  assert.deepEqual(keys.filter((key) => !occursInCode(key)), [], `keys on the page that no source in packages/*/src or skills/plot/scripts names`);
+});
+
+// ---------------------------------------------------------------------------
+// Keys: code to page and to the plot-config.sh header
+// ---------------------------------------------------------------------------
+
+const resolveConstants = () => {
+  const strings = new Map<string, string>();
+  const arrays = new Map<string, string[]>();
+  const maps = new Map<string, string[]>();
+  for (const { text } of tsSources) {
+    for (const m of text.matchAll(/const ([A-Z][A-Z0-9_]*)\s*(?::[^=]+)?=\s*\{([^{}]*)\}/g)) {
+      maps.set(m[1], [...m[2].matchAll(/:\s*([A-Z][A-Z0-9_]*)\b/g)].map((x) => x[1]));
+    }
+    for (const m of text.matchAll(/const ([A-Z][A-Z0-9_]*)\s*(?::\s*\w+)?\s*=\s*'([^']+)'/g)) strings.set(m[1], m[2]);
+    for (const m of text.matchAll(/const ([A-Z][A-Z0-9_]*)\s*(?::[^=]+)?=\s*\[([^\]]*)\]/g)) {
+      arrays.set(m[1], [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]));
+    }
+  }
+  for (const [name, members] of maps) maps.set(name, members.map((c) => strings.get(c)).filter((v): v is string => Boolean(v)));
+  return { strings, arrays, maps };
+};
+
+// Every key a reader of `## Plot Config` names: `readConfig`, `readConfigAsync`,
+// `configKey` and `boundSecondsOfKey` in packages/*/src, with a key passed as a
+// string, as a named constant, or as the loop variable of a list
+// (`LOOP_CONFIG_KEYS`); and `plot-config.sh get` in skills/plot/scripts, called
+// directly or through a one-line wrapper such as `cfg()`.
+const keysReadByCode = () => {
+  const { strings, arrays, maps } = resolveConstants();
+  const keys = new Set<string>();
+  const unresolved: string[] = [];
+  for (const { file, text } of tsSources) {
+    const calls = /\b(?:readConfig|readConfigAsync|configKey|boundSecondsOfKey)\(\s*(?:\{[^{}]*\}|[\w.]+)\s*,\s*('[^']+'|[A-Z][A-Z0-9_]*(?:\[\w+\])?|\w+)/g;
+    for (const m of text.matchAll(calls)) {
+      const arg = m[1];
+      if (arg.startsWith("'")) keys.add(arg.slice(1, -1));
+      else if (strings.has(arg)) keys.add(strings.get(arg)!);
+      else if (maps.get(arg.replace(/\[\w+\]$/, ''))?.length) for (const key of maps.get(arg.replace(/\[\w+\]$/, ''))!) keys.add(key);
+      else if (arg !== 'key') unresolved.push(`${path.relative(repoRoot, file)}: ${arg}`);
+    }
+    const loops = /for \(const key of (\[[^\]]*\]|[A-Z][A-Z0-9_]*)(?: as const)?\)[^]{0,200}?\b(?:readConfig|readConfigAsync|configKey)\([^)]*\bkey\b/g;
+    for (const m of text.matchAll(loops)) {
+      const list = m[1].startsWith('[') ? [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]) : arrays.get(m[1]) ?? [];
+      for (const key of list) keys.add(key);
+    }
+  }
+  for (const { text } of shellSources) {
+    for (const m of text.matchAll(/plot-config\.sh"?\s+get\s+(?:"([A-Z][^"$]*)"|'([A-Z][^']*)'|([A-Z][\w-]*)\b)/g)) keys.add(m[1] ?? m[2] ?? m[3]);
+    for (const wrapper of text.matchAll(/^(\w+)\(\)\s*\{[^}]*plot-config\.sh"?\s+get\s+"\$(?:1|@)"/gm)) {
+      for (const m of text.matchAll(new RegExp(`(?:^|[\\s(\`])${wrapper[1]} +"([A-Z][^"$]*)"`, 'gm'))) keys.add(m[1]);
+    }
+  }
+  return { keys: [...keys].sort(), unresolved };
+};
+
+const PAGE_REASON_LAYOUT = 'a layout key of the repository; it changes no station';
+const PAGE_REASON_BOARD = 'a setting of the board or its hosting; it changes no station';
+
+// A key the code reads that the page or the plot-config.sh header does not
+// name. `page` and `header` each carry the one-line reason for that half.
+const EXCLUDED_KEYS: Record<string, { page?: string; header?: string }> = {
+  'Active index': { page: PAGE_REASON_LAYOUT },
+  'Board artifact': { page: PAGE_REASON_BOARD },
+  'Board command': { page: PAGE_REASON_BOARD },
+  'Board origins': { page: PAGE_REASON_BOARD },
+  'Board port': { page: PAGE_REASON_BOARD },
+  'Branch prefixes': { page: PAGE_REASON_LAYOUT },
+  'Checks wait': { page: 'named only in the plot-config.sh header; no reader in the planning core decides with it' },
+  'Default branch job': { page: 'names the Jenkins job of the default branch; `CI` and `Default branch checks` are its station-level keys' },
+  'Delivered index': { page: PAGE_REASON_LAYOUT },
+  'Host rate limit': { page: 'a budget of host requests; it changes no station' },
+  'Jenkins instance': { page: 'names the Jenkins instance that `CI: jenkins` reads; it moves no station' },
+  'Main branch': { page: PAGE_REASON_LAYOUT },
+  People: { page: 'maps handles to names for the board; it moves no station' },
+  'Plan directory': { page: PAGE_REASON_LAYOUT },
+  'Plan source': { page: PAGE_REASON_LAYOUT },
+  'Release directory': { page: PAGE_REASON_LAYOUT },
+  'Sprint directory': { page: PAGE_REASON_LAYOUT },
+  'State branch': { page: PAGE_REASON_LAYOUT },
+  'Story directory': { page: PAGE_REASON_LAYOUT },
+  'Story index': { page: PAGE_REASON_LAYOUT },
+  'Ticket prefixes': { page: 'names the tracker project keys; `Tracker` is its station-level key' },
+  'Tracker released status': { page: 'a status word that the release writes to the tracker; it moves no station' },
+  'Worker prompt template': { page: 'the prompt file of `Worker command`, which row 4 names; it moves no station' },
+  'Workflow phases': { page: 'maps plan states to board lanes; it moves no station' },
+  'Worktree root': { page: PAGE_REASON_LAYOUT },
+};
+
+const configHeader = () => {
+  const lines = read('skills/plot/scripts/plot-config.sh').split('\n');
+  const end = lines.findIndex((l, i) => i > 0 && !l.startsWith('#'));
+  return lines.slice(0, end).join('\n');
+};
+
+test('the key reader finds keys the board reads', () => {
+  const { keys } = keysReadByCode();
+  for (const key of ['Plan directory']) {
+    assert.ok(keys.includes(key), `the key reader misses "${key}"; it found ${keys.length} keys`);
+  }
+});
+
+test('every argument of a config reader resolves to a key, or is a variable named key', () => {
+  assert.deepEqual(keysReadByCode().unresolved, []);
+});
+
+test('every key the code reads is on the page, or EXCLUDED_KEYS names it with a reason', () => {
+  const missing = keysReadByCode().keys.filter((key) => !page.includes(`\`${key}\``) && !EXCLUDED_KEYS[key]?.page);
+  assert.deepEqual(missing, [], 'keys the code reads that the page does not name');
+});
+
+test('every key the code reads is in the plot-config.sh header, or EXCLUDED_KEYS names it with a reason', () => {
+  const head = configHeader();
+  const missing = keysReadByCode().keys.filter((key) => !head.includes(key) && !EXCLUDED_KEYS[key]?.header);
+  assert.deepEqual(missing, [], 'keys the code reads that the plot-config.sh header does not name');
+});
+
+test('every entry of EXCLUDED_KEYS is a key the code reads, with a reason for a half', () => {
+  const { keys } = keysReadByCode();
+  for (const [key, reasons] of Object.entries(EXCLUDED_KEYS)) {
+    assert.ok(keys.includes(key), `EXCLUDED_KEYS names "${key}", which no reader reads`);
+    assert.ok(reasons.page || reasons.header, `EXCLUDED_KEYS gives "${key}" no reason`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Defaults against their source constants
+// ---------------------------------------------------------------------------
+
+const source = (rel: string) => read(rel);
+const sourceValue = (rel: string, pattern: RegExp) => {
+  const m = source(rel).match(pattern);
+  assert.ok(m, `${rel} no longer matches ${pattern}`);
+  return m[1];
+};
+
+
+// Each default: the source value, the value the page documents, and the cell
+// that documents it.
+type DocumentedDefault = { what: string; value: () => string; doc: string; text: string }
+  & ({ row: number; section?: undefined } | { section: string; row?: undefined });
+
+const DEFAULTS: DocumentedDefault[] = [
+  { what: 'Claim stale after', value: () => sourceValue('skills/plot/scripts/plot-reconcile-scan.sh', /cfg "Claim stale after" "(\d+)"/), doc: '24', row: 6, text: '`Claim stale after` 24 hours' },
+];
+
+for (const d of DEFAULTS) {
+  test(`the documented default of ${d.what} is the source's`, () => {
+    assert.equal(d.value(), d.doc, `the source default of ${d.what} moved; update the page and this test`);
+    const where = d.row === undefined ? section(d.section) : row(d.row).join(' | ');
+    assert.ok(where.includes(d.text), `the page does not say "${d.text}" ${d.row === undefined ? `in "${d.section}"` : `in row ${d.row}`}`);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Links
+// ---------------------------------------------------------------------------
+
+const LINKED_FILES = ['README.md', PAGE, 'docs/internal/fleet-user-test.md', 'skills/plot/README.md', 'skills/plot/docs/quickstart.md', 'skills/plot/MANIFESTO.md'];
+
+test('every relative link of the six files resolves to a file in the repository', () => {
+  const broken = [];
+  for (const rel of LINKED_FILES) {
+    const dir = path.dirname(path.join(repoRoot, rel));
+    for (const m of read(rel).matchAll(/\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)/g)) {
+      const target = m[1].replace(/#.*$/, '');
+      if (target === '' || /^[a-z][a-z0-9+.-]*:/i.test(target)) continue;
+      if (!existsSync(path.resolve(dir, decodeURI(target)))) broken.push(`${rel} -> ${m[1]}`);
+    }
+  }
+  assert.deepEqual(broken, []);
+});

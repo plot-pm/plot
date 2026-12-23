@@ -12,14 +12,16 @@ import {
   isStuckReason,
   looseActions,
   placeDelivery,
+  refusedDispatchAction,
+  refusedSliceLine,
   youCaseOf,
   type ItemPlacement,
   type YouReason,
   type AgentPlacementReading,
   type DeliveryInput,
   type WorkItemReading,
-} from '../src/rules/delivery-placement.js';
-import { mineOwnership, type Ownership } from '../src/rules/ownership.js';
+} from '../src/rules/delivery-placement.ts';
+import { mineOwnership, type Ownership } from '../src/rules/ownership.ts';
 
 const input = (over: Partial<DeliveryInput> = {}): DeliveryInput => ({
   mine: 'off',
@@ -178,6 +180,39 @@ describe('the six You cases', () => {
     expect(only(item({ id: 's', stage: 'pr', pr, held: true }))).toMatchObject({ section: 'you', group: 'blocks-delivery', reason: 'pr-held' });
     expect(only(item({ id: 's', stage: 'pr', pr: failedCi, corrections: 2, mergeConflict: true, personComment: true, held: true }))).toMatchObject({ reason: 'pr-held' });
     expect(only(item({ id: 's', stage: 'pr', pr }))).toMatchObject({ section: 'work-items', group: 'at-a-gate' });
+  });
+
+  it('a held plan PR places under Blocks delivery as pr-held in every phase and ahead of an owed approval', () => {
+    const pr = { ci: 'passed', review: 'passed' } as const;
+    const plan = (over: Partial<WorkItemReading>) => item({ id: 'p', kind: 'pr', stage: 'pr', pr, ...over });
+
+    expect(only(plan({ phase: 'draft', held: true }))).toMatchObject({ section: 'you', group: 'blocks-delivery', reason: 'pr-held' });
+    expect(only(plan({ phase: 'design', held: true }))).toMatchObject({ section: 'you', group: 'blocks-delivery', reason: 'pr-held' });
+    expect(only(plan({ approvalOwed: 'plan', held: true }))).toMatchObject({ section: 'you', group: 'blocks-delivery', reason: 'pr-held' });
+    expect(only(plan({ phase: 'draft' }))).toMatchObject({ section: 'you', group: 'input-to-the-fleet', reason: 'draft-plan' });
+  });
+
+  it('a ci-red-attempts-spent nobody reading places under Blocks delivery as no-actor', () => {
+    const spent = item({ id: 's', stage: 'pr', pr: failedCi, corrections: 1, nobody: 'ci-red-attempts-spent' });
+
+    expect(only(spent)).toMatchObject({ section: 'you', group: 'blocks-delivery', reason: 'no-actor' });
+  });
+
+  it('a conflict-attempts-spent nobody reading on a conflicting PR stays merge-conflict', () => {
+    const conflicted = item({ id: 's', stage: 'pr', pr: { ci: 'passed', review: 'passed' }, mergeConflict: true, nobody: 'conflict-attempts-spent' });
+
+    expect(only(conflicted)).toMatchObject({ group: 'blocks-delivery', reason: 'merge-conflict' });
+  });
+
+  it('a nobody reading leads person-comment, and a live agent on the item places no no-actor', () => {
+    const refused = item({ id: 's', stage: 'pr', pr: { ci: 'passed', review: 'passed' }, nobody: 'role-files-failed', personComment: true });
+
+    expect(only(refused)).toMatchObject({ reason: 'no-actor' });
+    expect(only(refused, [agent({ id: 'a', actsOn: 's' })])).toMatchObject({ reason: 'person-comment' });
+  });
+
+  it('an item with no nobody reading places as before', () => {
+    expect(only(item({ id: 's', stage: 'pr', pr: failedCi, corrections: 1 }))).toMatchObject({ section: 'work-items', group: 'at-a-gate' });
   });
 
   it('a PR that meets fleet-stuck and person-comment reads fleet-stuck; merge-conflict leads person-comment', () => {
@@ -675,6 +710,7 @@ describe('the You cases and their markers', () => {
     ['person-comment', 'blocks-delivery', 'blocks-delivery'],
     ['pr-held', 'blocks-delivery', 'blocks-delivery'],
     ['agent-died', 'blocks-delivery', 'blocks-delivery'],
+    ['no-actor', 'blocks-delivery', 'blocks-delivery'],
     ['loose', 'unblock', 'clean-up'],
   ];
 
@@ -696,7 +732,7 @@ describe('the You cases and their markers', () => {
   });
 
   it('counts the former Unblock reasons as stuck, and an approval as not', () => {
-    for (const r of ['blocked-marker', 'fleet-stuck', 'merge-conflict', 'agent-died', 'loose'] as const) expect(isStuckReason(r)).toBe(true);
+    for (const r of ['blocked-marker', 'fleet-stuck', 'merge-conflict', 'no-actor', 'agent-died', 'loose'] as const) expect(isStuckReason(r)).toBe(true);
     for (const r of ['plan-approval', 'spike-approval', 'release-approval', 'test-delivered-plan', 'review-pr', 'draft-plan'] as const) expect(isStuckReason(r)).toBe(false);
   });
 
@@ -752,5 +788,68 @@ describe('an unbooked release', () => {
   it('does not read an unbooked reading on an item that is not a release', () => {
     const placed = place([item({ id: 's', kind: 'slice', stage: 'queued', unbooked: owed })]);
     expect(placed.items.map((p) => [p.id, p.reason])).toEqual([['s', null]]);
+  });
+});
+
+describe('the run main waits behind', () => {
+  const reading = (blocking: boolean) => ({
+    run: { id: '48626337709', sha: '31bb0ab', workflow: 'CI', status: 'in_progress', startedAt: '2026-12-10T10:00:00Z', url: 'https://ci/48626337709' },
+    ageMs: blocking ? 83 * 60_000 : 60_000,
+    headSha: 'ab7149c',
+    blocking,
+    count: 1,
+  });
+
+  it('a blocking reading places main-run-blocked under unblock', () => {
+    const placed = placeDelivery({ items: [item({ id: 'main-run-blocked:48626337709', kind: 'branch', ownership: 'unknown', mainRunBlocked: reading(true) })], agents: [] }, input());
+    expect(placed.items).toEqual([
+      { id: 'main-run-blocked:48626337709', kind: 'branch', section: 'you', group: 'unblock', marker: 'clean-up', reason: 'main-run-blocked', agents: [] },
+    ]);
+    expect(isStuckReason('main-run-blocked')).toBe(true);
+  });
+
+  it('a non-blocking one places nothing', () => {
+    const placed = placeDelivery({ items: [item({ id: 'main-run-blocked:48626337709', kind: 'branch', ownership: 'unknown', mainRunBlocked: reading(false) })], agents: [] }, input());
+    expect(placed).toMatchObject({ items: [], unplaced: [] });
+  });
+});
+
+describe('a spent refused slice is a person\'s item', () => {
+  const reason = 'the desk reset at take-up was refused: fatal: invalid reference: origin/main, claim: fleetd';
+  const refusedItem = (over: Partial<WorkItemReading> = {}) =>
+    item({ id: 'slice:bug/x', stage: 'queued', refusedSpent: reason, ...over });
+
+  it('places under You › Unblock with the reason `slice-refused`', () => {
+    expect(placeDelivery({ items: [refusedItem()], agents: [] }, input()).items[0])
+      .toMatchObject({ section: 'you', group: 'unblock', reason: 'slice-refused' });
+    expect(isStuckReason('slice-refused')).toBe(true);
+  });
+
+  it('does not place a refusal whose retry is not spent', () => {
+    expect(placeDelivery({ items: [item({ id: 'slice:bug/x', stage: 'queued' })], agents: [] }, input()).items[0])
+      .toMatchObject({ section: 'work-items', group: 'queued' });
+  });
+
+  it('shows the dispatch action disabled with `no brief` where the slice has none', () => {
+    expect(refusedDispatchAction({ needsBrief: true, claimable: true, agentLive: false }))
+      .toEqual({ enabled: false, reason: 'no brief' });
+  });
+
+  it('names each missing criterion and enables a startable slice', () => {
+    expect(refusedDispatchAction({ needsBrief: false, claimable: false, agentLive: false }))
+      .toEqual({ enabled: false, reason: 'slice not claimable' });
+    expect(refusedDispatchAction({ needsBrief: false, claimable: true, agentLive: true }))
+      .toEqual({ enabled: false, reason: 'agent live' });
+    expect(refusedDispatchAction({ claimable: true, agentLive: false }))
+      .toEqual({ enabled: false, reason: 'unread' });
+    expect(refusedDispatchAction({ needsBrief: false, claimable: true, agentLive: false }))
+      .toEqual({ enabled: true, reason: null });
+  });
+
+  it('names the slice, the cause and the dispatch command in the row line', () => {
+    expect(refusedSliceLine('p', 'bug/x', reason)).toBe(
+      'bug/x: the desk reset at take-up was refused: fatal: invalid reference: origin/main, claim: fleetd — ' +
+      'run node skills/plot/scripts/board/plot-dispatch-command.mjs p --branch bug/x',
+    );
   });
 });

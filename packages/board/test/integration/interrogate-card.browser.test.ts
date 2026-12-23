@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page, type Route } from 'playwright';
-import { openCatalogue, board as buildBoard, card as buildCard, column, type Catalogue } from '../catalogue/index.js';
-import type { Board, DispatchInfo } from '../../src/contract/schema.js';
+import { openCatalogue, board as buildBoard, card as buildCard, column, type Catalogue } from '../catalogue/index.ts';
+import type { Board, DispatchInfo } from '../../src/contract/schema.ts';
 
 /**
  * A DRAFT CARD SENDS ITS PLAN TO THE JURY — the Board tab's `Interrogate`.

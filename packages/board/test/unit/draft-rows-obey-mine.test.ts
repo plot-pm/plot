@@ -4,8 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { planEstate } from '../../src/server/board.js';
-import { rmTree } from '../helpers.mjs';
+import { planEstate } from '../../src/server/board.ts';
+import { rmTree } from '../helpers.ts';
 
 // THE DEFECT: a Draft plan's `DraftPlan` object carried no owner fields, so
 // «Mine» could not tell whose it was and left every Draft row visible

@@ -4,10 +4,10 @@ import { join } from 'node:path';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { checkWord, checksOf, ciChecksOf, type RollupItem } from '../src/rules/checks-of.js';
-import { mergeableOf, type MergeableFields } from '../src/rules/mergeable-of.js';
-import { readListingFixtures } from '../test/fixtures/github-replay.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { checkWord, checksOf, ciChecksOf, type RollupItem } from '../src/rules/checks-of.ts';
+import { mergeableOf, type MergeableFields } from '../src/rules/mergeable-of.ts';
+import { readListingFixtures } from '../test/fixtures/github-replay.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Do `rules/checks-of.ts` and `rules/mergeable-of.ts` answer what

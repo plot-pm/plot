@@ -2,20 +2,22 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scenario, type Scenario, type ScenarioName } from './states.js';
-import type { Board } from '../../src/contract/schema.js';
-import { columnsWithAvailability } from '../../src/server/plan-facts.js';
+import { scenario, type Scenario, type ScenarioName } from './states.ts';
+import type { Board } from '../../src/contract/schema.ts';
+import type { BoardExtensions } from '../../src/contract/extension.ts';
+import { columnsWithAvailability } from '../../src/server/plan-facts.ts';
 
 /**
  * THE MOCK BOARD — it serves a named state, and it is NOT the board.
  *
  * ## What it is
  *
- * An `http.createServer` of a few dozen lines that answers three things:
+ * An `http.createServer` of a few dozen lines that answers four things:
  *
- *   GET /            → `dist/client/index.html`, the real built client
- *   GET /api/board   → the named scenario's board payload
- *   GET /api/fleet   → the named scenario's fleet payload
+ *   GET /               → `dist/client/index.html`, the real built client
+ *   GET /api/board      → the named scenario's board payload
+ *   GET /api/fleet      → the named scenario's fleet payload
+ *   GET /api/extensions → no extension, as the board lists it
  *
  * and 404s everything else. No refresh timer, no estate scan, no git, no
  * `board-server.mjs`.
@@ -158,6 +160,9 @@ export interface MockBoard {
   kill: () => void;
 }
 
+/** The board's `/api/extensions` answer: this repository ships no extension. */
+const MOCK_EXTENSIONS: BoardExtensions = { extensions: [] };
+
 const json = (res: http.ServerResponse, body: unknown): void => {
   const payload = JSON.stringify(body);
   res.writeHead(200, {
@@ -203,6 +208,7 @@ export const startMockBoard = async (
       // server would actually send.
       return json(res, which === 'board' ? servedBoard(current.board) : current.fleet);
     }
+    if (url.pathname === '/api/extensions') return json(res, MOCK_EXTENSIONS);
     // A DOCUMENT, if one was registered for this path. Checked before the
     // page, and only for the two viewer prefixes, so a mock with no documents
     // behaves exactly as it did.
@@ -224,7 +230,7 @@ export const startMockBoard = async (
     // subject needs an endpoint this mock does not serve should fail saying so,
     // not render half a page and time out on a locator.
     res.writeHead(404, { 'Content-Type': 'text/plain' });
-    res.end(`mock board serves / and /api/{board,fleet} only — not ${url.pathname}`);
+    res.end(`mock board serves / and /api/{board,fleet,extensions} only — not ${url.pathname}`);
   });
 
   await new Promise<void>((resolve, reject) => {

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 // The framework-agnostic harness the node:test suite also uses: spawn the built
 // artifact (real server + real plot-config.sh / plot-plan-meta.sh helpers).
-import { startServer, fetchBoard } from '../helpers.mjs';
+import { startServer, fetchBoard } from '../helpers.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.resolve(here, '../fixtures/tiny-garden');

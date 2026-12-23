@@ -3,7 +3,7 @@
 Board adoption for a project that already has Plot. `SKILL.md` is the
 agent-facing instruction; this file is why it looks the way it does.
 
-Design spec: `docs/superpowers/specs/2026-08-18-plot-board-setup-design.md`
+Design spec: `docs/internal/superpowers/specs/2026-08-18-plot-board-setup-design.md`
 
 ## Where `--start` went
 
@@ -11,13 +11,7 @@ Design spec: `docs/superpowers/specs/2026-08-18-plot-board-setup-design.md`
 [`/plot-board --start`](../plot-board/), which also gained `--stop` and
 `--status` — the verbs a resident process needs and this command never had.
 
-**Removed, not aliased.** A flag that still works teaches the wrong command,
-which is the same argument slice 1 of
-`docs/plans/2026-09-05-a-process-is-started-by-its-own-command.md` settled when
-`/plot-fleet` took its name from the pulse. `DESIGN-process.md` §5 is the reason
-there is a command at all: a resident process must answer *who starts it and how
-does a person stop it*, and until then the board's answer was an adoption
-command's flag.
+**Removed, not aliased.** A flag that still works teaches the wrong command (`docs/plans/2026-09-05-a-process-is-started-by-its-own-command.md`). `DESIGN-process.md` §5 is the reason there is a command at all: a resident process must answer *who starts it and how does a person stop it*, and until then the board's answer was an adoption command's flag.
 
 **The behaviour moved whole** — the probe, the `artifact_source: none` refusal,
 the `cwd_is_root` warning, and the `/api/board` fetch that proves a board came
@@ -226,7 +220,7 @@ the detection of this one is specific, and its absence degrades to
 ## Testing
 
 Starting the board is tested with `/plot-board` now — see
-`test/reconcile/boardctl.test.mjs` and that skill's README.
+`test/reconcile/boardctl.test.ts` and that skill's README.
 
 The refusal path (`artifact_source: none`) still cannot be exercised from this
 checkout, because the checkout itself holds an artifact at

@@ -1,5 +1,5 @@
-import { planStatusCounts, type PlanStatusCounts } from './plan-status-counts.js';
-import type { PlanStatus } from './phase.js';
+import { planStatusCounts, type PlanStatusCounts } from './plan-status-counts.ts';
+import type { PlanStatus } from './phase.ts';
 
 /**
  * The Delivery tab's estate totals, counted over whatever the active filters

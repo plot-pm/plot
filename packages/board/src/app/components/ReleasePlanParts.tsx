@@ -1,11 +1,12 @@
 import { useContext } from 'react';
 import { linkIconKind, type HeaderCountPart, type PlanLine, type PlanSliceLine } from '@plot-pm/domain';
-import type { PlanRowView, ReleaseBlockView, ReleaseHeaderView } from '../lib/agent-rows/delivery-view.js';
-import { artifactTuple, linkTuplesOf, type TupleLink } from '../lib/tuple-row.js';
-import { TicketHrefContext } from './PlanTicketKeys.js';
-import { SEGMENT_CLASS } from '../lib/agent-rows/state-classes.js';
-import { LinkIcon } from './LinkIcon.js';
-import { LinkTupleView } from './TupleRow.js';
+import type { TierLabel } from '@plot-pm/domain/rules/sprint-tier-groups';
+import type { PlanRowView, ReleaseBlockView, ReleaseHeaderView } from '../lib/release-rows-view.ts';
+import { artifactTuple, linkTuplesOf, type TupleLink } from '../lib/tuple-row.ts';
+import { TicketHrefContext } from './PlanTicketKeys.tsx';
+import { SEGMENT_CLASS } from '../lib/segment-classes.ts';
+import { LinkIcon } from './LinkIcon.tsx';
+import { LinkTupleView } from './LinkTuple.tsx';
 
 /** The hue of a Release header count, by key; a key not named here takes the body colour. */
 const COUNT_HUE: Readonly<Partial<Record<HeaderCountPart['key'], string>>> = {
@@ -91,10 +92,12 @@ export const PlanTableHead = () => (
  *
  * Each of the plan's ticket keys is its own ticket segment, and the plan segment after them links to `plan.href`. A plain click on
  * the slug calls `onOpenPlan` and, where it answers `true`, keeps the page; a modified click or another button keeps the browser's
- * own handling. Where `href` is `''`, the slug is plain text. The `title` carries `plan.label`, the keys and the slug.
+ * own handling. Where `href` is `''`, the slug is plain text. The `title` carries `plan.label`, the keys and the slug. Where
+ * `plan.tier` holds a cell, a one-letter column of fixed width starts the cell: the tier's letter, with its label as `title` and
+ * `aria-label`, or an empty column for a row with no tier. Where `plan.tier` is `null` or absent, no column shows.
  */
 export const PlanName = ({ plan, open, onToggle, onOpenPlan }: {
-  plan: Pick<PlanRowView, 'plan' | 'label' | 'keys' | 'planFile' | 'href'>;
+  plan: Pick<PlanRowView, 'plan' | 'label' | 'keys' | 'planFile' | 'href'> & Partial<Pick<PlanRowView, 'tier'>>;
   open: boolean;
   onToggle: () => void;
   onOpenPlan?: ((planFile: string) => boolean) | undefined;
@@ -104,6 +107,7 @@ export const PlanName = ({ plan, open, onToggle, onOpenPlan }: {
   const hook = { 'data-plan-link': plan.plan };
   return (
     <span className="delivery-release-plan flex w-full min-w-0 items-center gap-1 sm:w-auto" title={plan.label}>
+      {plan.tier != null && <TierColumn cell={plan.tier} />}
       <button
         type="button"
         data-plan-toggle={plan.plan}
@@ -123,6 +127,25 @@ export const PlanName = ({ plan, open, onToggle, onOpenPlan }: {
   );
 };
 
+/**
+ * The tier column of a plan row: `cell.letter` in a monospace column one character wide, so plan names stay aligned whether
+ * a row has a tier or not. An empty cell keeps the column and is hidden from assistive technology.
+ */
+export const TierColumn = ({ cell }: { cell: TierLabel }) => (
+  cell.key === null
+    ? <span data-tier-cell="" aria-hidden="true" className="delivery-tier-cell inline-block w-[1ch] shrink-0 font-mono text-[11px]"></span>
+    : (
+      <span
+        data-tier-cell={cell.key}
+        title={cell.label}
+        aria-label={cell.label}
+        className="delivery-tier-cell inline-block w-[1ch] shrink-0 text-center font-mono text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+      >
+        {cell.letter}
+      </span>
+    )
+);
+
 /** The Phase cell: a chip with the phase word, or nothing where the plan has no phase. */
 export const PhaseChip = ({ plan }: { plan: Pick<PlanRowView, 'phase' | 'accent'> }) => (
   plan.phase === undefined
@@ -131,29 +154,39 @@ export const PhaseChip = ({ plan }: { plan: Pick<PlanRowView, 'phase' | 'accent'
 );
 
 /**
- * The Slices cell: one block per slice in the five-state colours, each state's count as words beside it.
+ * The Slices cell: the bar in the form `plan.stripForm` names, and under it the caption and the `not read` count.
  *
- * Each `data-strip-segment` holds its blocks and its words (`2 delivered`); the words are visually hidden, so the
- * strip's accessible name and every test reading the segment get the same wording.
+ * In `segments` form, used up to `STRIP_SEGMENT_MAX` (12) counted slices, the bar draws one block per slice that shrinks with the
+ * column down to 4 px. In `proportional` form, above that, it draws one fill per state whose width follows the state's count.
+ * Each `data-strip-segment` holds its words (`2 delivered`), visually hidden, so the strip's accessible name and every test
+ * reading the segment get the same wording in both forms.
  */
-export const PlanStrip = ({ plan }: { plan: Pick<PlanRowView, 'strip' | 'stripText' | 'unread'> }) => {
+export const PlanStrip = ({ plan }: { plan: Pick<PlanRowView, 'strip' | 'stripForm' | 'stripText' | 'unread'> }) => {
   const words = plan.strip.map((seg) => `${seg.count} ${seg.state}`).join(', ');
   return (
-    <span data-plan-strip className="flex min-w-0 items-center gap-x-2 gap-y-1 sm:flex-wrap">
+    <span data-plan-strip className="flex min-w-0 flex-col gap-y-1">
       {plan.strip.length > 0 && (
-        <span className="delivery-strip shrink-0" title={words}>
-          {plan.strip.map((seg) => (
-            <span key={seg.state} data-strip-segment={seg.state} className="contents">
-              {Array.from({ length: seg.count }, (_, i) => (
-                <span key={i} aria-hidden="true" className={`delivery-strip-block ${SEGMENT_CLASS[seg.state]}`} />
-              ))}
-              <span className="sr-only">{seg.count} {seg.state}</span>
-            </span>
-          ))}
+        <span className="delivery-strip" data-strip-form={plan.stripForm} title={words}>
+          {plan.strip.map((seg) => (plan.stripForm === 'proportional'
+            ? (
+              <span key={seg.state} data-strip-segment={seg.state} className={`delivery-strip-fill ${SEGMENT_CLASS[seg.state]}`} style={{ flexGrow: seg.count }}>
+                <span className="sr-only">{seg.count} {seg.state}</span>
+              </span>
+            )
+            : (
+              <span key={seg.state} data-strip-segment={seg.state} className="contents">
+                {Array.from({ length: seg.count }, (_, i) => (
+                  <span key={i} aria-hidden="true" className={`delivery-strip-block ${SEGMENT_CLASS[seg.state]}`} />
+                ))}
+                <span className="sr-only">{seg.count} {seg.state}</span>
+              </span>
+            )))}
         </span>
       )}
-      <span data-strip-text className="delivery-release-strip-text min-w-0 truncate sm:min-w-auto sm:overflow-visible sm:whitespace-normal">{plan.stripText}</span>
-      {plan.unread > 0 && <span data-strip-unread className="delivery-release-strip-text min-w-0 truncate sm:min-w-auto sm:overflow-visible sm:whitespace-normal">{plan.unread} not read</span>}
+      <span className="flex min-w-0 items-baseline gap-x-2">
+        <span data-strip-text className="delivery-release-strip-text min-w-0 truncate sm:min-w-auto sm:overflow-visible sm:whitespace-normal">{plan.stripText}</span>
+        {plan.unread > 0 && <span data-strip-unread className="delivery-release-strip-text min-w-0 truncate sm:min-w-auto sm:overflow-visible sm:whitespace-normal">{plan.unread} not read</span>}
+      </span>
     </span>
   );
 };

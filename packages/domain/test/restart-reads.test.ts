@@ -5,15 +5,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { treesGit } from '../src/adapters/trees/trees-git.js';
-import { treesFixture } from '../src/adapters/trees/trees-fixture.js';
-import { refsGit } from '../src/adapters/refs/refs-git.js';
-import { refsFixture } from '../src/adapters/refs/refs-fixture.js';
+import { treesGit } from '../src/adapters/trees/trees-git.ts';
+import { treesFixture } from '../src/adapters/trees/trees-fixture.ts';
+import { refsGit } from '../src/adapters/refs/refs-git.ts';
+import { refsFixture } from '../src/adapters/refs/refs-fixture.ts';
 
 // `Trees.changedUnder` and `Refs.lastCommitTouching` against a real
 // repository, and their fixtures.
 const SCRIPT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'skills', 'plot', 'scripts');
-const BUNDLE = 'skills/plot/scripts/board/plot-worker-loop.mjs';
+const BUNDLE = 'skills/plot/scripts/board/plot-ask.mjs';
 
 const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
@@ -29,7 +29,7 @@ beforeAll(() => {
   fs.writeFileSync(path.join(repo, 'skills/plot/scripts/plot-x.sh'), 'echo\n');
   // The real build declaration, from which the desk-dirt filter reads the generated bundle paths.
   fs.mkdirSync(path.join(repo, 'packages/board'), { recursive: true });
-  fs.copyFileSync(path.join(SCRIPT_DIR, '..', '..', '..', 'packages', 'board', 'build.mjs'), path.join(repo, 'packages/board/build.mjs'));
+  fs.copyFileSync(path.join(SCRIPT_DIR, '..', '..', '..', 'packages', 'board', 'build.ts'), path.join(repo, 'packages/board/build.ts'));
   git(repo, 'add', '-A');
   git(repo, 'commit', '--quiet', '-m', 'bundle');
   fs.writeFileSync(path.join(repo, 'README.md'), 'r\n');
@@ -42,13 +42,11 @@ afterAll(() => {
 });
 
 describe('treesGit.changedUnder', () => {
-  it('lists a modified generated bundle that dirtyPaths filters out', async () => {
+  it('lists a modified generated bundle', async () => {
     const trees = treesGit({ repoRoot: repo, scriptDir: SCRIPT_DIR });
     fs.writeFileSync(path.join(repo, BUNDLE), 'rebuilt\n');
     try {
       expect(await trees.changedUnder(repo, ['skills/plot/scripts/'])).toEqual({ ok: true, value: [BUNDLE] });
-      const dirty = await trees.dirtyPaths(repo);
-      expect(dirty.ok && dirty.value.includes(BUNDLE)).toBe(false);
     } finally {
       git(repo, 'checkout', '--', BUNDLE);
     }

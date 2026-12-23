@@ -1,15 +1,16 @@
 import http from 'node:http';
-import type { BuildBoardOptions } from './board.js';
-import { isSameOrigin, readJsonBody } from './dispatch.js';
+import type { BuildBoardOptions } from './board.ts';
+import { isSameOrigin, readJsonBody } from './http.ts';
 import { callerOf } from '@plot-pm/domain/workflows/decision';
-import { versionFinishContextFor } from './entry/merge-ports.js';
+import { versionFinishContextFor } from './entry/release-finish-ports.ts';
 import {
   finishReleaseVersion,
   releaseVersionArg,
   type FinishContext,
   type FinishOutcome,
-} from './entry/release-finish.js';
-import { forgetReleaseUnbooked } from './release-unbooked-reading.js';
+} from './entry/release-finish.ts';
+import { forgetReleaseUnbooked } from './release-unbooked-reading.ts';
+import { forgetReleaseView } from './release-view-reading.ts';
 
 /** What the route needs of the server. */
 export interface ReleaseFinishOptions extends BuildBoardOptions {
@@ -97,7 +98,10 @@ export const handleReleaseFinish = async (
     (line) => steps.push(line),
     (line) => steps.push(line),
   );
-  if (outcome.outcome !== 'refused') forgetReleaseUnbooked(opts.repoRoot);
+  if (outcome.outcome !== 'refused') {
+    forgetReleaseUnbooked(opts.repoRoot);
+    forgetReleaseView();
+  }
   switch (outcome.outcome) {
     case 'booked':
       json(200, { version: outcome.version, outcome: 'booked', booked: outcome.booked, notes: outcome.notes, steps: steps.join('') });

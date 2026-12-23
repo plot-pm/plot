@@ -66,7 +66,7 @@ const WalkBranchSchema = z.object({
     .optional(),
 });
 
-/** One desk's git readings beside its desk files and worker: what `readDeskReadings` adds. */
+/** One desk's git readings beside its desk files: what `readDeskReadings` adds. */
 const WalkDeskSchema = z.object({
   branch: z.string(),
   worktree: z.string(),
@@ -80,7 +80,7 @@ const WalkDeskSchema = z.object({
  * The plan walk's gathered readings that the other keys do not hold: the
  * checkout header, the estate's blobs and index links, the branch stage, the
  * desks' git readings and the conflicts. The plan records come from `plans`,
- * and each desk's files and worker from `deskFiles` and `workers`.
+ * and each desk's files from `deskFiles`.
  */
 export const WalkValueSchema = z.object({
   header: z.object({
@@ -113,6 +113,9 @@ export const WalkValueSchema = z.object({
     // plot-state: reading — why the host refused during ONE walk; the next
     //                       walk reads it again.
     hostCause: z.enum(['ceiling', 'paused', 'host']).optional().catch(undefined),
+    // plot-state: reading — what the host said when it refused during ONE
+    //                       walk; the next walk reads it again.
+    hostSaid: z.string().optional().catch(undefined),
     merges: z.array(z.object({ sha: z.string(), subject: z.string() })).readonly(),
     /** Plan file → the commit that first added it. */
     added: z.record(z.string(), z.string()),

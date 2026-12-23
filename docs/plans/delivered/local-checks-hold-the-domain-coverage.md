@@ -1,0 +1,1 @@
+../2026-12-14-local-checks-hold-the-domain-coverage.md

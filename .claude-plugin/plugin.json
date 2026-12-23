@@ -1,7 +1,7 @@
 {
   "name": "plot",
-  "description": "Git-native planning workflow for software development — idea, approve, deliver, release",
-  "version": "2.42.0",
+  "description": "Planning for one person and their coding agent — git-native plans: idea, approve, implement, deliver, release",
+  "version": "3.3.0",
   "author": {
     "name": "Max Albrecht",
     "email": "1@178.is"

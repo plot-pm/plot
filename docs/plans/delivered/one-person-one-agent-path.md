@@ -1,0 +1,1 @@
+../2026-12-19-one-person-one-agent-path.md

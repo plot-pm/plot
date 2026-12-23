@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Host } from '@plot-pm/domain';
 
-import { run } from '../../src/server/entry/pr-state.js';
+import { run } from '../../src/server/entry/pr-state.ts';
 
 /** A host whose `prState` answers as given and records what it was asked. */
 const hostAnswering = (answer: unknown, asked: unknown[] = []): Host =>

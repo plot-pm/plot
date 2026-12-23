@@ -1,13 +1,13 @@
-import type { DeliveredInput, SprintsValue, StoriesValue, StoryRecord } from '../entities/board-readings.js';
-import type { BranchPlansValue } from '../entities/snapshot.js';
-import { answered, failed, type PortResult } from '../port-result.js';
-import type { PlanRecord, PlanStore } from '../ports/plan-store.js';
-import type { Refs } from '../ports/refs.js';
-import { branchPlanSet, isPlanBlob, type BranchPlanTree } from '../rules/branch-plans.js';
-import { sprintRecordOf } from '../rules/sprint-record.js';
-import { designDocsIn, storyRecordOf } from '../rules/story-record.js';
-import { verificationClaimLines } from '../rules/verification-record.js';
-import { listRecordBlobs, type RecordSource } from './record-listing.js';
+import type { DeliveredInput, SprintsValue, StoriesValue, StoryRecord } from '../entities/board-readings.ts';
+import type { BranchPlansValue } from '../entities/plan-readings.ts';
+import { answered, failed, type PortResult } from '../port-result.ts';
+import type { PlanRecord, PlanStore } from '../ports/plan-store.ts';
+import type { Refs } from '../ports/refs.ts';
+import { branchPlanSet, isPlanBlob, type BranchPlanTree } from '../rules/branch-plans.ts';
+import { designDocsIn, storyRecordOf } from '../rules/story-record.ts';
+import { verificationClaimLines } from '../rules/verification-record.ts';
+import { shownSprintFiles } from './shown-sprints.ts';
+import { listRecordBlobs, type RecordSource } from './record-listing.ts';
 
 /** The object name git gives an empty file; a branch plan with no bytes gets no record. */
 const EMPTY_BLOB = 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391';
@@ -68,10 +68,12 @@ export interface BranchPlansInput {
  * @param refs - the ref reader.
  * @param store - the plan store that parses blobs by object name.
  * @param input - the default branch, its commit, the plan directory and the prefixes.
- * @returns one entry per selected plan, in branch order, with its record. A
- *   branch whose containment cannot be read is read as not contained; a
- *   branch whose tree cannot be listed adds no plan; an empty plan file is
- *   skipped. Fails where the branches or the default branch's plans cannot be
+ * @returns one entry per selected plan, in branch order, with its record and
+ *   the author of the commit on its branch that added it: `''` where that
+ *   read finds no adding commit, and `author` absent where the read fails. A branch whose containment cannot
+ *   be read is read as not contained; a branch whose tree cannot be listed
+ *   adds no plan; an empty plan file is skipped. `branchPlanAuthors` is asked
+ *   once per branch that contributes a plan. Fails where the branches or the default branch's plans cannot be
  *   listed, or the parse fails.
  */
 export const readBranchPlans = async (
@@ -106,7 +108,20 @@ export const readBranchPlans = async (
   ).filter((ref) => ref.sha !== EMPTY_BLOB);
   const parsed = await store.readPlansAt(picked.map(({ sha, path }) => ({ sha, path })), input.prefixes);
   if (!parsed.ok) return failed();
-  return answered(picked.map(({ branch, path }, at) => ({ branch, path, record: parsed.value[at]! })));
+  const authors = new Map<string, ReadonlyMap<string, string>>();
+  for (const branch of new Set(picked.map((ref) => ref.branch))) {
+    const read = await refs.branchPlanAuthors(input.mainSha, `origin/${branch}`, input.planDir);
+    if (read.ok) authors.set(branch, read.value);
+  }
+  return answered(picked.map(({ branch, path }, at) => {
+    const read = authors.get(branch);
+    return {
+      branch,
+      path,
+      record: parsed.value[at]!,
+      ...(read === undefined ? {} : { author: read.get(path) ?? '' }),
+    };
+  }));
 };
 
 /**
@@ -133,23 +148,19 @@ const readMarkdown = async (
 };
 
 /**
- * The sprint files in `<sprintDir>/active/` at `ref`, parsed by `sprintRecordOf`.
+ * The Planning, Committed and Active sprints at `ref`, read and parsed by `shownSprintFiles`.
  *
  * @param refs - the ref reader.
  * @param ref - the ref to read, such as `origin/main`.
  * @param sprintDir - the configured sprint directory, such as `docs/sprints/`.
- * @returns each file that parses as a sprint, in listing order. Fails where
- *   the listing or the blobs cannot be read.
+ * @returns each sprint file that parses as a sprint, by the path of the file
+ *   that holds its text, in listing order. Fails where the listing or the
+ *   blobs cannot be read.
  */
 export const readSprints = async (refs: Refs, ref: string, sprintDir: string): Promise<PortResult<SprintsValue>> => {
-  const read = await readMarkdown(refs, ref, `${sprintDir.replace(/\/+$/, '')}/active`);
+  const read = await shownSprintFiles(refs, ref, sprintDir);
   if (!read.ok) return failed();
-  return answered(
-    read.value.files.flatMap(([path, text]) => {
-      const sprint = sprintRecordOf(text, path);
-      return sprint === null ? [] : [{ path, sprint }];
-    }),
-  );
+  return answered(read.value.map(({ path, sprint }) => ({ path, sprint })));
 };
 
 /**

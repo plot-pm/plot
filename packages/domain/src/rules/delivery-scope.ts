@@ -1,5 +1,5 @@
-import type { Reader } from './ownership.js';
-import { sprintIsMine } from './sprint-ownership.js';
+import type { Reader } from './ownership.ts';
+import { sprintIsMine } from './sprint-ownership.ts';
 
 /** The tooltip of the disabled `My sprint` toggle. */
 export const MY_SPRINT_DISABLED = 'You own no active sprint';

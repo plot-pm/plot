@@ -7,14 +7,13 @@ import {
   gitPushCalls,
   gitWriteDirs,
   MAIN_CHECKOUT_WRITER_ENV,
-  mainCheckoutWriteRefusal,
   makesCommit,
   mutatesGitState,
   strandingResetRefusal,
   strandsTree,
   treeStrandingResetDirs,
-} from '../src/rules/main-checkout-write.js';
-import { SPAWN_CONTRACT } from '../src/rules/spawn-contract.js';
+} from '../src/rules/main-checkout-write.ts';
+import { SPAWN_CONTRACT, mainCheckoutWriteRefusal } from '../src/rules/spawn-contract.ts';
 
 describe('mutatesGitState', () => {
   it.each([
@@ -126,6 +125,23 @@ describe('mutatesGitState', () => {
     'git tag --list',
     'git notes list',
     'git notes show abc123',
+    'git tag',
+    'git tag --contains X',
+    "git tag --contains X 'v*'",
+    'git tag --contains=X',
+    'git tag --no-contains X',
+    'git tag --merged main',
+    'git tag --no-merged main',
+    'git tag --points-at HEAD',
+    'git tag --sort=-v:refname --list',
+    'git tag --format x -l',
+    'git tag -n',
+    'git tag -n3',
+    'git tag -ln',
+    'git notes --ref=x list',
+    'git notes --ref x list',
+    'git notes --ref x show abc123',
+    'git notes --ref x list add',
     'git clean -n',
     'git clean --dry-run',
     'git fetch origin main',
@@ -138,6 +154,17 @@ describe('mutatesGitState', () => {
     'git tag -d v1.0',
     'git notes add -m x',
     'git notes remove abc123',
+    'git tag v1',
+    'git tag -d v1',
+    'git tag -a v1 -m x',
+    'git tag --sort=x v1',
+    'git tag --sort x v1',
+    'git tag --format=x v1',
+    'git tag -f v1',
+    'git tag -fa v1 -m x',
+    'git notes --ref list add',
+    'git notes --ref=x add -m y',
+    'git notes --no-such-option list',
     'git clean -f',
     'git clean -fd',
     'git clean -fx',
@@ -467,18 +494,22 @@ describe('mainCheckoutWriteRefusal', () => {
     expect(text).toContain('PLOT_UNATTENDED=1');
   });
 
-  it('names both numbers and tells a by-design writer to stop and report on an absent reading', () => {
-    const skewed = mainCheckoutWriteRefusal('/repo/skills/plot/scripts', 'absent');
-    expect(skewed).toContain(String(SPAWN_CONTRACT));
-    expect(skewed).toContain('none');
-    expect(skewed).toContain('stop and report');
-    // The disposable-worktree sentence is dropped only in the proven-skew case.
-    expect(skewed).not.toContain('disposable worktree the way plot-dispatch.sh');
+  it('names the unset variable and a caller outside Plot on an absent reading, and keeps the disposable-worktree sentence', () => {
+    const absent = mainCheckoutWriteRefusal('/repo/skills/plot/scripts', 'absent');
+    expect(absent).toContain('PLOT_SPAWN_CONTRACT');
+    expect(absent).toContain('outside Plot');
+    expect(absent).toContain('disposable worktree the way plot-dispatch.sh');
+    expect(absent).not.toContain('stale spawner');
+    expect(absent).not.toContain('stop and report');
   });
 
-  it('names the older-gate direction for an absent reading', () => {
-    const skewed = mainCheckoutWriteRefusal('/repo/skills/plot/scripts', 'absent');
+  it('names both numbers, the older-gate direction, and tells a by-design writer to stop and report on a smaller spawner number', () => {
+    const skewed = mainCheckoutWriteRefusal('/repo/skills/plot/scripts', { number: SPAWN_CONTRACT - 1 });
+    expect(skewed).toContain(String(SPAWN_CONTRACT));
+    expect(skewed).toContain(String(SPAWN_CONTRACT - 1));
     expect(skewed).toContain('older');
+    expect(skewed).toContain('stop and report');
+    expect(skewed).not.toContain('disposable worktree the way plot-dispatch.sh');
   });
 
   it('names both numbers, the newer-gate direction, and tells a by-design writer to stop and report on a larger spawner number', () => {
@@ -500,6 +531,24 @@ describe('mainCheckoutWriteRefusal', () => {
     expect(unskewed).toContain('disposable worktree the way plot-dispatch.sh');
   });
 
+  it.each([
+    ['absent', 'absent' as const],
+    ['empty', 'empty' as const],
+    ['unreadable', 'unreadable' as const],
+    ['equal', equalReading],
+    ['skewed', { number: SPAWN_CONTRACT + 1 }],
+  ])('offers no git reset the gate would refuse for %s', (_label, reading) => {
+    const refusal = mainCheckoutWriteRefusal('/repo/skills/plot/scripts', reading);
+    expect(refusal).not.toContain('git reset -- <path>');
+    expect(refusal).not.toContain('git reset --hard');
+    expect(refusal).toContain('moves HEAD without --hard, --keep or --merge');
+  });
+
+  it('carries no disposable-worktree sentence on a proven skew', () => {
+    const skewed = mainCheckoutWriteRefusal('/repo/skills/plot/scripts', { number: SPAWN_CONTRACT - 1 });
+    expect(skewed).not.toContain('disposable worktree');
+  });
+
   it('contains none of the stop/restart/kill/bootout command words, in any reading', () => {
     for (const reading of ['absent', 'empty', 'unreadable', { number: 1 }, { number: SPAWN_CONTRACT }, { number: 999 }] as const) {
       const t = mainCheckoutWriteRefusal('/repo/skills/plot/scripts', reading);
@@ -511,9 +560,17 @@ describe('mainCheckoutWriteRefusal', () => {
 describe('strandingResetRefusal', () => {
   const text = strandingResetRefusal('/repo/skills/plot/scripts');
 
-  it('names the desk-root helper and the mixed-reset paragraph', () => {
+  it('opens with the reset, not with the wrong checkout', () => {
+    expect(text.split('\n')[0]).toContain('this `git reset` moves HEAD in the MAIN checkout');
+    expect(text).toContain('A main-checkout writer may commit here');
+    expect(text).not.toContain('writes to its own');
+  });
+
+  it('names the desk-root helper and the HEAD-moving reset paragraph', () => {
     expect(text).toContain('/repo/skills/plot/scripts/plot-desk-root.sh');
-    expect(text).toContain('mixed');
+    expect(text).toContain('moves HEAD without --hard, --keep or --merge, `--soft` included');
+    expect(text).toContain('git reset -- <path>');
+    expect(text).toContain('git reset --hard <ref>');
   });
 
   it('carries no spawner-marker sentence', () => {
@@ -522,21 +579,51 @@ describe('strandingResetRefusal', () => {
   });
 
   it('contains none of the stop/restart/kill/bootout command words', () => {
-    for (const word of FORBIDDEN) expect(text).not.toContain(word);
+    for (const word of FORBIDDEN) expect(text).not.toMatch(word);
   });
 });
 
 describe('treeStrandingResetDirs', () => {
   it.each([
-    'git reset',
     'git reset origin/main',
-    'git reset -q',
     'git reset --mixed HEAD~1',
-    'git reset -- file.txt',
-    'git reset origin/main -- file.txt',
+    'git reset file.txt',
+    'git reset --soft HEAD~1',
+    'git reset --soft origin/main',
+    'git reset -q --soft origin/main',
+    "git reset 'origin/main'",
+    'git reset HEAD',
+    'git reset HEAD~1 --',
+    'git reset --soft HEAD~1 --',
+    'git reset $(git rev-parse HEAD~1)',
+    'git reset `git rev-parse HEAD~1`',
+    'git reset --soft $(git merge-base HEAD origin/main)',
+    'git reset HEAD~1 -- $(git ls-files -m)',
+    'git reset --soft HEAD~1 2>&1',
+    'git reset HEAD~1 2>/dev/null',
+    'git reset --mixed HEAD~1 > /dev/null',
+    'git reset HEAD~1 >> log.txt 2>&1',
+    'git reset HEAD~1 &> /dev/null',
   ])('reads %s as stranding', (command) => expect(strandsTree(command)).toBe(true));
 
-  it.each(['git reset --hard', 'git reset --hard origin/main', 'git reset --soft HEAD~1', 'git reset --keep HEAD~1', 'git reset --merge'])(
+  it.each([
+    'git reset',
+    'git reset -q',
+    'git reset --soft',
+    'git reset -- file.txt',
+    'git reset origin/main -- file.txt',
+    'git reset HEAD file.txt',
+    'git reset --pathspec-from-file=paths.txt',
+    'git reset -- $(git ls-files -m)',
+    'git reset 2>&1',
+    'git reset -- file.txt > /dev/null',
+    'git reset HEAD file.txt 2>/dev/null',
+  ])(
+    'reads %s as moving no HEAD',
+    (command) => expect(strandsTree(command)).toBe(false),
+  );
+
+  it.each(['git reset --hard', 'git reset --hard origin/main', 'git reset --keep HEAD~1', 'git reset --merge', 'git reset --merge HEAD~1'])(
     'reads %s as tree-consistent',
     (command) => expect(strandsTree(command)).toBe(false),
   );
@@ -547,9 +634,9 @@ describe('treeStrandingResetDirs', () => {
   });
 
   it('places the call by -C and cd', () => {
-    expect(treeStrandingResetDirs('git -C /abs/main reset')).toEqual(['/abs/main']);
-    expect(treeStrandingResetDirs('cd /abs/main && git reset')).toEqual(['/abs/main']);
-    expect(treeStrandingResetDirs('cd "$desk" && git reset')).toEqual([]);
+    expect(treeStrandingResetDirs('git -C /abs/main reset HEAD~1')).toEqual(['/abs/main']);
+    expect(treeStrandingResetDirs('cd /abs/main && git reset HEAD~1')).toEqual(['/abs/main']);
+    expect(treeStrandingResetDirs('cd "$desk" && git reset HEAD~1')).toEqual([]);
   });
 });
 

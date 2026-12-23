@@ -3,8 +3,8 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, type Page } from 'playwright';
-import { startServer } from '../helpers.mjs';
-import { openCatalogue, scenario, board as buildBoard, type Catalogue, launchBrowser } from '../catalogue/index.js';
+import { startServer } from '../helpers.ts';
+import { openCatalogue, scenario, board as buildBoard, type Catalogue, launchBrowser } from '../catalogue/index.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.resolve(here, '../fixtures/tiny-garden');
@@ -195,17 +195,14 @@ describe('tiny-garden: UI layer (real browser renders the shipped artifact)', ()
   //
   // Rendering only. No click: a click would run the real plot-dispatch.sh
   // against the fixture, and this suite must create no worktree and push
-  // nothing. The route contract is pinned in test/dispatch.test.mjs with a stub.
+  // nothing. The route contract is pinned in test/dispatch.test.ts with a stub.
 
-  it('Start work is a real <button>, never an anchor', async () => {
+  it('an approved plan card carries no Start work control: dispatch leaves with the Delivery tab', async () => {
     const page = await openBoard();
     try {
-      // It has no URL and must never be openable in a new tab, prefetched, or
-      // bookmarked — it is a state change, not a destination.
       const card = page.locator('article', { hasText: 'Fix the leaky soaker hose' });
-      const control = card.getByRole('button', { name: 'Start work' });
-      await control.waitFor({ timeout: 10_000 });
-      expect(await control.evaluate((el) => el.tagName)).toBe('BUTTON');
+      await card.waitFor({ timeout: 10_000 });
+      expect(await card.getByRole('button', { name: 'Start work' }).count()).toBe(0);
       expect(await card.getByRole('link', { name: 'Start work' }).count()).toBe(0);
     } finally {
       await page.close();
@@ -224,7 +221,7 @@ describe('tiny-garden: UI layer (real browser renders the shipped artifact)', ()
     }
   });
 
-  it('the approved-but-unstarted card (now in Development) is the one that gets it', async () => {
+  it('the approved-but-unstarted card (now in Development) carries no Start work in its primary slot', async () => {
     const page = await openBoard();
     try {
       // An approved plan nobody has begun renders under Development now — Design
@@ -233,10 +230,11 @@ describe('tiny-garden: UI layer (real browser renders the shipped artifact)', ()
       // which is exactly why moving the card between columns does not hide it
       // from the first-dispatch case it is most for.
       const card = page.locator('article', { hasText: 'Fix the leaky soaker hose' });
-      // Start work is the card's PRIMARY action: the Ready badge it replaced
-      // said the same thing, and the action row now says it by position.
+      // An enabled Start work renders nothing on the card: dispatch leaves with
+      // the Delivery tab, so the primary slot holds no Start work control.
+      await card.waitFor({ timeout: 10_000 });
       const primary = card.locator('[data-action-slot="primary"]');
-      await expect.poll(() => primary.getByRole('button', { name: /Start work/ }).count()).toBe(1);
+      expect(await primary.getByRole('button', { name: /Start work/ }).count()).toBe(0);
     } finally {
       await page.close();
     }
@@ -253,7 +251,7 @@ describe('tiny-garden: UI layer (real browser renders the shipped artifact)', ()
   // the claim is about what the MODAL renders for a card that carries the field
   // (and for one that does not). The server's half is pinned against the real
   // `worktreesFromPulse` in test/unit/wave-summary.test.ts, and the scan's half
-  // against real worktrees in test/reconcile/fleet.test.mjs.
+  // against real worktrees in test/reconcile/fleet.test.ts.
 
   /**
    * Open the board with the tomato card carrying `worktrees` — or, with none
@@ -405,8 +403,10 @@ describe('tiny-garden: the standalone plan page (the server assembles it)', () =
       expect(await popup.locator('h1').textContent()).toBe('Plant heirloom tomatoes');
 
       // The titlebar's back link points at the board and actually navigates there.
+      // The attribute is relative, so a board under a path stays under it; from
+      // `/plan/<file>` it resolves to `/`.
       const back = popup.locator('a.plan-back');
-      expect(await back.getAttribute('href')).toBe('/');
+      expect(await back.evaluate((a) => (a as HTMLAnchorElement).href)).toBe(baseURL);
       await back.click();
       await popup.getByRole('heading', { name: 'Plot' }).waitFor({ timeout: 10_000 });
       await popup.close();

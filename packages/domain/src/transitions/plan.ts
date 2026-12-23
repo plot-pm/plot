@@ -2,16 +2,17 @@
 // it. The `Release` entity's schemas import `zod` at module scope, and this is a
 // VALUE import — a bundle taking one transition took `zod` with it, at 324 KB
 // for four lines of string handling. See `entities/version.ts`.
-import { normalizeVersion } from '../entities/version.js';
-import { approvalArm } from '../rules/approval-arm.js';
-import { licensedSpike, spikeOf, type SpikeSlice } from '../rules/spike.js';
-import { confirmRefusal } from '../rules/spike-confirm.js';
+import { normalizeVersion } from '../entities/version.ts';
+import { approvalArm, type ApprovalArm, type ArmShape } from '../rules/approval-arm.ts';
+import { personCause, personCauseDetail } from '../rules/person-cause.ts';
+import { licensedSpike, spikeOf, type SpikeSlice } from '../rules/spike.ts';
+import { confirmRefusal } from '../rules/spike-confirm.ts';
 import {
   unnamedBranchDetail,
   unnamedBranches,
   type NamedSlice,
-} from '../rules/slice-name.js';
-import type { Caller } from '../workflows/decision.js';
+} from '../rules/slice-name.ts';
+import type { Caller } from '../workflows/decision.ts';
 
 /**
  * A plan's state as the parser normalizes it.
@@ -102,6 +103,7 @@ export type RefusalReason =
   | 'review-human'
   | 'reviewer-undeclared'
   | 'review-unrecognised'
+  | 'arm-moved'
   | 'version-missing'
   | 'reason-missing'
   | 'successor-missing'
@@ -244,6 +246,17 @@ export interface ApproveInput {
    * `slices-unpushed`.
    */
   slicesPushed?: Precondition;
+  /**
+   * The `Shape gates` level and, where the gates are on, the plan's two shape
+   * letters. `{ gates: 'off' }` where the config reads `off`.
+   */
+  shape: ArmShape;
+  /**
+   * The arm the caller read from its own copy of the plan, as
+   * {@link approvalArm} answered it there. `approve` refuses `arm-moved` where
+   * the plan it is given, judged with `shape`, answers another arm.
+   */
+  arm: ApprovalArm;
 }
 
 /**
@@ -257,7 +270,7 @@ export interface ApproveInput {
  * @returns true when the mechanical gates would pass.
  */
 export const approvable = (plan: TransitionPlan): boolean =>
-  !isRefusal(approve(plan, { on: '', who: '', channel: '', people: [] }));
+  !isRefusal(approve(plan, { on: '', who: '', channel: '', people: [], shape: { gates: 'off' }, arm: approvalArm(plan, { gates: 'off' }) }));
 
 /**
  * Decides the write that approving a plan calls for.
@@ -270,8 +283,9 @@ export const approvable = (plan: TransitionPlan): boolean =>
  * `approved` is not refused: it is the idempotent case, where a missing record
  * is still repairable.
  *
- * The `person` arm of {@link approvalArm} — `Review: in-session`, and a Design
- * plan on any other channel but a ballot — approves when `input.who` names a
+ * The `person` arm of {@link approvalArm} — `Review: in-session`, a Design
+ * plan on any other channel but a ballot, and a `draft` or `design` plan whose
+ * shape letters disagree under `Shape gates: disagree` or `all` — approves when `input.who` names a
  * handle `input.people` declares. An empty or whitespace `who` refuses `review-human`; a handle the
  * project never declared refuses `reviewer-undeclared`. The two are separate
  * reasons because they have separate repairs — name a reviewer, or declare the
@@ -280,9 +294,14 @@ export const approvable = (plan: TransitionPlan): boolean =>
  * @param plan - the plan to approve.
  * @param input - the date, approver, channel and declared handles to record
  *   against, plus any readings.
+ * A `draft` or `design` plan whose arm, read with `input.shape`, differs from
+ * `input.arm` refuses `arm-moved`, and the detail names both arms. The check
+ * runs before the review channel, so it outranks `review-human`. An `approved`
+ * plan is not compared.
+ *
  * @returns a decision carrying `approved` and its record, or a refusal naming
  *   the gate that fired: `state-terminal`, `state-unreadable`, `state-wrong`,
- *   `review-human`, `reviewer-undeclared`, `review-unrecognised`,
+ *   `arm-moved`, `review-human`, `reviewer-undeclared`, `review-unrecognised`,
  *   `spike-unmerged`, `slices-unpushed` or `precondition-unmet`.
  *
  * A `design` plan whose `input.slices` name one spike branch refuses
@@ -318,6 +337,17 @@ export const approve = (plan: TransitionPlan, input: ApproveInput): TransitionRe
       );
   }
 
+  if (plan.phase !== 'approved') {
+    const arm = approvalArm(plan, input.shape);
+    if (arm !== input.arm) {
+      return refuse(
+        plan.slug,
+        'arm-moved',
+        `plan '${plan.slug}' moved under this approval: the caller's copy reads the '${input.arm}' arm, and the plan text the approval writes onto reads the '${arm}' arm. Pull the default branch and re-run.`,
+      );
+    }
+  }
+
   // THE HEADING IS OWED BEFORE ANY AGENT STARTS, and it is asked here rather
   // than beside the preconditions because it is read from the plan itself: no
   // host answers it, and a `precondition-unmet` naming no branch gives the
@@ -336,16 +366,12 @@ export const approve = (plan: TransitionPlan, input: ApproveInput): TransitionRe
     case 'pr':
     case 'none':
     case 'in-session': {
-      if (approvalArm(plan) !== 'person') break;
+      // An approved plan keeps the shape it was approved with.
+      const shape: ArmShape = plan.phase === 'approved' ? { gates: 'off' } : input.shape;
+      if (approvalArm(plan, shape) !== 'person') break;
       const who = input.who.trim();
       if (who === '') {
-        return refuse(
-          plan.slug,
-          'review-human',
-          plan.review === 'in-session'
-            ? `plan '${plan.slug}' declares 'Review: in-session' — name the reviewer with --who.`
-            : `plan '${plan.slug}' is in the Design phase — a person approves it. Name the reviewer with --who.`,
-        );
+        return refuse(plan.slug, 'review-human', personCauseDetail(plan.slug, personCause(plan, shape), shape));
       }
       if (!input.people.includes(who)) {
         return refuse(

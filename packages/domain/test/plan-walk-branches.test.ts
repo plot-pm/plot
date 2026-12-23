@@ -1,24 +1,55 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { hostFixture } from '../src/adapters/host/host-fixture.js';
-import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.js';
-import { refsFixture } from '../src/adapters/refs/refs-fixture.js';
-import { answered, failed, isAnswered } from '../src/port-result.js';
-import type { Host } from '../src/ports/host.js';
-import type { Refs } from '../src/ports/refs.js';
-import type { PlanRecordBranch } from '../src/ports/plan-store.js';
-import { branchState } from '../src/rules/branch-state.js';
-import { allSlicesConfirmed, deliveryLanding } from '../src/rules/deliverable.js';
-import { FleetReadingSchema } from '../src/entities/fleet.js';
-import { readCarriedPrStates } from '../src/rules/scan-listing.js';
-import { indexSettledMergedTips } from '../src/rules/known-pr.js';
-import type { PrIndexRow } from '../src/entities/pr-index.js';
-import { foreignPrMemo } from '../src/workflows/plan-walk-cache.js';
-import { foreignPrKey } from '../src/rules/foreign-pr-store.js';
-import { mergeWalkLimit, readBranchConflicts, readBranchReadings, stageMergeDetect, type BranchStageInput, type BranchStageReadings } from '../src/workflows/plan-walk-branches.js';
-import { assemblePlanWalk, fleetReading } from '../src/workflows/plan-walk-assembly.js';
-import type { Estate } from '../src/workflows/plan-walk-estate.js';
-import { planReport } from '../src/workflows/plan-walk-report.js';
+import { hostFixture } from '../src/adapters/host/host-fixture.ts';
+import { planRecord } from '../src/adapters/plan-store/plan-store-fixture.ts';
+import { refsFixture } from '../src/adapters/refs/refs-fixture.ts';
+import { answered, failed, isAnswered } from '../src/port-result.ts';
+import type { Host } from '../src/ports/host.ts';
+import type { Refs } from '../src/ports/refs.ts';
+import type { PlanRecordBranch } from '../src/ports/plan-store.ts';
+import { branchState } from '../src/rules/branch-state.ts';
+import { allSlicesConfirmed, deliveryLanding } from '../src/rules/deliverable.ts';
+import { BRANCH_NAME_REUSED } from '../src/rules/branch-reuse.ts';
+import type { CarriedPrStates, ReportedListingRow } from '../src/rules/carried-states.ts';
+import type { PrIndexRow } from '../src/entities/pr-row.ts';
+import { foreignPrMemo } from '../src/workflows/plan-walk-cache.ts';
+import { foreignPrKey } from '../src/rules/cross-repo-reference.ts';
+import { mergeWalkLimit, readBranchConflicts, readBranchReadings, stageMergeDetect, type BranchStageInput, type BranchStageReadings } from '../src/workflows/plan-walk-branches.ts';
+import { assemblePlanWalk, assembledPulse } from '../src/workflows/plan-walk-assembly.ts';
+import type { Estate } from '../src/workflows/plan-walk-estate.ts';
+import { planReport } from '../src/workflows/plan-walk-report.ts';
+
+/** A rendered listing read back, as the scan hands it to the stage. */
+const readCarriedPrStates = (listing: string): CarriedPrStates | null => {
+  const states = new Map<string, string>();
+  const rows = new Map<string, ReportedListingRow>();
+  let arrived = false;
+  let complete = false;
+  for (const line of listing.split('\n')) {
+    const [key = '', state = '', checks = '-', draft = '-'] = line.split('\t');
+    if (key === '') continue;
+    if (key === '.list-arrived') arrived = true;
+    else if (key === '.list-complete') complete = true;
+    else if (!key.startsWith('.') && state !== '') {
+      states.set(key, state);
+      rows.set(key, { key, state, checks: checks || '-', draft: draft || '-' });
+    }
+  }
+  return arrived ? { states, complete, rows: [...rows.values()] } : null;
+};
+
+/** The head commits of each merged, non-draft row whose branch has no OPEN row. */
+const indexSettledMergedTips = (rows: readonly PrIndexRow[]): ReadonlyMap<string, readonly string[]> => {
+  const open = new Set(rows.filter((row) => row.state === 'OPEN').map((row) => row.head));
+  const tips = new Map<string, string[]>();
+  for (const row of rows) {
+    if (row.state !== 'MERGED' || row.draft || open.has(row.head)) continue;
+    const held = tips.get(row.head) ?? [];
+    if (row.headSha !== undefined && row.headSha !== '') held.push(row.headSha);
+    tips.set(row.head, held);
+  }
+  return tips;
+};
 
 const INPUT: BranchStageInput = { mainBranch: 'main', planDir: 'docs/plans/' };
 
@@ -581,7 +612,7 @@ describe('readBranchReadings — a subject-proven branch reads the host merge (#
     );
     if (!assembled.ok) throw new Error('assemblePlanWalk should answer');
     const header = { main: 'main', readRef: 'm1', localHead: 'm1', fetchFailed: false, fetchError: '', planDir: 'docs/plans/', host: 'ok', mergeDetect: 'unaskable', nowSeconds: 1000 };
-    return FleetReadingSchema.parse(fleetReading(assembled.value, header as never));
+    return assembledPulse(assembled.value, header as never);
   };
 
   it('reads MERGED from the PR index where the listing lacks the row, and the plan reads deliverable', async () => {
@@ -615,6 +646,30 @@ describe('readBranchReadings — a subject-proven branch reads the host merge (#
     expect(silent.asked).toEqual(['feature/gone']);
     expect(unasked.stage.branches[0]!.readings.pr).toBe('none');
     expect(pulseOf(unasked.estate, unasked.stage).plans[0]!.slices[0]!.branches[0]!.evidence).toBe('subject');
+  });
+
+  it('settles a refless slice from the host mergedAt with no index rows and no listing', async () => {
+    const { host } = asking([merged]);
+    const estate = estateOf(line('feature/gone'));
+    const answer = await readBranchReadings(world({ merges: [] }), host, estate, INPUT);
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    const reading = answer.value.branches[0]!.readings;
+    expect(reading).toMatchObject({ refTip: null, mergeSubjectFound: false, pr: 'MERGED' });
+    expect(branchState(reading)).toBe('merged');
+    expect(allSlicesConfirmed({ file: PLAN }, pulseOf(estate, answer.value), true)).toBe('merged');
+  });
+
+  it('settles a refless slice from a merge subject with no index rows, and reads it unknown for delivery', async () => {
+    const estate = estateOf(line('feature/gone'));
+    const answer = await readBranchReadings(world(), hostFixture({ backend: 'github' }), estate, INPUT);
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    const reading = answer.value.branches[0]!.readings;
+    expect(reading).toMatchObject({ refTip: null, mergeSubjectFound: true });
+    expect(reading.pr).not.toBe('MERGED');
+    expect(branchState(reading)).toBe('merged');
+    const pulse = pulseOf(estate, answer.value);
+    expect(pulse.plans[0]!.slices[0]!.branches[0]!.evidence).toBe('subject');
+    expect(allSlicesConfirmed({ file: PLAN }, pulse, true)).toBe('unknown');
   });
 
   // THE STORE IS READ FIRST FOR EVERY BRANCH (#3769). After a board restart
@@ -814,6 +869,56 @@ describe('readBranchReadings — the stage carries its host reach', () => {
     expect(await cause('rate limited — bb paused until 11:41:53Z after Bitbucket refused a request (in 300 s)')).toBe('paused');
     expect(await cause('HTTP 429: Too Many Requests')).toBe('host');
     expect(await cause(null, { kind: 'listed', listing: { states: new Map(), complete: true, rows: [] } })).toBeUndefined();
+  });
+});
+
+describe("readBranchReadings — the stage carries the host's words", () => {
+  const stage = async (prs: BranchStageInput['prs'], refusal: { kind: string; said: string } | null = null, over: Partial<BranchStageInput> = {}) => {
+    const base = hostFixture({ backend: 'github' });
+    const host: Host = refusal === null && prs === undefined ? { ...base, prList: async () => failed(), lastRefusal: () => null } : refusal === null ? base : { ...base, prList: async () => failed(), lastRefusal: () => refusal as never };
+    const answer = await readBranchReadings(world(), host, estateOf(line('feature/here')), { ...INPUT, prs, ...over });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    return answer.value;
+  };
+
+  it('carries the words for a failed and an unasked refusal of the PR list, and none for a throttled one', async () => {
+    const failedList = await stage(undefined, { kind: 'failed', said: 'HTTP 502: Bad Gateway (pr list)' });
+    expect([failedList.hostReach, failedList.hostSaid]).toEqual(['failed', 'HTTP 502: Bad Gateway (pr list)']);
+    const auth = await stage(undefined, { kind: 'auth', said: 'GitHub refused the token from gh auth token (HTTP 401: Bad credentials)' });
+    expect([auth.hostReach, auth.hostSaid]).toEqual(['unasked', 'GitHub refused the token from gh auth token (HTTP 401: Bad credentials)']);
+    const throttled = await stage(undefined, { kind: 'throttled', said: 'HTTP 429: Too Many Requests' });
+    expect(throttled.hostReach).toBe('throttled');
+    expect('hostSaid' in throttled).toBe(false);
+  });
+
+  it('carries the words of a handed-in unread listing for failed and unasked, and none for throttled', async () => {
+    const failedList = await stage({ kind: 'unread', said: 'connection reset', reach: 'failed' });
+    expect(failedList.hostSaid).toBe('connection reset');
+    const auth = await stage({ kind: 'unread', said: 'gh: not logged in', reach: 'unasked' });
+    expect(auth.hostSaid).toBe('gh: not logged in');
+    const throttled = await stage({ kind: 'unread', said: 'API rate limit exceeded', reach: 'throttled' });
+    expect('hostSaid' in throttled).toBe(false);
+  });
+
+  it('carries no words where the host said none, was not asked, or answered', async () => {
+    expect('hostSaid' in (await stage({ kind: 'unread' }))).toBe(false);
+    expect('hostSaid' in (await stage({ kind: 'unread', said: '  \n' }))).toBe(false);
+    expect('hostSaid' in (await stage(undefined))).toBe(false);
+    expect('hostSaid' in (await stage(undefined, { kind: 'failed', said: '' }))).toBe(false);
+    const offline = await stage({ kind: 'unread', said: 'never read' }, null, { offline: true });
+    expect(offline.hostReach).toBe('unasked');
+    expect('hostSaid' in offline).toBe(false);
+    expect('hostSaid' in (await stage({ kind: 'listed', listing: { states: new Map(), complete: true, rows: [] } }))).toBe(false);
+  });
+
+  it('carries only the first line, masks it, and then cuts it to 200 characters', async () => {
+    const lines = await stage({ kind: 'unread', said: 'first line\nsecond line ghp_abc', reach: 'failed' });
+    expect(lines.hostSaid).toBe('first line');
+    const secret = 'SuperSecretValue0123456789';
+    const said = `${'x'.repeat(180)} https://user:${secret}@example.com/repo.git`;
+    const crossing = await stage({ kind: 'unread', said, reach: 'failed' });
+    expect(crossing.hostSaid).toHaveLength(200);
+    for (let n = 1; n <= secret.length; n += 1) expect(crossing.hostSaid).not.toContain(secret.slice(0, n));
   });
 });
 
@@ -1026,7 +1131,7 @@ describe('readBranchReadings — a slice placed in another repository reads fore
     );
     if (!assembled.ok) throw new Error('assemblePlanWalk should answer');
     const header = { main: 'main', readRef: 'm1', localHead: 'm1', fetchFailed: false, fetchError: '', planDir: 'docs/plans/', host: 'ok', mergeDetect: 'unaskable', nowSeconds: 1000 };
-    return { stage: answer.value, assembled: assembled.value, pulse: FleetReadingSchema.parse(fleetReading(assembled.value, header as never)) };
+    return { stage: answer.value, assembled: assembled.value, pulse: assembledPulse(assembled.value, header as never) };
   };
 
   it('reads a prefixed line foreign over a claim commit on its ref', async () => {
@@ -1231,7 +1336,7 @@ describe('readBranchReadings — a stored answer the host could not refresh carr
     );
     if (!assembled.ok) throw new Error('assemblePlanWalk should answer');
     const header = { main: 'main', readRef: 'm1', localHead: 'm1', fetchFailed: false, fetchError: '', planDir: 'docs/plans/', host: stage.hostReach, mergeDetect: 'unaskable', nowSeconds: 1000 };
-    return FleetReadingSchema.parse(fleetReading(assembled.value, header as never));
+    return assembledPulse(assembled.value, header as never);
   };
   const refused = (reach: 'throttled' | 'secondary' | 'failed') => ({ kind: 'unread' as const, said: reach, reach });
   const withRef = world({
@@ -1299,4 +1404,249 @@ describe('readBranchReadings — a stored answer the host could not refresh carr
       expect(reopened.plans[0]!.slices[1]!.verdict).not.toBe('eligible');
     });
   }
+});
+
+describe('readBranchReadings — a refless slice asks the PR its line names', () => {
+  const pr7 = (over: Record<string, unknown> = {}) =>
+    ({ number: 7, repo: '', head: 'feature/gone', base: 'main', state: 'MERGED', mergedAt: '2026-12-01T10:00:00Z', mergeCommit: 'sq1', draft: false, mergeable: 'unknown', review: 'none', checks: 'none', failingChecks: [], url: '', author: '', ...over }) as never;
+  const NAMED = line('feature/gone', { line: '- `feature/gone` — ship it → #7' });
+  const complete = (rows = '') => readCarriedPrStates(`feature_here\tOPEN\t-\t-\n${rows}.list-complete\t1\t-\t-\n.list-arrived\t1\t-\t-\n`)!;
+  const counting = (answer: () => ReturnType<Host['prState']>) => {
+    const asked: string[] = [];
+    const inner = hostFixture({ backend: 'github' });
+    const host: Host = { ...inner, prState: async (ref) => (asked.push(String(ref)), answer()) };
+    return { host, asked };
+  };
+  const merged = () => counting(async () => answered(pr7()));
+  const stage = async (host: Host, input: Partial<BranchStageInput>, branch: PlanRecordBranch = NAMED, refs: Refs = world({ merges: [] })) => {
+    const answer = await readBranchReadings(refs, host, estateOf(branch), { ...INPUT, askAbsent: true, prs: { kind: 'listed', listing: complete() }, ...input });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    return answer.value.branches[0]!.readings;
+  };
+
+  it('reads a merged named PR where a complete listing omits the branch, and asks the host once', async () => {
+    const { host, asked } = merged();
+    const readings = await stage(host, {});
+    expect(readings.pr).toBe('MERGED');
+    expect(branchState(readings)).toBe('merged');
+    expect(asked).toEqual(['7']);
+  });
+
+  it('asks a number two slices name once, and settles only the slice whose branch is its head', async () => {
+    const { host, asked } = merged();
+    const answer = await readBranchReadings(
+      world({ merges: [] }),
+      host,
+      estateOf(NAMED, line('feature/again', { line: '- `feature/again` — again → #7' })),
+      { ...INPUT, askAbsent: true, prs: { kind: 'listed', listing: complete() } },
+    );
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    expect(asked).toEqual(['7']);
+    expect(answer.value.branches.map((b) => b.readings.pr)).toEqual(['MERGED', 'none']);
+  });
+
+  it('reads merged over a stale OPEN listing row', async () => {
+    const { host, asked } = merged();
+    const readings = await stage(host, { prs: { kind: 'listed', listing: complete('feature_gone\tOPEN\t-\t-\n') } });
+    expect(readings.pr).toBe('MERGED');
+    expect(asked).toEqual(['7']);
+  });
+
+  it('leaves the reading as before on an OPEN, CLOSED or absent PR and on a refusal', async () => {
+    const answers: Array<() => ReturnType<Host['prState']>> = [
+      async () => answered(pr7({ state: 'OPEN', mergedAt: null })),
+      async () => answered(pr7({ state: 'CLOSED', mergedAt: null })),
+      async () => answered(null),
+      async () => failed(),
+    ];
+    for (const answer of answers) {
+      const { host, asked } = counting(answer);
+      const readings = await stage(host, {});
+      expect(asked).toEqual(['7']);
+      expect(readings.pr).toBe('none');
+      expect(branchState(readings)).toBe('open');
+    }
+  });
+
+  it('asks each number a line names in order and stops at the first merged one', async () => {
+    const asked: string[] = [];
+    const inner = hostFixture({ backend: 'github' });
+    const states: Record<string, ReturnType<Host['prState']>> = {
+      '12': Promise.resolve(answered(pr7({ number: 12, state: 'CLOSED', mergedAt: null }))),
+      '13': Promise.resolve(answered(pr7({ number: 13 }))),
+    };
+    const host: Host = { ...inner, prState: async (ref) => (asked.push(String(ref)), states[String(ref)] ?? answered(null)) };
+    const readings = await stage(host, {}, line('feature/gone', { line: '- `feature/gone` — ship it → #12 → #13 → #14' }));
+    expect(readings.pr).toBe('MERGED');
+    expect(asked).toEqual(['12', '13']);
+  });
+
+  it('ignores a merged answer whose head names another branch', async () => {
+    const { host } = counting(async () => answered(pr7({ head: 'feature/other' })));
+    const readings = await stage(host, {});
+    expect(readings.pr).toBe('none');
+  });
+
+  it('asks nothing for a branch with a ref, a line with no number, a branch the index settles, or an offline stage', async () => {
+    const withRef = merged();
+    const held = await stage(withRef.host, {}, NAMED, world({ merges: [], tips: { 'feature/gone': 't9' } }));
+    expect(withRef.asked).toEqual([]);
+    expect(held.pr).toBe('none');
+    const bare = merged();
+    await stage(bare.host, {}, line('feature/gone', { line: '- `feature/gone` — ship it' }));
+    expect(bare.asked).toEqual([]);
+    const stored = merged();
+    const settledRead = await stage(stored.host, { indexSettled: settled('feature/gone') });
+    expect(stored.asked).toEqual([]);
+    expect(settledRead.pr).toBe('MERGED');
+    const offline = merged();
+    await stage(offline.host, { offline: true });
+    expect(offline.asked).toEqual([]);
+  });
+});
+
+describe('readBranchReadings — a reused branch name holds its slice', () => {
+  const OLD = 'docs/plans/2026-01-01-the-old-plan.md';
+  const TIP = 'abcdef1234567890abcdef1234567890abcdef12';
+  const asking = () => {
+    const asked: string[] = [];
+    const inner = hostFixture({ backend: 'github', prs: [] });
+    const host: Host = { ...inner, prState: async (ref) => (asked.push(String(ref)), inner.prState(ref)) };
+    return { host, asked };
+  };
+  const estateWith = (oldPhase: string, oldBranch: string): Estate => {
+    const base = estateOf(line('bug/x'));
+    return {
+      ...base,
+      plans: [
+        {
+          blob: { source: 'main', path: OLD, sha: 'p0' } as Estate['plans'][number]['blob'],
+          record: planRecord({ file: OLD, phase: oldPhase, slices: [{ name: 'old', branches: [line(oldBranch)] }] }),
+        },
+        ...base.plans,
+      ],
+    };
+  };
+  const pulseOf = (estate: Estate, stage: BranchStageReadings) => {
+    const assembled = assemblePlanWalk(
+      { estate: answered(estate), branches: answered(stage), desks: answered({ mainSha: 'm1', desks: [] }) },
+      { slug: '', offer: false },
+    );
+    if (!assembled.ok) throw new Error('assemblePlanWalk should answer');
+    const header = { main: 'main', readRef: 'm1', localHead: 'm1', fetchFailed: false, fetchError: '', planDir: 'docs/plans/', host: 'ok', mergeDetect: 'unaskable', nowSeconds: 1000 };
+    return assembledPulse(assembled.value, header as never);
+  };
+  const walk = async (estate: Estate, withRef: boolean) => {
+    const { host, asked } = asking();
+    const refs = withRef
+      ? world({ tips: { 'bug/x': TIP }, commitSubjects: { [`m1..${TIP}`]: [{ at: 1, subject: 'real work', tree: 'b', parentTree: 'a' }] }, merges: [] })
+      : world({ merges: [] });
+    const index = indexSettledMergedTips([indexRow('bug/x', 'MERGED', { headSha: TIP })]);
+    const answer = await readBranchReadings(refs, host, estate, { ...INPUT, prs: { kind: 'unread', said: 'throttled' }, indexSettled: index, askAbsent: true });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    const ours = answer.value.branches.find((b) => b.plan === PLAN)!;
+    return { asked, ours, stage: answer.value };
+  };
+
+  it.each([
+    ['at the old merged row\'s head', true],
+    ['with no remote ref', false],
+  ])('reads a branch %s unknown with branch-name-reused, and the plan is not deliverable', async (_name, withRef) => {
+    const estate = estateWith('released', 'bug/x');
+    const { asked, ours, stage } = await walk(estate, withRef);
+    expect(asked).toEqual([]);
+    expect(ours.hold).toBe(BRANCH_NAME_REUSED);
+    expect(ours.readings.nameReused).toBe(true);
+    expect(branchState(ours.readings)).toBe('unknown');
+    expect(allSlicesConfirmed({ file: PLAN }, pulseOf(estate, stage), true)).not.toBe('merged');
+  });
+
+  it.each([
+    ['with a remote ref', true],
+    ['with no remote ref', false],
+  ])('settles a branch only one plan names %s as before', async (_name, withRef) => {
+    const estate = estateWith('released', 'bug/other');
+    const { asked, ours, stage } = await walk(estate, withRef);
+    expect(asked).toEqual([]);
+    expect(ours.hold).toBeUndefined();
+    expect(ours.readings.nameReused).toBeUndefined();
+    expect(branchState(ours.readings)).toBe('merged');
+    expect(allSlicesConfirmed({ file: PLAN }, pulseOf(estate, stage), true)).toBe('merged');
+  });
+
+  it('reads the older plan\'s slice merged once the live plan renames its slice', async () => {
+    const { host } = asking();
+    const old: Estate = {
+      mainSha: 'm1',
+      plans: [
+        {
+          blob: { source: 'main', path: OLD, sha: 'p0' } as Estate['plans'][number]['blob'],
+          record: planRecord({ file: OLD, phase: 'approved', slices: [{ name: 'old', branches: [line('bug/x')] }] }),
+        },
+        {
+          blob: { source: 'main', path: PLAN, sha: 'p1' } as Estate['plans'][number]['blob'],
+          record: planRecord({ file: PLAN, phase: 'approved', slices: [{ name: 'only', branches: [line('bug/x-again')] }] }),
+        },
+      ],
+      indexes: [],
+      dangling: [],
+    };
+    const index = indexSettledMergedTips([indexRow('bug/x', 'MERGED')]);
+    const answer = await readBranchReadings(world({ merges: [] }), host, old, { ...INPUT, prs: { kind: 'unread', said: 'throttled' }, indexSettled: index, askAbsent: true });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    const theirs = answer.value.branches.find((b) => b.plan === OLD)!;
+    expect(theirs.hold).toBeUndefined();
+    expect(branchState(theirs.readings)).toBe('merged');
+  });
+
+  it('holds no name where no merged answer exists for it', async () => {
+    const { host } = asking();
+    const estate = estateWith('released', 'bug/x');
+    const answer = await readBranchReadings(world({ merges: [] }), host, estate, { ...INPUT, prs: { kind: 'unread', said: 'throttled' }, indexSettled: new Map(), askAbsent: true });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    expect(answer.value.branches.find((b) => b.plan === PLAN)!.hold).toBeUndefined();
+  });
+
+  it('holds a refless branch that a merge subject alone proves', async () => {
+    const { host } = asking();
+    const base = estateOf(line('feature/gone'));
+    const estate: Estate = {
+      ...base,
+      plans: [
+        {
+          blob: { source: 'main', path: OLD, sha: 'p0' } as Estate['plans'][number]['blob'],
+          record: planRecord({ file: OLD, phase: 'released', slices: [{ name: 'old', branches: [line('feature/gone')] }] }),
+        },
+        ...base.plans,
+      ],
+    };
+    const answer = await readBranchReadings(world(), host, estate, { ...INPUT, prs: { kind: 'unread', said: 'throttled' }, indexSettled: new Map(), askAbsent: false });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    const ours = answer.value.branches.find((b) => b.plan === PLAN)!;
+    expect(ours.readings.mergeSubjectFound).toBe(true);
+    expect(ours.readings.pr).not.toBe('MERGED');
+    expect(ours.hold).toBe(BRANCH_NAME_REUSED);
+    expect(branchState(ours.readings)).toBe('unknown');
+  });
+
+  it('holds nothing on a line that names commits, which its commits decide', async () => {
+    const { host } = asking();
+    const base = estateOf(line('bug/x', { commits: ['c1'] }));
+    const estate: Estate = {
+      ...base,
+      plans: [
+        {
+          blob: { source: 'main', path: OLD, sha: 'p0' } as Estate['plans'][number]['blob'],
+          record: planRecord({ file: OLD, phase: 'released', slices: [{ name: 'old', branches: [line('bug/x')] }] }),
+        },
+        ...base.plans,
+      ],
+    };
+    const index = indexSettledMergedTips([indexRow('bug/x', 'MERGED')]);
+    const answer = await readBranchReadings(world({ merges: [], ancestry: { 'c1 m1': 'yes' } }), host, estate, { ...INPUT, prs: { kind: 'unread', said: 'throttled' }, indexSettled: index, askAbsent: true });
+    if (!isAnswered(answer)) throw new Error('readBranchReadings should answer');
+    const ours = answer.value.branches.find((b) => b.plan === PLAN)!;
+    expect(ours.hold).toBeUndefined();
+    expect(ours.readings.nameReused).toBeUndefined();
+  });
 });

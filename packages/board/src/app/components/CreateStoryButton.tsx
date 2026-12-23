@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.js';
-import type { DispatchInfo, IssueAnswer, IssueRow } from '../../contract/schema.js';
+import { ACTION_TIMEOUT_MS } from '../lib/bounded-fetch.ts';
+import type { DispatchInfo, IssueAnswer, IssueRow } from '../../contract/schema.ts';
 import { createFromIssueVerdict } from '@plot-pm/domain/rules/create-from-issue';
-import { ACTING_CLASS, ActingSpinner } from './ui/ActingSpinner.js';
+import { ACTING_CLASS, ActingSpinner } from './ui/ActingSpinner.tsx';
+import { boardUrl } from '../lib/board-path.ts';
 
 /**
  * *Create story* — the ticket row's SECOND action, and the control that used to
@@ -154,7 +155,7 @@ export function CreateStoryButton({ issue, story, issueAnswer }: CreateStoryButt
     const startedAt = Date.now();
     const tick = async () => {
       try {
-        const res = await fetch(`/api/story/${issue.number}`, { signal: AbortSignal.timeout(ACTION_TIMEOUT_MS) });
+        const res = await fetch(boardUrl(`/api/story/${issue.number}`), { signal: AbortSignal.timeout(ACTION_TIMEOUT_MS) });
         const body = (await res.json()) as { state?: string; message?: string };
         if (cancelled) return;
         if (body.state === 'failed') {
@@ -193,7 +194,7 @@ export function CreateStoryButton({ issue, story, issueAnswer }: CreateStoryButt
   const run = async () => {
     setState({ kind: 'running' });
     try {
-      const res = await fetch('/api/story', {
+      const res = await fetch(boardUrl('/api/story'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // THE NUMBER, AND NOTHING ELSE. The server reads the ticket's title and

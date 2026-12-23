@@ -1,14 +1,12 @@
 ---
 name: plot-sprint
-description: >-
-  Manage time-boxed sprints with MoSCoW prioritization.
-  Part of the Plot workflow. Use on /plot-sprint.
+description: Manages a time-boxed sprint with MoSCoW priorities. It creates the sprint, commits its contents, starts it, changes its scope and closes it.
 globs: []
 license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: 1.9.2
+  version: 1.10.4
 compatibility: Designed for Claude Code and Cursor. Requires git. Sprint skeletons commit directly to main; planning refinement may optionally go through a draft PR (see "Refine via PR").
 ---
 
@@ -255,7 +253,7 @@ mkdir -p docs/sprints
 
 Write `docs/sprints/${WEEK_PREFIX}-<slug>.md` using the template from `skills/plot/templates/sprint.md`, substituting `<title>` and `<sprint goal>`.
 
-Write the creating person's handle on the `- **Owner:**` line: the git host login, or the handle the `People` config key declares for them. Where neither is known, ask once rather than leave `<handle>` in the file. The board reads the line to decide whose sprint the Delivery tab's My sprint toggle shows; a handle `People` does not declare belongs to nobody's toggle, and the sprint still counts toward its release.
+Write the creating person's handle on the `- **Owner:**` line: the git host login, or the handle the `People` config key declares for them. Where neither is known, ask once rather than leave `<handle>` in the file. The board's Release view reads the line and names a sprint whose Owner handle `People` does not declare; that sprint still counts toward its release.
 
 Item format: `- [ ] [slug] description` (plan reference) or `- [ ] description` (lightweight task).
 
@@ -269,7 +267,7 @@ Item format: `- [ ] [slug] description` (plan reference) or `- [ ] description` 
 | `- [ ] [#123](url) description` | an item naming **no plan** | its checkbox alone |
 | `- [ ] description` | an item naming **no plan** | its checkbox alone |
 
-An item that names no plan is still a commitment: an unticked one is `open`, which the release gate counts as unfinished. **Link a plan where there is one** — an issue link is read as text, so the sprint's progress cannot follow the work.
+An item that names no plan is still a commitment: an unticked one is `open`, which the release gate counts as unfinished. An unticked Must item that names no plan also holds the sprint open at the release finish: `plot-ask.mjs release-finish` books the Delivered plans and leaves the sprint open until the item is ticked or the sprint is closed with `/plot-sprint close`. **Link a plan where there is one** — an issue link is read as text, so the sprint's progress cannot follow the work.
 
 #### Item Annotations
 
@@ -308,8 +306,6 @@ The `review_sha` annotation enables skip-if-unchanged review:
 3. If different → new commits, needs re-review
 4. If status is `merged` → never needs review
 
-Use `../plot/scripts/plot-review-status.sh <sprint-slug>` to get review freshness for all sprint items as JSON.
-
 Leave Start/End dates as placeholders — the user fills them during the Planning phase.
 
 #### The Release Target (optional)
@@ -345,7 +341,7 @@ For each plan-backed item (`[slug]`) added in step 4, record sprint membership t
 node ../plot/scripts/board/plot-sprint-member.mjs add <sprint-slug> <slug> --tier must|should|could --no-commit
 ```
 
-The writer sets the plan's `- **Sprint:** <sprint-slug>` field. It refuses a plan that another sprint already lists (`listed-elsewhere`) and a plan whose `Sprint:` field holds a record comment (`field-record`). A refusal ends that item — do not hand-edit the field. Sprint awareness in `/plot-approve` and `/plot-deliver` reads this field.
+The writer sets the plan's `- **Sprint:** <sprint-slug>` field and leaves `- **Base:**` as it is: a plan whose slices are to be cut from a branch other than the default branch, and whose slice PRs target it, declares that branch in `Base:` itself, without `origin/`. A plan without `Base:` cuts its slices from the default branch, or from the sprint branch where only that branch holds the plan. It refuses a plan that another sprint already lists (`listed-elsewhere`) and a plan whose `Sprint:` field holds a record comment (`field-record`). A refusal ends that item — do not hand-edit the field. Sprint awareness in `/plot-approve` and `/plot-deliver` reads this field.
 
 #### 7. Commit Skeleton to Main
 

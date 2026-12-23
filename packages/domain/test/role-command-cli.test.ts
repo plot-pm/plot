@@ -6,12 +6,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, afterAll } from 'vitest';
 
-import { agentRunCommand } from '../src/adapters/agent-run/agent-run-command.js';
-import { boundedRunProcess } from '../src/adapters/bounded-run/bounded-run-process.js';
-import { answered } from '../src/port-result.js';
-import type { AgentRunRequest } from '../src/ports/agent-run.js';
-import type { Processes } from '../src/ports/processes.js';
-import { ROLE_NAMES, roleCommand, type RoleName } from '../src/rules/role-command.js';
+import { agentRunCommand } from '../src/adapters/agent-run/agent-run-command.ts';
+import { boundedRunProcess } from '../src/adapters/bounded-run/bounded-run-process.ts';
+import { answered } from '../src/port-result.ts';
+import type { AgentRunRequest } from '../src/ports/agent-run.ts';
+import type { Processes } from '../src/ports/processes.ts';
+import { ROLE_NAMES, roleCommand, type RoleName } from '../src/rules/role-command.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'role-command-cli-'));
 const bin = join(root, 'bin');

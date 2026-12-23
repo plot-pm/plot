@@ -6,8 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import type { DispatchReadingFor } from '@plot-pm/domain/rules/auto-dispatch';
-import { rmTree } from '../helpers.mjs';
-import { handleImplement, IMPLEMENT_COMMAND_KEY } from '../../src/server/implement.js';
+import { rmTree } from '../helpers.ts';
+import { handleImplement, IMPLEMENT_COMMAND_KEY } from '../../src/server/implement.ts';
 
 // `POST /api/implement` for a plan whose file only `origin/sprint/<sprint>`
 // holds. The run's prompt names that sprint branch as `--branch`, so

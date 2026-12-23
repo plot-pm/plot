@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { refsFixture } from '@plot-pm/domain/adapters';
 
-import { buildBoard } from '../../src/server/board.js';
-import { rmTree } from '../helpers.mjs';
+import { buildBoard } from '../../src/server/board.ts';
+import { rmTree } from '../helpers.ts';
 
 /**
  * THE BOARD CARRIES THE LAST RELEASE. `lastRelease` is the highest version the

@@ -1,4 +1,4 @@
-import type { BranchState, SliceVerdict } from '../entities/fleet.js';
+import type { BranchState, SliceVerdict } from '../entities/fleet.ts';
 
 /**
  * What was measured of ONE slice, from the two sources that can answer.
@@ -189,7 +189,7 @@ export const sliceVerdicts = (slices: readonly SliceReadings[]): SliceVerdict[] 
  * tested SEPARATELY from `state` because the two can disagree — a caller that
  * has the plan's annotation but derives `state` from git alone would read
  * `open` over a live prerequisite, which is exactly the branch this rule must
- * refuse. Measured 2026-09-02: `waits_on` reached `FleetReading` and no rule,
+ * refuse. Measured 2026-09-02: `waits_on` reached the pulse and no rule,
  * and two workers were dispatched onto prerequisites that had not merged.
  *
  * DEFAULTED TO "", so a caller with no annotation to offer asks the question it

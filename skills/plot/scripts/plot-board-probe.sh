@@ -27,6 +27,10 @@
 #                   whole estate, and disagreed with `plot-fleetctl.sh`, which
 #                   reads `.nvmrc` and refuses a mismatched major. One answer
 #                   where there were three.
+#   node_shipped_floor  the lowest Node the shipped scripts run on, `22.18.0`,
+#                   read from `plot_node_min` in `plot-tmp.sh`, the one copy
+#                   `plot_node_floor` enforces. A reading like `node_floor`;
+#                   `proposeNode` judges the node found against both.
 #   git             `git --version` output. fleetd and the board server
 #                   refuse a git older than 2.42 at start; this field reports
 #                   the version and compares nothing.
@@ -50,6 +54,17 @@
 #                   so a dispatch desk resolves the same file as the checkout
 #                   rather than its own copy. A declared-but-missing file
 #                   answers `none` and does NOT fall back to the plugin.
+#   artifact_registry  how the plugin route answered: `own-install` (the
+#                   board beside this script), `installed` (the install that
+#                   `installed_plugins.json` names), `unread` (no registry, or
+#                   unparseable), `no-install` (no Plot install applies here),
+#                   `install-missing-artifact` (it applies but lacks the file),
+#                   `not-asked` (a `Board artifact` is declared) or `unaskable`
+#                   (no `node`). `unread`, `no-install` and the missing artifact
+#                   mean the plugin route answered from the search, so a copy
+#                   other than the installed one is never chosen silently.
+#   artifact_install the applicable install's `installPath`, or ""
+#   artifact_version the applicable install's `version` from the registry, or ""
 #   has_plot_config true when a hub doc carries a `## Plot Config`
 #   plan_dir        the configured plan directory (default docs/plans/)
 #   plan_files      count of *.md under plan_dir (0 when it does not exist)
@@ -92,37 +107,37 @@ git rev-parse --git-dir >/dev/null 2>&1 || {
 
 # --- runtime ------------------------------------------------------------
 # The version found, and the floor the repository states. Both raw: parsing the
-# one and comparing it against the other are the rule's, not this file's.
-node_ver=""
-if command -v node >/dev/null 2>&1; then
-  node_ver=$(node --version 2>/dev/null || true)
-fi
+# one and comparing it against the other are the rule's, not this file's. The
+# version is read where the launchers read it, `plot-tmp.sh`; its verdict
+# against the shipped scripts' floor is not this probe's answer, and the floor
+# itself is reported as `node_shipped_floor`.
+. "$here/plot-tmp.sh"
+plot_node_floor plot-board-probe 2>/dev/null
 
 # `.nvmrc` is the one place a repository pins its major. `plot-fleetctl.sh`
 # reads the same file for the same reason — the two `engines` blocks say
 # `>=26`, which is a floor rather than a pin — and `null` is what a repository
 # pinning nothing reports, never a number invented here.
 #
-# READ BEFORE `git_root` IS RESOLVED, so it uses the repo root the same way:
-# the file sits at the top of the checkout, not in whatever directory the
-# probe was started from.
+# READ FROM `git_root`, the repo root the repo-shape section below uses: the
+# file sits at the top of the checkout, not in whatever directory the probe
+# was started from.
+git_root=$(git rev-parse --show-toplevel 2>/dev/null || echo "")
 node_floor=null
-_nvmrc_root=$(git rev-parse --show-toplevel 2>/dev/null || echo "")
-if [ -n "$_nvmrc_root" ] && [ -f "$_nvmrc_root/.nvmrc" ]; then
-  _pin=$(tr -d ' \tv\n\r' < "$_nvmrc_root/.nvmrc" 2>/dev/null)
+if [ -n "$git_root" ] && [ -f "$git_root/.nvmrc" ]; then
+  _pin=$(tr -d ' \tv\n\r' < "$git_root/.nvmrc" 2>/dev/null)
   _pin=${_pin%%.*}
   # A digits-only major, or nothing. `lts/iron` is a valid `.nvmrc` and names
   # no number this can compare — reporting `null` there says the floor could
   # not be read, which the rule answers *cannot verify* for rather than
   # inventing a major from an alias table that would go stale.
   case "$_pin" in
-    ''|*[!0-9]*) node_floor=null ;;
+    ''|*[!0-9]*) ;;
     *) node_floor=$_pin ;;
   esac
 fi
 
 # --- repo shape ---------------------------------------------------------
-git_root=$(git rev-parse --show-toplevel 2>/dev/null || echo "")
 cwd_is_root=false
 if [ -n "$git_root" ]; then
   # realpath both sides: the board compares resolved paths, so a symlinked
@@ -212,7 +227,8 @@ gh_workflows=false
 
 # --- board artifact -----------------------------------------------------
 # Precedence: a declared `Board artifact`, then plugin, then npm, then this
-# checkout. The plugin wins over npm because it tracks the installed plot
+# checkout. The plugin route is the install `installed_plugins.json` names for
+# this repository, then a search of the plugin root. The plugin wins over npm because it tracks the installed plot
 # version; npm 'latest' has lagged behind it.
 # PLOT_PLUGIN_ROOT / PLOT_NPM_BIN exist so tests need not depend on $HOME.
 #
@@ -235,35 +251,7 @@ gh_workflows=false
 # Newest-mtime was rejected too: a stale build after `git pull` wins silently.
 artifact=""
 artifact_source="none"
-
-# mtime, portably: BSD/macOS `stat -f %m`, GNU/Linux `stat -c %Y`.
-#
-# MEASURED 2026-08-18 on alpine (busybox) and confirmed against this repo's
-# Linux CI: `stat -f '%m' FILE` there does NOT fail cleanly. GNU/busybox read
-# `-f` as `--file-system`, fail on `%m` as a missing path, and then STILL
-# print a multi-line filesystem report for FILE before exiting 1. So a
-# `bsd || gnu` chain runs both halves and concatenates their stdout — the
-# caller gets seven lines of "Block size: 4096 …" with the real mtime tacked
-# on the end, and the arithmetic that consumes it dies on a non-integer.
-# `2>/dev/null` hides the error message but not the partial output.
-#
-# So the form is DETECTED ONCE against a known file rather than attempted per
-# call: exactly one branch may ever write to stdout. Probing `-c` first is
-# deliberate — GNU is the one that mis-parses the other's flag, so asking it
-# its own question first means the ambiguous form is never reached on Linux.
-_stat_fmt=""
-if [ -n "$(stat -c '%Y' "${BASH_SOURCE[0]}" 2>/dev/null)" ]; then
-  _stat_fmt="gnu"
-elif [ -n "$(stat -f '%m' "${BASH_SOURCE[0]}" 2>/dev/null)" ]; then
-  _stat_fmt="bsd"
-fi
-mtime() {
-  case "$_stat_fmt" in
-    gnu) stat -c '%Y' "$1" 2>/dev/null ;;
-    bsd) stat -f '%m' "$1" 2>/dev/null ;;
-    *)   return 1 ;;
-  esac
-}
+artifact_registry="not-asked"
 
 # A DECLARED `Board artifact` IS THE ANSWER, and it is asked first.
 #
@@ -300,31 +288,41 @@ fi
 
 plugin_root="${PLOT_PLUGIN_ROOT:-$HOME/.claude/plugins}"
 
-# MEASURED 2026-08-18: this glob matched THREE artifacts on a normal machine —
-# the live `marketplaces/` copy and two historical `cache/<version>/` copies,
-# one of them a 2.0.0 build two weeks stale. `sort | tail -1` was the first
-# attempt and it is wrong twice over: it picks the lexically-last PATH (right
-# there only because `marketplaces` > `cache`), and version directories sort
-# lexically, so `2.10.0` < `2.5.0`. It returned the correct file for reasons
-# unrelated to what it claimed to check.
+# THE PLUGIN ROUTE ASKS FOR ITS OWN BOARD FIRST: `$here/board/board-server.mjs`
+# is the tree this session loaded (#4355, 2026-12-21: `--plugin-dir <checkout>`
+# ran the registry's 3.1.0 board). Only then the registry's install for this
+# repository (`local`/`project` for the main checkout, else `user`) answers.
 #
-# So: `marketplaces/` explicitly, because that IS the installed copy and
-# `cache/<version>/` is history. Newest mtime only as a fallback for layouts
-# without it.
+# This used to search `marketplaces/` first, on the claim that it "IS the
+# installed copy and `cache/<version>/` is history". That is wrong for Claude
+# Code: `marketplaces/<marketplace>/` is the git checkout of the MARKETPLACE and
+# tracks its default branch, while the plugin a session loads is
+# `cache/<marketplace>/plot/<version>/`, the entry's `installPath`. Measured
+# 2026-12-10 with 2.45.0 installed at user scope: boards ran unreleased code
+# from the marketplace checkout, and warned that they ran "older code than" it
+# whenever that checkout moved.
+#
+# THE SEARCH IS THE FALLBACK: the newest copy by mtime outside `marketplaces/`
+# (never a lexical sort — `2.10.0` < `2.5.0`, measured 2026-08-18), and the
+# `marketplaces/` checkout only where no other copy exists. It answers when there is no
+# registry (Cursor, an npm install, a copied plugin), when the registry names no
+# install for this repository, and when the named install lacks the artifact.
+# `artifact_registry` says which, so a fallback to another version is never
+# silent. The rule is `pluginArtifact` (`packages/domain/src/rules/
+# plugin-install.ts`); with no `node` the probe cannot ask it, reports
+# `unaskable`, and the plugin route answers nothing — a board needs `node`.
+#
 # THE GUARD IS "was the key declared", NOT "is $artifact empty". A declared key
 # whose file is missing leaves $artifact empty, and an emptiness test would
 # resume the plugin search from there — reinstating the silent fallback this
 # change exists to remove, in the one case where it is most misleading.
 if [ -z "$_declared" ]; then
-cand=$(find "$plugin_root/marketplaces" -type f -name 'board-server.mjs' -path '*/board/*' 2>/dev/null | head -1)
-if [ -z "$cand" ]; then
-  best=""; best_m=-1
-  while IFS= read -r f; do
-    m=$(mtime "$f"); [ -n "$m" ] || continue
-    if [ "$m" -gt "$best_m" ]; then best_m="$m"; best="$f"; fi
-  done < <(find "$plugin_root" -type f -name 'board-server.mjs' -path '*/board/*' 2>/dev/null)
-  cand="$best"
-fi
+. "$here/plot-desk-root.sh"
+bundle="$here/board/plot-plugin-artifact.mjs"
+# `-` stands for an empty field: a tab is IFS whitespace, so two in a row would
+# collapse and shift the fields that follow.
+IFS=$'\t' read -r artifact_registry cand artifact_install artifact_version < <(node "$bundle" "$(plot_repo_root)" "$plugin_root" "$here/board/board-server.mjs" 2>/dev/null)
+cand="${cand#-}"; artifact_install="${artifact_install#-}" artifact_version="${artifact_version#-}"
 if [ -n "$cand" ] && [ -f "$cand" ]; then
   artifact="$cand"; artifact_source="plugin"
 fi
@@ -503,13 +501,14 @@ fi
 
 cat <<JSON
 {
-  "node": "$(j "$node_ver")", "git": "$(j "$(git --version 2>/dev/null)")",
-  "node_floor": $node_floor,
+  "node": "$(j "$plot_node_ver")", "git": "$(j "$(git --version 2>/dev/null)")",
+  "node_floor": $node_floor, "node_shipped_floor": "$plot_node_min",
   "bash": true,
   "git_root": "$(j "$git_root")",
   "cwd_is_root": $cwd_is_root,
   "artifact": "$(j "$artifact")",
   "artifact_source": "$artifact_source",
+  "artifact_registry": "${artifact_registry:-unaskable}", "artifact_install": "$(j "${artifact_install:-}")", "artifact_version": "$(j "${artifact_version:-}")",
   "has_plot_config": $has_config,
   "plan_dir": "$(j "$plan_dir")",
   "plan_files": $plan_files,

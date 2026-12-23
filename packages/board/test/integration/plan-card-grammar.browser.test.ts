@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { type Page, type Route } from 'playwright';
-import { openCatalogue, board, card, column, sprint, type Catalogue } from '../catalogue/index.js';
-import { planFactsOf } from '../../src/server/plan-facts.js';
-import { stateFor } from '../fixtures/card-controls.js';
-import { GLYPH_PATH } from '../../src/app/lib/glyphs.js';
+import { openCatalogue, board, card, column, sprint, type Catalogue } from '../catalogue/index.ts';
+import { planFactsOf } from '../../src/server/plan-facts.ts';
+import { stateFor } from '../fixtures/card-controls.ts';
+import { GLYPH_PATH } from '../../src/app/lib/glyphs.ts';
 
 /**
  * A PLAN CARD RENDERS THE CARD GRAMMAR — what only a rendered page can settle.
@@ -53,6 +53,13 @@ const APP_KEYS = card({
     directory: { 'jan wloka': 'jwloka' },
   }),
 });
+
+/** An Approved plan that declares State, Sprint, Issue and Shape: the plan window's header names each. */
+const HEADED_INPUT = {
+  slug: 'headed', title: 'The header names its status', phase: 'Development', status: 'approved', started: false,
+  path: 'docs/plans/2026-12-19-headed.md', sprint: 'card-alignment', issues: ['4317'], shape: 'V', approver: 'jwloka',
+} satisfies Parameters<typeof card>[0];
+const HEADED = card({ ...HEADED_INPUT, facts: planFactsOf(card(HEADED_INPUT), { state: stateFor(HEADED_INPUT), sprints: [SPRINT] }) });
 
 const STARTABLE_COLD = card({ ...COLD_INPUT, facts: planFactsOf(card(COLD_INPUT), { state: stateFor(COLD_INPUT), sprints: [SPRINT] }) });
 
@@ -115,7 +122,7 @@ describe('a plan card renders the card grammar', () => {
       ...(route ? { route } : {}),
       over: {
         board: board({
-          columns: [column({ phase: 'Discovery', cards: [DRAFT] }), column({ phase: 'Development', cards: [STARTABLE_COLD, APP_KEYS, MANY] })],
+          columns: [column({ phase: 'Discovery', cards: [DRAFT] }), column({ phase: 'Development', cards: [STARTABLE_COLD, APP_KEYS, MANY, HEADED] })],
           branchUrlBase: 'https://example.invalid/tree/',
           issueUrlBase: 'https://example.invalid/issues/',
           sprints: [SPRINT],
@@ -577,6 +584,32 @@ describe('a plan card renders the card grammar', () => {
       await page.locator('[data-supersede-by="replaced"]').fill('owner/repo:');
       expect(await submit.getAttribute('aria-disabled')).toBe('true');
       expect(await page.locator('#plan-gone [data-section="status"]').innerText()).toContain('superseded by owner/repo:next · unverified');
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('the plan window names State, Sprint, Issue and Shape where the plan declares them, and no Sprint row for an empty sprint', async () => {
+    const page = await open();
+    try {
+      await page.locator('#plan-headed [data-card-title]').click();
+      const dialog = page.getByRole('dialog');
+      await dialog.locator('[data-plan-path]').waitFor({ timeout: 5_000 });
+      expect(await dialog.locator('[data-plan-state]').textContent()).toBe('Approved');
+      expect(await dialog.locator('[data-plan-sprint]').textContent()).toBe('card-alignment');
+      expect(await dialog.locator('[data-plan-issues]').textContent()).toBe('#4317');
+      expect(await dialog.locator('[data-plan-shape]').textContent()).toBe('V');
+      expect(await dialog.locator('[data-plan-approver]').textContent()).toBe('jwloka');
+      expect(await dialog.locator('[data-plan-details] dt').allTextContents())
+        .toEqual(['Path', 'State', 'Sprint', 'Issue', 'Shape', 'Approver']);
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached', timeout: 5_000 });
+
+      // The draft names no sprint: its window renders no Sprint row, not an empty one.
+      await page.locator('#plan-grammar [data-card-title]').click();
+      await dialog.locator('[data-plan-path]').waitFor({ timeout: 5_000 });
+      expect(await dialog.locator('[data-plan-sprint]').count()).toBe(0);
+      expect(await dialog.locator('[data-plan-state]').textContent()).toBe('Draft');
     } finally {
       await page.close();
     }

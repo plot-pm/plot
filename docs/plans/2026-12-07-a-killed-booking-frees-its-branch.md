@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Released
 - **Type:** bug
 - **Sprint:** plot-proves-axsy-unattended
 - **Issue:** #2741
@@ -13,6 +13,9 @@
 - **Rounds:** 1
 - **Approved:** 2026-12-07, jwloka, plan-PR #3969 merged
 - **Started:** 2026-12-07, Jan Wloka, `bug/a-killed-booking-frees-its-branch`
+- **Started:** 2026-12-07, Jan Wloka, `bug/a-killed-booking-frees-its-branch-v2`
+- **Delivered:** 2026-12-07
+- **Released:** 2026-12-08, v2.43.0
 
 ## Changelog
 
@@ -51,13 +54,15 @@ None.
 
 ### Stale booking
 
-- `bug/a-killed-booking-frees-its-branch` — `clearStaleBooking` pins and removes a leftover worktree at the booking's own path with a dead pid that holds the booking branch, before every booking cut, and names a leftover it keeps <!-- builds: staleBookingTree, a rule naming a dead booking's leftover worktree --> <!-- tests: tests that fail before the fix. test/reconcile/brief-book-entry.test.mjs: with a worktree .plot-brief-book-<slug>.<pid of an exited process> holding plot/brief-book-<slug>, a booking exits 0, pushes the brief, leaves refs/plot/reaped/plot/brief-book-<slug>/<sha> and a reaped.tsv row, and the leftover path is gone; the same with --branch. test/reconcile/record-pr.test.mjs: the same for plot/record-pr-<slug>, with and without --branch. One entry test through another cutBooking caller (approve or story-status-move) and one through deliver --branch. Guards: a leftover whose pid is this test's own process keeps the tree, the booking exits 1, and the refusal names the leftover path and pid; a locked leftover keeps the tree, prints no removal line and refuses by name; a failed pin removes nothing. packages/domain/test/stale-booking.test.ts: dead pid at the caller's prefix names the path; live pid, failed liveness, no pid suffix, pid 0, a leading-zero pid, another branch, another prefix, a path outside the desk root, the main checkout and the release-finish shape with a tag containing dots answer as the rule states --> → #3974
+- `bug/a-killed-booking-frees-its-branch-v2` — `clearStaleBooking` pins and removes a leftover worktree at the booking's own path with a dead pid that holds the booking branch, before every booking cut, and names a leftover it keeps <!-- builds: staleBookingTree, a rule naming a dead booking's leftover worktree --> <!-- tests: tests that fail before the fix. test/reconcile/brief-book-entry.test.mjs: with a worktree .plot-brief-book-<slug>.<pid of an exited process> holding plot/brief-book-<slug>, a booking exits 0, pushes the brief, leaves refs/plot/reaped/plot/brief-book-<slug>/<sha> and a reaped.tsv row, and the leftover path is gone; the same with --branch. test/reconcile/record-pr.test.mjs: the same for plot/record-pr-<slug>, with and without --branch. One entry test through another cutBooking caller (approve or story-status-move) and one through deliver --branch. Guards: a leftover whose pid is this test's own process keeps the tree, the booking exits 1, and the refusal names the leftover path and pid; a locked leftover keeps the tree, prints no removal line and refuses by name; a failed pin removes nothing. packages/domain/test/stale-booking.test.ts: dead pid at the caller's prefix names the path; live pid, failed liveness, no pid suffix, pid 0, a leading-zero pid, another branch, another prefix, a path outside the desk root, the main checkout and the release-finish shape with a tag containing dots answer as the rule states --> → #3993
 
 ## Notes
 
 Created on 2026-12-07 from the triage of open issues for sprint `plot-proves-axsy-unattended`. Intended sprint: `plot-proves-axsy-unattended`; the sprint file is unchanged.
 
 Amended on 2026-12-07 from the panel in `.plot/panels/2026-12-07-a-killed-booking-frees-its-branch/`. The slice was reworked after the panel of 2026-12-07: the first push of `bug/a-killed-booking-frees-its-branch` (PR #3974) predates these amendments.
+
+On 2026-12-07 the slice moved to branch `bug/a-killed-booking-frees-its-branch-v2`: its first PR #3974 predated the panel's amendments and was closed unmerged, and no controller re-dispatches a slice whose PR reached review (#3978). The first branch's tip is pinned at `refs/plot/reaped/bug/a-killed-booking-frees-its-branch/<sha>` on the operator's clone.
 
 **Proposed MoSCoW tier:** Should. One slice. The fix sits in the shared ladder, so it covers the brief booking and the PR record that the issue names and every other booking cut listed under Motivation.
 

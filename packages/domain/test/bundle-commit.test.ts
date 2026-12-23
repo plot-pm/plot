@@ -6,7 +6,7 @@ import {
   bundleCommitTouches,
   shippedPathsOf,
   type BundleCommitReadings,
-} from '../src/rules/bundle-commit.js';
+} from '../src/rules/bundle-commit.ts';
 
 /** A path the generated set names, so a staged-add test refuses for real. */
 const GENERATED_PATH = 'skills/plot/scripts/board/board-server.mjs';
@@ -110,7 +110,7 @@ describe('bundleCommitRefusal', () => {
     expect(bundleCommitRefusal({ ...behind, mainTip: BASE })).not.toContain('git merge origin/main');
   });
 
-  it('allows a staged bundle when the generated set is empty, as in a repository with no build.mjs', () => {
+  it('allows a staged bundle when the generated set is empty, as in a repository with no build.ts', () => {
     expect(
       bundleCommitRefusal({ ...EMPTY, generated: [], staged: [entry('modified', GENERATED_PATH, OTHER)] }),
     ).toBeNull();

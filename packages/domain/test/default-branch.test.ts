@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import type { WorkflowShaRun } from '../src/entities/build.js';
+import type { WorkflowShaRun } from '../src/entities/build.ts';
 import {
   DEFAULT_BRANCH_VERSION,
   decodeDefaultBranch,
   encodeDefaultBranch,
   type DefaultBranchReading,
-} from '../src/entities/default-branch.js';
+} from '../src/entities/default-branch.ts';
 import {
   advanceSettled,
+  holdsApply,
   ancestorStep,
   ancestorsToAsk,
   newerAncestors,
@@ -26,7 +27,7 @@ import {
   mainRepairBoundMsOf,
   unmatchedChecks,
   ageInWords,
-} from '../src/rules/default-branch.js';
+} from '../src/rules/default-branch.ts';
 
 const run = (
   conclusion: string | null,
@@ -587,5 +588,22 @@ describe('baseBranchRed', () => {
     expect(baseBranchRed('sprint/y', sprint(), now, 3_600_000)).toBe(false);
     expect(baseBranchRed('sprint/x', sprint({ settled: { sha: 'a', state: 'green' } }), now, 3_600_000)).toBe(false);
     expect(baseBranchRed('sprint/x', sprint(), now, 60_000)).toBe(false);
+  });
+});
+
+describe('holdsApply', () => {
+  it('applies the holds where the base is the default branch', () => {
+    expect(holdsApply('main', 'main')).toBe(true);
+  });
+
+  it('applies the holds where either name is unknown', () => {
+    expect(holdsApply('', 'main')).toBe(true);
+    expect(holdsApply('sprint/x', undefined)).toBe(true);
+    expect(holdsApply('sprint/x', 'unaskable')).toBe(true);
+    expect(holdsApply('sprint/x', '')).toBe(true);
+  });
+
+  it('lifts the holds where both names are known and differ', () => {
+    expect(holdsApply('sprint/x', 'main')).toBe(false);
   });
 });

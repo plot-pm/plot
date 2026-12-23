@@ -84,16 +84,15 @@ describe('the subject rule has named callers', () => {
   });
 
   // THE RULE ITSELF. Reached by the bundle that answers for the scan, by
-  // the supervisor's queue world, by the plan walk's branch stage, which
+  // the plan walk's branch stage, which
   // gathers the evidence and decides nothing, and by the release scope's tag
   // reading, which finds each slice PR's merge commit without a host call.
   it('names `mergedBySubject` only where the rule is asked', () => {
     expect(callersOf('mergedBySubject')).toEqual([
       'packages/board/src/server/entry/merge-subject.ts',
+      'packages/board/src/server/release-tag-slices.ts',
       'packages/domain/src/rules/merge-subject.ts',
       'packages/domain/src/workflows/plan-walk-branches.ts',
-      'packages/fleet/src/server/entry/registryd-main.ts',
-      'packages/fleet/src/shared/release-tag-slices.ts',
     ]);
   });
 
@@ -101,31 +100,20 @@ describe('the subject rule has named callers', () => {
     expect(callersOf('ownerOfRemote')).toEqual([
       'packages/board/src/server/entry/merge-subject.ts',
       'packages/board/src/server/entry/release-chain-walk.ts',
+      'packages/board/src/server/release-tag-slices.ts',
       'packages/domain/src/rules/remote-owner.ts',
       'packages/domain/src/workflows/plan-walk-branches.ts',
-      'packages/fleet/src/server/entry/registryd-main.ts',
-      'packages/fleet/src/shared/release-tag-slices.ts',
     ]);
   });
 
-  // THE SUPERVISOR'S SEAM. The queue receives sets of branches through
-  // `subjectProven`, and the merges walk is a refs-port reading.
-  it('names `subjectProven` only in the queue and the world that answers it', () => {
-    expect(callersOf('subjectProven')).toEqual([
-      'packages/fleet/src/server/entry/registryd-main.ts',
-      'packages/fleet/src/shared/queue-reading.ts',
-    ]);
-  });
-
-  it('names `mergeSubjects` only in the refs port, its adapters, the walk cache, the queue world and the tag reading', () => {
+  it('names `mergeSubjects` only in the refs port, its adapters, the walk cache and the tag reading', () => {
     expect(callersOf('mergeSubjects')).toEqual([
+      'packages/board/src/server/release-tag-slices.ts',
       'packages/domain/src/adapters/refs/refs-fixture.ts',
       'packages/domain/src/adapters/refs/refs-git.ts',
       'packages/domain/src/ports/refs.ts',
       'packages/domain/src/workflows/plan-walk-branches.ts',
       'packages/domain/src/workflows/plan-walk-cache.ts',
-      'packages/fleet/src/server/entry/registryd-main.ts',
-      'packages/fleet/src/shared/release-tag-slices.ts',
     ]);
   });
 
@@ -134,9 +122,7 @@ describe('the subject rule has named callers', () => {
   // each reads the host's own answer instead.
   it.each([
     'packages/board/src/server/controllers/deliverability.ts',
-    'packages/domain/src/rules/auto-deliver.ts',
     'packages/domain/src/rules/landed.ts',
-    'packages/fleet/src/shared/auto-deliver.ts',
   ])('%s reads no subject rule', (file) => {
     const source = readFileSync(join(ROOT, file), 'utf8');
     expect(source).not.toContain('mergedBySubject');
@@ -153,22 +139,20 @@ describe('the subject rule has named callers', () => {
   it('names `carriesMergeOf` only in the rule, the release-chain walk and the tag reading', () => {
     expect(callersOf('carriesMergeOf')).toEqual([
       'packages/board/src/server/entry/release-chain-walk.ts',
+      'packages/board/src/server/release-tag-slices.ts',
       'packages/domain/src/rules/merge-subject.ts',
-      'packages/fleet/src/shared/release-tag-slices.ts',
     ]);
   });
 
   // THE FORMS, which carry the vendor words. They belong to the host adapter,
-  // to the two entries that ask it and to the release-chain walk — a domain
-  // rule holding one would fail the vendor gate, and `shared/queue-reading.ts`
-  // holding one would put a vendor word outside the vendor gate's root.
-  it('names `mergeSubjectForms` only in the adapter, the two entries and the release-chain walk', () => {
+  // to the entry and the walk stage that ask it and to the release-chain walk —
+  // a domain rule holding one would fail the vendor gate.
+  it('names `mergeSubjectForms` only in the adapter, the entry, the walk stage and the release-chain walk', () => {
     expect(callersOf('mergeSubjectForms')).toEqual([
       'packages/board/src/server/entry/merge-subject.ts',
       'packages/board/src/server/entry/release-chain-walk.ts',
       'packages/domain/src/adapters/host/merge-subjects.ts',
       'packages/domain/src/workflows/plan-walk-branches.ts',
-      'packages/fleet/src/server/entry/registryd-main.ts',
     ]);
   });
 });

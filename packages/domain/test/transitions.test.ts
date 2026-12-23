@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { approvalArm } from '../src/rules/approval-arm.ts';
 import {
   approvable,
-  approve,
+  approve as approveTransition,
   deliver,
   deliverable,
   isDecision,
@@ -18,7 +19,7 @@ import {
   type BranchReading,
   type ApproveInput,
   type TransitionPlan,
-} from '../src/transitions/plan.js';
+} from '../src/transitions/plan.ts';
 
 /** A plan in the phase and channel a test needs, with everything else valid. */
 const planWith = (over: Partial<TransitionPlan> = {}): TransitionPlan => ({
@@ -37,13 +38,21 @@ const planWith = (over: Partial<TransitionPlan> = {}): TransitionPlan => ({
  * `people` declares the handle `who` defaults to, so a test that says nothing
  * about the reviewer gets a declared one and tests the gate it means to.
  */
-const approvedBy = (over: Partial<ApproveInput> = {}): ApproveInput => ({
+const approvedBy = (over: Partial<ApproveInput> = {}): Omit<ApproveInput, 'arm'> & { arm?: ApproveInput['arm'] } => ({
   on: '2026-08-29',
   who: 'jwloka',
   channel: 'plan-PR #42 merged',
   people: ['jwloka', 'eins78'],
+  shape: { gates: 'off' },
   ...over,
 });
+
+/**
+ * `approve` with the caller's arm read from the same plan, unless the test
+ * names one: the caller's copy and the booked copy agree.
+ */
+const approve = (plan: TransitionPlan, input: Omit<ApproveInput, 'arm'> & { arm?: ApproveInput['arm'] }) =>
+  approveTransition(plan, { ...input, arm: input.arm ?? approvalArm(plan, input.shape) });
 
 describe('needsDesign', () => {
   const input = { on: '2026-10-12', who: 'jwloka', channel: 'board' };
@@ -84,6 +93,49 @@ describe('needsDesign', () => {
 });
 
 describe('approve', () => {
+  describe('the arm the caller read', () => {
+    it('refuses arm-moved where the caller read pr and the plan reads Design with Review: pr', () => {
+      const result = approve(planWith({ phase: 'design', review: 'pr' }), approvedBy({ arm: 'pr' }));
+      expect(result).toMatchObject({ outcome: 'refused', reason: 'arm-moved' });
+      expect((result as { detail: string }).detail).toContain("'pr' arm");
+      expect((result as { detail: string }).detail).toContain("'person' arm");
+    });
+
+    it('books where both arms agree', () => {
+      const result = approve(planWith({ phase: 'draft', review: 'pr' }), approvedBy({ arm: 'pr' }));
+      expect(result).toMatchObject({ outcome: 'decided', phase: 'approved', alreadyRecorded: false });
+    });
+
+    it('answers already recorded where the caller read person and the plan reads Approved', () => {
+      const result = approve(
+        planWith({ phase: 'approved', approvedRecord: '2026-12-21, eins78, in-session' }),
+        approvedBy({ arm: 'person' }),
+      );
+      expect(result).toMatchObject({ outcome: 'decided', alreadyRecorded: true });
+    });
+
+    it('does not compare the arm of an Approved plan with no record, which is the repair case', () => {
+      const result = approve(planWith({ phase: 'approved' }), approvedBy({ arm: 'person' }));
+      expect(result).toMatchObject({ outcome: 'decided', alreadyRecorded: false });
+    });
+
+    it('refuses arm-moved before review-human where who is empty', () => {
+      const result = approve(planWith({ phase: 'design', review: 'pr' }), approvedBy({ who: '', arm: 'pr' }));
+      expect(result).toMatchObject({ outcome: 'refused', reason: 'arm-moved' });
+    });
+
+    it('refuses arm-moved where the shape reading on the plan makes the arm person', () => {
+      const result = approve(
+        planWith({ phase: 'draft', review: 'pr' }),
+        approvedBy({
+          arm: 'pr',
+          shape: { gates: 'disagree', reading: { author: 'A', juror: { juror: 'letter', letter: 'O', round: 1, file: '.plot/panels/a-plan/shape.md' }, slices: [] } },
+        }),
+      );
+      expect(result).toMatchObject({ outcome: 'refused', reason: 'arm-moved' });
+    });
+  });
+
   it('returns a decision carrying the phase and its record together', () => {
     const result = approve(planWith(), approvedBy({ who: 'Jan Wloka', channel: 'plan-PR #42 merged' }));
     expect(isDecision(result)).toBe(true);
@@ -1112,5 +1164,31 @@ describe('the two exits are not one verb', () => {
       true,
     );
     expect(isRefusal(supersede(planWith({ phase: 'rejected' }), { on: '', by: 'x' }))).toBe(true);
+  });
+});
+
+describe('approve — the shape reading', () => {
+  const disputed = {
+    gates: 'disagree',
+    reading: {
+      author: 'V',
+      juror: { juror: 'letter', letter: 'O', round: 1, file: 'shape-r1-shape-and-slices.md' },
+      slices: [],
+    },
+    head: '1a2b3c4d5e6f',
+  } as const;
+
+  it('refuses a disputed draft pr plan under disagree with an empty who, naming both letters', () => {
+    const result = approve(planWith(), approvedBy({ who: '', shape: disputed }));
+    expect(result).toMatchObject({ outcome: 'refused', reason: 'review-human' });
+    expect(isRefusal(result) && result.detail).toContain('author V, juror O on 1a2b3c4');
+  });
+
+  it('approves the same plan with a declared who', () => {
+    expect(isDecision(approve(planWith(), approvedBy({ shape: disputed })))).toBe(true);
+  });
+
+  it('approves an approved plan with a disputed reading as the idempotent case', () => {
+    expect(isDecision(approve(planWith({ phase: 'approved' }), approvedBy({ who: '', shape: disputed })))).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import type { HostBackend } from '../../ports/host.js';
+import type { HostBackend } from '../../ports/host.ts';
 
 /**
  * The merge subjects each host writes, as templates.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { EVIDENCE, isScriptVerified, decide, refuse } from '../src/workflows/index.js';
+import { EVIDENCE, isScriptVerified, decide, refuse } from '../src/workflows/index.ts';
 
 /**
  * The plan requires the two prose-derived workflows to be marked IN THE CODE as

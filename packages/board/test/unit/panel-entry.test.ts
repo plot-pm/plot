@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { run, EXIT } from '../../src/server/entry/panel.js';
+import { run, EXIT } from '../../src/server/entry/panel.ts';
 
 /**
  * THE TESTS REPLAY 2026-09-24.
@@ -197,7 +197,8 @@ describe('check takes further label/positions pairs', () => {
     expect(code).toBe(EXIT.refused);
     expect(stdout).toContain("no 'Claim-2:' line");
     expect(stderr).toContain("'Claim-2: <supported|refuted>'");
-    expect(stderr).toContain("'Position: <proceed|amend|reject>'");
+    expect(stderr).not.toContain('Position');
+    expect(stderr).not.toContain('Claim-1');
   });
 
   it('refuses a dangling label with no positions as unusable arguments', () => {

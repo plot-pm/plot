@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { filterLane, lanesForTopic } from '../src/rules/lanes-for-topic.js';
-import type { TicketLaneGroups, TicketLaneRow } from '../src/rules/ticket-lanes.js';
+import { filterLane, lanesForTopic } from '../src/rules/lanes-for-topic.ts';
+import type { TicketLaneGroups, TicketLaneRow } from '../src/rules/ticket-lanes.ts';
 
 const ticket = (id: string): TicketLaneRow => ({
   id,

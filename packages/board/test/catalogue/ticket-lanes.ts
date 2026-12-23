@@ -1,6 +1,6 @@
 import { ticketCardFacts, withActionAvailability } from '@plot-pm/domain';
 import type { Ref, UnknownReach } from '@plot-pm/domain/entities/card-facts';
-import type { TicketLaneGroups } from '../../src/contract/schema.js';
+import type { TicketLaneGroups } from '../../src/contract/schema.ts';
 
 type Lane = 'open' | 'in-progress' | 'done';
 

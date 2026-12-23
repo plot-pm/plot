@@ -1,19 +1,36 @@
-import { FleetReadingSchema, type FleetReading } from '../entities/fleet.js';
-import type { PrIndexRow } from '../entities/pr-index.js';
-import { readingValue, type PlanEntry, type RepoSnapshot } from '../entities/snapshot.js';
-import type { BranchDatesValue, QuestionsValue, WalkValue } from '../entities/view-readings.js';
-import { answered } from '../port-result.js';
-import { branchUrlBase, type BranchUrlScheme } from '../rules/branch-url.js';
-import { mapsOfRows, type PrRecord } from '../rules/pr-maps.js';
-import { assemblePlanWalk, fleetReading } from './plan-walk-assembly.js';
-import type { BranchStageReadings } from './plan-walk-branches.js';
-import type { DeskStageReadings } from './plan-walk-desks.js';
-import type { Estate } from './plan-walk-estate.js';
+import type { PrIndexRow } from '../entities/pr-row.ts';
+import type { DeskEntry, DeskFiles } from '../entities/desk-readings.ts';
+import { readingValue, type PlanEntry, type PlansValue, type SnapshotReading } from '../entities/plan-readings.ts';
+import type { BranchDatesValue, QuestionsValue, UnmergedValue, WalkValue } from '../entities/view-readings.ts';
+import { answered } from '../port-result.ts';
+import type { Pulse } from '../ports/refs.ts';
+import { branchUrlBase, type BranchUrlScheme } from '../rules/branch-url.ts';
+import { mapsOfRows, type PrRecord } from '../rules/pr-maps.ts';
+import { assemblePlanWalk, assembledPulse } from './plan-walk-assembly.ts';
+import type { BranchStageReadings } from './plan-walk-branches.ts';
+import type { DeskStageReadings } from './plan-walk-desks.ts';
+import type { Estate } from './plan-walk-estate.ts';
+
+/** The readings of a snapshot that {@link fleetViewFrom} and {@link registryViewFrom} read, keyed as the snapshot keys them. */
+export interface ViewReadings {
+  readonly readings: {
+    readonly walk: SnapshotReading<WalkValue>;
+    readonly plans: SnapshotReading<PlansValue>;
+    readonly desks: SnapshotReading<readonly DeskEntry[]>;
+    readonly deskFiles: SnapshotReading<DeskFiles>;
+    readonly prs: SnapshotReading<readonly PrIndexRow[]>;
+    readonly branchDates: SnapshotReading<BranchDatesValue>;
+    readonly unmerged: SnapshotReading<UnmergedValue>;
+    readonly ideaPlans: SnapshotReading<Record<string, string>>;
+    readonly releaseVersions: SnapshotReading<Record<string, string>>;
+    readonly questions: SnapshotReading<QuestionsValue>;
+  };
+}
 
 /** What the board's cache entry holds, derived from one snapshot. `unknown` where a reading it needs is not `read`. */
 export interface BoardView {
-  /** The pulse, as `fleetReading` assembles it from the walk's readings. */
-  pulse: FleetReading | 'unknown';
+  /** The pulse, as `assembledPulse` assembles it from the walk's readings. */
+  pulse: Pulse | 'unknown';
   /** When the walk's readings were read, epoch ms; null where they were not. */
   at: number | null;
   /** When the walk last read a fetched ref, epoch ms: `at` where its fetch succeeded, otherwise null. */
@@ -63,7 +80,7 @@ export interface WalkHeader {
  *
  * @param estate - the estate stage's answer; its plan records go to the `plans` reading.
  * @param branches - the branch stage's answer.
- * @param desks - the desk stage's answer; each desk's files and worker go to `deskFiles` and `workers`.
+ * @param desks - the desk stage's answer; each desk's files go to `deskFiles`.
  * @param conflicts - each branch whose conflicts were read, to its conflicting paths.
  * @param header - the checkout facts the pulse's header carries.
  * @returns the value to record under `walk`.
@@ -89,6 +106,7 @@ export const walkValueOf = (
     origin: branches.origin,
     hostReach: branches.hostReach,
     ...(branches.hostCause === undefined ? {} : { hostCause: branches.hostCause }),
+    ...(branches.hostSaid === undefined ? {} : { hostSaid: branches.hostSaid }),
     merges: branches.merges.map((merge) => ({ ...merge })),
     added: Object.fromEntries(branches.added),
     branches: branches.branches.map((b) => ({ ...b })),
@@ -152,21 +170,18 @@ const baseOf = (file: string): string => file.slice(file.lastIndexOf('/') + 1);
  */
 const pulseOf = (
   walk: WalkValue,
-  plans: RepoSnapshot['readings']['plans'],
-  deskFiles: RepoSnapshot['readings']['deskFiles'],
-  workers: RepoSnapshot['readings']['workers'],
-): { pulse: FleetReading; records: readonly PlanEntry[] } | 'unknown' => {
+  plans: ViewReadings['readings']['plans'],
+  deskFiles: ViewReadings['readings']['deskFiles'],
+): { pulse: Pulse; records: readonly PlanEntry[] } | 'unknown' => {
   const records = readingValue(plans);
   const files = readingValue(deskFiles);
-  const processes = readingValue(workers);
-  if (records === 'unknown' || files === 'unknown' || processes === 'unknown') return 'unknown';
+  if (records === 'unknown' || files === 'unknown') return 'unknown';
   if (records.value.records.length !== walk.estate.blobs.length) return 'unknown';
   const desks = [];
   for (const desk of walk.desks.desks) {
     const held = files.value[desk.worktree];
-    const process = processes.value[desk.worktree];
-    if (held === undefined || process === undefined) return 'unknown';
-    desks.push({ ...desk, desk: held, process });
+    if (held === undefined) return 'unknown';
+    desks.push({ ...desk, desk: held });
   }
   const estate: Estate = {
     mainSha: walk.estate.mainSha,
@@ -182,24 +197,12 @@ const pulseOf = (
   );
   if (!assembled.ok) return 'unknown';
   const { header } = walk;
-  const document = fleetReading(
+  const pulse = assembledPulse(
     assembled.value,
-    {
-      main: header.main,
-      readRef: header.readRef,
-      localHead: header.localHead,
-      fetchFailed: header.fetchFailed,
-      fetchError: header.fetchError,
-      planDir: header.planDir,
-      host: walk.branches.hostReach,
-      ...(walk.branches.hostCause === undefined ? {} : { hostCause: walk.branches.hostCause }),
-      mergeDetect: header.mergeDetect,
-      nowSeconds: header.nowSeconds,
-      planSource: walk.estate.source,
-    },
+    { readRef: header.readRef, planDir: header.planDir, nowSeconds: header.nowSeconds },
     new Map(Object.entries(walk.conflicts)),
   );
-  return { pulse: FleetReadingSchema.parse(document), records: records.value.records };
+  return { pulse, records: records.value.records };
 };
 
 /**
@@ -207,7 +210,7 @@ const pulseOf = (
  *
  * @returns plan basename → epoch ms; a plan with no dated `Approved:` record is absent.
  */
-const approvalsOf = (pulse: FleetReading, records: readonly PlanEntry[]): Map<string, number> => {
+const approvalsOf = (pulse: Pulse, records: readonly PlanEntry[]): Map<string, number> => {
   const listed = new Set(pulse.plans.map((plan) => baseOf(plan.file)));
   const dates = new Map<string, number>();
   for (const record of records) {
@@ -233,10 +236,10 @@ const mapOf = <T>(reading: { value: Record<string, T> } | 'unknown'): Map<string
  * @returns the view.
  * @throws where the walk's readings assemble into a document that is not a pulse.
  */
-export const fleetViewFrom = (snapshot: RepoSnapshot, now: number, hostSchemes: readonly BranchUrlScheme[]): BoardView => {
+export const fleetViewFrom = (snapshot: ViewReadings, now: number, hostSchemes: readonly BranchUrlScheme[]): BoardView => {
   const { readings } = snapshot;
   const walk = readings.walk;
-  const walked = walk.state === 'read' ? pulseOf(walk.value, readings.plans, readings.deskFiles, readings.workers) : 'unknown';
+  const walked = walk.state === 'read' ? pulseOf(walk.value, readings.plans, readings.deskFiles) : 'unknown';
   const at = walk.state === 'read' ? walk.readAt : null;
   const dates = readingValue(readings.branchDates);
   const aged = dates === 'unknown' ? 'unknown' : branchAgesOf(dates.value, now);
@@ -275,8 +278,6 @@ export interface RegistryTree {
 export interface RegistryView {
   /** Every worktree the `desks` reading lists. */
   trees: RegistryTree[] | 'unknown';
-  /** Worktree → its worker's state, from the `workers` reading. */
-  states: Map<string, string> | 'unknown';
   /** Worktree → whether it holds no uncommitted change and no unpushed commit, from the walk's desks. */
   clean: Map<string, boolean> | 'unknown';
   /** The PR rows, from the `prs` reading. */
@@ -290,21 +291,17 @@ export interface RegistryView {
  * reading is `unknown` counts unclean, so its row stays visible.
  *
  * @param snapshot - the snapshot fleetd sent.
- * @returns the worktrees, the worker states, the cleanliness and the PR rows.
+ * @returns the worktrees, the cleanliness and the PR rows.
  */
-export const registryViewFrom = (snapshot: RepoSnapshot): RegistryView => {
+export const registryViewFrom = (snapshot: ViewReadings): RegistryView => {
   const { readings } = snapshot;
   const desks = readingValue(readings.desks);
-  const workers = readingValue(readings.workers);
   const rows = readingValue(readings.prs);
   const walk = readings.walk;
   return {
     trees: desks === 'unknown'
       ? 'unknown'
       : desks.value.map((desk) => ({ path: desk.path, branch: desk.detached ? '' : desk.branch, isMain: desk.isMain })),
-    states: workers === 'unknown'
-      ? 'unknown'
-      : new Map(Object.entries(workers.value).map(([worktree, worker]) => [worktree, worker.state])),
     clean: walk.state !== 'read'
       ? 'unknown'
       : new Map(walk.value.desks.desks.map((desk) => [

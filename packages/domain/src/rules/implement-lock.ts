@@ -53,7 +53,7 @@ export interface ImplementHolderReadings {
  * one and still name the same process, in milliseconds.
  *
  * `ps -o lstart` reports whole seconds, and on Linux it reads up to 1.2 s
- * before the start the process itself records (`test/reconcile/own-process.mjs`,
+ * before the start the process itself records (`test/reconcile/own-process.ts`,
  * `SKEW_MS`).
  */
 export const IMPLEMENT_LOCK_SKEW_MS = 3000;

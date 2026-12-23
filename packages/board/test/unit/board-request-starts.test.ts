@@ -43,11 +43,10 @@ vi.mock('node:child_process', async (importOriginal) => {
   return { ...counted, default: counted };
 });
 
-import { boardAnswer } from '../../src/server/controllers/board-answer.js';
-import { mockEstate, realEstate } from '../../src/server/estate.js';
-import { pauseFleetRefresh, pulseFor, stopFleetRefresh } from '../../src/server/fleet.js';
-import { serverInfo } from '../../src/server/server-info.js';
-import { removeTree } from '../rm-tree.mjs';
+import { boardAnswer } from '../../src/server/controllers/board-answer.ts';
+import { realEstate } from '../../src/server/estate.ts';
+import { serverInfo } from '../../src/server/server-info.ts';
+import { removeTree } from '../rm-tree.ts';
 
 /**
  * A WARM `/api/board` REQUEST STARTS ONLY THE PROCESSES LISTED HERE.
@@ -154,7 +153,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  stopFleetRefresh();
   vi.useRealTimers();
   starts.lines.length = 0;
   for (const [name, value] of Object.entries(savedEnv)) {
@@ -183,13 +181,11 @@ const normalise = (line: string, roots: Record<string, string>): string => {
  * deletes the lines it removes.
  */
 const WARM_STARTS: readonly string[] = [
-  "execFileSync git hash-object --stdin-paths",
   "spawn git --no-optional-locks -C <repo> status --porcelain --untracked-files=no",
   // refs-from-files, slice Files first: the two ref listings read the ref
   // files and start no process, measured 2026-11-09.
   "spawn git rev-parse origin/main^{commit}",
   "spawn git rev-parse refs/remotes/origin/plot/state^{commit}",
-  "spawn node <gate>/plot-gate.mjs --spawn-contract",
 ];
 
 describe('a warm /api/board request', () => {
@@ -207,12 +203,9 @@ describe('a warm /api/board request', () => {
     expect(first.columns.length).toBeGreaterThan(0);
     const cold = starts.lines.splice(0);
 
-    // The first call also starts the refresh loop's first scan, which runs on
-    // after the call returns. Wait for its pulse, then for its starts to stop,
-    // so the second call does not inherit the scan's processes. Two
-    // seconds of quiet, counted in 200 ms ticks, because `Date` is pinned.
-    pauseFleetRefresh();
-    await vi.waitFor(() => expect(pulseFor(opts)).not.toBeNull(), { timeout: 60_000, interval: 200 });
+    // Wait for the first call's starts to stop, so the second call does not
+    // inherit a read that runs on after the call returns. Two seconds of
+    // quiet, counted in 200 ms ticks, because `Date` is pinned.
     for (let quiet = 0, seen = -1; quiet < 10; ) {
       await new Promise((resolve) => setTimeout(resolve, 200));
       quiet = starts.lines.length === seen ? quiet + 1 : 0;
@@ -235,7 +228,7 @@ describe('a warm /api/board request', () => {
 
   it('is a value a test can read without a server', async () => {
     const opts = { repoRoot: estateRepo(), scriptsDir: scriptsWithSilentHost() };
-    const answer = await boardAnswer(opts, mockEstate(), 'localhost', 7777, false);
+    const answer = await boardAnswer(opts, realEstate(opts), 'localhost', 7777, false);
     expect(answer.interrogate).toHaveProperty('available');
   });
 });

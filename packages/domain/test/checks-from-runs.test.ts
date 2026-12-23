@@ -6,8 +6,8 @@ import {
   runWasNotAcquired,
   runWasTimedOut,
   type ChecksFromRunsReadings,
-} from '../src/rules/checks-verdict.js';
-import type { ShaRun } from '../src/entities/build.js';
+} from '../src/rules/checks-verdict.ts';
+import type { ShaRun } from '../src/entities/build.ts';
 
 const PUSHED = 'f743e5730000000000000000000000000000000';
 const OTHER = '0e64fafd0000000000000000000000000000000';

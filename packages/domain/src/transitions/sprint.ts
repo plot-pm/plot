@@ -1,4 +1,4 @@
-import { SprintStateSchema, isPromised, scoreItem, type Sprint, type SprintState } from '../entities/sprint.js';
+import { SprintStateSchema, isPromised, scoreItem, type Sprint, type SprintState } from '../entities/sprint.ts';
 
 /*
  * A SPRINT'S STATE IS STATED, NOT DERIVED — `entities/sprint.ts:58`: *"stated in

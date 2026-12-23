@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { pushSelectionBase } from '../src/rules/push-selection-base.js';
+import { pushSelectionBase } from '../src/rules/push-selection-base.ts';
 
 const sha = (n: number): string => n.toString(16).padStart(40, '0');
 const line = (count: number): string[] => Array.from({ length: count }, (_, i) => sha(i + 1));

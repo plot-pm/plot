@@ -1,0 +1,200 @@
+
+===== NeverGaveUp alone =====
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with 2 workers
+Parsing file Booking.tla
+Parsing file Naturals.tla
+Parsing file FiniteSets.tla
+Parsing file Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module Booking
+Starting...
+Computing initial states...
+Computed 2 initial states...
+Finished computing initial states: 4 distinct states generated.
+Error: Invariant NeverGaveUp is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ origin = [phase |-> "draft", slices |-> {}, spec |-> FALSE, tip |-> 0]
+/\ rejected = {}
+/\ baseTip = (r1 :> 0 @@ r2 :> 0)
+/\ pc = (r1 :> "idle" @@ r2 :> "idle")
+/\ cutRefused = {}
+/\ fill = (r1 :> FALSE @@ r2 :> FALSE)
+/\ lock = "no-one"
+/\ copy = ( r1 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] @@
+  r2 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] )
+/\ cmd = (r1 :> "none" @@ r2 :> "none")
+/\ merged = {}
+/\ next = (r1 :> [phase |-> "nothing"] @@ r2 :> [phase |-> "nothing"])
+/\ stale = {}
+/\ edits = 0
+/\ attempt = (r1 :> 0 @@ r2 :> 0)
+
+State 2: <Decide line 154, col 5 to line 165, col 91 of module Booking>
+/\ origin = [phase |-> "draft", slices |-> {}, spec |-> FALSE, tip |-> 0]
+/\ rejected = {}
+/\ baseTip = (r1 :> 0 @@ r2 :> 0)
+/\ pc = (r1 :> "decided" @@ r2 :> "idle")
+/\ cutRefused = {}
+/\ fill = (r1 :> TRUE @@ r2 :> FALSE)
+/\ lock = "no-one"
+/\ copy = ( r1 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] @@
+  r2 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] )
+/\ cmd = (r1 :> "design" @@ r2 :> "none")
+/\ merged = {}
+/\ next = (r1 :> [phase |-> "nothing"] @@ r2 :> [phase |-> "nothing"])
+/\ stale = {}
+/\ edits = 0
+/\ attempt = (r1 :> 1 @@ r2 :> 0)
+
+State 3: <Cut line 190, col 5 to line 200, col 85 of module Booking>
+/\ origin = [phase |-> "draft", slices |-> {}, spec |-> FALSE, tip |-> 0]
+/\ rejected = {}
+/\ baseTip = (r1 :> 0 @@ r2 :> 0)
+/\ pc = (r1 :> "cut" @@ r2 :> "idle")
+/\ cutRefused = {}
+/\ fill = (r1 :> TRUE @@ r2 :> FALSE)
+/\ lock = "no-one"
+/\ copy = ( r1 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] @@
+  r2 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] )
+/\ cmd = (r1 :> "design" @@ r2 :> "none")
+/\ merged = {}
+/\ next = ( r1 :> [phase |-> "design", slices |-> {}, spec |-> FALSE] @@
+  r2 :> [phase |-> "nothing"] )
+/\ stale = {}
+/\ edits = 0
+/\ attempt = (r1 :> 1 @@ r2 :> 0)
+
+State 4: <Decide line 154, col 5 to line 165, col 91 of module Booking>
+/\ origin = [phase |-> "draft", slices |-> {}, spec |-> FALSE, tip |-> 0]
+/\ rejected = {}
+/\ baseTip = (r1 :> 0 @@ r2 :> 0)
+/\ pc = (r1 :> "cut" @@ r2 :> "decided")
+/\ cutRefused = {}
+/\ fill = (r1 :> TRUE @@ r2 :> FALSE)
+/\ lock = "no-one"
+/\ copy = ( r1 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] @@
+  r2 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] )
+/\ cmd = (r1 :> "design" @@ r2 :> "approve")
+/\ merged = {}
+/\ next = ( r1 :> [phase |-> "design", slices |-> {}, spec |-> FALSE] @@
+  r2 :> [phase |-> "nothing"] )
+/\ stale = {}
+/\ edits = 0
+/\ attempt = (r1 :> 1 @@ r2 :> 1)
+
+State 5: <Cut line 190, col 5 to line 200, col 85 of module Booking>
+/\ origin = [phase |-> "draft", slices |-> {}, spec |-> FALSE, tip |-> 0]
+/\ rejected = {}
+/\ baseTip = (r1 :> 0 @@ r2 :> 0)
+/\ pc = (r1 :> "cut" @@ r2 :> "cut")
+/\ cutRefused = {}
+/\ fill = (r1 :> TRUE @@ r2 :> FALSE)
+/\ lock = "no-one"
+/\ copy = ( r1 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] @@
+  r2 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] )
+/\ cmd = (r1 :> "design" @@ r2 :> "approve")
+/\ merged = {}
+/\ next = ( r1 :> [phase |-> "design", slices |-> {}, spec |-> FALSE] @@
+  r2 :> [phase |-> "approved", slices |-> {}, spec |-> FALSE] )
+/\ stale = {}
+/\ edits = 0
+/\ attempt = (r1 :> 1 @@ r2 :> 1)
+
+State 6: <Push line 205, col 5 to line 217, col 85 of module Booking>
+/\ origin = [phase |-> "design", slices |-> {}, spec |-> FALSE, tip |-> 1]
+/\ rejected = {}
+/\ baseTip = (r1 :> 0 @@ r2 :> 0)
+/\ pc = (r1 :> "done" @@ r2 :> "cut")
+/\ cutRefused = {}
+/\ fill = (r1 :> TRUE @@ r2 :> FALSE)
+/\ lock = "no-one"
+/\ copy = ( r1 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] @@
+  r2 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] )
+/\ cmd = (r1 :> "design" @@ r2 :> "approve")
+/\ merged = {}
+/\ next = ( r1 :> [phase |-> "design", slices |-> {}, spec |-> FALSE] @@
+  r2 :> [phase |-> "approved", slices |-> {}, spec |-> FALSE] )
+/\ stale = {}
+/\ edits = 0
+/\ attempt = (r1 :> 1 @@ r2 :> 1)
+
+State 7: <Push line 205, col 5 to line 217, col 85 of module Booking>
+/\ origin = [phase |-> "design", slices |-> {}, spec |-> FALSE, tip |-> 1]
+/\ rejected = {r2}
+/\ baseTip = (r1 :> 0 @@ r2 :> 0)
+/\ pc = (r1 :> "done" @@ r2 :> "decided")
+/\ cutRefused = {}
+/\ fill = (r1 :> TRUE @@ r2 :> FALSE)
+/\ lock = "no-one"
+/\ copy = ( r1 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] @@
+  r2 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] )
+/\ cmd = (r1 :> "design" @@ r2 :> "approve")
+/\ merged = {}
+/\ next = ( r1 :> [phase |-> "design", slices |-> {}, spec |-> FALSE] @@
+  r2 :> [phase |-> "approved", slices |-> {}, spec |-> FALSE] )
+/\ stale = {}
+/\ edits = 0
+/\ attempt = (r1 :> 1 @@ r2 :> 2)
+
+State 8: <Cut line 190, col 5 to line 200, col 85 of module Booking>
+/\ origin = [phase |-> "design", slices |-> {}, spec |-> FALSE, tip |-> 1]
+/\ rejected = {r2}
+/\ baseTip = (r1 :> 0 @@ r2 :> 1)
+/\ pc = (r1 :> "done" @@ r2 :> "cut")
+/\ cutRefused = {}
+/\ fill = (r1 :> TRUE @@ r2 :> FALSE)
+/\ lock = r2
+/\ copy = ( r1 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] @@
+  r2 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] )
+/\ cmd = (r1 :> "design" @@ r2 :> "approve")
+/\ merged = {}
+/\ next = ( r1 :> [phase |-> "design", slices |-> {}, spec |-> FALSE] @@
+  r2 :> [phase |-> "approved", slices |-> {}, spec |-> FALSE] )
+/\ stale = {}
+/\ edits = 0
+/\ attempt = (r1 :> 1 @@ r2 :> 2)
+
+State 9: <AddSlice line 112, col 5 to line 117, col 36 of module Booking>
+/\ origin = [phase |-> "design", slices |-> {s1}, spec |-> FALSE, tip |-> 2]
+/\ rejected = {r2}
+/\ baseTip = (r1 :> 0 @@ r2 :> 1)
+/\ pc = (r1 :> "done" @@ r2 :> "cut")
+/\ cutRefused = {}
+/\ fill = (r1 :> TRUE @@ r2 :> FALSE)
+/\ lock = r2
+/\ copy = ( r1 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] @@
+  r2 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] )
+/\ cmd = (r1 :> "design" @@ r2 :> "approve")
+/\ merged = {}
+/\ next = ( r1 :> [phase |-> "design", slices |-> {}, spec |-> FALSE] @@
+  r2 :> [phase |-> "approved", slices |-> {}, spec |-> FALSE] )
+/\ stale = {}
+/\ edits = 1
+/\ attempt = (r1 :> 1 @@ r2 :> 2)
+
+State 10: <Push line 205, col 5 to line 217, col 85 of module Booking>
+/\ origin = [phase |-> "design", slices |-> {s1}, spec |-> FALSE, tip |-> 2]
+/\ rejected = {r2}
+/\ baseTip = (r1 :> 0 @@ r2 :> 1)
+/\ pc = (r1 :> "done" @@ r2 :> "gave-up")
+/\ cutRefused = {}
+/\ fill = (r1 :> TRUE @@ r2 :> FALSE)
+/\ lock = "no-one"
+/\ copy = ( r1 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] @@
+  r2 :> [phase |-> "draft", slices |-> {}, spec |-> FALSE] )
+/\ cmd = (r1 :> "design" @@ r2 :> "approve")
+/\ merged = {}
+/\ next = ( r1 :> [phase |-> "design", slices |-> {}, spec |-> FALSE] @@
+  r2 :> [phase |-> "approved", slices |-> {}, spec |-> FALSE] )
+/\ stale = {}
+/\ edits = 1
+/\ attempt = (r1 :> 1 @@ r2 :> 2)
+
+174957 states generated, 37915 distinct states found, 8969 states left on queue.
+The depth of the complete state graph search is 10.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 11 and the 95th percentile is 4).
+Finished.

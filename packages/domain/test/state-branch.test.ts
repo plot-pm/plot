@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { proposeStateBranch } from '../src/rules/state-branch.js';
+import { proposeStateBranch } from '../src/rules/state-branch.ts';
 
 describe('proposeStateBranch', () => {
   it('reads an unasked host as unverified and proposes nothing', () => {

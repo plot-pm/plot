@@ -143,9 +143,15 @@ export interface PresentedAssignees {
   more: number;
   /** The accessible name: every name, `Unassigned` or `Assignee unknown`. */
   label: string;
-  /** The tooltip: the names and where they come from (`Assigned: @a`, `Started by @a on <date>`), else `label`. */
+  /**
+   * The tooltip: the names and where they come from (`Assigned: @a`, `Started by @a on <date>`,
+   * `Authored by @a`), else `label`.
+   */
   detail: string;
-  /** A muted word beside the empty circle (`unassigned`), so the circle is not the only sign; `null` for none. */
+  /**
+   * A muted word beside the avatar: `unassigned` beside the empty circle, so the circle is not the only sign, and
+   * `author` beside a name derived from the plan's git author; `null` for none.
+   */
   word: string | null;
 }
 
@@ -354,6 +360,24 @@ export const reasonWords = (reason: Reason, unavailable: PresentOptions['unavail
       return reason.state === null
         ? 'the plan\'s state is unreadable'
         : `a ${PLAN_STATE[reason.state][0]} plan cannot be superseded`;
+    case 'shape-refused': {
+      const steps: Record<typeof reason.refusal, string> = {
+        'shape-gates-unrecognised': `the 'Shape gates' config key reads '${reason.value ?? ''}', which is none of on, true, disagree, all, off, false — set it to one of the six`,
+        'shape-juror-ambiguous': `the newest shape round of '${reason.slug}' holds more than one juror file — remove the extra file, or run /challenge-the-plan again`,
+        'shape-juror-unreadable': `the newest juror file of '${reason.slug}' names no shape letter — run the shape round again; plot-panel.mjs check names the defect`,
+        'shape-h': `plan '${reason.slug}' reads H — replace it with separate plans, one shape each: run /plot-idea once per part`,
+        'shape-i-slices': `plan '${reason.slug}' is an I plan with more than two slices — merge the slices to two, or change the letter`,
+        'shape-slice-letter-on-i': `plan '${reason.slug}' is an I plan and a slice carries a letter — remove the slice letter, or change the plan's letter`,
+        'shape-slice-letter-invalid': `a slice letter of plan '${reason.slug}' is not A or O, or equals the plan's letter — write A or O, or remove it`,
+        'shape-slice-exception-not-first': `a slice letter of plan '${reason.slug}' sits after the first slice — move the lettered slice first, or split the plan`,
+      };
+      return steps[reason.refusal];
+    }
+    case 'shape-person': {
+      const letters = `${reason.author === null ? 'no author letter' : `author ${reason.author}`}, ${reason.juror === null ? 'no juror letter' : `juror ${reason.juror}`}`;
+      const why = reason.cause === 'shape-disagree' ? `the plan reads ${letters}, which disagree` : `the plan reads ${letters}, an O plan`;
+      return `${why} — a person approves it: run /plot-approve ${reason.slug} --who <handle>`;
+    }
     case 'linked-from-many-stories': return `linked from ${reason.stories.length} stories`;
     case 'lineage-unknown': return `${reason.relation} unread — ${REACH[reason.reach]}`;
   }
@@ -569,6 +593,10 @@ const presentAssignees = (
     return { kind: 'unassigned', initials: null, more: 0, label: 'Unassigned', detail: 'Unassigned', word: 'unassigned' };
   }
   const label = names.map((n) => `@${n}`).join(', ');
+  if (from?.source === 'authored') {
+    const authored = `Authored by ${label}`;
+    return { kind: 'named', initials: initialsOf(names[0]), more: names.length - 1, label: authored, detail: authored, word: 'author' };
+  }
   const detail = from?.source === 'started' ? `Started by ${label} on ${from.at}`
     : from?.source === 'assigned' ? `Assigned: ${label}` : label;
   return { kind: 'named', initials: initialsOf(names[0]), more: names.length - 1, label, detail, word: null };
@@ -680,8 +708,9 @@ export const presentCard = (facts: CardFacts, board: CardBoard, options: Present
       data: { successor: unverified ? 'unverified' : 'recorded' },
     })));
   }
-  if (verification !== null && verification.state === 'refuted' && verification.refuted > 0) {
-    signals.push(one(piece(`${verification.refuted} refuted`, {
+  if (verification !== null && verification.badge !== 'none') {
+    // `uncounted`: the record says refuted and no claim line could be counted, so the badge names no number.
+    signals.push(one(piece(verification.badge === 'counted' ? `${verification.refuted} refuted` : 'refuted', {
       tone: 'alert',
       dot: 'red',
       detail: 'Verification refuted claims of this delivered plan; see ## Verification in the plan',
@@ -733,7 +762,8 @@ export interface PresentedDetails {
 
 /**
  * The facts a card leaves to its detail view: the source, and an unmeasured or
- * unread cost.
+ * unread cost. A plan window prints the source as its Path row through
+ * `planHeaderRows`, and the cost below the header rows.
  *
  * @param facts - the item's `CardFacts`.
  * @returns the pieces the detail view shows.

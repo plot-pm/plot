@@ -5,7 +5,7 @@ import {
   PR_ANSWER_MAX,
   openSlicePr,
   type SlicePrReadings,
-} from '../src/rules/slice-pr.js';
+} from '../src/rules/slice-pr.ts';
 
 const readings = (over: Partial<SlicePrReadings> = {}): SlicePrReadings => ({
   branch: 'feature/a-pr-is-opened-by-a-controller',
@@ -216,6 +216,99 @@ describe('openSlicePr', () => {
       if (!isSlicePrRefusal(prAndEmpty)) throw new Error('expected a refusal');
       expect(noPlanNoWave.reason).toBe('plan-unknown');
       expect(prAndEmpty.reason).toBe('pr-exists');
+    });
+  });
+
+  describe('a plan-less infra/ branch with a stated reason', () => {
+    const planless = (over: Partial<SlicePrReadings> = {}): SlicePrReadings =>
+      readings({
+        branch: 'infra/raise-the-ci-timeout',
+        planSlug: '',
+        planFile: '',
+        planTitle: '',
+        sliceName: '',
+        briefFile: '',
+        branchPrefixes: ['idea', 'feature', 'bug', 'docs', 'infra'],
+        ...over,
+      });
+    const reason = 'Raise the CI timeout to 30 minutes';
+
+    it('opens with the reason as the title and in the body', () => {
+      const result = openSlicePr(planless(), { draft: false, reason });
+
+      if (isSlicePrRefusal(result)) throw new Error(`expected a decision, got ${result.reason}`);
+      expect(result.title).toBe(reason);
+      expect(result.body).toContain(reason);
+      expect(result.body).toContain('infra/raise-the-ci-timeout');
+      expect(result.head).toBe('infra/raise-the-ci-timeout');
+    });
+
+    it('refuses plan-unknown where no reason is given', () => {
+      const result = openSlicePr(planless(), { draft: false });
+
+      if (!isSlicePrRefusal(result)) throw new Error('expected a refusal');
+      expect(result.reason).toBe('plan-unknown');
+      expect(result.detail).toContain('--reason');
+    });
+
+    it('refuses plan-unknown where the reason is blank', () => {
+      const result = openSlicePr(planless(), { draft: false, reason: '  \n ' });
+
+      if (!isSlicePrRefusal(result)) throw new Error('expected a refusal');
+      expect(result.reason).toBe('plan-unknown');
+    });
+
+    it('refuses plan-unknown for a plan-less feature/ branch with a reason', () => {
+      const result = openSlicePr(planless({ branch: 'feature/x' }), { draft: false, reason });
+
+      if (!isSlicePrRefusal(result)) throw new Error('expected a refusal');
+      expect(result.reason).toBe('plan-unknown');
+      expect(result.detail).not.toContain('--reason');
+    });
+
+    it('refuses plan-unknown where the configured Branch prefixes hold no infra/', () => {
+      const result = openSlicePr(planless({ branchPrefixes: ['idea', 'feature', 'bug', 'docs'] }), { draft: false, reason });
+
+      if (!isSlicePrRefusal(result)) throw new Error('expected a refusal');
+      expect(result.reason).toBe('plan-unknown');
+    });
+
+    it('refuses plan-unknown where no Branch prefixes were read', () => {
+      const result = openSlicePr(planless({ branchPrefixes: undefined }), { draft: false, reason });
+
+      if (!isSlicePrRefusal(result)) throw new Error('expected a refusal');
+      expect(result.reason).toBe('plan-unknown');
+    });
+
+    it('still refuses pr-exists and branch-empty after the reason is accepted', () => {
+      const carried = openSlicePr(planless({ prs: [{ number: 7, state: 'OPEN' }] }), { draft: false, reason });
+      const empty = openSlicePr(planless({ commits: 0 }), { draft: false, reason });
+
+      if (!isSlicePrRefusal(carried) || !isSlicePrRefusal(empty)) throw new Error('expected refusals');
+      expect(carried.reason).toBe('pr-exists');
+      expect(empty.reason).toBe('branch-empty');
+    });
+
+    it('takes the first line of a multi-line reason as the title, and names a closed PR and a marker-only branch in the body', () => {
+      const result = openSlicePr(planless({ carriedWork: false, prs: [{ number: 1089, state: 'CLOSED' }] }), {
+        draft: false,
+        reason: `${reason}\nThe nightly run takes 24 minutes.`,
+      });
+
+      if (isSlicePrRefusal(result)) throw new Error(`expected a decision, got ${result.reason}`);
+      expect(result.title).toBe(reason);
+      expect(result.notice).toBe('marker-only');
+      expect(result.closedPrs).toEqual([1089]);
+      expect(result.body).toContain('#1089');
+      expect(result.body).toContain(MARKER_ONLY_NOTICE);
+    });
+
+    it('ignores the reason for a branch a plan names', () => {
+      const result = openSlicePr(readings({ branch: 'infra/x', branchPrefixes: ['infra'] }), { draft: false, reason });
+
+      if (isSlicePrRefusal(result)) throw new Error('expected a decision');
+      expect(result.title).toBe("The master agent uses the controllers: A slice's PR is opened by the fleet, not by hand");
+      expect(result.body).not.toContain(reason);
     });
   });
 

@@ -2,8 +2,7 @@
  * The environment a prompt file receives from the worker loop, and the part of
  * a `Worker command` that reaches it.
  */
-import { backgroundGateEnv } from './agent-run-env.js';
-import { spawnContractEnv } from './spawn-contract.js';
+import { backgroundGateEnv } from './agent-run-env.ts';
 
 /** The session a prompt resumes or starts; absent for a run that has none, such as the write probe. */
 export interface PromptSession {
@@ -25,6 +24,8 @@ export interface PromptEnvReadings {
   readonly correctionFile?: string;
   /** The heading of the answer the prompt resumes with; omitted, the result carries no `PLOT_CONTINUATION_HEADING`. */
   readonly continuationHeading?: string;
+  /** The heading of the person's amendment the prompt resumes with; omitted, the result carries no `PLOT_AMENDMENT_HEADING`. */
+  readonly amendmentHeading?: string;
   /** Plot's script directory; `''` or omitted, the result carries no `PLOT_SCRIPT_DIR`. */
   readonly scriptDir?: string;
   /** The `Agent settings` file the loop resolved; `''` for none, and the result then carries no `PLOT_AGENT_SETTINGS`. */
@@ -38,8 +39,7 @@ export interface PromptEnvReadings {
  * environment, not from the loop.
  *
  * @param readings - what the loop holds for this prompt.
- * @returns the variables and their values, with {@link backgroundGateEnv} and
- *   {@link spawnContractEnv} included.
+ * @returns the variables and their values, with {@link backgroundGateEnv} included.
  */
 export const promptEnvOf = (readings: PromptEnvReadings): Readonly<Record<string, string>> => ({
   PLOT_BRANCH: readings.branch,
@@ -49,9 +49,9 @@ export const promptEnvOf = (readings: PromptEnvReadings): Readonly<Record<string
     : { PLOT_SESSION_FLAG: readings.session.flag, PLOT_SESSION_ID: readings.session.id }),
   ...(readings.correctionFile === undefined ? {} : { PLOT_CORRECTION_FILE: readings.correctionFile }),
   ...(readings.continuationHeading === undefined ? {} : { PLOT_CONTINUATION_HEADING: readings.continuationHeading }),
+  ...(readings.amendmentHeading === undefined ? {} : { PLOT_AMENDMENT_HEADING: readings.amendmentHeading }),
   ...(readings.scriptDir ? { PLOT_SCRIPT_DIR: readings.scriptDir } : {}),
   ...backgroundGateEnv(),
-  ...spawnContractEnv(),
   ...(readings.agentSettings === '' ? {} : { PLOT_AGENT_SETTINGS: readings.agentSettings }),
 });
 

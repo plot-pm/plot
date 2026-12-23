@@ -1,8 +1,8 @@
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { answered, type PortResult } from '../../port-result.js';
-import type { ActionReceipts } from '../../ports/action-receipts.js';
+import { answered, type PortResult } from '../../port-result.ts';
+import type { ActionReceipts } from '../../ports/action-receipts.ts';
 
 /**
  * Reads receipts from `<repoRoot>/.plot/state/action-receipts/`, the directory

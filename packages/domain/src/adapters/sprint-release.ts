@@ -1,5 +1,5 @@
-import { runProcess } from './run-script.js';
-import { scriptPath, type ShellContext } from './scripts.js';
+import { runProcess } from './run-script.ts';
+import { scriptPath, type ShellContext } from './scripts.ts';
 
 /** The collector that reports every active sprint's `Release:` target and Must-haves. */
 const COLLECTOR = 'plot-sprint-release.sh';

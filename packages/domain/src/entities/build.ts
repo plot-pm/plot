@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { type ShaRun } from '../rules/checks-verdict.ts';
 
 /**
  * What a build run is doing, or how it ended.
@@ -124,86 +125,6 @@ export interface BuildRun {
 }
 
 /**
- * The run for ONE commit, as the CI system reports it.
- *
- * A THIRD SHAPE beside {@link Build} and {@link BuildRun}, and the difference
- * is the sha. `BuildRun` is a branch's history and carries no commit at all —
- * `gh run list --branch` does not report one — so a caller asking *did THIS
- * commit pass* cannot read the answer off it. This carries the sha the run is
- * for, which is the whole reason the question is separate.
- *
- * THE SHA MAY NOT BE THE ONE ASKED ABOUT. A branch with no run for the given
- * commit answers with its newest run instead, and this field says which — a
- * run in flight for a commit the branch has moved past would otherwise report
- * identically to no run at all. Whether a differing sha means *superseded* is
- * the caller's rule; this reports what was found.
- *
- * `status` AND `conclusion` STAY APART. A build awaiting a human click reports
- * `action_required`, and one merely running reports a null conclusion; folding
- * them into one word makes the distinction unrecoverable downstream. Both are
- * the CI system's own words, kept verbatim for the reason `BuildRun` keeps its
- * conclusion verbatim.
- */
-export interface ShaRun {
-  /** The commit this run is for — not necessarily the one asked about. */
-  sha: string;
-  /** What the run is doing, verbatim; `''` where the system did not say. */
-  status: string;
-  /** How it ended, verbatim; null while it is still going. */
-  conclusion: string | null;
-  /** The run's address; `''` renders as plain text. */
-  url: string;
-  /** When it started, ISO-8601 as the system reported it; `''` when absent. */
-  startedAt: string;
-  /** When it ended, ISO-8601, as a job entry of a GitHub Actions run reports it; absent for a run entry and for a job still going. */
-  completedAt?: string;
-  /**
-   * Each job's own conclusion, start/completion time and the verbatim
-   * conclusion of every one of its steps, for a run that concluded `failure`
-   * or `cancelled`; `undefined` where the collector did not report it (a run
-   * still going or that succeeded, or a CI system other than GitHub Actions).
-   *
-   * ABSENT IS NOT EMPTY. A rule reading this field for "every failed job ran
-   * 0 steps" must tell a run with no `jobs` reading apart from a run whose
-   * `jobs` array is empty — the first has not been measured and the second
-   * has been measured as having none, which are different facts.
-   *
-   * STEPS CARRY THEIR OWN CONCLUSION, NOT A COUNT. `runWasNotAcquired` reads
-   * a bare count; `runWasTimedOut` cannot, because GitHub always appends
-   * "Post " cleanup steps that read `success` at job teardown regardless of
-   * why the job was cancelled — measured on three real runs (2026-10-20): a
-   * confirmed `timeout-minutes` cap and a confirmed concurrency supersession
-   * both produced the identical shape `success*, cancelled, skipped*,
-   * success*`. The step fingerprint alone cannot tell them apart; see
-   * `runWasTimedOut` for the elapsed-time reading that does.
-   *
-   * `startedAt`/`completedAt` ARE THAT READING. Both are ISO-8601 as GitHub
-   * reports them, `undefined`/`null` where the job never started or has not
-   * finished, or where a caller building a fixture does not care about timing
-   * — read from the same `gh run view --json jobs` call the step fingerprint
-   * already pays for, never a second API call.
-   *
-   * `name`, `stepNames` AND `exceededTimeLimit` ARE OPTIONAL READINGS.
-   * `stepNames[i]` names the step whose conclusion is `steps[i]`. Each is
-   * `undefined` where the collector did not read it, and `exceededTimeLimit`
-   * is `true` only where the CI system reported that the job hit its own
-   * time limit.
-   */
-  jobs?: readonly {
-    /** The job's name, verbatim; `undefined` where the collector did not read it. */
-    name?: string;
-    conclusion: string | null;
-    startedAt?: string | null;
-    completedAt?: string | null;
-    steps: readonly (string | null)[];
-    /** Each step's name, in the order of `steps`; `undefined` where the collector did not read them. */
-    stepNames?: readonly string[];
-    /** `true` where the CI system reported that the job hit its own time limit; `undefined` where it was not read. */
-    exceededTimeLimit?: boolean;
-  }[];
-}
-
-/**
  * One run of one workflow for a known commit — an entry in the listing
  * `runsForSha` returns.
  *
@@ -225,3 +146,26 @@ export interface WorkflowShaRun extends ShaRun {
    */
   failingJobs?: readonly string[];
 }
+
+/**
+ * One run of another commit that has not concluded, as `blockingRuns` lists it.
+ *
+ * A run a waiting head can queue behind in a concurrency group. It carries the
+ * run's id, because a person cancels a run by id or by its address.
+ */
+export interface BlockingRun {
+  /** The CI system's id for the run, as text. */
+  id: string;
+  /** The commit the run is for. */
+  sha: string;
+  /** The workflow's name; `''` where the CI system did not name it. */
+  workflow: string;
+  /** What the run is doing, verbatim from the CI system. */
+  status: string;
+  /** When it started, ISO-8601 as the CI system reported it; `''` when absent. */
+  startedAt: string;
+  /** The run's address; `''` renders as plain text. */
+  url: string;
+}
+
+export { type ShaRun } from '../rules/checks-verdict.ts';

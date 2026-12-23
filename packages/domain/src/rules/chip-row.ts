@@ -1,7 +1,8 @@
-import { comparableLogin, type Reader } from './ownership.js';
-import { mineCounts, mineDisabledReason, mineHiddenCount, mineStrictControl, type BranchOwnedRow, type MineCounts, type MineMode, type MineStrictControl } from './mine-mode.js';
-import { MY_SPRINT_DISABLED } from './delivery-scope.js';
-import { rowInSprintSelection } from './sprint-selection.js';
+import { comparableLogin, type Reader } from './ownership.ts';
+import { mineCounts, mineDisabledReason, mineHiddenCount, mineStrictControl, type BranchOwnedRow, type MineCounts, type MineMode, type MineStrictControl } from './mine-mode.ts';
+import { MY_SPRINT_DISABLED } from './delivery-scope.ts';
+import { rowInSprintSelection } from './sprint-selection.ts';
+import { sprintIsActive } from './sprint-shown.ts';
 
 /**
  * One toggle chip on the Delivery tab's filter row.
@@ -40,6 +41,12 @@ export interface ActiveSprintReading {
   readonly slug: string;
   /** The sprint's title, shown as its chip's label. */
   readonly title: string;
+  /**
+   * The sprint's `State:`, such as `Planning`. Where given, `chipRow` keeps the
+   * sprint only if `sprintIsActive` accepts it. Absent where the caller passes
+   * Active sprints only.
+   */
+  readonly phase?: string;
 }
 
 /**
@@ -233,10 +240,27 @@ const waitingOnMeChip = (_readings: WaitingOnMeChipReadings): Chip => ({
  * @param readings - what each chip needs, grouped per chip kind.
  * @returns the fixed chips and the per-sprint chips, in display order.
  */
-export const chipRow = (readings: ChipRowReadings): ChipRow => ({
-  mySprint: sprintChip(readings.sprint),
-  mine: mineChip(readings.mine),
-  mineStrict: mineStrictChip(readings.mine),
-  waitingOnMe: waitingOnMeChip(readings.waitingOnMe),
-  perSprint: readings.sprint.sprints.map((sprint) => perSprintChip(readings.sprint, sprint)),
-});
+export const chipRow = (readings: ChipRowReadings): ChipRow => {
+  const sprint = activeOnly(readings.sprint);
+  return {
+    mySprint: sprintChip(sprint),
+    mine: mineChip(readings.mine),
+    mineStrict: mineStrictChip(readings.mine),
+    waitingOnMe: waitingOnMeChip(readings.waitingOnMe),
+    perSprint: sprint.sprints.map((each) => perSprintChip(sprint, each)),
+  };
+};
+
+/**
+ * The sprint readings with every sprint that states a non-Active `phase`
+ * removed, from `sprints` and from `selected`.
+ *
+ * @param readings - the sprint chips' readings.
+ * @returns the readings over the Active sprints.
+ */
+const activeOnly = (readings: SprintChipReadings): SprintChipReadings => {
+  const sprints = readings.sprints.filter((s) => s.phase === undefined || sprintIsActive(s.phase));
+  if (sprints.length === readings.sprints.length) return readings;
+  const kept = new Set(sprints.map((s) => s.slug));
+  return { ...readings, sprints, selected: readings.selected.filter((slug) => kept.has(slug)) };
+};

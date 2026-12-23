@@ -1,5 +1,5 @@
-import type { SprintMemberRecord, SprintRecord } from '../entities/board-readings.js';
-import { SprintStateSchema, sprintGoal, type MoscowTier } from '../entities/sprint.js';
+import type { SprintMemberRecord, SprintRecord } from '../entities/board-readings.ts';
+import { SprintStateSchema, sprintGoal, type MoscowTier } from '../entities/sprint.ts';
 
 /** What the parsers report for a state their schema does not admit. */
 export const UNADMITTED_STATE = 'UNKNOWN';

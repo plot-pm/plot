@@ -1,13 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
-  WorktreeStateSchema,
   ReapRefusalSchema,
   holdsUnlandedWork,
   isOrphan,
-  reapRefusals,
-  isReapable,
   type Worktree,
-} from '../src/index.js';
+} from '../src/entities/worktree.ts';
 
 /**
  * The agent's desk — the only entity that exists as bytes on a disk.
@@ -29,15 +26,7 @@ const desk: Worktree = {
   prunable: false,
 };
 
-/** Everything measured of a finished, landed desk — the reapable baseline. */
-const landed = { workerAlive: false, blockedMarker: false, hasMergedPr: true, defaultBranch: 'main' };
-
 describe('the worktree vocabularies are closed sets', () => {
-  it('names the five lifecycle states', () => {
-    expect(WorktreeStateSchema.options).toEqual(['created', 'occupied', 'finished', 'reapable', 'gone']);
-    expect(WorktreeStateSchema.safeParse('idle').success).toBe(false);
-  });
-
   it('names the eight reap refusals', () => {
     // `unpushed-commits` joined the set when the reaper gained its agent-liveness
     // reading: widening what counts as "not live" widens what is removed, and a
@@ -71,53 +60,3 @@ describe('a tree with no agent is an orphan, not a free desk', () => {
   });
 });
 
-describe('a reap refuses on measurements, never on judgement', () => {
-  it('removes a finished, landed, clean desk', () => {
-    expect(reapRefusals(desk, landed)).toEqual([]);
-    expect(isReapable(desk, landed)).toBe(true);
-  });
-
-  it('refuses a live worker', () => {
-    expect(reapRefusals(desk, { ...landed, workerAlive: true })).toContain('live-worker');
-  });
-
-  it('refuses uncommitted work — one stall left 324 finished lines on the floor', () => {
-    expect(reapRefusals({ ...desk, clean: false }, landed)).toContain('uncommitted-changes');
-  });
-
-  it('refuses a tree holding a PLOT-BLOCKED marker', () => {
-    // A stopped worker owes a person an answer; removing its desk discards the
-    // question.
-    expect(reapRefusals(desk, { ...landed, blockedMarker: true })).toContain('blocked-marker');
-  });
-
-  it('refuses a tree sitting on the default branch', () => {
-    // Its dispatched branch is not checked out, so its state was never
-    // measured — nothing here is evidence about the work.
-    expect(reapRefusals({ ...desk, branch: 'main' }, landed)).toContain('on-default-branch');
-    expect(reapRefusals({ ...desk, isMain: true }, landed)).toContain('on-default-branch');
-  });
-
-  it('refuses a tree whose branch never merged', () => {
-    // Read from a merged PR, never from ancestry: a squash-merge leaves the
-    // branch permanently ahead of main, and ancestry alone cleared 1 of 29
-    // finished trees here while the host cleared the other 28.
-    expect(reapRefusals(desk, { ...landed, hasMergedPr: false })).toContain('no-merged-pr');
-    expect(isReapable(desk, { ...landed, hasMergedPr: false })).toBe(false);
-  });
-
-  it('reports every refusal that applies, not just the first', () => {
-    // An operator seeing only `live-worker` would kill the worker and try
-    // again, learning about the uncommitted work one refusal at a time.
-    const refusals = reapRefusals(
-      { ...desk, clean: false, branch: 'main' },
-      { workerAlive: true, blockedMarker: true, hasMergedPr: false, defaultBranch: 'main' },
-    );
-    // The order is `plot-reap.sh`'s test order, which `reapProblems` now owns:
-    // a marker is asked before the tree is read for dirt. Both were correct
-    // when each function had its own order; one question may only have one.
-    expect(refusals).toEqual([
-      'live-worker', 'blocked-marker', 'uncommitted-changes', 'on-default-branch', 'no-merged-pr',
-    ]);
-  });
-});

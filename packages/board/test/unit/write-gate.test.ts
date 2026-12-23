@@ -1,10 +1,10 @@
 // The loopback predicate, as a value.
 //
-// `test/write-gate.test.mjs` asserts the GATE — that a bound server refuses and
+// `test/write-gate.test.ts` asserts the GATE — that a bound server refuses and
 // spawns nothing. This asserts the DECISION the gate consults, where the exact
 // membership of "loopback" is testable without binding a port.
 import { describe, it, expect } from 'vitest';
-import { writeGate } from '../../src/server/write-gate.js';
+import { writeGate } from '../../src/server/write-gate.ts';
 
 /** An empty env — the state every normal board runs in. */
 const NO_OPT_IN: NodeJS.ProcessEnv = {};

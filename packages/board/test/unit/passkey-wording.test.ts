@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { b64url, fromB64url, refusalWording } from '../../src/app/lib/passkey.js';
+import { b64url, fromB64url, refusalWording } from '../../src/app/lib/passkey.ts';
 
 describe('the passkey page helpers', () => {
   it('words origin-not-local and appends the server\'s reason', () => {

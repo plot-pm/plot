@@ -48,7 +48,7 @@
 - `packages/board/src/server/topics.ts`
 - `packages/board/src/server/index.ts`
 - `packages/board/src/contract/schema.ts`
-- `packages/board/test/board.test.mjs`
+- `packages/board/test/board.test.ts`
 - `.changeset/20260829-sprint-modal.md`
 
 ## Commits

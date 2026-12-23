@@ -9,7 +9,8 @@
  * @concept slice-base
  */
 
-import type { PlanRecord } from '../ports/plan-store.js';
+import type { PlanRecord } from '../ports/plan-store.ts';
+import type { RemoteHeadAnswer } from '../ports/refs.ts';
 
 /** The prefix of a sprint integration branch, as `local-checks-base.ts` names it. */
 export const SPRINT_BRANCH_PREFIX = 'sprint/';
@@ -41,8 +42,17 @@ export interface SprintPlanRead {
 export interface BasedPlan {
   /** The plan, as the plan store parsed it. */
   readonly record: PlanRecord;
-  /** The base branch without `origin/`; `''` for the default branch. */
+  /**
+   * The slice base without `origin/`: where a desk is cut and a slice PR goes;
+   * `''` for the default branch.
+   */
   readonly base: string;
+  /**
+   * The plan's home without `origin/`: where the plan file, its records and
+   * its briefs live; `''` for the default branch. Absent where the caller
+   * read only the base, which then is also the home.
+   */
+  readonly home?: string;
 }
 
 /**
@@ -136,3 +146,150 @@ export const chooseSprintPlans = (candidates: readonly BasedPlan[]): readonly Ba
  */
 export const sliceBaseRef = (base: string, defaultRef: string): string =>
   base.trim() === '' ? defaultRef : `origin/${base.trim()}`;
+
+/** The answer of {@link sliceBaseOf}: a plan's home and its slice base. */
+export type SliceBase =
+  | {
+      readonly kind: 'based';
+      /** Where the plan file, its records and its briefs live, without `origin/`; `''` for the default branch. */
+      readonly home: string;
+      /** Where a desk is cut and a slice PR goes, without `origin/`; `''` for the default branch. */
+      readonly base: string;
+    }
+  | {
+      readonly kind: 'held';
+      /** Where the plan file, its records and its briefs live, without `origin/`; `''` for the default branch. */
+      readonly home: string;
+      readonly reason: 'base-unreadable';
+      /** The branch `Base:` declares; `null` where the plan on its home could not be read. */
+      readonly declared: string | null;
+    };
+
+/** The plan's `Base:` line, as read from the plan file on its home. */
+export type DeclaredBaseReading =
+  /** The plan declares no `Base:`. */
+  | { readonly kind: 'none' }
+  /** The plan declares `Base: <base>`. */
+  | { readonly kind: 'declared'; readonly base: string }
+  /** The plan file on its home could not be read. */
+  | { readonly kind: 'unread' };
+
+/** What {@link sliceBaseOf} decides from. */
+export interface SliceBaseReadings extends PlanBaseReadings {
+  /** The `Base:` line of the plan file on `origin/<home>`. */
+  readonly declared: DeclaredBaseReading;
+  /**
+   * `Refs.remoteHead` of the declared base; `'failed'` where the call failed.
+   * Read only where {@link declared} is `declared`.
+   */
+  readonly baseHead: RemoteHeadAnswer | 'failed' | null;
+}
+
+/**
+ * A plan's home and the branch its slices are cut from.
+ *
+ * The home is {@link planBaseOf}'s answer. The base is the declared base
+ * where the plan declares one, else the home. A declared base whose
+ * `origin/<base>` ref reads `present` answers that base; `absent`, `unknown`
+ * or a failed call holds the slice as `base-unreadable` and never answers the
+ * default branch. A plan file the reader could not read on its home also
+ * holds, with `declared: null`.
+ *
+ * @param readings - where the plan file is held, its `Base:` line and the
+ *   declared base's remote head.
+ * @returns `based` with the home and the base, or `held` with the home, the
+ *   reason and the declared base.
+ */
+export const sliceBaseOf = (readings: SliceBaseReadings): SliceBase => {
+  const home = planBaseOf(readings);
+  const { declared } = readings;
+  if (declared.kind === 'none') return { kind: 'based', home, base: home };
+  if (declared.kind === 'unread') return { kind: 'held', home, reason: 'base-unreadable', declared: null };
+  return readings.baseHead === 'present'
+    ? { kind: 'based', home, base: declared.base }
+    : { kind: 'held', home, reason: 'base-unreadable', declared: declared.base };
+};
+
+/** The base a branch's oldest claim commit records in its `Plot-Base` trailer. */
+export type RecordedBase =
+  /** The trailer names this base, without `origin/`. */
+  | { readonly kind: 'recorded'; readonly base: string }
+  /** No claim commit, or the oldest one carries no trailer. */
+  | { readonly kind: 'none' }
+  /** The branch's commits could not be read. */
+  | { readonly kind: 'unread' };
+
+/**
+ * Parses a `Plot-Base` trailer value into the base it records.
+ *
+ * The value is `<branch>@<sha>`, or `<branch>` where the cut read no sha.
+ *
+ * @param value - the trailer's value.
+ * @returns `recorded` with the part before the last `@`, or the whole value
+ *   where it holds no `@<sha>`; `none` for an empty value.
+ */
+export const recordedBaseOf = (value: string): RecordedBase => {
+  const trimmed = value.trim();
+  if (trimmed === '') return { kind: 'none' };
+  const match = trimmed.match(/^(.+)@[0-9a-fA-F]+$/);
+  return { kind: 'recorded', base: match === null ? trimmed : match[1]!.trim() };
+};
+
+/** What {@link wrongCut} decides from. */
+export interface WrongCutReadings {
+  /** The plan's declared base without `origin/`; `null` for a plan without `Base:`. */
+  readonly declaredBase: string | null;
+  /** Whether the slice's branch exists locally. */
+  readonly branchExists: boolean;
+  /** The base the branch records; read only where the other two require it. */
+  readonly recorded: () => RecordedBase;
+}
+
+/** The verdict of {@link wrongCut}. */
+export type WrongCut = 'ok' | 'base-mismatch' | 'base-unreadable';
+
+/**
+ * Whether an existing local branch was cut from another base than the plan
+ * declares.
+ *
+ * It compares names and never ancestry. A plan without `Base:` and a missing
+ * local branch answer `ok` without asking `recorded`. A recorded base equal
+ * to the declared one answers `ok`, and so does `none`, a branch claimed
+ * before cuts recorded their base.
+ *
+ * @param readings - the declared base, whether the branch exists, and the
+ *   recorded-base reading, asked lazily.
+ * @returns `ok`; `base-mismatch` where the recorded name differs from the
+ *   declared one; `base-unreadable` where the recorded base could not be read.
+ */
+export const wrongCut = (readings: WrongCutReadings): WrongCut => {
+  if (readings.declaredBase === null || !readings.branchExists) return 'ok';
+  const recorded = readings.recorded();
+  if (recorded.kind === 'unread') return 'base-unreadable';
+  if (recorded.kind === 'none') return 'ok';
+  return recorded.base === readings.declaredBase ? 'ok' : 'base-mismatch';
+};
+
+/** The note a held row shows. */
+export const BASE_HOLD_NOTE = 'base-unreadable — edit or remove Base:';
+
+/** The reading {@link baseHoldReading} answers for a held slice. */
+export interface BaseHoldReading {
+  readonly kind: 'held';
+  readonly note: typeof BASE_HOLD_NOTE;
+  readonly dispatch: false;
+}
+
+/**
+ * The Delivery tab's reading of a slice whose declared base is unreadable.
+ *
+ * @param rows - the slice's rows, each with the hold the server carried.
+ * @returns `held`, the note and `dispatch: false` where at least one row
+ *   exists and every row carries `base-unreadable`; `null` otherwise.
+ */
+export const baseHoldReading = (
+  rows: readonly { readonly baseHold?: 'base-unreadable' }[],
+): BaseHoldReading | null =>
+  rows.length > 0 && rows.every((row) => row.baseHold === 'base-unreadable')
+    ? { kind: 'held', note: BASE_HOLD_NOTE, dispatch: false }
+    : null;

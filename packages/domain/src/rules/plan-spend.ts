@@ -1,5 +1,33 @@
-import type { TokenCountsRecord } from '../entities/slice-spend.js';
-import { readSpend, type SpendReadState } from './slice-spend-record.js';
+import type { TokenCountsRecord } from '../entities/token-counts.ts';
+
+/**
+ * What one read of the record found for one branch.
+ *
+ * **`measured` IS A WORD, NOT A BOOLEAN, AND THAT IS THE WHOLE POINT.** A
+ * reader on a machine holding no record must be told *not measured here* rather
+ * than shown a zero: a recorded zero is indistinguishable from a free run, and
+ * a sum over one is wrong in the direction nobody checks.
+ *
+ * - `measured` — a record was found; `latest` carries it.
+ * - `absent` — the record was read and holds nothing for this branch. The run
+ *   may have taken the bound path, may have run on another machine, or may
+ *   never have started.
+ * - `unreadable` — the record itself could not be read. Distinct from `absent`
+ *   for the reason `plot-worker-state.sh` keeps them apart: a failed call and
+ *   an empty result are different answers.
+ */
+export type SpendReadState = 'measured' | 'absent' | 'unreadable';
+
+
+/** What {@link planSpendOf} needs to know of one branch's spend. */
+export interface PlanSpendRead {
+  /** Whether this branch was measured here at all. */
+  state: SpendReadState;
+  /** The branch's total tokens, or null where nothing was measured. */
+  tokens: TokenCountsRecord | null;
+  /** How many SDK sessions (run lines) contributed to `tokens`. */
+  runCount: number;
+}
 
 /**
  * What one of a plan's branches contributed to the sum.
@@ -67,10 +95,8 @@ const noTokens = (): TokenCountsRecord => ({
  * its branches in `## Slices` and a record naming an unlisted branch is not this
  * plan's cost. One record file holds every branch the machine has measured.
  *
- * **LINES AS VALUES, SO NO TRANSCRIPT CAN BE OPENED.** This takes the record's
- * raw lines and a branch list, and reaches nothing. The write at
- * `seal_declaration` exists so no later reader re-derives, and a pure function
- * is how that is enforced rather than claimed.
+ * **READINGS AS VALUES, SO NO TRANSCRIPT CAN BE OPENED.** This takes one
+ * reading per branch and a branch list, and reaches nothing.
  *
  * **THE SUM IS COMPLETE GOING FORWARD AND EMPTY BACKWARD.** A record survives
  * its desk's reap, so the gap is a cold start rather than a property. One
@@ -78,15 +104,14 @@ const noTokens = (): TokenCountsRecord => ({
  * the write site, so the most expensive runs record nothing and the sum is
  * biased LOW in a direction invisible from the records alone.
  *
- * @param lines - the record's raw lines, in file order; null where the record
- *   itself could not be read, which makes every branch `unreadable`.
+ * @param readBranch - what was read of one branch's spend.
  * @param branches - the branches the plan names, in plan order. A branch named
  *   twice is read twice and summed once per naming.
  * @returns the per-counter sums over the measured slices with `tokens` null
  *   where none were, the three counts, and one entry per branch.
  */
-export const planSpend = (
-  lines: readonly string[] | null,
+export const planSpendOf = (
+  readBranch: (branch: string) => PlanSpendRead,
   branches: readonly string[],
 ): PlanSpend => {
   const slices: PlanSpendSlice[] = [];
@@ -97,7 +122,7 @@ export const planSpend = (
   let fromRuns = 0;
 
   for (const branch of branches) {
-    const read = readSpend(lines, branch);
+    const read = readBranch(branch);
     const tokens = read.state === 'measured' ? read.tokens : null;
     slices.push({ branch, state: read.state, tokens });
     if (read.state === 'unreadable') {
@@ -129,7 +154,7 @@ export const planSpend = (
  * slices are the expensive ones — a desk is reaped when its work lands, so
  * absences correlate with success.
  *
- * @param spend - what {@link planSpend} found.
+ * @param spend - what {@link planSpendOf} found.
  * @returns a sentence for a person; never a number where nothing was measured.
  */
 export const planSpendSummary = (spend: PlanSpend): string => {

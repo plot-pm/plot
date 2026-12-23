@@ -1,17 +1,19 @@
 import { z } from 'zod';
 
-import { ChecksSchema, MergeabilitySchema } from './pr.js';
-import { SprintStateSchema } from './sprint.js';
-import { StoryStatusSchema } from './story.js';
-import { TokenCountsSchema } from './slice-spend.js';
-import { PlanStatusSchema, PlanTypeSchema } from '../rules/phase.js';
-import type { HostReach } from '../rules/branch-state.js';
-import type { SpikeUnlicensed } from '../rules/spike.js';
-import type { SpikeCardState } from '../rules/spike-confirm.js';
-import type { TicketLane } from '../rules/ticket-lane.js';
-import type { Verification } from '../rules/verification-record.js';
-import type { PlanState } from '../transitions/plan.js';
-import type { StoryStanding } from '../transitions/story.js';
+import { ChecksSchema, MergeabilitySchema } from './pr.ts';
+import { SprintStateSchema } from './sprint.ts';
+import { StoryStatusSchema } from './story.ts';
+import { TokenCountsSchema } from './token-counts.ts';
+import { PlanStatusSchema, PlanTypeSchema } from '../rules/phase.ts';
+import type { HostReach } from '../rules/branch-state.ts';
+import type { ShapeRefusal } from '../rules/shape-refusal.ts';
+import type { ShapeLetter } from '../rules/plan-shape.ts';
+import type { SpikeUnlicensed } from '../rules/spike.ts';
+import type { SpikeCardState } from '../rules/spike-confirm.ts';
+import type { TicketLane } from '../rules/ticket-lane.ts';
+import type { Verification } from '../rules/verification-record.ts';
+import type { PlanState } from '../transitions/plan.ts';
+import type { StoryStanding } from '../transitions/story.ts';
 
 export type { SpikeCardState, SpikeUnlicensed };
 
@@ -122,6 +124,23 @@ const WorkUnitSchema = z.enum(['slices', 'plans']);
 // plot-state: classification — which record dated the item; each kind of item has its own.
 const SinceEventSchema = z.enum(['opened', 'updated', 'transitioned']);
 
+/** The shape refusal `approve` would answer, in its order. */
+// plot-state: classification — which shape refusal holds; one refusal never becomes another.
+const ShapeRefusalSchema = z.enum([
+  'shape-gates-unrecognised', 'shape-juror-ambiguous', 'shape-juror-unreadable', 'shape-h',
+  'shape-i-slices', 'shape-slice-letter-on-i', 'shape-slice-letter-invalid', 'shape-slice-exception-not-first',
+]);
+same<z.infer<typeof ShapeRefusalSchema>, ShapeRefusal>(true);
+
+/** Why a plan's shape owes a person. */
+// plot-state: classification — which shape fact owes a person; one cause never becomes the other.
+const ShapePersonCauseSchema = z.enum(['shape-disagree', 'shape-o']);
+
+/** A plan's shape letter. */
+// plot-state: classification — which shape a plan or its juror names; one letter never becomes another.
+const ShapeLetterSchema = z.enum(['V', 'A', 'H', 'I', 'O']);
+same<z.infer<typeof ShapeLetterSchema>, ShapeLetter>(true);
+
 /** Why an action is disabled. */
 export const ReasonSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('action-unavailable'), action: ActionKindSchema }),
@@ -130,6 +149,22 @@ export const ReasonSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('awaits-spike'), spike: RefSchema }),
   /** The plan's state does not allow the action; `state` is `null` where the state could not be read. */
   z.object({ kind: z.literal('plan-state'), state: PlanStateSchema.nullable() }),
+  /**
+   * `approve` refuses the plan's shape: the refusal, the plan's slug, and the
+   * `Shape gates` word verbatim for `shape-gates-unrecognised` (`null` for every
+   * other refusal).
+   */
+  z.object({
+    kind: z.literal('shape-refused'), refusal: ShapeRefusalSchema, slug: z.string(), value: z.string().nullable(),
+  }),
+  /**
+   * The plan's shape owes a person: the cause, the author and juror letters
+   * (`null` where none was read), and the plan's slug for the approve command.
+   */
+  z.object({
+    kind: z.literal('shape-person'), cause: ShapePersonCauseSchema,
+    author: ShapeLetterSchema.nullable(), juror: ShapeLetterSchema.nullable(), slug: z.string(),
+  }),
   z.object({ kind: z.literal('linked-from-many-stories'), stories: z.array(RefSchema) }),
   z.object({
     kind: z.literal('lineage-unknown'), relation: LineageRelationSchema, reach: UnknownReachSchema,
@@ -163,6 +198,18 @@ same<z.infer<typeof VerificationSchema>, Verification>(true);
 /** A Delivered plan's verification: its state and the refuted claims it holds. */
 export const VerificationReadingSchema = z.object({ state: VerificationSchema, refuted: z.number() });
 export type VerificationReading = z.infer<typeof VerificationReadingSchema>;
+
+/**
+ * A Delivered plan's refuted badge: `counted` draws the number of refuted
+ * claims, `uncounted` draws a badge with no number, and `none` draws no badge.
+ */
+// plot-state: classification — how one card draws its refuted badge, re-derived from the record every build.
+export const RefutedBadgeKindSchema = z.enum(['none', 'counted', 'uncounted']);
+export type RefutedBadgeKind = z.infer<typeof RefutedBadgeKindSchema>;
+
+/** A Delivered plan's verification on its card: the reading and the kind of its refuted badge. */
+export const VerificationFactSchema = VerificationReadingSchema.extend({ badge: RefutedBadgeKindSchema });
+export type VerificationFact = z.infer<typeof VerificationFactSchema>;
 
 /**
  * The plan that replaces a Superseded plan, as its `Superseded:` record names
@@ -261,7 +308,7 @@ export const CardFactsSchema = z.object({
         /** Why the spike record licenses no branch, on `spike-not-approved`; null otherwise, and null never means licensed. */
         spikeUnlicensed: SpikeUnlicensedSchema.nullable(),
       }).nullable(),
-      verification: VerificationReadingSchema.nullable(),
+      verification: VerificationFactSchema.nullable(),
       /** The plan that replaces this one; `null` where no `Superseded:` record names one, and on every other kind. */
       successor: SuccessorFactSchema.nullable(),
       cost: knownSchema(CostReadingSchema),
@@ -279,13 +326,16 @@ export const CardFactsSchema = z.object({
     /** Handles resolved through `People`; `{ value: [] }` is read and unassigned. */
     assignees: knownSchema(z.array(z.string())),
     /**
-     * Where the assignees come from: the item's own assignment, or the newest
-     * `Started:` record and its ISO date; `null` where nobody is assigned or
-     * the assignees could not be read.
+     * Where the assignees come from: the item's own assignment (`assigned`),
+     * the newest `Started:` record and its ISO date (`started`), or the
+     * declared git author of the commit that added a plan file (`authored`),
+     * which names who wrote the plan and not who took the work up; `null`
+     * where nobody is assigned or the assignees could not be read.
      */
     assignedFrom: z.discriminatedUnion('source', [
       z.object({ source: z.literal('assigned') }),
       z.object({ source: z.literal('started'), at: z.string() }),
+      z.object({ source: z.literal('authored') }),
     ]).nullable(),
     since: z.object({ at: z.string(), event: SinceEventSchema }).nullable(),
     source: z.union([RefSchema, z.object({ path: z.string() })]),

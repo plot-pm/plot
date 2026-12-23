@@ -1,9 +1,35 @@
-import type { Mergeability } from '../entities/pr.js';
-import type { PortResult } from '../port-result.js';
-import type { Worktree } from '../entities/worktree.js';
-import type { ContinueLockReading } from '../rules/continue-lock.js';
-import type { TreePresence } from '../rules/reapable.js';
-import type { CommitReading } from '../rules/sample.js';
+import type { Mergeability } from '../entities/pr.ts';
+import type { PortResult } from '../port-result.ts';
+import type { Worktree } from '../entities/worktree.ts';
+import type { CommitReading } from '../rules/sample.ts';
+
+/**
+ * What a desk's continue lock says now: held by a live call, with its pid and
+ * the milliseconds left before the lock expires, or holding nothing. A missing
+ * file, an unparseable or empty body, an expired lock and a dead holder all
+ * hold nothing.
+ */
+export type ContinueLockReading = { held: true; pid: number; expiresInMs: number } | { held: false };
+
+
+/**
+ * Which conditions a tree can answer at all.
+ *
+ * `present` means a worktree was found and read. `absent` means none exists, so
+ * the four tree-sourced conditions answer `unknown` — the distinction is the
+ * reading, and *nothing was there* is not *nothing was looked at*.
+ *
+ * `vanished` is git's own answer that a listed worktree's directory is gone —
+ * the `prunable` field of `git worktree list --porcelain`. It reads like
+ * `absent` to every condition, because there is equally nothing to measure, and
+ * it is a SEPARATE word because the two say different things to an operator:
+ * `absent` means no desk was ever made, `vanished` means git still lists one
+ * that is not there. Measured 2026-09-06: 3 of 20 worktrees on this estate were
+ * prunable, and the reaper's five refusals could see none of them, since every
+ * one measures something *in* a tree that is not there.
+ */
+export type TreePresence = 'present' | 'absent' | 'vanished';
+
 
 /**
  * Reads the worktrees on this machine — the DERIVED source of truth about desks.
@@ -76,43 +102,17 @@ export interface Trees {
    */
   markers(path: string, prefix: string): Promise<PortResult<readonly string[]>>;
 
-  /**
-   * Lists the paths a worktree holds on the floor, leftovers dropped.
-   *
-   * The DIRTY PATHS, where {@link isClean} answers only whether there are any.
-   * A monitor comparing two passes needs to know *what* moved, and a boolean
-   * that flips from false to false says nothing across a rename.
-   *
-   * The filter is the operation's reason for existing rather than a
-   * convenience on top of it. Three exclusions apply — Plot's own
-   * `.plot-worker.` records, editor leftovers (`.tmp1`, `.swp`, `.orig`,
-   * `.rej`, `.bak`), and tool scratch directories (`.playwright-mcp`,
-   * `.plot/agents`, `.plot/state`, `.omc/state`). A worker monitor appends its
-   * findings to a file INSIDE the worktree it watches, so an unfiltered
-   * listing would show the monitor's own writing and no two passes could ever
-   * agree.
-   *
-   * Two of the three exclusions match on a nested path, which is why this is
-   * not {@link markers}: that one lists a directory's own entries by name
-   * prefix and cannot see into `.plot/state` at all.
-   *
-   * @param path - the worktree's absolute path.
-   * @returns the paths, relative to the worktree, without their status codes.
-   */
-  dirtyPaths(path: string): Promise<PortResult<readonly string[]>>;
 
   /**
    * Lists the uncommitted paths a desk holds, counted as unlanded work, each
    * still carrying its two-byte `git status --porcelain` status code.
    *
-   * NOT {@link dirtyPaths}, which strips the status code for a monitor
-   * comparing two passes. The reaper's refusal text names the status a
+   * The reaper's refusal text names the status a
    * person would see running `git status` themselves — `?? half-done.txt`,
    * not `half-done.txt` — so this keeps what that reading drops. The
    * exclusions differ too: Plot's own `.plot/state` pulse fixture and two
-   * named cleanup files, read from the worktree's own `build.mjs` for
-   * generated bundles, rather than {@link dirtyPaths}'s worker-record and
-   * editor-leftover patterns.
+   * named cleanup files, read from the worktree's own `build.ts` for
+   * generated bundles.
    *
    * @param path - the worktree's absolute path.
    * @returns the porcelain lines, status code and path together.
@@ -133,8 +133,7 @@ export interface Trees {
    * Lists the changed and untracked paths a checkout holds under the given
    * pathspecs, with nothing filtered out.
    *
-   * {@link dirtyPaths} drops generated bundles and leftovers; this operation
-   * reads `git status --porcelain --untracked-files=all` as it stands, so a
+   * Reads `git status --porcelain --untracked-files=all` as it stands, so a
    * modified generated bundle is listed.
    *
    * @param path - the checkout's absolute path.
@@ -157,36 +156,7 @@ export interface Trees {
    */
   locked(path: string): Promise<PortResult<boolean>>;
 
-  /**
-   * Seconds since the newest thing in a desk's tree changed.
-   *
-   * The newest of HEAD's committer time, each dirty path's mtime, and the
-   * mtime of each dirty path's parent below the desk root. The root's own
-   * mtime is never read: the loop rewrites its `.plot-worker.*` records there,
-   * so reading it would make the loop's bookkeeping look like tree activity.
-   *
-   * @param path - the worktree's absolute path.
-   * @returns the quiet seconds, never negative; null where there is nothing to
-   *   read — no directory, or no commit and nothing on the floor. A failure to
-   *   observe is not a long silence.
-   */
-  quietSeconds(path: string): Promise<PortResult<number | null>>;
 
-  /**
-   * Seconds since the newest of the desk's live signals changed: the pass
-   * file `.plot-worker.pass`, the AgentMonitor file
-   * `.plot-worker.monitor.agent.jsonl`, the HEAD commit, and the worker log
-   * `.plot-worker.log`.
-   *
-   * These are records {@link quietSeconds} leaves out: a worker inside a long
-   * prompt run or test run writes no tracked file while its loop and monitor
-   * still move.
-   *
-   * @param path - the worktree's absolute path.
-   * @returns the seconds, never negative; null where none of the four signals
-   *   exists or can be read.
-   */
-  logQuietSeconds?(path: string): Promise<PortResult<number | null>>;
 
   /**
    * Whether the branch carries work the agent committed.
@@ -279,17 +249,6 @@ export interface Trees {
    * @returns the branch name, or `''` where HEAD is detached.
    */
   currentBranchSync(path: string): PortResult<string>;
-
-  /**
-   * Names the email git commits under in a checkout — its `user.email`.
-   *
-   * Asked by path because git resolves the value per checkout: an
-   * `includeIf` can set it for one directory and not another.
-   *
-   * @param path - the checkout's absolute path.
-   * @returns the email; `failed` where git has none configured.
-   */
-  userEmail(path: string): Promise<PortResult<string>>;
 
   /**
    * Forgets the worktrees whose directories are gone.
@@ -471,9 +430,24 @@ export interface Trees {
    *
    * @param branch - the branch name, without a remote prefix.
    * @param expectedTip - the branch's tip as the caller last read it.
-   * @returns nothing; a failure means the lease was stale or git refused.
+   * @returns nothing; a failure means the lease was stale or git refused, and
+   *   carries the push's stderr as `reason` where git wrote any.
    */
   deleteRemoteBranch(branch: string, expectedTip: string): Promise<PortResult<void>>;
+
+  /**
+   * Deletes this clone's remote-tracking ref for a branch.
+   *
+   * `git update-ref -d refs/remotes/origin/<branch>`. A successful
+   * {@link Trees.deleteRemoteBranch} removes the ref itself; a push that the
+   * host answered with an error after it landed does not, and a later local
+   * read of `origin/<branch>` would still see the branch.
+   *
+   * @param branch - the branch name, without a remote prefix.
+   * @returns nothing; a ref that does not exist is not a failure. A failure
+   *   means git refused, and carries git's stderr as `reason`.
+   */
+  dropRemoteTracking(branch: string): Promise<PortResult<void>>;
 
   /**
    * The commits on a checkout's `HEAD` that no remote-tracking ref holds,
@@ -515,7 +489,7 @@ export interface Trees {
    * **STEPS, IN THE SHELL'S OWN ORDER:** the previous slice's declaration and
    * correction file are removed (Plot's own bookkeeping, not the work the
    * guard protects); every generated bundle path the desk's own
-   * `packages/board/build.mjs` declares — the set `bundle_paths`
+   * `packages/board/build.ts` declares — the set `bundle_paths`
    * (`plot-desk-dirt.sh`) reads — is restored from `HEAD` where `HEAD` holds
    * it, or removed where it does not; the base is checked out DETACHED; the
    * branch is created or re-attached.
@@ -525,11 +499,17 @@ export interface Trees {
    * that path is `checkoutYield`'s (`rules/checkout-yield.ts`), reached today
    * through `plot-checkout-yield.mjs`, and is out of this write's contract.
    *
+   * **TWO STEPS REFUSE, AND THE REASON NAMES WHICH.** `checkout --detach
+   * <base>` refusing answers `failed` with that step's stderr; both branch
+   * checkouts refusing answers `failed` with the stderr of the second,
+   * `checkout <branch>`. The reason is the first non-blank stderr line, at most
+   * 200 characters, and is absent where git wrote none.
+   *
    * @param path - the worktree to reset, absolute.
    * @param branch - the branch to check it out onto.
    * @param base - what the branch is cut from when it does not exist locally.
    * @returns nothing; a failure means the checkout was refused — never a
-   *   destructive fallback.
+   *   destructive fallback — and carries git's cause as its `reason`.
    */
   resetOnto(path: string, branch: string, base: string): Promise<PortResult<void>>;
 
@@ -543,9 +523,25 @@ export interface Trees {
    *
    * @param path - the checkout to commit in, absolute.
    * @param message - the commit message.
+   * @param trailers - trailers to add, each `<token>: <value>`, passed as
+   *   `--trailer`; absent or empty for none.
    * @returns nothing; a failure means git refused the commit.
    */
-  commit(path: string, message: string): Promise<PortResult<void>>;
+  commit(path: string, message: string, trailers?: readonly string[]): Promise<PortResult<void>>;
+
+  /**
+   * The `Plot-Base` trailer of a local branch's oldest claim commit.
+   *
+   * Reads the commits of `origin/<default>..<branch>`, oldest first, and takes
+   * the first empty claim marker (`isEmptyClaim`) whose subject names `<branch>`.
+   *
+   * @param path - a checkout of the repository, absolute.
+   * @param branch - the local branch to read.
+   * @returns the trailer's value; `''` where no claim commit exists or the
+   *   oldest one carries no trailer; `failed` where the commits could not be
+   *   read.
+   */
+  claimBaseTrailer(path: string, branch: string): Promise<PortResult<string>>;
 
   /**
    * Pushes a branch to `origin` from a checkout, setting the upstream.
@@ -629,7 +625,8 @@ export interface Trees {
    * Merges a ref into the checkout's branch with a merge commit where the
    * histories differ.
    *
-   * `git -C <path> -c user.name=<who> merge --no-edit <ref>`. On a conflict the
+   * `git -C <path> merge --no-edit <ref>`, with the author and committer set
+   * to `<who>` at `plot@localhost` through the environment. On a conflict the
    * merge is aborted, so the worktree is as it was, and the answer lists the
    * conflicting paths.
    *

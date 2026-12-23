@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { storyDateText } from '../src/index.js';
+import { storyDateText } from '../src/index.ts';
 
 const now = new Date('2026-10-15T12:00:00Z');
 

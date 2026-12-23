@@ -1,8 +1,8 @@
-import type { PrIndex } from '../entities/pr-index.js';
-import { SLICE_STATES, SLICE_STATE_WORDS, type NotStartedHold, type SliceState, type SliceStateCounts } from './slice-states.js';
-import { phaseAccent } from './workflow-phases.js';
-import { storyDateText } from './story-date.js';
-import { pill, type StatusPill } from './status-pill.js';
+import type { PrIndexRow } from '../entities/pr-row.ts';
+import { SLICE_STATES, SLICE_STATE_WORDS, type NotStartedHold, type SliceState, type SliceStateCounts } from './slice-states.ts';
+import { phaseAccent } from './workflow-phases.ts';
+import { storyDateText } from './story-date.ts';
+import { pill, type StatusPill } from './status-pill.ts';
 
 /** What the PR index says about a merged slice: the PR that landed it, or a commit the plan names. */
 export interface MergedFact {
@@ -21,7 +21,10 @@ export interface MergedFact {
  * @param index - the PR index, or `null` where none was read.
  * @returns the newest MERGED row's PR number and merge time among the branches. `undefined` where the index is missing or `complete: false`, or holds no MERGED row for any branch: the index supplies merged answers only and never says none.
  */
-export const mergedFactOf = (branches: readonly string[], index: PrIndex | null): MergedFact | undefined => {
+export const mergedFactOf = (
+  branches: readonly string[],
+  index: { readonly complete: boolean; readonly rows: readonly PrIndexRow[] } | null,
+): MergedFact | undefined => {
   if (index === null || !index.complete) return undefined;
   const rows = index.rows.filter((r) => r.state.toUpperCase() === 'MERGED' && !r.draft && branches.includes(r.head));
   const newest = rows.reduce<(typeof rows)[number] | undefined>(
@@ -86,12 +89,28 @@ export interface StripSegment {
 /**
  * The strip of one plan: the five states in order, empty ones omitted.
  *
+ * The board draws the strip in the form `planStripForm` gives: one segment per slice up to `STRIP_SEGMENT_MAX` counted slices, one proportional fill per state above.
+ *
  * @param slices - the plan's slices.
  * @returns the segments. Their counts add up to the plan's counted slices; a slice with an unread state is outside them.
  */
 export const planStrip = (slices: readonly PlanSliceFact[]): StripSegment[] =>
   SLICE_STATES.map((state) => ({ state, count: slices.filter((s) => s.state === state).length }))
     .filter((segment) => segment.count > 0);
+
+/** The most counted slices a strip draws as one segment each. At 4 px a segment and 2 px gaps, 12 segments take 70 px. */
+export const STRIP_SEGMENT_MAX = 12;
+
+/** The form of a plan's strip: one segment per slice, or one proportional fill per state. */
+export type PlanStripForm = 'segments' | 'proportional';
+
+/**
+ * The form of a plan's strip.
+ *
+ * @param counted - the plan's counted slices; a slice with an unread state is not counted.
+ * @returns `segments` for at most `STRIP_SEGMENT_MAX` counted slices, `proportional` above.
+ */
+export const planStripForm = (counted: number): PlanStripForm => (counted <= STRIP_SEGMENT_MAX ? 'segments' : 'proportional');
 
 /**
  * The strip's wording: `N / M delivered`, or `progress not read` where no slice of the plan has a reading.
@@ -243,6 +262,8 @@ export interface PlanRowFacts {
   /** The plan's Owner handle, or `''`. */
   readonly owner: string;
   readonly strip: StripSegment[];
+  /** The form the strip draws in, from `planStripForm` over the counted slices. */
+  readonly stripForm: PlanStripForm;
   readonly stripText: string;
   readonly lines: PlanSliceLine[];
   /** Slices with no reading, counted apart from the strip. */
@@ -277,6 +298,7 @@ export const planRowFacts = (plan: string, owner: string, slices: readonly PlanS
     plan,
     owner,
     strip: planStrip(slices),
+    stripForm: planStripForm(slices.filter((s) => s.state !== 'unread').length),
     stripText: stripText(slices),
     lines: releasePlanSlices(slices, readings.now),
     unread: slices.filter((s) => s.state === 'unread').length,

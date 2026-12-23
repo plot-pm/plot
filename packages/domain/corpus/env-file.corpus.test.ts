@@ -5,8 +5,8 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { envFileCandidates, pickEnvFile, readEnvVar, type EnvFileRead } from '../src/rules/env-file.js';
-import { compareField, describingAs, type Disagreement } from './compare.js';
+import { envFileCandidates, pickEnvFile, readEnvVar, type EnvFileRead } from '../src/rules/env-file.ts';
+import { compareField, describingAs, type Disagreement } from './compare.ts';
 
 /**
  * Do `readEnvVar` and `pickEnvFile` answer what `plot-host.sh`'s

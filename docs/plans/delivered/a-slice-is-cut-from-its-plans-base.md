@@ -1,0 +1,1 @@
+../2026-12-14-a-slice-is-cut-from-its-plans-base.md

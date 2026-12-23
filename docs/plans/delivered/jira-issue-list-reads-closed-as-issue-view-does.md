@@ -1,0 +1,1 @@
+../2026-12-08-jira-issue-list-reads-closed-as-issue-view-does.md

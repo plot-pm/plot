@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  actionEntry,
+  controllerEndpoint,
   controllerGateArm,
+  controllerRefusalText,
   controllerRefusal,
   finalControllerRefusal,
+  hasNoReceipt,
+  isFinalHttpAction,
+  isWorkAction,
+  type ControllerAction,
   type ControllerGateReadings,
   mayRunController,
   mergeCalls,
@@ -13,10 +20,10 @@ import {
   unpinnedMergeRefusal,
   withoutMessageSinks,
   withoutQuotedHeredocs,
-} from '../src/rules/controller-gate.js';
-import { controllerHttpAction, controllerInvocation } from '../src/rules/ci-suite.js';
-import { prPersonHold } from '../src/rules/pr-hold-person.js';
-import type { PrHoldReading } from '../src/entities/pr-hold-person.js';
+} from '../src/rules/controller-gate.ts';
+import { controllerHttpAction, controllerInvocation } from '../src/rules/ci-suite.ts';
+import { prPersonHold } from '../src/rules/pr-hold-person.ts';
+import type { PrHoldReading } from '../src/entities/pr-hold-person.ts';
 
 describe('withoutQuotedHeredocs', () => {
   it('blanks the body of a single-quoted heredoc and keeps the opener, the terminator and every line', () => {
@@ -267,6 +274,9 @@ describe('controllerInvocation reads plot-ask.mjs and the gated HTTP routes', ()
     ['release-hold-lift', 'curl -X POST http://localhost:4000/api/release-hold-lift'],
     ['pr-hold', 'curl -X POST http://localhost:4000/api/pr-hold'],
     ['pr-hold-lift', 'curl -X POST http://localhost:4000/api/pr-hold-lift'],
+    ['amend', 'curl -X POST http://localhost:4000/api/amend'],
+    ['edit-hold', 'curl -X POST http://localhost:4000/api/edit-hold'],
+    ['edit-hold-lift', 'curl -X POST http://localhost:4000/api/edit-hold-lift'],
   ])('answers %s for a POST to its route', (action, command) => expect(controllerInvocation(command)).toBe(action));
 
   it('reads /api/pr-hold-lift as pr-hold-lift, never as /api/pr-hold', () => {
@@ -275,9 +285,18 @@ describe('controllerInvocation reads plot-ask.mjs and the gated HTTP routes', ()
     expect(mayRunController('curl -X POST http://localhost:4000/api/pr-hold')).toBe(true);
   });
 
+  it('reads /api/edit-hold-lift as edit-hold-lift, never as /api/edit-hold', () => {
+    expect(controllerHttpAction('curl -X POST http://localhost:4000/api/edit-hold-lift -d \'{"branch":"bug/x"}\'')).toBe('edit-hold-lift');
+    expect(controllerHttpAction('curl --json \'{"branch":"bug/x","reason":"r"}\' http://localhost:4000/api/edit-hold')).toBe('edit-hold');
+    expect(mayRunController('curl -X POST http://localhost:4000/api/edit-hold')).toBe(true);
+    expect(mayRunController('curl -X POST http://localhost:4000/api/amend')).toBe(true);
+  });
+
   it.each([
     ['a GET of /api/pr-hold', 'curl http://localhost:4000/api/pr-hold'],
     ['a GET of /api/pr-hold-lift', 'curl -X GET http://localhost:4000/api/pr-hold-lift'],
+    ['a GET of /api/amend', 'curl http://localhost:4000/api/amend'],
+    ['a GET of /api/edit-hold', 'curl http://localhost:4000/api/edit-hold'],
   ])('does not refuse %s', (_label, command) => {
     expect(controllerInvocation(command)).toBeNull();
     expect(controllerHttpAction(command)).toBeNull();
@@ -418,13 +437,6 @@ describe('finalControllerRefusal', () => {
     expect(bundle).not.toContain('Call the controller instead:\n      POST /api/release');
   });
 
-  it('names the board button and the restart bundle for restart, with no receipt bypass', () => {
-    const text = finalControllerRefusal('restart', dir);
-    expect(text).toContain('POST /api/restart');
-    expect(text).toContain(`node ${dir}/board/plot-restart-command.mjs <branch>`);
-    expect(text).not.toContain('plot-state-receipt.sh');
-  });
-
   it('names the board button and the needs-design bundle for needs-design, with no receipt bypass', () => {
     const text = finalControllerRefusal('needs-design', dir);
     expect(text).toContain('POST /api/needs-design');
@@ -443,21 +455,6 @@ describe('finalControllerRefusal', () => {
     const text = finalControllerRefusal('story-status', dir);
     expect(text).toContain('POST /api/story-status');
     expect(text).toContain(`node ${dir}/board/plot-story-status.mjs <slug> <status>`);
-    expect(text).not.toContain('plot-state-receipt.sh');
-  });
-
-  it('names the board button and the loose-delete bundle for loose-delete, with no receipt bypass', () => {
-    const text = finalControllerRefusal('loose-delete', dir);
-    expect(text).toContain('POST /api/loose-delete');
-    expect(text).toContain(`node ${dir}/board/plot-loose-delete-command.mjs <branch>`);
-    expect(text).not.toContain('plot-state-receipt.sh');
-    expect(text).not.toContain('plot-restart-command');
-  });
-
-  it.each(['release-hold', 'release-hold-lift'] as const)('names the board button and plot-ask %s, with no receipt bypass', (action) => {
-    const text = finalControllerRefusal(action, dir);
-    expect(text).toContain(`POST /api/${action} {"sha"`);
-    expect(text).toContain(`node ${dir}/board/plot-ask.mjs ${action} <sha>`);
     expect(text).not.toContain('plot-state-receipt.sh');
   });
 
@@ -643,16 +640,11 @@ describe('the refusal texts', () => {
   });
 
   it('no controller refusal says where the board is not running', () => {
-    for (const action of ['dispatch', 'approve', 'deliver', 'release', 'restart', 'release-approve'] as const) {
+    for (const action of ['approve', 'deliver', 'release', 'release-approve'] as const) {
       const text = controllerRefusal(action, dir);
       expect(text).not.toContain('board is not running');
       expect(text).toContain(action === 'release' ? 'From a shell, run these as TWO calls' : 'Or, if you accept the bypass');
     }
-  });
-
-  it('names the bundle for dispatch and restart, and the branch for restart', () => {
-    expect(controllerRefusal('dispatch', dir)).toContain(`node ${dir}/board/plot-dispatch-command.mjs <slug>`);
-    expect(controllerRefusal('restart', dir)).toContain(`node ${dir}/board/plot-restart-command.mjs <branch>`);
   });
 
   it('names plot-ask.mjs for release-approve, which has no script and no route', () => {
@@ -749,5 +741,57 @@ describe('controllerGateArm', () => {
 
   it('allows an unnamed call with no repository root', () => {
     expect(controllerGateArm({ ...base, named: false, unattended: true, underDesk: true, where: { rootOk: false, linked: false, rootHoldsMarker: false } })).toBe('allow');
+  });
+});
+
+describe('actionEntry', () => {
+  const PUBLIC: readonly ControllerAction[] = ['approve', 'deliver', 'release', 'release-approve', 'release-finish', 'needs-design', 'supersede', 'story-status', 'pr-hold', 'pr-hold-lift'];
+  const WORK: readonly ControllerAction[] = ['dispatch', 'restart', 'loose-delete', 'amend', 'route-decide', 'ticket-plan-retry', 'release-hold', 'release-hold-lift', 'edit-hold', 'edit-hold-lift'];
+
+  it.each(PUBLIC)('answers %s from the public entry', (action) => {
+    expect(actionEntry(action)).toBe('public');
+  });
+
+  it.each(WORK)('answers %s from the work entry', (action) => {
+    expect(actionEntry(action)).toBe('work');
+  });
+
+  it('gives no receipt escape to the final script actions, and one to the receipt actions', () => {
+    for (const action of ['dispatch', 'approve', 'deliver', 'release', 'release-approve', 'restart'] as const) expect(hasNoReceipt(action)).toBe(false);
+    for (const action of ['loose-delete', 'needs-design', 'amend', 'edit-hold', 'pr-hold'] as const) expect(hasNoReceipt(action)).toBe(true);
+  });
+
+  it('refuses every gated HTTP route but dispatch, approve, deliver and release-approve with no receipt escape', () => {
+    for (const action of ['dispatch', 'approve', 'deliver', 'release-approve'] as const) expect(isFinalHttpAction(action)).toBe(false);
+    for (const action of ['release', 'restart', 'story-status', 'ticket-plan-retry', 'edit-hold-lift'] as const) expect(isFinalHttpAction(action)).toBe(true);
+  });
+});
+
+describe('the work actions', () => {
+  const dir = '/plugins/plot/skills/plot/scripts';
+
+  it('names the work actions and no public one', () => {
+    for (const action of ['dispatch', 'restart', 'loose-delete', 'amend'] as const) expect(isWorkAction(action)).toBe(true);
+    for (const action of ['approve', 'deliver', 'release', 'pr-hold'] as const) expect(isWorkAction(action)).toBe(false);
+  });
+
+  it("names each action's button request", () => {
+    expect(controllerEndpoint('restart')).toBe('POST /api/restart {"branch":"<branch>"}');
+    expect(controllerEndpoint('release-approve')).toBe('plot-ask.mjs release-approve <pr> <sha>');
+  });
+
+  it('prints the work command it is given, and the branch as the receipt subject for restart', () => {
+    const text = controllerRefusalText('restart', dir, false, ['      the restart command']);
+    expect(text).toContain('plot-controller-gate: plot-dispatch.sh is a controller-owned action.');
+    expect(text).toContain('      the restart command');
+    expect(text).toContain('--unowned-action restart <branch> "<reason>"');
+    expect(text).not.toContain('POST /api/restart');
+  });
+
+  it('names the slug as the receipt subject for dispatch with no work command', () => {
+    const text = controllerRefusalText('dispatch', dir, false, null);
+    expect(text).toContain('      POST /api/dispatch {"slug":"<slug>"}');
+    expect(text).toContain('/plot-dispatch asks it');
+    expect(text).toContain('--unowned-action dispatch <slug> "<reason>"');
   });
 });

@@ -7,7 +7,7 @@ import {
   offersReleaseClaim,
   type QuietBranchReadings,
   type QuietKind,
-} from '../src/index.js';
+} from '../src/index.ts';
 
 /**
  * `quiet` — the four things the classifier's fallthrough was calling one thing.

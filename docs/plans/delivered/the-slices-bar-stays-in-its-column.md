@@ -1,0 +1,1 @@
+../2026-12-09-the-slices-bar-stays-in-its-column.md

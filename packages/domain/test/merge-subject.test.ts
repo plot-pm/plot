@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carriesMergeOf, mergeDetectOf, mergedBySubject, subjectsConform } from '../src/rules/merge-subject.js';
+import { carriesMergeOf, mergeDetectOf, mergedBySubject, subjectsConform } from '../src/rules/merge-subject.ts';
 
 /**
  * The two forms the host adapter holds, written out here rather than imported.

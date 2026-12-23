@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { planStoreRef } from '../src/adapters/plan-store/plan-store-ref.js';
-import { refsFixture } from '../src/adapters/refs/refs-fixture.js';
-import { shellContext } from '../src/adapters/scripts.js';
-import { failed, isAnswered } from '../src/port-result.js';
-import type { TreeBlob } from '../src/ports/refs.js';
-import { readPlanningClonePlans, type PlanningCloneSource } from '../src/workflows/planning-clone-plans.js';
+import { planStoreRef } from '../src/adapters/plan-store/plan-store-ref.ts';
+import { refsFixture } from '../src/adapters/refs/refs-fixture.ts';
+import { shellContext } from '../src/adapters/scripts.ts';
+import { failed, isAnswered } from '../src/port-result.ts';
+import type { TreeBlob } from '../src/ports/refs.ts';
+import { readPlanningClonePlans, type PlanningCloneSource } from '../src/workflows/planning-clone-plans.ts';
 
 const REPO_ROOT = new URL('../../..', import.meta.url).pathname;
 

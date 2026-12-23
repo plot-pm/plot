@@ -1,6 +1,14 @@
-import type { PortResult } from '../port-result.js';
-import type { FleetReading } from '../entities/fleet.js';
-import type { RemoteTipReading } from '../rules/checks-verdict.js';
+import type { PortResult } from '../port-result.ts';
+import type { PulsePlan } from '../entities/fleet.ts';
+import type { RemoteTipReading } from '../rules/checks-verdict.ts';
+
+/** What one plan walk read: every plan that names a branch, and the revision it read them from. */
+export interface Pulse {
+  /** Each plan that names at least one branch, with its slices and their branches. */
+  plans: PulsePlan[];
+  /** The short commit of the revision the walk read the plans from, or `'unknown'`; absent where the reader does not say. */
+  read_ref?: string;
+}
 
 /**
  * Whether a branch's work is on the default branch.
@@ -267,6 +275,27 @@ export interface Refs {
   resolve(ref: string): Promise<PortResult<string>>;
 
   /**
+   * The commit a checkout's `HEAD` names.
+   *
+   * @param dir - a directory inside the checkout to read; another tree of the
+   *   repository included.
+   * @returns the full sha; `unaskable` where `dir` lies in no repository;
+   *   `failed` where `HEAD` names no commit.
+   */
+  headOf(dir: string): Promise<PortResult<string>>;
+
+  /**
+   * One git configuration value, as the repository reads it: its own setting,
+   * then the user's and the system's.
+   *
+   * @param key - the configuration key, such as `user.name`.
+   * @returns the value; `null` where no level sets the key; `unaskable` where
+   *   the directory lies in no repository; `failed` where git could not read
+   *   the configuration.
+   */
+  configValue(key: string): Promise<PortResult<string | null>>;
+
+  /**
    * The best common ancestor of two revisions.
    *
    * **NOT {@link Refs.contains} or {@link Refs.isMergedByAncestry}.** Both of
@@ -490,7 +519,7 @@ export interface Refs {
    *
    * @returns the pulse, as the scan derives it from git alone.
    */
-  pulse(): Promise<PortResult<FleetReading>>;
+  pulse(): Promise<PortResult<Pulse>>;
 
 
   /**
@@ -779,6 +808,23 @@ export interface Refs {
    *   author name, as git's `%an` reports it.
    */
   planAuthors(ref: string, dir: string): Promise<PortResult<ReadonlyMap<string, string>>>;
+
+  /**
+   * The author of the commit that added each file under a directory inside
+   * one range: the commits `tip` holds and `base` does not.
+   *
+   * A file renamed inside the range maps to the author who added its original
+   * path, as {@link planAuthors} reads it. A file whose adding commit lies
+   * outside the range is absent from the answer.
+   *
+   * @param base - the revision the range excludes, such as `origin/main`.
+   * @param tip - the revision the range walks, such as `origin/idea/x`.
+   * @param dir - the directory, relative to the repository root.
+   * @returns each file's repository-relative path to its adding commit's
+   *   author name, as git's `%an` reports it. A failure where either revision
+   *   cannot be read.
+   */
+  branchPlanAuthors(base: string, tip: string, dir: string): Promise<PortResult<ReadonlyMap<string, string>>>;
 
   /**
    * The newest commit on a ref's first-parent line that added a file.

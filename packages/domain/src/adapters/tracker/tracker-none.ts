@@ -1,7 +1,7 @@
-import type { Issue } from '../../entities/issue.js';
-import type { LimitReading } from '../../entities/limit.js';
-import { unaskable, type PortResult } from '../../port-result.js';
-import type { ClosedIssues, IssueCloseOutcome, IssueCommentOutcome, IssueLabelOutcome, IssueOpenOutcome, IssueRead, PlanStateOutcome, StatusOutcome, Tracker, TrackerConfig, TrackerSpender, VersionRead } from '../../ports/tracker.js';
+import type { Issue } from '../../entities/issue.ts';
+import type { LimitReading } from '../../entities/limit.ts';
+import { unaskable, type PortResult } from '../../port-result.ts';
+import type { ClosedIssues, IssueCloseOutcome, IssueCommentOutcome, IssueLabelOutcome, IssueOpenOutcome, IssueRead, PlanStateOutcome, StatusOutcome, Tracker, TrackerConfig, TrackerSpender, VersionRead } from '../../ports/tracker.ts';
 
 /**
  * A tracker a repository never declared.

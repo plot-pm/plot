@@ -1,8 +1,8 @@
-import { answered, failed } from '../../port-result.js';
-import type { PortResult } from '../../port-result.js';
-import type { HostRefusal } from '../../ports/host.js';
-import type { BitbucketApi } from './bitbucket-api.js';
-import type { GithubApi } from './github-api.js';
+import { answered, failed } from '../../port-result.ts';
+import type { PortResult } from '../../port-result.ts';
+import type { HostRefusal } from '../../ports/host.ts';
+import type { BitbucketApi } from './bitbucket-api.ts';
+import type { GithubApi } from './github-api.ts';
 
 /** The in-process read of the restrictions a host holds on one branch. */
 export interface HostProtection {

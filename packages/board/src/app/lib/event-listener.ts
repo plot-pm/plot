@@ -2,14 +2,21 @@ import {
   PAGE_REFETCH_WINDOW_MS,
   ruleEventWindow,
   ruleWelcome,
+  streamReopenDelay,
   type EventWindow,
   type WelcomeState,
 } from '@plot-pm/domain';
+import { boardScoped, boardUrl } from './board-path.ts';
 
 /** The slice of `EventSource` the listener uses, so a test can substitute one. */
 export interface EventSourceLike {
   onmessage: ((event: unknown) => void) | null;
   onerror: ((event: unknown) => void) | null;
+  /**
+   * `EventSource.readyState`: 0 `CONNECTING`, 1 `OPEN`, 2 `CLOSED`. The
+   * listener reads it on an error, and reopens only a source at `CLOSED`.
+   */
+  readonly readyState: number;
   close(): void;
 }
 
@@ -32,9 +39,6 @@ export interface EventListenerOptions {
   /** The least gap between two refetches; defaults to {@link PAGE_REFETCH_WINDOW_MS}. */
   windowMs?: number;
 }
-
-const EVENTS_URL = '/api/events';
-const SHARE_NAME = 'plot-board-events';
 
 /**
  * Whether a page in this visibility state holds a stream and polls.
@@ -105,23 +109,39 @@ export const pollWhileShown = (page: PageLike | undefined, poll: () => void, ms:
  * the stream. Closing a tab that still waits aborts its lock request, so the
  * browser never grants the lock to it. A browser without either API gets a
  * stream of its own.
+ *
+ * The lock and the channel are per origin, so under a path both carry the
+ * page's base (`boardScoped`): two boards behind one origin each hold a stream.
+ *
+ * The shared source's `readyState` is the real stream's while this tab holds
+ * the lock, `CONNECTING` (0) while it waits for the lock, and `CLOSED` (2)
+ * once closed. Only the real stream reports an error.
  */
 export const openSharedEventSource = (): EventSourceLike => {
+  const url = boardUrl('/api/events');
+  const shareName = boardScoped('plot-board-events');
   if (typeof BroadcastChannel === 'undefined' || typeof navigator === 'undefined' || !navigator.locks) {
     // The DOM's handler type is narrower than the listener's; both are called with a message event.
-    return new EventSource(EVENTS_URL) as unknown as EventSourceLike;
+    return new EventSource(url) as unknown as EventSourceLike;
   }
-  const relay = new BroadcastChannel(SHARE_NAME);
-  const shared: EventSourceLike = { onmessage: null, onerror: null, close: () => undefined };
+  const relay = new BroadcastChannel(shareName);
   const waiting = new AbortController();
   let closed = false;
   let release: (() => void) | undefined;
   let real: EventSource | undefined;
+  const shared: EventSourceLike = {
+    onmessage: null,
+    onerror: null,
+    get readyState() {
+      return closed ? 2 : (real?.readyState ?? 0);
+    },
+    close: () => undefined,
+  };
   relay.onmessage = (event) => shared.onmessage?.(event);
   navigator.locks
-    .request(SHARE_NAME, { signal: waiting.signal }, () => {
+    .request(shareName, { signal: waiting.signal }, () => {
       if (closed) return undefined;
-      real = new EventSource(EVENTS_URL);
+      real = new EventSource(url);
       real.onmessage = (event) => {
         relay.postMessage(event.data);
         shared.onmessage?.(event);
@@ -143,6 +163,34 @@ export const openSharedEventSource = (): EventSourceLike => {
   return shared;
 };
 
+const messageListeners = new Set<(data: string) => void>();
+
+/**
+ * Calls `listener` with the `data` of each message that a stream opened by
+ * {@link listenForEvents} delivers, welcomes included. A listener that throws
+ * is skipped for that message and stops neither the refetch nor the others.
+ *
+ * @returns a function that stops the calls.
+ */
+export const onBoardEvent = (listener: (data: string) => void): (() => void) => {
+  messageListeners.add(listener);
+  return () => {
+    messageListeners.delete(listener);
+  };
+};
+
+const relay = (event: unknown): void => {
+  const data = (event as { data?: unknown } | null)?.data;
+  if (typeof data !== 'string') return;
+  for (const listener of [...messageListeners]) {
+    try {
+      listener(data);
+    } catch {
+      // An extension's failure stays in the extension.
+    }
+  }
+};
+
 const isWelcome = (event: unknown): boolean => {
   const data = (event as { data?: unknown } | null)?.data;
   if (typeof data !== 'string') return false;
@@ -156,19 +204,24 @@ const isWelcome = (event: unknown): boolean => {
 /**
  * Refetch the board when the server reports a change, and say nothing otherwise.
  *
- * The event body is ignored: the refetch is the only path into the page's state.
+ * The refetch ignores the event body: it is the only path into the page's state.
+ * {@link onBoardEvent} hands each body to the board's extension tabs.
  * An event inside the window is not lost: one trailing refetch fires when the
  * window closes. A `welcome` within one window of the listener starting
  * refetches nothing, since the page loaded the board itself just before; every
  * later `welcome` refetches, including one relayed from the tab that holds the
  * shared stream and the first one of a stream this tab opens on taking it over.
- * A stream error is dropped on purpose — `EventSource` reconnects by itself and
- * the 30 s poll stays the authority, so an error neither shows nor stops anything.
+ * A stream error shows nothing. A source that reports the error at `CONNECTING`
+ * or `OPEN` reconnects by itself and is left alone; a source at `CLOSED` (a
+ * non-200 answer or a wrong content type) is closed and a new one opens after
+ * the delay `streamReopenDelay` gives: 2 s, doubling to 30 s, with no attempt
+ * limit. A message restarts the delays. The 30 s poll stays the authority.
  *
  * The stream is open only while the page is shown ({@link pageShown}). A page
  * that hides closes it, which for the shared stream releases the Web Lock or
  * aborts the waiting request and closes the relay. A page that shows again opens
- * a new stream and refetches once.
+ * a new stream and refetches once. Closing the stream also clears a pending
+ * reopen.
  *
  * @returns a function that closes the stream and stops watching the page
  */
@@ -195,15 +248,36 @@ export const listenForEvents = (options: EventListenerOptions): (() => void) => 
     }, Math.max(1, ruling.trailingAt - now()));
   };
   const start = (): (() => void) => {
-    const source = open();
-    source.onmessage = (event) => {
-      if (isWelcome(event) && !ruleWelcome(welcomeState, now(), windowMs)) return;
-      arrive();
+    let source: EventSourceLike;
+    let attempts = 0;
+    let reopen: ReturnType<typeof setTimeout> | undefined;
+    const connect = (): void => {
+      const opened = open();
+      source = opened;
+      opened.onmessage = (event) => {
+        attempts = 0;
+        relay(event);
+        if (isWelcome(event) && !ruleWelcome(welcomeState, now(), windowMs)) return;
+        arrive();
+      };
+      opened.onerror = () => {
+        if (opened !== source || reopen) return;
+        const delay = streamReopenDelay(opened.readyState, attempts);
+        if (delay === null) return;
+        attempts += 1;
+        opened.close();
+        reopen = setTimeout(() => {
+          reopen = undefined;
+          connect();
+        }, delay);
+      };
     };
-    source.onerror = () => undefined;
+    connect();
     return () => {
       if (trailing) clearTimeout(trailing);
       trailing = undefined;
+      if (reopen) clearTimeout(reopen);
+      reopen = undefined;
       source.close();
     };
   };

@@ -1,30 +1,28 @@
 // Who is reading the board — the host user and git's email in `serverInfo`.
 //
 // Wave 1 of docs/plans/2026-09-24-the-board-shows-me-only-my-work.md. The two
-// readings arrive through the host and trees adapters, and an absent one is
+// readings arrive through the host and git identity adapters, and an absent one is
 // `''`. The memo is per module, so each case loads a fresh one.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { hostFixture, planStoreFixture, treesFixture } from '@plot-pm/domain/adapters';
-import type { BuildBoardOptions } from '../../src/server/board.js';
-import { removeTree } from '../rm-tree.mjs';
+import { gitIdentityFixture, hostFixture, planStoreFixture, treesFixture } from '@plot-pm/domain/adapters';
+import type { BuildBoardOptions } from '../../src/server/board.ts';
+import { removeTree } from '../rm-tree.ts';
 
 const ROOT = '/estate';
 
 const serverInfoWith = async (fixture: { account?: string; email?: string; people?: string }) => {
   vi.resetModules();
-  const mod = await import('../../src/server/server-info.js');
+  const mod = await import('../../src/server/server-info.ts');
   const opts = {
     repoRoot: ROOT,
     scriptsDir: ROOT,
     hostAdapter: hostFixture({ account: fixture.account }),
     planStore: planStoreFixture({ config: fixture.people === undefined ? {} : { People: fixture.people } }),
-    trees: treesFixture({
-      branches: { [ROOT]: 'main' },
-      emails: fixture.email === undefined ? {} : { [ROOT]: fixture.email },
-    }),
+    trees: treesFixture({ branches: { [ROOT]: 'main' } }),
+    gitIdentity: gitIdentityFixture({ emails: fixture.email === undefined ? {} : { [ROOT]: fixture.email } }),
   } as unknown as BuildBoardOptions;
   return mod.serverInfo(opts, 7777);
 };
@@ -71,14 +69,15 @@ describe('the server carries the declared People directory', () => {
 describe('the PR beat reads the identity held, and never asks again', () => {
   it('asks once where none is held, then answers the held reading while no identity file changed', async () => {
     vi.resetModules();
-    const mod = await import('../../src/server/server-info.js');
+    const mod = await import('../../src/server/server-info.ts');
     const host = hostFixture({ account: 'jwloka' });
     const account = vi.spyOn(host, 'account');
     const opts = {
       repoRoot: ROOT,
       scriptsDir: ROOT,
       hostAdapter: host,
-      trees: treesFixture({ branches: { [ROOT]: 'main' }, emails: { [ROOT]: 'jan.wloka@quatico.com' } }),
+      trees: treesFixture({ branches: { [ROOT]: 'main' } }),
+      gitIdentity: gitIdentityFixture({ emails: { [ROOT]: 'jan.wloka@quatico.com' } }),
     } as unknown as BuildBoardOptions;
     const start = Date.now();
     const now = vi.spyOn(Date, 'now').mockReturnValue(start);
@@ -106,7 +105,7 @@ describe('the identity is read on a stamp change only', () => {
 
   it('starts no process on 10 reads with no stamp change, and asks Host.account() once after hosts.yml moves', async () => {
     vi.resetModules();
-    const mod = await import('../../src/server/server-info.js');
+    const mod = await import('../../src/server/server-info.ts');
     const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-identity-gh-'));
     made.push(gh);
     const hosts = path.join(gh, 'hosts.yml');
@@ -114,14 +113,16 @@ describe('the identity is read on a stamp change only', () => {
     process.env.GH_CONFIG_DIR = gh;
     const host = hostFixture({ account: 'jwloka' });
     const account = vi.spyOn(host, 'account');
-    const trees = treesFixture({ branches: { [ROOT]: 'main' }, emails: { [ROOT]: 'jan.wloka@quatico.com' } });
-    const email = vi.spyOn(trees, 'userEmail');
+    const trees = treesFixture({ branches: { [ROOT]: 'main' } });
+    const gitIdentity = gitIdentityFixture({ emails: { [ROOT]: 'jan.wloka@quatico.com' } });
+    const email = vi.spyOn(gitIdentity, 'userEmail');
     const opts = {
       repoRoot: ROOT,
       scriptsDir: ROOT,
       hostAdapter: host,
       planStore: planStoreFixture({ config: {} }),
       trees,
+      gitIdentity,
     } as unknown as BuildBoardOptions;
     await mod.serverInfo(opts, 7777);
     account.mockClear();
@@ -137,7 +138,7 @@ describe('the identity is read on a stamp change only', () => {
   });
 
   it('names gh\'s hosts.yml, the repository config and the user\'s git config', async () => {
-    const mod = await import('../../src/server/server-info.js');
+    const mod = await import('../../src/server/server-info.ts');
     expect(mod.identityFiles('/r', { GH_CONFIG_DIR: '/gh' }, '/h')).toEqual([
       '/gh/hosts.yml',
       '/r/.git/config',

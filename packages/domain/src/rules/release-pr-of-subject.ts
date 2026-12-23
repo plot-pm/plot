@@ -1,4 +1,5 @@
-import { RELEASE_BRANCH_PREFIX } from './loose-delete.js';
+/** The branch prefix Changesets writes its release PR from. */
+export const RELEASE_BRANCH_PREFIX = 'changeset-release/';
 
 /**
  * Every regex metacharacter, escaped so a string matches as literal text.

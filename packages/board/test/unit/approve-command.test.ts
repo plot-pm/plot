@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { run } from '../../src/server/entry/approve-command.js';
+import { run } from '../../src/server/entry/approve-command.ts';
 
 describe('approve-command', () => {
   it('refuses PLOT_UNATTENDED=1 before it reads the plan', async () => {

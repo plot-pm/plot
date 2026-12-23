@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { prHoldPersonAt } from '../src/adapters/pr-hold-person/pr-hold-person-file.js';
-import type { PrHoldPersonRecord } from '../src/entities/pr-hold-person.js';
-import { answered } from '../src/port-result.js';
-import { prPersonHold } from '../src/rules/pr-hold-person.js';
+import { prHoldPersonAt } from '../src/adapters/pr-hold-person/pr-hold-person-file.ts';
+import type { PrHoldPersonRecord } from '../src/entities/pr-hold-person.ts';
+import { answered } from '../src/port-result.ts';
+import { prPersonHold } from '../src/rules/pr-hold-person.ts';
 
 const hold = (over: Partial<PrHoldPersonRecord> = {}): PrHoldPersonRecord => ({
   v: 1, pr: 12, act: 'hold', at: '2026-12-06T21:53:42.000Z', by: 'jwloka', reason: 'waiting on the customer', ...over,

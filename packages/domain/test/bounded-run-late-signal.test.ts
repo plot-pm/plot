@@ -7,7 +7,7 @@
 // from a live-run count and the process's other listeners instead.
 //
 // EACH ROW SPAWNS THE SAME STAND-IN the group-stop test uses
-// (`fixtures/bounded-run-group-standin.mjs`), in its own process group, so a
+// (`fixtures/bounded-run-group-standin.ts`), in its own process group, so a
 // row's own SIGTERM to itself never reaches the test runner.
 import { describe, it, expect, afterEach } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -17,8 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const STANDIN = path.join(HERE, 'fixtures/bounded-run-group-standin.mjs');
-const LOADER = path.join(HERE, 'fixtures/ts-strip-loader.mjs');
+const STANDIN = path.join(HERE, 'fixtures/bounded-run-group-standin.ts');
 
 /** Readiness wait (10 s) plus the stand-in's own synchronous zombie poll, which is bounded by the OS reaping its own child — in practice under a second. */
 const TEST_TIMEOUT_MS = 20_000;
@@ -27,7 +26,7 @@ const TEST_TIMEOUT_MS = 20_000;
 const spawnStandin = (args: readonly string[]): ChildProcess =>
   spawn(
     process.execPath,
-    ['--experimental-strip-types', '--import', LOADER, STANDIN, ...args],
+    ['--experimental-strip-types', STANDIN, ...args],
     { detached: true, stdio: ['ignore', 'pipe', 'pipe'] },
   );
 

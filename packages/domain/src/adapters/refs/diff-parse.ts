@@ -1,4 +1,4 @@
-import type { DiffHunk, FileChange } from '../../ports/refs.js';
+import type { DiffHunk, FileChange } from '../../ports/refs.ts';
 
 /**
  * Parses `git diff --no-renames -U0` output into one {@link FileChange} per file.

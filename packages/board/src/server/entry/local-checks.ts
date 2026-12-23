@@ -4,7 +4,6 @@ import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { boundedRunProcess } from '@plot-pm/domain/adapters/bounded-run/bounded-run-process';
 import { processesShell } from '@plot-pm/domain/adapters/processes/processes-shell';
-import { manifestBaseOf } from '@plot-pm/domain/adapters/agents/agents-fs';
 import {
   baseCandidateBranches,
   baseLine,
@@ -17,19 +16,28 @@ import {
 import { failedCheck, printedCommands } from '@plot-pm/domain/rules/local-checks-run';
 import {
   DEFAULT_LOCAL_CHECKS_LIMIT,
+  ESTATE_CORPUS_READERS,
   candidateTests,
   ciSelection,
   corpusGlobs,
+  corpusReadersCommand,
+  definitionOfDoneChecks,
   entryInputs,
   globRoot,
   globToRegExp,
   launcherBundles,
+  LOCK_FILES,
   localChecks,
+  packageManager,
   parseList,
   parseBundleInputs,
   parseLocalChecks,
+  planOnlyChange,
+  planOnlyChecks,
+  planOnlyReaders,
   testsNaming,
   type BundleInputs,
+  type DefinitionOfDoneAnswer,
   type LauncherMap,
   type LocalChecksAnswer,
   type ScriptFile,
@@ -39,8 +47,8 @@ import { ciSuiteRefusal } from '@plot-pm/domain/rules/ci-suite';
 import { pushSelectionBase } from '@plot-pm/domain/rules/push-selection-base';
 import { DEFAULT_RELEASE_DIR } from '@plot-pm/domain/rules/state-sync';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
-import { BOARD_BUNDLE_ENTRIES } from '../../contract/bundles.generated.js';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { BOARD_BUNDLE_ENTRIES } from '../../contract/bundles.generated.ts';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -51,7 +59,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  *
  * ```
  * node <plot scripts>/board/plot-local-checks.mjs
- * node --test test/reconcile/reap.test.mjs
+ * node --test test/reconcile/reap.test.ts
  * pnpm --filter @plot-pm/domain exec tsc --noEmit
  * # CI runs these: skills/plot/scripts/plot-dispatch.sh is named by 69 test files
  * # untested here, CI runs it: docs/plans/x.md
@@ -64,12 +72,35 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  * `Local checks limit` and `CI suites` config keys, and the `-merge` attribute
  * for each changed path. One command goes out per line, then the report as
  * `#` lines, then a `summary:` line. Exit 0 always; 2 outside a git repository.
+ * An untracked file is not a changed path: the working-tree changes are read
+ * without the paths `Refs.untrackedPaths` lists. Where that reading fails, a
+ * warning goes to stderr and every working-tree change counts.
+ *
+ * Where `Local checks` declares no check and the change is neither plan-only
+ * nor empty, the commands come from the `Definition of Done` key instead, as
+ * `definitionOfDoneChecks` answers it over the root `package.json` scripts and
+ * the manager `packageManager` reads from its `packageManager` field and the
+ * root lock files. After the base line come
+ * `# Definition of Done: <n> command(s), no Local checks key`, one
+ * `# not run: …` line per entry `package.json` does not define, the commands,
+ * and the report, where one
+ * `# the Definition of Done commands above cover <n> changed path(s)` line
+ * replaces the `# untested here` lines when at least one command prints.
+ *
+ * A plan-only change (`planOnlyChange`: every changed path under the plan,
+ * sprint, story or panel directories) selects no test file by name. It runs
+ * the declared checks whose command holds no `{tests}` (`planOnlyChecks`) and
+ * the estate readers `planOnlyReaders` names: the contract readers through
+ * the declared `{tests}` checks, and the corpus readers present in the
+ * repository through `corpusReadersCommand`. It prints the line
+ * `# plan-only change: CI runs gates and the estate readers` first, or
+ * `# plan-only change: CI runs gates only` where it names no reader, then the
+ * commands and the report.
  *
  * The changes are read against the branch's base, which `localChecksBase`
  * chooses: the `--base` argument, as `<branch>` or `origin/<branch>` where
  * `origin` holds the branch, else as the commit it resolves to, and exit 2
- * naming the accepted forms where it resolves to none; else the `base` the desk manifest
- * records, where `origin` holds it; else whichever of `origin/<default>` and
+ * naming the accepted forms where it resolves to none; else whichever of `origin/<default>` and
  * every `origin/sprint/*` HEAD sits the fewest commits past, a tie going to
  * the default branch. The first output line names the base and the reason,
  * unless the fallback line below precedes it.
@@ -91,7 +122,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  *
  * `--ci` prints the `ciSelection` answer as one line of JSON instead, for a CI
  * job to write as its outputs: `suites`, `checks` (each `suite`, `command`,
- * `tests`, `always`), `tests`, `corpus`, `untested` and `estateTests`. It reads the
+ * `tests`, `always`), `tests`, `corpus`, `untested`, `estateTests`,
+ * `planDataOnly`, `planOnly` and `planOnlyReaders`. It reads the
  * `Plan directory` and `Sprint directory` keys for the corpus globs, and
  * those two with `Active index` and `Delivered index` for `planDataOnly`. It
  * combines with `--files`.
@@ -183,20 +215,111 @@ export const EXIT = {
  *
  * @param answer - what `localChecks` answered.
  * @param ciSuites - the `CI suites` entries.
+ * @param cover - a line that replaces the `# untested here` lines, or `null`.
  * @returns the lines to print.
  */
-export const render = (answer: LocalChecksAnswer, ciSuites: readonly string[]): string => {
+export const render = (answer: LocalChecksAnswer, ciSuites: readonly string[], cover: string | null = null): string => {
   const lines = [...answer.commands];
   for (const entry of answer.overLimit) {
     lines.push(`# CI runs these: ${entry.path} is named by ${entry.count} test files`);
   }
-  for (const entry of answer.untested) lines.push(`# untested here, CI runs it: ${entry}`);
+  if (cover !== null) lines.push(cover);
+  else for (const entry of answer.untested) lines.push(`# untested here, CI runs it: ${entry}`);
   if (ciSuites.length > 0) lines.push(`# CI suites: ${ciSuites.join('; ')}`);
   lines.push(
     `summary: commands=${answer.commands.length} tests=${answer.tests.length} over_limit=${answer.overLimit.length} untested=${answer.untested.length}`,
   );
   return `${lines.join('\n')}\n`;
 };
+
+/**
+ * One path as git prints it, unquoted: the outer `"…"` removed and the C-style
+ * escapes (`\NNN` octal bytes, `\"`, `\\`, `\t`, `\n` and the other
+ * single-letter escapes) decoded, the bytes read as UTF-8. A path with no
+ * escape is returned as given.
+ *
+ * @param file - the path from `git status --porcelain` or `git ls-files`.
+ * @returns the path's name on disk.
+ */
+export const unquotedPath = (file: string): string => {
+  const inner = /^"(.*)"$/.exec(file)?.[1] ?? file;
+  if (!inner.includes('\\')) return inner;
+  const escapes: Record<string, number> = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, '\\': 92 };
+  const raw = Buffer.from(inner, 'utf8');
+  const bytes: number[] = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const octal = raw[i] === 92 ? /^[0-3][0-7]{2}/.exec(raw.subarray(i + 1, i + 4).toString('latin1')) : null;
+    const letter = raw[i] === 92 && i + 1 < raw.length ? escapes[String.fromCharCode(raw[i + 1] ?? 0)] : undefined;
+    if (octal !== null) {
+      bytes.push(Number.parseInt(octal[0], 8));
+      i += 3;
+    } else if (letter !== undefined) {
+      bytes.push(letter);
+      i += 1;
+    } else bytes.push(raw[i] ?? 0);
+  }
+  return Buffer.from(bytes).toString('utf8');
+};
+
+/**
+ * Removes the untracked paths from the working-tree changes, comparing both
+ * readings unquoted by {@link unquotedPath}.
+ *
+ * @param working - the paths `Refs.workingChanges` answered.
+ * @param untracked - the paths `Refs.untrackedPaths` answered.
+ * @returns the working-tree changes that are tracked or staged, as given.
+ */
+export const trackedChanges = (working: readonly string[], untracked: readonly string[]): string[] => {
+  const drop = new Set(untracked.map(unquotedPath));
+  return working.filter((file) => !drop.has(unquotedPath(file)));
+};
+
+/**
+ * Reads the `Definition of Done` key, the root `package.json` and the root
+ * lock-file names, and asks {@link definitionOfDoneChecks}.
+ *
+ * @param scripts - the config reader.
+ * @param repoRoot - the repository root.
+ * @returns the answer, or `null` where the key names no entry.
+ */
+const readDefinitionOfDone = async (
+  scripts: ReturnType<typeof scriptsShell>,
+  repoRoot: string,
+): Promise<DefinitionOfDoneAnswer | null> => {
+  const raw = await scripts.config('Definition of Done', '');
+  const pkg = packageJsonReading(readOrNull(path.join(repoRoot, 'package.json')));
+  const locks = LOCK_FILES.map(([file]) => file).filter((file) => existsSync(path.join(repoRoot, file)));
+  const answer = definitionOfDoneChecks(raw.ok ? raw.value : '', pkg.scripts, packageManager(pkg.field, locks));
+  return answer.commands.length + answer.notRun.length === 0 ? null : answer;
+};
+
+/**
+ * Reads the script names and the `packageManager` field from a `package.json` text.
+ *
+ * @param text - the file's text, or `null` where it could not be read.
+ * @returns the script names, `null` where the text is missing or is not a JSON
+ *   object; and the field, `null` where it is absent or not a string.
+ */
+export const packageJsonReading = (text: string | null): { scripts: string[] | null; field: string | null } => {
+  if (text === null) return { scripts: null, field: null };
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return { scripts: null, field: null };
+    const { scripts, packageManager: field } = parsed as { scripts?: unknown; packageManager?: unknown };
+    return {
+      scripts: typeof scripts === 'object' && scripts !== null && !Array.isArray(scripts) ? Object.keys(scripts) : [],
+      field: typeof field === 'string' ? field : null,
+    };
+  } catch {
+    return { scripts: null, field: null };
+  }
+};
+
+/** The first line of the report for a plan-only change with no estate reader. */
+export const PLAN_ONLY_LINE = '# plan-only change: CI runs gates only';
+
+/** The first line of the report for a plan-only change that runs the estate readers. */
+export const PLAN_ONLY_READERS_LINE = '# plan-only change: CI runs gates and the estate readers';
 
 /**
  * Reads the text of each file the rule may map a changed path to: the tracked
@@ -319,7 +442,7 @@ export const run = async (
   const refs = refsGit(context);
   const scripts = scriptsShell(context);
 
-  const resolved = listed === null ? await resolveBase(refs, context, base) : null;
+  const resolved = listed === null ? await resolveBase(refs, base) : null;
   if (resolved !== null && 'refused' in resolved.base) {
     warn(baseRefusal(resolved.base.refused));
     return EXIT.usage;
@@ -327,9 +450,11 @@ export const run = async (
   const chosen = resolved === null || 'refused' in resolved.base ? null : { base: resolved.base, candidates: resolved.candidates };
   const against = chosen?.base.base;
 
-  const [committed, working, rawChecks, rawLimit, rawSuites, rawPlans, rawSprints] = await Promise.all([
+  const reachesTree = listed === null && !ci;
+  const [committed, working, untracked, rawChecks, rawLimit, rawSuites, rawPlans, rawSprints] = await Promise.all([
     listed === null ? refs.changedFiles('HEAD', against) : Promise.resolve({ ok: true as const, value: [] as string[] }),
     listed === null ? refs.workingChanges() : Promise.resolve({ ok: true as const, value: [] as string[] }),
+    reachesTree ? refs.untrackedPaths(null) : Promise.resolve({ ok: true as const, value: [] as readonly string[] }),
     scripts.config('Local checks', ''),
     scripts.config('Local checks limit', String(DEFAULT_LOCAL_CHECKS_LIMIT)),
     scripts.config('CI suites', ''),
@@ -341,7 +466,9 @@ export const run = async (
     : [null, null];
   if (listed === null && !committed.ok) warn(`plot-local-checks: could not read the branch against ${against ?? 'its base'}; reading the working tree only\n`);
 
-  const changed = listed ?? [...new Set([...(committed.ok ? committed.value : []), ...(working.ok ? working.value : [])])];
+  if (reachesTree && !untracked.ok) warn('plot-local-checks: could not read the untracked files; counting every working-tree change\n');
+  const workingPaths = working.ok ? (untracked.ok ? trackedChanges(working.value, untracked.value) : working.value) : [];
+  const changed = listed ?? [...new Set([...(committed.ok ? committed.value : []), ...workingPaths])];
   const checks = parseLocalChecks(rawChecks.ok ? rawChecks.value.trim() : '');
   const limit = Number.parseInt(rawLimit.ok ? rawLimit.value.trim() : '', 10);
 
@@ -378,27 +505,68 @@ export const run = async (
     return EXIT.ok;
   }
 
+  const ciSuites = parseList(rawSuites.ok ? rawSuites.value.trim() : '');
+  const dirs = {
+    planDir: rawPlans.ok ? rawPlans.value : 'docs/plans/',
+    sprintDir: rawSprints.ok ? rawSprints.value : 'docs/sprints/',
+  };
+  const planOnly = planOnlyChange(changed, generated, dirs);
+  const readers = planOnlyReaders(
+    planOnly,
+    changed.filter((file) => !generatedSet.has(file)),
+    dirs,
+    tests,
+    ESTATE_CORPUS_READERS.filter((file) => existsSync(path.join(repoRoot, file))).map((file) => ({ path: file, text: '' })),
+  );
   const data = corpus.map(globToRegExp);
   const references = testsNaming(
     changed.filter((file) => !generatedSet.has(file) && !data.some((pattern) => pattern.test(file))),
     tests,
   );
 
-  const output = render(
-      localChecks({
-        changed,
-        generated,
-        references,
-        corpus,
-        tests,
-        bundles,
-        launchers,
-        checks,
-        limit: Number.isFinite(limit) && limit >= 0 ? limit : DEFAULT_LOCAL_CHECKS_LIMIT,
-        root: repoRoot,
-      }),
-      parseList(rawSuites.ok ? rawSuites.value.trim() : ''),
-    );
+  const answer = localChecks({
+    changed,
+    generated,
+    references: planOnly ? new Map() : references,
+    corpus,
+    tests: planOnly ? [] : tests,
+    bundles: planOnly ? [] : bundles,
+    launchers,
+    checks: planOnly ? planOnlyChecks(checks) : checks,
+    limit: Number.isFinite(limit) && limit >= 0 ? limit : DEFAULT_LOCAL_CHECKS_LIMIT,
+    root: repoRoot,
+  });
+  // The contract readers run through the declared `{tests}` checks, each
+  // reader standing as its own changed path; the corpus readers through
+  // CI's corpus command.
+  const contractAnswer = localChecks({
+    changed: readers.contracts,
+    generated: [],
+    references: new Map(),
+    tests: [],
+    checks: checks.filter((check) => check.command.includes('{tests}')),
+    limit: Number.POSITIVE_INFINITY,
+    root: repoRoot,
+  });
+  const corpusCommand = corpusReadersCommand(readers.corpus);
+  const withReaders: LocalChecksAnswer = {
+    ...answer,
+    commands: [...new Set([...answer.commands, ...contractAnswer.commands, ...(corpusCommand === null ? [] : [corpusCommand])])],
+    tests: [...new Set([...answer.tests, ...contractAnswer.tests, ...readers.corpus])].sort(),
+  };
+  const readersRun = readers.contracts.length > 0 || readers.corpus.length > 0;
+  const done = checks.length === 0 && !planOnly && answer.untested.length > 0 ? await readDefinitionOfDone(scripts, repoRoot) : null;
+  const doneLines =
+    done === null
+      ? ''
+      : [
+          `# Definition of Done: ${done.commands.length} command(s), no Local checks key`,
+          ...done.notRun.map((entry) => `# not run: the Definition of Done names ${entry}, which package.json does not define`),
+        ].join('\n') + '\n';
+  const reported: LocalChecksAnswer = done === null ? withReaders : { ...withReaders, commands: [...done.commands] };
+  const cover =
+    done !== null && done.commands.length > 0 ? `# the Definition of Done commands above cover ${answer.untested.length} changed path(s)` : null;
+  const output = `${planOnly ? `${readersRun ? PLAN_ONLY_READERS_LINE : PLAN_ONLY_LINE}\n` : ''}${doneLines}${render(reported, ciSuites, cover)}`;
   const head = [...(fallback === null ? [] : [fallback]), ...(chosen === null ? [] : [baseLine(chosen.base, chosen.candidates)])];
   write(`${head.map((line) => `${line}\n`).join('')}${output}`);
   return runChecks ? runPrinted(context, printedCommands(output), write) : EXIT.ok;
@@ -408,13 +576,11 @@ export const run = async (
  * Reads what {@link localChecksBase} decides from, and asks it.
  *
  * @param refs - the git adapter.
- * @param context - the repository root and the script directory, for the registry.
  * @param flag - the `--base` argument, or `null`.
  * @returns the chosen base, or the refusal of the `--base` argument, and the counts it compared.
  */
 const resolveBase = async (
   refs: ReturnType<typeof refsGit>,
-  context: { repoRoot: string; scriptDir: string },
   flag: string | null,
 ): Promise<{ base: LocalChecksBase | LocalChecksBaseRefusal; candidates: readonly BaseCandidate[] }> => {
   const [main, remote] = await Promise.all([refs.defaultBranch(), refs.listBranches(true)]);
@@ -428,18 +594,13 @@ const resolveBase = async (
       candidates: [],
     };
   }
-  const recorded = await manifestBaseOf(context, context.repoRoot);
-  const manifestBase = recorded.ok ? recorded.value : null;
-  const held = manifestBase !== null && manifestBase !== '' && remoteBranches.includes(manifestBase);
-  const candidates: BaseCandidate[] = held
-    ? []
-    : await Promise.all(
-        baseCandidateBranches(defaultBranch, remoteBranches).map(async (branch) => {
-          const ahead = await refs.countAhead(`origin/${branch}`);
-          return { branch, ahead: ahead.ok ? ahead.value : null };
-        }),
-      );
-  return { base: localChecksBase({ flag: null, flagObject: null, manifestBase, defaultBranch, remoteBranches, candidates }), candidates };
+  const candidates: BaseCandidate[] = await Promise.all(
+    baseCandidateBranches(defaultBranch, remoteBranches).map(async (branch) => {
+      const ahead = await refs.countAhead(`origin/${branch}`);
+      return { branch, ahead: ahead.ok ? ahead.value : null };
+    }),
+  );
+  return { base: localChecksBase({ flag: null, flagObject: null, manifestBase: null, defaultBranch, remoteBranches, candidates }), candidates };
 };
 
 /**

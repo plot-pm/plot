@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import type { OwnProcess, ProcessProbe } from '../../ports/process-probe.js';
-import { signalZero } from '../signal-zero.js';
+import type { OwnProcess, ProcessProbe } from '../../ports/process-probe.ts';
+import { signalZero } from '../signal-zero.ts';
 
 /**
  * The real {@link ProcessProbe}: `kill(pid, 0)` for liveness, `kill(-pgid, 0)`

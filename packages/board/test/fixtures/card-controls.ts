@@ -1,6 +1,6 @@
 import { cardControls, planStatus, type CardControls } from '@plot-pm/domain';
 import type { z } from 'zod';
-import type { CardSchema } from '../../src/contract/schema.js';
+import type { CardSchema } from '../../src/contract/schema.ts';
 
 type CardInput = z.input<typeof CardSchema>;
 

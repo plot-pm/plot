@@ -1,0 +1,1 @@
+../2026-12-06-the-board-serves-under-a-path.md

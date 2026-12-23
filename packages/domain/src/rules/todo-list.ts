@@ -1,9 +1,39 @@
-import type { IssueAnswer } from '../entities/issue.js';
-import { youCaseOf, type ItemKind, type YouMarker, type YouReason, type ItemPlacement } from './delivery-placement.js';
-import { reasonVerb, youKindWord } from './delivery-row-form.js';
-import type { ReleaseTodoEntry } from './release-card.js';
-import { TICKETS_ANCHOR } from './tickets-section.js';
-import { linkIconKind, type LinkIconKind } from './link-icon.js';
+import type { TrackerReading } from './issue-source.ts';
+import { youCaseOf, type ItemKind, type YouMarker, type YouReason, type ItemPlacement } from './delivery-placement.ts';
+import type { ReleaseTodoEntry } from './release-card.ts';
+import { TICKETS_ANCHOR } from './tickets-section.ts';
+import { linkIconKind, type LinkIconKind } from './link-icon.ts';
+
+/** The verb a You row leads with, by its reason: the DO column, the row's action link and the to-do list's lines all show it. */
+export const REASON_VERB: Record<YouReason, string> = {
+  'draft-plan': 'Interrogate',
+  'plan-approval': 'Approve',
+  'spike-approval': 'Approve spike',
+  'release-approval': 'Approve release',
+  'test-delivered-plan': 'Test',
+  'review-pr': 'Review',
+  'blocked-marker': 'Answer',
+  'fleet-stuck': 'Unblock',
+  'merge-conflict': 'Resolve',
+  'person-comment': 'Answer',
+  'pr-held': 'Lift',
+  'agent-died': 'Restart',
+  'no-actor': 'Take over',
+  loose: 'Release or delete',
+  'slice-refused': 'Dispatch',
+  unbooked: 'Book as Released',
+  'main-run-blocked': 'Open run',
+};
+
+/** The verb a You row leads with, which the DO column and the to-do list's lines also show. */
+export const reasonVerb = (reason: YouReason): string => REASON_VERB[reason];
+
+/**
+ * The word the Kind cell of a You row shows for an item kind: `PR` for a PR, the kind itself otherwise.
+ *
+ * @param kind - the placed item's kind.
+ */
+export const youKindWord = (kind: ItemKind): string => (kind === 'pr' ? 'PR' : kind);
 
 /** A line's marker: a You marker, or `waits` for a release approval that cannot run yet. */
 export type TodoMarker = YouMarker | 'waits';
@@ -26,6 +56,7 @@ const REASON_ORDER: readonly YouReason[] = [
   'spike-approval',
   'merge-conflict',
   'fleet-stuck',
+  'no-actor',
   'agent-died',
   'blocked-marker',
   'person-comment',
@@ -48,8 +79,8 @@ export interface TodoItem {
 export interface TodoListInput {
   /** The placed items; only those under You make a line. */
   items: readonly TodoItem[];
-  /** Whether the tracker answered; `null` where nobody asked. */
-  ticketAnswer: IssueAnswer | null;
+  /** Whether the tracker answered, or `no-tracker` where the repository has none; `null` where nobody asked. */
+  ticketAnswer: TrackerReading | null;
   /** The tickets the placement gave the Tickets section. */
   tickets: readonly { ownership: string }[];
   /** The releases the release cards owe an approval for (`releaseTodoEntries`); absent reads as none. */
@@ -154,7 +185,9 @@ export const todoList = (input: TodoListInput): TodoList => {
     counts,
     header: parts.length === 0 ? 'You block nothing' : parts.join(' · '),
     tickets,
-    triageText: tickets === null ? 'Tickets assigned to you with no plan: not read' : `${plural(tickets, 'ticket', 'tickets')} assigned to you with no plan`,
+    triageText: input.ticketAnswer === 'no-tracker'
+      ? 'Tickets assigned to you with no plan: no tracker'
+      : tickets === null ? 'Tickets assigned to you with no plan: not read' : `${plural(tickets, 'ticket', 'tickets')} assigned to you with no plan`,
     triageAnchor: TICKETS_ANCHOR,
     triageIcon: 'ticket',
   };

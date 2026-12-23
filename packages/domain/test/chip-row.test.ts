@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { chipRow, type ChipRowReadings, type SprintChipReadings } from '../src/rules/chip-row.js';
-import { parsePersonDirectory } from '../src/entities/person.js';
-import { MINE_STRICT_MINE_OFF, MINE_STRICT_NO_UNKNOWN, mineDisabledReason } from '../src/rules/mine-mode.js';
+import { chipRow, type ChipRowReadings, type SprintChipReadings } from '../src/rules/chip-row.ts';
+import { parsePersonDirectory } from '../src/entities/person.ts';
+import { MINE_STRICT_MINE_OFF, MINE_STRICT_NO_UNKNOWN, mineDisabledReason } from '../src/rules/mine-mode.ts';
 
 const directory = parsePersonDirectory('jwloka = Jan Wloka; eins78 = Max Albrecht');
 
@@ -326,6 +326,24 @@ describe('chipRow — per-sprint chips', () => {
       { label: 'Beta', on: true, hiddenCount: 4, disabledReason: null },
       { label: 'Gamma', on: false, hiddenCount: 3, disabledReason: null },
     ]);
+  });
+
+  it('gives a sprint that states a Planning or Committed phase no chip, and drops it from the selection', () => {
+    const phased = [
+      { slug: 'alpha', title: 'Alpha', phase: 'Active' },
+      { slug: 'beta', title: 'Beta', phase: 'Planning' },
+      { slug: 'gamma', title: 'Gamma', phase: 'Committed' },
+    ];
+    const actual = chipRow(base({ sprint: sprintReadings(['alpha', 'beta'], { sprints: phased }) }));
+    expect(actual.perSprint).toEqual([{ label: 'Alpha', on: true, hiddenCount: 5, disabledReason: null }]);
+    expect(actual.mySprint).toEqual({ label: 'My sprint', on: true, hiddenCount: 5, disabledReason: null });
+  });
+
+  it('disables My sprint where every sprint it is given states a phase that is not Active', () => {
+    const planning = [{ slug: 'beta', title: 'Beta', phase: 'Planning' }];
+    const actual = chipRow(base({ sprint: sprintReadings(['beta'], { sprints: planning }) }));
+    expect(actual.perSprint).toEqual([]);
+    expect(actual.mySprint.disabledReason).not.toBeNull();
   });
 
   it('never hides an exempt row', () => {

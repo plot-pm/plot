@@ -1,4 +1,4 @@
-import { COLUMN_STEP, type ColumnPage } from '../lib/column-page.js';
+import { COLUMN_STEP, type ColumnPage } from '../lib/column-page.ts';
 
 export interface ColumnPagerProps {
   /** The page the column renders. */

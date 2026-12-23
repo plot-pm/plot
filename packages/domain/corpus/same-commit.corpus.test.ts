@@ -5,8 +5,8 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { sameCommit } from '../src/rules/same-commit.js';
-import { compareField, describingAs, type Disagreement, type Sides } from './compare.js';
+import { sameCommit } from '../src/rules/same-commit.ts';
+import { compareField, describingAs, type Disagreement, type Sides } from './compare.ts';
 
 /**
  * Does `sameCommit` answer what `plot-host.sh`'s Bitbucket pinned `pr-merge`
@@ -83,7 +83,7 @@ const stub = (dir: string, name: string, body: string): void => {
 const shellVerdict = (one: Case, index: number): boolean => {
   const dir = mkdtempSync(join(sandbox, `case-${index}-`));
   // The shape `bb pr view --json` returns for a Bitbucket PR: `bb_state_row`
-  // pipes it through `plot-jenkins-pr-checks.mjs state`, which reads
+  // pipes it through `plot-bitbucket-reading.mjs state`, which reads
   // `.id`, `.state`, `.links.html.href` and `.source.commit.hash` — the last
   // of those is the head sha the pin-match expression compares against.
   const pr = {

@@ -3,22 +3,20 @@ import { refsGit } from '@plot-pm/domain/adapters/refs/refs-git';
 import { scriptsShell } from '@plot-pm/domain/adapters/scripts/scripts-shell';
 import { stateSyncFile } from '@plot-pm/domain/adapters/state-sync-record/state-sync-file';
 import { treesGit } from '@plot-pm/domain/adapters/trees/trees-git';
-import { readerLockFile } from '@plot-pm/domain/adapters/reader-lock/reader-lock-file';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
 import type { Host } from '@plot-pm/domain/ports/host';
-import type { ReaderLock } from '@plot-pm/domain/ports/reader-lock';
 import type { Refs } from '@plot-pm/domain/ports/refs';
 import type { StateSyncRecord } from '@plot-pm/domain/ports/state-sync-record';
 import type { Trees } from '@plot-pm/domain/ports/trees';
 import type { StateWriteTarget } from '@plot-pm/domain/rules/write-target';
 import { NO_STATE_BRANCH } from '@plot-pm/domain/rules/write-target';
 import type { SyncCaller } from '@plot-pm/domain/rules/state-sync';
-import { fleetLiveAt, forwardSyncAt, syncPrAt, type StateSyncSource } from '@plot-pm/domain/workflows/state-sync';
+import { forwardSyncAt, syncPrAt, type StateSyncSource } from '@plot-pm/domain/workflows/state-sync';
 import { realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { pushUnderLock, Refused, stateTargetOf, type LadderContext, type Printer } from './ladder.js';
+import { pushUnderLock, Refused, stateTargetOf, type LadderContext, type Printer } from './ladder.ts';
 
 /**
  * Syncs the state ref and the default branch, in both directions.
@@ -32,6 +30,9 @@ import { pushUnderLock, Refused, stateTargetOf, type LadderContext, type Printer
  *
  * plot-state-sync.mjs --pr [--caller fleetd|command]
  * # one JSON line: {"done":"opened"|"refreshed"|"none"|"unknown"|"failed", ...}
+ * #   opened carries "url", refreshed carries "pr"; none carries "reason", and
+ * #   "fleet-owns-it" also carries "pr": the open sync PR's number, null where
+ * #   the host answered none, absent where the host did not answer
  * # exit 0 — opened, refreshed or nothing to do
  * # exit 1 — an ask failed (unknown) or the host refused the write
  * # exit 4 — no `State branch` key is declared; nothing was done
@@ -45,7 +46,8 @@ import { pushUnderLock, Refused, stateTargetOf, type LadderContext, type Printer
  *
  * `--pr` opens the sync pull request from the state branch to the default
  * branch where a plan reached Delivered on the state ref, or refreshes the open
- * one. The `command` caller (the default) yields to a live fleetd heartbeat.
+ * one. The planning core runs no fleet, so the `command` caller (the default)
+ * reads no live fleet and acts, as on a repository whose fleet is not running.
  * A state ref that is not a branch gets no pull request.
  */
 
@@ -59,7 +61,6 @@ export interface StateSyncDeps {
   readonly refs: Refs;
   readonly host: Pick<Host, 'prListing' | 'prState' | 'prCreate' | 'prComment' | 'backend'>;
   readonly record: StateSyncRecord;
-  readonly lock: Pick<ReaderLock, 'heartbeats'>;
   readonly now: () => number;
   /** A path that does not exist yet, for one disposable worktree. */
   readonly tmpWorktree: () => string;
@@ -151,11 +152,8 @@ export const prOnce = async (deps: StateSyncDeps, caller: SyncCaller): Promise<{
   const fetched = await fetchBoth(deps, target, main);
   if (fetched === null) return { report: { done: 'unknown', reason: 'origin-unread' }, code: 1 };
   if (!fetched.stateExists) return { report: { done: 'none', reason: 'no-state-ref' }, code: 0 };
-  let fleetLive: boolean | 'unknown' = 'unknown';
-  if (caller === 'command') {
-    const backend = await deps.host.backend();
-    fleetLive = backend.ok ? await fleetLiveAt(deps.lock, backend.value, deps.now()) : 'unknown';
-  }
+  // The planning core runs no fleet, so no fleetd owns the sync PR for the command caller.
+  const fleetLive: boolean | 'unknown' = caller === 'command' ? false : 'unknown';
   const done = await syncPrAt({ host: deps.host, refs: deps.refs, record: deps.record }, await sourceOf(deps, target, main), caller, fleetLive);
   return { report: { ...done }, code: done.done === 'unknown' || done.done === 'failed' ? 1 : 0 };
 };
@@ -171,7 +169,6 @@ const realDeps = (repoRoot: string, scriptDir: string): StateSyncDeps => {
     refs: refsGit(context),
     host: hostShell(context),
     record: stateSyncFile({ cwd: repoRoot }),
-    lock: readerLockFile({ cwd: repoRoot }),
     now: Date.now,
     tmpWorktree: () => path.join(os.tmpdir(), `plot-state-sync-${process.pid}-${Date.now()}`),
     pushFrom: (tree, pushRef) => pushUnderLock({ repoRoot: tree, scripts: scriptsShell({ repoRoot: tree, scriptDir }), trees }, 'HEAD', pushRef),

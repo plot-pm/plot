@@ -1,5 +1,12 @@
-import type { PrHoldReading } from '../entities/pr-hold-person.js';
-import { holdClock } from './release-hold-person.js';
+import type { PrHoldReading } from '../entities/pr-hold-person.ts';
+
+/**
+ * A time as the hold's texts show it.
+ *
+ * @param epochMs - epoch milliseconds.
+ * @returns `HH:MM UTC`.
+ */
+export const holdClock = (epochMs: number): string => `${new Date(epochMs).toISOString().slice(11, 16)} UTC`;
 
 /** Why a PR hold holds nothing. */
 export type PrHoldNone = 'no-record' | 'lifted';
