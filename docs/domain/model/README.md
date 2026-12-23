@@ -295,9 +295,10 @@ a person runs the command again; the model has one switch for what a run does wh
 than a search, and both properties follow from the switch by construction. The later steps happen in any order in
 the model; the sprint script has one order.
 
-What this spec shows: the delivery already has the right shape, and two other commands do not. The repair for
-both is the delivery's own rule: a run that finds its booking made runs the later steps anyway. The model says
-nothing about a later step that fails without a crash, or about a repair by another command (finding 8 has one).
+What this spec shows: the delivery has the right shape, the release finish has it since the fix of finding 8, and
+the sprint transition does not. The repair is the delivery's own rule: a run that finds its booking made runs the
+later steps anyway. The model says nothing about a later step that fails without a crash, or about a repair by
+another command.
 
 ## The independent review
 
