@@ -1,6 +1,6 @@
 # Sprint: The path and the bookings hold
 
-> Plot holds its path and its bookings: the five-step path is evaluated before each release, every booking decides on the text it writes onto, and the route /plot-idea recommends keeps working after the path.
+> Plot holds its path: the five-step path is evaluated before each release, and the route /plot-idea recommends keeps working after the path.
 
 ## Status
 
@@ -12,7 +12,7 @@
 
 ## Sprint Goal
 
-The 3.2.0 sprint made the one-person path work and measured it twice (`docs/internal/path-measurements/2026-12-21.md`, `2026-12-21-second.md`). Both measurements took about an hour of a person's time, and most of their findings sat in what a model does with the skills' prose. This sprint turns the measurement into evals that run before each release, fixes the booking defects the formal models' audit filed (#4327, #4328, #4329), and closes the gaps the route `/plot-idea` recommends still has after the path (#4361, #4362).
+The 3.2.0 sprint made the one-person path work and measured it twice (`docs/internal/path-measurements/2026-12-21.md`, `2026-12-21-second.md`). Both measurements took about an hour of a person's time, and most of their findings sat in what a model does with the skills' prose. This sprint turns the measurement into evals that run before each release (#4383), closes the gap that the route `/plot-idea` recommends still has after the path (#4362, plan PR #4386), and makes the board's Planning tab offer the next sprint (#4409).
 
 ### Must Have
 
@@ -38,6 +38,7 @@ The 3.2.0 sprint made the one-person path work and measured it twice (`docs/inte
 ## Notes
 
 - 2026-12-21: scope agreed with jwloka. Must: the path evals (#4383). Should: one plan for #4327, #4328 and #4329, one plan for #4361 and #4362. Could: #4339, and the crash reruns plan (#4322). The plans join through `plot-sprint-member.mjs` once each is approved.
+- 2026-12-23: the booking fixes (#4327, #4328, #4329), the local checks (#4361) and the deny rules (#4339) shipped in 3.3.0 with the sprint `path-to-release`. The goal now names the path alone. Scope agreed with jwloka: Must #4383 (plan PR #4383), Should #4386 and #4409, Could #4322 (plan PR #4322).
 
 ### Scope Changes
 
