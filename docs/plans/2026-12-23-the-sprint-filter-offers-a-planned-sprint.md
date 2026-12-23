@@ -13,6 +13,7 @@
 - **Rounds:** 1
 - **Shape:** V — the board's sprint filter and the domain rule that labels its options; nobody special
 - **Approved:** 2026-12-23, Jan Wloka, plan-PR #4410 merged
+- **Started:** 2026-12-23, Jan Wloka, `feature/the-sprint-filter-offers-a-planned-sprint`
 
 ## Changelog
 
