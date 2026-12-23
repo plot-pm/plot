@@ -4,7 +4,8 @@
 
 ## Status
 
-- **State:** Active
+- **State:** Closed
+- **Actual End:** 2026-12-21
 - **Start:** 2026-12-19
 - **End:** 2026-12-28
 - **Owner:** jwloka
@@ -15,7 +16,7 @@
 Plot 3.1.0 is the planning core for one person and their coding agent. This sprint makes that true for a first-time adopter: measure the 30-minute path (`/plot-init` with the board, `/plot-idea`, `/plot-approve`, `/plot-implement`, the plan in Development on the board), fix what stops it, lock it with a test, rewrite the README and the reader docs around it, and measure it again. Release 3.2.0.
 
 ### Must Have
-- [ ] [one-person-one-agent-path] One person, one agent: the 30-minute path (#4288) <!-- pr: #4306, branch: bug/a-lost-passkey-can-be-replaced -->
+- [x] [one-person-one-agent-path] One person, one agent: the 30-minute path (#4288) <!-- pr: #4306, branch: bug/a-lost-passkey-can-be-replaced -->
 - [x] [the-board-sorts-and-tiers-its-rows] The board sorts and tiers its rows (#4251) <!-- pr: #4342, branch: feature/the-board-orders-plans-by-age -->
 - [x] [the-board-refuses-what-it-cannot-prove] The board refuses what it cannot prove (#4305) <!-- pr: #4343, branch: bug/a-lost-passkey-can-be-replaced -->
 - [x] [delivery-and-the-bundle-leave-no-residue] Delivery and the bundle leave no residue (#4253) <!-- pr: #4344, branch: bug/delivery-moves-the-dated-active-link -->
@@ -41,7 +42,24 @@ Plot 3.1.0 is the planning core for one person and their coding agent. This spri
 
 ## Retrospective
 
-<!-- Filled during /plot-sprint close: What went well / What could improve / Action items -->
+### What Went Well
+
+- The goal holds: the second path measurement (`docs/internal/path-measurements/2026-12-21-second.md`) reached a plan in Development in 17m39s against the 30-minute target, with one stop. #4387 fixed that stop (`plot-ask merge` refused a repository with no CI) on the same day.
+- All 10 items, 4 Must, 4 Should and 2 Could, shipped in 3.2.0 on 2026-12-21, 7 days before the planned end.
+- The Must plan `one-person-one-agent-path` was split on 2026-12-20 into four plans, so their slices ran in parallel. The plan itself carried 23 slices, #4319 to #4388, and all 23 merged.
+- The release approval on the board merged #4316, booked the 10 plans as Released and closed this sprint in one commit (`df390c38e`).
+
+### What Could Improve
+
+- The first measurement stopped three times: the board did not start at `/plot-init`, and approval refused a slice with no `### ` heading. Each stop cost a person's time before a fix existed.
+- The `cc-plugin-privacy` hook refused three controller calls from the agent: `plot-review`, `plot-ask merge` and `plot-deliver-command`. The person ran the delivery by hand with `!`.
+- After the release merged, the boards on ani and jyn showed the approve button disabled with "no open release PR into the default branch" and no line that the release had merged. Jyn's board also reported "Fleet scan blind: the git host could not be reached" while `gh` on jyn read the PR.
+
+### Action Items
+
+- Find which read in the controller scripts trips the privacy hook, and let the person supply the author through an environment variable.
+- Make the release cell say "Released" once its PR has merged, instead of the disabled approve reason.
+- Find why jyn's board reads the git host as unreachable while `gh` works in the person's shell.
 
 ## Notes
 

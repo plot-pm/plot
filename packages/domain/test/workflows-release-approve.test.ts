@@ -334,6 +334,7 @@ describe('releaseApproveAt — the workflow wired to its ports', () => {
     const { p, calls } = ports(pr());
     const said = p.scripts.hostSaid;
     p.scripts = {
+      ...p.scripts,
       hostSaid: async (args: readonly string[]) => (args[0] === 'branch-checks'
         ? { answer: 'answered', stdout: JSON.stringify({ sha: OTHER, checks: 'failing' }), stderr: '' }
         : said(args)),

@@ -784,15 +784,28 @@ export const run = async (
   }
 };
 
+/**
+ * The ports one release write needs: the booking ports, and the readings that
+ * resolve the release tag from the plan text the booking writes onto.
+ */
+export interface ReleasePorts extends BookingPorts {
+  /** Answers each local PR's merge commit and merge time. */
+  host: Host;
+  /** Reads the tags containing a merge commit, and a tag's date. */
+  refs: Refs;
+  /** Reads the configured branch prefixes. */
+  scripts: Scripts;
+}
+
 /** Where a release is written and what it records. */
 export interface ReleaseBooking {
   /** The plan file, repository-relative. */
   rel: string;
   slug: string;
-  /** The tag's date, which the `Released:` record carries. */
-  tagDate: string;
-  /** The release tag, which the `Released:` record names. */
-  tag: string;
+  /** The version the release names, with or without its `v` prefix. */
+  version: string;
+  /** The default branch, which a PR merged into another branch is walked to. */
+  defaultBranch: string;
   /** Who is asking — `run`'s own caller gate has already refused 'unattended'. */
   caller: Caller;
 }
@@ -801,29 +814,151 @@ export interface ReleaseBooking {
 export interface ReleaseReport {
   phase: string;
   record: string;
+  /** The tag the `Released:` record names. */
+  tag: string;
+  /** The tag's date, which the `Released:` record carries. */
+  tagDate: string;
 }
+
+/** The release tag one plan text resolves to. */
+export interface ReleaseResolution {
+  tag: string;
+  tagDate: string;
+  /** The repositories of an all-foreign plan; null where a local PR resolved the tag. */
+  foreignRepos: readonly string[] | null;
+  /** The latest-merged local PR; null for an all-foreign plan. */
+  lastPr: { number: number; mergeCommit: string; carrier?: string } | null;
+  /** One `step:` line per PR that merged into another branch, naming the merge that carried it. */
+  steps: readonly string[];
+}
+
+/**
+ * Resolves the release tag from one plan text: its `→ #N` annotations, each
+ * local PR's merge commit, and the tags that contain it.
+ *
+ * @param ports - the plan store, the host, the refs and the scripts.
+ * @param target - the plan file to read, absolute.
+ * @param booking - the slug, the named version and the default branch.
+ * @param warn - where a host refusal during a release-chain walk is printed.
+ * @returns the tag and its date; or `refused` with the sentence to print.
+ *   Every PR in another repository resolves to the named version with no
+ *   host call, dated today.
+ */
+export const resolveRelease = async (
+  ports: Pick<ReleasePorts, 'planStore' | 'host' | 'refs' | 'scripts'>,
+  target: string,
+  booking: Pick<ReleaseBooking, 'slug' | 'version' | 'defaultBranch'>,
+  warn: Printer,
+): Promise<ReleaseResolution | { refused: string }> => {
+  const { slug } = booking;
+  // The plan's PR references, repository-qualified and deferral-aware —
+  // `branchClaims` reads the `→ #N` / `→ owner/repo#N` annotations with their
+  // repository, and `parsed.value.slices` carries each branch's own
+  // `deferred` flag, read through the ONE parser that owns the plan format.
+  const parsed = await ports.planStore.readPlan(target);
+  const planText = await ports.planStore.readText(target);
+  const deferredBranches = new Set(
+    parsed.ok ? parsed.value.slices.flatMap((slice) => slice.branches).filter((b) => b.deferred).map((b) => b.branch) : [],
+  );
+  const prefixRead = await ports.scripts.config('Branch prefixes', '');
+  const configuredPrefixes = prefixRead.ok ? parseBranchPrefixes(prefixRead.value) : [];
+  const branchPrefixes = configuredPrefixes.length > 0 ? configuredPrefixes : DEFAULT_BRANCH_PREFIXES;
+  const prRows: readonly ReleasePrRow[] =
+    planText.ok && planText.value !== null
+      ? branchClaims(planText.value, branchPrefixes).map((claim) => ({
+          reference: claim.reference,
+          deferred: deferredBranches.has(claim.branch),
+        }))
+      : [];
+  const prResult = releasePr(prRows);
+
+  if (prResult.outcome === 'none') {
+    return { refused: `plan '${slug}' names no '→ #N' annotation on a slice that was not deferred — the version cannot be resolved from a merge commit that does not exist.\n  Nothing was written. Annotate the branch that shipped this plan, then re-run.` };
+  }
+  if (prResult.outcome === 'all-foreign') {
+    // No host call and no tag lookup: every non-deferred PR this plan names
+    // lives in another repository, so there is no merge commit of this
+    // repository's to find a tag for.
+    return { tag: normalizeVersion(booking.version), tagDate: localDate(), foreignRepos: prResult.repos, lastPr: null, steps: [] };
+  }
+
+  // One `prState` call per local PR number (not just the highest), so the
+  // tag can be checked against every one of them.
+  const prs = await Promise.all(
+    prResult.numbers.map(async (number) => {
+      const prState = await ports.host.prState(number);
+      const answer = prState.ok ? prState.value : null;
+      return {
+        number,
+        mergeCommit: answer?.mergeCommit ?? '',
+        mergedAt: answer?.mergedAt ?? '',
+        base: answer?.base ?? '',
+        head: answer?.head ?? '',
+      };
+    }),
+  );
+
+  const noCommit = prs.find((pr) => pr.mergeCommit === '');
+  if (noCommit !== undefined) {
+    return { refused: `plan '${slug}''s last PR (#${noCommit.number}) carries no mergeCommit — it may not have merged, or the host could not answer.\n  Nothing was written. Verify #${noCommit.number} merged, then re-run.` };
+  }
+
+  // A PR whose own merge commit no tag contains, merged into another
+  // branch, takes the merge commit that carried it onto the default branch.
+  const steps: string[] = [];
+  const tagRows: ReleaseTagPrRow[] = [];
+  for (const pr of prs) {
+    const tagsResult = await ports.refs.tagsContaining(pr.mergeCommit);
+    const containingTags = tagsResult.ok ? tagsResult.value : [];
+    const carried = containingTags.length === 0 ? await carriedRelease(pr, booking.defaultBranch, ports, warn) : null;
+    if (carried !== null) steps.push(`step: PR #${pr.number} merged into '${pr.base}'; ${carried.mergeCommit} carried it onto '${booking.defaultBranch}'\n`);
+    const { number, mergeCommit, mergedAt } = pr;
+    tagRows.push(carried === null ? { number, mergeCommit, mergedAt, containingTags } : { number, mergeCommit, mergedAt, containingTags: carried.containingTags, carrier: carried.mergeCommit });
+  }
+
+  const resolved = releaseTag({ prs: tagRows, wantedVersion: booking.version });
+  if (resolved.outcome === 'refused') return { refused: `plan '${slug}' ${resolved.detail}\n  Nothing was written.` };
+
+  const tagDateResult = await ports.refs.tagDate(resolved.tag);
+  if (!tagDateResult.ok) {
+    return { refused: `could not read the date of tag '${resolved.tag}' — refusing rather than guessing.\n  Nothing was written.` };
+  }
+  const lastPr = tagRows.reduce((latest, pr) => (pr.mergedAt > latest.mergedAt ? pr : latest));
+  return {
+    tag: resolved.tag,
+    tagDate: tagDateResult.value,
+    foreignRepos: null,
+    lastPr: { number: lastPr.number, mergeCommit: lastPr.mergeCommit, ...(lastPr.carrier === undefined ? {} : { carrier: lastPr.carrier }) },
+    steps,
+  };
+};
 
 /**
  * Decides and writes a release inside the booking worktree `wt`, from the
  * plan text `wt` holds now, and stages it.
  *
- * Reads the plan, asks the domain's `release` transition, flips `State:` to
- * Released and inserts the `Released:` record. A plan that already holds the
- * release writes nothing. The caller runs this once per push attempt, so a
- * retry decides again from the text of the re-fetched default branch.
+ * Resolves the release tag from the `→ #N` annotations of the plan text in
+ * `wt` ({@link resolveRelease}), asks the domain's `release` transition,
+ * flips `State:` to Released and inserts the `Released:` record. A plan that
+ * already holds the release writes nothing. The caller runs this once per
+ * push attempt, so a retry decides again from the text of the re-fetched
+ * default branch.
  *
- * @param ports - the plan store, the trees port, and the main repository
- *   that receives the state receipt.
+ * @param ports - the plan store, the trees port, the main repository that
+ *   receives the state receipt, and the host, refs and scripts the tag
+ *   resolution asks.
  * @param wt - the booking worktree, absolute.
- * @param booking - the plan, the tag and the tag's date.
+ * @param booking - the plan, the named version and the default branch.
+ * @param warn - where a host refusal during a release-chain walk is printed.
  * @returns the report; or `refused` with the sentence to print where the plan
  *   cannot be released from this text, in which case the plan is unchanged.
  * @throws Refused where the plan write fails.
  */
 export const bookRelease = async (
-  ports: BookingPorts,
+  ports: ReleasePorts,
   wt: string,
   booking: ReleaseBooking,
+  warn: Printer = () => {},
 ): Promise<ReleaseReport | { refused: string }> => {
   const { rel, slug } = booking;
   const target = path.join(wt, rel);
@@ -831,7 +966,10 @@ export const bookRelease = async (
   if (!present.ok || present.value === null) return { refused: `${rel} is not present in ${wt}` };
   const scratchPlan = await transitionPlanOf(ports.planStore, slug, target);
   if (scratchPlan === null) return { refused: `cannot parse ${target} — refusing rather than guessing.` };
-  const decision = release(scratchPlan, { on: booking.tagDate, version: booking.tag, caller: booking.caller });
+  const resolution = await resolveRelease(ports, target, booking, warn);
+  if ('refused' in resolution) return resolution;
+  const { tag, tagDate } = resolution;
+  const decision = release(scratchPlan, { on: tagDate, version: tag, caller: booking.caller });
   if (isRefusal(decision)) return { refused: decision.detail };
 
   let phase: string;
@@ -861,7 +999,7 @@ export const bookRelease = async (
   }
 
   await ports.trees.stage(wt, [rel]);
-  return { phase, record };
+  return { phase, record, tag, tagDate };
 };
 
 /**
@@ -896,28 +1034,6 @@ export const runRelease = async (
   if (plan === null) {
     throw new Refused(`cannot parse '${planFile}' — refusing rather than guessing.\n  See what the parser reads: ${ctx.scriptDir}/plot-plan-meta.sh ${planFile}\n  A plan needs a '## Status' section with a 'State:' field.`);
   }
-  // The plan's PR references, repository-qualified and deferral-aware —
-  // `branchClaims` reads the `→ #N` / `→ owner/repo#N` annotations with their
-  // repository, and `parsed.value.slices` carries each branch's own
-  // `deferred` flag, read through the ONE parser that owns the plan format.
-  // Joined by branch name rather than parsed twice: `plot-plan-meta.sh` gains
-  // no new field for this.
-  const parsed = await ctx.planStore.readPlan(planFile);
-  const planText = await ctx.planStore.readText(absPlanFile);
-  const deferredBranches = new Set(
-    parsed.ok ? parsed.value.slices.flatMap((slice) => slice.branches).filter((b) => b.deferred).map((b) => b.branch) : [],
-  );
-  const prefixRead = await ctx.scripts.config('Branch prefixes', '');
-  const configuredPrefixes = prefixRead.ok ? parseBranchPrefixes(prefixRead.value) : [];
-  const branchPrefixes = configuredPrefixes.length > 0 ? configuredPrefixes : DEFAULT_BRANCH_PREFIXES;
-  const prRows: readonly ReleasePrRow[] =
-    planText.ok && planText.value !== null
-      ? branchClaims(planText.value, branchPrefixes).map((claim) => ({
-          reference: claim.reference,
-          deferred: deferredBranches.has(claim.branch),
-        }))
-      : [];
-  const prResult = releasePr(prRows);
 
   switch (plan.phase) {
     case 'delivered':
@@ -940,77 +1056,32 @@ export const runRelease = async (
 
   const main = await resolveMain(ctx.repoRoot, ctx.scripts);
 
-  let tag: string;
-  let tagDate: string;
-  if (prResult.outcome === 'none') {
-    throw new Refused(`plan '${args.slug}' names no '→ #N' annotation on a slice that was not deferred — the version cannot be resolved from a merge commit that does not exist.\n  Nothing was written. Annotate the branch that shipped this plan, then re-run.`);
-  } else if (prResult.outcome === 'all-foreign') {
-    // No host call and no tag lookup: every non-deferred PR this plan names
-    // lives in another repository, so there is no merge commit of this
-    // repository's to find a tag for.
-    tag = normalizeVersion(args.releaseVersion);
-    tagDate = localDate();
-  } else {
-    // `prResult.outcome === 'local'` — one `prState` call per local PR
-    // number (not just the highest), so the tag can be checked against
-    // every one of them rather than just whichever merged last by number.
-    const prs = await Promise.all(
-      prResult.numbers.map(async (number) => {
-        const prState = await ctx.host.prState(number);
-        const mergeCommit = prState.ok && prState.value !== null ? prState.value.mergeCommit : '';
-        const mergedAt = prState.ok && prState.value !== null ? prState.value.mergedAt ?? '' : '';
-        const base = prState.ok && prState.value !== null ? prState.value.base : '';
-        const head = prState.ok && prState.value !== null ? prState.value.head : '';
-        return { number, mergeCommit, mergedAt, base, head };
-      }),
-    );
-
-    const noCommit = prs.find((pr) => pr.mergeCommit === '');
-    if (noCommit !== undefined) {
-      throw new Refused(`plan '${args.slug}''s last PR (#${noCommit.number}) carries no mergeCommit — it may not have merged, or the host could not answer.\n  Nothing was written. Verify #${noCommit.number} merged, then re-run.`);
-    }
-
-    // A PR whose own merge commit no tag contains, merged into another
-    // branch, takes the merge commit that carried it onto the default branch.
-    const prRows: (ReleaseTagPrRow & { readonly base: string; readonly head: string })[] = [];
-    for (const pr of prs) {
-      const tagsResult = await ctx.refs.tagsContaining(pr.mergeCommit);
-      const containingTags = tagsResult.ok ? tagsResult.value : [];
-      const carried = containingTags.length === 0 ? await carriedRelease(pr, main, ctx, warn) : null;
-      if (carried !== null) write(`step: PR #${pr.number} merged into '${pr.base}'; ${carried.mergeCommit} carried it onto '${main}'\n`);
-      prRows.push(carried === null ? { ...pr, containingTags } : { ...pr, containingTags: carried.containingTags, carrier: carried.mergeCommit });
-    }
-
-    const resolved = releaseTag({ prs: prRows, wantedVersion: args.releaseVersion });
-    if (resolved.outcome === 'refused') {
-      throw new Refused(`plan '${args.slug}' ${resolved.detail}\n  Nothing was written.`);
-    }
-
-    const tagDateResult = await ctx.refs.tagDate(resolved.tag);
-    if (!tagDateResult.ok) {
-      throw new Refused(`could not read the date of tag '${resolved.tag}' — refusing rather than guessing.\n  Nothing was written.`);
-    }
-    tag = resolved.tag;
-    tagDate = tagDateResult.value;
-    const lastPr = prRows.reduce((latest, pr) => (pr.mergedAt > latest.mergedAt ? pr : latest));
-    const carriedBy = lastPr.carrier === undefined ? '' : `, carried by ${lastPr.carrier}`;
-    write(`step: plan ${planFile} — phase=${plan.phase} PR #${lastPr.number} merged ${lastPr.mergeCommit}${carriedBy}, shipped in ${tag} (${tagDate})\n`);
+  // The early reading, from the checkout: it refuses early and feeds the dry
+  // run's `step:` lines. It does not decide the write — `bookRelease` resolves
+  // the tag again from the plan text each booking cut holds.
+  const early = await resolveRelease(ctx, absPlanFile, { slug: args.slug, version: args.releaseVersion, defaultBranch: main }, warn);
+  if ('refused' in early) throw new Refused(early.refused);
+  const { tag, tagDate } = early;
+  for (const step of early.steps) write(step);
+  if (early.lastPr !== null) {
+    const carriedBy = early.lastPr.carrier === undefined ? '' : `, carried by ${early.lastPr.carrier}`;
+    write(`step: plan ${planFile} — phase=${plan.phase} PR #${early.lastPr.number} merged ${early.lastPr.mergeCommit}${carriedBy}, shipped in ${tag} (${tagDate})\n`);
   }
 
   const who = args.who || process.env.PLOT_DELIVER_WHO || (await gitUserName(ctx.repoRoot));
 
   if (args.dryRun) {
     write(`step: plan ${planFile} — phase=${plan.phase} released_raw=${plan.releasedRecord || '<empty>'}\n`);
-    if (prResult.outcome === 'all-foreign') {
-      write(`step: reason=all-prs-foreign repos=${prResult.repos.join(',')}\n`);
+    if (early.foreignRepos !== null) {
+      write(`step: reason=all-prs-foreign repos=${early.foreignRepos.join(',')}\n`);
     }
     write(`step: would flip State → Released and fill Released: ${tagDate}, ${tag}\n`);
     write('summary: phase=would record=would index=skipped sprint=none push=would tracker=skipped\n');
     return 0;
   }
 
-  if (prResult.outcome === 'all-foreign') {
-    write(`step: plan ${planFile} — phase=${plan.phase} reason=all-prs-foreign repos=${prResult.repos.join(',')}, shipped in ${tag} (${tagDate})\n`);
+  if (early.foreignRepos !== null) {
+    write(`step: plan ${planFile} — phase=${plan.phase} reason=all-prs-foreign repos=${early.foreignRepos.join(',')}, shipped in ${tag} (${tagDate})\n`);
   }
 
   const rel = realPlanPath(ctx.repoRoot, planFile);
@@ -1029,8 +1100,8 @@ export const runRelease = async (
   }
   const cleanup = () => ctx.trees.removeWithBranch(tmpwt, bookbr);
 
-  const booking: ReleaseBooking = { rel, slug: args.slug, tagDate, tag, caller };
-  const first = await bookRelease(ctx, tmpwt, booking);
+  const booking: ReleaseBooking = { rel, slug: args.slug, version: args.releaseVersion, defaultBranch: main, caller };
+  const first = await bookRelease(ctx, tmpwt, booking, warn);
   if ('refused' in first) {
     warn(`plot-deliver: ${first.refused}\n`);
     await cleanup();
@@ -1042,7 +1113,7 @@ export const runRelease = async (
   // re-fetched default branch, so the release is decided and written again
   // from the plan text `main` holds now.
   const reapply = async (wt: string): Promise<void> => {
-    const again = await bookRelease(ctx, wt, booking);
+    const again = await bookRelease(ctx, wt, booking, warn);
     if ('refused' in again) throw new Refused(again.refused);
     report = again;
   };
@@ -1078,7 +1149,7 @@ export const runRelease = async (
   // one-sibling-read-per-run collapses to the per-plan read it always did.
   const tracker = await tellTrackerAbout(
     tmpwt,
-    tag,
+    report.tag,
     [{ slug: args.slug, file: rel }],
     { scripts: ctx.scripts, planStore: ctx.planStore, scriptDir: ctx.scriptDir },
     write,

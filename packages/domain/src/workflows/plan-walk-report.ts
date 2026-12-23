@@ -167,6 +167,9 @@ export const reportNotes = (header: PlanWalkHeader, context: ReportContext): str
       '        read, so a branch merged before it may still read open.\n';
   }
   out += HOST_NOTES[header.host] ?? '';
+  if ((header.host === 'failed' || header.host === 'unasked') && header.hostSaid !== undefined && header.hostSaid !== '') {
+    out += `        ${header.hostSaid}\n`;
+  }
   if (context.planSource !== 'ref') {
     out +=
       `  note: origin/${header.main} could not be read — plans were listed from this\n` +

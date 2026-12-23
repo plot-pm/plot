@@ -85,7 +85,7 @@ const ctxFor = (statuses: CommitStatusWrite[], calls: string[][]): Context => ({
       file: FILE, phase: 'draft', review: 'pr', impl: 'own-branches', branches: ['feature/one'],
     })],
   }),
-  refs: refsFixture({ shas: { [`${HEAD}^{commit}`]: HEAD }, changedFiles: { [HEAD]: [REAL_FILE] } }),
+  refs: refsFixture({ shas: { [`${HEAD}^{commit}`]: HEAD }, changedFiles: { [HEAD]: [REAL_FILE] }, trees: { 'origin/main': [] } }),
   scripts: scriptsStub(calls),
   trees: treesStub(),
 });
@@ -218,7 +218,7 @@ describe('approve perform — sprint annotation by sprintOfPlan, not by director
         approvedRaw: '2026-10-01 by jw',
       })),
     }),
-    refs: refsFixture({ shas: { [`${HEAD}^{commit}`]: HEAD }, changedFiles: { [HEAD]: [FILE] } }),
+    refs: refsFixture({ shas: { [`${HEAD}^{commit}`]: HEAD }, changedFiles: { [HEAD]: [FILE] }, trees: { 'origin/main': [] } }),
     scripts: scriptsStub([]),
     trees: sameBranchTreesStub(staged),
   });
@@ -266,7 +266,7 @@ describe('approve perform — an in-session approval of a sprint member records 
         approvedRaw: '2026-10-01, jwloka, in-session',
       })),
     })),
-    refs: refsFixture({}),
+    refs: refsFixture({ trees: { 'origin/main': [] } }),
     scripts: scriptsStub([]),
     trees: {
       originHead: async () => answered('main'),
@@ -459,6 +459,7 @@ describe('approve perform — a plan found only on an open PR (the Bitbucket pla
       shas: { [`${SHORT_SHA}^{commit}`]: FULL_SHA },
       changedFiles: { [FULL_SHA]: [PLAN_FILE] },
       files: { [`${FULL_SHA}:${PLAN_FILE}`]: PLAN_TEXT },
+      trees: { 'origin/main': [] },
     }),
     scripts: scriptsStub(calls),
     trees: treesStub(),
@@ -557,17 +558,25 @@ describe('approve perform — a plan the default branch holds, found by its addi
     };
   };
 
+  /**
+   * The checkout's store, which also answers the plan the approval reads from
+   * `origin/main` at a scratch path named after the plan file.
+   */
+  const onMainStore = (plan: ReturnType<typeof planRecord>): PlanStore => {
+    const base = planStoreFixture({ files: { [REAL_FILE]: 'placeholder' }, plans: [plan] });
+    const basename = REAL_FILE.slice(REAL_FILE.lastIndexOf('/') + 1);
+    return { ...base, readPlan: async (file) => (file.endsWith(`/${basename}`) ? answered(plan) : base.readPlan(file)) };
+  };
+
   /** A plan in the checkout at its real path, which the default branch also holds, added by `MERGE` (or a squash where `squash`). */
   const ctxOnMain = (host: Host, impl: string, opts: { squash?: boolean; onMain?: boolean; review?: string } = {}): Context => ({
     repoRoot: '/repo',
     scriptDir: '/repo/skills/plot/scripts',
     host,
-    planStore: planStoreFixture({
-      files: { [REAL_FILE]: 'placeholder' },
-      plans: [planRecord({ file: REAL_FILE, phase: 'draft', review: opts.review ?? 'pr', impl, branches: ['feature/one'] })],
-    }),
+    planStore: onMainStore(planRecord({ file: REAL_FILE, phase: 'draft', review: opts.review ?? 'pr', impl, branches: ['feature/one'] })),
     refs: refsFixture({
       trees: opts.onMain === false ? {} : { [`origin/main`]: [{ mode: '100644', sha: 'b'.repeat(40), path: REAL_FILE }] },
+      files: { [`origin/main:${REAL_FILE}`]: 'placeholder' },
       firstParentAdditions: { [`origin/main:${REAL_FILE}`]: MERGE },
       shas: {
         ...(opts.squash === true ? {} : { [`${MERGE}^2`]: SECOND }),
@@ -811,7 +820,7 @@ describe('approve perform — the shape reading', () => {
       refs: refsFixture({
         shas: { [`${HEAD}^{commit}`]: HEAD, [HEAD]: HEAD },
         changedFiles: { [HEAD]: [REAL_FILE] },
-        trees: { [HEAD]: [blob(REAL_FILE, '1'.repeat(40)), blob(JUROR, '2'.repeat(40))] },
+        trees: { 'origin/main': [], [HEAD]: [blob(REAL_FILE, '1'.repeat(40)), blob(JUROR, '2'.repeat(40))] },
         files: { [`${HEAD}:${REAL_FILE}`]: planText, [`${HEAD}:${JUROR}`]: 'Shape: O\n' },
       }),
     };
@@ -838,7 +847,7 @@ describe('approve perform — the shape reading', () => {
     ctx.refs = refsFixture({
       shas: { [`${HEAD}^{commit}`]: HEAD, [HEAD]: HEAD },
       changedFiles: { [HEAD]: [REAL_FILE] },
-      trees: { [HEAD]: [blob(REAL_FILE, '1'.repeat(40)), blob(JUROR, '2'.repeat(40))] },
+      trees: { 'origin/main': [], [HEAD]: [blob(REAL_FILE, '1'.repeat(40)), blob(JUROR, '2'.repeat(40))] },
       files: { [`${HEAD}:${REAL_FILE}`]: text, [`${HEAD}:${JUROR}`]: 'Shape: O\n' },
     });
     return ctx;
@@ -899,7 +908,7 @@ describe('approve perform — the shape reading', () => {
     ctx.refs = refsFixture({
       shas: { [`${HEAD}^{commit}`]: HEAD, [HEAD]: HEAD },
       changedFiles: { [HEAD]: [REAL_FILE] },
-      trees: { [HEAD]: [blob(REAL_FILE, '1'.repeat(40)), blob(JUROR, '2'.repeat(40))] },
+      trees: { 'origin/main': [], [HEAD]: [blob(REAL_FILE, '1'.repeat(40)), blob(JUROR, '2'.repeat(40))] },
       files: { [`${HEAD}:${REAL_FILE}`]: planText, [`${HEAD}:${JUROR}`]: 'Shape: H\n' },
     });
     const err = await perform(ctx, { dryRun: false, spike: false, who: '', slug: SLUG }, () => {}, () => {})
@@ -924,7 +933,7 @@ describe('approve perform — the shape reading', () => {
       refs: refsFixture({
         shas: { [`${HEAD}^{commit}`]: HEAD, [HEAD]: HEAD },
         changedFiles: { [HEAD]: [REAL_FILE] },
-        trees: { [HEAD]: [blob(REAL_FILE, '1'.repeat(40))] },
+        trees: { 'origin/main': [], [HEAD]: [blob(REAL_FILE, '1'.repeat(40))] },
         files: { [`${HEAD}:${REAL_FILE}`]: planText },
       }),
     };
@@ -967,7 +976,7 @@ describe('approve perform — the shape reading', () => {
     ctx.refs = refsFixture({
       shas: { [`${HEAD}^{commit}`]: HEAD, [HEAD]: HEAD },
       changedFiles: { [HEAD]: [REAL_FILE] },
-      trees: { [HEAD]: [blob(REAL_FILE, '1'.repeat(40)), blob(JUROR, '2'.repeat(40))] },
+      trees: { 'origin/main': [], [HEAD]: [blob(REAL_FILE, '1'.repeat(40)), blob(JUROR, '2'.repeat(40))] },
       files: { [`${HEAD}:${REAL_FILE}`]: lettered, [`${HEAD}:${JUROR}`]: 'Shape: V\n' },
     });
     const err = await perform(ctx, { dryRun: false, spike: false, who: 'jwloka', slug: SLUG }, () => {}, () => {})

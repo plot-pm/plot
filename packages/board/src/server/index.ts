@@ -18,6 +18,7 @@ import { appAssetAt } from './app-manifest.ts';
 import { serviceWorkerAt, serviceWorkerSource } from './service-worker.ts';
 import { exitWhenIdle, exitWithParent } from './lifetime.ts';
 import { removeStageDirsOnSignal } from '@plot-pm/domain/adapters/stage-dirs';
+import { gitIdentityGit } from '@plot-pm/domain/adapters/git-identity/git-identity-git';
 import {
   approveStatus,
   handleApprove,
@@ -80,9 +81,14 @@ let boundPort = REQUESTED_PORT;
  * artifact (skills/plot/scripts/board/board-server.mjs → ../ = the scripts
  * dir). Both are overridable for dev and tests.
  */
+const repoRoot = process.env.PLOT_REPO_ROOT ?? process.cwd();
+// THE ONE PLACE THAT CONSTRUCTS THE GIT IDENTITY READ. `board.ts` reaches most
+// entry bundles, so a default there would put the read into each of them;
+// `scripts/check-bundle-identity-reads.sh` refuses any bundle but this one.
 const opts: BuildBoardOptions = {
-  repoRoot: process.env.PLOT_REPO_ROOT ?? process.cwd(),
+  repoRoot,
   scriptsDir: process.env.PLOT_SCRIPTS_DIR ?? path.resolve(here, '..'),
+  gitIdentity: gitIdentityGit(repoRoot),
 };
 
 // ONE OBJECT READER FOR THE SERVER'S WHOLE LIFE: every `refsGit` the board

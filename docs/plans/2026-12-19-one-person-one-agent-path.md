@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Released
 - **Type:** feature
 - **Sprint:** one-person-one-agent-path
 - **Issue:** #4288, #4289, #4290, #4249, #4301, #4335, #4351, #4352, #4353, #4354, #4355, #4356, #4357, #4359, #4360, #4381
@@ -34,6 +34,10 @@
 - **Started:** 2026-12-21, Jan Wloka, `infra/the-30-minute-path-is-tested`
 - **Started:** 2026-12-21, Jan Wloka, `docs/the-readme-leads-with-the-path`
 - **Started:** 2026-12-21, Jan Wloka, `docs/the-30-minute-path-is-measured-again`
+- **Started:** 2026-12-21, Jan Wloka, `bug/plot-ask-merges-without-ci`
+- **Started:** 2026-12-21, Jan Wloka, `feature/plot-init-asks-who-owns-sprints`
+- **Delivered:** 2026-12-21
+- **Released:** 2026-12-21, v3.2.0
 
 ## Changelog
 
@@ -177,11 +181,11 @@ The panel (`.plot/panels/2026-12-19-one-person-one-agent-path/`) was unanimous `
 
 ### Merge without CI
 
-- `bug/plot-ask-merges-without-ci` — in a repository that declares no CI (no `CI` key and no workflow on the default branch), `plot-ask.mjs merge` merges on the person's request with the host's own protection as the gate and says so, and the README names what changes once CI exists; a repository with CI still refuses `no checks`; the stop of the second measurement (#4381) <!-- builds: the merge's check reading and the README's merge step --> <!-- tests: fails first. A fixture repository with no CI merges a PR through plot-ask merge; a fixture with CI and no reported checks refuses no-checks -->
+- `bug/plot-ask-merges-without-ci` — in a repository that declares no CI (no `CI` key and no workflow on the default branch), `plot-ask.mjs merge` merges on the person's request with the host's own protection as the gate and says so, and the README names what changes once CI exists; a repository with CI still refuses `no checks`; the stop of the second measurement (#4381) <!-- builds: the merge's check reading and the README's merge step --> <!-- tests: fails first. A fixture repository with no CI merges a PR through plot-ask merge; a fixture with CI and no reported checks refuses no-checks --> → #4387
 
 ### Init asks who owns sprints
 
-- `feature/plot-init-asks-who-owns-sprints` — where the repository declares an external `Tracker`, `/plot-init` asks whether Plot owns its sprints and writes `Sprint owner: plot` on yes (#4290) <!-- builds: the question and the key --> <!-- tests: fails first. With an external Tracker and the answer yes, the written config makes the sprint-owner gate pass -->
+- `feature/plot-init-asks-who-owns-sprints` — where the repository declares an external `Tracker`, `/plot-init` asks whether Plot owns its sprints and writes `Sprint owner: plot` on yes (#4290) <!-- builds: the question and the key --> <!-- tests: fails first. With an external Tracker and the answer yes, the written config makes the sprint-owner gate pass --> → #4388
 
 ## Notes
 

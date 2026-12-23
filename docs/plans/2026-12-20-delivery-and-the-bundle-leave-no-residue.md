@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** one-person-one-agent-path
 - **Issue:** #4253, #4267
@@ -15,6 +15,7 @@
 - **Started:** 2026-12-20, Jan Wloka, `bug/delivery-moves-the-dated-active-link`
 - **Started:** 2026-12-20, Jan Wloka, `infra/bundled-dependencies-without-advisories`
 - **Delivered:** 2026-12-20
+- **Released:** 2026-12-21, v3.2.0
 
 ## Changelog
 

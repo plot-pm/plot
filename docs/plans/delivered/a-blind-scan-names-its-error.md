@@ -1,0 +1,1 @@
+../2026-12-21-a-blind-scan-names-its-error.md

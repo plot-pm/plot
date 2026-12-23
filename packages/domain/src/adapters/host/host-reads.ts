@@ -15,6 +15,7 @@ import { githubPrListing, type GithubPrListing } from './github-pr-listing.ts';
 import { hostShell, prOf } from './host-shell.ts';
 import { bitbucketPrConversation, githubPrConversation, hostWithConversation } from './pr-conversation.ts';
 import { bitbucketPrsOfCommit, githubPrsOfCommit, hostWithPrsOfCommit } from './prs-of-commit.ts';
+import { bitbucketCiWorkflows, githubCiWorkflows, hostWithCiWorkflows } from './host-ci-workflows.ts';
 import { bitbucketProtection, githubProtection, type HostProtection } from './host-protection.ts';
 import { recordHostReads } from './process-host-reads.ts';
 
@@ -182,12 +183,15 @@ export const hostReadsFor = async (
     const source = await bitbucket.credentialSource();
     const picked = hostTransportOf({ ...reading, tokenSource: source, noCredential: BITBUCKET_NO_CREDENTIAL });
     if (picked.transport === 'shell') return { choice: picked, api: null, host: shell };
-    const host = hostWithPrsOfCommit(
-      hostWithConversation(
-        hostWithListing(shell, bitbucketPrListing(bitbucket), { states: BITBUCKET_LISTED_STATES }, bitbucketProtection(bitbucket)),
-        bitbucketPrConversation(bitbucket),
+    const host = hostWithCiWorkflows(
+      hostWithPrsOfCommit(
+        hostWithConversation(
+          hostWithListing(shell, bitbucketPrListing(bitbucket), { states: BITBUCKET_LISTED_STATES }, bitbucketProtection(bitbucket)),
+          bitbucketPrConversation(bitbucket),
+        ),
+        bitbucketPrsOfCommit(bitbucket),
       ),
-      bitbucketPrsOfCommit(bitbucket),
+      bitbucketCiWorkflows(bitbucket),
     );
     recordHostReads(context.repoRoot, host);
     return { choice: picked, api: null, host };
@@ -195,9 +199,12 @@ export const hostReadsFor = async (
   const api = (options.client ?? githubApi)({ origin: await originOf(), env, observe: (observed) => shell.observe(observed) });
   const choice = hostTransportOf({ ...reading, tokenSource: await api.tokenSource() });
   if (choice.transport === 'shell') return { choice, api: null, host: shell };
-  const host = hostWithPrsOfCommit(
-    hostWithConversation(hostWithListing(shell, githubPrListing(api), {}, githubProtection(api)), githubPrConversation(api)),
-    githubPrsOfCommit(api),
+  const host = hostWithCiWorkflows(
+    hostWithPrsOfCommit(
+      hostWithConversation(hostWithListing(shell, githubPrListing(api), {}, githubProtection(api)), githubPrConversation(api)),
+      githubPrsOfCommit(api),
+    ),
+    githubCiWorkflows(api),
   );
   recordHostReads(context.repoRoot, host, api);
   return { choice, api, host };

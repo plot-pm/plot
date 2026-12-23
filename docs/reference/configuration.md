@@ -80,6 +80,7 @@ The keys that switch a station between a person and an agent are also in [the st
 |---|---|---|---|
 | `Board command` | None | The command that starts the board in this repository, such as `pnpm board`. The board names it where it tells a person how to start the board. | Plot |
 | `Board port` | `7777` | The port on which `/plot-board --start` starts the board. A value that is not a number is refused. | Plot |
+| `Board origins` | None | Comma-separated origins, such as `https://host:7777`, from which the board that `/plot-board --start` starts accepts writes. An exported `PLOT_BOARD_ORIGINS` wins, then a `PLOT_BOARD_ORIGINS=` line in the gitignored `.env`. An entry that is not an exact origin is named and ignored. With no value, the board accepts writes only from loopback. | Plot |
 | `Board artifact` | The plugin, then npm, then the checkout | The `board-server.mjs` that this repository runs. A relative value resolves against the main checkout. A declared file that is missing reports `none` and does not fall back to the plugin. | Plot |
 | `Workflow phases` | None | `<lane> = <plan states>` pairs, separated by `;`, that map the plan and story states onto the board's workflow lanes. | Plot |
 | `Checks wait` | `3600` | The seconds for which a reading of the checks or a hold stays valid when the board merges. | Plot |
@@ -117,6 +118,7 @@ Each command key holds a shell command. The board appends the prompt as one argu
 | Key | Default | Meaning | Read by |
 |---|---|---|---|
 | `Local checks` | None | `<glob> = <command>` pairs, separated by `;`. `plot-local-checks.mjs` prints the command of each glob that a changed path matches. `{tests}` and `{changed}` expand to the selected files. | Plot |
+| `Definition of Done` | None | Gate names, separated by `,`, that `/plot-init` writes. Where `Local checks` declares no check, `plot-local-checks.mjs` prints `<manager> run <name>` for each name the root `package.json` defines as a script, and a `# not run:` line for each other name. The manager comes from the `packageManager` field, else from the lock file, else `npm`. | Plot |
 | `Local checks limit` | `20` | The number of test files above which `plot-local-checks.mjs` leaves a changed source to CI. | Plot |
 | `CI suites` | None | Commands, separated by `;`, that CI runs. `plot-local-checks.mjs` names them as CI's and does not print them as local checks. | Plot |
 

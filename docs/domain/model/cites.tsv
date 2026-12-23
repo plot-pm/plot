@@ -13,8 +13,8 @@ packages/board/src/server/entry/needs-design.ts	523	const reapply = async (wt: s
 packages/board/src/server/entry/needs-design.ts	210	const flipped = withPhase(next, write.phase);	Booking: the write sets the state whatever it was
 packages/board/src/server/entry/needs-design.ts	255	if (got !== 'design') {	Booking: the only check after the write
 packages/domain/src/workflows/rendering.ts	162	export const withPhase = (text: string, phase: string)	Booking: withPhase replaces any state value
-packages/board/src/server/entry/approve.ts	662	const decision = approve(scratchPlan, {	Booking: approve re-runs its transition on the booking text
-packages/board/src/server/entry/approve.ts	680	const fromDraft = flipStatusValue(content, 'draft', 'Approved');	Booking: approve flips only from Draft or Design
+packages/board/src/server/entry/approve.ts	758	const decision = approve(scratchPlan, {	Booking: approve re-runs its transition on the booking text
+packages/board/src/server/entry/approve.ts	783	const fromDraft = flipStatusValue(content, 'draft', 'Approved');	Booking: approve flips only from Draft or Design
 packages/board/src/server/entry/ladder.ts	82	const DEFAULT_ATTEMPTS = 5;	Booking: the bound of the ladder
 packages/board/src/server/entry/ladder.ts	502	while ((await lock.take(holder, action, write)) === 'locked');	Booking: a retry runs under the push lock
 packages/board/src/server/entry/ladder.ts	531	await reapply(tmpwt);	Booking: a retry writes again onto the fetched text

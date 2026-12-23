@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** one-person-one-agent-path
 - **Issue:** #4305, #4340
@@ -15,6 +15,7 @@
 - **Started:** 2026-12-20, Jan Wloka, `bug/a-lost-passkey-can-be-replaced`
 - **Started:** 2026-12-20, Jan Wloka, `bug/the-session-routes-refuse-stale-settings`
 - **Delivered:** 2026-12-20
+- **Released:** 2026-12-21, v3.2.0
 
 ## Changelog
 

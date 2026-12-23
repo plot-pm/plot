@@ -99,6 +99,7 @@ export const SettingsView = ({ held, onRegistration, onClose }: {
               {shown.action}
             </button>
           )}
+          {shown.lostKey && <p data-testid="passkey-lost-key" className="text-xs">{shown.lostKey}</p>}
           {shown.enrol.map((b) => (
             <button
               key={b.origin}
