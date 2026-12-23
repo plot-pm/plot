@@ -23,6 +23,7 @@ The 3.2.0 sprint made the one-person path work and measured it twice (`docs/inte
      left the sprint; the plan's own state then says whether it was withdrawn. -->
 
 ### Should Have
+- [ ] [the-sprint-filter-offers-a-planned-sprint] The sprint filter offers a Planning or Committed sprint (#4409) <!-- pr: #4410, branch: feature/the-sprint-filter-offers-a-planned-sprint -->
 
 ### Could Have
 

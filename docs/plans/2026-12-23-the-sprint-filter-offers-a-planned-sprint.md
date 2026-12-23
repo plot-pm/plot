@@ -6,6 +6,7 @@
 
 - **State:** Approved
 - **Type:** feature
+- **Sprint:** the-path-and-the-bookings-hold
 - **Issue:** #4409
 - **Review:** pr
 - **Impl:** own branches
