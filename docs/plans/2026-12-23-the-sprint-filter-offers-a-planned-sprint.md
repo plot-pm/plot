@@ -4,13 +4,14 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** feature
 - **Issue:** #4409
 - **Review:** pr
 - **Impl:** own branches
 - **Rounds:** 1
 - **Shape:** V — the board's sprint filter and the domain rule that labels its options; nobody special
+- **Approved:** 2026-12-23, Jan Wloka, plan-PR #4410 merged
 
 ## Changelog
 
