@@ -6,7 +6,7 @@
 
 - **State:** Approved
 - **Type:** bug
-- **Sprint:**
+- **Sprint:** the-path-and-the-bookings-hold
 - **Issue:** #4362
 - **Assignee:** jwloka
 - **Review:** pr
