@@ -15,6 +15,7 @@
 The 3.2.0 sprint made the one-person path work and measured it twice (`docs/internal/path-measurements/2026-12-21.md`, `2026-12-21-second.md`). Both measurements took about an hour of a person's time, and most of their findings sat in what a model does with the skills' prose. This sprint turns the measurement into evals that run before each release (#4383), closes the gap that the route `/plot-idea` recommends still has after the path (#4362, plan PR #4386), and makes the board's Planning tab offer the next sprint (#4409).
 
 ### Must Have
+- [ ] [the-path-is-evaluated] The path is evaluated <!-- pr: #4383, branch: infra/each-path-step-has-an-eval -->
 
 <!-- An item is `- [ ] <description>`. A leading `[<plan-slug>]` names the plan
      it commits to, and only a plan slug is read as one: `- [ ] [#123](url) …`
