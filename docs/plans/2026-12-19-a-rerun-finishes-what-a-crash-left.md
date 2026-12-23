@@ -13,6 +13,7 @@
 - **Issue:** #4303
 - **Shape:** I — a small fix in one rerun path and one sentence of docs; the caller is a person who runs a command again
 - **Approved:** 2026-12-23, Jan Wloka, plan-PR #4322 merged
+- **Started:** 2026-12-23, Jan Wloka, `bug/a-rerun-finishes-what-a-crash-left`
 
 ## Changelog
 
