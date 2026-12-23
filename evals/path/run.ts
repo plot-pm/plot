@@ -33,7 +33,7 @@ const plugin = exported ?? path.resolve(flag('--plugin', repo));
 const runs = flag('--runs', '3');
 const caseGlob = flag('--case', '*');
 // The ceiling README.md derives from the measured cost per run.
-const ceiling = flag('--max-cost-usd', '30');
+const ceiling = flag('--max-cost-usd', '3');
 
 // The shim on the operator's PATH. A run's directories do not exist before the
 // run, so the shim execs the stub the scaffold linked at `$HOME/host-stub`, and
@@ -159,7 +159,12 @@ for (const c of result.cases) {
       read('no question names `Worktree root`', !questions.some((q) => /Worktree root/i.test(q)));
       read('no question offers the commit record', !questions.some((q) => /commit record|post-commit/i.test(q)));
 
-      const calls = path.join(fs.existsSync(path.join(home, 'host-stub')) ? fs.realpathSync(path.join(home, 'host-stub')) : home, 'calls.log');
+      // The link names the run's live tmp/, which the kept directory holds under sealed/.
+      const link = path.join(home, 'host-stub');
+      const target = fs.existsSync(path.join(sealed, 'tmp')) && fs.lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()
+        ? fs.readlinkSync(link).replace(`${path.join(kept, 'tmp')}${path.sep}`, `${path.join(sealed, 'tmp')}${path.sep}`)
+        : link;
+      const calls = path.join(target, 'calls.log');
       const ghCalls = fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').split('\n').filter((l) => l.startsWith('gh ')) : [];
       read('calls.log holds a gh call from the session', ghCalls.length > 0, `${ghCalls.length} gh calls`);
 
