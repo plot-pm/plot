@@ -4,13 +4,14 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** bug
 - **Review:** pr
 - **Impl:** own branches
 - **Rounds:** 3
 - **Issue:** #4303
 - **Shape:** I — a small fix in one rerun path and one sentence of docs; the caller is a person who runs a command again
+- **Approved:** 2026-12-23, Jan Wloka, plan-PR #4322 merged
 
 ## Changelog
 
