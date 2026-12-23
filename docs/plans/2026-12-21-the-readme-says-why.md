@@ -63,7 +63,7 @@ The draft text for steps 1 and 2 follows. Review it on this PR; the implementati
 
 ### Why section
 
-- `docs/the-readme-says-why` — change the README's first sentence and add the `## Why Plot` section from the reviewed draft
+- `docs/the-readme-says-why` — change the README's first sentence and add the `## Why Plot` section from the reviewed draft → #4395
 
 ## Notes
 
