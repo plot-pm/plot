@@ -6,7 +6,7 @@ license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: "1.8.2"
+  version: "1.8.3"
   source: "Adopted from quatico-solutions/agent-skills"
 compatibility: Designed for Claude Code and Cursor.
 ---

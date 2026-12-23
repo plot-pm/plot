@@ -42,14 +42,14 @@ interface Caller {
  * or the issue that owns its fix.
  */
 const CALLERS: readonly Caller[] = [
-  { file: 'packages/board/src/server/entry/approve.ts', noun: 'approval', ticket: 4327 },
+  { file: 'packages/board/src/server/entry/approve.ts', noun: 'approval', scenario: 'test/reconcile/approve-decides-on-the-booked-plan.test.ts' },
   { file: 'packages/board/src/server/entry/deliver.ts', noun: 'delivery', scenario: 'test/reconcile/deliver-checks-the-booked-plan.test.ts' },
-  { file: 'packages/board/src/server/entry/deliver.ts', noun: 'release', ticket: 4328 },
+  { file: 'packages/board/src/server/entry/deliver.ts', noun: 'release', scenario: 'test/reconcile/release-resolves-its-tag-on-the-booked-plan.test.ts' },
   { file: 'packages/board/src/server/entry/needs-design.ts', noun: 'design move', scenario: 'test/reconcile/needs-design-decides-on-the-booked-plan.test.ts' },
-  { file: 'packages/board/src/server/entry/record-pr.ts', noun: 'PR record', ticket: 4329 },
-  { file: 'packages/board/src/server/entry/release-finish.ts', noun: 'release', ticket: 4329 },
-  { file: 'packages/board/src/server/entry/story-status-move.ts', noun: 'story status', ticket: 4329 },
-  { file: 'packages/board/src/server/entry/supersession.ts', noun: 'supersession', ticket: 4329 },
+  { file: 'packages/board/src/server/entry/record-pr.ts', noun: 'PR record', scenario: 'test/reconcile/record-pr-decides-on-the-booked-plan.test.ts' },
+  { file: 'packages/board/src/server/entry/release-finish.ts', noun: 'release', scenario: 'test/reconcile/release-finish-decides-on-the-booked-plan.test.ts' },
+  { file: 'packages/board/src/server/entry/story-status-move.ts', noun: 'story status', scenario: 'test/reconcile/story-status-decides-on-the-booked-story.test.ts' },
+  { file: 'packages/board/src/server/entry/supersession.ts', noun: 'supersession', scenario: 'test/reconcile/supersession-decides-on-the-booked-plan.test.ts' },
 ];
 
 /** One call of `commitAndPush` found in the source tree. */

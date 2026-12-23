@@ -18,8 +18,12 @@
 #             ask `--port N`, else that recorded port, else the key, else 7777.
 #   --wait S  seconds to wait for the tree to exit before escalating to KILL
 #             (default 10).
-#   --dry-run with --start: report the artifact, the port and the command; start
-#             nothing and write nothing.
+#   --dry-run with --start: report the artifact, the port, the origins and the
+#             command; start nothing and write nothing.
+# Origins: the further origins the board accepts writes from come from an
+#   exported `PLOT_BOARD_ORIGINS`, else `PLOT_BOARD_ORIGINS=` in `.env`, else
+#   the `Board origins` key; `--start` passes them on, and `--status` and
+#   `--start` name them and their source (`plot-board-origins.ts`).
 # Output: prose for a person, one line per fact. Exit 0 on success.
 #
 # THE STARTING LOGIC MOVED HERE FROM `/plot-board-setup --start`, whole. It
@@ -73,6 +77,8 @@
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# `plot_ts` runs a shipped .ts script behind the Node floor check.
+. "$script_dir/plot-tmp.sh"
 
 # THE PORT THE BOARD BINDS: `--port N`, else the `Board port` key in
 # `## Plot Config`, else this default. Several worktrees run boards side by side
@@ -272,7 +278,7 @@ while [ $# -gt 0 ]; do
               esac
               shift ;;
     --dry-run) dry_run=1 ;;
-    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
     *) echo "plot-boardctl: unknown argument '$1'" >&2; exit 1 ;;
   esac
   shift
@@ -302,6 +308,15 @@ fi
 
 [ -n "$mode" ] || { echo "plot-boardctl: one of --status, --start, --stop is required" >&2; exit 1; }
 
+# THE ORIGINS THE BOARD ADMITS WRITES FROM, beyond its own loopback ones: an
+# exported `PLOT_BOARD_ORIGINS`, else this machine's `.env`, else the
+# repository's `Board origins` key. The key is read here, like `Board port`;
+# the layering and the entry rule live in `plot-board-origins.ts`, which names
+# every entry the board would ignore. A resolver that cannot run passes nothing
+# on, and the board then admits only loopback — the closed side.
+origins_key=$(PLOT_REPO_ROOT="$repo_root" "$script_dir/plot-config.sh" get "Board origins" "" 2>/dev/null) || origins_key=""
+IFS=$'\t' read -r origins_from origins < <(plot_ts "$script_dir/plot-board-origins.ts" "$repo_root" "$origins_key") || origins_from="no source: plot-board-origins.ts did not answer"
+
 # ---------------------------------------------------------------------------
 # --status: processes, not work
 # ---------------------------------------------------------------------------
@@ -311,6 +326,8 @@ fi
 # that started what it was asked about could never report an absence.
 if [ "$mode" = "status" ]; then
   echo "port: $port (from $port_source)"
+  # What `--start` would pass, which a board already running may predate.
+  echo "origins: ${origins:-none beyond loopback} (from $origins_from)"
 
   rec=$(recorded_pid) || rec=""
   if [ -n "$rec" ]; then
@@ -393,10 +410,10 @@ if [ "$mode" = "start" ]; then
   # The npm path came from `command -v plot-board`, so it is an executable shim
   # that may be a wrapper script rather than the module — `node <wrapper>` fails
   # on that one.
-  case "$artifact_source" in
-    npm) cmd_desc="$artifact" ;;
-    *)   cmd_desc="node $artifact" ;;
-  esac
+  # `$runner` is empty for npm and expands to no word there.
+  runner=node
+  [ "$artifact_source" = "npm" ] && runner=""
+  cmd_desc="${runner:+$runner }$artifact"
 
   if [ "$dry_run" = 1 ]; then
     echo "would start the board"
@@ -404,6 +421,7 @@ if [ "$mode" = "start" ]; then
     echo "  command:  $cmd_desc"
     echo "  cwd:      $repo_root"
     echo "  port:     $port"
+    echo "  origins:  ${origins:-none beyond loopback} (from $origins_from)"
     echo "  pidfile:  $pidfile"
     exit 0
   fi
@@ -439,11 +457,8 @@ if [ "$mode" = "start" ]; then
   # starting shell exits.
   (
     cd "$repo_root" || exit 1
-    if [ "$artifact_source" = "npm" ]; then
-      PORT="$port" exec "$artifact" >>"$logfile" 2>&1
-    else
-      PORT="$port" exec node "$artifact" >>"$logfile" 2>&1
-    fi
+    # shellcheck disable=SC2086 # an empty $runner must expand to no word
+    PLOT_BOARD_ORIGINS="${origins:-}" PORT="$port" exec $runner "$artifact" >>"$logfile" 2>&1
   ) &
   root_pid=$!
 
@@ -483,6 +498,7 @@ if [ "$mode" = "start" ]; then
   echo "Plot board: http://localhost:$port"
   echo "  started by this run (tree root pid $root_pid)"
   echo "  serving: $served"
+  echo "  origins: ${origins:-none beyond loopback} (from $origins_from)"
   serves_here || echo "  WARNING: that is not this repository ($here)"
   echo "  pidfile: $pidfile"
   echo "  log:     $logfile"

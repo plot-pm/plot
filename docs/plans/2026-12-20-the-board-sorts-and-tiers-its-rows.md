@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** feature
 - **Sprint:** one-person-one-agent-path
 - **Issue:** #4251, #4295
@@ -15,6 +15,7 @@
 - **Started:** 2026-12-20, Jan Wloka, `feature/the-board-orders-plans-by-age`
 - **Started:** 2026-12-20, Jan Wloka, `feature/the-board-shows-the-moscow-tier`
 - **Delivered:** 2026-12-20
+- **Released:** 2026-12-21, v3.2.0
 
 ## Changelog
 

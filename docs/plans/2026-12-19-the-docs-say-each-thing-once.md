@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** docs
 - **Sprint:** one-person-one-agent-path
 - **Review:** pr
@@ -18,6 +18,7 @@
 - **Started:** 2026-12-21, Jan Wloka, `docs/how-plot-fits-ci-and-review`
 - **Started:** 2026-12-21, Jan Wloka, `docs/the-docs-say-each-thing-once`
 - **Delivered:** 2026-12-21
+- **Released:** 2026-12-21, v3.2.0
 
 ## Changelog
 

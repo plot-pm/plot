@@ -381,10 +381,29 @@ describe('releaseCards for a version a tag already released', () => {
     expect(card).toMatchObject({ released: null, unboundReason: 'no release PR carries 1.2.0' });
   });
 
-  it('lets a bound release PR win over a tag, and Approve keeps its releaseApprovable answer', () => {
+  it('lets a tag win over a bound release PR, and Approve is disabled with no reason', () => {
     const [card] = tagged([tag120], 'none', [releaseRow({ version: '1.2.0' })]);
+    expect(card).toMatchObject({ released: { tag: 'v1.2.0', date: '2026-12-03' }, rowId: 'row:release', stateText: 'released v1.2.0 · 2026-12-03' });
+    expect(releaseCardApprovable(card!, ready, { registered: true })).toEqual({ state: 'disabled', reason: '' });
+  });
+
+  it('keeps releaseApprovable for a bound card whose version has no tag', () => {
+    const [card] = tagged([{ tag: 'v1.1.0', date: '2026-11-03' }], 'none', [releaseRow({ version: '1.2.0' })]);
     expect(card).toMatchObject({ released: null, rowId: 'row:release', stateText: 'release PR #300 open' });
     expect(releaseCardApprovable(card!, ready, { registered: true })).toEqual({ state: 'enabled', reason: '' });
+  });
+
+  it('keeps releaseApprovable for a bound card where the tag read is unaskable', () => {
+    const [card] = tagged('unaskable', 'none', [releaseRow({ version: '1.2.0' })]);
+    expect(card).toMatchObject({ released: null, rowId: 'row:release' });
+    expect(releaseCardApprovable(card!, ready, { registered: true })).toEqual({ state: 'enabled', reason: '' });
+  });
+
+  it('lets a tag win over a row no Active sprint names', () => {
+    const all = releaseCards([], [releaseRow({ version: '1.2.0' })], directory, noPlans, none, input, undefined, { tags: [tag120], unbooked: 'none' });
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({ kind: 'untargeted', rowId: 'row:release', released: { tag: 'v1.2.0', date: '2026-12-03', book: null } });
+    expect(releaseCardApprovable(all[0]!, ready, { registered: true })).toEqual({ state: 'disabled', reason: '' });
   });
 
   it('reads an older card released where its tag is not the newest', () => {
@@ -399,5 +418,18 @@ describe('releaseCards for a version a tag already released', () => {
 
   it('owes the to-do list no approval entry for a released card', () => {
     expect(releaseTodoEntries(tagged([tag120]), {}, { registered: true })).toEqual([]);
+  });
+
+  it('owes the to-do list no approval entry for a released card a row binds, with an open, CI-green reading', () => {
+    const bound = tagged([tag120], 'none', [releaseRow({ version: '1.2.0' })]);
+    expect(bound[0]!.rowId).toBe('row:release');
+    expect(releaseTodoEntries(bound, { 'row:release': ready }, { registered: true })).toEqual([]);
+  });
+
+  it('keeps the to-do entry for a bound card whose version has no tag', () => {
+    const bound = tagged([], 'none', [releaseRow({ version: '1.2.0' })]);
+    expect(releaseTodoEntries(bound, { 'row:release': ready }, { registered: true })).toEqual([
+      { id: 'release:1.2.0', label: '1.2.0', anchor: 'release-card-1.2.0', blocks: true, reason: '' },
+    ]);
   });
 });

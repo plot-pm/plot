@@ -6,7 +6,7 @@ license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: 0.12.2
+  version: 0.12.4
 compatibility: >-
   Designed for Claude Code and Cursor. Requires git; python3 improves
   detection. Works in an empty repo and in one with existing planning
@@ -34,7 +34,7 @@ and changes nothing.
 | Steps | Min. Tier | Notes |
 |-------|-----------|-------|
 | 1. Probe | Small | One script call, JSON out |
-| 2. Propose and confirm | Mid | Turning signals into a proposal is judgment. The thresholds and the default-branch comparison are `proposeStack`'s, and reading its answers is transcription |
+| 2. Propose and confirm | Mid | Turning signals into a proposal is judgment. The thresholds and the default-branch comparison are `proposeStack`'s, and reading its answers is transcription. Whether the sprint-owner question applies is `composeAdoption`'s; asking it is Small, and choosing its default from the tracker's sprint concept is Mid |
 | 3. Write config and skeleton | Small | One question and one script call: `plot-write-config.sh` owns the config section, the `People` entry, the `.gitignore` lines, and on a yes the agent commands and `.plot/agent-settings.json`. Composing the answers file from step 2 and the one answer is transcription; every decision inside the write is `composeAdoption`'s |
 | 2. The bb CLI | Small | Reading `bbCli` from the `plot-propose-stack.mjs` answer is transcription; the state is `proposeBbCli`'s. The install runs only on a yes, and `shadowed` runs nothing |
 | 2b. State branch | Mid | One script call, JSON out. Wording the proposal and the delete offer is judgment; every decision — restricted, unverified, non-branch warning — is `proposeStateBranch`'s, and an unverified answer is never read as unrestricted |
@@ -129,6 +129,9 @@ Then ask only what the probe **could not** answer:
   `tracker-jira.ts` takes one. So adoption proposes `Tracker: jira` from what
   it measured and asks for the single thing it has no way to read. See *The
   tracker* below.
+
+- **Who owns sprints** — only where the confirmed tracker is external, and
+  only where no proposal already answered it. See *Who owns sprints* below.
 
 - **Which CI runs the PRs** — only when both signals are present. See *The CI
   system* below; one signal proposes and never asks.
@@ -297,6 +300,38 @@ exit-4 sentence names it.
 >
 > With a `null` `branchTicket.prefix` this proposal does not fire, and the
 > `Ticket scheme` question above applies as before.
+
+#### Who owns sprints
+
+**Ask once, after the person confirmed the tracker, and only where the rule
+says the question applies.** With an external `Tracker`, `/plot-sprint`
+refuses unless the config carries `Sprint owner: plot`. The rule decides
+which trackers are external, not this skill: put the confirmed tracker in the
+answers file, run the step 3 command with `--dry-run`, and read
+`sprintOwnerQuestion` from its JSON. Where it is `""`, ask nothing: the
+tracker is the `Tracker: plot` fallback, or the answers already carry `plot`.
+Where it is non-empty, ask it as it stands:
+
+> Who owns sprints in this repository, Plot or `github-issues`?
+
+**The default follows the tracker's concept of a sprint, and it is a
+proposal, not a write.** Show `Plot` as the default for a tracker with no
+sprint concept, such as `github-issues`. Show no default for a tracker that
+has sprints, such as `jira` or `linear`. On "Plot", put `"sprintOwner":
+"plot"` in the answers file. On any other answer, put `""`: the command writes
+no key, and `/plot-sprint` refuses as it does without the question, which is
+the outcome of that answer. Never write `Sprint owner` with any value other
+than `plot`.
+
+**The branch-name proposal already answers it.** On Bitbucket with a Jira key
+in branch names, the confirmed pair carries `"sprintOwner": "plot"`, and
+`sprintOwnerQuestion` is `""`. Do not ask a second time.
+
+> **Unattended (`PLOT_UNATTENDED=1`):** do not ask, and do not default to
+> `plot`. Put `""` in `sprintOwner`; the command writes no key, and its
+> `unasked` list carries the line to print:
+>
+> `PLOT-UNASKED: Who owns sprints, Plot or <tracker>? — default — wrote no Sprint owner; /plot-sprint refuses until Sprint owner: plot is added`
 
 #### The default branch
 
@@ -588,9 +623,7 @@ empty `hub` lets the command read the probe's own list — one doc is not a
 question; two are, and it refuses. An empty `worktreeRoot` writes no key and no worktree-root ignore line: it is the answer where step 2 read no signal for several agents. An empty `definitionOfDone` is **not** an
 empty Definition: it is the unanswered question, and the command refuses. An
 empty `ticketPrefixes` is a **declined** proposal and refuses nothing: no
-`Ticket prefixes` key is written and the inbox stays instance-wide. An empty
-`sprintOwner` writes no `Sprint owner` key; `plot` comes only from the
-branch-name proposal in step 2.
+`Ticket prefixes` key is written and the inbox stays instance-wide. `sprintOwner` writes a `Sprint owner: plot` key only beside an external tracker, and only where its value is `plot`: from the branch-name proposal or from the *Who owns sprints* answer in step 2. Any other value writes no key.
 
 **An empty `mainBranch` is a declined proposal too, and it is the normal case.**
 The key is written only from a confirmed answer: where the two readings agree
@@ -688,7 +721,7 @@ reading as English — leave the template's wording alone.
 
 On a yes, put `"boardSession": true` in the answers file. The command then writes the eight keys and creates `.plot/agent-settings.json`. All seven commands share that file. At its start, the board reads `Agent settings`, resolves a relative path against the repository root, and sets `PLOT_AGENT_SETTINGS` to the absolute path when the file exists; each command passes it to `--settings`. Where the file is missing, the board logs a warning that names the path, and the sessions start without `--settings`. On a no, put `false`: the command writes none of the eight keys and no file, and every button keeps its refusal.
 
-**The settings file allows what the four sessions run, and denies the rest by name.** Its `permissions.allow` list names the `git` subcommands that `/plot-idea` and `/plot-implement` run (`status`, `diff`, `log`, `show`, `cat-file`, `ls-tree`, `ls-remote`, `rev-parse`, `merge-base`, `fetch`, `checkout`, `switch`, `worktree add`, `worktree list`, `worktree remove`, `add`, `commit`, `push`, and the reads of `git config`), the reads `gh pr view` and `gh issue view`, and each shipped script call that `/plot-idea`, `/plot-implement`, `story-tracking`, `challenge-the-plan` and the skills they link make, by script and subcommand: `plot-host.sh backend`, `default-branch`, `pr-list`, `pr-merged` and `pr-create`, `plot-config.sh get`, `plot-ask.mjs spike` and `shape-drift`, `plot-panel.mjs check` and `reconcile`, and the other scripts those skills call. Each script rule starts with the absolute path of the scripts directory of the install that wrote it, and no allow rule starts with a wildcard, so a command that only ends with a script call matches none. Its `permissions.deny` list refuses a forced or deleting `git push`, `git reset --hard`, a discarding checkout or switch, a forced `git worktree remove`, `git branch -d` and `-D`, every `gh repo` and `gh api` call, and every `gh` delete. It also refuses by name every script that merges, closes, holds, delivers, releases, deletes a ref or books a state: `plot-host.sh pr-merge` and `pr-close`, `plot-ask.mjs merge`, `release-approve`, `release-finish`, `pr-hold` and `pr-hold-lift`, and the deliver, approve, release and state scripts and bundles. A deny rule wins over an allow rule. A Create plan session reads issue text that anyone can write on a public repository, so the list grants no command that destroys work or merges it. A `claude -p` session has no person to answer a permission prompt, so a command outside the list stops the session.
+**The settings file allows what the four sessions run, and denies the destructive calls where a command runs them.** Its `permissions.allow` list names the `git` subcommands that `/plot-idea` and `/plot-implement` run (`status`, `diff`, `log`, `show`, `cat-file`, `ls-tree`, `ls-remote`, `rev-parse`, `merge-base`, `fetch`, `checkout`, `switch`, `worktree add`, `worktree list`, `worktree remove`, `add`, `commit`, `push`, and the reads of `git config`), the reads `gh pr view` and `gh issue view`, and each shipped script call that `/plot-idea`, `/plot-implement`, `story-tracking`, `challenge-the-plan` and the skills they link make, by script and subcommand: `plot-host.sh backend`, `default-branch`, `pr-list`, `pr-merged` and `pr-create`, `plot-config.sh get`, `plot-ask.mjs spike` and `shape-drift`, `plot-panel.mjs check` and `reconcile`, and the other scripts those skills call. Each script rule starts with the absolute path of the scripts directory of the install that wrote it, and no allow rule starts with a wildcard, so a command that only ends with a script call matches none. Its `permissions.deny` list refuses a forced or deleting `git push`, `git reset --hard`, a discarding checkout or switch, a forced `git worktree remove`, `git branch -d` and `-D`, every `gh repo` and `gh api` call, and every `gh` delete. It also refuses every script that merges, closes, holds, delivers, releases, deletes a ref or books a state where a command runs it: `plot-host.sh pr-merge` and `pr-close`, `plot-ask.mjs merge`, `release-approve`, `release-finish`, `pr-hold` and `pr-hold-lift`, and the deliver, approve, release and state scripts and bundles. A deny rule matches the script by an absolute path, by a dot-relative path (`./`, `../`), by bare name, or behind `bash`, `sh` or `node`, with or without arguments. A command that only names the script as an argument, such as `git add <dir>/plot-deliver.sh` or `git commit -m "fix plot-host.sh pr-merge quoting"`, matches no deny rule. No deny rule refuses a script run by a relative path with no leading dot (`<dir>/plot-deliver.sh`), behind an environment or variable prefix (`FOO=1 …`, `$DIR/…`), through `env`, `exec`, `xargs`, `eval` or `$(…)`, or by another interpreter. The allow list names none of these calls, so the written settings alone stop the session on them; under a broader allow rule from another settings file, such as `Bash(*)` or `Bash(<dir>/*)`, such a call runs. A deny rule wins over an allow rule. A Create plan session reads issue text that anyone can write on a public repository, so the list grants no command that destroys work or merges it. A `claude -p` session has no person to answer a permission prompt, so a command outside the list stops the session.
 
 **The permission mode is `acceptEdits`, never `bypassPermissions`.** `bypassPermissions` lets a session that a button started run any command, with no list to refuse from. Plot ships no harness-neutral command, so the values name `claude`. A person on another harness answers no and declares their own keys in `## Plot Config`.
 
@@ -956,6 +989,10 @@ node ../plot/scripts/board/plot-board-offer.mjs --answer yes   # or --answer no
   plot`, naming the branch-name evidence — the pair the exit-4 refusal names,
   offered before the refusal rather than after it. Never write `<base URL>` as
   a value.
+- **Never write `Sprint owner` from a default.** Write `plot` only from a
+  person's answer or the confirmed branch-name pair, and never write another
+  value: the rule reads only `plot`. Unattended, write no key and print the
+  `PLOT-UNASKED` line.
 - **Never write the measured prefix as the whole of `Ticket prefixes`.** The
   probe reports the most frequent of the prefixes it counted, so a repository
   mapping to three Jira projects seeds one. Ask for the list; a one-element
@@ -1000,6 +1037,8 @@ node ../plot/scripts/board/plot-board-offer.mjs --answer yes   # or --answer no
 | Asking which tracker when the prefix already recurs | Interrogates the user about something the probe read | Propose from the signal; ask only for the base URL |
 | Guessing the Jira base URL from the git remote | A wrong URL fails later saying nothing about adoption | Ask; unattended, write the key and name the gap |
 | Adopting a Bitbucket repo onto the `Tracker: plot` fallback when its branch names carry a Jira key | `issue-list` exits 4 — the repository adopted Plot and never heard the remedy for a gap its own config created | Propose `Tracker: jira` with `Sprint owner: plot` from `branchTicket`; ask for the base URL |
+| Adopting an external tracker without asking who owns sprints | `/plot-sprint` refuses later, and the person learns of the key from that refusal | Read `sprintOwnerQuestion` from `--dry-run` and ask it once |
+| Writing `Sprint owner: plot` from the default, or unattended | A key a person did not choose keeps a second sprint board beside the tracker's | Write `plot` only from an answer; unattended, write no key |
 | Writing `Tracker: jira <base URL>` literally | The parsers read `<base` as the URL, the missing-URL guard passes, and every Jira call fails against `<base/rest/...` | Write `Tracker: jira` with no URL and name the gap |
 | Writing the measured prefix as the complete `Ticket prefixes` | The inbox shows one project's issues and hides the rest under a heading claiming nobody planned them | Ask for the whole list; a one-element answer carries the rule's gap |
 | Writing `Ticket prefixes:` with nothing after it | Reads as *this repository has no projects* while behaving exactly like the absent key | Decline writes no key; an empty `ticketPrefixes` is the decline |

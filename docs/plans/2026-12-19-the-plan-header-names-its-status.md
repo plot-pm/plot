@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** one-person-one-agent-path
 - **Issue:** #4317
@@ -15,6 +15,7 @@
 - **Approved:** 2026-12-19, jwloka, plan-PR #4318 merged
 - **Started:** 2026-12-19, Jan Wloka, `bug/the-plan-header-names-its-status`
 - **Delivered:** 2026-12-19
+- **Released:** 2026-12-21, v3.2.0
 
 ## Changelog
 

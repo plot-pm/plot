@@ -9,11 +9,11 @@
     {
       "name": "plot",
       "description": "Planning for one person and their coding agent — git-native plans: idea, approve, implement, deliver, release",
-      "version": "3.1.0",
+      "version": "3.3.0",
       "source": {
         "source": "url",
         "url": "https://github.com/plot-pm/plot.git",
-        "ref": "v3.1.0"
+        "ref": "v3.3.0"
       },
       "author": {
         "name": "Max Albrecht",

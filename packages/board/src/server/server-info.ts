@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { hostFor, planStoreFor, treesFor } from './board.ts';
 import type { BuildBoardOptions } from './board.ts';
-import { parsePersonDirectory, type PersonDirectory } from '@plot-pm/domain';
+import { failed, parsePersonDirectory, type PersonDirectory } from '@plot-pm/domain';
 import type { ServerInfo } from '../contract/schema.ts';
 
 /**
@@ -246,20 +246,21 @@ const stampOf = (files: readonly string[]): string =>
     .join('\n');
 
 /**
- * Who is reading, asked through the host and trees adapters once per process
- * and again only when the `fs.stat` stamp of {@link identityFiles} changed.
- * An unchanged stamp answers from memory and starts no process.
+ * Who is reading, asked through the host adapter and `opts.gitIdentity` once
+ * per process and again only when the `fs.stat` stamp of {@link identityFiles}
+ * changed. An unchanged stamp answers from memory and starts no process.
  *
- * Each reading that does not answer is `''`, never a placeholder word. The
- * rule that consumes it shows a row whose owner cannot be determined, and it
- * needs an honest empty value to test on.
+ * Each reading that does not answer is `''`, never a placeholder word, and so
+ * is the email where `opts.gitIdentity` is absent. The rule that consumes it
+ * shows a row whose owner cannot be determined, and it needs an honest empty
+ * value to test on.
  */
 export const identity = async (opts: BuildBoardOptions): Promise<Identity> => {
   const stamp = stampOf(identityFiles(opts.repoRoot));
   if (cachedIdentity === null || stamp !== identityStamp) {
     const [user, email] = await Promise.all([
       hostFor(opts).account(),
-      treesFor(opts).userEmail(opts.repoRoot),
+      opts.gitIdentity?.userEmail(opts.repoRoot) ?? failed<string>(),
     ]);
     cachedIdentity = {
       hostUser: user.ok ? user.value : '',

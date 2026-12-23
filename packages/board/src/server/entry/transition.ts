@@ -7,6 +7,7 @@ import {
   type TransitionResult,
 } from '@plot-pm/domain/transitions/plan';
 import { planStateOf } from '@plot-pm/domain/entities/plan';
+import { approvalArm } from '@plot-pm/domain/rules/approval-arm';
 import {
   unnamedBranchDetail,
   unnamedBranches,
@@ -180,6 +181,8 @@ export const decide = (request: Request): TransitionResult => {
         // The stdin request carries no shape reading and this entry reads no
         // tree, so it judges the arm with the gates off.
         shape: { gates: 'off' },
+        // The plan it judges is the only copy this entry reads, so the arm cannot move.
+        arm: approvalArm(request.plan, { gates: 'off' }),
       });
     case 'deliver':
       return deliver(request.plan, { on: request.on });

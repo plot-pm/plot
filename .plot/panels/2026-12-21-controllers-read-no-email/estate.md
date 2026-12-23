@@ -1,0 +1,23 @@
+Position: amend
+
+## Findings
+
+1. The cited code facts hold on this tree: `userEmail` at `packages/domain/src/adapters/trees/trees-git.ts:366-367` runs `git config --get user.email`; `mergeIn` passes `-c user.email=plot@localhost` at `trees-git.ts:743`; the one non-test caller of `userEmail` is `packages/board/src/server/server-info.ts:262`; `mine-mode.ts:128`, `trees-fixture.ts:257` and `adoption.ts:759` say what the plan says. 17 of 55 bundles hold `user.email` (confirmed by one `grep -l` over the bundles, made before I noticed the rule against it).
+2. The Kept list names one `mergeIn` caller and there are three: `packages/board/src/server/entry/ladder.ts:427` (`commitAndPush`, so every booking), `entry/state-sync.ts:120` and `entry/state-cut.ts:87`. The plan names only `plot-state-cut.mjs --land`. Step 2 changes the merge identity mechanism for all three.
+3. "A git adapter that only the board server imports" is not true of the current import graph. `server-info.ts` is imported by `board.ts:93` (`people`) and `planning-readings.ts:23`, and `board.ts` is imported by `entry/main.ts:5` (plot-ask) and most other entries. The read leaves the controller bundles only if `identity()` and the new adapter tree-shake out of `server-info.ts`, or if `identity`/`serverInfo` move to a module only `controllers/board-answer.ts` → `index.ts` reaches. The plan must name which.
+4. The gate as specified (`user.email` anywhere in a bundle other than `board-server.mjs`) collides with a literal the plan keeps: `AGENT_GIT_RULES` (`adoption.ts:744`, entry `'Bash(git config user.email)'` at 759) feeds `agentPermissions` (945) → `agentSettingsContent` (958) → `agentSettingsFile` (1057), which the adoption decision uses; `entry/adopt.ts` is a shipped bundle entry (`build.ts`). That bundle would fail the gate, or the hook would still refuse it. The plan must either exclude that literal, rewrite it (e.g. build the string), or exempt the adopt bundle by name with the reason.
+5. Generated bundles are not in a PR's diff (`scripts/check-no-bundle-diff.sh`); CI builds them in its "Build the board bundles" steps (`.github/workflows/ci.yml:231`, `:436`, `:583`). A gate in the `Local checks` list reads the committed bundles, which are main's, so locally it tests the base, not the branch. The plan must say the gate runs after a build (CI job after the build step; locally after `pnpm build:board`), else it can pass before and fail after the change for the wrong reason.
+6. No existing artifact does this already; `runProcess` already takes `env` (`adapters/run-script.ts:52-53`), so step 2 needs no new plumbing.
+7. The plan has no test or Done-when step besides the gate. Tests that move with `userEmail` are not named: `packages/domain/test/trees-reads.test.ts`, `packages/domain/test/trees-fixture-answers.test.ts`, `packages/board/test/unit/identity-served.test.ts`. No test asserts `mergeIn`'s committer email today (`git grep plot@localhost` finds only `trees-git.ts:743`), so step 2 has no test that would fail on a wrong identity.
+8. Kept item "the fixture adapter's `userEmail` answers" contradicts step 1: once `userEmail` leaves `Trees` (`ports/trees.ts:262`), the fixture answer moves to an `Identity` fixture.
+
+## Amendments
+
+- Kept behaviour: list all three `mergeIn` callers (`ladder.ts:427`, `state-sync.ts:120`, `state-cut.ts:87`).
+- Approach 1: state where the `Identity` git adapter is imported and how it stays out of `plot-ask.mjs` and the other entries that import `board.ts` (move `identity`/`serverInfo` out of `server-info.ts`, or rely on tree-shaking that the gate proves).
+- Approach 3: resolve the `AGENT_GIT_RULES` literal for the adopt bundle (rewrite, or a named exemption), and state that the gate runs over freshly built bundles in CI and after `pnpm build:board` locally.
+- Add tests: a `trees-git` test that `mergeIn`'s merge commit records `plot@localhost` as committer and author, red against a version that drops the env; move the three `userEmail` test files to the `Identity` port and name them; reword the fixture Kept item as "moves to the Identity fixture".
+
+## What I looked at
+
+`docs/plans/2026-12-21-controllers-read-no-email.md`; the domain's `trees-git.ts`, `trees-fixture.ts`, `ports/trees.ts`, `run-script.ts`, `adoption.ts`, `mine-mode.ts`; the board's `server-info.ts`, `board.ts`, `board-answer.ts`, the `adopt`, `main`, `ladder`, `state-cut` and `state-sync` entries, `build.ts`; `ci.yml`. Commands: `git grep` for `userEmail`, `user.email`, `mergeIn`, `server-info`, `agentPermissions`; `ls`/`grep -l` count over `skills/plot/scripts/board/*.mjs` (once, against the panel rule).

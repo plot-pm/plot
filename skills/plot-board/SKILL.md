@@ -6,7 +6,7 @@ license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: 0.6.0
+  version: 0.7.0
 compatibility: >-
   Designed for Claude Code and Cursor. Requires git, bash, curl, lsof and Node
   26. No git-host CLI is needed — the board reads plans from git, and only
@@ -39,7 +39,7 @@ teaches the wrong command.
 | `--stop` | Stop the board's process TREE — only when the pidfile and the port agree about which tree that is. |
 | `--port N` | Which port to act on, for this run. Without it, `--start` binds the `Board port` key in `## Plot Config` (`CLAUDE.md`, else `AGENTS.md`), and without the key 7777. `--start` records the port it bound in `.plot/state/board.port`, and `--stop` and `--status` ask that recorded port before the key. A key that is not a number is refused. |
 | `--wait S` | With `--stop`: seconds to wait before escalating to KILL (default 10). |
-| `--dry-run` | With `--start`: report the artifact, port and command. Starts nothing. |
+| `--dry-run` | With `--start`: report the artifact, port, origins and command. Starts nothing. |
 
 ## One process tree
 
@@ -81,6 +81,8 @@ pidfile: 9518 (running) — started Fri Sep  5 19:02:11 2026
 port 7777: pid 27674 listening
 answers: yes — serving THIS repository (/Users/…/plot)
 ```
+
+`origins:` (the second line) names the origins `--start` passes the board and where they came from — see [Environment and access](#environment-and-access). A board already running keeps the origins it started with.
 
 **`answers:` names whose board holds the port.** It reads `server.repo` from
 `/api/board` — the realpath of the checkout that board serves. Two boards on one
@@ -163,7 +165,7 @@ refusal to the user; each names the fact that disagrees and what to look at.
 
 ## Environment and access
 
-The variables below set where the board listens, which requests it accepts and what it serves. The board reads further variables, such as `PLOT_UNATTENDED` and `PLOT_EXIT_WITH_PARENT`, that this section does not list. `/plot-board --start` and `pnpm board` start the board with the environment of the calling shell. Export a variable before the start. Restart a running board to change one.
+The variables below set where the board listens, which requests it accepts and what it serves. The board reads further variables, such as `PLOT_UNATTENDED` and `PLOT_EXIT_WITH_PARENT`, that this section does not list. `/plot-board --start` and `pnpm board` start the board with the environment of the calling shell. Export a variable before the start. Restart a running board to change one. `/plot-board --start` sets `PORT` and `PLOT_BOARD_ORIGINS` itself, from the sources the table names.
 
 ### Variables
 
@@ -171,7 +173,7 @@ The variables below set where the board listens, which requests it accepts and w
 |----------|---------|--------|
 | `PORT` | `7777` | The port the board listens on. `0` lets the operating system choose a free port. `/plot-board --start` sets `PORT` itself from `--port N`, the `Board port` key or 7777, so an exported `PORT` does not reach a board that command starts. `pnpm board` uses an exported `PORT`, then the key, then 7777. |
 | `HOST` | unset | The address the board listens on. Unset, the board listens on `::1` and `127.0.0.1`. Set, it listens on that one address. A value other than `localhost`, `127.0.0.1` or `::1` makes the board refuse every write route with HTTP 403. No variable lifts that refusal. |
-| `PLOT_BOARD_ORIGINS` | unset | A comma-separated list of origins from which the board accepts write requests, in addition to `http://localhost:<port>`, `http://127.0.0.1:<port>` and `http://[::1]:<port>`. An entry counts only when it equals the origin that a browser reports for the page: scheme and host in lower case, no port when it is the default for the scheme, no path and no trailing slash. The board ignores any other entry. A declared `https://` origin can also register a passkey of its own (see [Release approval](#release-approval)). The variable does not change the address the board listens on. |
+| `PLOT_BOARD_ORIGINS` | unset | A comma-separated list of origins from which the board accepts write requests, in addition to `http://localhost:<port>`, `http://127.0.0.1:<port>` and `http://[::1]:<port>`. An entry counts only when it equals the origin that a browser reports for the page: scheme and host in lower case, no port when it is the default for the scheme, no path and no trailing slash. The board ignores any other entry. A declared `https://` origin can also register a passkey of its own (see [Release approval](#release-approval)). The variable does not change the address the board listens on. `/plot-board --start` takes the first non-empty one of: an exported `PLOT_BOARD_ORIGINS`, a `PLOT_BOARD_ORIGINS=` line in the checkout's `.env` (else the main checkout's), and the `Board origins` key in `## Plot Config`. It does not merge them. `.env` is gitignored, so it holds an origin that names one machine, such as a `tailscale serve` address; the key holds an origin every clone shares. `--start` and `--status` print the origins and their source, and `--start` names each entry the board would ignore together with the form that counts. `pnpm board` uses an exported `PLOT_BOARD_ORIGINS` only. |
 | `PLOT_BOARD_ALLOW_REMOTE_WRITES` | unset | No effect since issue [#3311](https://github.com/plot-pm/plot/issues/3311). Until then the value `i-understand` opened the write routes on a non-loopback `HOST`. Where the variable is set, the refusal of the write gate names it and says that it opens nothing. |
 | `PLOT_BOARD_MOCK` | unset | The exact value `1` makes the board serve built-in example plans and agent rows instead of the repository's. Any other value has no effect. |
 | `PLOT_REPO_ROOT` | the working directory of the board | The repository whose plans the board serves. |
@@ -220,6 +222,16 @@ A passkey binds to the origin that registered it. The board keeps one credential
 - **Any other origin**, `http://127.0.0.1:<port>`, an `http://` proxy origin and an IP origin included, carries no passkey. `POST /api/passkey/challenge`, `POST /api/passkey/register` and `POST /api/release-approve` refuse a request from it as `origin-not-local`, and the settings view names the limit.
 
 `POST /api/passkey/register` accepts the first credential for a relying-party id. Replacing a registered credential requires an assertion from it. `POST /api/passkey/challenge` issues a challenge when a passkey is registered and asks for no assertion. A credential verifies only on the origin that registered it.
+
+#### A lost localhost passkey
+
+Where no browser on the board's machine holds the `localhost` credential, Replace and release approval cannot complete on `http://localhost:<port>`, and `POST /api/passkey/remove` refuses `localhost` as `remove-origin`. Remove the credential from a terminal on the board's machine:
+
+1. Run `node ../plot/scripts/board/plot-ask.mjs passkey-remove` from the root of the board's repository. The command reads `.plot/state/passkey.json` under `PLOT_REPO_ROOT`, or under the working directory where that variable is unset, and names that path in its answer.
+2. Read the answer. `removed` and `absent` exit 0. `unaskable` exits 1 and leaves a file that does not parse as it is. `unattended` exits 1 under `PLOT_UNATTENDED=1`, before the command reads anything.
+3. Open Settings on `http://localhost:<port>` and register a new passkey at once. Until then the first registration from `localhost` needs no proof, as on a fresh install.
+
+The command removes the `localhost` credential only. The credential of a declared origin stays, and the Settings view on `http://localhost:<port>` removes it. No HTTP route removes the `localhost` credential, because every process on the machine reaches the board's write routes.
 
 ## Installing the board as an app
 
