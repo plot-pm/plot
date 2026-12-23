@@ -4,12 +4,13 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** infra
 - **Review:** pr
 - **Impl:** own branches
 - **Rounds:** 2
 - **Shape:** A — the technology is the risk: an agentic eval harness (`claude plugin eval`) driving the plugin's skills through tool calls in a sandbox repository; the first slice puts that harness in place in its simplest form, and every later slice is an increment of cases on it; the tracer's implementer, as a technology expert in `claude plugin eval`, resolves the harness risk in the first slice before a later slice starts.
+- **Approved:** 2026-12-23, Jan Wloka, plan-PR #4383 merged
 
 ## Changelog
 
