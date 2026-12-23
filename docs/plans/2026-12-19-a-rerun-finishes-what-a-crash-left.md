@@ -6,6 +6,7 @@
 
 - **State:** Approved
 - **Type:** bug
+- **Sprint:** the-path-and-the-bookings-hold
 - **Review:** pr
 - **Impl:** own branches
 - **Rounds:** 3
