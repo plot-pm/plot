@@ -48,10 +48,14 @@ for (const cli of ['gh', 'bb']) {
   fs.chmodSync(path.join(shim, cli), 0o755);
 }
 
-// The session's sandbox refuses the xcrun shim at /usr/bin/git, so the real
-// git's directory goes ahead of it.
-const realGit = fs.realpathSync(execFileSync('xcrun', ['--find', 'git'], { encoding: 'utf8' }).trim());
-const env: NodeJS.ProcessEnv = { ...process.env, PATH: [shim, path.dirname(realGit), process.env.PATH].join(':') };
+// The session's sandbox refuses the xcrun shim at /usr/bin/git and a lookup of
+// git by PATH, yet it runs a git named by its absolute path. So the shim holds
+// a `git` that execs the operator's own git by that path.
+const operatorGit = execFileSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+const realGit = operatorGit === '/usr/bin/git' ? execFileSync('xcrun', ['--find', 'git'], { encoding: 'utf8' }).trim() : operatorGit;
+fs.writeFileSync(path.join(shim, 'git'), `#!/usr/bin/env bash\nexec "${realGit}" "$@"\n`);
+fs.chmodSync(path.join(shim, 'git'), 0o755);
+const env: NodeJS.ProcessEnv = { ...process.env, PATH: [shim, process.env.PATH].join(':') };
 delete env.PLOT_UNATTENDED;
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
