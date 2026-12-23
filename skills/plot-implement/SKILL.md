@@ -359,15 +359,7 @@ opened that way because no command offered it, and each took its title from
 the last commit subject; the sprint before, fifteen branches carried finished
 work nobody could see because no PR was raised at all.
 
-**The opener records the PR in the plan.** Once the PR exists,
-`plot-open-pr.sh` runs `plot-record-pr.sh`, which appends `→ #<number>`
-(`→ <owner>/<repo>#<number>` where `Plan source` names a planning
-repository) to this branch's line in the plan's `## Slices` section, and
-commits and pushes it from a disposable worktree cut from the plan's base. A
-worker never edits the plan on its own branch: that edit reaches the plan's
-base only when the PR merges. A refused record prints its reason and the
-opener still exits 0; `/plot-deliver` back-fills a missed record via the host
-adapter. Where a
+**The opener records the PR in the plan.** Once the PR exists, `plot-open-pr.sh` runs `plot-record-pr.sh`, which appends `→ #<number>` (`→ <owner>/<repo>#<number>` where `Plan source` names a planning repository) to this branch's line in the plan's `## Slices` section. Where the plan's home is the default branch or a sprint branch, the record is committed and pushed from a disposable worktree cut from that home. A one-slice `Impl: same branch` plan lives on its work branch: there the record is committed in the checkout of that branch and pushed to `origin/<branch>`, and it reaches the default branch when the PR merges. That record refuses `checkout-dirty` where the checkout holds a modified or staged file, `checkout-untracked` where the branch does not track `origin/<branch>`, and `push-rejected` where the push fails, which undoes the record commit. A refused record prints its reason and the opener still exits 0 with the line `run plot-record-pr.sh <branch> <pr> once the refusal above is fixed`. Where a
 project board is configured, the same moment sets the new PR to "Ready"
 (step 5) — it is the only point at which the PR both exists and has not
 yet been worked on.
