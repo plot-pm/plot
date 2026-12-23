@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Released
 - **Type:** bug
 - **Sprint:** one-person-one-agent-path
 - **Issue:** #4317
@@ -14,6 +14,8 @@
 - **Shape:** I — a small increment on the plan window header and the plan card wire contract; nobody special
 - **Approved:** 2026-12-19, jwloka, plan-PR #4318 merged
 - **Started:** 2026-12-19, Jan Wloka, `bug/the-plan-header-names-its-status`
+- **Delivered:** 2026-12-19
+- **Released:** 2026-12-21, v3.2.0
 
 ## Changelog
 

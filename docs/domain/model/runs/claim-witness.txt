@@ -1,0 +1,180 @@
+
+===== NeverOwned alone =====
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with 2 workers
+Parsing file Claim.tla
+Parsing file Naturals.tla
+Parsing file FiniteSets.tla
+Parsing file Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module Claim
+Starting...
+Computing initial states...
+Finished computing initial states: 1 distinct state generated.
+Error: Invariant NeverOwned is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ ref = [kind |-> "none"]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "idle" @@ b :> "idle")
+/\ main = 0
+
+State 2: <Fetch line 74, col 5 to line 77, col 30 of module Claim>
+/\ ref = [kind |-> "none"]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "fetched" @@ b :> "idle")
+/\ main = 0
+
+State 3: <Push line 81, col 5 to line 85, col 31 of module Claim>
+/\ ref = [kind |-> "claim", at |-> 0, by |-> a]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "owner" @@ b :> "idle")
+/\ main = 0
+
+13 states generated, 13 distinct states found, 6 states left on queue.
+The depth of the complete state graph search is 4.
+The average outdegree of the complete state graph is 3 (minimum is 2, the maximum 3 and the 95th percentile is 3).
+Finished.
+
+===== NeverLost alone =====
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with 2 workers
+Parsing file Claim.tla
+Parsing file Naturals.tla
+Parsing file FiniteSets.tla
+Parsing file Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module Claim
+Starting...
+Computing initial states...
+Finished computing initial states: 1 distinct state generated.
+Error: Invariant NeverLost is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ ref = [kind |-> "none"]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "idle" @@ b :> "idle")
+/\ main = 0
+
+State 2: <Fetch line 74, col 5 to line 77, col 30 of module Claim>
+/\ ref = [kind |-> "none"]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "fetched" @@ b :> "idle")
+/\ main = 0
+
+State 3: <Fetch line 74, col 5 to line 77, col 30 of module Claim>
+/\ ref = [kind |-> "none"]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "fetched" @@ b :> "fetched")
+/\ main = 0
+
+State 4: <Push line 81, col 5 to line 85, col 31 of module Claim>
+/\ ref = [kind |-> "claim", at |-> 0, by |-> a]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "owner" @@ b :> "fetched")
+/\ main = 0
+
+State 5: <Push line 81, col 5 to line 85, col 31 of module Claim>
+/\ ref = [kind |-> "claim", at |-> 0, by |-> a]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "owner" @@ b :> "lost")
+/\ main = 0
+
+73 states generated, 63 distinct states found, 29 states left on queue.
+The depth of the complete state graph search is 6.
+The average outdegree of the complete state graph is 2 (minimum is 1, the maximum 3 and the 95th percentile is 3).
+Finished.
+
+===== NeverResumed alone =====
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with 2 workers
+Parsing file Claim.tla
+Parsing file Naturals.tla
+Parsing file FiniteSets.tla
+Parsing file Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module Claim
+Starting...
+Computing initial states...
+Finished computing initial states: 1 distinct state generated.
+Error: Invariant NeverResumed is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ ref = [kind |-> "none"]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "idle" @@ b :> "idle")
+/\ main = 0
+
+State 2: <Fetch line 74, col 5 to line 77, col 30 of module Claim>
+/\ ref = [kind |-> "none"]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "fetched" @@ b :> "idle")
+/\ main = 0
+
+State 3: <Push line 81, col 5 to line 85, col 31 of module Claim>
+/\ ref = [kind |-> "claim", at |-> 0, by |-> a]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "owner" @@ b :> "idle")
+/\ main = 0
+
+State 4: <Fetch line 74, col 5 to line 77, col 30 of module Claim>
+/\ ref = [kind |-> "claim", at |-> 0, by |-> a]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "owner" @@ b :> "resumed")
+/\ main = 0
+
+40 states generated, 35 distinct states found, 18 states left on queue.
+The depth of the complete state graph search is 5.
+The average outdegree of the complete state graph is 2 (minimum is 1, the maximum 3 and the 95th percentile is 3).
+Finished.
+
+===== NeverOldBase alone =====
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with 2 workers
+Parsing file Claim.tla
+Parsing file Naturals.tla
+Parsing file FiniteSets.tla
+Parsing file Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module Claim
+Starting...
+Computing initial states...
+Finished computing initial states: 1 distinct state generated.
+Error: Invariant NeverOldBase is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ ref = [kind |-> "none"]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "idle" @@ b :> "idle")
+/\ main = 0
+
+State 2: <Fetch line 74, col 5 to line 77, col 30 of module Claim>
+/\ ref = [kind |-> "none"]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "fetched" @@ b :> "idle")
+/\ main = 0
+
+State 3: <MainMoves line 70, col 14 to line 70, col 78 of module Claim>
+/\ ref = [kind |-> "none"]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "fetched" @@ b :> "idle")
+/\ main = 1
+
+State 4: <Push line 81, col 5 to line 85, col 31 of module Claim>
+/\ ref = [kind |-> "claim", at |-> 0, by |-> a]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "owner" @@ b :> "idle")
+/\ main = 1
+
+30 states generated, 26 distinct states found, 12 states left on queue.
+The depth of the complete state graph search is 5.
+The average outdegree of the complete state graph is 2 (minimum is 1, the maximum 3 and the 95th percentile is 3).
+Finished.

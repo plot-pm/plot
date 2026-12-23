@@ -1,0 +1,147 @@
+
+===== NeverCrashed alone =====
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with 2 workers
+Parsing file CrashRerun.tla
+Parsing file Naturals.tla
+Parsing file FiniteSets.tla
+Parsing file Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module CrashRerun
+Starting...
+Computing initial states...
+Finished computing initial states: 1 distinct state generated.
+Error: Invariant NeverCrashed is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ booked = FALSE
+/\ done = {}
+/\ todo = {}
+/\ crashes = 0
+/\ pc = "idle"
+
+State 2: <Begin line 45, col 5 to line 49, col 42 of module CrashRerun>
+/\ booked = FALSE
+/\ done = {}
+/\ todo = {tracker, state, "book"}
+/\ crashes = 0
+/\ pc = "running"
+
+State 3: <Crash line 62, col 5 to line 64, col 33 of module CrashRerun>
+/\ booked = FALSE
+/\ done = {}
+/\ todo = {}
+/\ crashes = 1
+/\ pc = "crashed"
+
+7 states generated, 7 distinct states found, 2 states left on queue.
+The depth of the complete state graph search is 4.
+The average outdegree of the complete state graph is 1 (minimum is 1, the maximum 1 and the 95th percentile is 1).
+Finished.
+
+===== NeverCrashedHalfDone alone =====
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with 2 workers
+Parsing file CrashRerun.tla
+Parsing file Naturals.tla
+Parsing file FiniteSets.tla
+Parsing file Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module CrashRerun
+Starting...
+Computing initial states...
+Finished computing initial states: 1 distinct state generated.
+Error: Invariant NeverCrashedHalfDone is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ booked = FALSE
+/\ done = {}
+/\ todo = {}
+/\ crashes = 0
+/\ pc = "idle"
+
+State 2: <Begin line 45, col 5 to line 49, col 42 of module CrashRerun>
+/\ booked = FALSE
+/\ done = {}
+/\ todo = {tracker, state, "book"}
+/\ crashes = 0
+/\ pc = "running"
+
+State 3: <Step line 53, col 5 to line 58, col 24 of module CrashRerun>
+/\ booked = TRUE
+/\ done = {}
+/\ todo = {tracker, state}
+/\ crashes = 0
+/\ pc = "running"
+
+State 4: <Crash line 62, col 5 to line 64, col 33 of module CrashRerun>
+/\ booked = TRUE
+/\ done = {}
+/\ todo = {}
+/\ crashes = 1
+/\ pc = "crashed"
+
+9 states generated, 9 distinct states found, 3 states left on queue.
+The depth of the complete state graph search is 5.
+The average outdegree of the complete state graph is 2 (minimum is 1, the maximum 2 and the 95th percentile is 2).
+Finished.
+
+===== NeverWhole alone =====
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with 2 workers
+Parsing file CrashRerun.tla
+Parsing file Naturals.tla
+Parsing file FiniteSets.tla
+Parsing file Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module CrashRerun
+Starting...
+Computing initial states...
+Finished computing initial states: 1 distinct state generated.
+Error: Invariant NeverWhole is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ booked = FALSE
+/\ done = {}
+/\ todo = {}
+/\ crashes = 0
+/\ pc = "idle"
+
+State 2: <Begin line 45, col 5 to line 49, col 42 of module CrashRerun>
+/\ booked = FALSE
+/\ done = {}
+/\ todo = {tracker, state, "book"}
+/\ crashes = 0
+/\ pc = "running"
+
+State 3: <Step line 53, col 5 to line 58, col 24 of module CrashRerun>
+/\ booked = TRUE
+/\ done = {}
+/\ todo = {tracker, state}
+/\ crashes = 0
+/\ pc = "running"
+
+State 4: <Step line 53, col 5 to line 58, col 24 of module CrashRerun>
+/\ booked = TRUE
+/\ done = {tracker}
+/\ todo = {state}
+/\ crashes = 0
+/\ pc = "running"
+
+State 5: <Step line 53, col 5 to line 58, col 24 of module CrashRerun>
+/\ booked = TRUE
+/\ done = {tracker, state}
+/\ todo = {}
+/\ crashes = 0
+/\ pc = "finished"
+
+19 states generated, 17 distinct states found, 4 states left on queue.
+The depth of the complete state graph search is 7.
+The average outdegree of the complete state graph is 2 (minimum is 1, the maximum 3 and the 95th percentile is 3).
+Finished.

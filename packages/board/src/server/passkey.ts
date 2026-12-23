@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import { passkeyFile } from '@plot-pm/domain/adapters/passkey/passkey-file';
-import { COSE_ES256, LOCAL_RP_ID, type PasskeyCredential } from '@plot-pm/domain/entities/passkey';
+import { COSE_ES256, LOCAL_RP_ID, type PasskeyCredential, type PasskeyStore } from '@plot-pm/domain/entities/passkey';
 import type { Passkey, PasskeyAssertion } from '@plot-pm/domain/ports/passkey';
 import { enrolmentFromLocal, passkeyOrigins, passkeySiteOf, type PasskeySite } from '@plot-pm/domain/rules/passkey-origin';
 import { passkeyOriginReason } from '@plot-pm/domain/rules/passkey-settings';
@@ -228,11 +228,21 @@ export const optionalProof = async (
 };
 
 /**
+ * The credential stored for one declared origin: the entry of its host, where that entry names this
+ * origin or none.
+ */
+const storedFor = (store: PasskeyStore | null, origin: string): PasskeyCredential | undefined => {
+  const entry = store?.credentials[new URL(origin).hostname];
+  return entry !== undefined && (entry.origin === undefined || entry.origin === origin) ? entry : undefined;
+};
+
+/**
  * `GET /api/passkey?origin=<origin>` — the credential registered for that origin, the board's port and
  * the declared origins that carry a passkey, for the registration line and the origin reason.
  *
  * An absent `origin` parameter asks for `http://localhost:<port>`. An origin that carries no passkey
- * answers `rpId: null` and `registered: false`.
+ * answers `rpId: null` and `registered: false`. `registeredOrigins` names the declared origins that hold
+ * a stored credential. A store that does not read answers 500.
  */
 export const handlePasskeyState = async (
   req: http.IncomingMessage,
@@ -247,9 +257,10 @@ export const handlePasskeyState = async (
   const site = asked === null ? localSite(opts.port) : passkeySiteOf(asked, opts.port, declared);
   const origins = passkeyOrigins(declared);
   const entry = site === null ? undefined : held.value?.credentials[site.rpId];
+  const registeredOrigins = origins.filter((o) => storedFor(held.value, o) !== undefined);
   respond(res, 200, entry === undefined
-    ? { registered: false, rpId: site?.rpId ?? null, port: opts.port, origins }
-    : { registered: true, rpId: site!.rpId, port: opts.port, origins, credentialId: entry.credentialId, registeredAt: entry.registeredAt });
+    ? { registered: false, rpId: site?.rpId ?? null, port: opts.port, origins, registeredOrigins }
+    : { registered: true, rpId: site!.rpId, port: opts.port, origins, registeredOrigins, credentialId: entry.credentialId, registeredAt: entry.registeredAt });
 };
 
 /** `POST /api/passkey/challenge` — issues a challenge bound to the subject in the body. */
@@ -316,10 +327,11 @@ export const handlePasskeyEnrol = async (
  * `POST /api/passkey/register` — stores the credential a `navigator.credentials.create` made, for the
  * RP id of the request's origin.
  *
- * The first registration per RP id wins. A second needs an assertion from that RP id's registered
- * credential; the store is never overwritten otherwise. Only ES256 is accepted. A declared `https://`
- * origin needs a valid `enrolment` code from `POST /api/passkey/enrol`, spent before anything is stored;
- * `http://localhost:<port>` needs none.
+ * The first registration per RP id wins. On `http://localhost:<port>` a second needs an assertion from
+ * the registered credential and answers 409 `passkey-exists` without one. A declared `https://` origin
+ * needs a valid `enrolment` code from `POST /api/passkey/enrol`, spent before anything is stored, and
+ * that code also replaces the origin's stored credential with no assertion; an assertion sent there is
+ * still verified. Only ES256 is accepted.
  */
 export const handlePasskeyRegister = async (
   req: http.IncomingMessage,
@@ -355,13 +367,62 @@ export const handlePasskeyRegister = async (
   if (!wrote.ok) return respond(res, 500, { error: 'the credential store could not be written' });
   if (wrote.value === 'registered') return respond(res, 200, { ok: true, credentialId: record.credentialId, registeredAt: record.registeredAt });
   const proof = await optionalProof(body, { action: 'passkey-replace' }, { ...opts, site }, deps);
-  if (proof.kind === 'none') {
-    return respond(res, 409, { ok: false, reason: 'passkey-exists', detail: 'a passkey is already registered. Replacing it needs an assertion from the registered credential.' });
-  }
   if (proof.kind === 'refused') return respond(res, 403, { ok: false, reason: proof.reason, detail: proof.detail });
+  if (proof.kind === 'none') {
+    if (site.rpId === RP_ID) {
+      return respond(res, 409, { ok: false, reason: 'passkey-exists', detail: 'a passkey is already registered. Replacing it needs an assertion from the registered credential.' });
+    }
+    // The enrolment code spent above is the proof on a declared origin. `register` also answers
+    // `exists` for a file that does not parse, so the stored entry is read before it is replaced.
+    const held = await store.read();
+    if (!held.ok || held.value === null) return respond(res, 500, { error: 'the credential store could not be read' });
+    const stored = held.value.credentials[site.rpId];
+    if (stored?.origin !== undefined && stored.origin !== site.origin) {
+      return respond(res, 409, { ok: false, reason: 'passkey-exists', detail: `the passkey stored for ${site.rpId} belongs to ${stored.origin}; remove it on http://localhost:${opts.port} first.` });
+    }
+  }
   const replaced = await store.replace(site.rpId, record);
   if (!replaced.ok) return respond(res, 500, { error: 'the credential store could not be written' });
   respond(res, 200, { ok: true, credentialId: record.credentialId, registeredAt: record.registeredAt, replaced: true });
+};
+
+/**
+ * `POST /api/passkey/remove` with `{ origin }` — deletes the stored credential of one declared
+ * `https://` origin and keeps every other, the `localhost` one included.
+ *
+ * Answers only a request from `http://localhost:<port>` on the board's machine (`enrolmentFromLocal`),
+ * the proof `POST /api/passkey/enrol` takes, and refuses `remove-not-local` otherwise. `localhost` and an
+ * origin that is not declared refuse `remove-origin`. An origin with no stored credential answers 404
+ * `passkey-unregistered`; a store that does not read or write answers 500.
+ */
+export const handlePasskeyRemove = async (
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  opts: PasskeyRouteOptions,
+  deps: PasskeyDeps = {},
+): Promise<void> => {
+  const body = await readBody(req, res, opts.port);
+  if (body === null) return;
+  const local = `http://localhost:${opts.port}`;
+  if (!enrolmentFromLocal(req.headers, opts.port)) {
+    return respond(res, 403, { ok: false, reason: 'remove-not-local', detail: `a passkey is removed only from ${local} on the board's machine, with no proxy between.` });
+  }
+  const site = typeof body.origin === 'string' ? passkeySiteOf(body.origin, opts.port, declaredOf(deps)) : null;
+  if (site === null || site.rpId === RP_ID) {
+    return respond(res, 400, { ok: false, reason: 'remove-origin', detail: `origin must be a declared https:// origin that carries a passkey; the passkey of ${local} is replaced, not removed.` });
+  }
+  const store = deps.passkey ?? passkeyFile(opts.repoRoot);
+  const held = await store.read();
+  if (!held.ok) return respond(res, 500, { error: 'the credential store could not be read' });
+  if (storedFor(held.value, site.origin) === undefined) {
+    return respond(res, 404, { ok: false, reason: 'passkey-unregistered', detail: `no passkey is stored for ${site.origin}.` });
+  }
+  const removed = await store.remove(site.rpId);
+  if (!removed.ok) return respond(res, 500, { error: 'the credential store could not be written' });
+  if (removed.value === 'absent') {
+    return respond(res, 404, { ok: false, reason: 'passkey-unregistered', detail: `no passkey is stored for ${site.origin}.` });
+  }
+  respond(res, 200, { ok: true, origin: site.origin, removed: true });
 };
 
 /**

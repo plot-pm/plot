@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { HOST_BRANCH_URL_SCHEMES } from '../src/adapters/host/host-branch-urls.ts';
 import type { PlanEntry } from '../src/entities/plan-readings.ts';
-import type { WalkValue } from '../src/entities/view-readings.ts';
+import { WalkValueSchema, type WalkValue } from '../src/entities/view-readings.ts';
 import { answered } from '../src/port-result.ts';
 import { assemblePlanWalk, assembledPulse } from '../src/workflows/plan-walk-assembly.ts';
 import { approvalDateOf, branchAgesOf, fleetViewFrom, type ViewReadings, registryViewFrom, snapshotViewNote, unreadViewFields, walkValueOf, type WalkHeader } from '../src/workflows/board-view.ts';
@@ -273,6 +273,20 @@ describe('walkValueOf', () => {
     const walk = walkValueOf(estate, { ...branchStage, hostReach: 'throttled', hostCause: 'paused' }, deskStage, conflicts, header);
     expect(walk.branches.hostCause).toBe('paused');
     expect(fleetViewFrom(snapshotOf(walk), 0, HOST_BRANCH_URL_SCHEMES).pulse).not.toBe('unknown');
+  });
+
+  it("carries the host's words into the walk, and the schema keeps them", () => {
+    const walk = walkValueOf(estate, { ...branchStage, hostReach: 'failed', hostSaid: 'HTTP 502: Bad Gateway' }, deskStage, conflicts, header);
+    expect(walk.branches.hostSaid).toBe('HTTP 502: Bad Gateway');
+    expect(WalkValueSchema.parse(walk).branches.hostSaid).toBe('HTTP 502: Bad Gateway');
+  });
+
+  it('parses a walk with no host words, and drops malformed ones', () => {
+    const { hostSaid: _hostSaid, ...rest } = branchStage;
+    const walk = walkValueOf(estate, rest, deskStage, conflicts, header);
+    expect('hostSaid' in walk.branches).toBe(false);
+    expect(WalkValueSchema.parse(walk).branches.hostSaid).toBeUndefined();
+    expect(WalkValueSchema.parse({ ...walk, branches: { ...walk.branches, hostSaid: 7 } }).branches.hostSaid).toBeUndefined();
   });
 
   it('leaves each desk file reading to its own key', () => {

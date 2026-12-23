@@ -1,17 +1,12 @@
 ---
 name: plot-implement
-description: >-
-  Start (or resume) implementation of an approved plan: staleness
-  preflight, branch setup per the plan's recorded ceremony answers, a
-  hand-off brief that pre-answers the mechanics, and a Started record.
-  Prepares and records — never implements. Part of the Plot workflow.
-  Use on /plot-implement.
+description: Starts or resumes the implementation of an approved plan. It checks the plan for staleness, sets up the branches that the plan's ceremony answers ask for, and writes a hand-off brief and a `Started:` record. It does not write the implementation.
 globs: []
 license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: 1.12.1
+  version: 1.12.2
 compatibility: Designed for Claude Code and Cursor. Requires git. Host operations go through plot-host.sh (GitHub or Bitbucket).
 ---
 
@@ -152,14 +147,23 @@ ceremony questions now and record the answers first.
   Then **claim the branch before doing any work**:
 
   ```bash
-  git checkout -b "$BRANCH" "origin/$DEFAULT_BRANCH"
-  git push -u origin "$BRANCH"          # ← THE CLAIM
+  CLAIM=$(git commit-tree "origin/$DEFAULT_BRANCH^{tree}" -p "origin/$DEFAULT_BRANCH" \
+    -m "plot: claim $BRANCH" -m "claim-id: $(uuidgen)")
+  git push --force-with-lease="refs/heads/$BRANCH:" origin "$CLAIM:refs/heads/$BRANCH"   # ← THE CLAIM
+  git checkout -b "$BRANCH" --track "origin/$BRANCH"
   ```
 
-  The push is the claim, and it is the whole locking mechanism: pushing a
-  ref that already exists is rejected, so two sessions racing for the same
-  branch cannot both win. The loser takes the rejection, reads the next
-  eligible slice, and moves on. There is no lock manager and none is wanted.
+  The push is the claim, and it is the whole locking mechanism. The claim is
+  an empty commit on top of the default branch, with the subject
+  `plot: claim <branch>` and a `claim-id:` nonce. `Refs.claimBranch`
+  (`packages/domain/src/adapters/refs/refs-remote-git.ts`) builds the same
+  commit. The empty lease (`--force-with-lease=<ref>:`) tells the remote that
+  the branch must be absent, so a push to a branch that already exists is
+  rejected, whatever commit the branch points at. A second claim is a
+  different commit, because its nonce differs, so it cannot pass as the first
+  claim pushed again. Two sessions racing for the same branch cannot both win.
+  The loser takes the rejection, reads the next eligible slice, and moves on.
+  There is no lock manager and none is wanted.
 
   **Claim first, work second.** Claiming after an hour of work means two
   agents duplicate that hour before discovering the collision.

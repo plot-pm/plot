@@ -1,8 +1,8 @@
 // Contract test for WHERE an approval writes its `Approved:` record.
 //
 // The shipped plan template (`skills/plot/templates/plan.md`) ends `## Status`
-// with a commented-out block that shows the SHAPE of the transition records
-// rather than any record:
+// with an HTML comment that names the transition records. Until 2026-12-21 that
+// comment held record-shaped placeholder lines:
 //
 //     <!-- Transition records — written by the workflow commands, not by hand:
 //     - **Approved:** <date>, <who>, <channel>
@@ -11,7 +11,8 @@
 //
 // Those lines are list items. `append_approved_line` scanned `## Status` for
 // the last list item and appended after it, so on any plan written from the
-// shipped template the record landed INSIDE the comment.
+// shipped template the record landed INSIDE the comment. The tests at the end
+// of this file hold the template to no record-shaped line at all.
 //
 // THE FAILURE IS SILENT IN BOTH DIRECTIONS. The PR merges, the phase flips,
 // the summary says `record=written`. But `plot-plan-meta.sh` reads the record
@@ -37,6 +38,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { insertStatusRecord } from '../../packages/domain/src/rules/plan-record-edit.ts';
 import { git, makeApproveSandbox, pushPlanHead } from './approve-sandbox.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -44,6 +46,9 @@ const SCRIPTS = path.resolve(here, '../../skills/plot/scripts');
 const approve = path.join(SCRIPTS, 'plot-approve.sh');
 const meta = path.join(SCRIPTS, 'plot-plan-meta.sh');
 const TEMPLATE = path.resolve(here, '../../skills/plot/templates/plan.md');
+// The project's override, which `plot-plan-template.sh` prefers over the
+// shipped template in this repository. Both are what `/plot-idea` copies.
+const PROJECT_TEMPLATE = path.resolve(here, '../../.plot/templates/plan.md');
 
 let stubDir: fs.PathLike, statePath: fs.PathOrFileDescriptor, tmp: fs.PathLike;
 
@@ -150,11 +155,11 @@ const approveAndRead = (planBody: string) => {
  * would make this test about the slice gate rather than about where the record
  * lands.
  */
-const fromShippedTemplate = () => {
-  const template = fs.readFileSync(TEMPLATE, 'utf8');
+const fromShippedTemplate = (templatePath = TEMPLATE) => {
+  const template = fs.readFileSync(templatePath, 'utf8');
   assert.match(template, /<!-- Transition records/,
     'the shipped template no longer carries the comment block this test is about — '
-    + 'if the placeholders moved out of the comment, re-read the plan before deleting this');
+    + 'if the comment was removed, re-read the plan before deleting this');
   assert.match(template, /^- `feature\/<slug>` — <description>$/m,
     'the template no longer carries the `## Slices` branch placeholder this helper fills — '
     + 'drop the replace below if it was removed, rather than leaving a no-op');
@@ -223,3 +228,46 @@ test('a comment block AFTER the live list items still gets the record in the rig
   const comment = text.indexOf('<!-- Transition records');
   assert.ok(record < comment, 'the record landed inside or below the comment');
 });
+
+// ONE RECORD PER TRANSITION, measured 2026-12-21 (#4353): after an in-session
+// approval a plan held the real `Approved:` line and the template's
+// `- **Approved:** <date>, <who>, <channel>` beside it, and after the start a
+// `- **Started:** <date>, <who>, <branch>` beside the real one. A reader that
+// takes the last `Approved:` line read the placeholder as the record. The
+// template carries no record-shaped line, so a plan copied from it, with or
+// without its comments, holds none.
+const RECORD = (field: string) => new RegExp(`^[ \\t]*[-*][ \\t]*\\*\\*${field}:\\*\\*`, 'gm');
+const outsideComments = (text: string) => text.replace(/<!--[\s\S]*?-->/g, '');
+const readMeta = (text: string) => {
+  const file = path.join(tmp as string, 'started-read-back.md');
+  fs.writeFileSync(file, text);
+  return JSON.parse(execFileSync('bash', [meta, file], { encoding: 'utf8' }));
+};
+
+for (const [name, templatePath] of [['shipped', TEMPLATE], ['project', PROJECT_TEMPLATE]] as const) {
+  test(`approving a plan created from the ${name} template leaves one Approved: line and no <date> placeholder`, () => {
+    const { parsed, text } = approveAndRead(fromShippedTemplate(templatePath));
+    assert.equal(parsed.phase, 'approved', 'the phase should flip');
+    const records = text.match(RECORD('Approved')) ?? [];
+    assert.equal(records.length, 1,
+      `the plan holds ${records.length} Approved: lines, comments included — a placeholder sits beside the record`);
+    assert.match(parsed.approved_raw, /^\d{4}-\d{2}-\d{2}, Probe, /,
+      'plot-plan-meta.sh does not answer the real approval record');
+    const live = outsideComments(text);
+    assert.doesNotMatch(live, /<date>/, 'a <date> placeholder is live in the approved plan');
+    assert.doesNotMatch(live, /<who>/, 'a <who> placeholder is live in the approved plan');
+  });
+
+  test(`starting a plan created from the ${name} template leaves one Started: line and no <branch> placeholder`, () => {
+    const { text } = approveAndRead(fromShippedTemplate(templatePath));
+    const started = insertStatusRecord(text, 'Started', '2026-12-21, Probe, `feature/filled`');
+    assert.equal(started.changed, true, 'the Started record had nowhere to go');
+    const records = started.content.match(RECORD('Started')) ?? [];
+    assert.equal(records.length, 1,
+      `the plan holds ${records.length} Started: lines, comments included — a placeholder sits beside the record`);
+    assert.doesNotMatch(outsideComments(started.content), /<branch>/, 'a <branch> placeholder is live in the started plan');
+    const parsed = readMeta(started.content);
+    assert.deepEqual(parsed.started_raw, ['2026-12-21, Probe, `feature/filled`']);
+    assert.match(parsed.approved_raw, /^\d{4}-\d{2}-\d{2}, Probe, /, 'the start lost the approval record');
+  });
+}

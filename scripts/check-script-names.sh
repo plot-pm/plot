@@ -179,8 +179,14 @@ cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 2
 # group of `public-plot-narrows-to-planning`, and `rules/role-gate.ts`, whose
 # `callsCommitStatus` named `'plot-host.sh'`, leaves with it.
 #
+# RAISED TO 24 ON 2026-12-22 for `rules/adoption.ts`'s `AGENT_DENY_SCRIPTS`
+# (#4339), which holds the ten `plot-*.sh` deny names as bare file names so
+# `denyCallRules` can build the command-position forms from each. The same kind
+# as the 2026-10-04 raise: the names CLASSIFY a command for a permission rule
+# and the domain never spawns, sources or shells to any of them.
+#
 # `ROOTS` names every package with TypeScript source.
-ALLOWED=14
+ALLOWED=24
 
 ROOTS='packages/board/src packages/domain/src'
 

@@ -4,9 +4,10 @@ import path from 'node:path';
 import { agentLogDir, agentLogPath } from './agent-log.ts';
 import { execFileSync } from 'node:child_process';
 import {
-  collectStoryCards, configFor, defaultBranchOf, readConfig, readConfigAsync, refsFor, scriptsFor,
+  collectStoryCards, configFor, defaultBranchOf, readAgentSettings, readConfig, readConfigAsync, refsFor, scriptsFor,
   type BuildBoardOptions,
 } from './board.ts';
+import { agentSettingsBlock } from '@plot-pm/domain/rules/adoption';
 import { jiraProjectsOf, planAnswersTicket, repoIssuePrefixOf, STORY_SLUG_PATTERN, storyIsLive, type StoryIssueContext } from '@plot-pm/domain';
 import { refFilesFs, TRACKER_PROJECT_KEY_SCHEMES } from '@plot-pm/domain/adapters';
 import type { Known, Ref } from '@plot-pm/domain/entities/card-facts';
@@ -123,6 +124,8 @@ export const BODY_MAX = 32 * 1024;
 export type IdeaRefusal =
   /** No `Idea command` is configured, so no agent can be started. */
   | 'no-idea-command'
+  /** The agent settings record an install that does not exist, so a session would refuse every script call. */
+  | 'agent-settings-stale'
   /** This host has no issue read at all (Bitbucket) — see `plot-host.sh` exit 4. */
   | 'tracker-unsupported'
   /** The issue could not be read. NOT the same as "it has no body". */
@@ -575,6 +578,7 @@ export interface IdeaDeps {
  * | `tracker-unsupported` | a host with no issue read cannot answer, and an action that cannot work must not be offered |
  * | `issue-unreadable` | an outage is not an answer — planning against a body nobody returned is the failure this repo keeps removing |
  * | `no-idea-command` | no script can do `/plot-idea`'s job; accepting the click and doing nothing is the silent failure |
+ * | `agent-settings-stale` | the agent settings record an install that no longer exists, so the session refuses every script call and stops; the same reading disables the button |
  * | `already-planned` | two plans answering one signal is worse than the row |
  */
 export async function handleIdea(
@@ -649,6 +653,13 @@ export async function handleIdea(
       number,
       `no \`${IDEA_COMMAND_KEY}\` in Plot Config — creating a plan runs the /plot-idea SKILL, which no script can do; add the key or run /plot-idea yourself`,
     );
+    return;
+  }
+
+  // Read on every request, so an install removed after the page loaded refuses here.
+  const stale = agentSettingsBlock(await readAgentSettings(opts));
+  if (stale !== '') {
+    refuse(409, 'agent-settings-stale', number, stale);
     return;
   }
 

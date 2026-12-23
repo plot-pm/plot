@@ -3,6 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { PersonCard, PlanLinkKey } from '@plot-pm/domain';
 import { slicePills } from '@plot-pm/domain';
+import { releaseRowTier, type ReleaseTierSprint } from '@plot-pm/domain/rules/sprint-tier';
+import type { TierLabel } from '@plot-pm/domain/rules/sprint-tier-groups';
 import { lineBody, LineState, PhaseChip, PlanName, PLAN_TRACKS, PlanStrip, ReleaseHeaderCounts, ReleaseLine } from '../../src/app/components/ReleasePlanParts.tsx';
 import { ReleasePersonCards } from '../../src/app/components/ReleasePersonCards.tsx';
 import { TicketHrefContext } from '../../src/app/components/PlanTicketKeys.tsx';
@@ -171,5 +173,35 @@ describe('the Plan cell', () => {
     const html = cell('');
     expect(html).not.toContain('<a ');
     expect(html).toMatch(/<span data-tuple-text="plan"[^>]*>.*red-hold<\/span><\/span>/);
+  });
+});
+
+describe('the tier column of the Plan cell', () => {
+  const block: ReleaseTierSprint = { slug: 'week-12-checkout', members: [{ slug: 'red-hold', tier: 'must' }] };
+  const other: ReleaseTierSprint = { slug: 'week-13', members: [] };
+  const cell = (tier: TierLabel | null) => renderToStaticMarkup(createElement(
+    PlanName,
+    { plan: { plan: 'red-hold', label: 'red-hold', keys: [], planFile: '2026-11-09-red-hold.md', href: '/plan/x.md', tier }, open: false, onToggle: () => {} },
+  ));
+
+  it('starts the row with the tier letter, its word in title and aria-label', () => {
+    const html = cell(releaseRowTier('red-hold', ['week-12-checkout'], [block]));
+    expect(html).toMatch(/<span data-tier-cell="must" title="Must" aria-label="Must" class="[^"]*w-\[1ch\][^"]*">M<\/span>/);
+    expect(html.indexOf('data-tier-cell')).toBeLessThan(html.indexOf('data-plan-toggle'));
+  });
+
+  it('names the sprint in title and aria-label where two selected sprints are read', () => {
+    const html = cell(releaseRowTier('red-hold', ['week-12-checkout', 'week-13'], [block, other]));
+    expect(html).toContain('aria-label="Must — week-12-checkout"');
+    expect(html).toMatch(/data-tier-cell="must"[^>]*>M<\/span>/);
+  });
+
+  it('keeps an empty column of the same width for a row with no tier', () => {
+    const html = cell(releaseRowTier('red-hold', ['week-13'], [block, other]));
+    expect(html).toMatch(/<span data-tier-cell="" aria-hidden="true" class="[^"]*w-\[1ch\][^"]*"><\/span>/);
+  });
+
+  it('shows no column with an empty selection', () => {
+    expect(cell(releaseRowTier('red-hold', [], [block]))).not.toContain('data-tier-cell');
   });
 });

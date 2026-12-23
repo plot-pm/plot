@@ -6,14 +6,14 @@
 // duplicate of the pair `state-receipt.corpus.test.ts` already keeps in sync
 // against the shell.
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readlinkSync, realpathSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readlinkSync, realpathSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import type { PortResult, Refs, Scripts, Trees } from '@plot-pm/domain';
 import type { Processes } from '@plot-pm/domain/ports/processes';
 import { bookingLeftovers, staleBookingTree } from '@plot-pm/domain/rules/stale-booking';
 import { cutRef, writeTarget, type StateWriteTarget } from '@plot-pm/domain/rules/write-target';
-import type { IndexSymlinkPlacement } from '@plot-pm/domain/rules/index-symlink';
+import { activeLinksOfPlan, type ActiveIndexEntry, type IndexSymlinkPlacement } from '@plot-pm/domain/rules/index-symlink';
 
 /** Prints to stdout, matching the scripts' unprefixed `step:`/`summary:` lines. */
 export type Printer = (s: string) => void;
@@ -611,23 +611,50 @@ const isSymlink = (p: string): boolean => {
 };
 
 /**
- * Moves a plan's index link from the active index to the delivered index in
- * the booking worktree `wt`, and stages both link paths.
+ * Reads the active index directory's entries with their link targets.
  *
- * Creates the delivered link where it is absent and removes the active link.
- * Where the delivered link cannot be created, the active link stays.
+ * @returns the entries, an empty list where the directory does not exist, and
+ *   `null` where it exists and cannot be read.
+ */
+const readActiveIndex = (dirAbs: string): ActiveIndexEntry[] | null => {
+  let names: string[];
+  try {
+    names = readdirSync(dirAbs);
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? [] : null;
+  }
+  return names.map((name) => {
+    try {
+      return { name, target: readlinkSync(path.join(dirAbs, name)) };
+    } catch {
+      return { name, target: null };
+    }
+  });
+};
+
+/**
+ * Moves a plan's index link from the active index to the delivered index in
+ * the booking worktree `wt`, and stages every link path it touches.
+ *
+ * Creates the delivered link where it is absent and removes every active link
+ * whose target is the plan, whatever its name (`activeLinksOfPlan`). Where the
+ * active index cannot be read, or the delivered link cannot be created,
+ * nothing changes and the active links stay.
  *
  * @param trees - the trees port that stages the links.
  * @param wt - the booking worktree, absolute.
  * @param placement - the link paths and target `indexSymlinkPlacement` computed.
  * @returns `moved` where this call created the delivered link, `already` where
- *   it was present, and `skipped` where it could not be created.
+ *   it was present, and `skipped` where the active index could not be read or
+ *   the delivered link could not be created.
  */
 export const moveIndexLink = async (
   trees: Trees,
   wt: string,
   placement: IndexSymlinkPlacement,
 ): Promise<'moved' | 'already' | 'skipped'> => {
+  const entries = readActiveIndex(path.join(wt, placement.activeDir));
+  if (entries === null) return 'skipped';
   const deliveredAbs = path.join(wt, placement.deliveredLink);
   mkdirSync(path.dirname(deliveredAbs), { recursive: true });
   const present = existsSync(deliveredAbs) || isSymlink(deliveredAbs);
@@ -638,10 +665,10 @@ export const moveIndexLink = async (
       return 'skipped';
     }
   }
-  const activeAbs = path.join(wt, placement.activeLink);
-  if (existsSync(activeAbs) || isSymlink(activeAbs)) unlinkSyncSafe(activeAbs);
+  const activeLinks = activeLinksOfPlan(placement.activeDir, entries, placement.target);
+  for (const link of activeLinks) unlinkSyncSafe(path.join(wt, link));
   // A path git never tracked and that is absent fails to stage; that leaves nothing to record.
-  await trees.stage(wt, [placement.activeLink]);
+  for (const link of [placement.activeLink, ...activeLinks]) await trees.stage(wt, [link]);
   await trees.stage(wt, [placement.deliveredLink]);
   return present ? 'already' : 'moved';
 };

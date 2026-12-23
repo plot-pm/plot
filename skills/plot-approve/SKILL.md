@@ -1,16 +1,12 @@
 ---
 name: plot-approve
-description: >-
-  Record a plan's approval through its declared review channel (merge the
-  plan PR, record an in-session go, or tally a ballot) and stop — implementation
-  starts separately with /plot-implement. Part of the Plot workflow.
-  Use on /plot-approve.
+description: Records the approval of a plan through its declared review channel. It merges the plan pull request, records an approval given in the session, or counts a ballot. Then it stops.
 globs: []
 license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: 2.12.1
+  version: 2.12.3
 compatibility: Designed for Claude Code and Cursor. Requires git. Host operations go through plot-host.sh (GitHub or Bitbucket).
 ---
 
@@ -99,12 +95,7 @@ missing (pre-Plot-2 plan on an idea branch), treat it as `pr`.
 **`Review: pr`** — the mechanical half is `plot-approve.sh`'s (step 3). A plan in the Design phase takes the `in-session` path instead: a person names themselves with `--who`.
 
 **A Design plan with a spike has two approvals.** When the first slice holds one branch marked `<!-- spike -->` and the plan has no `Spike approved:` record, ask the person which approval they give: the spike alone (step 3c), or the whole plan (step 3). The whole-plan approval moves the plan to Approved and clears the hold of every branch. Never pick the whole-plan approval because the person did not say `--spike`.
-It reads the PR state itself and refuses a draft, a closed, or an absent
-PR with the reason on stderr, so do **not** pre-check it here — a second
-copy of those preconditions is exactly the duplication this split
-removes. What this step still owns is the judgement the script cannot
-make: **is this draft ready?** Read the plan, surface open points, and
-stop if it is not.
+It reads the PR state itself and refuses a closed or an absent PR with the reason on stderr. It marks an open draft plan PR ready for review as part of the approval, so a draft PR needs no hand step. Do **not** pre-check the PR here — a second copy of those preconditions is exactly the duplication this split removes. What this step still owns is the judgement the script cannot make: **is this draft plan ready to approve?** Read the plan, surface open points, and stop if it is not.
 
 **`Review: in-session`** — the reviewer is the human in this session.
 If the plan hasn't been walked through yet, do it now (section by
@@ -122,9 +113,7 @@ approvals unless the user explicitly rules).
 > **Unattended (`PLOT_UNATTENDED=1`):** this is the shape's clearest case, and
 > it splits by where the approval already lives.
 >
-> - **`Review: pr`** — the approval is the PR's non-draft state, a fact
->   `plot-approve.sh` reads for itself. Proceed; the script's own refusals are
->   unchanged. **Exception: a plan in the Design phase.** A person approves a
+> - **`Review: pr`** — the approval is the person's go in this session or a reviewed plan PR. `plot-approve.sh` reads the PR state for itself and marks an open draft plan PR ready as part of approving. Proceed; the script's own refusals are unchanged. **Exception: a plan in the Design phase.** A person approves a
 >   Design plan on every channel: the fleet writes its spec, and approval stays
 >   a person's act (`[decision-fleet-writes-design-specs]` in the archived
 >   story `plot-works-in-five-phases`). So `Review: pr` refuses like
@@ -140,9 +129,7 @@ approvals unless the user explicitly rules).
 >   silence, and an empty room is the emptiest silence there is.
 >   `PLOT-UNASKED: Approve <slug> in-session? — refused — in-session review needs a reviewer; phase unchanged`
 >
-> **The gates do not move.** A draft PR, a closed PR, an incomplete ballot, a
-> non-Draft phase — each refuses identically in both modes. `PLOT_UNATTENDED`
-> says nobody can be asked; it never says a check may be skipped.
+> **The gates do not move.** A closed PR, an absent PR, an incomplete ballot, a non-Draft phase — each refuses identically in both modes. `PLOT_UNATTENDED` says nobody can be asked; it never says a check may be skipped.
 
 ### 2b. Suggest Tracer Bullet (optional)
 
@@ -253,7 +240,7 @@ declares.
 ../plot/scripts/plot-approve.sh <slug>
 ```
 
-That performs all seven mechanical steps and reports each one:
+That performs all seven mechanical steps and reports each one. Under `Review: pr`, `none` or `ballot`, `plot-approve.sh` marks an open draft plan PR ready, writes the approval status, and merges it pinned to the reviewed head (`--match-head-commit`); `--dry-run` prints `step: would mark PR #<n> ready for review`. Under `Review: in-session` or `Impl: same branch` it readies and merges nothing (`merged=skipped-in-session`, `merged=skipped-same-branch`). A run under `Review: pr` reads:
 
 ```
 step: plan docs/plans/2026-08-17-<slug>.md — phase=draft review=pr impl=own-branches pr=#42(OPEN)
@@ -291,11 +278,7 @@ commit landed but branch protection was waived, and it names the rules
 stepped over and the checks that did not run. Nothing needs undoing —
 but a missing CI run must not be a mystery later.
 
-**On a refusal (exit 1), report the script's own words and stop.** It
-refuses a plan that is not Draft, a `Review:` it cannot act on, a
-PR that is draft, closed, or absent, and a plan that two open PRs both
-change (naming the differing copy).
-Do not work around a refusal.
+**On a refusal (exit 1), report the script's own words and stop.** It refuses a plan that is not Draft, a `Review:` it cannot act on, a PR that is closed or absent, and a plan that two open PRs both change (naming the differing copy). A draft PR is not a refusal. Do not work around a refusal.
 
 **Under `Shape gates` (`on`, `disagree` or `all`) the script also refuses a plan by its shape**, before it reads any PR and before the review channel, so `--who` lifts none of these. It refuses `shape-gates-unrecognised`, `shape-juror-ambiguous`, `shape-juror-unreadable` and `shape-h` first. Then it reads the plan's letter (the author's, or the juror's where the author names none) and the `<!-- shape: X -->` slice letters on the branch lines, and refuses the first of:
 

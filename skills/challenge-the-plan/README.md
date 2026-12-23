@@ -25,4 +25,4 @@ An opt-in mode, `/challenge-the-plan consistency <plan>`, added after one replay
 - **Opt-in is per invocation.** No `## Plot Config` key exists.
 - **The commit read is recorded** in a closing line of the Open Questions section; for `Review: pr` it is the plan PR head at the run.
 - **It writes only into the plan's `### Open Questions`.** It adds no plan field, so the board's parser is untouched.
-- **Source of the text:** `docs/research/2026-11-07-consistency-pass-step.md`; runs are logged in `docs/research/2026-11-07-consistency-pass-run-record.md`.
+- **Source of the text:** `docs/internal/research/2026-11-07-consistency-pass-step.md`; runs are logged in `docs/internal/research/2026-11-07-consistency-pass-run-record.md`.

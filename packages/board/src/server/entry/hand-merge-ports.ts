@@ -1,3 +1,4 @@
+import { hostReadsFor } from '@plot-pm/domain/adapters';
 import { scriptsFor, readConfigAsync, type BuildBoardOptions } from '../board.ts';
 import { realEstate } from '../estate.ts';
 import { callerOf, type Caller } from '@plot-pm/domain/workflows/decision';
@@ -28,7 +29,9 @@ export const checksWaitMsFrom = (value: string): number => {
  * The ports `handMergeAt` and `releaseApproveAt` take, for the board-free arms that merge.
  *
  * The estate is the real one, whatever `PLOT_BOARD_MOCK` says: the merge reaches
- * the real host through `plot-host.sh`.
+ * the real host through `plot-host.sh`. The host is the composition
+ * `hostReadsFor` builds over the estate's shell host, so `ciWorkflows` answers
+ * in-process where a token resolves and `unaskable` where the shell reads.
  *
  * @param opts - the board options the entry resolved.
  * @param caller - who is asking; read from `PLOT_UNATTENDED` where absent. A board
@@ -40,8 +43,14 @@ export const handMergePortsFor = async (
   caller: Caller = callerOf({ unattended: process.env.PLOT_UNATTENDED === '1' }),
 ): Promise<HandMergeBoardPorts> => {
   const estate = realEstate(opts);
+  const backend = await estate.host.backend();
+  const { host } = await hostReadsFor(
+    { repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir },
+    { backend: backend.ok ? backend.value : null, ci: await readConfigAsync(opts, 'CI', '') },
+    { shell: estate.host },
+  );
   return {
-    host: estate.host,
+    host,
     refs: estate.refs,
     scripts: scriptsFor(opts),
     prHold: prHoldPersonIn(stateHomeFor(opts)),

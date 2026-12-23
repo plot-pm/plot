@@ -1,10 +1,15 @@
 import {
   composeAdoption,
+  ignoreAppend,
   isAdoptionRefusal,
   type AdoptionAnswers,
   type AdoptionInput,
   type AdoptionReadings,
   type AdoptionResult,
+  type AgentReadings,
+  type AdoptionFile,
+  type PersonReading,
+  AGENT_SETTINGS_PATH,
 } from '@plot-pm/domain/rules/adoption';
 import { proposeStack, type StackProposal } from '@plot-pm/domain/rules/stack';
 import { readingsFrom } from './probe-readings.ts';
@@ -13,13 +18,16 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
+import { hostShell, treesGit, type ShellContext } from '@plot-pm/domain/adapters';
+import type { Host } from '@plot-pm/domain/ports/host';
+import type { Trees } from '@plot-pm/domain/ports/trees';
 
 /**
  * The `node` entry point `plot-write-config.sh` runs, once per adoption.
  *
  * ```
  * node plot-adopt.mjs < request.json
- * {"outcome":"decided","hub":"CLAUDE.md","keys":[…],"ignoreLine":".worktrees/"}
+ * {"outcome":"decided","hub":"CLAUDE.md","keys":[…],"ignoreLines":[{"line":".plot/state/","comment":[…]},…],"ignoreAppend":"…","created":[]}
  * ```
  *
  * **THE CONTROLLER FOR THE ONE COMMAND THAT WRITES INTO A REPOSITORY PLOT DOES
@@ -33,8 +41,9 @@ import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
  * **IT ASKS `composeAdoption` AND STOPS ON ITS ANSWER.** An endpoint that only
  * spawned would be a shell — the plan measures three of those on the board
  * today, `{"available":true}` in front of a script with zero rule calls. This
- * one performs nothing at all: it decides, and `plot-write-config.sh` applies
- * what it decided.
+ * one writes nothing: it reads the person adopting through the host and trees
+ * ports (`plot-host.sh account`, `git config user.name`), decides, and
+ * `plot-write-config.sh` applies what it decided.
  *
  * **THE PROPOSALS ARE `proposeStack`'S.** The probe's report arrives whole and
  * `readingsFrom` — the module `plot-propose-stack.mjs` reads it from too — turns
@@ -57,7 +66,100 @@ export interface Request {
   readonly answers: AdoptionAnswers;
   /** Whether `PLOT_UNATTENDED=1` is set — it changes what a refusal says, never which fire. */
   readonly unattended: boolean;
+  /** Who is adopting, where the caller already read it; read through the ports otherwise. */
+  readonly person: PersonReading | null;
+  /** What the repository's settings file holds, where the caller already read it; read from disk otherwise. */
+  readonly agent: AgentReadings | null;
+  /** Whether `--dry-run` is set: the decision is printed and no file is created. */
+  readonly dryRun: boolean;
 }
+
+/**
+ * Read one file's text.
+ *
+ * @param target the file's absolute path
+ * @returns the text, `null` where no file exists, or `''` where it exists and does not read
+ */
+const textOf = (target: string): string | null => {
+  if (!existsSync(target)) return null;
+  try {
+    return readFileSync(target, 'utf8');
+  } catch {
+    return '';
+  }
+};
+
+/**
+ * The directory that holds the shipped scripts: `PLOT_SCRIPTS_DIR` where it is
+ * set, otherwise the parent of the bundle's own directory.
+ *
+ * @returns the directory, as given or resolved from the bundle's path.
+ */
+export const shippedScriptsDir = (): string => process.env.PLOT_SCRIPTS_DIR ?? resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/**
+ * Read where the scripts are installed and what the repository's settings file holds.
+ *
+ * @param repoRoot the repository's root
+ * @param scriptsDir the directory that holds the shipped scripts
+ * @returns `scriptsDir` made absolute, and the settings file's text: `null`
+ *   where no file exists, or `''` where it exists and does not read — which
+ *   the rule keeps as a file that does not parse
+ */
+export const readAgent = (repoRoot: string, scriptsDir: string = shippedScriptsDir()): AgentReadings => ({
+  scriptsDir: resolve(scriptsDir),
+  settings: textOf(join(repoRoot, AGENT_SETTINGS_PATH)),
+});
+
+/**
+ * Read agent readings from a request.
+ *
+ * @param value the request's `agent` object, or anything else
+ * @returns the readings, or `null` where the request carries none
+ */
+const agentFrom = (value: unknown): AgentReadings | null => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const given = value as Record<string, unknown>;
+  return {
+    scriptsDir: typeof given.scriptsDir === 'string' ? given.scriptsDir : '',
+    settings: typeof given.settings === 'string' ? given.settings : null,
+  };
+};
+
+/** The reading a request carries where nobody read the person. */
+export const UNREAD_PERSON: PersonReading = { handle: '', name: '', why: 'the host login was not read' };
+
+/**
+ * Read a person from a request.
+ *
+ * @param value the request's `person` object, or anything else
+ * @returns the reading, or `null` where the request carries none
+ */
+export const personFrom = (value: unknown): PersonReading | null => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const given = value as Record<string, unknown>;
+  return { handle: stringOr(given.handle), name: stringOr(given.name), why: stringOr(given.why) };
+};
+
+/**
+ * Read the person adopting: the host login and the `user.name` git reports.
+ *
+ * @param host the host to ask for its signed-in login
+ * @param trees the checkout reader to ask for `user.name`
+ * @param repoRoot the repository's root, absolute
+ * @returns the reading; an empty field carries its reason in `why`
+ */
+export const readPerson = async (host: Host, trees: Trees, repoRoot: string): Promise<PersonReading> => {
+  const [login, name] = await Promise.all([host.account(), trees.userName(repoRoot)]);
+  const why: string[] = [];
+  if (!login.ok) why.push(`the host login did not read (${login.why}${login.reason ? `: ${login.reason.trim()}` : ''})`);
+  if (!name.ok) why.push('git config user.name is unset');
+  return {
+    handle: login.ok ? login.value.trim() : '',
+    name: name.ok ? name.value.trim() : '',
+    why: why.join('; '),
+  };
+};
 
 /**
  * Read one string from a request.
@@ -121,6 +223,9 @@ export const answersFrom = (value: unknown): AdoptionAnswers => {
     // never put the question sends nothing, which writes no key — never the
     // proposal's own value, because that would make a proposal a write.
     mainBranch: stringOr(given.mainBranch),
+    // ONLY `true` IS A YES. A skipped question sends nothing, and nothing writes
+    // no agent command.
+    boardSession: given.boardSession === true,
   };
 };
 
@@ -150,6 +255,9 @@ export const requestFrom = (text: string): Request => {
         : null,
     answers: answersFrom(body.answers),
     unattended: body.unattended === true,
+    person: personFrom(body.person),
+    agent: agentFrom(body.agent),
+    dryRun: body.dryRun === true,
   };
 };
 
@@ -165,6 +273,8 @@ export const decide = (request: Request): AdoptionResult => {
     proposal: request.proposal ?? proposeStack(readingsFrom(request.report)),
     answers: request.answers,
     unattended: request.unattended,
+    person: request.person ?? UNREAD_PERSON,
+    agent: request.agent ?? { scriptsDir: '', settings: null },
   };
   return composeAdoption(input);
 };
@@ -181,13 +291,28 @@ export const decide = (request: Request): AdoptionResult => {
  * `PLOT-UNASKED` lines, and a caller that had to scrape it out of a sentence
  * would be re-deriving what the rule already answered.
  *
+ * A DECIDED ADOPTION CREATES ITS FILES HERE, before it prints, unless the
+ * request is a dry run. A file is created with an exclusive write, so a file
+ * that appeared after the reading is kept rather than overwritten. A file that
+ * names the text it replaces is written only where the file still holds that
+ * text. The answer's `created` lists the paths this run wrote.
+ *
+ * THE `.gitignore` IS READ HERE AND WRITTEN BY THE CALLER. The answer's
+ * `ignoreAppend` is the text that appends the `ignoreLines` the repository's
+ * `.gitignore` lacks, `''` where it lacks none; `plot-write-config.sh` appends
+ * it after it writes the section.
+ *
  * @param text the whole of stdin
  * @param write where the answer goes
+ * @param person the person read through the ports, used where the request carries none
+ * @param repoRoot the repository the files are created in
  * @returns the process exit code — 0 decided, 1 refused, 2 unreadable input
  */
 export const run = (
   text: string,
   write: (s: string) => void = (s) => process.stdout.write(s),
+  person: PersonReading | null = null,
+  repoRoot: string = process.cwd(),
 ): number => {
   let request: Request;
   try {
@@ -196,14 +321,48 @@ export const run = (
     process.stderr.write(`plot-adopt: ${(err as Error).message}\n`);
     return 2;
   }
-  const result = decide(request);
-  write(`${JSON.stringify(result)}\n`);
+  const result = decide({
+    ...request,
+    person: request.person ?? person,
+    agent: request.agent ?? readAgent(repoRoot),
+  });
   if (isAdoptionRefusal(result)) {
+    write(`${JSON.stringify(result)}\n`);
     process.stderr.write(`${result.reason}\t${result.detail}\n`);
     return 1;
   }
+  const created = request.dryRun ? [] : createFiles(repoRoot, result.files);
+  const append = ignoreAppend(textOf(join(repoRoot, '.gitignore')), result.ignoreLines);
+  write(`${JSON.stringify({ ...result, ignoreAppend: append, created })}\n`);
   return 0;
 };
+
+/**
+ * Create each file that does not exist, and replace each file that still holds the text it replaces.
+ *
+ * @param repoRoot the repository root
+ * @param files the files the rule decided
+ * @returns the paths written; a path that exists is skipped unless the file
+ *   names the text it replaces and the file still holds exactly that text
+ * @throws on a write failure other than the file existing
+ */
+const createFiles = (repoRoot: string, files: readonly AdoptionFile[]): string[] =>
+  files.flatMap((f) => {
+    const target = join(repoRoot, f.path);
+    if (f.replaces !== undefined) {
+      if (textOf(target) !== f.replaces) return [];
+      writeFileSync(target, f.content);
+      return [f.path];
+    }
+    mkdirSync(dirname(target), { recursive: true });
+    try {
+      writeFileSync(target, f.content, { flag: 'wx' });
+      return [f.path];
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'EEXIST') return [];
+      throw err;
+    }
+  });
 
 /**
  * Provide the role definitions to a repository.
@@ -279,6 +438,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   } else {
     const chunks: Buffer[] = [];
     for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
-    void endEntry(run(Buffer.concat(chunks).toString('utf8')));
+    const context: ShellContext = {
+      repoRoot: process.cwd(),
+      scriptDir: process.env.PLOT_SCRIPTS_DIR ?? resolve(dirname(fileURLToPath(import.meta.url)), '..'),
+    };
+    const person = await readPerson(hostShell(context), treesGit(context), context.repoRoot);
+    void endEntry(run(Buffer.concat(chunks).toString('utf8'), undefined, person));
   }
 }

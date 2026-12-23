@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { BitbucketApi } from '../src/adapters/host/bitbucket-api.ts';
 import type { GithubApi } from '../src/adapters/host/github-api.ts';
 import { hostFixture } from '../src/adapters/host/host-fixture.ts';
+import { BITBUCKET_LIST_FIELDS } from '../src/adapters/host/bitbucket-pr-listing.ts';
 import { bitbucketPrsOfCommit, githubPrsOfCommit, hostWithPrsOfCommit } from '../src/adapters/host/prs-of-commit.ts';
 
 type Reply =
@@ -142,6 +143,15 @@ describe('bitbucketPrsOfCommit', () => {
     expect(read.ok && read.value).toEqual([
       expect.objectContaining({ number: 12, state: 'MERGED', mergeCommit: SHA, head: 'idea/x', headSha: 'b'.repeat(12), base: 'main', author: 'dev' }),
     ]);
+  });
+
+  it('names every field a row reads, nested, because the default representation omits state and empties source', async () => {
+    const { api, asked } = bitbucketOver(ok({ values: [] }));
+    await bitbucketPrsOfCommit(api).prsOfCommit(SHA);
+    expect(asked).toEqual([`/repositories/{ws}/{repo}/commit/${SHA}/pullrequests?pagelen=50&fields=${BITBUCKET_LIST_FIELDS}`]);
+    for (const field of ['values.state', 'values.source.commit.hash', 'values.source.branch.name', 'values.merge_commit.hash']) {
+      expect(BITBUCKET_LIST_FIELDS.split(',')).toContain(field);
+    }
   });
 
   it('reads DECLINED as CLOSED', async () => {

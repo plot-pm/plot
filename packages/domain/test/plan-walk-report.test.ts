@@ -136,6 +136,15 @@ describe('report', () => {
     expect(note('unasked')).toBe('');
   });
 
+  it("appends the host's words after the unchanged failed note, and alone for unasked", () => {
+    const note = (host: string, hostSaid?: string) =>
+      reportNotes({ ...header, host, ...(hostSaid === undefined ? {} : { hostSaid }) } as PlanWalkHeader, context);
+    expect(note('failed', 'HTTP 502: Bad Gateway')).toBe(`${note('failed')}        HTTP 502: Bad Gateway\n`);
+    expect(note('unasked', 'gh: not logged in')).toBe('        gh: not logged in\n');
+    expect(note('unasked')).toBe('');
+    expect(note('throttled', 'HTTP 429')).toBe(note('throttled'));
+  });
+
   it('names the merge scan limit only where a truncated walk carries one', () => {
     const truncated = { ...header, mergeDetect: 'truncated' } as PlanWalkHeader;
     expect(reportNotes(truncated, { ...context, mergeScanLimit: 5 })).toContain('merge scan hit its limit of 5');

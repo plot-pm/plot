@@ -39,9 +39,10 @@ const FETCH_TIMEOUT_MS = 30_000;
  *   such branch, and `unknown` otherwise. `remoteSha`: the sha at the full ref
  *   `refs/heads/<branch>`, or `unknown`. `remoteTips`: the tips of the default branch and every
  *   `sprint/*` branch from one `ls-remote`, or `unknown`. `claimBranch`: `won` where the push of
- *   an empty `plot: claim <branch>` commit on top of `baseSha` created the
- *   branch, `lost` where origin already holds it, `failed` where neither
- *   happened.
+ *   an empty `plot: claim <branch>` commit with a `claim-id:` nonce on top of
+ *   `baseSha` created the branch, `lost` where origin already holds the
+ *   branch, whatever commit it points at, `failed` where neither happened or
+ *   the read after a refused push failed.
  */
 export const refsRemoteGit = (
   context: ShellContext,
@@ -64,11 +65,12 @@ export const refsRemoteGit = (
 
   claimBranch: async (branch, baseSha) => {
     // NO CHECKOUT: the commit is built with plumbing, so the claim exists
-    // before any worktree does. A push to a ref that already exists is not a
-    // fast-forward of nothing, so it is refused and a second machine loses. The
-    // body carries a nonce: two claims built from one base in one second would
+    // before any worktree does. The push is an exclusive create: the empty
+    // lease tells the server the ref must be absent, so a ref that exists
+    // refuses it whatever it points at, and a second machine loses. The body
+    // carries a nonce: two claims built from one base in one second would
     // otherwise be the same commit, and pushing a commit the remote already
-    // holds succeeds.
+    // holds succeeds. The skill's claim block builds the same commit.
     const ref = `refs/heads/${branch}`;
     const options = { cwd: context.repoRoot, timeoutMs: FETCH_TIMEOUT_MS };
     const made = await run(
@@ -78,7 +80,7 @@ export const refsRemoteGit = (
     );
     const claim = made.stdout.trim();
     if (made.code !== 0 || claim === '') return answered<ClaimBranchOutcome>('failed');
-    const pushed = await run('git', ['push', 'origin', `${claim}:${ref}`], options);
+    const pushed = await run('git', ['push', `--force-with-lease=${ref}:`, 'origin', `${claim}:${ref}`], options);
     if (pushed.code === 0) return answered<ClaimBranchOutcome>('won');
     const listed = await run('git', ['ls-remote', 'origin', ref], options);
     if (listed.code !== 0) return answered<ClaimBranchOutcome>('failed');

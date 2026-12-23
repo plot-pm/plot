@@ -12,14 +12,23 @@ const sprints = new Map<string, TierSprint>([
 ]);
 
 describe('tierLabelOf', () => {
-  it('marks the label secondary', () => {
-    expect(tierLabelOf('alpha', ['s1'], sprints)).toEqual({ text: 'Must', emphasis: 'secondary' });
-    expect(tierLabelOf('alpha', ['s1', 's2'], sprints)).toEqual({ text: 'Sprint One · Must', emphasis: 'secondary' });
+  it('gives no cell with one sprint selected, because the group heading names the tier', () => {
+    expect(tierLabelOf('alpha', ['s1'], sprints)).toBeNull();
+    expect(tierLabelOf('gone', ['s1'], sprints)).toBeNull();
   });
 
-  it('answers null with the filter off and for a plan with no tier', () => {
+  it('gives the letter with the sprint title in its label with two sprints selected', () => {
+    expect(tierLabelOf('alpha', ['s1', 's2'], sprints)).toEqual({ key: 'must', letter: 'M', label: 'Must — Sprint One', rank: 0 });
+    expect(tierLabelOf('alpha', ['s2', 's1'], sprints)?.label).toBe('Must — Sprint One');
+  });
+
+  it('gives an empty cell for a row with no tier with two sprints selected', () => {
+    expect(tierLabelOf('gone', ['s1', 's2'], sprints)).toEqual({ key: null, letter: '', label: '', rank: 3 });
+    expect(tierLabelOf('', ['s1', 's2'], sprints)).toEqual({ key: null, letter: '', label: '', rank: 3 });
+  });
+
+  it('answers null with the filter off', () => {
     expect(tierLabelOf('alpha', [], sprints)).toBeNull();
-    expect(tierLabelOf('gone', ['s1'], sprints)).toBeNull();
   });
 });
 

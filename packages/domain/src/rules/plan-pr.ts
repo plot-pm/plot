@@ -249,21 +249,23 @@ export const planPrsCarrying = (
   });
 
 /**
- * Whether a merged PR's head is the commit a merge brought in: equal, or a
+ * Whether a sha the host reported names a commit git resolved: equal, or a
  * case-insensitive prefix of it with at least 7 hex characters.
  *
- * A squash-merged head may not be held locally, so this stays a string
- * comparison rather than resolving either sha through git.
+ * Bitbucket reports every hash abbreviated to 12 characters, a merged PR's
+ * head and its merge commit alike. A squash-merged head may not be held
+ * locally, so this stays a string comparison rather than resolving either sha
+ * through git.
  *
- * @param headSha - the head the host reported for a merged PR; `''` where it named none.
- * @param secondParent - the merge's second-parent sha.
- * @returns true where `headSha` names the same commit as `secondParent`.
+ * @param reported - the sha the host reported; `''` where it named none.
+ * @param resolved - the full sha git resolved.
+ * @returns true where `reported` names the same commit as `resolved`.
  */
-const shaMatches = (headSha: string, secondParent: string): boolean => {
-  if (headSha === '' || secondParent === '') return false;
-  if (headSha === secondParent) return true;
-  if (headSha.length < 7) return false;
-  return secondParent.toLowerCase().startsWith(headSha.toLowerCase());
+const shaMatches = (reported: string, resolved: string): boolean => {
+  if (reported === '' || resolved === '') return false;
+  if (reported === resolved) return true;
+  if (reported.length < 7) return false;
+  return resolved.toLowerCase().startsWith(reported.toLowerCase());
 };
 
 /**
@@ -399,7 +401,7 @@ export const planPrOf = (readings: PlanPrReadings): PlanPrAnswer => {
   if (confirmed === undefined) return { outcome: 'ask', ask: 'confirm', number: candidate.number };
   const disagreed = unnamed({ cause: 'confirm-disagreed', number: candidate.number, confirmed });
   if (confirmed === null || confirmed.state !== 'MERGED') return disagreed;
-  if (confirmed.mergeCommit !== '' && confirmed.mergeCommit !== addition.sha) return disagreed;
+  if (confirmed.mergeCommit !== '' && !shaMatches(confirmed.mergeCommit, addition.sha)) return disagreed;
   return {
     outcome: 'found',
     number: candidate.number,

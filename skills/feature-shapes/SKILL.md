@@ -1,16 +1,12 @@
 ---
 name: feature-shapes
-description: >-
-  Use when slicing a feature or plan into slices, when questioning a plan's
-  slices, when a plan's slices overlap, leave a scenario uncovered or read as
-  tasks, or when deciding whether a feature's hard part is its interface, its
-  technology or its domain rules (feature shapes V, A, H, I, O).
+description: Cuts a feature or a plan into slices with the five feature shapes (V, A, H, I, O), checks a plan's slices for overlap and for gaps, and finds whether the hard part of a feature is its interface, its technology or its domain rules. Use when slicing a feature or a plan, or when a plan's slices overlap, leave a scenario uncovered or read as tasks.
 globs: []
 license: CC0-1.0
 metadata:
   author: jwloka
   repo: https://github.com/plot-pm/plot
-  version: 1.2.0
+  version: 1.2.1
 compatibility: Designed for Claude Code and Cursor. Works on any plan, spec, story or Gherkin feature; needs no Plot conventions.
 ---
 

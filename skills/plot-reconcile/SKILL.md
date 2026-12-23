@@ -1,15 +1,12 @@
 ---
 name: plot-reconcile
-description: >-
-  Plot/branch hygiene sweep — enumerate plan phase↔symlink drift,
-  merged-but-not-delivered plans, and stale branches. Read-only; prints
-  remediating commands, the human decides what to run. Use on /plot-reconcile.
+description: Lists the drift between plans and branches. It names each phase that disagrees with its index link, each merged plan that is not delivered, and each stale branch. It prints the commands that repair each item and runs none of them.
 globs: []
 license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: 1.7.5
+  version: 1.7.6
 compatibility: >-
   Designed for Claude Code. Requires git and jq; gh (GitHub) or bb (Bitbucket)
   CLI adds open-PR precision — without one the sweep degrades to git
@@ -199,7 +196,8 @@ of `attention=`.
 For each finding, decide whether to run the printed command. The scan never runs them; you do, deliberately.
 
 - **Drift (section 1):** almost always safe to fix — run the printed command. Moving a link prints `git rm … && ln -s … && git add -A` (one `git add -A`, so the flip and the symlink move commit together — a per-path `git add` on the removed path aborts staging and ships a half-fix); a plan linked in both directories already has the right link in place, so its fix is `git rm <stale link> && git add -A` with no `ln -s`. A phase outside the drift rules (`design`, for example) prints the finding with no fix command — picking a link to remove would be a guess.
-- **Merged-but-not-delivered:** run `/plot-deliver <slug>` — but first `git fetch` and check section 4's counts; a parallel session may already be delivering it.
+- **Merged-but-not-delivered:** run `/plot-deliver <slug>` — but first `git fetch` and check section 4's counts; a parallel session may already be delivering it. Section 2 also names a plan whose branch was squash-merged and deleted: the host's merged-PR list answers for a branch with no ref.
+- **Draft plans whose slice PRs merged (section 14b):** a Draft plan the default branch holds, with one or more merged slice PRs. The scan prints `fix: /plot-approve <slug>`, and adds `then /plot-deliver <slug>` where every slice merged. `/plot-deliver` refuses a Draft plan, so approval comes first. Non-blocking: the finding asks a person to record the approval, and the scan writes nothing.
 - **Stale branches:** confirm the branch is truly done (no open PR, work landed) before `git push origin --delete`. Orphans (ahead of the main branch) need a real look — `git log` them first; they may be unfinished work, not trash.
 - **Needs attention → dangling symlink:** `readlink` it first. If the plan was renamed, repoint the link; if the plan is gone, `git rm` the link. Never guess — a link is the only remaining record of what the plan was called.
 - **Uncut slices (section 7):** a slice heading carrying more than one branch. The scan prints a `reslice:` line naming the plan. Split the heading into one slice per branch only when a person decides to slice it, because the slice order is a human judgment. Non-blocking: never present it alongside drift as comparable work, and leave a slice whose branches all merged as history.

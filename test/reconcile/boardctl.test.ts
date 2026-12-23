@@ -20,7 +20,7 @@
 // refuse every healthy board of that shape.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -28,6 +28,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { signalRecorded } from './own-process.ts';
 import { execFailure } from './exec-failure.ts';
+import { envFileValue, sortOrigins } from '../../skills/plot/scripts/plot-board-origins.ts';
 
 // Every directory this file creates, removed after its last test by the exact
 // path mkdtempSync returned — never by a glob over the shared temp directory.
@@ -66,7 +67,7 @@ function sandbox(label: string) {
 
   const dst = path.join(root, 'skills', 'plot', 'scripts');
   fs.mkdirSync(path.join(dst, 'board'), { recursive: true });
-  for (const f of ['plot-boardctl.sh', 'plot-board-probe.sh', 'plot-tmp.sh', 'plot-config.sh', 'plot-desk-root.sh', 'board/plot-desk-root.mjs']) {
+  for (const f of ['plot-boardctl.sh', 'plot-board-origins.ts', 'plot-board-probe.sh', 'plot-tmp.sh', 'plot-config.sh', 'plot-desk-root.sh', 'board/plot-desk-root.mjs']) {
     fs.copyFileSync(path.join(scripts, f), path.join(dst, f));
   }
   fs.chmodSync(path.join(dst, 'plot-boardctl.sh'), 0o755);
@@ -527,4 +528,240 @@ test('port: a key that is not a number is refused, and --port still runs', () =>
   const flagged = run(ctl, ['--start', '--dry-run', '--port', '7802'], root, NO_OTHER_ARTIFACT);
   assert.equal(flagged.status, 0, flagged.out);
   assert.match(flagged.out, /port:\s+7802\b/);
+});
+
+// ── The origins are configured: env > `.env` > `Board origins` key ───────────
+//
+// THE ORIGINS THE BOARD RECEIVED ARE THE EVIDENCE for `--start`, never the
+// line it prints: the stand-in below answers `/api/board` with the
+// `PLOT_BOARD_ORIGINS` its own process holds. The other cases read the
+// `--dry-run` and `--status` lines, which name the source as well as the value.
+//
+// EVERY CASE SETS `PLOT_BOARD_ORIGINS`, empty where it is not the layer under
+// test: `run` passes the caller's environment on, and an operator who exported
+// the variable would otherwise decide every case from their own shell.
+
+/** Writes a `## Plot Config` carrying the `Board origins` key. */
+const declareOrigins = (root: string, value: string) => {
+  fs.writeFileSync(path.join(root, 'CLAUDE.md'),
+    `# t\n\n## Plot Config\n\n- **Plan directory:** docs/plans/\n- **Board origins:** ${value}\n`);
+};
+
+const NO_ENV_ORIGINS = { ...NO_OTHER_ARTIFACT, PLOT_BOARD_ORIGINS: '' };
+
+const originsLine = (out: string) => out.match(/^\s*origins:\s+(.*)$/m)?.[1] ?? '';
+
+test('origins: the Board origins key reaches --start --dry-run, named as the key', () => {
+  const { root, ctl } = sandbox('origins-key');
+  declareOrigins(root, 'https://team.example, https://machine.tailnet.ts.net');
+  standInBoard(root);
+  const r = run(ctl, ['--start', '--dry-run'], root, NO_ENV_ORIGINS);
+  assert.equal(r.status, 0, r.out);
+  assert.equal(originsLine(r.out), 'https://team.example,https://machine.tailnet.ts.net (from the Board origins key of ## Plot Config)');
+});
+
+test('origins: none declared reads as loopback only', () => {
+  const { root, ctl } = sandbox('origins-none');
+  standInBoard(root);
+  const r = run(ctl, ['--start', '--dry-run'], root, NO_ENV_ORIGINS);
+  assert.equal(r.status, 0, r.out);
+  assert.equal(originsLine(r.out), 'none beyond loopback (from no declaration)');
+});
+
+test('origins: .env wins over the key, and an exported variable wins over .env', () => {
+  const { root, ctl } = sandbox('origins-layers');
+  declareOrigins(root, 'https://team.example');
+  fs.writeFileSync(path.join(root, '.env'), 'OTHER=1\nexport PLOT_BOARD_ORIGINS="https://machine.tailnet.ts.net"  \n');
+  standInBoard(root);
+  const local = run(ctl, ['--start', '--dry-run'], root, NO_ENV_ORIGINS);
+  assert.equal(local.status, 0, local.out);
+  assert.equal(originsLine(local.out), `https://machine.tailnet.ts.net (from PLOT_BOARD_ORIGINS in ${path.join(root, '.env')})`);
+
+  const exported = run(ctl, ['--start', '--dry-run'], root, { ...NO_OTHER_ARTIFACT, PLOT_BOARD_ORIGINS: 'https://one-run.example' });
+  assert.equal(exported.status, 0, exported.out);
+  assert.equal(originsLine(exported.out), 'https://one-run.example (from PLOT_BOARD_ORIGINS in the environment)');
+});
+
+test('origins: a blank exported variable and a blank .env line fall through to the key', () => {
+  const { root, ctl } = sandbox('origins-blank');
+  declareOrigins(root, 'https://team.example');
+  fs.writeFileSync(path.join(root, '.env'), 'PLOT_BOARD_ORIGINS=\n');
+  standInBoard(root);
+  const r = run(ctl, ['--start', '--dry-run'], root, { ...NO_OTHER_ARTIFACT, PLOT_BOARD_ORIGINS: '  ' });
+  assert.equal(r.status, 0, r.out);
+  assert.equal(originsLine(r.out), 'https://team.example (from the Board origins key of ## Plot Config)');
+});
+
+test("origins: a linked worktree reads the main checkout's .env", () => {
+  const { root, box } = sandbox('origins-desk');
+  fs.writeFileSync(path.join(root, '.env'), 'PLOT_BOARD_ORIGINS=https://machine.tailnet.ts.net\n');
+  const desk = path.join(box, 'desk');
+  git(root, 'worktree', 'add', '-q', desk);
+  standInBoard(desk);
+  const r = run(path.join(desk, 'skills', 'plot', 'scripts', 'plot-boardctl.sh'), ['--start', '--dry-run'], desk, NO_ENV_ORIGINS);
+  assert.equal(r.status, 0, r.out);
+  assert.equal(originsLine(r.out), `https://machine.tailnet.ts.net (from PLOT_BOARD_ORIGINS in ${path.join(root, '.env')})`);
+});
+
+test('origins: an entry that is not an exact origin is dropped by name, with the form that would count', () => {
+  // THE SERVER'S RULE, NOT A REWRITE: `declaredOrigins` keeps an entry only
+  // where it equals `new URL(entry).origin`, so the key must not admit an
+  // entry the same text in the variable would not.
+  const { root, ctl } = sandbox('origins-shape');
+  declareOrigins(root, 'HTTPS://Machine.Tailnet.ts.net/, https://ok.example:443, https://ok.example/path, not a url, https://kept.example:8443');
+  standInBoard(root);
+  // stderr as well as stdout: `run` keeps stderr only for a failed command.
+  const r = spawnSync('bash', [ctl, '--start', '--dry-run'], { cwd: root, encoding: 'utf8', timeout: 60000, env: { ...process.env, ...NO_ENV_ORIGINS } });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(originsLine(r.stdout), 'https://kept.example:8443 (from the Board origins key of ## Plot Config)');
+  assert.match(r.stderr, /'HTTPS:\/\/Machine\.Tailnet\.ts\.net\/' .* ignores it — write 'https:\/\/machine\.tailnet\.ts\.net'/);
+  assert.match(r.stderr, /'https:\/\/ok\.example:443' .* ignores it — write 'https:\/\/ok\.example'/);
+  assert.match(r.stderr, /'https:\/\/ok\.example\/path' .* ignores it — write 'https:\/\/ok\.example'/);
+  assert.match(r.stderr, /'not a url' .* ignores it$/m);
+});
+
+test('origins: --start hands the resolved origins to the board, and --status names them', async () => {
+  const { root, ctl } = sandbox('origins-start');
+  const port = await freePort();
+  declareOrigins(root, 'https://team.example');
+  const dir = path.join(root, 'skills', 'plot', 'scripts', 'board');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'board-server.mjs'), [
+    "import http from 'node:http';",
+    'const port = Number(process.env.PORT);',
+    'http.createServer((req, res) => {',
+    "  res.setHeader('content-type', 'application/json');",
+    '  res.end(JSON.stringify({ server: { repo: process.cwd(), port }, origins: process.env.PLOT_BOARD_ORIGINS ?? null }));',
+    "}).listen(port, '127.0.0.1');",
+    'setTimeout(() => process.exit(0), 60000);',
+  ].join('\n'));
+  try {
+    const started = run(ctl, ['--start', '--port', String(port)], root, NO_ENV_ORIGINS);
+    assert.equal(started.status, 0, started.out);
+    const body = await (await fetch(`http://127.0.0.1:${port}/api/board`)).json();
+    assert.equal(body.origins, 'https://team.example', 'the board did not receive the key\'s origins');
+
+    const status = run(ctl, ['--status', '--port', String(port)], root, NO_ENV_ORIGINS);
+    assert.equal(status.status, 0, status.out);
+    assert.equal(originsLine(status.out), 'https://team.example (from the Board origins key of ## Plot Config)');
+  } finally {
+    reap(root);
+  }
+});
+
+test('origins: a .env value is read as plot-host.sh reads one', () => {
+  assert.equal(envFileValue('export PLOT_BOARD_ORIGINS=\'https://a.example\'\n', 'PLOT_BOARD_ORIGINS'), 'https://a.example');
+  assert.equal(envFileValue('PLOT_BOARD_ORIGINS="https://a.example"   \nPLOT_BOARD_ORIGINS=https://b.example\n', 'PLOT_BOARD_ORIGINS'), 'https://a.example');
+  assert.equal(envFileValue('# PLOT_BOARD_ORIGINS=https://a.example\nXPLOT_BOARD_ORIGINS=https://b.example\n', 'PLOT_BOARD_ORIGINS'), '');
+  assert.deepEqual(sortOrigins(' , https://a.example ,').kept, ['https://a.example']);
+});
+
+// ── The recorded port: `--stop` and `--status` ask the port `--start` bound ───
+//
+// MEASURED 2026-12-21 (#4356): `--start --port 7778` bound a board beside
+// another checkout's on 7777, and `--stop` then asked 7777, found the other
+// board there, and refused forever. Board A stands on a free port that BOTH
+// sandboxes declare as their key, so before the fix B's `--stop` asks A's port.
+
+const portRecord = (root: string) => path.join(root, '.plot', 'state', 'board.port');
+
+/** Board A on the declared key port, and board B in a second sandbox on another port. */
+const twoBoards = async (label: string) => {
+  const a = sandbox(`${label}-a`);
+  const b = sandbox(`${label}-b`);
+  const declared = await freePort();
+  const other = await freePort();
+  for (const s of [a, b]) { declarePort(s.root, declared); standInBoard(s.root); }
+  const startedA = run(a.ctl, ['--start'], a.root, NO_OTHER_ARTIFACT);
+  assert.equal(startedA.status, 0, startedA.out);
+  const startedB = run(b.ctl, ['--start', '--port', String(other)], b.root, NO_OTHER_ARTIFACT);
+  assert.equal(startedB.status, 0, startedB.out);
+  return { a, b, declared, other };
+};
+
+test('record: --stop in B stops B on its recorded port and leaves A answering', async () => {
+  const { a, b, declared, other } = await twoBoards('rec-stop');
+  try {
+    assert.equal(fs.readFileSync(portRecord(b.root), 'utf8').trim(), String(other));
+    const stopped = run(b.ctl, ['--stop'], b.root);
+    assert.equal(stopped.status, 0, stopped.out);
+    assert.equal(await boundPort(other), null, "B's port is still held after --stop");
+    assert.equal(await boundPort(declared), declared, "B's --stop took A down");
+    assert.equal(fs.existsSync(portRecord(b.root)), false, 'a successful --stop left the port record');
+    assert.equal(fs.existsSync(path.join(b.root, '.plot', 'state', 'board.pid')), false);
+  } finally {
+    reap(b.root);
+    reap(a.root);
+  }
+});
+
+test('record: --status in B names B\'s port, where it came from, and THIS repository', async () => {
+  const { a, b, other } = await twoBoards('rec-status');
+  try {
+    const status = run(b.ctl, ['--status'], b.root);
+    assert.equal(status.status, 0, status.out);
+    assert.match(status.out, new RegExp(`^port: ${other} \\(from the record at .*board\\.port\\)`, 'm'));
+    assert.match(status.out, new RegExp(`^port ${other}: pid \\d+ listening`, 'm'));
+    assert.match(status.out, /serving THIS repository/);
+  } finally {
+    reap(b.root);
+    reap(a.root);
+  }
+});
+
+test('record: --port N wins over the recorded port', async () => {
+  const { a, b, declared } = await twoBoards('rec-flag');
+  try {
+    const status = run(b.ctl, ['--status', '--port', String(declared)], b.root);
+    assert.match(status.out, new RegExp(`^port: ${declared} \\(from --port\\)`, 'm'));
+    assert.match(status.out, /serving ANOTHER checkout/);
+  } finally {
+    reap(b.root);
+    reap(a.root);
+  }
+});
+
+test('record: a deleted or non-numeric port record falls back to the key', async () => {
+  const { root, ctl } = sandbox('rec-fallback');
+  const declared = await freePort();
+  declarePort(root, declared);
+  fs.mkdirSync(path.dirname(portRecord(root)), { recursive: true });
+  for (const content of [null, 'seventy\n', '']) {
+    if (content === null) fs.rmSync(portRecord(root), { force: true });
+    else fs.writeFileSync(portRecord(root), content);
+    const status = run(ctl, ['--status'], root);
+    assert.match(status.out, new RegExp(`^port: ${declared} \\(from the Board port key\\)`, 'm'), `record ${JSON.stringify(content)}`);
+  }
+});
+
+test('record: a --stop refusal keeps the pid and the port record', async () => {
+  const { root, ctl } = sandbox('rec-refuse');
+  const port = await freePort();
+  const holder = await listener(port);
+  const idle = spawn('sleep', ['60'], { stdio: 'ignore' });
+  try {
+    writePid(root, pidOf(idle));
+    fs.writeFileSync(portRecord(root), `${port}\n`);
+    const r = run(ctl, ['--stop'], root);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, new RegExp(`port ${port}: pid \\d+, which does not descend`));
+    assert.equal(fs.existsSync(portRecord(root)), true, 'a refusal removed the port record');
+    assert.equal(fs.existsSync(path.join(root, '.plot', 'state', 'board.pid')), true);
+  } finally {
+    stop(holder);
+    stop(idle);
+  }
+});
+
+test('record: a start that does not come up leaves no port record', async () => {
+  const { root, ctl } = sandbox('rec-failstart');
+  const port = await freePort();
+  const dir = path.join(root, 'skills', 'plot', 'scripts', 'board');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'board-server.mjs'), 'process.exit(1);\n');
+  const r = run(ctl, ['--start', '--port', String(port)], root, NO_OTHER_ARTIFACT);
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /exited during start/);
+  assert.equal(fs.existsSync(portRecord(root)), false, 'a failed start left the port record');
+  assert.equal(fs.existsSync(path.join(root, '.plot', 'state', 'board.pid')), false);
 });

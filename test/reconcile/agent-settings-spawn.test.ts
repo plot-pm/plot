@@ -98,7 +98,7 @@ test('entry/main.ts primes the settings file in its own process too', () => {
   // as a refusal because the announcement preceded it.
   assert.match(
     main,
-    /await primeAgentSettings\(\s*scriptsFor\(opts\),\s*process\.env,\s*\(s\) => console\.error\(s\)/,
+    /await primeAgentSettings\(\s*opts,\s*process\.env,\s*\(s\) => console\.error\(s\)/,
     'entry/main.ts must announce the settings file on stderr — stdout carries only the JSON answer',
   );
 });

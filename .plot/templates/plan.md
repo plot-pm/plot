@@ -21,10 +21,7 @@
 - **Rounds:** <!-- optional, how many rounds of interrogation this plan has had. Written by /challenge-the-plan, and by hand for an interrogation run without it — the board shows a rounds badge from this field. Absent means nobody has questioned the plan; `0` says it was questioned and nothing came of it, so leave the line out rather than writing zero -->
 - **Shape:** <!-- optional, the feature shape in three parts: the letter (V, A, H, I or O; see the feature-shapes skill), the layer that holds the complexity, and who resolves it (a technology expert, a domain expert or user, or nobody special) — for example `A — data model and its technology; a technology expert`. Only the first word is read as the letter. Absent or left as this comment reads as no shape -->
 - **Domain expert:** <!-- optional, required for an O plan under `Shape gates: all`: the person who knows the domain's rules and confirms the examples under `### Domain examples`. Absent, empty or left as this comment reads as unnamed -->
-<!-- Transition records — written by the workflow commands, not by hand:
-- **Approved:** <date>, <who>, <channel>
-- **Started:** <date>, <who>, <branch>   (one line per started branch)
--->
+<!-- Transition records — the workflow commands write the approval record and one start record per started branch here; never write them by hand -->
 
 ## Changelog
 
@@ -77,7 +74,9 @@
      parses as one — but a nameless slice renders as an empty cell on the board,
      where the reader cannot tell "this slice has no name" from "this field is
      blank". A single slice still earns a name: it says what the slice is FOR,
-     which is the one thing a branch list does not. -->
+     which is the one thing a branch list does not. /plot-approve refuses a
+     plan that names a branch under no heading (`slice-unnamed`). Replace
+     `<Name>` below. -->
 
 <!-- Optional: define a tracer bullet (thin vertical slice) first. -->
 <!-- See the tracer-bullets skill for guidance. -->
@@ -126,6 +125,8 @@
      written where `reviewer` is declared stays dispatchable where it is not. -->
 
 <!-- Spike: mark the slice that proves the design by writing the word spike as an HTML comment on its branch line, beside deferred:/claimed:/waits:. Optional; a plan marking none has no spike. -->
+
+### <Name>
 
 - `feature/<slug>` — <description>
 

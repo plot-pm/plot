@@ -1,0 +1,119 @@
+
+===== MainGreenAtMerge alone =====
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with 2 workers
+Parsing file HandMerge.tla
+Parsing file Naturals.tla
+Parsing file FiniteSets.tla
+Parsing file Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module HandMerge
+Starting...
+Computing initial states...
+Finished computing initial states: 1 distinct state generated.
+Error: Invariant MainGreenAtMerge is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ passed = {}
+/\ sawHold = (m1 :> FALSE @@ m2 :> FALSE)
+/\ heldAtMerge = FALSE
+/\ held = FALSE
+/\ named = (m1 :> 0 @@ m2 :> 0)
+/\ mergedBy = "none"
+/\ pc = (m1 :> "idle" @@ m2 :> "idle")
+/\ head = 1
+/\ mainRed = FALSE
+/\ pr = "open"
+/\ mergedHead = 0
+/\ redAtMerge = FALSE
+
+State 2: <HeadPasses line 84, col 15 to line 84, col 129 of module HandMerge>
+/\ passed = {1}
+/\ sawHold = (m1 :> FALSE @@ m2 :> FALSE)
+/\ heldAtMerge = FALSE
+/\ held = FALSE
+/\ named = (m1 :> 0 @@ m2 :> 0)
+/\ mergedBy = "none"
+/\ pc = (m1 :> "idle" @@ m2 :> "idle")
+/\ head = 1
+/\ mainRed = FALSE
+/\ pr = "open"
+/\ mergedHead = 0
+/\ redAtMerge = FALSE
+
+State 3: <Start line 97, col 5 to line 100, col 108 of module HandMerge>
+/\ passed = {1}
+/\ sawHold = (m1 :> FALSE @@ m2 :> FALSE)
+/\ heldAtMerge = FALSE
+/\ held = FALSE
+/\ named = (m1 :> 1 @@ m2 :> 0)
+/\ mergedBy = "none"
+/\ pc = (m1 :> "started" @@ m2 :> "idle")
+/\ head = 1
+/\ mainRed = FALSE
+/\ pr = "open"
+/\ mergedHead = 0
+/\ redAtMerge = FALSE
+
+State 4: <Read line 104, col 5 to line 112, col 106 of module HandMerge>
+/\ passed = {1}
+/\ sawHold = (m1 :> FALSE @@ m2 :> FALSE)
+/\ heldAtMerge = FALSE
+/\ held = FALSE
+/\ named = (m1 :> 1 @@ m2 :> 0)
+/\ mergedBy = "none"
+/\ pc = (m1 :> "decided" @@ m2 :> "idle")
+/\ head = 1
+/\ mainRed = FALSE
+/\ pr = "open"
+/\ mergedHead = 0
+/\ redAtMerge = FALSE
+
+State 5: <MainTurns line 85, col 15 to line 85, col 82 of module HandMerge>
+/\ passed = {1}
+/\ sawHold = (m1 :> FALSE @@ m2 :> FALSE)
+/\ heldAtMerge = FALSE
+/\ held = FALSE
+/\ named = (m1 :> 1 @@ m2 :> 0)
+/\ mergedBy = "none"
+/\ pc = (m1 :> "decided" @@ m2 :> "idle")
+/\ head = 1
+/\ mainRed = TRUE
+/\ pr = "open"
+/\ mergedHead = 0
+/\ redAtMerge = FALSE
+
+State 6: <Reread line 116, col 5 to line 120, col 115 of module HandMerge>
+/\ passed = {1}
+/\ sawHold = (m1 :> FALSE @@ m2 :> FALSE)
+/\ heldAtMerge = FALSE
+/\ held = FALSE
+/\ named = (m1 :> 1 @@ m2 :> 0)
+/\ mergedBy = "none"
+/\ pc = (m1 :> "pinned" @@ m2 :> "idle")
+/\ head = 1
+/\ mainRed = TRUE
+/\ pr = "open"
+/\ mergedHead = 0
+/\ redAtMerge = FALSE
+
+State 7: <MergeCall line 135, col 5 to line 139, col 21 of module HandMerge>
+/\ passed = {1}
+/\ sawHold = (m1 :> FALSE @@ m2 :> FALSE)
+/\ heldAtMerge = FALSE
+/\ held = FALSE
+/\ named = (m1 :> 1 @@ m2 :> 0)
+/\ mergedBy = m1
+/\ pc = (m1 :> "merged" @@ m2 :> "idle")
+/\ head = 1
+/\ mainRed = TRUE
+/\ pr = "merged"
+/\ mergedHead = 1
+/\ redAtMerge = TRUE
+
+4049 states generated, 1648 distinct states found, 933 states left on queue.
+The depth of the complete state graph search is 8.
+The average outdegree of the complete state graph is 2 (minimum is 0, the maximum 9 and the 95th percentile is 6).
+Finished.

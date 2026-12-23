@@ -11,6 +11,7 @@ import {
   type NeedsDesignDetail,
   type NeedsDesignReadings,
 } from '@plot-pm/domain/workflows/needs-design';
+import type { NeedsDesignInput } from '@plot-pm/domain/transitions/plan';
 import { withPhase, withRecord, withSection } from '@plot-pm/domain/workflows/rendering';
 import type { Write } from '@plot-pm/domain/workflows/decision';
 import { isPlanFile, namesPlan, type PlanPrRefusal } from '@plot-pm/domain/rules/plan-pr';
@@ -145,20 +146,26 @@ interface PlanReading {
   text: string;
 }
 
+/** Parses one plan text through a private scratch directory; `undefined` where it does not parse. */
+const parsePlanText = async (ctx: Context, file: string, text: string): Promise<PlanRecord | undefined> => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'plot-needs-design-plan-'));
+  try {
+    const scratch = path.join(dir, path.basename(file));
+    const written = await ctx.planStore.writeText(scratch, text);
+    if (!written.ok) return undefined;
+    const read = await ctx.planStore.readPlan(scratch);
+    return read.ok ? read.value : undefined;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
 /** Parses a plan read from a revision, through a private scratch directory. */
 const readPlanAt = async (ctx: Context, ref: string, file: string): Promise<PlanReading | undefined> => {
   const shown = await ctx.refs.showFile(ref, file);
   if (!shown.ok) return undefined;
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'plot-needs-design-plan-'));
-  try {
-    const scratch = path.join(dir, path.basename(file));
-    const written = await ctx.planStore.writeText(scratch, shown.value);
-    if (!written.ok) return undefined;
-    const read = await ctx.planStore.readPlan(scratch);
-    return read.ok ? { plan: read.value, text: shown.value } : undefined;
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const plan = await parsePlanText(ctx, file, shown.value);
+  return plan === undefined ? undefined : { plan, text: shown.value };
 };
 
 /** The words a host refusal printed, or the adapter's default sentence. */
@@ -222,6 +229,7 @@ const applyPlanWrites = (text: string, writes: readonly Write[]): { text: string
  * file byte-identical. The state receipt follows the write, in the caller's
  * checkout.
  *
+ * @returns the text written.
  * @throws Refused where the file is absent, has no `## Status` section, or the
  *   parser does not read the written state.
  */
@@ -230,7 +238,7 @@ const writePlan = async (
   root: string,
   rel: string,
   writes: readonly Write[],
-): Promise<void> => {
+): Promise<string> => {
   const target = path.join(root, rel);
   const present = await ctx.planStore.readText(target);
   if (!present.ok || present.value === null) throw new Refused(`${rel} is not present in ${root}`);
@@ -250,6 +258,40 @@ const writePlan = async (
   const written = await ctx.planStore.writeText(target, edited.text);
   if (!written.ok) throw new Refused(`could not write ${rel}.\n  The plan is unchanged. Check the file's permissions, then re-run this.`);
   recordStateReceipt(ctx.repoRoot, rel, 'Design');
+  return edited.text;
+};
+
+/**
+ * Decides the Design move again on the plan text a booking worktree holds.
+ *
+ * The phase, the parse and the `## Spec` reading come from `text`; the review
+ * channel, the implementation home and the PR reading are the first
+ * decision's.
+ *
+ * @param ctx - the ports; the plan store parses `text` at a scratch path.
+ * @param text - the plan as the booking worktree holds it.
+ * @param first - the readings the first decision judged.
+ * @param input - the date, person and channel of the first decision.
+ * @param main - the default branch, named in a refusal.
+ * @returns the writes to apply to `text`.
+ * @throws Refused where the domain refuses the plan this text holds.
+ */
+const redecide = async (
+  ctx: Context,
+  text: string,
+  first: NeedsDesignReadings,
+  input: NeedsDesignInput,
+  main: string,
+): Promise<readonly Write[]> => {
+  const plan = await parsePlanText(ctx, first.file, text);
+  const verdict = planNeedsDesign(
+    { ...first, parsed: plan !== undefined, phase: plan?.phase ?? '', spec: specOf(text) },
+    input,
+  );
+  if (verdict.outcome === 'refused') {
+    throw new Refused(`${verdict.detail}\n  Read on origin/${main} when the booking was cut. Nothing was written; the plan is unchanged.`);
+  }
+  return verdict.writes;
 };
 
 /**
@@ -432,7 +474,8 @@ export const perform = async (ctx: Context, args: Args, write: Printer, _warn: P
   const today = localDate();
   const userName = await ctx.trees.userName(ctx.repoRoot);
   const who = args.who.trim() || (userName.ok ? userName.value.trim() : '');
-  const verdict = planNeedsDesign(readings, { on: today, who, channel: args.channel });
+  const input: NeedsDesignInput = { on: today, who, channel: args.channel };
+  const verdict = planNeedsDesign(readings, input);
   if (verdict.outcome === 'refused') {
     const unread = verdict.reason === 'plan-not-found' ? unreadPrsLine(unreadOpen) : '';
     const detail = unread === '' ? verdict.detail : `${verdict.detail}\n  ${unread}`;
@@ -473,9 +516,16 @@ export const perform = async (ctx: Context, args: Args, write: Printer, _warn: P
     throw new Refused(`could not prepare a booking worktree at ${tmpwt}.\n  Most often origin/${main} is not fetched, or '${detail.branch}' is checked out in\n  another worktree. Check both: git fetch origin ${main} && git worktree list\n  Nothing has been written locally; the plan is untouched.`);
   }
   let keepBranch = false;
+  // The text this run last wrote. A retry that finds exactly that text on the
+  // default branch is a push that landed, and stages nothing.
+  let written: string | undefined;
   try {
     const reapply = async (wt: string): Promise<void> => {
-      await writePlan(ctx, wt, rel, verdict.writes);
+      const present = await ctx.planStore.readText(path.join(wt, rel));
+      if (!present.ok || present.value === null) throw new Refused(`${rel} is not present in ${wt}`);
+      if (present.value !== written) {
+        written = await writePlan(ctx, wt, rel, await redecide(ctx, present.value, readings, input, main));
+      }
       await ctx.trees.stage(wt, [rel]);
     };
     await reapply(tmpwt);

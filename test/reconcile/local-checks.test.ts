@@ -789,3 +789,88 @@ test('a changed domain source selects the scoped coverage check, and a changed d
   assert.ok(!testFile.some((command) => command.includes('test:coverage:changed')), testFile.join('\n'));
   assert.ok(testFile.some((command) => command.includes('vitest related')), testFile.join('\n'));
 });
+
+/**
+ * An adopting project: `Definition of Done: test, lint`, no `Local checks`, a
+ * `package.json` defining `test` only, and no lock file. `branch` names what
+ * the branch commits; the working tree holds `edits` as tracked uncommitted
+ * edits and two untracked files, one with a space and one with a non-ASCII
+ * name. The bundle input map is written, so no `# bundle inputs:` line prints.
+ */
+const DONE_CONFIG = ['# Adopter', '', '## Plot Config', '', '- **Definition of Done:** test, lint', ''].join('\n');
+
+const doneSandbox = (branch: Record<string, string>, edits: Record<string, string>) => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-local-checks-done-'));
+  const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
+  const write = (file: string, content: string) => {
+    fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+    fs.writeFileSync(path.join(repo, file), content);
+  };
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.email', 'test@example.com');
+  git('config', 'user.name', 'Test');
+  write('CLAUDE.md', DONE_CONFIG);
+  write('package.json', JSON.stringify({ name: 'adopter', scripts: { test: 'node --test', build: 'true' } }));
+  write('src/app.txt', 'app\n');
+  write('docs/note.md', 'a note\n');
+  write('docs/plans/x.md', '# X\n');
+  write('.gitignore', 'packages/board/dist/\n');
+  write(MAP, JSON.stringify([{ shipped: 'skills/plot/scripts/board/plot-tool.mjs', inputs: ['src/tool.sh'] }]));
+  git('add', '-A');
+  git('commit', '-q', '-m', 'main');
+  git('remote', 'add', 'origin', repo);
+  git('fetch', '-q', 'origin');
+  git('remote', 'set-head', 'origin', 'main');
+  git('checkout', '-q', '-b', 'feature/x');
+  for (const [file, content] of Object.entries(branch)) write(file, content);
+  if (Object.keys(branch).length > 0) {
+    git('add', '-A');
+    git('commit', '-q', '-m', 'branch');
+  }
+  for (const [file, content] of Object.entries(edits)) write(file, content);
+  write('.omc/my draft.txt', 'untracked\n');
+  write('.omc/naïve.txt', 'untracked\n');
+  return repo;
+};
+
+test('with no Local checks key, the Definition of Done prints its commands, and an untracked file is no changed path', () => {
+  const repo = doneSandbox({ 'src/app.txt': 'changed\n' }, { 'docs/note.md': 'an uncommitted edit\n' });
+  try {
+    const res = runIn(repo);
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(res.stdout.trim().split('\n'), [
+      '# base: origin/main (nearest: HEAD is 1 commit past it)',
+      '# Definition of Done: 1 command(s), no Local checks key',
+      '# not run: the Definition of Done names lint, which package.json does not define',
+      'npm run test',
+      '# the Definition of Done commands above cover 2 changed path(s)',
+      'summary: commands=1 tests=0 over_limit=0 untested=2',
+    ]);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('a plan-only change prints no Definition of Done command', () => {
+  const repo = doneSandbox({ 'docs/plans/x.md': '# X, changed\n' }, {});
+  try {
+    const res = runIn(repo);
+    assert.equal(res.status, 0, res.stderr);
+    assert.match(res.stdout, /^# plan-only change: /m, res.stdout);
+    assert.doesNotMatch(res.stdout, /# Definition of Done:|npm run test/, res.stdout);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('an empty change prints no Definition of Done command, and the untracked files do not make it non-empty', () => {
+  const repo = doneSandbox({}, {});
+  try {
+    const res = runIn(repo);
+    assert.equal(res.status, 0, res.stderr);
+    assert.doesNotMatch(res.stdout, /# Definition of Done:|npm run test|\.omc/, res.stdout);
+    assert.match(res.stdout, /^summary: commands=0 tests=0 over_limit=0 untested=0$/m, res.stdout);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});

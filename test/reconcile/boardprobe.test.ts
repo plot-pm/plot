@@ -34,12 +34,16 @@ function git(cwd: string, ...args: string[]) {
  * plugin, because the key was never seen. Inherited environment that silently
  * redirects a read must not reach a test that exists to measure that read.
  */
-/** A PATH stub directory to prepend, and variables added to the probe's environment. */
-type ProbeOpts = { stubDir?: string; env?: NodeJS.ProcessEnv };
+/**
+ * A PATH stub directory to prepend, variables added to the probe's
+ * environment, and the probe to run: by default the install copy that ships
+ * no board of its own, so the plugin route asks the registry.
+ */
+type ProbeOpts = { stubDir?: string; env?: NodeJS.ProcessEnv; script?: string };
 
-function probe(cwd: string, { stubDir, env = {} }: ProbeOpts = {}) {
+function probe(cwd: string, { stubDir, env = {}, script = boardlessProbe }: ProbeOpts = {}) {
   const { PLOT_REPO_ROOT: _drop, ...clean } = process.env;
-  const out = execFileSync('bash', [probeScript], {
+  const out = execFileSync('bash', [script], {
     encoding: 'utf8',
     cwd,
     env: {
@@ -70,7 +74,35 @@ function repoWith(files: Record<string, string> = {}, { config }: { config?: str
   return r;
 }
 
-before(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-boardprobe-')); });
+/**
+ * An install of the scripts under `tmp`: links to every file the repository's
+ * scripts directory holds, with `board/board-server.mjs` replaced by `board`
+ * (written as that file's text) or left out (`null`). The repository's own
+ * scripts directory ships a board, so a probe run from it answers its own
+ * board and never reaches the registry.
+ *
+ * @returns the install's `plot-board-probe.sh`.
+ */
+const installedProbe = (board: string | null): string => {
+  const real = path.dirname(probeScript);
+  const scripts = path.join(fs.mkdtempSync(path.join(tmp, 'install-')), 'skills', 'plot', 'scripts');
+  fs.mkdirSync(path.join(scripts, 'board'), { recursive: true });
+  for (const name of fs.readdirSync(real)) {
+    if (name !== 'board') fs.symlinkSync(path.join(real, name), path.join(scripts, name));
+  }
+  for (const name of fs.readdirSync(path.join(real, 'board'))) {
+    if (name !== 'board-server.mjs') fs.symlinkSync(path.join(real, 'board', name), path.join(scripts, 'board', name));
+  }
+  if (board !== null) fs.writeFileSync(path.join(scripts, 'board', 'board-server.mjs'), board);
+  return path.join(scripts, 'plot-board-probe.sh');
+};
+
+let boardlessProbe: string;
+
+before(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-boardprobe-'));
+  boardlessProbe = installedProbe(null);
+});
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 test('probe: emits the documented top-level fields', () => {
@@ -528,6 +560,54 @@ test('probe: a declared Board artifact does not ask the registry', () => {
   writeRegistry(plugins, [{ scope: 'user', installPath: cachedInstall(plugins, '2.45.0'), version: '2.45.0' }]);
   const p = probe(r, { env: { PLOT_PLUGIN_ROOT: plugins } });
   assert.equal(p.artifact_source, 'checkout');
+  assert.equal(p.artifact_registry, 'not-asked');
+});
+
+// --- the own install: the board that ships beside the probe -------------
+//
+// The defect, measured 2026-12-21 (#4355): Plot ran from a checkout of `main`
+// (`claude --plugin-dir <checkout>`) with the installed 3.1.0 plugin turned off
+// for the project, and the probe answered 3.1.0's board because the registry
+// named it. Install A is the copy that runs the probe; the registry names
+// install B, and B's artifact exists, so "answers A" cannot hold by absence.
+
+test('probe: the board beside the probe wins over the install the registry names', () => {
+  const r = repoWith({}, { config: '- **Plan directory:** docs/plans/\n' });
+  const plugins = fakePlugin();
+  const b = cachedInstall(plugins, '3.1.0');
+  writeRegistry(plugins, [{ scope: 'user', installPath: b, version: '3.1.0' }]);
+  const a = installedProbe('// own install A\n');
+  const p = probe(r, { env: { PLOT_PLUGIN_ROOT: plugins }, script: a });
+  assert.equal(p.artifact_source, 'plugin');
+  assert.equal(p.artifact, path.join(path.dirname(a), 'board', 'board-server.mjs'));
+  assert.equal(fs.readFileSync(p.artifact, 'utf8').trim(), '// own install A');
+  assert.equal(p.artifact_registry, 'own-install');
+});
+
+test('probe: with the own board absent the install the registry names answers', () => {
+  const r = repoWith({}, { config: '- **Plan directory:** docs/plans/\n' });
+  const plugins = fakePlugin();
+  const b = cachedInstall(plugins, '3.1.0');
+  writeRegistry(plugins, [{ scope: 'user', installPath: b, version: '3.1.0' }]);
+  const p = probe(r, { env: { PLOT_PLUGIN_ROOT: plugins }, script: installedProbe(null) });
+  assert.equal(p.artifact_source, 'plugin');
+  assert.equal(fs.readFileSync(p.artifact, 'utf8').trim(), '// installed 3.1.0');
+  assert.equal(p.artifact_registry, 'installed');
+  assert.equal(p.artifact_install, b);
+});
+
+test('probe: a declared Board artifact wins over the own board and the registry', () => {
+  const r = repoWith({
+    'skills/plot/scripts/board/board-server.mjs': '// checkout artifact\n',
+  }, {
+    config: '- **Plan directory:** docs/plans/\n'
+      + '- **Board artifact:** skills/plot/scripts/board/board-server.mjs\n',
+  });
+  const plugins = fakePlugin();
+  writeRegistry(plugins, [{ scope: 'user', installPath: cachedInstall(plugins, '3.1.0'), version: '3.1.0' }]);
+  const p = probe(r, { env: { PLOT_PLUGIN_ROOT: plugins }, script: installedProbe('// own install A\n') });
+  assert.equal(p.artifact_source, 'checkout');
+  assert.equal(fs.readFileSync(p.artifact, 'utf8').trim(), '// checkout artifact');
   assert.equal(p.artifact_registry, 'not-asked');
 });
 

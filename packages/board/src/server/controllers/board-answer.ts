@@ -1,4 +1,5 @@
-import { type BuildBoardOptions } from '../board.ts';
+import { readAgentSettings, type BuildBoardOptions } from '../board.ts';
+import { agentSessionAvailability } from '@plot-pm/domain/rules/adoption';
 import { deliveryReadings } from '../delivery-readings.ts';
 import { discoveryLanes } from '../discovery-lanes.ts';
 import { serverInfo } from '../server-info.ts';
@@ -13,6 +14,25 @@ import { storyAvailability } from '../story.ts';
 import { boardState } from './board-state.ts';
 import { columnsWithAvailability } from '../plan-facts.ts';
 import { storiesWithAvailability } from '../story-facts.ts';
+
+/**
+ * The availability of the four actions that start an agent session — Create
+ * plan, Start work, Create story and Interrogate — each disabled where the
+ * agent settings record an install that no longer exists.
+ *
+ * @param opts the board options
+ * @param host the interface the server bound to (`HOST`)
+ * @returns each action's availability, from its own rule and then {@link agentSessionAvailability}
+ */
+export const agentSessionActions = async (opts: BuildBoardOptions, host: string) => {
+  const reading = await readAgentSettings(opts);
+  return {
+    idea: agentSessionAvailability(ideaAvailability(host), reading),
+    implement: agentSessionAvailability(implementAvailability(host), reading),
+    story: agentSessionAvailability(storyAvailability(host), reading),
+    interrogate: agentSessionAvailability(await interrogateAvailability(host, opts), reading),
+  };
+};
 
 /**
  * The `/api/board` payload: the estate's board plus the facts only this server
@@ -62,9 +82,8 @@ export const boardAnswer = async (
   const built = await boardState({ ...boardQueryFor(opts, estate), tickets });
   const dispatch = loopbackAvailability(host);
   const approve = approveAvailability(host);
-  const interrogate = await interrogateAvailability(host, opts);
+  const { idea, implement, story, interrogate } = await agentSessionActions(opts, host);
   const deliver = deliverAvailability(host);
-  const idea = ideaAvailability(host);
   const actions = delivery.availability(host);
   const stories = storiesWithAvailability(built.stories, idea);
   const archivedStories = storiesWithAvailability(built.archivedStories, idea);
@@ -88,9 +107,9 @@ export const boardAnswer = async (
     interrogate,
     reslice: actions.reslice,
     deliver,
-    implement: implementAvailability(host),
+    implement,
     drop: actions.drop,
-    story: storyAvailability(host),
+    story,
     unattended: process.env.PLOT_UNATTENDED === '1',
     // D7's Discovery lanes. `archived` reflects the TAB'S own toggle, read
     // off this request's query string — not `?released=1`, which Planning
@@ -98,7 +117,7 @@ export const boardAnswer = async (
     // is the fleet's, read through `deliveryReadings`.
     ...(await discoveryLanes(opts, { stories, archivedStories }, archived, ticketData, {
       ticketStories: built.ticketStories,
-      available: { 'create-plan': idea.available, 'create-story': storyAvailability(host).available },
+      available: { 'create-plan': idea.available, 'create-story': story.available },
     })),
   };
 };

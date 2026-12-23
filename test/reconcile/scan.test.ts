@@ -6222,3 +6222,111 @@ test('section 24b is silent when every heading-shape item is attributed', () => 
     fs.rmSync(f.tmp, { recursive: true, force: true });
   }
 });
+
+// --- Section 2 after a squash merge, and section 14b: a Draft plan that landed ---
+//
+// One fixture holds four plans on origin/main and one on an idea branch only.
+// `squashed` is Approved, its branch was squash-merged and its ref deleted, so
+// only the host's merged-PR list says it landed (G002, #4249). `landed` is a
+// Draft plan whose two slice PRs merged (G003). `open` is a Draft plan whose
+// slice has not merged. `idea-only` is a Draft plan whose merged slice PR is in
+// the list but whose file origin/main does not hold: the scan runs on its idea
+// branch, so the working tree holds it.
+
+const landedFixture = () => {
+  const root = scratch('plot-scan-landed-');
+  const origin = path.join(root, 'origin.git');
+  const work = path.join(root, 'repo');
+  git(root, 'init', '--bare', '-q', '-b', 'main', origin);
+  git(root, 'clone', '-q', origin, work);
+  git(work, 'config', 'user.email', 'test@example.invalid');
+  git(work, 'config', 'user.name', 'Plot Test');
+  git(work, 'config', 'commit.gpgsign', 'false');
+  git(work, 'remote', 'set-url', 'origin', 'https://github.com/plot-pm/fixture.git');
+  git(work, 'remote', 'add', 'store', origin);
+  const w = (rel: string, content: string) => {
+    const p = path.join(work, rel);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, content);
+  };
+  const plan = (title: string, phase: string, branches: readonly string[]) =>
+    `# ${title}\n\n## Status\n\n- **Phase:** ${phase}\n- **Type:** feature\n\n## Branches\n\n### One\n\n${branches.map((b) => `- \`${b}\` — work`).join('\n')}\n`;
+  w('CLAUDE.md', '# Fixture\n\n## Plot Config\n\n- **Branch prefixes:** idea/, feature/, bug/, docs/, infra/\n- **Plan directory:** plans/\n- **Active index:** plans/active/\n- **Delivered index:** plans/delivered/\n');
+  w('plans/2026-12-01-squashed.md', plan('Squashed', 'Approved', ['feature/squash']));
+  w('plans/2026-12-02-landed.md', plan('Landed', 'Draft', ['feature/landed-a', 'feature/landed-b']));
+  w('plans/2026-12-03-open.md', plan('Open', 'Draft', ['feature/open-x']));
+  fs.mkdirSync(path.join(work, 'plans', 'active'), { recursive: true });
+  fs.symlinkSync('../2026-12-01-squashed.md', path.join(work, 'plans', 'active', 'squashed.md'));
+  git(work, 'add', '-A');
+  git(work, 'commit', '-q', '-m', 'plans');
+  // feature/squash: squash-merged onto main, its ref never pushed.
+  git(work, 'checkout', '-q', '-b', 'feature/squash');
+  w('squash.txt', 'one\n');
+  git(work, 'add', 'squash.txt');
+  git(work, 'commit', '-q', '-m', 'squash one');
+  w('squash.txt', 'one\ntwo\n');
+  git(work, 'commit', '-q', '-am', 'squash two');
+  git(work, 'checkout', '-q', 'main');
+  git(work, 'merge', '-q', '--squash', 'feature/squash');
+  git(work, 'commit', '-q', '-m', 'Squash (#52)');
+  git(work, 'branch', '-q', '-D', 'feature/squash');
+  // idea/idea-only: a Draft plan that origin/main does not hold.
+  git(work, 'checkout', '-q', '-b', 'idea/idea-only');
+  w('plans/2026-12-04-idea-only.md', plan('Idea only', 'Draft', ['feature/idea-x']));
+  git(work, 'add', '-A');
+  git(work, 'commit', '-q', '-m', 'idea');
+  git(work, 'push', '-q', 'store', 'main', 'idea/idea-only');
+  git(work, 'fetch', '-q', 'store');
+  for (const b of ['main', 'idea/idea-only']) git(work, 'update-ref', `refs/remotes/origin/${b}`, `refs/remotes/store/${b}`);
+  git(work, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+  return work;
+};
+
+const MERGED_HEADS = '50 feature/landed-a\n51 feature/landed-b\n52 feature/squash\n53 feature/idea-x';
+
+const landedScan = (work: string, extraArgs: string[] = []) => {
+  const bin = scratch('plot-scan-landed-gh-');
+  makeGhStub(bin, MERGED_HEADS);
+  return execFileSync('bash', [scan, '--no-fetch', ...extraArgs], {
+    encoding: 'utf8',
+    cwd: work,
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, PLOT_PR_INDEX_HOME: scratch('plot-scan-landed-index-') },
+  });
+};
+
+/** The body of the section whose heading starts with `== <label>. `, up to the next heading. */
+const sectionBody = (out: string, label: string): string => {
+  const start = out.indexOf(`== ${label}. `);
+  assert.ok(start >= 0, `no section ${label} in:\n${out}`);
+  const rest = out.slice(out.indexOf('\n', start) + 1);
+  const end = rest.indexOf('\n== ');
+  return end < 0 ? rest : rest.slice(0, end);
+};
+
+test('scan: section 2 names an Approved plan whose branch was squash-merged and deleted, with /plot-deliver', () => {
+  const work = landedFixture();
+  assert.throws(() => git(work, 'rev-parse', '--verify', 'refs/remotes/origin/feature/squash'), 'the squashed ref is gone');
+  const s2 = sectionBody(landedScan(work), '2');
+  assert.match(s2, /2026-12-01-squashed\.md — impl branch merged to main, plan still Approved/, s2);
+  assert.match(s2, /merged PR head: #52 \(feature\/squash\)/, s2);
+  assert.match(s2, /consider: \/plot-deliver squashed$/m, s2);
+});
+
+test('scan: section 14b names a Draft plan on main whose slice PRs merged, with its fix', () => {
+  const s = sectionBody(landedScan(landedFixture()), '14b');
+  assert.match(s, /^ {2}plans\/2026-12-02-landed\.md — Draft on main, slice PR merged: feature\/landed-a, feature\/landed-b$/m, s);
+  assert.match(s, /^ {4}fix: \/plot-approve landed, then \/plot-deliver landed$/m, s);
+});
+
+test('scan: section 14b is silent for a Draft plan only on an idea branch, an unmerged Draft and an Approved plan', () => {
+  const s = sectionBody(landedScan(landedFixture()), '14b');
+  assert.doesNotMatch(s, /idea-only/, s);
+  assert.doesNotMatch(s, /2026-12-03-open/, s);
+  assert.doesNotMatch(s, /squashed/, s);
+  assert.equal(s.split('\n').filter((l) => l.startsWith('    fix:')).length, 1, s);
+});
+
+test('scan: section 14b asks nothing under --offline and says so', () => {
+  const s = sectionBody(landedScan(landedFixture(), ['--offline']), '14b');
+  assert.match(s, /^ {2}\(not evaluated — pr_source=off, and a merged slice asks the host\)$/m, s);
+});

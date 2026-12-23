@@ -1,16 +1,12 @@
 ---
 name: plot-board-setup
-description: >-
-  Set the Plot board up in a project that already has Plot: probe the
-  prerequisites, record the git-host and CI configuration, and prove the board
-  serves. Adoption only — starting the board is /plot-board. Use on
-  /plot-board-setup.
+description: Sets up the board in a repository that already uses Plot. It probes the prerequisites, records the git host and CI keys, and proves that the board serves. It does not start the board.
 globs: []
 license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: 0.10.1
+  version: 0.10.2
 compatibility: >-
   Designed for Claude Code and Cursor. Requires git 2.42 or later, bash, curl, and the Node
   major the repository pins in `.nvmrc`. Git-host and CI CLIs are optional —
@@ -657,7 +653,7 @@ State what landed, how to start the board (`/plot-board --start`), and every
 remediation command still outstanding. If anything reads `unknown`, say which check could not be
 completed rather than presenting a clean bill of health.
 
-**On GitHub, name the `Merger app` key too.** A merge through `plot-host.sh pr-merge` runs as that App where the key is declared, and as the signed-in `gh` identity where it is not. Point at the setup steps in [docs/review-status-rollout.md](../../docs/review-status-rollout.md); this command creates no App and writes no key.
+**On GitHub, name the `Merger app` key too.** A merge through `plot-host.sh pr-merge` runs as that App where the key is declared, and as the signed-in `gh` identity where it is not. Point at the setup steps in [docs/how-plot-fits.md](../../docs/how-plot-fits.md#setting-up-the-writer-app-and-the-merger-app); this command creates no App and writes no key.
 
 ## Failure modes
 

@@ -1,0 +1,38 @@
+# name	module	spec	kind	properties	overrides of the target	overrides of the bounds
+booking-witness	Booking	Spec	reached	NeverDelivered,NeverStaleDecision,NeverRejectedPush,NeverCutRefusal,NeverLateSlice,NeverWaitsForLock	-	-
+booking-witness-gave-up	Booking	Spec	reached	NeverGaveUp	-	-
+booking-witness-delivery-race	Booking	Spec	reached	NeverDeliveryRace	-	Start = {"approved"}
+booking-rule-deliver-checks-booking	Booking	Spec	caught	DeliveredMeansMerged	DeliverCheck = "checkout";OneAtATime = TRUE	-
+booking-rule-design-redecides	Booking	Spec	caught	LegalMoves,NoLostEdit	DesignWrite = "replay";OneAtATime = TRUE	-
+booking-rule-approve-redecides	Booking	Spec	caught	LegalMoves	ApproveWrite = "replay"	Runners = {r1, r2, r3};MaxEdits = 0
+booking-rule-unknown-refuses	Booking	Spec	caught	DeliveredMeansMerged	UnknownReads = "merged"	-
+booking-rule-plain-push	Booking	Spec	caught	NoLostEdit,LegalMoves	PushRule = "force"	-
+booking-holds-no-lock	Booking	Spec	holds	DeliveredMeansMerged,LegalMoves,NoLostEdit	LockSpans = FALSE	-
+booking-holds-no-lock-three-runs	Booking	Spec	holds	DeliveredMeansMerged,LegalMoves,NoLostEdit	LockSpans = FALSE	Runners = {r1, r2, r3}
+booking-target	Booking	Spec	pass	-	-	-
+booking-target-any-start	Booking	Spec	pass	-	-	Start = {"draft", "design", "approved"};MaxEdits = 2
+booking-target-three-runs	Booking	Spec	pass	-	-	Runners = {r1, r2, r3}
+merge-witness	HandMerge	Spec	reached	NeverMerged,NeverMergedLater,NeverHeadMoved,NeverStoppedByHold,NeverNotPassed,NeverRedMain,NeverSecondMerge,NeverPinRefused	-	-
+merge-today-bitbucket-rereads	HandMerge	Spec	caught	MergedTheNamedHead,MergedHeadPassed	Pin = "reread"	-
+merge-rule-pin	HandMerge	Spec	caught	MergedTheNamedHead,MergedHeadPassed	Pin = "none"	-
+merge-rule-review-on-the-head	HandMerge	Spec	caught	MergedHeadPassed	ReviewBound = FALSE	-
+merge-rule-hold-is-read	HandMerge	Spec	caught	HoldOnRecordStops	HoldRead = "never"	-
+merge-cost-held-at-merge	HandMerge	Spec	caught	NotHeldAtMerge	-	-
+merge-cost-held-at-merge-read-twice	HandMerge	Spec	caught	NotHeldAtMerge	HoldRead = "twice"	-
+merge-holds-host-enforces-hold	HandMerge	Spec	holds	NotHeldAtMerge	HoldRead = "host"	-
+merge-cost-red-at-merge	HandMerge	Spec	caught	MainGreenAtMerge	-	-
+merge-target	HandMerge	Spec	pass	-	-	-
+claim-witness	Claim	Spec	reached	NeverOwned,NeverLost,NeverResumed,NeverOldBase	-	-
+claim-rule-commit	Claim	Spec	caught	OneOwner,OwnedIsNotFree	ClaimRule = "bare"	-
+claim-rule-commit-same-base	Claim	Spec	caught	OneOwner	ClaimRule = "bare"	MaxMain = 0
+claim-rule-commit-newer-base	Claim	Spec	caught	OwnersShareACommit	ClaimRule = "bare"	-
+claim-rule-nonce	Claim	Spec	caught	OneOwner	Nonce = FALSE	-
+claim-holds-without-the-look	Claim	Spec	holds	OneOwner,OwnedIsNotFree	LooksFirst = FALSE	Starters = {a, b, c}
+claim-target	Claim	Spec	pass	-	-	Starters = {a, b, c}
+rerun-witness	CrashRerun	Spec	reached	NeverCrashed,NeverCrashedHalfDone,NeverWhole	-	-
+rerun-today-release-finish	CrashRerun	Spec	caught	FinishedMeansWhole	RerunRule = "stops"	After = {tracker}
+rerun-live-today-release-finish	CrashRerun	FairSpec	caught	RerunMakesWhole	RerunRule = "stops"	After = {tracker}
+rerun-today-sprint-state	CrashRerun	Spec	caught	FinishedMeansWhole	RerunRule = "stops"	After = {receipt, link}
+rerun-live-today-sprint-state	CrashRerun	FairSpec	caught	RerunMakesWhole	RerunRule = "stops"	After = {receipt, link}
+rerun-target	CrashRerun	Spec	pass	-	-	-
+rerun-live-target	CrashRerun	FairSpec	pass	-	-	-

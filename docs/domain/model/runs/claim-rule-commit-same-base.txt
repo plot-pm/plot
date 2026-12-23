@@ -1,0 +1,51 @@
+
+===== OneOwner alone =====
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with 2 workers
+Parsing file Claim.tla
+Parsing file Naturals.tla
+Parsing file FiniteSets.tla
+Parsing file Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module Claim
+Starting...
+Computing initial states...
+Finished computing initial states: 1 distinct state generated.
+Error: Invariant OneOwner is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ ref = [kind |-> "none"]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "idle" @@ b :> "idle")
+/\ main = 0
+
+State 2: <Fetch line 74, col 5 to line 77, col 30 of module Claim>
+/\ ref = [kind |-> "none"]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "idle" @@ b :> "fetched")
+/\ main = 0
+
+State 3: <Fetch line 74, col 5 to line 77, col 30 of module Claim>
+/\ ref = [kind |-> "none"]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "fetched" @@ b :> "fetched")
+/\ main = 0
+
+State 4: <Push line 81, col 5 to line 85, col 31 of module Claim>
+/\ ref = [kind |-> "bare", at |-> 0]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "fetched" @@ b :> "owner")
+/\ main = 0
+
+State 5: <Push line 81, col 5 to line 85, col 31 of module Claim>
+/\ ref = [kind |-> "bare", at |-> 0]
+/\ base = (a :> 0 @@ b :> 0)
+/\ pc = (a :> "owner" @@ b :> "owner")
+/\ main = 0
+
+13 states generated, 11 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 5.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 2 and the 95th percentile is 2).
+Finished.

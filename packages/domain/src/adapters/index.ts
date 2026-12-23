@@ -96,10 +96,13 @@ export { refsFixture, type RefsFixture } from './refs/refs-fixture.ts';
 
 export { treesGit } from './trees/trees-git.ts';
 export { treesFixture, type TreesFixture } from './trees/trees-fixture.ts';
+export { gitIdentityFixture, type GitIdentityFixture } from './git-identity/git-identity-fixture.ts';
 
 export { clockSystem, clockFixed, clockManual } from './clock/clock-system.ts';
 
 export { writeProbeShell, type WriteProbeShellOptions } from './write-probe/write-probe-shell.ts';
+
+export { boardControlShell } from './board-control/board-control-shell.ts';
 
 // THE PR HOLD'S FILE ADAPTER. One file per PR under `.plot/state/pr-hold/`, local
 // to the machine, written by the pr-hold and pr-hold-lift controllers only.

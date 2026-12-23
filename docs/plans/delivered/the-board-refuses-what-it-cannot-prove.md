@@ -1,0 +1,1 @@
+../2026-12-20-the-board-refuses-what-it-cannot-prove.md

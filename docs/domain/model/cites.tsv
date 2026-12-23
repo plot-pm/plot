@@ -1,0 +1,52 @@
+# path	line	a fragment that the line must contain	what the specs take from it
+packages/board/src/server/entry/deliver.ts	455	const store = copy?.planStore ?? ctx.planStore;	Booking: the early check reads the plan from the caller's checkout
+packages/board/src/server/entry/deliver.ts	493	const deliverability = await deliverabilityOf(	Booking: the early slice check runs on that copy, before the cut
+packages/board/src/server/entry/deliver.ts	372	const decision = deliver(scratchPlan, { on: booking.today });	Booking: the booking decides the phase on the text it writes onto
+packages/board/src/server/entry/deliver.ts	375	const slices = await deliverabilityOf(	Booking: the booking checks the slices of the text it writes onto
+packages/board/src/server/entry/deliver.ts	575	const reapply = async (wt: string): Promise<void> => {	Booking: a retry decides and checks again the same way
+packages/board/src/server/entry/deliver.ts	614	plot-issue-status.sh	CrashRerun: a delivery's later steps run after any push that was not rejected
+packages/board/src/server/controllers/deliverability.ts	359	if (unresolved.length > 0) {	Booking: a host with no answer refuses
+packages/board/src/server/entry/needs-design.ts	478	const verdict = planNeedsDesign(readings, input);	Booking: the early decision reads the plan from the caller's checkout
+packages/board/src/server/entry/needs-design.ts	514	const added = await cutBooking(ctx, tmpwt, detail.branch, main, 'add');	Booking: it cuts the booking at the default branch
+packages/board/src/server/entry/needs-design.ts	287	const verdict = planNeedsDesign(	Booking: the booking decides again on the text it writes onto
+packages/board/src/server/entry/needs-design.ts	523	const reapply = async (wt: string): Promise<void> => {	Booking: the first cut and every retry decide again the same way
+packages/board/src/server/entry/needs-design.ts	210	const flipped = withPhase(next, write.phase);	Booking: the write sets the state whatever it was
+packages/board/src/server/entry/needs-design.ts	255	if (got !== 'design') {	Booking: the only check after the write
+packages/domain/src/workflows/rendering.ts	162	export const withPhase = (text: string, phase: string)	Booking: withPhase replaces any state value
+packages/board/src/server/entry/approve.ts	758	const decision = approve(scratchPlan, {	Booking: approve re-runs its transition on the booking text
+packages/board/src/server/entry/approve.ts	783	const fromDraft = flipStatusValue(content, 'draft', 'Approved');	Booking: approve flips only from Draft or Design
+packages/board/src/server/entry/ladder.ts	82	const DEFAULT_ATTEMPTS = 5;	Booking: the bound of the ladder
+packages/board/src/server/entry/ladder.ts	502	while ((await lock.take(holder, action, write)) === 'locked');	Booking: a retry runs under the push lock
+packages/board/src/server/entry/ladder.ts	531	await reapply(tmpwt);	Booking: a retry writes again onto the fetched text
+skills/plot/scripts/plot-push-main.sh	132	git push origin "$branch:$default"	Booking: the push is never forced
+skills/plot/scripts/plot-push-lock.ts	50	--git-common-dir	Booking: the lock is one per clone
+packages/domain/src/workflows/hand-merge.ts	110	export const handMerge = (	HandMerge: the decision
+packages/domain/src/workflows/hand-merge.ts	129	if (hold.holds) return no(hold.word	HandMerge: a hold on record refuses
+packages/domain/src/workflows/hand-merge.ts	214	ports.prHold.read(pr),	HandMerge: the one read of the hold
+packages/domain/src/workflows/hand-merge.ts	232	const again = await ports.host.prState(pr);	HandMerge: only the head is read again
+packages/domain/src/workflows/hand-merge.ts	238	['pr-merge', String(pr), '--match-head', sha]	HandMerge: the merge call
+skills/plot/scripts/plot-host.sh	3349	-f sha="$pin"	HandMerge: on GitHub the host compares the head
+skills/plot/scripts/plot-host.sh	3352	Bitbucket's merge endpoint takes no head precondition	HandMerge: on Bitbucket it cannot
+skills/plot/scripts/plot-host.sh	3355	bb "${args[@]}"	HandMerge: the script compares, then merges with no condition
+skills/plot-implement/SKILL.md	156	-m "plot: claim $BRANCH" -m "claim-id: $(uuidgen)")	Claim: the skill builds a claim commit with a nonce
+skills/plot-implement/SKILL.md	157	git push --force-with-lease="refs/heads/$BRANCH:" origin	Claim: the skill pushes it as an exclusive create
+skills/plot-implement/SKILL.md	167	rejected, whatever commit the branch points at	Claim: the sentence that says which push is rejected
+docs/board-domain-model.md	150	The claim carries an EMPTY COMMIT	Claim: the model document says what the claim needs
+docs/board-domain-model.md	156	The push is an exclusive create.	Claim: the model document says the push needs an absent ref
+packages/domain/src/adapters/refs/refs-remote-git.ts	66	claimBranch: async (branch, baseSha) => {	Claim: the exclusive claim
+packages/domain/src/adapters/refs/refs-remote-git.ts	71	carries a nonce	Claim: why the nonce
+packages/domain/src/adapters/refs/refs-remote-git.ts	83	`--force-with-lease=${ref}:`	Claim: the claim push is an exclusive create
+packages/domain/src/adapters/refs/refs-remote-git.ts	84	if (pushed.code === 0) return answered<ClaimBranchOutcome>('won');	Claim: exit 0 is the answer
+packages/domain/src/rules/branch-state.ts	367	if (readings.refTip === readings.mainTip) {	Claim: a ref with no commit of its own reads open
+packages/domain/src/rules/eligible.ts	207	verdict === 'eligible' && state === 'open' && held === ''	Claim: an open branch of an eligible slice is claimable
+packages/board/src/server/entry/release-finish.ts	461	if (r.reason === 'already-released') {	CrashRerun: a rerun with nothing to book returns here
+packages/board/src/server/entry/release-finish.ts	488	const tracker = await tellTrackerAbout(	CrashRerun: the tracker step comes after that return
+skills/plot/scripts/plot-sprint-state.sh	163	mv "$tmp" "$file"	CrashRerun: the sprint file is moved into place first
+skills/plot/scripts/plot-sprint-state.sh	169	record_state_receipt "$file" "$decided_state"	CrashRerun: then the receipt
+skills/plot/scripts/plot-sprint-state.sh	177	ln -sfn	CrashRerun: then the link
+packages/domain/src/transitions/sprint.ts	238	'state-unchanged',	CrashRerun: a rerun on a file that already says the state is refused
+packages/domain/src/workflows/needs-design.ts	234	if (readings.spec.trim() === '') {	Booking: an empty Spec in the text judged adds a section write
+packages/domain/src/workflows/rendering.ts	121	export const withSection = (	Booking: the section write replaces the section
+packages/board/src/server/entry/deliver.ts	1079	const tracker = await tellTrackerAbout(	CrashRerun: the per-plan release reaches its tracker step
+packages/domain/src/rules/branch-state.ts	378	if (readings.hostReach === 'unasked') return 'merged';	Claim: a ref behind the default branch reads merged where no host is asked
+packages/domain/src/workflows/hand-merge.ts	218	ports.host.prReview(pr)	HandMerge: the review is read after the first round

@@ -121,3 +121,33 @@ test('challenge-the-plan Phase 7b compares REMOTE_NOW to HEAD and names a reject
     'a rejected push must be reported by its own message');
   assert.doesNotMatch(phase, /needs-design\.ts:\d/, 'Phase 7b must cite no needs-design.ts line number');
 });
+
+// APPROVAL READIES A DRAFT PLAN PR (2026-12-19). Under `Review: pr`, `none` or
+// `ballot`, `approve.ts` runs `pr-ready` on an open draft PR and then merges it;
+// the skill said the same command refused a draft.
+test('plot-approve says no draft PR is refused', () => {
+  for (const phrase of [/refuses a draft/, /PR that is draft/, /A draft PR, a closed PR/, /non-draft state/]) {
+    assert.doesNotMatch(approve, phrase);
+  }
+});
+
+test('plot-approve step 3 says approval takes a draft plan PR out of draft', () => {
+  const effect = step(approve, '3. Effect and Record the Approval');
+  assert.notEqual(effect, '', 'step 3 "Effect and Record the Approval" not found');
+  assert.match(effect, /marks an open draft plan PR ready/);
+});
+
+// THE CLAIM IS A COMMIT OF ITS OWN (finding 3, docs/domain/model/README.md). A
+// pushed ref with no commit of its own is accepted again by a second session:
+// `claim-push.sh` lines 2 and 3. The block builds what `Refs.claimBranch`
+// builds and pushes it as an exclusive create.
+test('plot-implement step 3 claims with an empty commit, a nonce and an exclusive push', () => {
+  const setup = step(read('skills/plot-implement/SKILL.md'), "3. Branch Setup — per the plan's recorded answers");
+  assert.notEqual(setup, '', 'step 3 must exist');
+  const claim = setup.split('```bash').find((block) => block.includes('THE CLAIM'));
+  assert.ok(claim, 'step 3 must hold a bash block marked THE CLAIM');
+  assert.match(claim, /git commit-tree "origin\/\$DEFAULT_BRANCH\^\{tree\}" -p "origin\/\$DEFAULT_BRANCH"/);
+  assert.match(claim, /-m "plot: claim \$BRANCH" -m "claim-id: /);
+  assert.match(claim, /git push --force-with-lease="refs\/heads\/\$BRANCH:" origin "\$CLAIM:refs\/heads\/\$BRANCH"/);
+  assert.doesNotMatch(claim, /git push -u origin "\$BRANCH"/, 'the claim must not push a bare ref');
+});

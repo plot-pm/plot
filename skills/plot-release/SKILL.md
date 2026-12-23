@@ -1,14 +1,12 @@
 ---
 name: plot-release
-description: >-
-  Verify release readiness and guide the release process.
-  Part of the Plot workflow. Use on /plot-release.
+description: Checks that the delivered plans are ready to release, then guides the release through the version, the changelog and the tag.
 globs: []
 license: CC0-1.0
 metadata:
   author: eins78
   repo: https://github.com/plot-pm/plot
-  version: 1.14.6
+  version: 1.14.7
 compatibility: Designed for Claude Code and Cursor. Requires git. Host operations (PRs, default branch) go through plot-host.sh (GitHub or Bitbucket).
 ---
 
