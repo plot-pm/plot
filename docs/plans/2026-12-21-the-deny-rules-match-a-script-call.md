@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** path-to-release
 - **Issue:** #4339
@@ -15,6 +15,7 @@
 - **Approved:** 2026-12-22, Jan Wloka, plan-PR #4384 merged
 - **Started:** 2026-12-22, Jan Wloka, `bug/the-deny-rules-match-a-script-call`
 - **Delivered:** 2026-12-22
+- **Released:** 2026-12-23, v3.3.0
 
 ## Changelog
 

@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** path-to-release
 - **Issue:** #4361
@@ -15,6 +15,7 @@
 - **Rounds:** 1
 - **Started:** 2026-12-22, Jan Wloka, `bug/local-checks-read-the-definition-of-done`
 - **Delivered:** 2026-12-22
+- **Released:** 2026-12-23, v3.3.0
 
 ## Changelog
 
