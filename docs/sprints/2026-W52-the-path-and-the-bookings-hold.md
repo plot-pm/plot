@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Planning
+- **State:** Committed
 - **Start:** 2026-12-29
 - **End:** 2027-01-11
 - **Owner:** jwloka
