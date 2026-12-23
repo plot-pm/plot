@@ -13,6 +13,7 @@
 - **Impl:** own branches
 - **Rounds:** 1
 - **Approved:** 2026-12-23, Jan Wloka, plan-PR #4386 merged
+- **Started:** 2026-12-23, Jan Wloka, `bug/a-same-branch-plan-is-read-on-its-branch`
 
 ## Changelog
 
