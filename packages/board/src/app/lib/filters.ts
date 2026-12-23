@@ -1,6 +1,11 @@
 import type { Board, Card, FleetSprint, SprintCard } from '../../contract/schema.ts';
 import { NO_SPRINT, type FilterOption } from '@plot-pm/domain';
-import { sprintIsActive } from '@plot-pm/domain/rules/sprint-shown';
+import {
+  compareSprintOptions,
+  sprintIsActive,
+  sprintIsShown,
+  sprintOptionLabel,
+} from '@plot-pm/domain/rules/sprint-shown';
 
 export { NO_SPRINT, type FilterOption };
 /** Sentinel for "plans with no story assigned". */
@@ -62,6 +67,21 @@ export function sprintMembershipLookup(
  */
 export const activeSprintMembership = (sprints: readonly SprintCard[]): Map<string, Set<string>> =>
   sprintMembershipLookup(activeSprintCards(sprints));
+
+/**
+ * The membership lookup of every sprint the board shows: Planning, Committed
+ * and Active, by `sprintIsShown`.
+ *
+ * The Planning tab's sprint filter and its counts read it, so a plan that only
+ * a Planning or Committed sprint lists passes that sprint's option and fails
+ * `No sprint`.
+ *
+ * @param sprints - the board's sprints.
+ * @returns {@link sprintMembershipLookup} over the sprints `sprintIsShown`
+ *   accepts.
+ */
+export const shownSprintMembership = (sprints: readonly SprintCard[]): Map<string, Set<string>> =>
+  sprintMembershipLookup(sprints.filter((sprint) => sprintIsShown(sprint.phase)));
 
 /** A filter option annotated with how many plans fall in its bucket. */
 export interface CountedFilterOption extends FilterOption {
@@ -138,21 +158,23 @@ export function withSprintCounts(
 }
 
 /**
- * Sprint filter options — the Active sprints, and only those.
+ * Sprint filter options — every sprint the board shows.
  *
  * `board.sprints` holds every Planning, Committed and Active sprint; this
- * keeps the Active ones through {@link activeSprintCards}. A plan's `Sprint:`
- * field adds no option. The list is empty where no sprint is Active.
+ * keeps the ones `sprintIsShown` accepts. A plan's `Sprint:` field adds no
+ * option. The list is empty where the board shows no sprint.
  *
  * @param board - the board, or null before it reads.
- * @returns one option per Active sprint, its slug as value and its title as
- *   label, sorted by slug.
+ * @returns one option per shown sprint, its slug as value and
+ *   `sprintOptionLabel` as label: the title alone for an Active sprint and
+ *   `<title> (<state>)` otherwise. The options are in `compareSprintOptions`
+ *   order: Active, then Committed, then Planning, then by slug.
  */
-export function sprintFilterOptions(board: Board | null): FilterOption[] {
-  return activeSprintCards(board?.sprints ?? [])
-    .map((s) => ({ value: s.slug, label: s.title }))
-    .sort((a, b) => a.value.localeCompare(b.value));
-}
+export const sprintFilterOptions = (board: Board | null): FilterOption[] =>
+  (board?.sprints ?? [])
+    .filter((sprint) => sprintIsShown(sprint.phase))
+    .sort((a, b) => compareSprintOptions({ slug: a.slug, state: a.phase }, { slug: b.slug, state: b.phase }))
+    .map((sprint) => ({ value: sprint.slug, label: sprintOptionLabel(sprint.title, sprint.phase) }));
 
 /**
  * Read a comma-separated multi-value filter from the URL query.

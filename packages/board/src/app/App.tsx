@@ -43,7 +43,7 @@ import {
   NO_STORY,
   readList,
   sprintFilterOptions,
-  activeSprintMembership,
+  shownSprintMembership,
   withCounts,
   withSprintCounts,
   writeList,
@@ -1014,7 +1014,7 @@ export function App() {
   const planIndex = planIndexOf({ cards: allCards });
   const sprintChoices = sprintFilterOptions(board);
   const membership = useMemo(
-    () => activeSprintMembership(board?.sprints ?? []),
+    () => shownSprintMembership(board?.sprints ?? []),
     [board?.sprints],
   );
   const sprintOptions = withSprintCounts(

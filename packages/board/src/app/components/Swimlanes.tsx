@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { planningColumns } from '@plot-pm/domain/rules/workflow-phases';
 import type { Board, Card, StoryCard } from '../../contract/schema.ts';
-import { NO_STORY, passesFilter, passesSprintFilter, activeSprintMembership } from '../lib/filters.ts';
+import { NO_STORY, passesFilter, passesSprintFilter, shownSprintMembership } from '../lib/filters.ts';
 import { boardLinksOf, checksUnaskableOn, storyHref } from '../lib/plan.ts';
 import { PlanCard } from './PlanCard.tsx';
 import { PlanSourceLine } from './PlanSourceLine.tsx';
@@ -140,7 +140,7 @@ export function Swimlanes({
   // in the sprint, only 5 carry the back-reference, 14 empty/placeholder.
   // Joining on card.sprint would show 5 of 19.
   const membership = useMemo(
-    () => activeSprintMembership(board.sprints),
+    () => shownSprintMembership(board.sprints),
     [board.sprints],
   );
 

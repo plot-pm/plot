@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { answered, failed, type PortResult } from '../src/port-result.ts';
 import type { Refs, TreeBlob } from '../src/ports/refs.ts';
-import { sprintIsActive, sprintIsShown } from '../src/rules/sprint-shown.ts';
+import { compareSprintOptions, sprintIsActive, sprintIsShown, sprintOptionLabel } from '../src/rules/sprint-shown.ts';
 import { sprintRecordOf } from '../src/rules/sprint-record.ts';
 import { shownSprintFiles } from '../src/workflows/shown-sprints.ts';
 
@@ -23,6 +23,44 @@ describe('sprintIsActive', () => {
 
   it('answers false for a state that does not parse', () => {
     expect(['UNKNOWN', '', 'active'].map(sprintIsActive)).toEqual([false, false, false]);
+  });
+});
+
+describe('sprintOptionLabel', () => {
+  it('answers the title alone for Active, also with surrounding whitespace', () => {
+    expect([sprintOptionLabel('Running', 'Active'), sprintOptionLabel('Running', '  Active ')]).toEqual(['Running', 'Running']);
+  });
+
+  it('answers the title with the trimmed state for Planning and Committed', () => {
+    expect([sprintOptionLabel('Next', 'Planning'), sprintOptionLabel('Next', ' Committed\t')]).toEqual([
+      'Next (Planning)',
+      'Next (Committed)',
+    ]);
+  });
+});
+
+describe('compareSprintOptions', () => {
+  it('orders Active before Committed before Planning, then by slug, and a state outside the three last', () => {
+    const sprints = [
+      { slug: 'b-plan', state: 'Planning' },
+      { slug: 'odd', state: 'UNKNOWN' },
+      { slug: 'a-plan', state: ' Planning ' },
+      { slug: 'commit', state: 'Committed' },
+      { slug: 'z-run', state: 'Active' },
+      { slug: 'a-run', state: 'Active ' },
+    ];
+    expect([...sprints].sort(compareSprintOptions).map(({ slug }) => slug)).toEqual([
+      'a-run',
+      'z-run',
+      'commit',
+      'a-plan',
+      'b-plan',
+      'odd',
+    ]);
+  });
+
+  it('answers 0 for the same state and slug', () => {
+    expect(compareSprintOptions({ slug: 's', state: 'Active' }, { slug: 's', state: ' Active' })).toBe(0);
   });
 });
 

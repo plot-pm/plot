@@ -7,7 +7,13 @@ import path from 'node:path';
 import { chipRow } from '@plot-pm/domain/rules/chip-row';
 import { rmTree } from '../helpers.ts';
 import { buildBoard } from '../../src/server/board.ts';
-import { activeSprintMembership, sprintFilterOptions } from '../../src/app/lib/filters.ts';
+import {
+  activeSprintMembership,
+  NO_SPRINT,
+  passesSprintFilter,
+  shownSprintMembership,
+  sprintFilterOptions,
+} from '../../src/app/lib/filters.ts';
 
 // Issue #4308: a sprint created in `Planning` has no `active/` link, because
 // `plot-sprint-state.sh` links only on the move to `Active`, and `/api/board`
@@ -32,10 +38,10 @@ const PLAN = (slug: string, sprint = ''): string =>
     '', '## Changelog', '', '- a plan', '',
   ].join('\n');
 
-const sprintText = (title: string, state: string, member: string): string =>
+const sprintText = (title: string, state: string, ...members: string[]): string =>
   [
     `# Sprint: ${title}`, '', '## Status', '', `- **State:** ${state}`, '- **Start:** 2026-12-08', '- **End:** 2026-12-19', '',
-    '### Must Have', '', `- [ ] [${member}](../plans/2026-12-01-${member}.md) — a member`, '',
+    '### Must Have', '', ...members.map((member) => `- [ ] [${member}](../plans/2026-12-01-${member}.md) — a member`), '',
   ].join('\n');
 
 const write = (root: string, rel: string, body: string): void => {
@@ -46,7 +52,8 @@ const write = (root: string, rel: string, body: string): void => {
 /**
  * A board checkout of `origin/main` holding an Active sprint linked under
  * `active/`, a Planning and a Closed sprint with no link, and one plan per
- * sprint. The checkout adds a Committed sprint the ref lacks.
+ * sprint. The Planning sprint also lists `only-planned`, a plan with no
+ * `Sprint:` field. The checkout adds a Committed sprint the ref lacks.
  */
 const estate = (): { repoRoot: string; scriptsDir: string } => {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-planned-sprints-'));
@@ -57,12 +64,12 @@ const estate = (): { repoRoot: string; scriptsDir: string } => {
   execFileSync('git', ['init', '-q', '--bare', '-b', 'main', bare]);
   execFileSync('git', ['clone', '-q', bare, author], { stdio: 'ignore' });
   run(author, 'config', 'core.symlinks', 'true');
-  for (const slug of ['in-active', 'in-closed', 'in-committed']) write(author, `docs/plans/2026-12-01-${slug}.md`, PLAN(slug));
+  for (const slug of ['in-active', 'in-closed', 'in-committed', 'only-planned']) write(author, `docs/plans/2026-12-01-${slug}.md`, PLAN(slug));
   write(author, 'docs/plans/2026-12-01-in-planning.md', PLAN('in-planning', 'planned'));
   write(author, 'docs/sprints/2026-W50-running.md', sprintText('Running', 'Active', 'in-active'));
   fs.mkdirSync(path.join(author, 'docs/sprints/active'), { recursive: true });
   fs.symlinkSync('../2026-W50-running.md', path.join(author, 'docs/sprints/active/running.md'));
-  write(author, 'docs/sprints/2026-W52-planned.md', sprintText('Planned', 'Planning', 'in-planning'));
+  write(author, 'docs/sprints/2026-W52-planned.md', sprintText('Planned', 'Planning', 'in-planning', 'only-planned'));
   write(author, 'docs/sprints/2026-W40-done.md', sprintText('Done', 'Closed', 'in-closed'));
   run(author, 'add', '-A');
   run(author, 'commit', '-qm', 'three sprints');
@@ -93,12 +100,30 @@ describe('the board shows a planned sprint', async () => {
     ]);
   });
 
-  it('sprintFilterOptions over the same board offers only the Active sprint', () => {
-    expect(sprintFilterOptions(board)).toEqual([{ value: 'running', label: 'Running' }]);
+  it('sprintFilterOptions over the same board offers the Active sprint first, then the Committed and the Planning one with their state', () => {
+    expect(sprintFilterOptions(board)).toEqual([
+      { value: 'running', label: 'Running' },
+      { value: 'committed', label: 'Committed (Committed)' },
+      { value: 'planned', label: 'Planned (Planning)' },
+    ]);
   });
 
-  it('the membership App, Board and Swimlanes read holds only the Active sprint', () => {
-    expect([...activeSprintMembership(board.sprints)]).toEqual([['running', new Set(['in-active'])]]);
+  it('the membership App, Board and Swimlanes read holds all three shown sprints', () => {
+    expect([...shownSprintMembership(board.sprints)].sort(([a], [b]) => a.localeCompare(b))).toEqual([
+      ['committed', new Set(['in-committed'])],
+      ['planned', new Set(['in-planning', 'only-planned'])],
+      ['running', new Set(['in-active'])],
+    ]);
+  });
+
+  it('the Planning option passes a plan only the Planning sprint lists, and No sprint does not', () => {
+    const card = board.columns.flatMap((c) => c.cards).find((c) => c.slug === 'only-planned');
+    expect(card?.sprint ?? null).toBeNull();
+    const membership = shownSprintMembership(board.sprints);
+    expect(card && [passesSprintFilter(card, ['planned'], membership), passesSprintFilter(card, [NO_SPRINT], membership)]).toEqual([
+      true,
+      false,
+    ]);
   });
 
   it("the chip row's per-sprint chips over the same sprints name only the Active sprint", () => {
