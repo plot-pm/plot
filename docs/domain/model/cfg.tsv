@@ -30,8 +30,8 @@ claim-rule-nonce	Claim	Spec	caught	OneOwner	Nonce = FALSE	-
 claim-holds-without-the-look	Claim	Spec	holds	OneOwner,OwnedIsNotFree	LooksFirst = FALSE	Starters = {a, b, c}
 claim-target	Claim	Spec	pass	-	-	Starters = {a, b, c}
 rerun-witness	CrashRerun	Spec	reached	NeverCrashed,NeverCrashedHalfDone,NeverWhole	-	-
-rerun-today-release-finish	CrashRerun	Spec	caught	FinishedMeansWhole	RerunRule = "stops"	After = {tracker}
-rerun-live-today-release-finish	CrashRerun	FairSpec	caught	RerunMakesWhole	RerunRule = "stops"	After = {tracker}
+rerun-stops-release-finish	CrashRerun	Spec	caught	FinishedMeansWhole	RerunRule = "stops"	After = {tracker}
+rerun-live-stops-release-finish	CrashRerun	FairSpec	caught	RerunMakesWhole	RerunRule = "stops"	After = {tracker}
 rerun-today-sprint-state	CrashRerun	Spec	caught	FinishedMeansWhole	RerunRule = "stops"	After = {receipt, link}
 rerun-live-today-sprint-state	CrashRerun	FairSpec	caught	RerunMakesWhole	RerunRule = "stops"	After = {receipt, link}
 rerun-target	CrashRerun	Spec	pass	-	-	-
