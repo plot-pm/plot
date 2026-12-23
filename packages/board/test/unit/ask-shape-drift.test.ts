@@ -40,20 +40,21 @@ afterEach(() => {
   for (const dir of made.splice(0)) removeTree(dir);
 });
 
-const planText = (opts: { approved?: boolean; shape?: string; slice?: string }): string => [
+const planText = (opts: { approved?: boolean; shape?: string; slice?: string; impl?: string; branch?: string }): string => [
   '# The shaped plan',
   '',
   '## Status',
   '',
   `- **State:** ${opts.approved ? 'Approved' : 'Draft'}`,
   ...(opts.shape === undefined ? [] : [`- **Shape:** ${opts.shape}`]),
+  ...(opts.impl === undefined ? [] : [`- **Impl:** ${opts.impl}`]),
   ...(opts.approved ? ['- **Approved:** 2026-12-02, jwloka, pr'] : []),
   '',
   '## Slices',
   '',
   '### The slice',
   '',
-  `- \`feature/the-slice\`${opts.slice === undefined ? '' : ` <!-- shape: ${opts.slice} -->`} — the work`,
+  `- \`${opts.branch ?? 'feature/the-slice'}\`${opts.slice === undefined ? '' : ` <!-- shape: ${opts.slice} -->`} — the work`,
   '',
 ].join('\n');
 
@@ -171,6 +172,50 @@ describe('plot-ask shape-drift', () => {
     commit(root, { [PLAN]: planText({ approved: true, shape: 'V' }) }, 'approve');
     publish(root);
     expect(await ask(['shape-drift', 'no-such-plan'])).toEqual({ code: 2, out: 'unaskable plan-not-found\n' });
+  });
+
+  /** `main` holds no plan; `branch` holds the commits `steps` writes, published as `origin/<branch>`. */
+  const onWorkBranch = (root: string, branch: string, steps: readonly { shape: string; message: string }[], names = 'feature/the-slice'): void => {
+    git(root, 'checkout', '-q', '-b', branch, 'main');
+    for (const step of steps) commit(root, { [PLAN]: planText({ approved: true, shape: step.shape, impl: 'same branch', branch: names }) }, step.message);
+    git(root, 'update-ref', `refs/remotes/origin/${branch}`, 'HEAD');
+    git(root, 'checkout', '-q', 'main');
+  };
+
+  const mainWithoutPlan = (): string => {
+    const root = repo();
+    commit(root, { 'README.md': 'readme\n' }, 'init');
+    publish(root);
+    return root;
+  };
+
+  it('reads a same-branch plan only its work branch holds, and answers drift where Shape changed after Approved', async () => {
+    const root = mainWithoutPlan();
+    onWorkBranch(root, 'feature/the-slice', [{ shape: 'V', message: 'approve' }, { shape: 'O', message: 'reshape' }]);
+    expect(await ask(['shape-drift', 'the-shaped-plan'])).toEqual({ code: 0, out: 'drift author V->O\n' });
+  });
+
+  it('answers clean for a same-branch plan on its work branch with no change since Approved', async () => {
+    const root = mainWithoutPlan();
+    onWorkBranch(root, 'feature/the-slice', [{ shape: 'V', message: 'approve' }]);
+    expect(await ask(['shape-drift', 'the-shaped-plan'])).toEqual({ code: 0, out: 'clean\n' });
+  });
+
+  it('reads the branch the plan\'s slice names where two branches hold the slug', async () => {
+    const root = mainWithoutPlan();
+    // `bug/other` sorts first and holds the slug, but its plan names another branch.
+    onWorkBranch(root, 'bug/other', [{ shape: 'V', message: 'approve' }, { shape: 'A', message: 'reshape' }]);
+    onWorkBranch(root, 'feature/the-slice', [{ shape: 'V', message: 'approve' }, { shape: 'O', message: 'reshape' }]);
+    expect(await ask(['shape-drift', 'the-shaped-plan'])).toEqual({ code: 0, out: 'drift author V->O\n' });
+  });
+
+  it('answers plan-not-found for a plan its work branch holds that is not same-branch', async () => {
+    const root = mainWithoutPlan();
+    git(root, 'checkout', '-q', '-b', 'feature/the-slice', 'main');
+    commit(root, { [PLAN]: planText({ approved: true, shape: 'V', impl: 'own branches' }) }, 'approve');
+    git(root, 'update-ref', 'refs/remotes/origin/feature/the-slice', 'HEAD');
+    git(root, 'checkout', '-q', 'main');
+    expect(await ask(['shape-drift', 'the-shaped-plan'])).toEqual({ code: 2, out: 'unaskable plan-not-found\n' });
   });
 
   it('answers unaskable, never clean, where git cannot read the default branch, exit 2', async () => {

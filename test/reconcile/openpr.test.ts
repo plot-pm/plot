@@ -439,6 +439,51 @@ test('open-pr: a slice whose plan only a sprint branch holds targets that sprint
   assert.equal(argv[argv.indexOf('--title') + 1], 'A plan with waves: The slice that opens its own PR');
 });
 
+/**
+ * `main` holds no plan; `feature/alpha` holds an `Impl: same branch` plan whose
+ * slices name `branches`, with one commit of work, pushed with its upstream.
+ */
+function makeSameBranchRepo(branches: readonly string[]) {
+  makeRepo({ branch: '' });
+  const planPath = path.join(repo, 'docs', 'plans', '2026-09-09-a-plan-with-waves.md');
+  git(repo, 'rm', '-q', planPath);
+  git(repo, 'commit', '-qm', 'no plan on main');
+  git(repo, 'push', '-q', 'origin', 'main');
+  git(repo, 'checkout', '-q', '-b', 'feature/alpha', 'origin/main');
+  const slices = branches.map((b, i) => `### ${i === 0 ? 'The slice that opens its own PR' : `Slice ${i + 1}`}\n- \`${b}\` — work\n`).join('\n');
+  fs.mkdirSync(path.dirname(planPath), { recursive: true });
+  fs.writeFileSync(planPath, PLAN.replace('own branches', 'same branch').replace(/## Branches[\s\S]*$/, `## Branches\n\n${slices}`));
+  fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'src', 'alpha.ts'), 'export const a = 1;\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-qm', 'plan and work');
+  git(repo, 'push', '-q', '-u', 'origin', 'feature/alpha');
+}
+
+test('open-pr: a one-slice same-branch plan only its work branch holds opens against the default branch', () => {
+  makeSameBranchRepo(['feature/alpha']);
+  const dry = run(['--dry-run']);
+  assert.equal(dry.code, 0, dry.err);
+  assert.equal(JSON.parse(dry.out).title, 'A plan with waves: The slice that opens its own PR');
+
+  run([]);
+  const argv = created();
+  assert.ok(argv, `nothing was opened:\n${calls()}`);
+  assert.equal(argv[argv.indexOf('--base') + 1], 'main', 'the PR never targets its own head branch');
+  assert.equal(argv[argv.indexOf('--title') + 1], 'A plan with waves: The slice that opens its own PR');
+  git(repo, 'fetch', '-q', 'origin');
+  assert.match(git(repo, 'show', 'origin/feature/alpha:docs/plans/2026-09-09-a-plan-with-waves.md'), /`feature\/alpha` — work → #900/);
+  assert.equal(git(repo, 'rev-parse', 'origin/feature/alpha').trim(), git(repo, 'rev-parse', 'HEAD').trim());
+});
+
+test('open-pr: a same-branch plan with two slice branches still refuses as unread', () => {
+  makeSameBranchRepo(['feature/alpha', 'feature/beta']);
+  const { code, err } = run(['--dry-run'], { expectFail: true });
+  assert.equal(code, 1, err);
+  assert.match(err, /does not read on origin\/main/, err);
+  assert.equal(created(), null);
+});
+
 // --- the declared base (#4216) -------------------------------------------------
 
 const LOOKUP = path.join(SCRIPTS, 'board', 'plot-plan-for-branch.mjs');

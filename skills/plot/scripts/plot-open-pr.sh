@@ -232,12 +232,13 @@ url=$(bash "$script_dir/plot-host.sh" "${args[@]}") || exit
 printf '%s\n' "$url"
 
 # THE OPENER RECORDS THE PR IN ITS PLAN, through the same entry
-# `plot-record-pr.sh` runs: one disposable worktree cut from the plan's base, or
-# the planning clone where `Plan source` is declared. The number is the URL's
+# `plot-record-pr.sh` runs: one disposable worktree cut from the plan's home,
+# the caller's checkout where the home is this slice's own work branch, or the
+# planning clone where `Plan source` is declared. The number is the URL's
 # trailing integer; a URL without one records nothing, and no `pr-list` guesses
-# it. A refused record prints its reason and still exits 0: the PR is the
-# deliverable, a retry would meet `pr-exists`, and `/plot-deliver` back-fills.
+# it. A refused record prints its reason and the command to re-run, and still
+# exits 0: the PR is the deliverable, and a retry would meet `pr-exists`.
 pr=$(printf '%s' "$url" | grep -oE '[0-9]+$')
 [ -n "$pr" ] || { echo "plot-open-pr: pr-create printed no PR number — the plan records nothing" >&2; exit 0; }
 [ -n "$plan_file" ] || exit 0  # a plan-less infra/ PR has no plan to record it
-node "$script_dir/board/plot-record-pr.mjs" "$branch" "$pr" >&2 || echo "plot-open-pr: PR #$pr is open and its plan does not record it" >&2
+node "$script_dir/board/plot-record-pr.mjs" "$branch" "$pr" >&2 || echo "plot-open-pr: PR #$pr is open and its plan does not record it — run plot-record-pr.sh $branch $pr once the refusal above is fixed" >&2
