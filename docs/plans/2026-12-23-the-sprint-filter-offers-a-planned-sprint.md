@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** feature
 - **Sprint:** the-path-and-the-bookings-hold
 - **Issue:** #4409
@@ -14,6 +14,7 @@
 - **Shape:** V — the board's sprint filter and the domain rule that labels its options; nobody special
 - **Approved:** 2026-12-23, Jan Wloka, plan-PR #4410 merged
 - **Started:** 2026-12-23, Jan Wloka, `feature/the-sprint-filter-offers-a-planned-sprint`
+- **Delivered:** 2026-12-23
 
 ## Changelog
 
