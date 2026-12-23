@@ -255,3 +255,125 @@ test('plot-record-pr.sh: --branch clears a dead record\'s leftover worktree and 
   git(main, 'fetch', '-q', 'origin');
   assert.match(git(main, 'show', `origin/${sprintBranch}:docs/plans/${PLAN_NAME}`), /do the thing → #92/);
 });
+
+// docs/plans/2026-12-21-a-same-branch-plan-works-after-the-path.md: a one-slice
+// `Impl: same branch` plan lives only on its work branch, and the record goes
+// into the person's checkout of that branch, so their next push fast-forwards.
+
+const SAME_BRANCH_BODY = (branches: readonly string[]) =>
+  `# Same Branch\n\n## Status\n\n- **State:** Approved\n- **Impl:** same branch\n\n## Slices\n\n### Fix\n\n${branches.map((b) => `- \`${b}\` — do the thing`).join('\n')}\n`;
+
+/** An origin whose `main` holds no plan, and a checkout of `branch` that tracks `origin/<branch>` and holds the plan. */
+const makeSameBranchEstate = (label: string, branch: string, branches: readonly string[] = [branch]) => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `plot-recordpr-${label}-`)));
+  temps.push(tmp);
+  const origin = path.join(tmp, 'origin.git');
+  const main = path.join(tmp, 'main-checkout');
+  git(tmp, 'init', '--bare', '-q', '-b', 'main', origin);
+  git(tmp, 'clone', '-q', origin, main);
+  git(main, 'config', 'user.email', 'test@example.invalid');
+  git(main, 'config', 'user.name', 'Plot Test');
+  git(main, 'config', 'commit.gpgsign', 'false');
+  fs.mkdirSync(path.join(main, 'docs', 'plans'), { recursive: true });
+  fs.writeFileSync(path.join(main, 'docs', 'plans', '.keep'), '');
+  fs.writeFileSync(path.join(main, 'README.md'), 'readme\n');
+  git(main, 'add', '-A');
+  git(main, 'commit', '-qm', 'init');
+  git(main, 'push', '-q', 'origin', 'main');
+  git(main, 'remote', 'set-head', 'origin', 'main');
+  const desk = path.join(tmp, 'desks', branch.replace(/\//g, '-'));
+  git(main, 'worktree', 'add', '-q', '-b', branch, desk, 'origin/main');
+  fs.writeFileSync(path.join(desk, 'docs', 'plans', PLAN_NAME), SAME_BRANCH_BODY(branches));
+  git(desk, 'add', '-A');
+  git(desk, 'commit', '-qm', 'the plan and its work');
+  git(desk, 'push', '-q', '-u', 'origin', branch);
+  return { tmp, origin, main, desk };
+};
+
+test('plot-record-pr.sh: a same-branch plan is recorded in the checkout of its work branch, and the next push fast-forwards', () => {
+  const branch = 'bug/record-pr-same-branch';
+  const { main, desk } = makeSameBranchEstate('samebranch', branch);
+  const mainBefore = git(main, 'rev-parse', 'origin/main').trim();
+
+  const r = runBoth('bash', [recordPr, branch, '4400'], { cwd: desk, env: childEnv(), encoding: 'utf8' });
+  assert.equal(r.code, 0, r.out);
+
+  assert.deepEqual(git(desk, 'show', '--name-only', '--format=', 'HEAD').trim().split('\n'), [`docs/plans/${PLAN_NAME}`]);
+  assert.match(fs.readFileSync(path.join(desk, 'docs', 'plans', PLAN_NAME), 'utf8'), /do the thing → #4400/);
+  assert.equal(git(desk, 'status', '--porcelain'), '');
+  git(desk, 'fetch', '-q', 'origin');
+  assert.equal(git(desk, 'rev-parse', `origin/${branch}`).trim(), git(desk, 'rev-parse', 'HEAD').trim());
+  assert.equal(git(desk, 'rev-parse', 'origin/main').trim(), mainBefore, 'origin/main must gain no commit');
+
+  fs.writeFileSync(path.join(desk, 'later.txt'), 'later\n');
+  git(desk, 'add', 'later.txt');
+  git(desk, 'commit', '-qm', 'later work');
+  git(desk, 'push', '-q', 'origin', branch); // no --force: it must fast-forward
+  assert.equal(git(desk, 'rev-parse', `origin/${branch}`).trim(), git(desk, 'rev-parse', 'HEAD').trim());
+});
+
+test('plot-record-pr.sh: a same-branch checkout with a modified or staged file refuses by name and commits nothing', () => {
+  for (const staged of [false, true]) {
+    const branch = `bug/record-pr-dirty-${staged ? 'staged' : 'modified'}`;
+    const { desk } = makeSameBranchEstate(`dirty${staged}`, branch);
+    const head = git(desk, 'rev-parse', 'HEAD').trim();
+    fs.writeFileSync(path.join(desk, 'README.md'), 'changed\n');
+    if (staged) git(desk, 'add', 'README.md');
+    const status = git(desk, 'status', '--porcelain');
+
+    const r = runBoth('bash', [recordPr, branch, '4401'], { cwd: desk, env: childEnv(), encoding: 'utf8' });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /checkout-dirty/);
+    assert.match(r.out, new RegExp(`plot-record-pr\\.sh ${branch} 4401`));
+    assert.equal(git(desk, 'rev-parse', 'HEAD').trim(), head, 'no commit');
+    assert.equal(git(desk, 'status', '--porcelain'), status, 'the file stays as it was');
+    assert.equal(fs.readFileSync(path.join(desk, 'README.md'), 'utf8'), 'changed\n');
+    assert.doesNotMatch(fs.readFileSync(path.join(desk, 'docs', 'plans', PLAN_NAME), 'utf8'), /→ #4401/);
+  }
+});
+
+test('plot-record-pr.sh: a same-branch checkout that does not track origin/<branch> refuses by name', () => {
+  const branch = 'bug/record-pr-untracked';
+  const { desk } = makeSameBranchEstate('untracked', branch);
+  git(desk, 'branch', '--unset-upstream');
+  const head = git(desk, 'rev-parse', 'HEAD').trim();
+
+  const r = runBoth('bash', [recordPr, branch, '4402'], { cwd: desk, env: childEnv(), encoding: 'utf8' });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /checkout-untracked/);
+  assert.match(r.out, new RegExp(`plot-record-pr\\.sh ${branch} 4402`));
+  assert.equal(git(desk, 'rev-parse', 'HEAD').trim(), head);
+});
+
+test('plot-record-pr.sh: a rejected push undoes the checkout record and refuses by name', () => {
+  const branch = 'bug/record-pr-rejected';
+  const { tmp, origin, desk } = makeSameBranchEstate('rejected', branch);
+  const head = git(desk, 'rev-parse', 'HEAD').trim();
+  // Someone else moves origin/<branch> ahead.
+  const other = path.join(tmp, 'other');
+  git(tmp, 'clone', '-q', '-b', branch, origin, other);
+  fs.writeFileSync(path.join(other, 'theirs.txt'), 'theirs\n');
+  git(other, 'add', '-A');
+  git(other, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'theirs');
+  git(other, 'push', '-q', 'origin', branch);
+
+  const r = runBoth('bash', [recordPr, branch, '4403'], { cwd: desk, env: childEnv(), encoding: 'utf8' });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /push-rejected/);
+  assert.match(r.out, new RegExp(`plot-record-pr\\.sh ${branch} 4403`));
+  assert.equal(git(desk, 'rev-parse', 'HEAD').trim(), head, 'no local-only record commit stays behind');
+  assert.equal(git(desk, 'status', '--porcelain'), '');
+  assert.equal(git(desk, 'rev-parse', '--abbrev-ref', '@{upstream}').trim(), `origin/${branch}`);
+});
+
+test('plot-record-pr.sh: a same-branch plan recorded from a caller not on its work branch goes through the disposable worktree', () => {
+  const branch = 'bug/record-pr-elsewhere';
+  const { main, desk } = makeSameBranchEstate('elsewhere', branch);
+  // The caller is the main checkout on `main`, which holds the plan in its tree.
+  fs.copyFileSync(path.join(desk, 'docs', 'plans', PLAN_NAME), path.join(main, 'docs', 'plans', PLAN_NAME));
+  const r = runBoth('bash', [recordPr, branch, '4404'], { cwd: main, env: childEnv(), encoding: 'utf8' });
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /push: clean/);
+  git(main, 'fetch', '-q', 'origin');
+  assert.match(git(main, 'show', `origin/${branch}:docs/plans/${PLAN_NAME}`), /do the thing → #4404/);
+});
