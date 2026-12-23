@@ -23,7 +23,13 @@ const flag = (name: string, fallback: string) => {
   const i = process.argv.indexOf(name);
   return i > 0 && process.argv[i + 1] !== undefined ? process.argv[i + 1] : fallback;
 };
-const plugin = path.resolve(flag('--plugin', repo));
+// `claude plugin eval` refuses a plugin tree that holds a hard link anywhere,
+// and an untracked tool directory in a checkout can hold one. So the default
+// plugin is an export of the repository's HEAD; `--plugin` names a tree as is,
+// such as a scratch copy with a step removed.
+const exported = process.argv.includes('--plugin') ? undefined : fs.mkdtempSync(path.join(os.tmpdir(), 'plot-eval-path-'));
+if (exported !== undefined) execFileSync('bash', ['-c', `git -C "${repo}" archive HEAD | tar -x -C "${exported}"`]);
+const plugin = exported ?? path.resolve(flag('--plugin', repo));
 const runs = flag('--runs', '3');
 const caseGlob = flag('--case', '*');
 // The ceiling README.md derives from the measured cost per run.
@@ -49,7 +55,7 @@ const env: NodeJS.ProcessEnv = { ...process.env, PATH: [shim, path.dirname(realG
 delete env.PLOT_UNATTENDED;
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-const out = path.join(plugin, 'evals', 'results', `path-${stamp}`);
+const out = path.join(repo, 'evals', 'results', `path-${stamp}`);
 fs.mkdirSync(out, { recursive: true });
 const json = path.join(out, 'result.json');
 
@@ -118,7 +124,7 @@ for (const c of result.cases) {
   for (const [i, run] of c.arms.with.entries()) {
     const readings: { name: string; passed: boolean; detail: string }[] = [];
     const read = (name: string, passed: boolean, detail = '') => readings.push({ name, passed, detail });
-    if (run.tracePath === undefined) {
+    if (!run.tracePath) {
       read('the run kept its directory', false, run.error ?? 'no trace path');
     } else {
       const kept = path.dirname(path.dirname(run.tracePath));
@@ -172,5 +178,6 @@ for (const c of result.cases) {
     for (const r of all) console.log(`  ${r.passed ? 'ok  ' : 'FAIL'} ${r.name}${r.passed || !r.detail ? '' : ` — ${r.detail.slice(0, 200)}`}`);
   }
 }
+if (exported !== undefined) fs.rmSync(exported, { recursive: true, force: true });
 console.log(`\ntotal cost $${result.costUsd.toFixed(2)}; ${failed} run(s) failed; result ${json}`);
 process.exit(failed === 0 ? 0 : 1);
