@@ -124,3 +124,6 @@ part2.txt
 # Playwright MCP page snapshots belong to one machine; committed by mistake
 # in 223b5e73d, never tracked again
 .playwright-mcp/
+
+# claude plugin eval results
+evals/results/
