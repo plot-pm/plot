@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import type { Caller, PlanStore, Refs, Host, Scripts, Trees } from '@plot-pm/domain';
 import { parseChangeset } from '@plot-pm/domain/rules/changeset';
-import { releaseScopeSprintOf } from '@plot-pm/domain/rules/release-scope';
+import { releasedRecordNames, releaseScopeSprintOf } from '@plot-pm/domain/rules/release-scope';
 import type { ReleaseChangeset } from '@plot-pm/domain';
 import { planSlug } from '@plot-pm/domain/rules/release-scope';
 import { releaseFinish, type FinishSprint, type ScopePlan } from '@plot-pm/domain/workflows/release-finish';
@@ -358,6 +358,8 @@ const finishTail = async (
   let booked: readonly string[] = [];
   let notes: readonly string[] = [];
   let bookedFiles: readonly { slug: string; file: string }[] = [];
+  // Every plan file the last `book` read, for the rerun's tracker step.
+  let readPlans: readonly ScopePlan[] = [];
   let sprintClosed: string | null = null;
 
   /** Decides from the text `wt` holds now, applies the edits, and stages them. */
@@ -407,6 +409,7 @@ const finishTail = async (
       else unreleased.push({ slug, text: text.value, branches: read.value.slices.flatMap((sl) => sl.branches) });
     }
     const tagSlices = textUnread ? 'unaskable' : await readTagSlices(ctx.refs, unreleased, `origin/${mainBranch}`);
+    readPlans = plans;
 
     const out = releaseFinish(
       { caller: ctx.caller, version: tag, tagExists, tagDate, plans, shipped, sprints, tagSlices },
@@ -454,12 +457,32 @@ const finishTail = async (
     await ctx.trees.stage(wt, staged);
   };
 
+  /** Tells the tracker about `plans` from the post-push `tmpwt`, and prints the summary line. */
+  const tellAndSummarize = async (plans: readonly { slug: string; file: string }[]) => {
+    const tracker = await tellTrackerAbout(
+      tmpwt,
+      tag,
+      plans,
+      { scripts: ctx.scripts, planStore: ctx.planStore, scriptDir: ctx.scriptDir },
+      write,
+    );
+    const reasons = Object.entries(tracker.issues.reasons)
+      .map(([reason, count]) => `${reason}=${count}`)
+      .join(' ');
+    return `summary: issues closed=${tracker.issues.closed} left-open=${tracker.issues.leftOpen}${reasons === '' ? '' : ` (${reasons})`}\n`;
+  };
+
   try {
     await book(tmpwt);
     if (refusal !== null) {
       const r = refusal as { reason: string; detail: string };
       if (r.reason === 'already-released') {
         write(`already-released: ${r.detail}\n`);
+        // A run that died after its push left the tracker untold; every rerun tells it again.
+        const released = readPlans
+          .filter((p) => p.file !== '' && releasedRecordNames(p.releasedRecord, tag))
+          .map((p) => ({ slug: p.slug, file: p.file }));
+        write(await tellAndSummarize(released));
         await cleanup();
         return { outcome: 'already-released', version: tag, detail: r.detail, notes: [r.detail] };
       }
@@ -485,19 +508,10 @@ const finishTail = async (
       await ctx.trees.removeOnly(tmpwt);
       return refusedWith(label, warn, 'push-rejected', `the booking is committed on '${bookbr}' but did not reach ${mainBranch}. Run the finish again once the push works.`);
     }
-    const tracker = await tellTrackerAbout(
-      tmpwt,
-      tag,
-      bookedFiles,
-      { scripts: ctx.scripts, planStore: ctx.planStore, scriptDir: ctx.scriptDir },
-      write,
-    );
-    const reasons = Object.entries(tracker.issues.reasons)
-      .map(([reason, count]) => `${reason}=${count}`)
-      .join(' ');
+    const summary = await tellAndSummarize(bookedFiles);
     for (const note of notes) write(`note: ${note}\n`);
     write(`finished: ${tag} booked ${booked.join(', ') || 'none'} (${pushed.pushed})\n`);
-    write(`summary: issues closed=${tracker.issues.closed} left-open=${tracker.issues.leftOpen}${reasons === '' ? '' : ` (${reasons})`}\n`);
+    write(summary);
     await cleanup();
     return { outcome: 'booked', version: tag, booked, notes, sprintClosed };
   } catch (err) {

@@ -3,7 +3,7 @@
 // the host is stubbed. Run with `env -u PLOT_UNATTENDED`: the caller is passed
 // in, so the env does not decide it, but the push script reads the env.
 import { afterEach, describe, expect, it } from 'vitest';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -319,7 +319,7 @@ describe('finishRelease against a real remote', () => {
     expect((await run(ctx)).out).toContain('already-released');
   });
 
-  it('reports already-released and writes nothing on a second run, and calls the tracker no further', async () => {
+  it('reports already-released and writes nothing on a second run, and tells the tracker once per plan again', async () => {
     const { repo, ctx: unread, trackerCalls } = estate({ tagged: true });
     const ctx = mergedAtTag(unread, repo);
     expect((await run(ctx)).code).toBe(0);
@@ -328,14 +328,28 @@ describe('finishRelease against a real remote', () => {
 
     expect(activeOnMain(repo)).toEqual([]);
     trackerCalls.length = 0;
+    const realAwaited = ctx.scripts.awaited.bind(ctx.scripts);
+    ctx.scripts = {
+      ...ctx.scripts,
+      awaited: async (script, args, options) => {
+        if (script !== 'plot-plan-state.sh') return realAwaited(script, args, options as never);
+        trackerCalls.push({ script, args, fileText: readFileSync(args[0], 'utf8') });
+        return { stdout: '999\talready\treleased\nsummary: tracker=already\n', stderr: '', code: 0 };
+      },
+    };
 
     const second = await run(ctx);
 
     expect(second.code).toBe(0);
     expect(second.out).toContain('already-released');
+    expect(second.out).toContain('plan-state: 999\talready\treleased');
     git(repo, 'fetch', '-q', 'origin', 'main');
     expect(mainSha(repo)).toBe(after);
-    expect(trackerCalls).toEqual([]);
+    expect(trackerCalls.filter((c) => c.script === 'plot-plan-state.sh').map((c) => c.args[c.args.indexOf('--plan-link') + 1])).toEqual([
+      'docs/plans/2026-10-01-alpha.md',
+      'docs/plans/2026-10-01-beta.md',
+      'docs/plans/2026-10-01-gamma.md',
+    ]);
   });
 
   it('reports tag-absent and writes nothing when the tag never appears', async () => {
@@ -568,6 +582,103 @@ describe('finishRelease against a real remote', () => {
     const outcome = await finishReleaseVersion(ctx, version, (s) => out.push(s), (s) => err.push(s));
     return { outcome, code: finishExitCode(outcome), out: out.join(''), err: err.join('') };
   };
+
+  describe('a rerun after a finish that died past its push', () => {
+    /**
+     * Builds what a finish leaves when it dies after its push and before its
+     * tracker step: the booking on `origin/main`, a leftover booking worktree
+     * whose pid is gone, and no finish record. `older` is released in v1.2.2.
+     */
+    const crashed = (opts: { mustHeldBy?: string } = {}) => {
+      const built = estate({ tagged: true });
+      const { repo } = built;
+      for (const [slug, type] of [['alpha', 'feature'], ['beta', 'docs'], ['gamma', 'infra']] as const) {
+        writeFileSync(path.join(repo, `docs/plans/2026-10-01-${slug}.md`), plan(type, 'Released', '2026-10-31, v1.2.3'));
+      }
+      writeFileSync(path.join(repo, 'docs/plans/2026-09-01-older.md'), plan('feature', 'Released', '2026-09-30, v1.2.2'));
+      if (opts.mustHeldBy === undefined) {
+        writeFileSync(path.join(repo, 'docs/sprints/2026-W44-s.md'), sprint('Closed', 'State', ['alpha', 'beta', 'gamma'], '1.2.3'));
+        git(repo, 'rm', '-q', 'docs/sprints/active/2026-W44-s.md');
+      } else {
+        writeFileSync(path.join(repo, `docs/plans/2026-10-01-${opts.mustHeldBy}.md`), plan('feature', 'Approved'));
+        writeFileSync(path.join(repo, 'docs/sprints/2026-W44-s.md'), sprint('Active', 'State', ['alpha', 'beta', 'gamma', opts.mustHeldBy]));
+      }
+      git(repo, 'add', '-A');
+      git(repo, 'commit', '-q', '-m', 'plot: record v1.2.3');
+      git(repo, 'push', '-q', 'origin', 'main');
+      const dead = spawnSync('true').pid;
+      const leftover = path.join(repo, '.worktrees', `.plot-release-finish-v1.2.3.${dead}`);
+      git(repo, 'worktree', 'add', '-q', '-B', 'plot/release-v1.2.3', leftover, 'origin/main');
+      return { ...built, leftover };
+    };
+
+    const stateCallsOf = (calls: readonly { script: string; args: readonly string[] }[]) =>
+      calls.filter((c) => c.script === 'plot-plan-state.sh');
+
+    it('tells the tracker once per plan the version released, naming each one\'s file, phase and version', async () => {
+      const { repo, origin, ctx, trackerCalls, leftover } = crashed();
+      const before = originMain(origin);
+
+      const { outcome, code, out } = await runVersion(ctx, '1.2.3');
+
+      expect(code).toBe(0);
+      expect(outcome.outcome).toBe('already-released');
+      expect(existsSync(leftover)).toBe(false);
+      const calls = stateCallsOf(trackerCalls);
+      expect(calls).toHaveLength(3);
+      for (const [index, slug] of ['alpha', 'beta', 'gamma'].entries()) {
+        expect(calls[index].args).toEqual(
+          expect.arrayContaining(['--phase', 'released', '--plan-link', `docs/plans/2026-10-01-${slug}.md`, '--version', 'v1.2.3']),
+        );
+      }
+      expect(out).toMatch(/summary: issues closed=\d+ left-open=\d+/);
+      expect(originMain(origin)).toBe(before);
+      expect(git(repo, 'branch', '--list', 'plot/release-v1.2.3').trim()).toBe('');
+    });
+
+    it('tells the tracker where a Must plan holds the sprint open', async () => {
+      const { ctx, trackerCalls } = crashed({ mustHeldBy: 'omega' });
+
+      const { outcome, code } = await runVersion(ctx, '1.2.3');
+
+      expect(code).toBe(0);
+      expect(outcome).toMatchObject({ outcome: 'already-released' });
+      expect(outcome.outcome === 'already-released' ? outcome.detail : '').toContain('sprint s stays open');
+      expect(stateCallsOf(trackerCalls).map((c) => c.args[c.args.indexOf('--plan-link') + 1])).toEqual([
+        'docs/plans/2026-10-01-alpha.md',
+        'docs/plans/2026-10-01-beta.md',
+        'docs/plans/2026-10-01-gamma.md',
+      ]);
+    });
+
+    it('makes no call for a plan an earlier version released', async () => {
+      const { ctx, trackerCalls } = crashed();
+
+      await runVersion(ctx, '1.2.3');
+
+      expect(stateCallsOf(trackerCalls)).toHaveLength(3);
+      expect(trackerCalls.some((c) => c.args.includes('docs/plans/2026-09-01-older.md'))).toBe(false);
+      expect(trackerCalls.some((c) => c.fileText.includes('v1.2.2'))).toBe(false);
+    });
+
+    it('keeps exit 0 and already-released when the tracker fails, and prints the failure', async () => {
+      const { ctx } = crashed();
+      const realAwaited = ctx.scripts.awaited.bind(ctx.scripts);
+      ctx.scripts = {
+        ...ctx.scripts,
+        awaited: async (script, args, options) => {
+          if (script === 'plot-plan-state.sh') throw new Error('boom');
+          return realAwaited(script, args, options as never);
+        },
+      };
+
+      const { outcome, code, out } = await runVersion(ctx, '1.2.3');
+
+      expect(code).toBe(0);
+      expect(outcome.outcome).toBe('already-released');
+      expect(out).toContain('tracker: failed — boom');
+    });
+  });
 
   /** The plan and sprint files on `origin/main`, with the booking date masked. */
   const bookedTree = (repo: string): string[] => {
