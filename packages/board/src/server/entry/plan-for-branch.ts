@@ -18,7 +18,9 @@
 //
 // `<base>` is the branch the slice is cut from and its PR targets
 // (`planBaseFor`): the plan's `Base:`, read from the plan on `origin/<home>`,
-// where it declares one, else its home; empty for the default branch. With
+// where it declares one, else its home; empty for the default branch. A
+// one-slice `Impl: same branch` plan that only its work branch holds is read
+// there, and its base is empty unless it declares `Base:`. With
 // `--base` and no `Base:`, the printed base is the home, and the caller's
 // `--base` decides. `<plan title>` is the plan's first heading, with each tab and
 // line break read as a space, and empty where the plan has none. A plan file
@@ -119,8 +121,7 @@ export const run = async (
   const based = await planBaseFor(refs, store, relative);
   if (based.kind === 'unread') return unread(based.reason);
   if (based.kind === 'held') return unread(`base-unreadable: ${relative} declares Base: ${based.declared}, and origin/${based.declared} does not read`);
-  const declared = based.base !== based.home;
-  if (declared && explicitBase !== '' && explicitBase !== based.base) {
+  if (based.declared && explicitBase !== '' && explicitBase !== based.base) {
     return unread(`base-mismatch: --base ${explicitBase}, and ${relative} declares Base: ${based.base} — edit Base: to change it`);
   }
   const plan = await store.readPlans([relative]);
