@@ -2,7 +2,7 @@ import { readdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { primeAgentSettings, refsFor, hostFor } from '../board.ts';
+import { primeAgentSettings, refsFor, hostFor, scriptsFor } from '../board.ts';
 import { estateFromEnv } from '../estate.ts';
 import { loadAndStartExtensions, registerBoardReadings } from '../board-composition.ts';
 import { leaveBoardRunsToTheBoard } from '../board-run.ts';
@@ -23,7 +23,9 @@ import { recordActionReceipt } from '../action-receipt.ts';
 import { licensedSpike } from '@plot-pm/domain/rules/spike';
 import { shapeDrift, type ShapeChange } from '@plot-pm/domain/rules/shape-drift';
 import { shapeReadingFrom } from './shape-reading-from.ts';
-import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
+import type { PlanRecord, PlanStore } from '@plot-pm/domain/ports/plan-store';
+import { planStoreRef } from '@plot-pm/domain/adapters/plan-store/plan-store-ref';
+import { DEFAULT_BRANCH_PREFIXES, parseBranchPrefixes } from '@plot-pm/domain/rules/cross-repo-reference';
 import { BRANCH_NAME_REUSED, planDateOf, reusedSliceBranches } from '@plot-pm/domain/rules/branch-reuse';
 import { firstRefRefusal } from '@plot-pm/domain/rules/reapable';
 import { draftLandedAnswerOf, draftLandedReportOf, mergedHeadsFrom, stdinText } from './draft-landed.ts';
@@ -291,33 +293,93 @@ const firstApprovedCommit = async (refs: Refs, file: string, ref: string): Promi
   return oldest;
 };
 
+/** The plan file under `planDir` among `paths` whose slug is `slug`, dated or not. */
+const slugFileIn = (paths: readonly string[], planDir: string, slug: string): string | undefined =>
+  paths.find((p) => {
+    const name = path.posix.basename(p);
+    return path.posix.dirname(p) === planDir && (name === `${slug}.md` || (/^\d{4}-\d{2}-\d{2}-/.test(name) && name.slice(11) === `${slug}.md`));
+  });
+
+/** How `shape-drift` finds a plan that only its work branch holds. */
+export interface ShapeDriftWorkBranches {
+  /** The `Branch prefixes` entries, without a trailing slash. */
+  readonly prefixes: readonly string[];
+  /** Parses the plan file at `ref`; `undefined` where it does not parse. */
+  readonly readPlan: (ref: string, file: string) => Promise<PortResult<PlanRecord | undefined>>;
+}
+
+/**
+ * The work branch that holds a one-slice `Impl: same branch` plan for `slug`.
+ *
+ * Lists the remote branches under each prefix, in ref order, and keeps the tip
+ * whose plan directory holds the slug's file with `Impl: same branch` and
+ * exactly one slice branch that names that tip. A tip whose plan names another
+ * branch is skipped, so ref order does not decide.
+ *
+ * @returns the plan file and `origin/<branch>`; `null` where no tip holds such
+ *   a plan; `unaskable` where the branches could not be listed.
+ */
+const workBranchPlanOf = async (
+  refs: Refs,
+  planDir: string,
+  slug: string,
+  work: ShapeDriftWorkBranches,
+): Promise<{ file: string; head: string } | null | 'unaskable'> => {
+  const tips = await refs.branchTips(work.prefixes.map((prefix) => `refs/remotes/origin/${prefix}/*`));
+  if (!tips.ok) return 'unaskable';
+  const branches = [...new Set(tips.value.map((tip) => tip.branch))].sort();
+  for (const branch of branches) {
+    const head = `origin/${branch}`;
+    const listed = await refs.listBlobs(head, planDir);
+    if (!listed.ok) continue;
+    const file = slugFileIn(listed.value.map((blob) => blob.path), planDir, slug);
+    if (file === undefined) continue;
+    const record = await work.readPlan(head, file);
+    if (!record.ok || record.value === undefined) continue;
+    const { impl, branches: named } = record.value;
+    if (impl === 'same-branch' && named.length === 1 && named[0] === branch) return { file, head };
+  }
+  return null;
+};
+
 /**
  * The `shape-drift` answer line and exit code for one plan.
  *
  * Reads the plan and its panel directory at the commit that first wrote the
  * plan's `Approved:` line and at `origin/<default branch>`, each from its own
- * one tree, and compares the two readings with {@link shapeDrift}.
+ * one tree, and compares the two readings with {@link shapeDrift}. Where the
+ * default branch holds no plan file for the slug and `work` is given, it reads
+ * both sides on the work branch of a one-slice `Impl: same branch` plan
+ * instead ({@link workBranchPlanOf}), on that branch's first-parent history.
  *
  * @param refs - the repository's refs port.
  * @param planDir - the configured plan directory, relative to the root.
  * @param slug - the plan's slug.
+ * @param work - the branch prefixes and plan reader for the work-branch
+ *   lookup; absent reads the default branch only.
  * @returns the line and the exit code: `clean`, `drift <changes>` and
  *   `no-reading` (also `no-reading not-approved` for a plan with no
  *   `Approved:` value) exit 0; `unaskable <why>` exits 2 where git could not
- *   read the default branch, the plan, its history or its panel directory.
+ *   read the default branch, the plan, its history or its panel directory,
+ *   and `unaskable plan-not-found` where no branch holds the plan.
  */
-export const shapeDriftAnswerOf = async (refs: Refs, planDir: string, slug: string): Promise<{ line: string; code: number }> => {
+export const shapeDriftAnswerOf = async (
+  refs: Refs,
+  planDir: string,
+  slug: string,
+  work?: ShapeDriftWorkBranches,
+): Promise<{ line: string; code: number }> => {
   const branch = await refs.defaultBranch();
   if (!branch.ok || branch.value.trim() === '') return { line: 'unaskable default-branch-unread', code: 2 };
-  const head = `origin/${branch.value.trim()}`;
+  let head = `origin/${branch.value.trim()}`;
   const listed = await refs.listBlobs(head, planDir);
   if (!listed.ok) return { line: 'unaskable plans-unread', code: 2 };
-  const file = listed.value
-    .map((blob) => blob.path)
-    .find((p) => {
-      const name = path.posix.basename(p);
-      return path.posix.dirname(p) === planDir && (name === `${slug}.md` || (/^\d{4}-\d{2}-\d{2}-/.test(name) && name.slice(11) === `${slug}.md`));
-    });
+  let file = slugFileIn(listed.value.map((blob) => blob.path), planDir, slug);
+  if (file === undefined && work !== undefined) {
+    const found = await workBranchPlanOf(refs, planDir, slug, work);
+    if (found === 'unaskable') return { line: 'unaskable branches-unread', code: 2 };
+    if (found !== null) ({ file, head } = found);
+  }
   if (file === undefined) return { line: 'unaskable plan-not-found', code: 2 };
   const approved = await firstApprovedCommit(refs, file, head);
   if (approved === 'unaskable') return { line: 'unaskable history-unread', code: 2 };
@@ -543,7 +605,16 @@ export const run = async (
       return 2;
     }
     const { opts, planDir } = contextFrom(here);
-    const { line, code } = await shapeDriftAnswerOf(refsFor(opts), planDir, slug);
+    const refs = refsFor(opts);
+    const prefixesRead = scriptsFor(opts).configSync('Branch prefixes', '');
+    const prefixes = prefixesRead.ok ? parseBranchPrefixes(prefixesRead.value) : [];
+    const { line, code } = await shapeDriftAnswerOf(refs, planDir, slug, {
+      prefixes: prefixes.length > 0 ? prefixes : DEFAULT_BRANCH_PREFIXES,
+      readPlan: async (ref, file) => {
+        const read = await planStoreRef(refs, { repoRoot: opts.repoRoot, scriptDir: opts.scriptsDir }, ref, planDir).readPlans([file]);
+        return read.ok ? answered(read.value.find((record) => record.error === undefined)) : failed<PlanRecord | undefined>();
+      },
+    });
     write(`${line}\n`);
     return code;
   }

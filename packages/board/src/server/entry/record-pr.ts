@@ -12,6 +12,16 @@
 // sprint branch, and a plan's `Base:` never moves the record off its home. A
 // default branch or plan file that does not read refuses.
 //
+// A one-slice `Impl: same branch` plan lives on its work branch until that
+// branch merges. Where the caller's checkout is on that branch, the record is
+// written in the checkout itself: a booking pushed to the branch from a
+// disposable worktree would put a commit under the checkout, and its next push
+// would not fast-forward. The checkout must be clean (untracked files aside)
+// and track `origin/<branch>`. The record commits the plan file alone and
+// pushes the branch; a push that is rejected undoes the commit. Otherwise it
+// refuses by name, commits nothing, and names `plot-record-pr.sh <branch> <pr>`
+// as the command to run once the cause is fixed.
+//
 // With `Plan source` declared, the record goes to the planning clone's plan
 // file, in the long form `→ owner/repo#N` with this repository's `owner/repo`,
 // and is pushed to the clone's origin. An unreadable clone writes nothing.
@@ -40,7 +50,7 @@ export interface RecordPrContext extends LadderContext {
   planStoreAt: (root: string) => PlanStore;
   /** Names the booking worktree apart from a concurrent run's. */
   pid: number;
-  /** The ref reader `planBaseFor` asks where the plan file is held. */
+  /** The ref reader `planBaseFor` asks where the plan file is held, and the checkout's tracking and HEAD. */
   refs: Refs;
   /** The planning clone the record goes to; absent records in this repository. */
   source?: RecordSource;
@@ -95,6 +105,74 @@ const planHome = async (ctx: RecordPrContext, branch: string): Promise<string> =
   const read = await planBaseFor(ctx.refs, store, path.relative(ctx.repoRoot, path.resolve(ctx.repoRoot, found.plan.file)));
   if (read.kind === 'unread') throw new Refused(`${read.reason} — cannot tell which branch the plan naming '${branch}' lives on`);
   return read.home;
+};
+
+/** The command a refused checkout record names, to run once its cause is fixed. */
+const rerunCommand = (args: RecordPrArgs): string => `plot-record-pr.sh ${args.branch} ${args.pr}`;
+
+/**
+ * Whether the record goes into the caller's checkout: no `--branch`, no
+ * planning clone, the plan's home is the slice's own work branch, and the
+ * checkout is on that branch.
+ */
+const recordsInCheckout = async (ctx: RecordPrContext, args: RecordPrArgs, home: string): Promise<boolean> => {
+  if (args.target !== undefined || ctx.source !== undefined || home !== args.branch) return false;
+  const current = await ctx.trees.currentBranch(ctx.repoRoot);
+  return current.ok && current.value === args.branch;
+};
+
+/**
+ * Records `args.pr` in the caller's checkout of the work branch, commits the
+ * plan file alone and pushes the branch.
+ *
+ * It refuses by name, and commits nothing, where the checkout holds a
+ * modified or staged file or its branch does not track `origin/<branch>`. A
+ * rejected push resets the branch to the commit it stood on, so no local-only
+ * record stays behind. Each refusal names {@link rerunCommand}.
+ *
+ * @param ctx - the ports, rooted at the caller's checkout.
+ * @param args - the validated branch and PR number.
+ * @param repo - the reference's repository prefix; `''` for this repository.
+ * @param write - where step lines go.
+ * @returns the process exit code; a refusal is thrown as {@link Refused}.
+ */
+const recordInCheckout = async (ctx: RecordPrContext, args: RecordPrArgs, repo: string, write: Printer): Promise<number> => {
+  const root = ctx.repoRoot;
+  const rerun = `run ${rerunCommand(args)} once that is fixed`;
+  const status = ctx.trees.statusSync(root);
+  if (!status.ok) throw new Refused(`cannot read the state of the checkout at ${root} — ${rerun}`);
+  const dirty = status.value.split('\n').filter((line) => line.trim() !== '' && !line.startsWith('??'));
+  if (dirty.length > 0) {
+    throw new Refused(`checkout-dirty: the checkout of ${args.branch} holds modified or staged files (${dirty.map((line) => line.slice(3)).join(', ')}) — commit or push them, then ${rerunCommand(args)}`);
+  }
+  const remote = await ctx.refs.configValue(`branch.${args.branch}.remote`);
+  const merge = await ctx.refs.configValue(`branch.${args.branch}.merge`);
+  const tracks = remote.ok && remote.value === 'origin' && merge.ok && merge.value === `refs/heads/${args.branch}`;
+  if (!tracks) throw new Refused(`checkout-untracked: ${args.branch} does not track origin/${args.branch} — push it with -u, then ${rerunCommand(args)}`);
+  const before = await ctx.refs.headOf(root);
+  if (!before.ok) throw new Refused(`cannot read HEAD of the checkout at ${root} — ${rerun}`);
+
+  const store = ctx.planStoreAt(root);
+  const planDir = await configured(store, 'Plan directory', 'docs/plans/');
+  const planFile = await findPlan(store, planDir, args.branch, '');
+  const rel = path.relative(root, path.resolve(root, planFile));
+  await annotate(store, ctx, root, rel, args, repo);
+  const userName = await ctx.trees.userName(root);
+  const who = userName.ok && userName.value.trim() !== '' ? userName.value.trim() : 'plot';
+  const slugPart = args.branch.slice(args.branch.lastIndexOf('/') + 1);
+  const committed = await ctx.trees.commitAs(root, who, `plot: record PR ${repo}#${args.pr} for ${slugPart}`);
+  if (!committed.ok) {
+    await ctx.trees.resetBranch(root, args.branch, before.value);
+    throw new Refused(`could not commit the PR record in ${root} — ${rerun}`);
+  }
+  write(`step: committed the PR record for ${args.branch} in the checkout\n`);
+  const pushed = await ctx.trees.push(root, args.branch);
+  if (!pushed.ok) {
+    await ctx.trees.resetBranch(root, args.branch, before.value);
+    throw new Refused(`push-rejected: origin/${args.branch} refused the PR record, and the record commit was undone — pull ${args.branch}, then ${rerunCommand(args)}`);
+  }
+  write(`recorded PR ${repo}#${args.pr} on ${args.branch}\n`);
+  return 0;
 };
 
 /** Reads one config key in `root`, falling back where the read fails or is empty. */
@@ -152,7 +230,11 @@ const annotate = async (
 /**
  * Records `args.pr` on `args.branch`'s line and pushes it to the branch the
  * plan lives on: `args.target` where `--branch` names one, else the plan's
- * sprint branch where only a sprint branch holds it, else the default branch.
+ * sprint branch where only a sprint branch holds it, else the plan's work
+ * branch where only that branch holds it, else the default branch. A
+ * work-branch record from a checkout of that branch is written in the
+ * checkout ({@link recordInCheckout}); every other record goes through a
+ * disposable worktree.
  *
  * @param ctx - the ports, rooted at the caller's repository.
  * @param args - the validated branch, PR number and optional target.
@@ -166,6 +248,7 @@ export const recordPr = async (ctx: RecordPrContext, args: RecordPrArgs, write: 
   // A planning clone's plan is recorded on its default branch: the sprint
   // lookup reads this repository's refs, which hold no such plan.
   const home = args.target ?? (ctx.source === undefined ? await planHome(ctx, args.branch) : '');
+  if (await recordsInCheckout(ctx, args, home)) return recordInCheckout(ctx, args, reference.repo, write);
   const named = home !== '';
   const main = named ? home : (ctx.source?.mainBranch ?? (await resolveMain(ctx)));
   await ctx.trees.fetch(ctx.repoRoot, main);

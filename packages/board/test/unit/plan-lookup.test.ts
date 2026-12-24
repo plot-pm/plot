@@ -94,20 +94,20 @@ describe('planBaseFor', () => {
     ({ readPlans: async () => answered([{ file: FILE, sprint }]) }) as unknown as PlanStore;
 
   it('answers the default branch as home and base for a plan origin/main holds', async () => {
-    expect(await planBaseFor(refsOver(['origin/main', 'origin/sprint/s'], ['sprint/s']), storeWith('s'), FILE)).toEqual({ kind: 'based', home: '', base: '' });
+    expect(await planBaseFor(refsOver(['origin/main', 'origin/sprint/s'], ['sprint/s']), storeWith('s'), FILE)).toEqual({ kind: 'based', home: '', base: '', declared: false });
   });
 
   it('answers the sprint branch that alone holds the plan', async () => {
-    expect(await planBaseFor(refsOver(['origin/sprint/s'], ['sprint/a', 'sprint/s']), storeWith('s'), FILE)).toEqual({ kind: 'based', home: 'sprint/s', base: 'sprint/s' });
+    expect(await planBaseFor(refsOver(['origin/sprint/s'], ['sprint/a', 'sprint/s']), storeWith('s'), FILE)).toEqual({ kind: 'based', home: 'sprint/s', base: 'sprint/s', declared: false });
   });
 
   it('skips a sprint branch main already contains', async () => {
-    expect(await planBaseFor(refsOver(['origin/main', 'origin/sprint/old'], ['sprint/old'], ['sprint/old']), storeWith('old'), FILE)).toEqual({ kind: 'based', home: '', base: '' });
+    expect(await planBaseFor(refsOver(['origin/main', 'origin/sprint/old'], ['sprint/old'], ['sprint/old']), storeWith('old'), FILE)).toEqual({ kind: 'based', home: '', base: '', declared: false });
   });
 
   it('answers the declared base and keeps the default branch as home for a main-held plan with Base:', async () => {
     const refs = refsOver(['origin/main'], [], [], { 'origin/main': STATUS('integration/x') }, ['integration/x']);
-    expect(await planBaseFor(refs, storeWith(''), FILE)).toEqual({ kind: 'based', home: '', base: 'integration/x' });
+    expect(await planBaseFor(refs, storeWith(''), FILE)).toEqual({ kind: 'based', home: '', base: 'integration/x', declared: true });
   });
 
   it('holds as base-unreadable, never the default branch, where the declared base is absent', async () => {

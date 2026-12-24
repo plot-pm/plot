@@ -111,6 +111,25 @@ describe('planBaseOf', () => {
   it('answers the default branch where no sprint branch carries the plan', () => {
     expect(planBaseOf({ onDefault: false, sprint: 's', carriers: [] })).toBe('');
   });
+
+  const work = { onDefault: false, sprint: '', carriers: [] as string[], impl: 'same-branch', branches: ['bug/a'], onWorkBranch: true };
+
+  it('answers the work branch of a one-slice same-branch plan only that branch holds', () => {
+    expect(planBaseOf(work)).toBe('bug/a');
+  });
+
+  it('answers the default branch for an own-branches plan the work branch holds', () => {
+    expect(planBaseOf({ ...work, impl: 'own-branches' })).toBe('');
+  });
+
+  it('answers the default branch for a same-branch plan with two slice branches', () => {
+    expect(planBaseOf({ ...work, branches: ['bug/a', 'bug/b'] })).toBe('');
+  });
+
+  it('prefers the default branch and a sprint carrier over the work branch', () => {
+    expect(planBaseOf({ ...work, onDefault: true })).toBe('');
+    expect(planBaseOf({ ...work, sprint: 's', carriers: ['sprint/s'] })).toBe('sprint/s');
+  });
 });
 
 const PLAN = 'docs/plans/2026-12-14-p.md';
@@ -121,12 +140,13 @@ describe('sliceBaseOf', () => {
   const main = { onDefault: true, sprint: '', carriers: [] as string[] };
 
   it('answers home and base equal to planBaseOf where the plan declares no Base', () => {
-    expect(sliceBaseOf({ ...main, declared: { kind: 'none' }, baseHead: null })).toEqual({ kind: 'based', home: '', base: '' });
+    expect(sliceBaseOf({ ...main, declared: { kind: 'none' }, baseHead: null })).toEqual({ kind: 'based', home: '', base: '', declared: false });
     const sprint = { onDefault: false, sprint: 's', carriers: ['sprint/s'] };
     expect(sliceBaseOf({ ...sprint, declared: { kind: 'none' }, baseHead: null })).toEqual({
       kind: 'based',
       home: planBaseOf(sprint),
       base: planBaseOf(sprint),
+      declared: false,
     });
   });
 
@@ -135,6 +155,7 @@ describe('sliceBaseOf', () => {
       kind: 'based',
       home: '',
       base: 'integration/x',
+      declared: true,
     });
   });
 
@@ -155,7 +176,23 @@ describe('sliceBaseOf', () => {
         declared: { kind: 'declared', base: 'integration/x' },
         baseHead: 'present',
       }),
-    ).toEqual({ kind: 'based', home: 'sprint/s', base: 'integration/x' });
+    ).toEqual({ kind: 'based', home: 'sprint/s', base: 'integration/x', declared: true });
+  });
+
+  it('keeps the base on the default branch for a work-branch home with no Base', () => {
+    const work = { onDefault: false, sprint: '', carriers: [] as string[], impl: 'same-branch', branches: ['bug/a'], onWorkBranch: true };
+    expect(sliceBaseOf({ ...work, declared: { kind: 'none' }, baseHead: null })).toEqual({
+      kind: 'based',
+      home: 'bug/a',
+      base: '',
+      declared: false,
+    });
+    expect(sliceBaseOf({ ...work, declared: { kind: 'declared', base: 'integration/x' }, baseHead: 'present' })).toEqual({
+      kind: 'based',
+      home: 'bug/a',
+      base: 'integration/x',
+      declared: true,
+    });
   });
 
   it('holds where the plan on its home could not be read', () => {
@@ -181,7 +218,7 @@ describe('readSliceBase', () => {
       remoteBranches: ['main', 'integration/x'],
       files: { [`origin/main:${PLAN}`]: planText(['- **Base:** integration/x']) },
     });
-    expect(await readSliceBase(refs, input())).toEqual({ kind: 'based', home: '', base: 'integration/x' });
+    expect(await readSliceBase(refs, input())).toEqual({ kind: 'based', home: '', base: 'integration/x', declared: true });
   });
 
   it('answers a present base that origin/main contains, with no containment check', async () => {
@@ -200,7 +237,7 @@ describe('readSliceBase', () => {
         throw new Error('the reader asked about ancestry');
       },
     };
-    expect(await readSliceBase(guarded, input())).toEqual({ kind: 'based', home: '', base: 'integration/x' });
+    expect(await readSliceBase(guarded, input())).toEqual({ kind: 'based', home: '', base: 'integration/x', declared: true });
   });
 
   it('holds base-unreadable where the base head is absent, unknown or the call fails', async () => {
@@ -248,6 +285,7 @@ describe('readSliceBase', () => {
       kind: 'based',
       home: 'sprint/s',
       base: 'sprint/s',
+      declared: false,
     });
   });
 
@@ -260,6 +298,7 @@ describe('readSliceBase', () => {
       kind: 'based',
       home: 'sprint/s',
       base: 'integration/x',
+      declared: true,
     });
   });
 
@@ -274,7 +313,29 @@ describe('readSliceBase', () => {
     });
     // The record came from a desk and carries no base.
     const answer = await readSliceBase(refs, { ...input(), record: planRecord({ file: PLAN, base: '' }) });
-    expect(answer).toEqual({ kind: 'based', home: '', base: 'integration/x' });
+    expect(answer).toEqual({ kind: 'based', home: '', base: 'integration/x', declared: true });
+  });
+
+  it('reads a one-slice same-branch plan on its work branch and keeps the base on the default branch', async () => {
+    const refs = refsFixture({ remoteBranches: ['main', 'bug/a'], files: { [`origin/bug/a:${PLAN}`]: planText([]) } });
+    const record = planRecord({ file: PLAN, impl: 'same-branch', branches: ['bug/a'] });
+    expect(await readSliceBase(refs, { ...input({ onDefault: false }), record, onWorkBranch: true })).toEqual({
+      kind: 'based',
+      home: 'bug/a',
+      base: '',
+      declared: false,
+    });
+  });
+
+  it('holds a same-branch plan with two slice branches, which it reads on the default branch', async () => {
+    const refs = refsFixture({ remoteBranches: ['main', 'bug/a'], files: { [`origin/bug/a:${PLAN}`]: planText([]) } });
+    const record = planRecord({ file: PLAN, impl: 'same-branch', branches: ['bug/a', 'bug/b'] });
+    expect(await readSliceBase(refs, { ...input({ onDefault: false }), record, onWorkBranch: true })).toEqual({
+      kind: 'held',
+      home: '',
+      reason: 'base-unreadable',
+      declared: null,
+    });
   });
 
   it('holds where the plan file does not read on its home', async () => {

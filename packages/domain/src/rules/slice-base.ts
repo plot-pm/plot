@@ -4,7 +4,9 @@
  * A plan on the default branch has the default branch as its base. A plan
  * that only a sprint integration branch (`sprint/<slug>`) holds has that
  * sprint branch as its base: its slices are cut from it, its brief is booked
- * on it, and its slice PRs target it.
+ * on it, and its slice PRs target it. A one-slice `Impl: same branch` plan
+ * that only its work branch holds has that work branch as its home and the
+ * default branch as its base.
  *
  * @concept slice-base
  */
@@ -90,26 +92,54 @@ export interface PlanBaseReadings {
    * ref order, as {@link sprintPlanReads} selects them.
    */
   readonly carriers: readonly string[];
+  /** The plan's implementation home, normalized (`same-branch`); absent reads as none. */
+  readonly impl?: string;
+  /** Every branch the plan's slices name; absent reads as none. */
+  readonly branches?: readonly string[];
+  /**
+   * Whether `origin/<work branch>` holds the plan file, where the plan names
+   * exactly one slice branch; absent reads as `false`.
+   */
+  readonly onWorkBranch?: boolean;
 }
 
+/** Where a plan lives, as {@link planHomeOf} answers it. */
+interface PlanHome {
+  /** The home without `origin/`; `''` for the default branch. */
+  readonly branch: string;
+  /** Whether the home is the plan's own work branch rather than a shared branch. */
+  readonly work: boolean;
+}
+
+/** The home of a plan: the default branch, a sprint carrier, or its one work branch. */
+const planHomeOf = (readings: PlanBaseReadings): PlanHome => {
+  if (readings.onDefault) return { branch: '', work: false };
+  const slug = readings.sprint.trim();
+  const named = `${SPRINT_BRANCH_PREFIX}${slug}`;
+  if (slug !== '' && readings.carriers.includes(named)) return { branch: named, work: false };
+  const carrier = readings.carriers[0];
+  if (carrier !== undefined) return { branch: carrier, work: false };
+  const branches = readings.branches ?? [];
+  const work = readings.impl === 'same-branch' && branches.length === 1 && readings.onWorkBranch === true;
+  return work ? { branch: branches[0]!, work: true } : { branch: '', work: false };
+};
+
 /**
- * The branch a plan's slices are cut from and their PRs target.
+ * The branch a plan lives on: where its file, its records and its briefs are
+ * read.
  *
  * The default branch where it holds the plan file. Otherwise the sprint
  * branch the plan's `Sprint:` field names (`sprint/<slug>`) where it is a
- * carrier, else the first carrier in ref order. With no carrier, the default
+ * carrier, else the first carrier in ref order. With no carrier, the plan's
+ * work branch where the plan is `Impl: same branch`, names exactly one slice
+ * branch, and `origin/<that branch>` holds the file. Otherwise the default
  * branch.
  *
- * @param readings - where the plan file is held and what its `Sprint:` says.
- * @returns the base branch without `origin/`; `''` for the default branch.
+ * @param readings - where the plan file is held, what its `Sprint:` says, and
+ *   its implementation home and slice branches.
+ * @returns the home branch without `origin/`; `''` for the default branch.
  */
-export const planBaseOf = (readings: PlanBaseReadings): string => {
-  if (readings.onDefault) return '';
-  const slug = readings.sprint.trim();
-  const named = `${SPRINT_BRANCH_PREFIX}${slug}`;
-  if (slug !== '' && readings.carriers.includes(named)) return named;
-  return readings.carriers[0] ?? '';
-};
+export const planBaseOf = (readings: PlanBaseReadings): string => planHomeOf(readings).branch;
 
 /**
  * One plan per file from the sprint-branch reads, each with its base.
@@ -155,6 +185,8 @@ export type SliceBase =
       readonly home: string;
       /** Where a desk is cut and a slice PR goes, without `origin/`; `''` for the default branch. */
       readonly base: string;
+      /** Whether the plan's `Base:` line decided {@link base}. */
+      readonly declared: boolean;
     }
   | {
       readonly kind: 'held';
@@ -189,7 +221,9 @@ export interface SliceBaseReadings extends PlanBaseReadings {
  * A plan's home and the branch its slices are cut from.
  *
  * The home is {@link planBaseOf}'s answer. The base is the declared base
- * where the plan declares one, else the home. A declared base whose
+ * where the plan declares one, else the home, except that a work-branch home
+ * answers the default branch: a slice PR never targets its own head branch.
+ * A declared base whose
  * `origin/<base>` ref reads `present` answers that base; `absent`, `unknown`
  * or a failed call holds the slice as `base-unreadable` and never answers the
  * default branch. A plan file the reader could not read on its home also
@@ -197,16 +231,16 @@ export interface SliceBaseReadings extends PlanBaseReadings {
  *
  * @param readings - where the plan file is held, its `Base:` line and the
  *   declared base's remote head.
- * @returns `based` with the home and the base, or `held` with the home, the
- *   reason and the declared base.
+ * @returns `based` with the home, the base and whether `Base:` decided it,
+ *   or `held` with the home, the reason and the declared base.
  */
 export const sliceBaseOf = (readings: SliceBaseReadings): SliceBase => {
-  const home = planBaseOf(readings);
+  const { branch: home, work } = planHomeOf(readings);
   const { declared } = readings;
-  if (declared.kind === 'none') return { kind: 'based', home, base: home };
+  if (declared.kind === 'none') return { kind: 'based', home, base: work ? '' : home, declared: false };
   if (declared.kind === 'unread') return { kind: 'held', home, reason: 'base-unreadable', declared: null };
   return readings.baseHead === 'present'
-    ? { kind: 'based', home, base: declared.base }
+    ? { kind: 'based', home, base: declared.base, declared: true }
     : { kind: 'held', home, reason: 'base-unreadable', declared: declared.base };
 };
 

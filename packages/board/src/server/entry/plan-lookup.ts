@@ -63,15 +63,17 @@ export type PlanBase =
  *
  * Reads whether `origin/<default>` holds the plan file, which `origin/sprint/*`
  * tips hold it, and whether the default branch already contains each tip.
- * `sprintPlanReads` selects the carriers. The plan's `Sprint:` is read through
- * `store`; its `Base:` is read by `readSliceBase` from the plan file on
- * `origin/<home>`, never from `store`'s tree.
+ * `sprintPlanReads` selects the carriers. Where neither holds it and the plan
+ * is `Impl: same branch` with exactly one slice branch, it reads whether
+ * `origin/<that branch>` holds it. The plan's `Sprint:`, `Impl:` and slice
+ * branches are read through `store`; its `Base:` is read by `readSliceBase`
+ * from the plan file on `origin/<home>`, never from `store`'s tree.
  *
  * @param refs - the ref reader of the repository.
  * @param store - a plan store rooted at the tree to read the plan's `Sprint:` from.
  * @param file - the plan file, relative to the repository root.
- * @returns `based` with the home and the base, each without `origin/` and
- *   `''` for the default branch; `held` with `base-unreadable` and the
+ * @returns `based` with the home, the base, each without `origin/` and
+ *   `''` for the default branch, and whether `Base:` decided the base; `held` with `base-unreadable` and the
  *   declared base where that base's ref is absent or does not read; `unread`
  *   where the default branch does not resolve, where whether it holds the
  *   plan file does not read, or where the plan file does not parse or does
@@ -109,7 +111,13 @@ export const planBaseFor = async (
   const plan = await store.readPlans([file]);
   const record = plan.ok ? plan.value[0] : undefined;
   if (record === undefined) return { kind: 'unread', reason: `cannot parse ${file}` };
-  const answer = await readSliceBase(refs, { record, onDefault, carriers, defaultBranch });
+  // A one-slice `Impl: same branch` plan lives on its work branch until that
+  // branch merges: the one place left to look where no shared branch holds it.
+  const work = !onDefault && carriers.length === 0 && record.impl === 'same-branch' && record.branches.length === 1
+    ? refs.fileExistsSync(`origin/${record.branches[0]}`, file)
+    : null;
+  const onWorkBranch = work !== null && work.ok && work.value;
+  const answer = await readSliceBase(refs, { record, onDefault, carriers, onWorkBranch, defaultBranch });
   if (answer.kind === 'based') return answer;
   if (answer.declared === null) {
     return { kind: 'unread', reason: `${file} does not read on ${sliceBaseRef(answer.home, `origin/${defaultBranch}`)}` };
