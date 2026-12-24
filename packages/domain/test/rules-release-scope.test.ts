@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   namedOutsideScope,
   releaseOwed,
+  releasedRecordNames,
   releaseScope,
   releaseScopeSprintOf,
   scopeItems,
@@ -281,5 +282,21 @@ describe('releaseScope — the sprint arm reads the tag', () => {
     const scope = scopeOf(plans, new Map([['recorded', afterTag], ['released', afterTag]]));
     expect(scope).toMatchObject({ sprintHeldBack: [], sprintUnproven: [] });
     expect(releaseOwed(scope, plans)).toEqual(['released']);
+  });
+});
+
+describe('releasedRecordNames', () => {
+  it.each([
+    ['2026-12-23, v1.2.3', 'v1.2.3', true],
+    ['2026-12-23, 1.2.3', 'v1.2.3', true],
+    ['2026-12-23, v1.2.3', '1.2.3', true],
+    ['2026-04-05, v1.0.0-beta.3 — resolved by ancestry', 'v1.0.0-beta.3', true],
+    ['2026-12-23, v1.2.2', 'v1.2.3', false],
+    ['2026-12-23, v1.2.30', 'v1.2.3', false],
+    ['2026-12-23', 'v1.2.3', false],
+    ['', 'v1.2.3', false],
+    ['2026-12-23, v1.2.3', '', false],
+  ] as const)('reads %j against %j as %s', (record, version, expected) => {
+    expect(releasedRecordNames(record, version)).toBe(expected);
   });
 });

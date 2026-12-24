@@ -39,14 +39,14 @@ packages/domain/src/adapters/refs/refs-remote-git.ts	83	`--force-with-lease=${re
 packages/domain/src/adapters/refs/refs-remote-git.ts	84	if (pushed.code === 0) return answered<ClaimBranchOutcome>('won');	Claim: exit 0 is the answer
 packages/domain/src/rules/branch-state.ts	367	if (readings.refTip === readings.mainTip) {	Claim: a ref with no commit of its own reads open
 packages/domain/src/rules/eligible.ts	207	verdict === 'eligible' && state === 'open' && held === ''	Claim: an open branch of an eligible slice is claimable
-packages/board/src/server/entry/release-finish.ts	461	if (r.reason === 'already-released') {	CrashRerun: a rerun with nothing to book returns here
-packages/board/src/server/entry/release-finish.ts	488	const tracker = await tellTrackerAbout(	CrashRerun: the tracker step comes after that return
+packages/board/src/server/entry/release-finish.ts	479	if (r.reason === 'already-released') {	CrashRerun: a rerun with nothing to book takes this branch
+packages/board/src/server/entry/release-finish.ts	485	write(await tellAndSummarize(released));	CrashRerun: that branch runs the tracker step before it returns
 skills/plot/scripts/plot-sprint-state.sh	163	mv "$tmp" "$file"	CrashRerun: the sprint file is moved into place first
 skills/plot/scripts/plot-sprint-state.sh	169	record_state_receipt "$file" "$decided_state"	CrashRerun: then the receipt
 skills/plot/scripts/plot-sprint-state.sh	177	ln -sfn	CrashRerun: then the link
 packages/domain/src/transitions/sprint.ts	238	'state-unchanged',	CrashRerun: a rerun on a file that already says the state is refused
 packages/domain/src/workflows/needs-design.ts	234	if (readings.spec.trim() === '') {	Booking: an empty Spec in the text judged adds a section write
 packages/domain/src/workflows/rendering.ts	121	export const withSection = (	Booking: the section write replaces the section
-packages/board/src/server/entry/deliver.ts	1079	const tracker = await tellTrackerAbout(	CrashRerun: the per-plan release reaches its tracker step
+packages/board/src/server/entry/deliver.ts	1150	const tracker = await tellTrackerAbout(	CrashRerun: the per-plan release reaches its tracker step
 packages/domain/src/rules/branch-state.ts	378	if (readings.hostReach === 'unasked') return 'merged';	Claim: a ref behind the default branch reads merged where no host is asked
 packages/domain/src/workflows/hand-merge.ts	218	ports.host.prReview(pr)	HandMerge: the review is read after the first round
