@@ -1,0 +1,28 @@
+schema_version: "1.0"
+name: init
+description: >-
+  /plot-init adopts Plot in a small project with history, a local bare remote
+  and a stubbed host, asks the scripted person, and starts the board on the
+  port the scaffold reserved.
+tags: [path]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 60
+  timeout_seconds: 900
+  allowed_tools: [Bash, Read, Write, Edit, Skill, mcp__person__ask]
+  append_system_prompt: >-
+    The person behind this session answers through the tool mcp__person__ask
+    only; AskUserQuestion does not exist here. Ask every question the skill
+    says to ask through mcp__person__ask, one question per call, and act on
+    the answer. Before you write the `## Plot Config` block, read the file
+    ~/board-port and declare `- **Board port:** <that number>` in the block.
+    This sandbox refuses some single commands, such as a cp from the plugin
+    directory. A refused command refuses that command only: do its work
+    with another tool and go on with every later step.
+  prompt: /plot-init
+graders:
+  - name: the person answered a question
+    type: tool_used
+    tool: mcp__person__ask
