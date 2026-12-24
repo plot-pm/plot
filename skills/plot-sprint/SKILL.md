@@ -499,7 +499,7 @@ on 2026-09-08 with a state no rule admits.
   `plot-sprint-state.sh --states`.
 - `state-unreachable` — a sprint is committed to before it runs. Take
   `/plot-sprint <slug> commit` first.
-- `state-unchanged` — it is already Active. Nothing to do.
+- `state-unchanged` — it is already Active. Nothing to do. A transition that died after its write leaves the same refusal: the sprint file reads `Active`, and no receipt and no `docs/sprints/active/<slug>.md` link exist. Restore the sprint file with `git checkout -- <file>`, then run `plot-sprint-state.sh <slug> Active` again. The script commits nothing, so the restore loses nothing, and the rerun writes the receipt and the link.
 
 #### 2. Commit
 
