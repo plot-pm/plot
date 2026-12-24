@@ -64,7 +64,7 @@ Two measured walks of the path on 2026-12-21 (`docs/internal/path-measurements/2
 
 ### Each path step has an eval
 
-- `infra/each-path-step-has-an-eval` — cases for `/plot-idea`, the in-session approval, `/plot-implement` and the board on the measured route, each starting from the previous step's end state; graders assert the plan's slice heading, exactly one `Approved:` and one `Started:` line read from the plan file, the pushed work branch, and the card in Development <!-- builds: four cases and their graders --> <!-- tests: each case passes 3/3 against main; each scores at most 1/3 where it covers that defect against `f74e085f6`, the first parent of PR #4372's merge commit (#4359), or `6b7614b3b`, the first parent of PR #4367's merge commit (#4353); each fails-first run targets a worktree at the named commit with this branch's evals/path/ copied in -->
+- `infra/each-path-step-has-an-eval` — cases for `/plot-idea`, the in-session approval, `/plot-implement` and the board on the measured route, each starting from the previous step's end state; graders assert the plan's slice heading, exactly one `Approved:` and one `Started:` line read from the plan file, the pushed work branch, and the card in Development <!-- builds: four cases and their graders --> <!-- tests: each case passes 3/3 against main; each scores at most 1/3 where it covers that defect against `f74e085f6`, the first parent of PR #4372's merge commit (#4359), or `6b7614b3b`, the first parent of PR #4367's merge commit (#4353); each fails-first run targets a worktree at the named commit with this branch's evals/path/ copied in --> → #4420
 
 ### The measured repository shapes
 
