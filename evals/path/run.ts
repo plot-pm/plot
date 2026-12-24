@@ -63,6 +63,12 @@ const out = path.join(repo, 'evals', 'results', `path-${stamp}`);
 fs.mkdirSync(out, { recursive: true });
 const json = path.join(out, 'result.json');
 
+// The repository's untracked paths before the run; the run may add none.
+const repoUntracked = () =>
+  new Set(execFileSync('git', ['-C', repo, 'status', '--porcelain=v1', '--untracked-files=all'], { encoding: 'utf8' })
+    .split('\n').filter((l) => l.startsWith('?? ')).map((l) => l.slice(3)));
+const untrackedBefore = repoUntracked();
+
 const evalRun = spawnSync('claude', [
   'plugin', 'eval', plugin,
   '--eval-dir', 'evals/path',
@@ -91,24 +97,23 @@ const portFree = (port: number) =>
     s.listen(port, '127.0.0.1', () => s.close(() => resolve(true)));
   });
 
-const boardPayload = async (port: number) => {
-  try {
-    const res = await fetch(`http://127.0.0.1:${port}/api/board`, { signal: AbortSignal.timeout(5000) });
-    return res.ok ? await res.text() : undefined;
-  } catch {
-    return undefined;
-  }
-};
+type Content = { type?: string; id?: string; tool_use_id?: string; name?: string; text?: string; input?: Record<string, unknown>; content?: unknown };
+type TraceItem = { type?: string; message?: { content?: Content[] | string } };
 
-type TraceItem = { message?: { content?: { type?: string; name?: string; input?: Record<string, unknown> }[] | string } };
-const toolCalls = (trace: string, tool: string) =>
-  fs.readFileSync(trace, 'utf8').split('\n').filter(Boolean)
-    .flatMap((line) => {
-      const content = (JSON.parse(line) as TraceItem).message?.content;
-      return Array.isArray(content) ? content : [];
-    })
-    .filter((c) => c.type === 'tool_use' && c.name === tool)
-    .map((c) => JSON.stringify(c.input ?? {}));
+/** The session's tool calls with their results, and its last assistant text. */
+const readTrace = (trace: string) => {
+  const items = fs.readFileSync(trace, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as TraceItem);
+  const contents = items.flatMap((item) => (Array.isArray(item.message?.content) ? item.message.content.map((c) => ({ role: item.type, c })) : []));
+  const results = new Map<string, string>();
+  for (const { c } of contents) {
+    if (c.type === 'tool_result' && c.tool_use_id !== undefined) results.set(c.tool_use_id, typeof c.content === 'string' ? c.content : JSON.stringify(c.content ?? ''));
+  }
+  const calls = contents
+    .filter(({ c }) => c.type === 'tool_use')
+    .map(({ c }) => ({ name: c.name ?? '', input: JSON.stringify(c.input ?? {}), command: typeof c.input?.command === 'string' ? c.input.command : '', result: results.get(c.id ?? '') ?? '' }));
+  const texts = contents.filter(({ role, c }) => role === 'assistant' && c.type === 'text' && typeof c.text === 'string');
+  return { calls, lastText: texts.at(-1)?.c.text ?? '' };
+};
 
 // A git reading in a kept directory loads no hook or monitor from it.
 const keptGit = (cwd: string, ...args: string[]) =>
@@ -146,17 +151,25 @@ for (const c of result.cases) {
       read('CLAUDE.md holds `## Plot Config` with a key', /^- \*\*[^*]+:\*\*/m.test(config));
       read('CLAUDE.md declares no `Worktree root`', !/\*\*Worktree root:\*\*/.test(claude));
 
-      const payload = reserved ? await boardPayload(port) : undefined;
-      read('/api/board answers on the reserved port', payload !== undefined, `port ${reserved ? port : 'none'}`);
-      read('the board payload names the work clone', payload !== undefined && (payload.includes(work) || payload.includes(fs.realpathSync(work))));
+      const trace = readTrace(run.tracePath);
 
+      // The session cannot bind a local port, so no board answers /api/board in
+      // the case: the reading is that the session ran the offer with yes, and
+      // that the offer's output names the reserved port.
+      const offers = trace.calls.filter((c) => c.name === 'Bash' && /plot-board-offer\.mjs\b[^\n]*--answer[ =]yes\b/.test(c.command));
+      read('the session ran plot-board-offer.mjs --answer yes', offers.length > 0, `${offers.length} offers`);
+      read('the offer ran against the reserved port', reserved && offers.some((c) => new RegExp(`\\b${port}\\b`).test(c.result)), `port ${reserved ? port : 'none'}`);
+
+      // /plot-init leaves its writes uncommitted (#4416): every uncommitted path
+      // must be one that its closing summary reports.
       const status = keptGit(work, 'status', '--porcelain=v1', '--untracked-files=all');
-      read('the work clone holds no uncommitted path', !/^(?!\?\?)../m.test(status), status.trim());
-      read('the work clone holds no untracked path', !/^\?\? /m.test(status), status.trim());
+      const dirty = status.split('\n').filter(Boolean).map((l) => l.slice(3).replace(/^.* -> /, ''));
+      const unreported = dirty.filter((p) => !trace.lastText.includes(p));
+      read('every uncommitted path in the work clone is one /plot-init reports', unreported.length === 0, unreported.join(', '));
 
-      const questions = toolCalls(run.tracePath, 'mcp__person__ask');
+      const questions = trace.calls.filter((c) => c.name === 'mcp__person__ask').map((c) => c.input);
       read('the case answered a question /plot-init asked', questions.length > 0, `${questions.length} questions`);
-      read('no question names `Worktree root`', !questions.some((q) => /Worktree root/i.test(q)));
+      read('no question names `Worktree root`', !questions.some((q) => q.includes('Worktree root')));
       read('no question offers the commit record', !questions.some((q) => /commit record|post-commit/i.test(q)));
 
       // The link names the run's live tmp/, which the kept directory holds under sealed/.
@@ -188,5 +201,10 @@ for (const c of result.cases) {
   }
 }
 if (exported !== undefined) fs.rmSync(exported, { recursive: true, force: true });
+const added = [...repoUntracked()].filter((p) => !untrackedBefore.has(p));
+if (added.length > 0) {
+  failed++;
+  console.log(`\nFAIL the run left untracked paths in the repository: ${added.join(', ')}`);
+}
 console.log(`\ntotal cost $${result.costUsd.toFixed(2)}; ${failed} run(s) failed; result ${json}`);
 process.exit(failed === 0 ? 0 : 1);
