@@ -57,6 +57,13 @@ git(work, 'add', '-A');
 git(work, 'commit', '-qm', 'Add the README');
 git(work, 'push', '-q', 'origin', 'main');
 
+// The scripted person, as `plot-host.sh account` reads the login (gh's
+// hosts.yml, no request) and the trees port reads the name (git user.name).
+// Without both, /plot-init writes no `People` entry and reports PLOT-UNASKED.
+git(work, 'config', 'user.name', 'Ada Lovelace');
+fs.mkdirSync(path.join(home, '.config', 'gh'), { recursive: true });
+fs.writeFileSync(path.join(home, '.config', 'gh', 'hosts.yml'), 'github.com:\n    git_protocol: https\n    users:\n        ada:\n    user: ada\n');
+
 // The session runs in the case's cwd, so the clone moves there whole.
 for (const entry of fs.readdirSync(work)) fs.renameSync(path.join(work, entry), path.join(cwd, entry));
 

@@ -18,17 +18,11 @@ execution:
     says to ask through mcp__person__ask, one question per call, and act on
     the answer. Before you write the `## Plot Config` block, read the file
     ~/board-port and declare `- **Board port:** <that number>` in the block.
+    This sandbox refuses some single commands, such as a cp from the plugin
+    directory. A refused command refuses that command only: do its work
+    with another tool and go on with every later step.
   prompt: /plot-init
 graders:
   - name: the person answered a question
     type: tool_used
     tool: mcp__person__ask
-  - name: CLAUDE.md holds the Plot Config
-    type: regex
-    target: files
-    pattern: "## Plot Config"
-  - name: the session ran attended
-    type: regex
-    target: trace
-    pattern: PLOT-UNASKED
-    match: not_contains

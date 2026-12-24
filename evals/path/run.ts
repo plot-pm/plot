@@ -174,8 +174,15 @@ for (const c of result.cases) {
       // must be one that its closing summary reports.
       const status = keptGit(work, 'status', '--porcelain=v1', '--untracked-files=all');
       const dirty = status.split('\n').filter(Boolean).map((l) => l.slice(3).replace(/^.* -> /, ''));
-      const unreported = dirty.filter((p) => !trace.lastText.includes(p));
+      // A file in a directory the summary names counts as reported (the
+      // `.gitkeep` files of `docs/plans/active/`).
+      const unreported = dirty.filter((p) => !trace.lastText.includes(p) && !trace.lastText.includes(`${path.posix.dirname(p)}/`));
       read('every uncommitted path in the work clone is one /plot-init reports', unreported.length === 0, unreported.join(', '));
+
+      // The skill text the Skill tool loads names PLOT-UNASKED, so the reading
+      // covers the scripts' output and the session's own text only.
+      const unasked = trace.calls.filter((c) => c.name === 'Bash' && c.result.includes('PLOT-UNASKED')).length + (trace.lastText.includes('PLOT-UNASKED') ? 1 : 0);
+      read('no script output and no summary holds PLOT-UNASKED', unasked === 0, `${unasked} hits`);
 
       const questions = trace.calls.filter((c) => c.name === 'mcp__person__ask').map((c) => c.input);
       read('the case answered a question /plot-init asked', questions.length > 0, `${questions.length} questions`);
