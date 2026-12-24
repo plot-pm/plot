@@ -55,7 +55,7 @@ The formal models of PR #4304 (`docs/domain/model/README.md`, findings 7-9; issu
 
 ### The docs say what a hold promises
 
-- `docs/the-docs-say-what-a-hold-promises` — one sentence in `CLAUDE.md`'s paragraph "A person's hold of a PR": a hold stops every merge run that starts after it is written; `AGENTS.md` regenerated with `./scripts/check-agents-md.sh --write`; and `skills/plot-sprint/SKILL.md:502`, where it handles `state-unchanged`, names the repair of a crashed transition: restore the sprint file with `git checkout -- <file>` and run the command again <!-- tests: none; read in review -->
+- `docs/the-docs-say-what-a-hold-promises` — one sentence in `CLAUDE.md`'s paragraph "A person's hold of a PR": a hold stops every merge run that starts after it is written; `AGENTS.md` regenerated with `./scripts/check-agents-md.sh --write`; and `skills/plot-sprint/SKILL.md:502`, where it handles `state-unchanged`, names the repair of a crashed transition: restore the sprint file with `git checkout -- <file>` and run the command again <!-- tests: none; read in review --> → #4419
 
 
 ## Notes
