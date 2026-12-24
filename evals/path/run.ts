@@ -55,7 +55,17 @@ const operatorGit = execFileSync('bash', ['-c', 'command -v git'], { encoding: '
 const realGit = operatorGit === '/usr/bin/git' ? execFileSync('xcrun', ['--find', 'git'], { encoding: 'utf8' }).trim() : operatorGit;
 fs.writeFileSync(path.join(shim, 'git'), `#!/usr/bin/env bash\nexec "${realGit}" "$@"\n`);
 fs.chmodSync(path.join(shim, 'git'), 0o755);
-const env: NodeJS.ProcessEnv = { ...process.env, PATH: [shim, process.env.PATH].join(':') };
+// A lookup by PATH in the session stops at the first entry its sandbox refuses
+// with EPERM, and a relative entry such as `./node_modules/.bin` is one. So the
+// session's PATH holds the shim and the operator's absolute, existing
+// directories only, each once.
+// The child's sandbox answers EPERM for some directories under $HOME (measured:
+// ~/.sdkman/candidates/java/current/bin), and a lookup by name stops at the
+// first EPERM. Node's directory and the system directories therefore come first.
+const leading = [path.dirname(process.execPath), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'];
+const operatorPath = [...new Set([...leading, ...(process.env.PATH ?? '').split(':')])]
+  .filter((dir) => path.isAbsolute(dir) && fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory() === true);
+const env: NodeJS.ProcessEnv = { ...process.env, PATH: [shim, ...operatorPath].join(':') };
 delete env.PLOT_UNATTENDED;
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
