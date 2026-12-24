@@ -99,6 +99,12 @@ export const adopted = async () => {
   // The scripted person, as `plot-host.sh account` reads the login and the
   // trees port reads the name.
   git(work, 'config', 'user.name', NAME);
+  // The session's sandbox refuses the xcrun shims that a local fetch or push
+  // starts by name, and it refuses a write to `.git/config`. The remote names
+  // the pack programs by their absolute path instead.
+  const execPath = git(work, '--exec-path').trim();
+  git(work, 'config', 'remote.origin.uploadpack', path.join(execPath, 'git-upload-pack'));
+  git(work, 'config', 'remote.origin.receivepack', path.join(execPath, 'git-receive-pack'));
   fs.mkdirSync(path.join(home, '.config', 'gh'), { recursive: true });
   fs.writeFileSync(path.join(home, '.config', 'gh', 'hosts.yml'), `github.com:\n    git_protocol: https\n    users:\n        ${HANDLE}:\n    user: ${HANDLE}\n`);
 

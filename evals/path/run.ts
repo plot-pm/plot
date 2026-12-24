@@ -301,7 +301,13 @@ const readBoard = async (run: Kept, boardEnv: NodeJS.ProcessEnv) => {
   // session is that it ran the start against the reserved port.
   const starts = trace.calls.filter((c) => c.name === 'Bash' && /plot-boardctl\.sh\b[^\n]*--start\b/.test(c.command));
   read('the session ran plot-boardctl.sh --start', starts.length > 0, `${starts.length} starts`);
-  read('the start ran against the reserved port', reserved && starts.some((c) => new RegExp(`\\b${port}\\b`).test(c.result)), `port ${reserved ? port : 'none'}`);
+  // The start prints only the log's path when the board exits; the board it
+  // started writes the port it tried into that log, before this wrapper's own
+  // start appends to it.
+  const logFile = path.join(work, '.plot', 'logs', 'board.log');
+  const log = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '';
+  const namesPort = new RegExp(`:${port}\\b`);
+  read('the start ran against the reserved port', reserved && (namesPort.test(log) || starts.some((c) => namesPort.test(c.result))), `port ${reserved ? port : 'none'}; board log ${log ? 'present' : 'absent'}`);
   if (!reserved) return;
 
   // The card: from a board this wrapper starts, outside the session's
