@@ -30,8 +30,8 @@ claim-rule-nonce                   Claim      caught   OneOwner                 
 claim-holds-without-the-look       Claim      holds    no violation                                       717     9  ok
 claim-target                       Claim      pass     no violation                                      1077     9  ok
 rerun-witness                      CrashRerun reached  NeverCrashed,NeverCrashedHalfDone,NeverWhole        17     7  ok
-rerun-today-release-finish         CrashRerun caught   FinishedMeansWhole                                  14     7  ok
-rerun-live-today-release-finish    CrashRerun caught   (temporal)                                          16     -  ok
+rerun-stops-release-finish         CrashRerun caught   FinishedMeansWhole                                  14     7  ok
+rerun-live-stops-release-finish    CrashRerun caught   (temporal)                                          16     -  ok
 rerun-today-sprint-state           CrashRerun caught   FinishedMeansWhole                                  13     6  ok
 rerun-live-today-sprint-state      CrashRerun caught   (temporal)                                          30     -  ok
 rerun-target                       CrashRerun pass     no violation                                        34    10  ok

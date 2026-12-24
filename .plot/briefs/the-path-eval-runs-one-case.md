@@ -59,3 +59,11 @@ This branch owns `evals/path/` (the scaffold, the wrapper if one is needed, `eva
 Other branches in flight now: `bug/a-same-branch-plan-is-read-on-its-branch` (plan a-same-branch-plan-works-after-the-path) and `bug/a-rerun-finishes-what-a-crash-left` (plan a-rerun-finishes-what-a-crash-left). Neither plan names a file under `evals/`, `.gitignore` or `skills/plot-init/`, so no file is shared. The first one changes `plot-open-pr.sh` and `packages/board/src/server/entry/record-pr.ts` for a same-branch plan, which `/plot-init` does not reach. The second one touches `packages/board/src/server/entry/release-finish.ts` and `CLAUDE.md`, which this slice does not reach.
 
 If you find something the plan did not anticipate, report it rather than improvising outside scope.
+
+### Answer to the PLOT-BLOCKED question (2026-12-24)
+
+jwloka chose option (a). The `claude plugin eval` sandbox refuses a local port bind, so the init case replaces the `/api/board` readings with a trace reading: the session ran `plot-board-offer.mjs --answer yes` against the reserved port. The plan's tracer line and its Notes now say so. Keep the teardown readings (no board process of the case, a free port). Record in `evals/path/README.md` that the case does not prove that the board serves.
+
+### The uncommitted-path reading (2026-12-24)
+
+`/plot-init` leaves `.gitignore`, `CLAUDE.md` and its skeleton files uncommitted on `main` (#4416). jwloka chose to narrow the reading: the init case reads no uncommitted path apart from the files `/plot-init` reports that it wrote. Take that list from `/plot-init`'s own summary, not from a fixed list in the grader, so a new adoption file that init does not report still fails the case. Do not fix #4416 on this branch.

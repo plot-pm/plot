@@ -421,6 +421,22 @@ export const releaseOwes = (plan: ReleaseScopePlan | undefined, inSprint: boolea
   (plan.phase === 'delivered' || (inSprint && plan.phase === 'released'));
 
 /**
+ * Whether a plan's `Released:` record names a version.
+ *
+ * Reads the record's `<date>, <version>` shape: the version is the first token
+ * after the first comma, and the two spellings compare through
+ * `normalizeVersion`, so `1.2.3` and `v1.2.3` name the same version.
+ *
+ * @param record - the `Released:` record as written, or `''`.
+ * @param version - the version, with or without its `v` prefix.
+ * @returns true where the record's version is `version`; false for an empty record, a record with no version, or an empty `version`.
+ */
+export const releasedRecordNames = (record: string, version: string): boolean => {
+  const recorded = record.match(/^[^,]*,\s*([^\s,;]+)/)?.[1] ?? '';
+  return recorded !== '' && normalizeVersion(recorded) === normalizeVersion(version);
+};
+
+/**
  * The slugs of the plans a release still owes, in scope order.
  *
  * A sprint plan is owed where {@link releaseOwes} owes it and `sprintHeldBack`
