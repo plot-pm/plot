@@ -25,7 +25,7 @@ The 3.2.0 sprint made the one-person path work and measured it twice (`docs/inte
 
 ### Should Have
 - [x] [the-sprint-filter-offers-a-planned-sprint] The sprint filter offers a Planning or Committed sprint (#4409) <!-- pr: #4410, branch: feature/the-sprint-filter-offers-a-planned-sprint -->
-- [ ] [a-same-branch-plan-works-after-the-path] A same-branch plan is read on its work branch (#4362) <!-- pr: #4386, branch: bug/a-same-branch-plan-is-read-on-its-branch -->
+- [x] [a-same-branch-plan-works-after-the-path] A same-branch plan is read on its work branch (#4362) <!-- pr: #4386, branch: bug/a-same-branch-plan-is-read-on-its-branch -->
 
 ### Could Have
 - [ ] [a-rerun-finishes-what-a-crash-left] A rerun finishes what a crash left (#4303) <!-- pr: #4322, branch: bug/a-rerun-finishes-what-a-crash-left -->
