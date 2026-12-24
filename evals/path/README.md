@@ -37,9 +37,15 @@ The wrapper exits 0 only where every harness grader and every wrapper reading pa
 
 ## Cost
 
-Measured on 2026-12-23 with Claude Code 2.1.352 and `claude-opus-5-5`, one run each: $0.50, $0.62 and $0.72 per `/plot-init` run (the third with the single-turn prompt). No run passed, so these costs are from failing runs: each session stopped after the board failed to start.
+Measured on 2026-12-24 with Claude Code 2.1.352 and `claude-opus-5-5`:
 
-The default ceiling is `--max-cost-usd 3`: three runs at the highest measured cost ($2.16), plus one run in flight that `-j 2` allows past the check. Derive the ceiling again from passing runs once the board can start in the session.
+| Run set | Result | Cost per run | Total |
+|---|---|---|---|
+| 3 runs against `main` | 3 of 3 pass | $0.75, $0.65, $0.68 | $2.09 |
+| 3 runs with step 6 of `skills/plot-init/SKILL.md` removed | 0 of 3 pass | $0.66, $0.66, $0.65 | $1.97 |
+| 1 run with every answer in a single-turn prompt | fails both question readings | $0.62 | $0.62 |
+
+The highest measured cost of one run is $0.89. The default ceiling is `--max-cost-usd 3`: three runs at $0.89 cost $2.67, and with `-j 2` the third run starts after two runs have spent at most $1.78.
 
 ## Scripted person
 
@@ -58,27 +64,30 @@ The brief names four forms that the harness reference does not document. Each on
 | Control of `PATH` for the host stub | `execution.env` takes `EVAL_*` keys only; the session inherits the operator's `PATH` | `run.ts` puts a shim directory under `~/.cache/plot-eval-path/bin` first on `PATH`; its `gh` and `bb` exec `$HOME/host-stub/<cli>`, which the scaffold links to `stubHost`'s directory in the run's own `HOME` |
 | A per-case teardown | Absent | `run.ts` stops the board with `plot-boardctl.sh --stop --port <port>` |
 
-The session's sandbox shapes the case in four more ways:
+The session's sandbox shapes the case in five more ways:
 
 - The session may write only its own `HOME` and `TMPDIR`. The stub therefore lives in the run's `TMPDIR`, where the session can append to `calls.log`.
 - The session cannot read a `PATH` entry under `/tmp`, and it cannot run `/usr/bin/git`, because the xcrun shim cannot write its cache. The shim directory holds a `git` that execs the operator's git by its absolute path.
 - A project `.claude/settings.json` that the scaffold writes has no effect on the session.
-- **The session cannot bind a local port.** The board exits with `listen EPERM: operation not permitted ::1:<port>`, so `/api/board` never answers in the case.
+- **The session cannot bind a local port.** The board exits with `listen EPERM: operation not permitted ::1:<port>`, so `/api/board` never answers in the case. **The case does not prove that the board serves.** It proves that the session ran the offer with a yes against the reserved port.
+- **The session's sandbox answers `EPERM` for some directories under the operator's `HOME`** (measured: `~/.sdkman/candidates/java/current/bin`), and a spawn by name stops at the first `EPERM` on `PATH`. `plot-adopt.mjs` then fails to start `bash`. `run.ts` puts node's directory and the system directories directly after the shim directory, before the operator's other entries.
+
+The scaffold writes `~/.config/gh/hosts.yml` with the login `ada` and sets `user.name` to `Ada Lovelace` in the work clone, so `/plot-init` writes `People: ada = Ada Lovelace`. Without the login it writes no entry and prints a `PLOT-UNASKED` line.
 
 ## Readings
 
 | Reading | Where |
 |---|---|
 | The session asked the person at least one question | harness, `tool_used` on `mcp__person__ask`; and `run.ts`, from the trace |
-| `CLAUDE.md` holds `## Plot Config` | harness, `regex` on `files` |
-| The session ran attended: no `PLOT-UNASKED` line | harness, `regex` on `trace`; `run.ts` also removes `PLOT_UNATTENDED` from the environment, which the session inherits |
-| `## Plot Config` holds at least one key line | `run.ts` |
+| `CLAUDE.md` holds `## Plot Config` with at least one key line | `run.ts`; the harness's `files` target does not see a file that a script wrote |
 | `CLAUDE.md` declares no `Worktree root` | `run.ts` |
-| `/api/board` answers on the reserved port, and its payload names the work clone | `run.ts` |
-| The work clone holds no uncommitted and no untracked path | `run.ts` |
+| The session ran attended: no Bash result and no closing summary holds `PLOT-UNASKED` | `run.ts`, which also removes `PLOT_UNATTENDED` from the environment that the session inherits; a harness `regex` on `trace` matches the SKILL.md text that the Skill tool loads |
+| The session ran `plot-board-offer.mjs --answer yes`, and the offer's output names the reserved port | `run.ts`, from the trace |
+| Every uncommitted or untracked path in the work clone is one that the closing summary of `/plot-init` names, by itself or by its directory | `run.ts`; `/plot-init` leaves its writes uncommitted (#4416) |
 | No question names `Worktree root` or offers the commit record | `run.ts`, from the `mcp__person__ask` inputs in the trace; the trace as a whole holds the skill text, which names both |
 | `calls.log` holds at least one `gh` call | `run.ts` |
 | After teardown, the reserved port is free and the case's recorded board pid is not alive | `run.ts` |
+| The run left no new untracked path in this repository | `run.ts` |
 
 The scaffold reserves an OS-assigned free port and writes it to `~/board-port` in the run's `HOME`; the case tells the session to declare it as `Board port`. No case uses port 7777.
 
