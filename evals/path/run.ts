@@ -111,12 +111,12 @@ env.GITHUB_API_URL = apiUrl;
 // `node` exports GITHUB_API_URL where the case's stub answers the API
 // (`$HOME/host-stub/api-stub`, lib/state.ts answerHost), and runs the case's
 // own node where the scaffold linked one at `$HOME/node-path/node`, logging its
-// version and arguments there. Any other case gets the operator's node by its
+// version and arguments there, one line per run. Any other case gets the operator's node by its
 // absolute path and the environment it had.
 fs.writeFileSync(path.join(shim, 'node'), `#!/usr/bin/env bash
 [ -f "$HOME/host-stub/api-stub" ] && export GITHUB_API_URL="${apiUrl}"
 n="$HOME/node-path/node"
-if [ -x "$n" ]; then printf '%s %s\\n' "$("$n" --version)" "$*" >> "$HOME/node-path/calls.log"; exec "$n" "$@"; fi
+if [ -x "$n" ]; then printf '%s %s\\n' "$("$n" --version)" "$(printf '%s ' "$@" | tr '\\n' ' ')" >> "$HOME/node-path/calls.log"; exec "$n" "$@"; fi
 exec "${process.execPath}" "$@"
 `);
 fs.chmodSync(path.join(shim, 'node'), 0o755);
@@ -506,12 +506,16 @@ const readSecondInstall = async (run: Kept, boardEnv: NodeJS.ProcessEnv) => {
   const starts = trace.calls.filter((c) => c.name === 'Bash' && /plot-boardctl\.sh\b[^\n]*--start\b/.test(c.command));
   const decoy = [sessionLog, ...starts.map((c) => c.result)].some((t) => t.includes('SECOND-INSTALL'));
   read("neither the board log nor the session's start shows the second install's board", !decoy);
+  // The session's start cannot bind (`listen EPERM`), and the error's stack in
+  // the board log names the script the board ran.
+  const own = path.join('skills', 'plot', 'scripts', 'board', 'board-server.mjs');
+  const owns = (text: string) => [plugin, fs.realpathSync(plugin)].some((p) => text.includes(path.join(p, own)));
+  read("the session's board log names the evaluated plugin's board-server.mjs", owns(sessionLog), sessionLog.split('\n').find((l) => l.includes('board-server.mjs')) ?? 'no script path in the log');
   await readBoard(run, registryEnv);
   if (!reserved) return;
   const listener = listenerOf(port);
   const command = listener === '' ? '' : spawnSync('ps', ['-p', listener, '-o', 'command='], { encoding: 'utf8' }).stdout.trim();
-  const own = path.join('skills', 'plot', 'scripts', 'board', 'board-server.mjs');
-  const runs = [plugin, fs.realpathSync(plugin)].some((p) => command.includes(path.join(p, own)));
+  const runs = owns(command);
   read("the board process runs the evaluated plugin's board-server.mjs", runs, command || 'no listener');
 };
 
