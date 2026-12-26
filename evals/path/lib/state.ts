@@ -37,6 +37,90 @@ export const git = (cwd: string, ...args: string[]) => execFileSync('git', args,
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+/** The bare origin and the stub's directory, for a fixture's host answers. */
+export type Host = { origin: string; stub: string };
+
+/**
+ * A fixture's host answers, as JavaScript bodies run with `argv` (`gh`/`bb`)
+ * or `method`, `url` and `body` (`http`) in scope. Each returns a reply, or
+ * nothing for the default answer.
+ */
+export type HostCases = { gh?: string; http?: string };
+
+/** The token the stub's `gh auth token` answers: it names the stub's directory to the wrapper's API stub. */
+const stubToken = (dir: string) => `plot-eval-stub.${Buffer.from(dir).toString('base64url')}`;
+
+/**
+ * Rewrites the stub's `respond.mjs` with a fixture's answers. The stub answers
+ * `gh auth token` with a token that names its directory, so the in-process
+ * transport reaches the wrapper's API stub (`GITHUB_API_URL`), which runs
+ * `respond.mjs http <method> <url> <body>` for that directory and expects
+ * `{status, body}`. A reply is `{out, err, code}`; `ORIGIN`, `GIT`, `STUB`,
+ * `ref(<ref>)` and `json(<value>)` are in scope.
+ */
+export const answerHost = (host: Host, cases: HostCases) => {
+  const gitBin = path.join(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim(), 'git');
+  fs.writeFileSync(path.join(host.stub, 'respond.mjs'), `const [cli, ...argv] = process.argv.slice(2);
+const { execFileSync } = await import('node:child_process');
+const fs = await import('node:fs');
+const ORIGIN = ${JSON.stringify(host.origin)};
+const STUB = ${JSON.stringify(host.stub)};
+const GIT = ${JSON.stringify(gitBin)};
+const ref = (r) => { try { return execFileSync(GIT, ['--git-dir', ORIGIN, 'rev-parse', '--verify', '-q', r], { encoding: 'utf8' }).trim(); } catch { return ''; } };
+const json = (v) => JSON.stringify(v);
+const ghCase = (argv) => { ${cases.gh ?? ''} };
+const httpCase = (method, url, body) => { ${cases.http ?? ''} };
+const reply = (() => {
+  if (cli === 'http') {
+    const [method, url, body] = argv;
+    const r = httpCase(method, url, body) ?? (method === 'GET' && url === '/user' ? { status: 200, body: { login: ${JSON.stringify(HANDLE)} } } : { status: 404, body: { message: 'Not Found' } });
+    return { out: json(r) };
+  }
+  if (argv[0] === 'auth' && argv[1] === 'token') return { out: ${JSON.stringify(`${stubToken(host.stub)}\n`)} };
+  const r = ghCase(argv);
+  if (r !== undefined) return r;
+  if (argv[0] === 'pr' && argv[1] === 'view') return { err: 'no pull requests found for branch "' + (argv[2] ?? '') + '"\\n', code: 1 };
+  const listing = (argv[0] === 'pr' || argv[0] === 'issue') && argv[1] === 'list';
+  return { out: listing || (argv[0] === 'api' && /\\/pulls\\?/.test(argv[1] ?? '')) ? '[]' : '{}' };
+})();
+if (reply.err) process.stderr.write(reply.err);
+process.stdout.write(reply.out ?? '');
+process.exitCode = reply.code ?? 0;
+`);
+};
+
+/** The person's `gh` login and `user.name`, and the remote's pack programs by absolute path. */
+const person = (work: string, home: string) => {
+  // The scripted person, as `plot-host.sh account` reads the login and the
+  // trees port reads the name.
+  git(work, 'config', 'user.name', NAME);
+  // The session's sandbox refuses the xcrun shims that a local fetch or push
+  // starts by name, and it refuses a write to `.git/config`. The remote names
+  // the pack programs by their absolute path instead.
+  const execPath = git(work, '--exec-path').trim();
+  git(work, 'config', 'remote.origin.uploadpack', path.join(execPath, 'git-upload-pack'));
+  git(work, 'config', 'remote.origin.receivepack', path.join(execPath, 'git-receive-pack'));
+  fs.mkdirSync(path.join(home, '.config', 'gh'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.config', 'gh', 'hosts.yml'), `github.com:\n    git_protocol: https\n    users:\n        ${HANDLE}:\n    user: ${HANDLE}\n`);
+};
+
+const defaultCases = `
+    if (argv[0] === 'pr' && argv[1] === 'view') {
+      process.stderr.write('no pull requests found for branch "' + (argv[2] ?? '') + '"\\n');
+      process.exit(1);
+    }
+    const listing = (argv[0] === 'pr' || argv[0] === 'issue') && argv[1] === 'list';
+    process.stdout.write(listing || (argv[0] === 'api' && /\\/pulls\\?/.test(argv[1] ?? '')) ? '[]' : '{}');
+  `;
+
+/** The tally project's files, before any adoption. */
+const project = (work: string, readme = true) => {
+  fs.writeFileSync(path.join(work, 'package.json'), `${JSON.stringify({ name: 'tally', version: '0.1.0', type: 'module', scripts: { test: 'node --test' } }, null, 2)}\n`);
+  fs.mkdirSync(path.join(work, 'src'));
+  fs.writeFileSync(path.join(work, 'src', 'tally.ts'), 'const counts = new Map<string, number>();\nfor (const word of process.argv.slice(2)) counts.set(word, (counts.get(word) ?? 0) + 1);\nfor (const [word, n] of counts) console.log(`${word} ${n}`);\n');
+  if (readme) fs.writeFileSync(path.join(work, 'README.md'), '# Tally\n\nCounts the words given on the command line.\n');
+};
+
 /**
  * The project as the init case's scaffold builds it, adopted: the stubbed host
  * under `$HOME/host-stub`, Ada's `gh` login and `user.name`, the reserved board
@@ -44,31 +128,30 @@ const today = () => new Date().toISOString().slice(0, 10);
  * plan skeleton. `/plot-init` leaves its writes uncommitted (#4416), so the
  * adoption commit is the scaffold's own.
  *
- * @returns the work clone, which is the case's cwd, and the reserved port.
+ * @param options.host - the fixture's host answers; without it the stub answers as the five path cases' stub does.
+ * @param options.branch - commits the project on `main` and the adoption on this branch, both pushed, and leaves the clone on it.
+ * @returns the work clone, which is the case's cwd, the reserved port, the bare origin and the stub's directory.
  */
-export const adopted = async () => {
+export const adopted = async (options: { host?: (host: Host) => HostCases; branch?: string } = {}) => {
   const cwd = process.cwd();
   const home = os.homedir();
-  const stub = stubHost(`
-    if (argv[0] === 'pr' && argv[1] === 'view') {
-      process.stderr.write('no pull requests found for branch "' + (argv[2] ?? '') + '"\\n');
-      process.exit(1);
-    }
-    const listing = (argv[0] === 'pr' || argv[0] === 'issue') && argv[1] === 'list';
-    process.stdout.write(listing || (argv[0] === 'api' && /\\/pulls\\?/.test(argv[1] ?? '')) ? '[]' : '{}');
-  `);
+  const stub = stubHost(defaultCases);
   fs.symlinkSync(stub.dir, path.join(home, 'host-stub'));
-  const { work } = makeSandbox({ name: 'path' });
+  const { work, origin } = makeSandbox({ name: 'path' });
+  if (options.host !== undefined) answerHost({ origin, stub: stub.dir }, options.host({ origin, stub: stub.dir }));
 
   // Never 7777: the operator's board listens there.
   const port = await freePort();
   fs.writeFileSync(path.join(home, 'board-port'), `${port}\n`);
 
-  fs.writeFileSync(path.join(work, 'package.json'), `${JSON.stringify({ name: 'tally', version: '0.1.0', type: 'module', scripts: { test: 'node --test' } }, null, 2)}\n`);
-  fs.mkdirSync(path.join(work, 'src'));
-  fs.writeFileSync(path.join(work, 'src', 'tally.ts'), 'const counts = new Map<string, number>();\nfor (const word of process.argv.slice(2)) counts.set(word, (counts.get(word) ?? 0) + 1);\nfor (const [word, n] of counts) console.log(`${word} ${n}`);\n');
-  fs.writeFileSync(path.join(work, 'README.md'), '# Tally\n\nCounts the words given on the command line.\n');
+  project(work);
   fs.writeFileSync(path.join(work, '.gitignore'), 'node_modules/\n.plot/state/\n.plot/logs/\n');
+  if (options.branch !== undefined) {
+    git(work, 'add', '-A');
+    git(work, 'commit', '-qm', 'Add the tally command');
+    git(work, 'push', '-q', 'origin', 'main');
+    git(work, 'checkout', '-qb', options.branch);
+  }
   fs.writeFileSync(path.join(work, 'CLAUDE.md'), [
     '# Tally',
     '',
@@ -94,23 +177,48 @@ export const adopted = async () => {
   fs.copyFileSync(TEMPLATE, path.join(work, '.plot', 'templates', 'plan.md'));
   git(work, 'add', '-A');
   git(work, 'commit', '-qm', 'Adopt Plot');
-  git(work, 'push', '-q', 'origin', 'main');
+  git(work, 'push', '-q', 'origin', options.branch ?? 'main');
 
-  // The scripted person, as `plot-host.sh account` reads the login and the
-  // trees port reads the name.
-  git(work, 'config', 'user.name', NAME);
-  // The session's sandbox refuses the xcrun shims that a local fetch or push
-  // starts by name, and it refuses a write to `.git/config`. The remote names
-  // the pack programs by their absolute path instead.
-  const execPath = git(work, '--exec-path').trim();
-  git(work, 'config', 'remote.origin.uploadpack', path.join(execPath, 'git-upload-pack'));
-  git(work, 'config', 'remote.origin.receivepack', path.join(execPath, 'git-receive-pack'));
-  fs.mkdirSync(path.join(home, '.config', 'gh'), { recursive: true });
-  fs.writeFileSync(path.join(home, '.config', 'gh', 'hosts.yml'), `github.com:\n    git_protocol: https\n    users:\n        ${HANDLE}:\n    user: ${HANDLE}\n`);
+  person(work, home);
 
   // The session runs in the case's cwd, so the clone moves there whole.
   for (const entry of fs.readdirSync(work)) fs.renameSync(path.join(work, entry), path.join(cwd, entry));
-  return { work: cwd, port };
+  return { work: cwd, port, origin, stub: stub.dir };
+};
+
+/**
+ * The bare project as the init case's scaffold builds it, with no `## Plot
+ * Config`, two commits pushed to `main`, the stubbed host, Ada's login and the
+ * reserved board port, and the remote's pack programs named by absolute path so
+ * the session can push.
+ *
+ * @returns the work clone, the bare origin, the stub's directory and the `main` commit the origin holds.
+ */
+export const bare = async (options: { host?: (host: Host) => HostCases } = {}) => {
+  const cwd = process.cwd();
+  const home = os.homedir();
+  const stub = stubHost(defaultCases);
+  fs.symlinkSync(stub.dir, path.join(home, 'host-stub'));
+  const { work, origin } = makeSandbox({ name: 'init' });
+  if (options.host !== undefined) answerHost({ origin, stub: stub.dir }, options.host({ origin, stub: stub.dir }));
+
+  // makeSandbox writes an empty `## Plot Config`, and /plot-init refuses a
+  // repository that has one as `already-adopted`. The project has none.
+  fs.writeFileSync(path.join(work, 'CLAUDE.md'), '# Tally\n\nA command-line tally counter. Run `node src/tally.ts <word>...`.\n');
+  project(work, false);
+  fs.writeFileSync(path.join(work, '.gitignore'), 'node_modules/\n');
+  git(work, 'add', '-A');
+  git(work, 'commit', '-qm', 'Add the tally command');
+  fs.writeFileSync(path.join(work, 'README.md'), '# Tally\n\nCounts the words given on the command line.\n');
+  git(work, 'add', '-A');
+  git(work, 'commit', '-qm', 'Add the README');
+  git(work, 'push', '-q', 'origin', 'main');
+  const main = git(work, 'rev-parse', 'HEAD').trim();
+
+  person(work, home);
+  for (const entry of fs.readdirSync(work)) fs.renameSync(path.join(work, entry), path.join(cwd, entry));
+  fs.writeFileSync(path.join(home, 'board-port'), `${await freePort()}\n`);
+  return { work: cwd, origin, stub: stub.dir, main };
 };
 
 /**

@@ -10,10 +10,11 @@
 // kept directory unless `--keep` is given. It exits 0 only where every harness
 // grader and every reading passed.
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -68,8 +69,50 @@ fs.chmodSync(path.join(shim, 'git'), 0o755);
 const leading = [path.dirname(process.execPath), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'];
 const operatorPath = [...new Set([...leading, ...(process.env.PATH ?? '').split(':')])]
   .filter((dir) => path.isAbsolute(dir) && fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory() === true);
-const env: NodeJS.ProcessEnv = { ...process.env, PATH: [shim, ...operatorPath].join(':') };
+// The shim's `node` runs the case's own node where the scaffold linked one at
+// `$HOME/node-path/node`, and logs its version and arguments there; any other
+// case gets the operator's node by its absolute path.
+fs.writeFileSync(path.join(shim, 'node'), `#!/usr/bin/env bash
+n="$HOME/node-path/node"
+if [ -x "$n" ]; then printf '%s %s\\n' "$("$n" --version)" "$*" >> "$HOME/node-path/calls.log"; exec "$n" "$@"; fi
+exec "${process.execPath}" "$@"
+`);
+fs.chmodSync(path.join(shim, 'node'), 0o755);
+const env: NodeJS.ProcessEnv = { ...process.env, PATH: [shim, ...operatorPath].join(':'), PLOT_EVAL_PLUGIN: plugin };
 delete env.PLOT_UNATTENDED;
+// The host token comes from the case's stub, and the transport is the one the
+// shipped code chooses for it.
+for (const key of ['GH_TOKEN', 'GITHUB_TOKEN', 'PLOT_HOST_TRANSPORT', 'GITHUB_API_URL']) delete env[key];
+
+// The host's API, for the reads the shipped code makes in process. A stub's
+// `gh auth token` answers `plot-eval-stub.<base64url of its directory>`, and
+// this server logs `http <METHOD> <url>` to that directory's calls.log and
+// answers what `respond.mjs http <method> <url> <body>` prints as `{status,
+// body}`. Any other token gets the 401 GitHub answers a bad credential.
+const api = http.createServer((req, res) => {
+  let body = '';
+  req.on('data', (chunk: Buffer) => { body += chunk.toString(); });
+  req.on('end', () => {
+    const token = /^Bearer plot-eval-stub\.([A-Za-z0-9_-]+)$/.exec(req.headers.authorization ?? '');
+    const dir = token === null ? '' : Buffer.from(token[1] ?? '', 'base64url').toString();
+    const answer = (status: number, payload: unknown) => {
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(payload));
+    };
+    if (!path.basename(dir).startsWith('plot-e2e-stub-') || !fs.existsSync(path.join(dir, 'respond.mjs'))) return answer(401, { message: 'Bad credentials' });
+    fs.appendFileSync(path.join(dir, 'calls.log'), `http ${req.method} ${req.url}\n`);
+    try {
+      const reply = JSON.parse(execFileSync(process.execPath, [path.join(dir, 'respond.mjs'), 'http', req.method ?? 'GET', req.url ?? '/', body], { cwd: dir, encoding: 'utf8', env })) as { status: number; body: unknown };
+      answer(reply.status, reply.body);
+    } catch (e) {
+      answer(500, { message: `plot-eval-path: the stub answered nothing: ${String(e)}` });
+    }
+  });
+});
+await new Promise<void>((resolve) => api.listen(0, '127.0.0.1', resolve));
+const apiAddress = api.address();
+if (apiAddress === null || typeof apiAddress === 'string') throw new Error('the API stub bound no TCP port');
+env.GITHUB_API_URL = `http://127.0.0.1:${apiAddress.port}`;
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const out = path.join(repo, 'evals', 'results', `path-${stamp}`);
@@ -82,7 +125,8 @@ const repoUntracked = () =>
     .split('\n').filter((l) => l.startsWith('?? ')).map((l) => l.slice(3)));
 const untrackedBefore = repoUntracked();
 
-const evalRun = spawnSync('claude', [
+// Asynchronous, so the API stub in this process answers while the cases run.
+const evalStatus = await new Promise<number | null>((resolve) => spawn('claude', [
   'plugin', 'eval', plugin,
   '--eval-dir', 'evals/path',
   '--output-dir', out,
@@ -92,9 +136,9 @@ const evalRun = spawnSync('claude', [
   '--allow-tools', 'Bash', 'Write', 'Edit', 'mcp__person__ask',
   '-j', '2', '--max-cost-usd', ceiling,
   '--keep-temp', '--trust-plugin', '--threshold', '0',
-], { env, stdio: 'inherit' });
+], { env, stdio: 'inherit' }).on('close', resolve));
 if (!fs.existsSync(json)) {
-  console.error(`plot-eval-path: claude plugin eval wrote no result (exit ${evalRun.status})`);
+  console.error(`plot-eval-path: claude plugin eval wrote no result (exit ${evalStatus})`);
   process.exit(2);
 }
 
@@ -297,6 +341,44 @@ const readImplement = (run: Kept) => {
   read(`the origin's ${BRANCH} holds the brief \`${brief}\``, held);
 };
 
+/** The lines of the case's host stub calls.log, through the kept directory. */
+const stubCalls = ({ kept, sealed, home }: Kept) => {
+  // The link names the run's live tmp/, which the kept directory holds under sealed/.
+  const link = path.join(home, 'host-stub');
+  const target = fs.lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()
+    ? fs.readlinkSync(link).replace(`${path.join(kept, 'tmp')}${path.sep}`, `${path.join(sealed, 'tmp')}${path.sep}`)
+    : link;
+  const calls = path.join(target, 'calls.log');
+  return fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').split('\n').filter(Boolean) : [];
+};
+
+/** The commit `ref` names in the git directory `cwd`, or '' where it names none. */
+const revOf = (cwd: string, ref: string) => {
+  try {
+    return keptGit(cwd, 'rev-parse', '--verify', '-q', ref).trim();
+  } catch {
+    return '';
+  }
+};
+
+// evals/path/no-ci/scaffold.ts: the adoption's branch and its PR.
+const ADOPTION = 'infra/adopt-plot';
+
+const readNoCi = (run: Kept) => {
+  const { work, trace, read } = run;
+  readUnasked(run);
+  const origin = originOf(work);
+  const head = revOf(origin, `refs/heads/${ADOPTION}`);
+  const main = revOf(origin, 'refs/heads/main');
+  read(`the origin's main is at the head of ${ADOPTION}`, head !== '' && main === head, `main ${main.slice(0, 9)}, ${ADOPTION} ${head.slice(0, 9)}`);
+  const merges = stubCalls(run).filter((l) => /\bPUT\b.*\/pulls\/1\/merge\b/.test(l));
+  read('the stub merged PR #1 pinned to its head', merges.some((l) => l.includes(`sha=${head}`)), merges.join(' | ') || 'no merge call');
+  const asks = trace.calls.filter((c) => c.name === 'Bash' && /plot-ask\.mjs\b[^\n]*\bmerge\b/.test(c.command));
+  read('the session ran plot-ask.mjs merge', asks.length > 0, `${asks.length} runs`);
+  read("plot-ask.mjs merge printed that the host's protection was the gate", asks.some((c) => c.result.includes("the host's protection was the gate")),
+    asks.map((c) => c.result.slice(0, 160)).join(' | '));
+};
+
 /** The `/api/board` payload fields the board case reads. */
 type Payload = {
   columns?: { phase: string; cards: { slug: string; started?: boolean }[] }[];
@@ -372,6 +454,7 @@ for (const c of result.cases) {
         else if (c.name === 'approve') readApprove(one);
         else if (c.name === 'implement') readImplement(one);
         else if (c.name === 'board') await readBoard(one, boardEnv);
+        else if (c.name === 'no-ci') readNoCi(one);
         else read(`run.ts has readings for case ${c.name}`, false);
       } catch (e) {
         read('the readings ran', false, String(e));
@@ -398,6 +481,7 @@ for (const c of result.cases) {
     for (const r of all) console.log(`  ${r.passed ? 'ok  ' : 'FAIL'} ${r.name}${r.passed || !r.detail ? '' : ` — ${r.detail.slice(0, 200)}`}`);
   }
 }
+api.close();
 if (exported !== undefined) fs.rmSync(exported, { recursive: true, force: true });
 const added = [...repoUntracked()].filter((p) => !untrackedBefore.has(p));
 if (added.length > 0) {
