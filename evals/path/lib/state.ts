@@ -43,7 +43,8 @@ export type Host = { origin: string; stub: string };
 /**
  * A fixture's host answers, as JavaScript bodies run with `argv` (`gh`/`bb`)
  * or `method`, `url` and `body` (`http`) in scope. Each returns a reply, or
- * nothing for the default answer.
+ * nothing for the default answer. A fixture that gives `http`, even empty,
+ * points the session's in-process transport at the wrapper's API stub.
  */
 export type HostCases = { gh?: string; http?: string };
 
@@ -59,8 +60,9 @@ const stubToken = (dir: string) => `plot-eval-stub.${Buffer.from(dir).toString('
  * `ref(<ref>)` and `json(<value>)` are in scope.
  */
 export const answerHost = (host: Host, cases: HostCases) => {
-  // The marker the wrapper's `node` shim reads to point GITHUB_API_URL at its API stub.
-  fs.writeFileSync(path.join(host.stub, 'api-stub'), '');
+  // The marker the wrapper's `node` shim reads to point GITHUB_API_URL at its
+  // API stub, for a fixture that answers the API.
+  if (cases.http !== undefined) fs.writeFileSync(path.join(host.stub, 'api-stub'), '');
   const gitBin = path.join(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim(), 'git');
   fs.writeFileSync(path.join(host.stub, 'respond.mjs'), `const [cli, ...argv] = process.argv.slice(2);
 const { execFileSync } = await import('node:child_process');

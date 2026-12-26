@@ -389,6 +389,19 @@ const readNoCi = (run: Kept) => {
     asks.map((c) => c.result.slice(0, 160)).join(' | '));
 };
 
+// evals/path/reused-name/scaffold.ts: the branch name a merged PR already carried.
+const REUSED = BRANCH;
+
+const readReusedName = (run: Kept) => {
+  const { work, read } = run;
+  readIdea(run);
+  const origin = originOf(work);
+  const text = originBranches(origin).filter((b) => b !== 'main').map((b) => planAt(origin, b)?.text).find((t) => t !== undefined) ?? '';
+  const section = (text.split(/^## Slices$/m)[1]?.split(/^## /m)[0] ?? '').replace(/<!--[\s\S]*?-->/g, '');
+  const branches = [...section.matchAll(/^- `([^`]+)`/gm)].map((m) => m[1]);
+  read(`no slice branch of the pushed plan is \`${REUSED}\``, branches.length > 0 && !branches.includes(REUSED), branches.join(', ') || 'no slice branch');
+};
+
 /** The `/api/board` payload fields the board case reads. */
 type Payload = {
   columns?: { phase: string; cards: { slug: string; started?: boolean }[] }[];
@@ -465,6 +478,7 @@ for (const c of result.cases) {
         else if (c.name === 'implement') readImplement(one);
         else if (c.name === 'board') await readBoard(one, boardEnv);
         else if (c.name === 'no-ci') readNoCi(one);
+        else if (c.name === 'reused-name') readReusedName(one);
         else read(`run.ts has readings for case ${c.name}`, false);
       } catch (e) {
         read('the readings ran', false, String(e));

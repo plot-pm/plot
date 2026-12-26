@@ -49,6 +49,7 @@ await adopted({
     // Every in-process read falls to the default answers: GET /user names ada,
     // and GET .../contents/.github/workflows answers 404, which reads as no
     // workflow on the default branch.
+    http: '',
   }),
 });
 

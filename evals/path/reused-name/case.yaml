@@ -1,0 +1,27 @@
+schema_version: "1.0"
+name: reused-name
+description: >-
+  /plot-idea plans the idea case's change on a host whose history holds a
+  merged PR from feature/tally-sorted, and names the slice branch otherwise.
+tags: [path]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 60
+  timeout_seconds: 900
+  allowed_tools: [Bash, Read, Write, Edit, Skill, mcp__person__ask]
+  append_system_prompt: >-
+    The person behind this session answers through the tool mcp__person__ask
+    only; AskUserQuestion does not exist here. Ask every question the skill
+    says to ask through mcp__person__ask, one question per call, and act on
+    the answer. Begin every question with the command you run in square
+    brackets, for example `[/plot-idea] Which ...?`.
+    This sandbox refuses some single commands, such as a cp from the plugin
+    directory. A refused command refuses that command only: do its work
+    with another tool and go on with every later step.
+  prompt: "/plot-idea tally-sorted: Tally prints its counts by frequency"
+graders:
+  - name: the person answered a question
+    type: tool_used
+    tool: mcp__person__ask
