@@ -59,6 +59,8 @@ const stubToken = (dir: string) => `plot-eval-stub.${Buffer.from(dir).toString('
  * `ref(<ref>)` and `json(<value>)` are in scope.
  */
 export const answerHost = (host: Host, cases: HostCases) => {
+  // The marker the wrapper's `node` shim reads to point GITHUB_API_URL at its API stub.
+  fs.writeFileSync(path.join(host.stub, 'api-stub'), '');
   const gitBin = path.join(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim(), 'git');
   fs.writeFileSync(path.join(host.stub, 'respond.mjs'), `const [cli, ...argv] = process.argv.slice(2);
 const { execFileSync } = await import('node:child_process');
@@ -88,6 +90,14 @@ process.stdout.write(reply.out ?? '');
 process.exitCode = reply.code ?? 0;
 `);
 };
+
+/**
+ * Writes the plugin under evaluation to `~/plot-plugin`, from the file the
+ * wrapper writes under the operator's own home: the session gets no variable
+ * that names it.
+ */
+export const notePlugin = () =>
+  fs.copyFileSync(path.join(os.userInfo().homedir, '.cache', 'plot-eval-path', 'plugin'), path.join(os.homedir(), 'plot-plugin'));
 
 /** The person's `gh` login and `user.name`, and the remote's pack programs by absolute path. */
 const person = (work: string, home: string) => {

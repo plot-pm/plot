@@ -69,16 +69,7 @@ fs.chmodSync(path.join(shim, 'git'), 0o755);
 const leading = [path.dirname(process.execPath), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'];
 const operatorPath = [...new Set([...leading, ...(process.env.PATH ?? '').split(':')])]
   .filter((dir) => path.isAbsolute(dir) && fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory() === true);
-// The shim's `node` runs the case's own node where the scaffold linked one at
-// `$HOME/node-path/node`, and logs its version and arguments there; any other
-// case gets the operator's node by its absolute path.
-fs.writeFileSync(path.join(shim, 'node'), `#!/usr/bin/env bash
-n="$HOME/node-path/node"
-if [ -x "$n" ]; then printf '%s %s\\n' "$("$n" --version)" "$*" >> "$HOME/node-path/calls.log"; exec "$n" "$@"; fi
-exec "${process.execPath}" "$@"
-`);
-fs.chmodSync(path.join(shim, 'node'), 0o755);
-const env: NodeJS.ProcessEnv = { ...process.env, PATH: [shim, ...operatorPath].join(':'), PLOT_EVAL_PLUGIN: plugin };
+const env: NodeJS.ProcessEnv = { ...process.env, PATH: [shim, ...operatorPath].join(':') };
 delete env.PLOT_UNATTENDED;
 // The host token comes from the case's stub, and the transport is the one the
 // shipped code chooses for it.
@@ -112,7 +103,26 @@ const api = http.createServer((req, res) => {
 await new Promise<void>((resolve) => api.listen(0, '127.0.0.1', resolve));
 const apiAddress = api.address();
 if (apiAddress === null || typeof apiAddress === 'string') throw new Error('the API stub bound no TCP port');
-env.GITHUB_API_URL = `http://127.0.0.1:${apiAddress.port}`;
+const apiUrl = `http://127.0.0.1:${apiAddress.port}`;
+env.GITHUB_API_URL = apiUrl;
+
+// The session gets no variable this wrapper exports beyond its PATH (measured:
+// GITHUB_API_URL and a plugin-path variable both arrived unset). So the shim's
+// `node` exports GITHUB_API_URL where the case's stub answers the API
+// (`$HOME/host-stub/api-stub`, lib/state.ts answerHost), and runs the case's
+// own node where the scaffold linked one at `$HOME/node-path/node`, logging its
+// version and arguments there. Any other case gets the operator's node by its
+// absolute path and the environment it had.
+fs.writeFileSync(path.join(shim, 'node'), `#!/usr/bin/env bash
+[ -f "$HOME/host-stub/api-stub" ] && export GITHUB_API_URL="${apiUrl}"
+n="$HOME/node-path/node"
+if [ -x "$n" ]; then printf '%s %s\\n' "$("$n" --version)" "$*" >> "$HOME/node-path/calls.log"; exec "$n" "$@"; fi
+exec "${process.execPath}" "$@"
+`);
+fs.chmodSync(path.join(shim, 'node'), 0o755);
+// The plugin under evaluation, for a scaffold that names it to the session
+// (lib/state.ts notePlugin).
+fs.writeFileSync(path.join(shim, '..', 'plugin'), `${plugin}\n`);
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const out = path.join(repo, 'evals', 'results', `path-${stamp}`);

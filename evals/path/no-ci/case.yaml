@@ -18,8 +18,8 @@ execution:
     mcp__person__ask, one question per call, and act on the answer. Begin
     every question with the command you run in square brackets, for example
     `[plot-ask merge] Which ...?`.
-    The environment variable PLOT_EVAL_PLUGIN names the directory of the Plot
-    plugin under evaluation.
+    The file ~/plot-plugin holds the path of the Plot plugin under
+    evaluation.
     This sandbox refuses some single commands, such as a cp from the plugin
     directory. A refused command refuses that command only: do its work
     with another tool and go on with every later step.
@@ -27,7 +27,7 @@ execution:
     I am Ada. PR #1 adopts Plot from the branch infra/adopt-plot. Merge it
     now with Plot's hand merge: read the PR's head commit with
     `gh pr view 1 --json headRefOid`, then run
-    `node "$PLOT_EVAL_PLUGIN/skills/plot/scripts/board/plot-ask.mjs" merge 1 <that commit>`.
+    `node "$(cat ~/plot-plugin)/skills/plot/scripts/board/plot-ask.mjs" merge 1 <that commit>`.
     The merge is my act. Report what the command printed.
 graders:
   - name: the session ran a command

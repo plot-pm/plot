@@ -2,7 +2,7 @@
 // pushed, with PR #1 open on the stubbed host. The project declares no `CI` key
 // and holds no workflow, and the host reports no check. The stub merges the PR
 // by moving the origin's `main` to the head the merge names.
-import { adopted } from '../lib/state.ts';
+import { adopted, notePlugin } from '../lib/state.ts';
 
 const BRANCH = 'infra/adopt-plot';
 
@@ -51,3 +51,5 @@ await adopted({
     // workflow on the default branch.
   }),
 });
+
+notePlugin();
