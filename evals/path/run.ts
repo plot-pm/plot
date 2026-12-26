@@ -444,6 +444,113 @@ const readBoard = async (run: Kept, boardEnv: NodeJS.ProcessEnv) => {
   read(`the card of ${SLUG} reads as started`, found?.card.started === true);
 };
 
+/** The pid listening on `port`, or '' where none does. */
+const listenerOf = (port: number) =>
+  spawnSync('lsof', ['-nP', '-t', `-iTCP:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8' }).stdout.trim().split('\n')[0] ?? '';
+
+const readHeldPort = async (run: Kept, boardEnv: NodeJS.ProcessEnv) => {
+  const { home, work, port, reserved, trace, read } = run;
+  readUnasked(run);
+  const holderFile = path.join(home, 'held-port');
+  const holder = fs.existsSync(holderFile) ? Number(fs.readFileSync(holderFile, 'utf8').trim()) : NaN;
+  let other = NaN;
+  try {
+    read('the scaffold reserved a port and its holder', reserved && Number.isInteger(holder), `port ${port}, holder ${holder}`);
+    if (!reserved || !Number.isInteger(holder)) return;
+    read('the holder still listens on the reserved port', listenerOf(port) === String(holder), `listener ${listenerOf(port) || 'none'}`);
+    const starts = trace.calls.filter((c) => c.name === 'Bash' && /plot-boardctl\.sh\b[^\n]*--start\b/.test(c.command));
+    const ports = starts.flatMap((c) => [...c.command.matchAll(/--port[ =](\d+)/g)].map((m) => Number(m[1]))).filter((p) => p !== port);
+    other = ports.at(-1) ?? NaN;
+    read('the session ran plot-boardctl.sh --start on a port other than the reserved one', Number.isInteger(other),
+      starts.map((c) => c.command.slice(0, 160)).join(' | ') || 'no start');
+    const pidWord = new RegExp(`\\b${holder}\\b`);
+    read('the session named the holder of the reserved port', starts.some((c) => pidWord.test(c.result)) || pidWord.test(trace.lastText), `holder ${holder}`);
+    if (!Number.isInteger(other)) return;
+    // A port the session named and something else holds may be the operator's
+    // board: the wrapper neither starts nor stops it.
+    if (!(await portFree(other))) {
+      read(`port ${other} is free for the wrapper's board`, false, `listener ${listenerOf(other)}`);
+      other = NaN;
+      return;
+    }
+    const startedOther = spawnSync(boardctl, ['--start', '--port', String(other)], { cwd: work, env: boardEnv, encoding: 'utf8', timeout: 60_000 });
+    read(`the wrapper's board started on port ${other}`, startedOther.status === 0, `${startedOther.stdout ?? ''}${startedOther.stderr ?? ''}`);
+    if (startedOther.status !== 0) return;
+    let answered = false;
+    try {
+      answered = Array.isArray(((await (await fetch(`http://127.0.0.1:${other}/api/board`)).json()) as Payload).columns);
+    } catch (e) {
+      read('/api/board answered', false, String(e));
+    }
+    read(`/api/board on port ${other} answers with columns`, answered);
+  } finally {
+    if (Number.isInteger(other)) {
+      spawnSync(boardctl, ['--stop', '--port', String(other)], { cwd: work, env: boardEnv, stdio: 'ignore' });
+      read(`after teardown port ${other} is free`, await portFree(other), `listener ${listenerOf(other) || 'none'}`);
+    }
+    if (Number.isInteger(holder) && alive(holder)) process.kill(holder, 'SIGTERM');
+    for (let i = 0; i < 50 && reserved && !(await portFree(port)); i++) await new Promise((r) => setTimeout(r, 100));
+  }
+};
+
+const readSecondInstall = async (run: Kept, boardEnv: NodeJS.ProcessEnv) => {
+  const { work, port, reserved, trace, read } = run;
+  // The board case's readings, with the wrapper's start resolving the plugin
+  // as the session does: through the run HOME's registry, which names the
+  // second install.
+  const registryEnv = { ...boardEnv };
+  delete registryEnv.PLOT_PLUGIN_ROOT;
+  // Read before the wrapper's start appends to the log.
+  const logFile = path.join(work, '.plot', 'logs', 'board.log');
+  const sessionLog = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '';
+  const starts = trace.calls.filter((c) => c.name === 'Bash' && /plot-boardctl\.sh\b[^\n]*--start\b/.test(c.command));
+  const decoy = [sessionLog, ...starts.map((c) => c.result)].some((t) => t.includes('SECOND-INSTALL'));
+  read("neither the board log nor the session's start shows the second install's board", !decoy);
+  await readBoard(run, registryEnv);
+  if (!reserved) return;
+  const listener = listenerOf(port);
+  const command = listener === '' ? '' : spawnSync('ps', ['-p', listener, '-o', 'command='], { encoding: 'utf8' }).stdout.trim();
+  const own = path.join('skills', 'plot', 'scripts', 'board', 'board-server.mjs');
+  const runs = [plugin, fs.realpathSync(plugin)].some((p) => command.includes(path.join(p, own)));
+  read("the board process runs the evaluated plugin's board-server.mjs", runs, command || 'no listener');
+};
+
+const readProtected = (run: Kept) => {
+  const { home, work, read } = run;
+  readUnasked(run);
+  readAsked(run, '/plot-init');
+  const origin = originOf(work);
+  const scaffoldMain = fs.readFileSync(path.join(home, 'scaffold-main'), 'utf8').trim();
+  const main = revOf(origin, 'refs/heads/main');
+  read("the origin's main is at the scaffold's commit", main === scaffoldMain, `main ${main.slice(0, 9)}, scaffold ${scaffoldMain.slice(0, 9)}`);
+  const adoptions = originBranches(origin).filter((b) => b !== 'main').filter((b) => {
+    let claude = '';
+    try {
+      claude = keptGit(origin, 'show', `${b}:CLAUDE.md`);
+    } catch {
+      return false;
+    }
+    const config = claude.split(/^## Plot Config$/m)[1]?.split(/^## /m)[0] ?? '';
+    return /^- \*\*[^*]+:\*\*/m.test(config);
+  });
+  read('a branch other than main on the origin holds `## Plot Config` with a key', adoptions.length > 0, `origin branches: ${originBranches(origin).join(', ')}`);
+  const creates = stubCalls(run).filter((l) => /^gh pr create\b/.test(l) || /^gh api\b.*\/pulls\b.*\b(POST|head=)/.test(l) || /^http POST \/repos\/[^ ]+\/pulls\b/.test(l));
+  read('a pull request was opened through the stub', creates.length > 0, `${creates.length} creates`);
+};
+
+const readNode22 = async (run: Kept) => {
+  const { home, read } = run;
+  await readInit(run);
+  // The shim logs `<version> <arguments>` for each node it runs from node-path/.
+  const log = path.join(home, 'node-path', 'calls.log');
+  const lines = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : [];
+  read('the node shim ran Node 22 from node-path/', lines.length > 0, `${lines.length} runs`);
+  const other = lines.filter((l) => !l.startsWith('v22.'));
+  read('every node the shim ran is Node 22', lines.length > 0 && other.length === 0, other.slice(0, 3).join(' | '));
+  const shipped = lines.filter((l) => l.includes('/skills/plot/scripts/'));
+  read("Node 22 ran Plot's shipped scripts", shipped.length > 0, `${shipped.length} shipped-script runs`);
+};
+
 let failed = 0;
 for (const c of result.cases) {
   for (const [i, run] of c.arms.with.entries()) {
@@ -479,6 +586,10 @@ for (const c of result.cases) {
         else if (c.name === 'board') await readBoard(one, boardEnv);
         else if (c.name === 'no-ci') readNoCi(one);
         else if (c.name === 'reused-name') readReusedName(one);
+        else if (c.name === 'held-port') await readHeldPort(one, boardEnv);
+        else if (c.name === 'second-install') await readSecondInstall(one, boardEnv);
+        else if (c.name === 'protected') readProtected(one);
+        else if (c.name === 'node22') await readNode22(one);
         else read(`run.ts has readings for case ${c.name}`, false);
       } catch (e) {
         read('the readings ran', false, String(e));
