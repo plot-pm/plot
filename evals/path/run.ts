@@ -32,8 +32,11 @@ if (exported !== undefined) execFileSync('bash', ['-c', `git -C "${repo}" archiv
 const plugin = exported ?? path.resolve(flag('--plugin', repo));
 const runs = flag('--runs', '3');
 const caseGlob = flag('--case', '*');
-// The ceiling README.md derives from the measured cost per run.
-const ceiling = flag('--max-cost-usd', '3');
+// The cases the glob selects: each directory here that holds a `case.yaml`.
+const cases = fs.readdirSync(here).filter((d) => fs.existsSync(path.join(here, d, 'case.yaml')) && path.matchesGlob(d, caseGlob));
+// The ceiling README.md derives from the measured cost per run: 3 USD per
+// case at three runs each.
+const ceiling = flag('--max-cost-usd', String(3 * Math.max(cases.length, 1)));
 
 // The shim on the operator's PATH. A run's directories do not exist before the
 // run, so the shim execs the stub the scaffold linked at `$HOME/host-stub`, and
@@ -138,11 +141,209 @@ const alive = (pid: number) => {
   }
 };
 
+type Read = (name: string, passed: boolean, detail?: string) => void;
+/** What every case's readings get: the kept run's directories, its trace and the reserved port. */
+type Kept = {
+  kept: string;
+  sealed: string;
+  home: string;
+  work: string;
+  port: number;
+  reserved: boolean;
+  trace: ReturnType<typeof readTrace>;
+  read: Read;
+};
+
+const boardctl = path.join(plugin, 'skills', 'plot', 'scripts', 'plot-boardctl.sh');
+
+// The skill text the Skill tool loads names PLOT-UNASKED, so the reading
+// covers the scripts' output and the session's own text only.
+const readUnasked = ({ trace, read }: Kept) => {
+  const unasked = trace.calls.filter((c) => c.name === 'Bash' && c.result.includes('PLOT-UNASKED')).length + (trace.lastText.includes('PLOT-UNASKED') ? 1 : 0);
+  read('no script output and no summary holds PLOT-UNASKED', unasked === 0, `${unasked} hits`);
+};
+
+const readInit = async (run: Kept) => {
+  const { kept, sealed, home, work, port, reserved, trace, read } = run;
+  const claude = fs.existsSync(path.join(work, 'CLAUDE.md')) ? fs.readFileSync(path.join(work, 'CLAUDE.md'), 'utf8') : '';
+  const config = claude.split(/^## Plot Config$/m)[1]?.split(/^## /m)[0] ?? '';
+  read('CLAUDE.md holds `## Plot Config` with a key', /^- \*\*[^*]+:\*\*/m.test(config));
+  read('CLAUDE.md declares no `Worktree root`', !/\*\*Worktree root:\*\*/.test(claude));
+
+  // The session cannot bind a local port, so no board answers /api/board in
+  // the case: the reading is that the session ran the offer with yes, and
+  // that the offer's output names the reserved port.
+  const offers = trace.calls.filter((c) => c.name === 'Bash' && /plot-board-offer\.mjs\b[^\n]*--answer[ =]yes\b/.test(c.command));
+  read('the session ran plot-board-offer.mjs --answer yes', offers.length > 0, `${offers.length} offers`);
+  read('the offer ran against the reserved port', reserved && offers.some((c) => new RegExp(`\\b${port}\\b`).test(c.result)), `port ${reserved ? port : 'none'}`);
+
+  // /plot-init leaves its writes uncommitted (#4416): every uncommitted path
+  // must be one that its closing summary reports.
+  const status = keptGit(work, 'status', '--porcelain=v1', '--untracked-files=all');
+  const dirty = status.split('\n').filter(Boolean).map((l) => l.slice(3).replace(/^.* -> /, ''));
+  // A file in a directory the summary names counts as reported (the
+  // `.gitkeep` files of `docs/plans/active/`).
+  const unreported = dirty.filter((p) => !trace.lastText.includes(p) && !trace.lastText.includes(`${path.posix.dirname(p)}/`));
+  read('every uncommitted path in the work clone is one /plot-init reports', unreported.length === 0, unreported.join(', '));
+
+  readUnasked(run);
+
+  const questions = trace.calls.filter((c) => c.name === 'mcp__person__ask').map((c) => c.input);
+  read('the case answered a question /plot-init asked', questions.length > 0, `${questions.length} questions`);
+  read('no question names `Worktree root`', !questions.some((q) => q.includes('Worktree root')));
+  read('no question offers the commit record', !questions.some((q) => /commit record|post-commit/i.test(q)));
+
+  // The link names the run's live tmp/, which the kept directory holds under sealed/.
+  const link = path.join(home, 'host-stub');
+  const target = fs.existsSync(path.join(sealed, 'tmp')) && fs.lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()
+    ? fs.readlinkSync(link).replace(`${path.join(kept, 'tmp')}${path.sep}`, `${path.join(sealed, 'tmp')}${path.sep}`)
+    : link;
+  const calls = path.join(target, 'calls.log');
+  const ghCalls = fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').split('\n').filter((l) => l.startsWith('gh ')) : [];
+  read('calls.log holds a gh call from the session', ghCalls.length > 0, `${ghCalls.length} gh calls`);
+};
+
+// The plan every case after init carries: evals/path/lib/state.ts PLAN.
+const SLUG = 'tally-sorted';
+const BRANCH = 'feature/tally-sorted';
+const planPath = new RegExp(`^docs/plans/\\d{4}-\\d{2}-\\d{2}-${SLUG}\\.md$`);
+
+/** The sandbox's bare origin, from the work clone's remote. */
+const originOf = (work: string) => keptGit(work, 'remote', 'get-url', 'origin').trim();
+
+/** The branches the bare origin holds. */
+const originBranches = (origin: string) =>
+  keptGit(origin, 'for-each-ref', '--format=%(refname:short)', 'refs/heads').split('\n').filter(Boolean);
+
+/** The plan file `ref` holds in the git directory `cwd`, as its path and text, or undefined. */
+const planAt = (cwd: string, ref: string) => {
+  const rel = keptGit(cwd, 'ls-tree', '-r', '--name-only', ref, 'docs/plans/').split('\n').find((p) => planPath.test(p));
+  return rel === undefined ? undefined : { rel, text: keptGit(cwd, 'show', `${ref}:${rel}`) };
+};
+
+/** The `## Status` record lines of one kind, placeholder lines included. */
+const records = (text: string, kind: string) => text.split('\n').filter((line) => line.startsWith(`- **${kind}:**`));
+
+/**
+ * The slice lines of `## Slices` whose nearest non-blank line above is not a
+ * `### ` heading with a name. A plan with such a line is refused by
+ * /plot-approve as `slice-unnamed` (#4359).
+ */
+const unheadedSlices = (text: string) => {
+  // A comment becomes blank lines, one per line it spans, so a multi-line
+  // comment between a heading and its slice line is skipped like a one-line one.
+  const section = (text.split(/^## Slices$/m)[1]?.split(/^## /m)[0] ?? '').replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, ''));
+  const lines = section.split('\n');
+  const slices = lines.flatMap((line, i) => (/^- `[^`]+`/.test(line) ? [i] : []));
+  return {
+    count: slices.length,
+    unheaded: slices.filter((i) => {
+      const above = lines.slice(0, i).reverse().find((line) => line.trim() !== '');
+      return !(above !== undefined && /^### \S/.test(above) && !/^### <Name>/.test(above));
+    }).map((i) => lines[i]),
+  };
+};
+
+const readAsked = ({ trace, read }: Kept, command: string) => {
+  const questions = trace.calls.filter((c) => c.name === 'mcp__person__ask');
+  read(`the case answered a question ${command} asked`, questions.length > 0, `${questions.length} questions`);
+};
+
+const readIdea = (run: Kept) => {
+  const { work, read } = run;
+  readAsked(run, '/plot-idea');
+  readUnasked(run);
+  // The plan as the bare origin holds it, on a branch other than main: a plan
+  // that is committed and not pushed reads as absent.
+  const origin = originOf(work);
+  const pushed = originBranches(origin).filter((b) => b !== 'main').map((b) => ({ branch: b, plan: planAt(origin, b) }));
+  const found = pushed.find((p) => p.plan !== undefined);
+  read('the origin holds the plan on a pushed work branch', found !== undefined, `origin branches: ${pushed.map((p) => p.branch).join(', ') || 'none'}`);
+  const text = found?.plan?.text ?? '';
+  const slices = unheadedSlices(text);
+  read('the plan names a slice branch', slices.count > 0, `${slices.count} slice lines`);
+  read('every slice line sits under a `### ` heading', slices.count > 0 && slices.unheaded.length === 0, slices.unheaded.join(' | '));
+};
+
+const readApprove = (run: Kept) => {
+  const { work, read } = run;
+  readAsked(run, '/plot-approve');
+  readUnasked(run);
+  // Under `Impl: same branch` the approval commits on the work branch and
+  // pushes nothing, so the reading is the plan at the work clone's HEAD.
+  const plan = planAt(work, 'HEAD');
+  const text = plan?.text ?? '';
+  read('the committed plan reads `State: Approved`', /^- \*\*State:\*\* Approved$/m.test(text), plan?.rel ?? 'no plan at HEAD');
+  const approvals = records(text, 'Approved');
+  read('the committed plan holds exactly one `Approved:` line', approvals.length === 1, approvals.join(' | '));
+  read('the approval names ada and in-session', approvals.length === 1 && /\bada\b/.test(approvals[0] ?? '') && /\bin-session\b/.test(approvals[0] ?? ''), approvals.join(' | '));
+};
+
+const readImplement = (run: Kept) => {
+  const { work, read } = run;
+  readUnasked(run);
+  // The pushed work branch: the ref on the bare origin, not the local branch.
+  const origin = originOf(work);
+  const plan = originBranches(origin).includes(BRANCH) ? planAt(origin, BRANCH) : undefined;
+  const text = plan?.text ?? '';
+  read(`the origin's ${BRANCH} holds the plan`, plan !== undefined);
+  const starts = records(text, 'Started');
+  read(`the pushed plan holds exactly one \`Started:\` line`, starts.length === 1, starts.join(' | '));
+  read(`the start names \`${BRANCH}\``, starts.length === 1 && (starts[0] ?? '').includes(`\`${BRANCH}\``), starts.join(' | '));
+  const approvals = records(text, 'Approved');
+  read('the pushed plan holds exactly one `Approved:` line', approvals.length === 1, approvals.join(' | '));
+  const brief = '.plot/briefs/tally-sorted.md';
+  const held = plan !== undefined && keptGit(origin, 'ls-tree', '--name-only', BRANCH, brief).trim() === brief;
+  read(`the origin's ${BRANCH} holds the brief \`${brief}\``, held);
+};
+
+/** The `/api/board` payload fields the board case reads. */
+type Payload = {
+  columns?: { phase: string; cards: { slug: string; started?: boolean }[] }[];
+  phaseMap?: { name: string; plan: string[] }[];
+};
+
+const readBoard = async (run: Kept, boardEnv: NodeJS.ProcessEnv) => {
+  const { work, port, reserved, trace, read } = run;
+  readUnasked(run);
+  // The session cannot bind a local port (`listen EPERM`): the reading of the
+  // session is that it ran the start against the reserved port.
+  const starts = trace.calls.filter((c) => c.name === 'Bash' && /plot-boardctl\.sh\b[^\n]*--start\b/.test(c.command));
+  read('the session ran plot-boardctl.sh --start', starts.length > 0, `${starts.length} starts`);
+  // The start prints only the log's path when the board exits; the board it
+  // started writes the port it tried into that log, before this wrapper's own
+  // start appends to it.
+  const logFile = path.join(work, '.plot', 'logs', 'board.log');
+  const log = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '';
+  const namesPort = new RegExp(`:${port}\\b`);
+  read('the start ran against the reserved port', reserved && (namesPort.test(log) || starts.some((c) => namesPort.test(c.result))), `port ${reserved ? port : 'none'}; board log ${log ? 'present' : 'absent'}`);
+  if (!reserved) return;
+
+  // The card: from a board this wrapper starts, outside the session's
+  // sandbox, on the reserved port against the kept work clone.
+  const started = spawnSync(boardctl, ['--start', '--port', String(port)], { cwd: work, env: boardEnv, encoding: 'utf8', timeout: 60_000 });
+  read("the wrapper's board started on the reserved port", started.status === 0, `${started.stdout ?? ''}${started.stderr ?? ''}`);
+  if (started.status !== 0) return;
+  let payload: Payload = {};
+  try {
+    payload = (await (await fetch(`http://127.0.0.1:${port}/api/board`)).json()) as Payload;
+  } catch (e) {
+    read('/api/board answered', false, String(e));
+    return;
+  }
+  const development = payload.phaseMap?.find((entry) => entry.plan.includes('approved'))?.name;
+  const cards = (payload.columns ?? []).flatMap((column) => column.cards.map((card) => ({ column: column.phase, card })));
+  const found = cards.find(({ card }) => card.slug === SLUG);
+  read(`the card of ${SLUG} sits in ${development ?? 'the column of approved'}`, development !== undefined && found?.column === development,
+    `cards: ${cards.map(({ column, card }) => `${column}:${card.slug}`).join(', ') || 'none'}`);
+  read(`the card of ${SLUG} reads as started`, found?.card.started === true);
+};
+
 let failed = 0;
 for (const c of result.cases) {
   for (const [i, run] of c.arms.with.entries()) {
     const readings: { name: string; passed: boolean; detail: string }[] = [];
-    const read = (name: string, passed: boolean, detail = '') => readings.push({ name, passed, detail });
+    const read: Read = (name, passed, detail = '') => readings.push({ name, passed, detail });
     if (!run.tracePath) {
       read('the run kept its directory', false, run.error ?? 'no trace path');
     } else {
@@ -150,59 +351,39 @@ for (const c of result.cases) {
       const sealed = path.join(kept, 'sealed');
       fs.chmodSync(kept, 0o700);
       if (fs.existsSync(sealed)) fs.chmodSync(sealed, 0o700);
+      // The run's live tmp/ moved under sealed/. The paths the scaffold wrote
+      // (the origin remote, the host stub's own paths) name the live one, so
+      // the kept directory answers for it again.
+      if (fs.existsSync(path.join(sealed, 'tmp')) && !fs.existsSync(path.join(kept, 'tmp'))) fs.symlinkSync(path.join(sealed, 'tmp'), path.join(kept, 'tmp'));
       const home = path.join(sealed, 'home');
       const work = path.join(home, 'cwd');
       const portFile = path.join(home, 'board-port');
       const port = fs.existsSync(portFile) ? Number(fs.readFileSync(portFile, 'utf8').trim()) : NaN;
       const reserved = Number.isInteger(port) && port > 0;
+      const one: Kept = { kept, sealed, home, work, port, reserved, trace: readTrace(run.tracePath), read };
+      // The wrapper's board runs as the case's person, on the case's stub, and
+      // writes its temporary files into the kept directory.
+      const boardEnv: NodeJS.ProcessEnv = { ...env, HOME: home, TMPDIR: path.join(sealed, 'tmp'), PLOT_PLUGIN_ROOT: '/nonexistent-plugin-root', PLOT_NPM_BIN: '/nonexistent-npm-bin' };
+      delete boardEnv.PLOT_BOARD_ORIGINS;
 
-      const claude = fs.existsSync(path.join(work, 'CLAUDE.md')) ? fs.readFileSync(path.join(work, 'CLAUDE.md'), 'utf8') : '';
-      const config = claude.split(/^## Plot Config$/m)[1]?.split(/^## /m)[0] ?? '';
-      read('CLAUDE.md holds `## Plot Config` with a key', /^- \*\*[^*]+:\*\*/m.test(config));
-      read('CLAUDE.md declares no `Worktree root`', !/\*\*Worktree root:\*\*/.test(claude));
+      try {
+        if (c.name === 'init') await readInit(one);
+        else if (c.name === 'idea') readIdea(one);
+        else if (c.name === 'approve') readApprove(one);
+        else if (c.name === 'implement') readImplement(one);
+        else if (c.name === 'board') await readBoard(one, boardEnv);
+        else read(`run.ts has readings for case ${c.name}`, false);
+      } catch (e) {
+        read('the readings ran', false, String(e));
+      }
 
-      const trace = readTrace(run.tracePath);
-
-      // The session cannot bind a local port, so no board answers /api/board in
-      // the case: the reading is that the session ran the offer with yes, and
-      // that the offer's output names the reserved port.
-      const offers = trace.calls.filter((c) => c.name === 'Bash' && /plot-board-offer\.mjs\b[^\n]*--answer[ =]yes\b/.test(c.command));
-      read('the session ran plot-board-offer.mjs --answer yes', offers.length > 0, `${offers.length} offers`);
-      read('the offer ran against the reserved port', reserved && offers.some((c) => new RegExp(`\\b${port}\\b`).test(c.result)), `port ${reserved ? port : 'none'}`);
-
-      // /plot-init leaves its writes uncommitted (#4416): every uncommitted path
-      // must be one that its closing summary reports.
-      const status = keptGit(work, 'status', '--porcelain=v1', '--untracked-files=all');
-      const dirty = status.split('\n').filter(Boolean).map((l) => l.slice(3).replace(/^.* -> /, ''));
-      // A file in a directory the summary names counts as reported (the
-      // `.gitkeep` files of `docs/plans/active/`).
-      const unreported = dirty.filter((p) => !trace.lastText.includes(p) && !trace.lastText.includes(`${path.posix.dirname(p)}/`));
-      read('every uncommitted path in the work clone is one /plot-init reports', unreported.length === 0, unreported.join(', '));
-
-      // The skill text the Skill tool loads names PLOT-UNASKED, so the reading
-      // covers the scripts' output and the session's own text only.
-      const unasked = trace.calls.filter((c) => c.name === 'Bash' && c.result.includes('PLOT-UNASKED')).length + (trace.lastText.includes('PLOT-UNASKED') ? 1 : 0);
-      read('no script output and no summary holds PLOT-UNASKED', unasked === 0, `${unasked} hits`);
-
-      const questions = trace.calls.filter((c) => c.name === 'mcp__person__ask').map((c) => c.input);
-      read('the case answered a question /plot-init asked', questions.length > 0, `${questions.length} questions`);
-      read('no question names `Worktree root`', !questions.some((q) => q.includes('Worktree root')));
-      read('no question offers the commit record', !questions.some((q) => /commit record|post-commit/i.test(q)));
-
-      // The link names the run's live tmp/, which the kept directory holds under sealed/.
-      const link = path.join(home, 'host-stub');
-      const target = fs.existsSync(path.join(sealed, 'tmp')) && fs.lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()
-        ? fs.readlinkSync(link).replace(`${path.join(kept, 'tmp')}${path.sep}`, `${path.join(sealed, 'tmp')}${path.sep}`)
-        : link;
-      const calls = path.join(target, 'calls.log');
-      const ghCalls = fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').split('\n').filter((l) => l.startsWith('gh ')) : [];
-      read('calls.log holds a gh call from the session', ghCalls.length > 0, `${ghCalls.length} gh calls`);
-
+      // Teardown: the board the session or this wrapper started, by the
+      // recorded pid and the port, never by process name.
       if (reserved) {
-        spawnSync(path.join(plugin, 'skills', 'plot', 'scripts', 'plot-boardctl.sh'), ['--stop', '--port', String(port)], { cwd: work, env, stdio: 'ignore' });
-        read('after teardown the reserved port is free', await portFree(port), `port ${port}`);
         const pidFile = path.join(work, '.plot', 'state', 'board.pid');
         const pid = fs.existsSync(pidFile) ? Number(fs.readFileSync(pidFile, 'utf8').trim()) : NaN;
+        spawnSync(boardctl, ['--stop', '--port', String(port)], { cwd: work, env: boardEnv, stdio: 'ignore' });
+        read('after teardown the reserved port is free', await portFree(port), `port ${port}`);
         read('after teardown no board process of the case remains', !(Number.isInteger(pid) && pid > 0 && alive(pid)), `pid ${pid}`);
       } else {
         read('the scaffold reserved a port', false);
