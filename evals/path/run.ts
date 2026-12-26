@@ -32,8 +32,11 @@ if (exported !== undefined) execFileSync('bash', ['-c', `git -C "${repo}" archiv
 const plugin = exported ?? path.resolve(flag('--plugin', repo));
 const runs = flag('--runs', '3');
 const caseGlob = flag('--case', '*');
-// The ceiling README.md derives from the measured cost per run.
-const ceiling = flag('--max-cost-usd', '3');
+// The cases the glob selects: each directory here that holds a `case.yaml`.
+const cases = fs.readdirSync(here).filter((d) => fs.existsSync(path.join(here, d, 'case.yaml')) && path.matchesGlob(d, caseGlob));
+// The ceiling README.md derives from the measured cost per run: 3 USD per
+// case at three runs each.
+const ceiling = flag('--max-cost-usd', String(3 * Math.max(cases.length, 1)));
 
 // The shim on the operator's PATH. A run's directories do not exist before the
 // run, so the shim execs the stub the scaffold linked at `$HOME/host-stub`, and
@@ -227,12 +230,15 @@ const records = (text: string, kind: string) => text.split('\n').filter((line) =
  * /plot-approve as `slice-unnamed` (#4359).
  */
 const unheadedSlices = (text: string) => {
-  const lines = (text.split(/^## Slices$/m)[1]?.split(/^## /m)[0] ?? '').split('\n');
+  // A comment becomes blank lines, one per line it spans, so a multi-line
+  // comment between a heading and its slice line is skipped like a one-line one.
+  const section = (text.split(/^## Slices$/m)[1]?.split(/^## /m)[0] ?? '').replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, ''));
+  const lines = section.split('\n');
   const slices = lines.flatMap((line, i) => (/^- `[^`]+`/.test(line) ? [i] : []));
   return {
     count: slices.length,
     unheaded: slices.filter((i) => {
-      const above = lines.slice(0, i).reverse().find((line) => line.trim() !== '' && !/^<!--.*-->$/.test(line.trim()));
+      const above = lines.slice(0, i).reverse().find((line) => line.trim() !== '');
       return !(above !== undefined && /^### \S/.test(above) && !/^### <Name>/.test(above));
     }).map((i) => lines[i]),
   };
@@ -286,6 +292,9 @@ const readImplement = (run: Kept) => {
   read(`the start names \`${BRANCH}\``, starts.length === 1 && (starts[0] ?? '').includes(`\`${BRANCH}\``), starts.join(' | '));
   const approvals = records(text, 'Approved');
   read('the pushed plan holds exactly one `Approved:` line', approvals.length === 1, approvals.join(' | '));
+  const brief = '.plot/briefs/tally-sorted.md';
+  const held = plan !== undefined && keptGit(origin, 'ls-tree', '--name-only', BRANCH, brief).trim() === brief;
+  read(`the origin's ${BRANCH} holds the brief \`${brief}\``, held);
 };
 
 /** The `/api/board` payload fields the board case reads. */

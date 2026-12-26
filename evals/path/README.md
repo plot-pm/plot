@@ -64,7 +64,7 @@ The rows below measure the four later cases on 2026-12-24. A row against `main` 
 | approve | 3 runs against `6b7614b3b` | 0 of 3 pass: the template's `Approved:` placeholder stays beside the record | $0.30, $0.31, $0.29 | $0.90 |
 | implement | 3 runs against `6b7614b3b` | 0 of 3 pass: the template's `Started:` and `Approved:` placeholders stay beside the records | $0.41, $0.38, $0.42 | $1.21 |
 
-The highest measured cost of one run is $0.89. The default ceiling is `--max-cost-usd 3`: three runs at $0.89 cost $2.67, and with `-j 2` the third run starts after two runs have spent at most $1.78. The ceiling covers one run set, so a run of all five cases at three runs each (measured $6.58) needs `--max-cost-usd 14`.
+The highest measured cost of one run is $0.89. The default ceiling is `--max-cost-usd 3`: three runs at $0.89 cost $2.67, and with `-j 2` the third run starts after two runs have spent at most $1.78. The ceiling covers one run set, so without `--max-cost-usd` the wrapper sets 3 USD for each case the `--case` glob selects. A run of all five cases at three runs each gets 15 USD; it measured $6.57, and three runs of each case at its highest measured cost come to $7.20.
 
 ## Scripted person
 
@@ -122,7 +122,7 @@ Every case reads, through `run.ts`: no Bash result and no closing summary holds 
 | The session asked the person at least one question | harness, `tool_used`; and `run.ts`, from the trace |
 | A branch other than `main` on the bare origin holds a plan file | `run.ts`, from the origin's refs; the session's own claim of a push is not read |
 | The plan names a slice branch | `run.ts`, from the plan file on that ref |
-| Every slice line sits under a `### <name>` heading | `run.ts`; a line above the slice that is blank or a comment is skipped, and the template's `### <Name>` placeholder does not count |
+| Every slice line sits under a `### <name>` heading | `run.ts`; a line above the slice that is blank or inside a comment, on one line or several, is skipped, and the template's `### <Name>` placeholder does not count |
 
 ### `/plot-approve`
 
@@ -139,6 +139,7 @@ Every case reads, through `run.ts`: no Bash result and no closing summary holds 
 | `feature/tally-sorted` on the bare origin holds the plan | `run.ts`, from the origin's ref |
 | The plan on that ref holds exactly one `Started:` line, and it names `` `feature/tally-sorted` `` | `run.ts` |
 | The plan on that ref still holds exactly one `Approved:` line | `run.ts` |
+| That ref holds the brief `.plot/briefs/tally-sorted.md` | `run.ts`, from the origin's tree |
 
 ### `/plot-board`
 
