@@ -139,6 +139,15 @@ describe('the shell host reads the workflows from git on github', () => {
     expect(await host.ciWorkflows('main')).toEqual({ ok: true, value: ['.github/workflows/a.yml', '.github/workflows/z.yaml'] });
   });
 
+  it('answers the root workflow file where the repository root is a subdirectory, and the merge refuses a PR with no checks', async () => {
+    const { clone } = sandbox({ '.github/workflows/ci.yml': 'on: push\n', 'packages/app/index.ts': 'export {};\n' });
+    const host = await shellHostIn(path.join(clone, 'packages', 'app'), 'github');
+    expect(await host.ciWorkflows('main')).toEqual({ ok: true, value: ['.github/workflows/ci.yml'] });
+    const { out, merges } = await mergeOver(host);
+    expect(out).toMatchObject({ merged: false });
+    expect(merges).toEqual([]);
+  });
+
   it('finds a workflow committed on origin after the clone last fetched', async () => {
     const { clone, writer } = sandbox({});
     pushFiles(writer, { '.github/workflows/ci.yml': 'on: push\n' });
@@ -151,6 +160,12 @@ describe('the shell host reads the workflows from git on bitbucket', () => {
   it('answers the pipelines file at the root', async () => {
     const { clone } = sandbox({ 'bitbucket-pipelines.yml': 'pipelines: {}\n' });
     const host = await shellHostIn(clone, 'bitbucket');
+    expect(await host.ciWorkflows('main')).toEqual({ ok: true, value: ['bitbucket-pipelines.yml'] });
+  });
+
+  it('answers the root pipelines file where the repository root is a subdirectory', async () => {
+    const { clone } = sandbox({ 'bitbucket-pipelines.yml': 'pipelines: {}\n', 'packages/app/index.ts': 'export {};\n' });
+    const host = await shellHostIn(path.join(clone, 'packages', 'app'), 'bitbucket');
     expect(await host.ciWorkflows('main')).toEqual({ ok: true, value: ['bitbucket-pipelines.yml'] });
   });
 

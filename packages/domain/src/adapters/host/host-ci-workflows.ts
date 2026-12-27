@@ -109,11 +109,44 @@ export interface GitCiWorkflowsReads {
 }
 
 /**
+ * The tree reads of the repository that holds `context.repoRoot`, run from its
+ * top level: `ls-tree` reads a path against the directory it runs in, so a
+ * read from a subdirectory would list `<subdir>/.github/workflows`.
+ *
+ * A top level that git does not name reads as that answer, `failed` or
+ * `unaskable`.
+ *
+ * @param context - the repository to read in, at its top level or below it.
+ * @returns the tree reads.
+ */
+const refsAtTopLevel = (context: ShellContext): Pick<Refs, 'listBlobs' | 'entriesAt'> => {
+  let top: Promise<PortResult<Pick<Refs, 'listBlobs' | 'entriesAt'>>> | undefined;
+  const atTop = () =>
+    (top ??= refsGit(context).repoRoot().then((root): PortResult<Pick<Refs, 'listBlobs' | 'entriesAt'>> => {
+      if (!root.ok) return root;
+      const path = root.value.trim();
+      return path === '' ? failed() : answered(refsGit({ ...context, repoRoot: path }));
+    }));
+  return {
+    listBlobs: async (ref, dir) => {
+      const refs = await atTop();
+      return refs.ok ? refs.value.listBlobs(ref, dir) : refs;
+    },
+    entriesAt: async (ref, paths) => {
+      const refs = await atTop();
+      return refs.ok ? refs.value.entriesAt(ref, paths) : refs;
+    },
+  };
+};
+
+/**
  * Reads the CI workflow files on a branch from git, for a `Host` that reaches
  * the git host through the shell.
  *
  * Every call runs `git fetch -q origin +refs/heads/<branch>:refs/remotes/origin/<branch>`
- * and then lists the tree at `refs/remotes/origin/<branch>`. On `github` it
+ * and then lists the tree at `refs/remotes/origin/<branch>` from the
+ * repository's top level, so a `repoRoot` below the top reads the same
+ * files. On `github` it
  * answers the `.yml` and `.yaml` blobs directly under `.github/workflows/`,
  * sorted. On `bitbucket` it answers `['bitbucket-pipelines.yml']` where that
  * file is at the root of the tree, else `[]`.
@@ -133,7 +166,7 @@ export const gitCiWorkflows = (
   backend: string | null,
   reads: GitCiWorkflowsReads = {
     fetch: (path, branch) => treesGit(context).fetch(path, branch),
-    refs: refsGit(context),
+    refs: refsAtTopLevel(context),
   },
 ): HostCiWorkflows => {
   let refusal: HostRefusal | null = null;
