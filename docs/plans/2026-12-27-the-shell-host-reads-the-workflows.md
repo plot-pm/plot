@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Issue:** #4424
 - **Review:** pr
@@ -12,6 +12,7 @@
 - **Shape:** I — one read in one adapter, `hostShell`'s `ciWorkflows`; nobody special
 - **Approved:** 2026-12-27, Jan Wloka, plan-PR #4427 merged
 - **Started:** 2026-12-27, Jan Wloka, `bug/the-shell-host-reads-the-workflows`
+- **Delivered:** 2026-12-27
 
 ## Changelog
 
