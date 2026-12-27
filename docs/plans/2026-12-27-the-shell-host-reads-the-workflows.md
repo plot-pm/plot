@@ -11,6 +11,7 @@
 - **Impl:** own branches
 - **Shape:** I — one read in one adapter, `hostShell`'s `ciWorkflows`; nobody special
 - **Approved:** 2026-12-27, Jan Wloka, plan-PR #4427 merged
+- **Started:** 2026-12-27, Jan Wloka, `bug/the-shell-host-reads-the-workflows`
 
 ## Changelog
 
