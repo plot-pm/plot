@@ -1,0 +1,1 @@
+../2026-12-27-the-shell-host-reads-the-workflows.md
