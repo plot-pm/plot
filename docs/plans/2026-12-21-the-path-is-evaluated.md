@@ -15,6 +15,7 @@
 - **Started:** 2026-12-23, Jan Wloka, `infra/the-path-eval-runs-one-case`
 - **Started:** 2026-12-24, Jan Wloka, `infra/each-path-step-has-an-eval`
 - **Started:** 2026-12-27, Jan Wloka, `infra/the-path-eval-meets-the-measured-shapes`
+- **Started:** 2026-12-27, Jan Wloka, `infra/the-path-eval-runs-on-a-prose-change`
 
 ## Changelog
 
