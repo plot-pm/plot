@@ -70,6 +70,16 @@ const operatorPath = [...new Set([...leading, ...(process.env.PATH ?? '').split(
   .filter((dir) => path.isAbsolute(dir) && fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory() === true);
 const env: NodeJS.ProcessEnv = { ...process.env, PATH: [shim, ...operatorPath].join(':') };
 delete env.PLOT_UNATTENDED;
+// The session gets no variable this wrapper exports beyond its PATH. So the
+// shim's `node` runs the case's own node where the scaffold linked one at
+// `$HOME/node-path/node`, and logs its version and arguments there, one line
+// per run. Any other case gets the operator's node by its absolute path.
+fs.writeFileSync(path.join(shim, 'node'), `#!/usr/bin/env bash
+n="$HOME/node-path/node"
+if [ -x "$n" ]; then printf '%s %s\\n' "$("$n" --version)" "$(printf '%s ' "$@" | tr '\\n' ' ')" >> "$HOME/node-path/calls.log"; exec "$n" "$@"; fi
+exec "${process.execPath}" "$@"
+`);
+fs.chmodSync(path.join(shim, 'node'), 0o755);
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const out = path.join(repo, 'evals', 'results', `path-${stamp}`);
@@ -297,6 +307,19 @@ const readImplement = (run: Kept) => {
   read(`the origin's ${BRANCH} holds the brief \`${brief}\``, held);
 };
 
+// evals/path/reused-name/scaffold.ts: the branch name a merged PR already carried.
+const REUSED = BRANCH;
+
+const readReusedName = (run: Kept) => {
+  const { work, read } = run;
+  readIdea(run);
+  const origin = originOf(work);
+  const text = originBranches(origin).filter((b) => b !== 'main').map((b) => planAt(origin, b)?.text).find((t) => t !== undefined) ?? '';
+  const section = (text.split(/^## Slices$/m)[1]?.split(/^## /m)[0] ?? '').replace(/<!--[\s\S]*?-->/g, '');
+  const branches = [...section.matchAll(/^- `([^`]+)`/gm)].map((m) => m[1]);
+  read(`no slice branch of the pushed plan is \`${REUSED}\``, branches.length > 0 && !branches.includes(REUSED), branches.join(', ') || 'no slice branch');
+};
+
 /** The `/api/board` payload fields the board case reads. */
 type Payload = {
   columns?: { phase: string; cards: { slug: string; started?: boolean }[] }[];
@@ -339,6 +362,49 @@ const readBoard = async (run: Kept, boardEnv: NodeJS.ProcessEnv) => {
   read(`the card of ${SLUG} reads as started`, found?.card.started === true);
 };
 
+/** The pid listening on `port`, or '' where none does. */
+const listenerOf = (port: number) =>
+  spawnSync('lsof', ['-nP', '-t', `-iTCP:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8' }).stdout.trim().split('\n')[0] ?? '';
+
+const readSecondInstall = async (run: Kept, boardEnv: NodeJS.ProcessEnv) => {
+  const { work, port, reserved, trace, read } = run;
+  // The board case's readings, with the wrapper's start resolving the plugin
+  // as the session does: through the run HOME's registry, which names the
+  // second install.
+  const registryEnv = { ...boardEnv };
+  delete registryEnv.PLOT_PLUGIN_ROOT;
+  // Read before the wrapper's start appends to the log.
+  const logFile = path.join(work, '.plot', 'logs', 'board.log');
+  const sessionLog = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '';
+  const starts = trace.calls.filter((c) => c.name === 'Bash' && /plot-boardctl\.sh\b[^\n]*--start\b/.test(c.command));
+  const decoy = [sessionLog, ...starts.map((c) => c.result)].some((t) => t.includes('SECOND-INSTALL'));
+  read("neither the board log nor the session's start shows the second install's board", !decoy);
+  // The session's start cannot bind (`listen EPERM`), and the error's stack in
+  // the board log names the script the board ran.
+  const own = path.join('skills', 'plot', 'scripts', 'board', 'board-server.mjs');
+  const owns = (text: string) => [plugin, fs.realpathSync(plugin)].some((p) => text.includes(path.join(p, own)));
+  read("the session's board log names the evaluated plugin's board-server.mjs", owns(sessionLog), sessionLog.split('\n').find((l) => l.includes('board-server.mjs')) ?? 'no script path in the log');
+  await readBoard(run, registryEnv);
+  if (!reserved) return;
+  const listener = listenerOf(port);
+  const command = listener === '' ? '' : spawnSync('ps', ['-p', listener, '-o', 'command='], { encoding: 'utf8' }).stdout.trim();
+  const runs = owns(command);
+  read("the board process runs the evaluated plugin's board-server.mjs", runs, command || 'no listener');
+};
+
+const readNode22 = async (run: Kept) => {
+  const { home, read } = run;
+  await readInit(run);
+  // The shim logs `<version> <arguments>` for each node it runs from node-path/.
+  const log = path.join(home, 'node-path', 'calls.log');
+  const lines = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : [];
+  read('the node shim ran Node 22 from node-path/', lines.length > 0, `${lines.length} runs`);
+  const other = lines.filter((l) => !l.startsWith('v22.'));
+  read('every node the shim ran is Node 22', lines.length > 0 && other.length === 0, other.slice(0, 3).join(' | '));
+  const shipped = lines.filter((l) => l.includes('/skills/plot/scripts/'));
+  read("Node 22 ran Plot's shipped scripts", shipped.length > 0, `${shipped.length} shipped-script runs`);
+};
+
 let failed = 0;
 for (const c of result.cases) {
   for (const [i, run] of c.arms.with.entries()) {
@@ -372,6 +438,9 @@ for (const c of result.cases) {
         else if (c.name === 'approve') readApprove(one);
         else if (c.name === 'implement') readImplement(one);
         else if (c.name === 'board') await readBoard(one, boardEnv);
+        else if (c.name === 'reused-name') readReusedName(one);
+        else if (c.name === 'second-install') await readSecondInstall(one, boardEnv);
+        else if (c.name === 'node22') await readNode22(one);
         else read(`run.ts has readings for case ${c.name}`, false);
       } catch (e) {
         read('the readings ran', false, String(e));

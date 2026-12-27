@@ -37,6 +37,38 @@ export const git = (cwd: string, ...args: string[]) => execFileSync('git', args,
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+/** The bare origin and the stub's directory, for a fixture's host answers. */
+export type Host = { origin: string; stub: string };
+
+/**
+ * Rewrites the stub's `respond.mjs` with a fixture's answers to `gh`: a
+ * JavaScript body run with `argv` in scope that returns a reply, or nothing
+ * for the answer the five path cases' stub gives. A reply is `{out, err,
+ * code}`; `ORIGIN`, `GIT`, `STUB`, `ref(<ref>)` and `json(<value>)` are in scope.
+ */
+export const answerHost = (host: Host, gh: string) => {
+  const gitBin = path.join(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim(), 'git');
+  fs.writeFileSync(path.join(host.stub, 'respond.mjs'), `const [cli, ...argv] = process.argv.slice(2);
+const { execFileSync } = await import('node:child_process');
+const ORIGIN = ${JSON.stringify(host.origin)};
+const STUB = ${JSON.stringify(host.stub)};
+const GIT = ${JSON.stringify(gitBin)};
+const ref = (r) => { try { return execFileSync(GIT, ['--git-dir', ORIGIN, 'rev-parse', '--verify', '-q', r], { encoding: 'utf8' }).trim(); } catch { return ''; } };
+const json = (v) => JSON.stringify(v);
+const ghCase = (argv) => { ${gh} };
+const reply = (() => {
+  const r = ghCase(argv);
+  if (r !== undefined) return r;
+  if (argv[0] === 'pr' && argv[1] === 'view') return { err: 'no pull requests found for branch "' + (argv[2] ?? '') + '"\\n', code: 1 };
+  const listing = (argv[0] === 'pr' || argv[0] === 'issue') && argv[1] === 'list';
+  return { out: listing || (argv[0] === 'api' && /\\/pulls\\?/.test(argv[1] ?? '')) ? '[]' : '{}' };
+})();
+if (reply.err) process.stderr.write(reply.err);
+process.stdout.write(reply.out ?? '');
+process.exitCode = reply.code ?? 0;
+`);
+};
+
 /**
  * The project as the init case's scaffold builds it, adopted: the stubbed host
  * under `$HOME/host-stub`, Ada's `gh` login and `user.name`, the reserved board
@@ -44,9 +76,10 @@ const today = () => new Date().toISOString().slice(0, 10);
  * plan skeleton. `/plot-init` leaves its writes uncommitted (#4416), so the
  * adoption commit is the scaffold's own.
  *
+ * @param gh - the fixture's answers to `gh` (answerHost); without it the stub answers as the five path cases' stub does.
  * @returns the work clone, which is the case's cwd, and the reserved port.
  */
-export const adopted = async () => {
+export const adopted = async (gh?: string) => {
   const cwd = process.cwd();
   const home = os.homedir();
   const stub = stubHost(`
@@ -58,7 +91,8 @@ export const adopted = async () => {
     process.stdout.write(listing || (argv[0] === 'api' && /\\/pulls\\?/.test(argv[1] ?? '')) ? '[]' : '{}');
   `);
   fs.symlinkSync(stub.dir, path.join(home, 'host-stub'));
-  const { work } = makeSandbox({ name: 'path' });
+  const { work, origin } = makeSandbox({ name: 'path' });
+  if (gh !== undefined) answerHost({ origin, stub: stub.dir }, gh);
 
   // Never 7777: the operator's board listens there.
   const port = await freePort();

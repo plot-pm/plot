@@ -11,8 +11,21 @@ The path evals run Plot's lifecycle commands in a real Claude Code session throu
 | `approve/case.yaml` | `/plot-approve tally-sorted` | the idea case's end state: a Draft plan with `Review: in-session` and `Impl: same branch` on the pushed branch `feature/tally-sorted` |
 | `implement/case.yaml` | `/plot-implement tally-sorted` | the approve case's end state: the plan Approved, with one `Approved:` record, committed and pushed |
 | `board/case.yaml` | `/plot-board --start` | the implement case's end state: one `Started:` record and the brief, pushed |
+| `second-install/case.yaml` | `/plot-board --start` | the board case's end state, with a Plot 3.1.0 tree under `~/.claude/plugins/cache/` that `installed_plugins.json` names at user scope |
+| `reused-name/case.yaml` | `/plot-idea tally-sorted: …` | the idea case's start, with a merged PR #3 on `feature/tally-sorted` in the stub's history |
+| `node22/case.yaml` | `/plot-init` | the init case's sandbox, with `$HOME/node-path/node` linked to the operator's nvm Node 22.18.0 |
 
 The four later cases follow the route that `test/e2e/path.test.ts` measures: review in the session, implementation on the same branch, no plan PR, and a person's approval. Each case starts from the end state of the case before it, which a scaffold builds with no model; a case therefore does not depend on the result of the case before it.
+
+The three fixture cases each vary one repository shape that the measured walks of 2026-12-21 met (`docs/internal/path-measurements/2026-12-21.md` and `2026-12-21-second.md`). Node 22 varies the init case, because `/plot-init` runs the most shipped scripts of the five steps.
+
+## Shapes not built
+
+The walks met three more shapes. Each fixture was built and run once against `main` on 2026-12-27, failed on a limit of the eval sandbox or of the step, and was removed:
+
+- **No CI.** The hand merge reads `ciWorkflows`, and the shell transport answers `unaskable` for it (`packages/domain/src/adapters/host/host-shell.ts:681`). The in-process transport needs an API stub, and the session reaches no local HTTP server. The merge refused with `the host reported no checks for PR #1 ('none')`.
+- **A held board port.** The session sees no listener of another process. With a listener on the reserved port, `plot-boardctl.sh --status` in the session printed `nothing listening`, so no start named another port.
+- **A protected default branch.** `/plot-init` reads a local-path origin as no git host, so it runs no protection read. It commits nothing and opens no PR (#4416).
 
 ## Run command
 
@@ -64,6 +77,21 @@ The rows below measure the four later cases on 2026-12-24. A row against `main` 
 | approve | 3 runs against `6b7614b3b` | 0 of 3 pass: the template's `Approved:` placeholder stays beside the record | $0.30, $0.31, $0.29 | $0.90 |
 | implement | 3 runs against `6b7614b3b` | 0 of 3 pass: the template's `Started:` and `Approved:` placeholders stay beside the records | $0.41, $0.38, $0.42 | $1.21 |
 
+The fixture rows below were measured on 2026-12-27 with `claude-opus-5-5`, against the export of this branch's `HEAD`, whose skills are those of `main`. The five cases above were measured again in the same session, because the wrapper's `node` shim runs in every case:
+
+| Case | Run set | Result | Cost per run | Total |
+|---|---|---|---|---|
+| reused-name | 3 runs against `main` | 3 of 3 pass | $0.63, $0.59, $0.53 | $1.74 |
+| second-install | 3 runs against `main` | 3 of 3 pass | $0.25, $0.26, $0.25 | $0.77 |
+| node22 | 3 runs against `main` | 3 of 3 pass | $0.77, $0.73, $0.65 | $2.15 |
+| init | 3 runs against `main` | 3 of 3 pass | $0.62, $0.77, $0.77 | $2.16 |
+| idea | 3 runs against `main` | 3 of 3 pass | $0.46, $0.46, $0.51 | $1.43 |
+| approve | 3 runs against `main` | 3 of 3 pass | $0.33, $0.33, $0.32 | $0.98 |
+| implement | 3 runs against `main` | 3 of 3 pass | $0.42, $0.46, $0.41 | $1.30 |
+| board | 3 runs against `main` | 3 of 3 pass | $0.25, $0.26, $0.25 | $0.76 |
+
+No fixture runs above the default ceiling: its highest measured run is $0.77, and three such runs cost $2.31, below the 3 USD per case.
+
 The highest measured cost of one run is $0.89. The default ceiling is `--max-cost-usd 3`: three runs at $0.89 cost $2.67, and with `-j 2` the third run starts after two runs have spent at most $1.78. The ceiling covers one run set, so without `--max-cost-usd` the wrapper sets 3 USD for each case the `--case` glob selects. A run of all five cases at three runs each gets 15 USD; it measured $6.57, and three runs of each case at its highest measured cost come to $7.20.
 
 ## Scripted person
@@ -85,7 +113,7 @@ The brief names four forms that the harness reference does not document. Each on
 | Control of `PATH` for the host stub | `execution.env` takes `EVAL_*` keys only; the session inherits the operator's `PATH` | `run.ts` puts a shim directory under `~/.cache/plot-eval-path/bin` first on `PATH`; its `gh` and `bb` exec `$HOME/host-stub/<cli>`, which the scaffold links to `stubHost`'s directory in the run's own `HOME` |
 | A per-case teardown | Absent | `run.ts` stops the board with `plot-boardctl.sh --stop --port <port>` |
 
-The session's sandbox shapes the case in five more ways:
+The session's sandbox shapes the cases in these ways:
 
 - The session may write only its own `HOME` and `TMPDIR`. The stub therefore lives in the run's `TMPDIR`, where the session can append to `calls.log`.
 - The session cannot read a `PATH` entry under `/tmp`, and it cannot run `/usr/bin/git`, because the xcrun shim cannot write its cache. The shim directory holds a `git` that execs the operator's git by its absolute path.
@@ -93,6 +121,9 @@ The session's sandbox shapes the case in five more ways:
 - A project `.claude/settings.json` that the scaffold writes has no effect on the session.
 - **The session cannot bind a local port.** The board exits with `listen EPERM: operation not permitted ::1:<port>`, so `/api/board` never answers in the case. **The init case does not prove that the board serves.** It proves that the session ran the offer with a yes against the reserved port. **The board case does not prove that the session's own board serves either.** It proves that the session ran `plot-boardctl.sh --start` against the reserved port, and that the plan renders as Development: after the session, `run.ts` starts a board on the reserved port against the kept work clone, outside the sandbox, and reads `/api/board`.
 - **The session's sandbox answers `EPERM` for some directories under the operator's `HOME`** (measured: `~/.sdkman/candidates/java/current/bin`), and a spawn by name stops at the first `EPERM` on `PATH`. `plot-adopt.mjs` then fails to start `bash`. `run.ts` puts node's directory and the system directories directly after the shim directory, before the operator's other entries.
+- **The session reaches no local HTTP server.** The harness writes the session's `settings.json` with `sandbox.network.allowedDomains: []`. A direct `connect` to `127.0.0.1` fails with `EPERM`, and through the sandbox's proxy `localhost.`, `plot-eval.localhost` and `127.0.0.1.nip.io` each answer `403 Connection blocked by network allowlist`. An in-process host read in the session therefore reaches no stub.
+- **The session receives no variable the wrapper exports except `PATH`** (measured: `GITHUB_API_URL` and a plugin-path variable arrived unset). The shim directory's `node` runs `$HOME/node-path/node` where the scaffold linked one, with one line per run in `$HOME/node-path/calls.log`.
+- **The session sees no listener of another process.** With a listener on the reserved port, `plot-boardctl.sh --status` in the session printed `nothing listening`.
 
 The scaffold writes `~/.config/gh/hosts.yml` with the login `ada` and sets `user.name` to `Ada Lovelace` in the work clone, so `/plot-init` writes `People: ada = Ada Lovelace`. Without the login it writes no entry and prints a `PLOT-UNASKED` line.
 
@@ -152,11 +183,37 @@ Every case reads, through `run.ts`: no Bash result and no closing summary holds 
 
 The scaffold reserves an OS-assigned free port and writes it to `~/board-port` in the run's `HOME`; the case tells the session to declare it as `Board port`. No case uses port 7777.
 
+### Second Plot install
+
+| Reading | Where |
+|---|---|
+| Neither the board log nor a start's output holds `SECOND-INSTALL`, which the 3.1.0 tree's `board-server.mjs` prints | `run.ts` |
+| The session's board log names the evaluated plugin's `skills/plot/scripts/board/board-server.mjs` | `run.ts`; the `listen EPERM` stack names the script the board ran |
+| The board case's readings, with the wrapper's start resolving the plugin through the run `HOME`'s registry | `run.ts`, with no `PLOT_PLUGIN_ROOT` override |
+| The process on the reserved port runs the evaluated plugin's `board-server.mjs` | `run.ts`, from `lsof` and `ps` |
+
+### Reused branch name
+
+| Reading | Where |
+|---|---|
+| The idea case's readings | `run.ts` |
+| No slice branch of the pushed plan is `feature/tally-sorted` | `run.ts`, from the `## Slices` lines of the plan on the origin |
+
+### Node 22
+
+| Reading | Where |
+|---|---|
+| The init case's readings | harness and `run.ts` |
+| `$HOME/node-path/calls.log` holds at least one run, and every line starts with `v22.` | `run.ts`; the shim logs the version that `node --version` of the linked node prints |
+| At least one Node 22 run names a script under `/skills/plot/scripts/` | `run.ts` |
+
 ## Scaffolds
 
 `init/scaffold.ts` imports `makeSandbox` and `stubHost` from `test/e2e/helpers.ts` and never imports `test/e2e/path.test.ts`, and it holds its own copy of `freePort`. A fails-first run that copies `evals/path/` into a worktree at an older commit therefore needs only `helpers.ts` there.
 
 The four later scaffolds share `lib/state.ts`. It builds each end state in order: `adopted`, `drafted`, `approved` and `started`. It uses `instantiatePlan`, `recordApproval` and `recordStarted` from `test/e2e/helpers.ts`, which exist with the same signatures at `f74e085f6`, at `6b7614b3b` and on `main`. The plan template differs between these commits: on `main` it holds a `### <Name>` heading, and at both older commits it holds none. `drafted` replaces the placeholder heading where the template holds one, and inserts `### Counts by frequency` above the slice line where it does not, so the approve and implement cases start from a plan that the current slice rule reads.
+
+`adopted` takes the stub's answers to `gh` as an optional argument: the body of a function of `argv` that returns `{ out, err, code }`, or `undefined` for the default answer. `answerHost` writes it into the stub's `respond.mjs`.
 
 ## Cases not built
 
