@@ -9,8 +9,9 @@
 // stops its board through `plot-boardctl.sh --stop --port`, and removes the
 // kept directory unless `--keep` is given. It exits 0 only where every harness
 // grader and every reading passed. `--json <path>` writes the harness's result
-// with each run's `passed` set to this wrapper's verdict, which
-// `evals/path/record.ts` reads.
+// with each run's `passed` set to this wrapper's verdict, the full hash of the
+// commit it measured as `commit` (absent under `--plugin`), and, where the run
+// as a whole failed, the reason as `runFailure`. `evals/path/record.ts` reads it.
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -29,8 +30,11 @@ const flag = (name: string, fallback: string) => {
 // and an untracked tool directory in a checkout can hold one. So the default
 // plugin is an export of the repository's HEAD; `--plugin` names a tree as is,
 // such as a scratch copy with a step removed.
+// `commit` is the full hash of that HEAD, read once and archived by name, so
+// the `--json` result names the tree the run measured.
 const exported = process.argv.includes('--plugin') ? undefined : fs.mkdtempSync(path.join(os.tmpdir(), 'plot-eval-path-'));
-if (exported !== undefined) execFileSync('bash', ['-c', `git -C "${repo}" archive HEAD | tar -x -C "${exported}"`]);
+const commit = exported === undefined ? undefined : execFileSync('git', ['-C', repo, 'rev-parse', '--verify', 'HEAD^{commit}'], { encoding: 'utf8' }).trim();
+if (exported !== undefined && commit !== undefined) execFileSync('bash', ['-c', `git -C "${repo}" archive ${commit} | tar -x -C "${exported}"`]);
 const plugin = exported ?? path.resolve(flag('--plugin', repo));
 const runs = flag('--runs', '3');
 const caseGlob = flag('--case', '*');
@@ -477,6 +481,7 @@ if (added.length > 0) {
   console.log(`\nFAIL the run left untracked paths in the repository: ${added.join(', ')}`);
 }
 const jsonOut = flag('--json', '');
-if (jsonOut !== '') fs.writeFileSync(jsonOut, `${JSON.stringify(result, null, 2)}\n`);
+const runFailure = added.length > 0 ? { untracked: added } : undefined;
+if (jsonOut !== '') fs.writeFileSync(jsonOut, `${JSON.stringify({ ...result, ...(commit === undefined ? {} : { commit }), ...(runFailure === undefined ? {} : { runFailure }) }, null, 2)}\n`);
 console.log(`\ntotal cost $${result.costUsd.toFixed(2)}; ${failed} run(s) failed; result ${json}`);
 process.exit(failed === 0 ? 0 : 1);
