@@ -11,6 +11,7 @@
 - **Impl:** own branches
 - **Shape:** I — one script pair and its results file, `evals/path/record.ts` and `evals/path/release-check.ts`; nobody special
 - **Approved:** 2026-12-27, Jan Wloka, plan-PR #4432 merged
+- **Started:** 2026-12-27, Jan Wloka, `bug/the-path-eval-reads-the-measured-commit`
 
 ## Changelog
 
