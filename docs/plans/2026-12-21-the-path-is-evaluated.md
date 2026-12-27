@@ -69,7 +69,7 @@ Two measured walks of the path on 2026-12-21 (`docs/internal/path-measurements/2
 
 ### The measured repository shapes
 
-- `infra/the-path-eval-meets-the-measured-shapes` — fixtures for the shapes the 2026-12-21 measurements met: no CI, a default branch that requires a pull request, a held board port, a second Plot install, a reused branch name and Node 22; each runs the path and its graders assert the outcome the README promises for that shape <!-- builds: six fixtures in the scaffold --> <!-- tests: each fixture passes 3/3 against main; the no-CI fixture scores at most 1/3 against `aee6de99c`, the first parent of PR #4387's merge commit `b5e7535f1`, in a worktree at that commit with this branch's evals/path/ copied in -->
+- `infra/the-path-eval-meets-the-measured-shapes` — fixtures for the shapes the 2026-12-21 measurements met: no CI, a default branch that requires a pull request, a held board port, a second Plot install, a reused branch name and Node 22; each runs the path and its graders assert the outcome the README promises for that shape <!-- builds: six fixtures in the scaffold --> <!-- tests: each fixture passes 3/3 against main; the no-CI fixture scores at most 1/3 against `aee6de99c`, the first parent of PR #4387's merge commit `b5e7535f1`, in a worktree at that commit with this branch's evals/path/ copied in --> → #4423
 
 ### Release pass rates
 
