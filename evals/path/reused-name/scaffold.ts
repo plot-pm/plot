@@ -4,9 +4,7 @@
 // merged; every other head reads as never opened.
 import { adopted, PLAN } from '../lib/state.ts';
 
-await adopted({
-  host: () => ({
-    gh: `
+await adopted(`
       const BRANCH = ${JSON.stringify(PLAN.branch)};
       const slug = ORIGIN.split('/').slice(-2).join('/').replace(/\\.git$/, '');
       const at = '2026-11-02T10:00:00Z';
@@ -23,6 +21,4 @@ await adopted({
           headRefName: BRANCH, headRefOid: sha, baseRefName: 'main', mergedAt: at, author: { login: 'ada' } }]) };
       }
       return undefined;
-    `,
-  }),
-});
+    `);

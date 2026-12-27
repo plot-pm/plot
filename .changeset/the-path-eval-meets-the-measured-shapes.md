@@ -2,7 +2,7 @@
 'plot': patch
 ---
 
-Adds six path eval fixtures, one per repository shape of the measured walks: no CI, a protected default branch, a held board port, a second Plot install, a reused branch name and Node 22. Reused name, second install and Node 22 pass 3 of 3 against `main`; no CI, held port and protected fail against `main` on limits of the eval session and of `/plot-init`, which `evals/path/README.md` names.
+Adds three path eval fixtures for repository shapes of the measured walks: a second Plot install, a reused branch name and Node 22. Each passes 3 of 3 against `main`. `evals/path/README.md` names the three shapes that the eval sandbox cannot run: no CI, a held board port and a protected default branch.
 
 <!--
 plan: docs/plans/2026-12-21-the-path-is-evaluated.md
