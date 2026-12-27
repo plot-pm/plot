@@ -26,7 +26,8 @@ import { removeTree } from '../rm-tree.ts';
  * `handMergePortsFor` composes; the domain's real `handMergeAt` then runs over
  * them. Only the PR reads and `plot-host.sh`'s answers are stubbed: the `CI`
  * key reads from the fixture's `CLAUDE.md` through the captured script port,
- * and the workflow files read through the captured host from a stub GitHub API.
+ * and the workflow files read through the captured host from a stub GitHub API,
+ * or from git where `PLOT_HOST_TRANSPORT=shell` keeps the shell host.
  * Ports that never composed the reading would refuse the no-CI case.
  */
 
@@ -226,10 +227,29 @@ describe('plot-ask merge in a repository that declares CI or cannot tell', () =>
     expect(out).toMatchObject({ merged: false, reason: 'unaskable' });
   });
 
-  it('refuses where the host reads through the shell, which cannot be asked for workflow files', async () => {
-    await stubApi(null);
+  it('refuses where the host reads through the shell and git finds a workflow on the default branch', async () => {
+    const asked = await stubApi(null);
     process.env.PLOT_HOST_TRANSPORT = 'shell';
-    const { out } = await mergeOver(await composedIn(repoWith('')), 'none', 'none');
+    const repoRoot = repoWith('');
+    fs.mkdirSync(path.join(repoRoot, '.github/workflows'), { recursive: true });
+    fs.writeFileSync(path.join(repoRoot, '.github/workflows/ci.yml'), 'on: push\n');
+    git(repoRoot, 'add', '-A');
+    git(repoRoot, 'commit', '-q', '-m', 'ci');
+    git(repoRoot, 'push', '-q', 'origin', 'main');
+    const { out, merges } = await mergeOver(await composedIn(repoRoot), 'none', 'none');
     expect(out).toMatchObject({ merged: false, reason: 'unaskable' });
+    expect(merges).toEqual([]);
+    expect(asked.some((url) => url.includes('/contents/.github/workflows'))).toBe(false);
+  });
+});
+
+describe('plot-ask merge where the host reads through the shell', () => {
+  it('reads the workflow files from git and merges in a repository with no CI', async () => {
+    const asked = await stubApi(null);
+    process.env.PLOT_HOST_TRANSPORT = 'shell';
+    const { out, merges } = await mergeOver(await composedIn(repoWith('')), 'none', 'none');
+    expect(out).toMatchObject({ merged: true, pr: 4, gate: 'host-protection' });
+    expect(merges).toEqual([['pr-merge', '4', '--match-head', HEAD]]);
+    expect(asked.some((url) => url.includes('/contents/.github/workflows'))).toBe(false);
   });
 });

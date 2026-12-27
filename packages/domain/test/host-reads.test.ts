@@ -39,6 +39,12 @@ const shellHost = (): Host & { calls: string[]; observed: LimitObservation[] } =
   };
 };
 
+/** Asserts a composed `Host` hands its listing to `shell`: the shell is kept. */
+const expectShellKept = async (host: Host, shell: ReturnType<typeof shellHost>): Promise<void> => {
+  await host.prList('open', 50);
+  expect(shell.calls).toEqual(['prList']);
+};
+
 /** A fake client: a token from `source`, and one listing page with PR #7. */
 const fakeClient =
   (source: 'GH_TOKEN' | 'gh auth token' | null, seen: { options: GithubApiOptions | null; requests: GithubRequest[] }) =>
@@ -167,7 +173,7 @@ describe('hostReadsFor', () => {
       const seen = { options: null as BitbucketApiOptions | null, paths: [] as string[] };
       const reads = await hostReadsFor(context, bitbucket('jenkins'), { env: {}, shell, origin: async () => null, bitbucketClient: fakeBitbucket(null, seen) });
       expect(reads.choice).toEqual({ transport: 'shell', reason: BITBUCKET_NO_CREDENTIAL, tokenSource: null });
-      expect(reads.host).toBe(shell);
+      await expectShellKept(reads.host, shell);
       expect(seen.paths).toEqual([]);
     });
 
@@ -180,7 +186,7 @@ describe('hostReadsFor', () => {
         bitbucketClient: fakeBitbucket('environment', seen),
       });
       expect(reads.choice.reason).toBe('PLOT_HOST_TRANSPORT=shell');
-      expect(reads.host).toBe(shell);
+      await expectShellKept(reads.host, shell);
       expect(seen.options).toBeNull();
     });
 
@@ -228,7 +234,7 @@ describe('hostReadsFor', () => {
       client: fakeClient('GH_TOKEN', seen),
     });
     expect(reads.choice.reason).toBe('PLOT_HOST_TRANSPORT=shell');
-    expect(reads.host).toBe(shell);
+    await expectShellKept(reads.host, shell);
     expect(seen.options).toBeNull();
   });
 
@@ -239,7 +245,7 @@ describe('hostReadsFor', () => {
     expect(reads.choice.transport).toBe('shell');
     expect(reads.choice.reason).toMatch(/^no token/);
     expect(reads.api).toBeNull();
-    expect(reads.host).toBe(shell);
+    await expectShellKept(reads.host, shell);
   });
 
   it('reads the origin through git where no seam is given, and survives a repository with none', async () => {
@@ -406,7 +412,7 @@ describe('hostReadsFor with CI: jenkins', () => {
       { env: { PLOT_HOST_TRANSPORT: 'shell', GH_TOKEN: 'fixture' }, shell, client: fakeClient('GH_TOKEN', seen) },
     );
     expect(reads.choice.reason).toBe('PLOT_HOST_TRANSPORT=shell');
-    expect(reads.host).toBe(shell);
+    await expectShellKept(reads.host, shell);
   });
 
   it('reads the rich open listing of Bitbucket in-process', async () => {

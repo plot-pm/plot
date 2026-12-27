@@ -677,7 +677,7 @@ export const hostShell = (
     // empty list.
     branchRestrictions: async (): Promise<PortResult<readonly string[]>> => unaskable(),
     // The shell has no workflow read: `hostReadsFor` composes the in-process
-    // one, and a repository that keeps the shell reads `unaskable`.
+    // one where a credential resolves, and the git read where it keeps the shell.
     ciWorkflows: async (): Promise<PortResult<readonly string[]>> => unaskable(),
 
     lastRefusal: (): HostRefusal | null => refusal,
