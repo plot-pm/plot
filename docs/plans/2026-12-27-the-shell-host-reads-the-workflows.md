@@ -57,7 +57,7 @@ Measured on 2026-12-27 in the path eval (PR #4423): outside the eval session the
 
 ### The shell host reads the workflows
 
-- `bug/the-shell-host-reads-the-workflows` — `hostShell`'s `ciWorkflows` reads the workflow files on the fetched `origin/<branch>` per backend, and the hand merge on the shell transport merges a PR in a repository with no CI <!-- builds: the shell host's ciWorkflows read --> <!-- tests: against a sandbox repository with a local bare origin and the shell host, a default branch with no workflow file answers [] and a merge of a PR with checks none answers gate host-protection; a default branch holding .github/workflows/ci.yml answers that path and the merge requires green checks; bitbucket-pipelines.yml answers on the bitbucket backend; a failed fetch keeps the refusal; each test fails against main, where the read answers unaskable -->
+- `bug/the-shell-host-reads-the-workflows` — `hostShell`'s `ciWorkflows` reads the workflow files on the fetched `origin/<branch>` per backend, and the hand merge on the shell transport merges a PR in a repository with no CI <!-- builds: the shell host's ciWorkflows read --> <!-- tests: against a sandbox repository with a local bare origin and the shell host, a default branch with no workflow file answers [] and a merge of a PR with checks none answers gate host-protection; a default branch holding .github/workflows/ci.yml answers that path and the merge requires green checks; bitbucket-pipelines.yml answers on the bitbucket backend; a failed fetch keeps the refusal; each test fails against main, where the read answers unaskable --> → #4429
 
 ## Notes
 
