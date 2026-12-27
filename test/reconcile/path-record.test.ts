@@ -1,0 +1,231 @@
+// evals/path/record.ts and evals/path/release-check.ts, against a stubbed eval
+// command and a sandbox history. No test calls a model or a host.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { stubHost } from '../e2e/helpers.ts';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const RECORD = path.join(ROOT, 'evals', 'path', 'record.ts');
+const CHECK = path.join(ROOT, 'evals', 'path', 'release-check.ts');
+const RESULTS = path.join(ROOT, 'evals', 'path-results.md');
+
+const ROW_SET_AT = '2026-12-20T10:00:00Z';
+
+const git = (cwd: string, args: string[], env: NodeJS.ProcessEnv = {}) =>
+  execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, ...env } });
+
+/** A git repository with one commit, removed by the returned `done`. */
+const sandbox = () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-path-record-'));
+  git(dir, ['init', '-q', '-b', 'main']);
+  git(dir, ['config', 'user.name', 'Test']);
+  git(dir, ['config', 'user.email', 'test@example.com']);
+  git(dir, ['config', 'commit.gpgsign', 'false']);
+  fs.writeFileSync(path.join(dir, 'README.md'), 'sandbox\n');
+  git(dir, ['add', '.']);
+  git(dir, ['commit', '-q', '-m', 'init'], { GIT_AUTHOR_DATE: '2026-12-01T00:00:00Z', GIT_COMMITTER_DATE: '2026-12-01T00:00:00Z' });
+  return { dir, done: () => fs.rmSync(dir, { recursive: true, force: true }) };
+};
+
+/** Commits `file` with `text` at the ISO date `at`. */
+const commitAt = (dir: string, file: string, text: string, at: string) => {
+  fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+  fs.writeFileSync(path.join(dir, file), text);
+  git(dir, ['add', file]);
+  git(dir, ['commit', '-q', '-m', `change ${file}`], { GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at });
+};
+
+/**
+ * An eval command that logs its arguments and writes a fixed `--json` result.
+ * `plan` maps `<case glob> <runs>` to each case's run verdicts.
+ */
+const stubEval = (dir: string, plan: Record<string, Record<string, boolean[]>>) => {
+  const script = path.join(dir, 'stub-eval.ts');
+  const log = path.join(dir, 'stub-eval.log');
+  fs.writeFileSync(script, `import fs from 'node:fs';
+const argv = process.argv.slice(2);
+const flag = (n: string) => argv[argv.indexOf(n) + 1] ?? '';
+fs.appendFileSync(${JSON.stringify(log)}, argv.join(' ') + '\\n');
+const plan: Record<string, Record<string, boolean[]>> = ${JSON.stringify(plan)};
+const cases = plan[flag('--case') + ' ' + flag('--runs')] ?? {};
+const result = {
+  costUsd: 1.25,
+  durationSeconds: 42,
+  cases: Object.entries(cases).map(([name, runs]) => ({ name, arms: { with: runs.map((passed) => ({ passed, costUsd: 0.1 })) } })),
+};
+fs.writeFileSync(flag('--json'), JSON.stringify(result));
+`);
+  return { script, calls: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []) };
+};
+
+/** A results file with one row set at ROW_SET_AT naming `rows`. */
+const resultsWith = (rows: [string, string][]) =>
+  `# Path eval pass rates\n\n## ${ROW_SET_AT}\n\n| Case | Pass rate | Runs | Fall |\n|---|---|---|---|\n${rows.map(([n, r]) => `| \`${n}\` | ${r} | ${r.split('/')[1]} | |`).join('\n')}\n`;
+
+const record = (dir: string, evalScript: string, results: string, stub?: { dir: string }) =>
+  spawnSync(process.execPath, [RECORD, '--eval', evalScript, '--results', results, '--repo', dir], {
+    cwd: dir,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${stub ? `${stub.dir}:` : ''}${process.env.PATH ?? ''}`,
+      PLOT_HOST: 'github',
+      PLOT_PATH_EVAL_REAL_HOST_REPO: '',
+      PLOT_TRACKER: '',
+    },
+  });
+
+/** The row set the run appended: the text after the last `## ` heading. */
+const lastRowSet = (text: string) => text.slice(text.lastIndexOf('\n## '));
+
+test('path record: writes one row per case with its rate and run count, and the cost and wall time', () => {
+  const box = sandbox();
+  try {
+    const stub = stubEval(box.dir, { '* 3': { init: [true, true, true], idea: [true, false, true] } });
+    const results = path.join(box.dir, 'path-results.md');
+    const res = record(box.dir, stub.script, results);
+    assert.equal(res.status, 0, res.stderr);
+    const text = fs.readFileSync(results, 'utf8');
+    assert.match(text, /^\| `init` \| 3\/3 \| 3 \| \|$/m);
+    assert.match(text, /^\| `idea` \| 2\/3 \| 3 \| \|$/m);
+    assert.match(text, /^- Cost: \$1\.25$/m);
+    assert.match(text, /^- Wall time: 42 s$/m);
+    assert.match(text, /^- Real-host case: none, because PLOT_PATH_EVAL_REAL_HOST_REPO is unset\.$/m);
+    assert.deepEqual(stub.calls().map((c) => c.replace(/--json \S+/, '--json <path>')), ['--runs 3 --case * --max-cost-usd 24 --json <path>']);
+  } finally {
+    box.done();
+  }
+});
+
+test('path record: a fresh results file starts with the committed header, which quotes the script\'s fall rule', () => {
+  const box = sandbox();
+  try {
+    const stub = stubEval(box.dir, { '* 3': { init: [true, true, true] } });
+    const results = path.join(box.dir, 'path-results.md');
+    assert.equal(record(box.dir, stub.script, results).status, 0);
+    const fresh = fs.readFileSync(results, 'utf8');
+    const committed = fs.readFileSync(RESULTS, 'utf8');
+    const header = (t: string) => t.slice(0, t.indexOf('\n## '));
+    assert.equal(header(committed), header(fresh));
+    const help = spawnSync(process.execPath, [RECORD, '--help'], { encoding: 'utf8' }).stdout;
+    const rule = /^fall rule: (.+)$/m.exec(help)?.[1] ?? '';
+    assert.ok(rule.length > 0 && committed.includes(`**Fall rule:** ${rule}`), 'the header quotes the rule the script prints');
+  } finally {
+    box.done();
+  }
+});
+
+test('path record: a case whose rate fell runs five more times, a case whose rate held runs three, and a confirmed fall opens one issue', () => {
+  const box = sandbox();
+  const host = stubHost('process.stdout.write("https://github.com/o/r/issues/9\\n")');
+  try {
+    commitAt(box.dir, 'skills/plot-idea/SKILL.md', 'changed\n', '2026-12-22T00:00:00Z');
+    const stub = stubEval(box.dir, {
+      '* 3': { init: [true, true, true], idea: [true, false, false] },
+      'idea 5': { idea: [true, false, false, false, true] },
+    });
+    const results = path.join(box.dir, 'path-results.md');
+    fs.writeFileSync(results, resultsWith([['init', '3/3'], ['idea', '3/3']]));
+    const res = record(box.dir, stub.script, results, host);
+    assert.equal(res.status, 0, res.stderr);
+    const runs = stub.calls().map((c) => `${/--case (\S+)/.exec(c)?.[1]} ${/--runs (\d+)/.exec(c)?.[1]}`);
+    assert.deepEqual(runs, ['* 3', 'idea 5'], 'idea reruns at five runs and init does not rerun');
+    assert.match(stub.calls()[1] ?? '', /--max-cost-usd 5 /);
+    const set = lastRowSet(fs.readFileSync(results, 'utf8'));
+    assert.match(set, /^\| `init` \| 3\/3 \| 3 \| \|$/m);
+    assert.match(set, /^\| `idea` \| 2\/5 \| 5 \| fell from 3\/3 to 1\/3; rerun 2\/5, confirmed \|$/m);
+    assert.match(res.stdout, /^fell: idea from 3\/3 .* confirmed$/m);
+    // The stub logs one call per line, and the issue body spans several.
+    const log = host.calls().join('\n');
+    assert.equal(log.match(/^gh issue create /gm)?.length, 1, log);
+    assert.match(log, /^gh issue create --title Path eval: idea fell from 3\/3 to 2\/5 --body /m);
+    assert.match(log, /--label ai-generated$/m);
+    assert.match(log, /change skills\/plot-idea\/SKILL\.md/, 'the body names the path-skill commit since the previous row');
+  } finally {
+    box.done();
+    fs.rmSync(host.dir, { recursive: true, force: true });
+  }
+});
+
+test('path record: a fall the rerun does not confirm opens no issue, is named, and exits 0', () => {
+  const box = sandbox();
+  const host = stubHost();
+  try {
+    const stub = stubEval(box.dir, {
+      '* 3': { approve: [false, false, true] },
+      'approve 5': { approve: [true, true, true, true, false] },
+    });
+    const results = path.join(box.dir, 'path-results.md');
+    fs.writeFileSync(results, resultsWith([['approve', '3/3']]));
+    const res = record(box.dir, stub.script, results, host);
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(stub.calls().map((c) => /--runs (\d+)/.exec(c)?.[1]), ['3', '5']);
+    assert.match(res.stdout, /^fell: approve from 3\/3 .* not confirmed, no issue opened$/m);
+    assert.deepEqual(host.calls().filter((c) => c.includes('issue')), []);
+    assert.match(lastRowSet(fs.readFileSync(results, 'utf8')), /^\| `approve` \| 4\/5 \| 5 \| fell from 3\/3 to 1\/3; rerun 4\/5, not confirmed \|$/m);
+  } finally {
+    box.done();
+    fs.rmSync(host.dir, { recursive: true, force: true });
+  }
+});
+
+test('path record: a drop of one run is no fall and runs no rerun', () => {
+  const box = sandbox();
+  try {
+    const stub = stubEval(box.dir, { '* 3': { board: [true, true, false] } });
+    const results = path.join(box.dir, 'path-results.md');
+    fs.writeFileSync(results, resultsWith([['board', '3/3']]));
+    assert.equal(record(box.dir, stub.script, results).status, 0);
+    assert.equal(stub.calls().length, 1);
+    assert.match(lastRowSet(fs.readFileSync(results, 'utf8')), /^\| `board` \| 2\/3 \| 3 \| \|$/m);
+  } finally {
+    box.done();
+  }
+});
+
+const check = (dir: string, results: string) =>
+  spawnSync(process.execPath, [CHECK, '--results', results, '--repo', dir], { cwd: dir, encoding: 'utf8' });
+
+test('path release check: names a path skill changed after the last row set, and no other', () => {
+  const box = sandbox();
+  try {
+    commitAt(box.dir, 'skills/plot-approve/SKILL.md', 'old\n', '2026-12-19T00:00:00Z');
+    commitAt(box.dir, 'skills/plot-idea/SKILL.md', 'new\n', '2026-12-21T00:00:00Z');
+    commitAt(box.dir, 'skills/plot-deliver/SKILL.md', 'not a path skill\n', '2026-12-21T00:00:00Z');
+    const results = path.join(box.dir, 'path-results.md');
+    fs.writeFileSync(results, resultsWith([['idea', '3/3']]));
+    const res = check(box.dir, results);
+    assert.equal(res.status, 0, res.stderr);
+    const named = res.stdout.split('\n').filter(Boolean).map((l) => l.split(':')[0]);
+    assert.deepEqual(named, ['plot-idea']);
+  } finally {
+    box.done();
+  }
+});
+
+test('path release check: prints nothing where no path skill changed after the last row set', () => {
+  const box = sandbox();
+  try {
+    commitAt(box.dir, 'skills/plot-init/SKILL.md', 'old\n', '2026-12-19T00:00:00Z');
+    commitAt(box.dir, 'skills/plot-release/SKILL.md', 'not a path skill\n', '2026-12-21T00:00:00Z');
+    const results = path.join(box.dir, 'path-results.md');
+    fs.writeFileSync(results, resultsWith([['init', '3/3']]));
+    const res = check(box.dir, results);
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(res.stdout, '');
+  } finally {
+    box.done();
+  }
+});
+
+test('path release check: RELEASING.md names the command the check\'s usage line prints', () => {
+  const usage = spawnSync(process.execPath, [CHECK, '--help'], { encoding: 'utf8' }).stdout;
+  const command = /^usage: (node \S+)/.exec(usage)?.[1] ?? '';
+  assert.ok(command.length > 0, usage);
+  assert.ok(fs.readFileSync(path.join(ROOT, 'RELEASING.md'), 'utf8').includes(command), `RELEASING.md names ${command}`);
+});

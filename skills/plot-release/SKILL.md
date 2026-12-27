@@ -46,7 +46,7 @@ Add a `## Plot Config` section to the adopting project's `CLAUDE.md`:
 | 2A. RC Path | Small | Git tag; in-place edit of an existing checklist plus one plain item per delivered feature/bug plan it does not name, or template generation where none exists |
 | 2B. Release Notes | Mid | Discovery logic, changelog collection |
 | 3. Cross-check Notes | Frontier (orchestrator) + Small (subagents) | Orchestrator compares; small subagents can gather commit messages and plan changelogs in parallel. A merged spike's changeset pairs with its Design plan |
-| 4-5. Hand-off, RC cleanup | Small | Template list, no-ops; step 5's rename is a mechanical `git mv` of any `vnext-checklist.md` |
+| 4-5. Hand-off, RC cleanup | Small | Template list, no-ops; step 4 prints the lines `evals/path/release-check.ts` names, where it exists; step 5's rename is a mechanical `git mv` of any `vnext-checklist.md` |
 | 5b. Record the Release in the Plans | Small | The finish also books Delivered plans outside the sprint that a shipped changeset names or whose slice merges first shipped in the tag, and names the other Delivered plans it left with a reason: a slice after the tag, a squash or rebase merge with no merge subject, or a slice in another repository; read those lines back, and read `.plot/state/release-finish/v<version>.json` for the last finish's outcome and refusal reason. The release is approved on the board with a passkey (`POST /api/release-approve`); `plot-ask.mjs release-approve` refuses `person-unproven`. `release-approve` already tells the tracker for each plan it books, as part of booking it Released. This step covers what that pass missed: one `plot-deliver.sh --release` call per plan still at `State: Delivered` (or `POST /api/release` where a board runs); the script resolves the version, writes the record, and tells the plan's tracker in the same call. Mechanical read-back of each call's own outcome — exit code + `summary:` line, or `GET /api/release/<slug>` polled to a terminal state — prints one line per plan that did not release. Gate on the sweep's real footer |
 | 5c. Sprint Override Record | Small | One line into `## Notes`, from facts step 0 already collected |
 | 6. Summary | Small | Formatting |
@@ -408,6 +408,8 @@ This cross-check is the primary value of `/plot-release` — verifying that rele
 ### 4. Hand-off to Project Release Process
 
 The remaining mechanics — updating `CHANGELOG.md`, bumping the version, tagging, pushing — belong to **the project's own release process**, not to `plot-release`. Plot's job ended with the cross-check in step 3.
+
+**Plot's own repository holds a path eval check.** Where `evals/path/release-check.ts` exists, run `node evals/path/release-check.ts` before the hand-off. It names each path skill whose `SKILL.md` changed after the last row set in `evals/path-results.md`, and prints nothing when none changed. Print each line it names, and tell the operator to run `node evals/path/record.ts` and commit its row set. The check holds nothing: no release reads a rate. The manual path measurement stays, once per minor release. `RELEASING.md` § Pipeline holds the full rule.
 
 Different projects release differently: some use changesets (`pnpm exec changeset version` + a "Version Packages" PR), some run a CI release workflow triggered by a tag, some do it manually. `plot-release` is a participant in that flow, not the driver.
 
