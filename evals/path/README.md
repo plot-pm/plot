@@ -77,20 +77,20 @@ The rows below measure the four later cases on 2026-12-24. A row against `main` 
 | approve | 3 runs against `6b7614b3b` | 0 of 3 pass: the template's `Approved:` placeholder stays beside the record | $0.30, $0.31, $0.29 | $0.90 |
 | implement | 3 runs against `6b7614b3b` | 0 of 3 pass: the template's `Started:` and `Approved:` placeholders stay beside the records | $0.41, $0.38, $0.42 | $1.21 |
 
-The fixture rows below were measured on 2026-12-28 with `claude-opus-5-5`, against the export of this branch's `HEAD`, whose skills are those of `main`. The five cases above were measured again in the same session, because the wrapper's `node` shim runs in every case:
+The fixture rows below were measured on 2026-12-27 with `claude-opus-5-5`, against the export of this branch's `HEAD`, whose skills are those of `main`. The five cases above were measured again in the same session, because the wrapper's `node` shim runs in every case:
 
 | Case | Run set | Result | Cost per run | Total |
 |---|---|---|---|---|
-| reused-name | 3 runs against `main` | 3 of 3 pass | $0.57, $0.57, $0.58 | $1.72 |
-| second-install | 3 runs against `main` | 3 of 3 pass | $0.25, $0.25, $0.25 | $0.75 |
-| node22 | 3 runs against `main` | 3 of 3 pass | $0.68, $0.68, $0.66 | $2.02 |
-| init | 3 runs against `main` | 3 of 3 pass | $0.63, $0.75, $0.67 | $2.05 |
-| idea | 3 runs against `main` | 3 of 3 pass | $0.46, $0.49, $0.46 | $1.41 |
-| approve | 3 runs against `main` | 3 of 3 pass | $0.32, $0.31, $0.32 | $0.95 |
-| implement | 3 runs against `main` | 3 of 3 pass | $0.43, $0.43, $0.42 | $1.29 |
-| board | 3 runs against `main` | 3 of 3 pass | $0.25, $0.25, $0.25 | $0.75 |
+| reused-name | 3 runs against `main` | 3 of 3 pass | $0.63, $0.59, $0.53 | $1.74 |
+| second-install | 3 runs against `main` | 3 of 3 pass | $0.25, $0.26, $0.25 | $0.77 |
+| node22 | 3 runs against `main` | 3 of 3 pass | $0.77, $0.73, $0.65 | $2.15 |
+| init | 3 runs against `main` | 3 of 3 pass | $0.62, $0.77, $0.77 | $2.16 |
+| idea | 3 runs against `main` | 3 of 3 pass | $0.46, $0.46, $0.51 | $1.43 |
+| approve | 3 runs against `main` | 3 of 3 pass | $0.33, $0.33, $0.32 | $0.98 |
+| implement | 3 runs against `main` | 3 of 3 pass | $0.42, $0.46, $0.41 | $1.30 |
+| board | 3 runs against `main` | 3 of 3 pass | $0.25, $0.26, $0.25 | $0.76 |
 
-No fixture runs above the default ceiling: its highest measured run is $0.78, and three such runs cost $2.34, below the 3 USD per case.
+No fixture runs above the default ceiling: its highest measured run is $0.77, and three such runs cost $2.31, below the 3 USD per case.
 
 The highest measured cost of one run is $0.89. The default ceiling is `--max-cost-usd 3`: three runs at $0.89 cost $2.67, and with `-j 2` the third run starts after two runs have spent at most $1.78. The ceiling covers one run set, so without `--max-cost-usd` the wrapper sets 3 USD for each case the `--case` glob selects. A run of all five cases at three runs each gets 15 USD; it measured $6.57, and three runs of each case at its highest measured cost come to $7.20.
 
