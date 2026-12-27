@@ -1,14 +1,16 @@
 // Runs the path eval cases through `claude plugin eval` and asserts the readings
 // the harness has no grader for, in each run's kept directory.
 //
-//   node evals/path/run.ts [--plugin <dir>] [--runs <n>] [--case <glob>] [--max-cost-usd <usd>] [--keep]
+//   node evals/path/run.ts [--plugin <dir>] [--runs <n>] [--case <glob>] [--max-cost-usd <usd>] [--json <path>] [--keep]
 //
 // `claude plugin eval` has no command grader and no per-case teardown, and a
 // case's `execution.env` takes `EVAL_*` keys only. So this wrapper sets `PATH`
 // for the host stub, runs the cases with `--keep-temp`, reads each kept run,
 // stops its board through `plot-boardctl.sh --stop --port`, and removes the
 // kept directory unless `--keep` is given. It exits 0 only where every harness
-// grader and every reading passed.
+// grader and every reading passed. `--json <path>` writes the harness's result
+// with each run's `passed` set to this wrapper's verdict, which
+// `evals/path/record.ts` reads.
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -110,7 +112,7 @@ if (!fs.existsSync(json)) {
 
 type Grader = { name: string; passed: boolean; explanation?: string };
 type Run = { passed: boolean; costUsd: number; error?: string; tracePath?: string; graders: Grader[] };
-type Result = { costUsd: number; cases: { name: string; arms: { with: Run[] } }[] };
+type Result = { costUsd: number; durationSeconds?: number; cases: { name: string; arms: { with: Run[] } }[] };
 const result: Result = JSON.parse(fs.readFileSync(json, 'utf8'));
 
 const portFree = (port: number) =>
@@ -463,6 +465,7 @@ for (const c of result.cases) {
     const all = [...harness, ...readings];
     const passed = all.every((r) => r.passed);
     if (!passed) failed++;
+    run.passed = passed;
     console.log(`\n${c.name} run ${i + 1}: ${passed ? 'PASS' : 'FAIL'}  $${run.costUsd.toFixed(2)}`);
     for (const r of all) console.log(`  ${r.passed ? 'ok  ' : 'FAIL'} ${r.name}${r.passed || !r.detail ? '' : ` — ${r.detail.slice(0, 200)}`}`);
   }
@@ -473,5 +476,7 @@ if (added.length > 0) {
   failed++;
   console.log(`\nFAIL the run left untracked paths in the repository: ${added.join(', ')}`);
 }
+const jsonOut = flag('--json', '');
+if (jsonOut !== '') fs.writeFileSync(jsonOut, `${JSON.stringify(result, null, 2)}\n`);
 console.log(`\ntotal cost $${result.costUsd.toFixed(2)}; ${failed} run(s) failed; result ${json}`);
 process.exit(failed === 0 ? 0 : 1);

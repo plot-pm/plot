@@ -54,6 +54,18 @@ Without `--plugin`, the wrapper exports the repository's `HEAD` with `git archiv
 
 The wrapper exits 0 only where every harness grader and every wrapper reading passed in every run.
 
+## Recorded runs
+
+```bash
+node evals/path/record.ts [--eval <script.ts>] [--results <file>] [--repo <dir>]
+```
+
+`record.ts` runs `run.ts` over every case at three runs, with `--max-cost-usd` at 3 USD per case. It reruns at five runs, with a 5 USD ceiling, each case that fell against its previous row, and appends one row set to `evals/path-results.md`: each case's pass rate and run count, the run's cost and its wall time, read from `run.ts --json`. The fall rule is `FALL_RULE` in `lib/results.ts`, and the results file's header quotes it. A confirmed fall opens one issue through `plot-host.sh issue-open` with the `ai-generated` label; with no `Tracker` declared on a GitHub checkout, it goes to the repository's GitHub issues. The script exits 0 whether or not a rate fell. `--eval` names another eval script, which a test uses to pass a stub.
+
+`PLOT_PATH_EVAL_REAL_HOST_REPO` names the real-host test repository. `run.ts` has no real-host mode, so every row set records that no case reached a real host, and names the variable when it is unset.
+
+`node evals/path/release-check.ts` names each path skill whose `SKILL.md` changed after the last row set, and prints nothing when none changed. `RELEASING.md` § Pipeline runs it before a release. No CI job and no `CI suites` entry runs either script.
+
 ## Cost
 
 Measured on 2026-12-24 with Claude Code 2.1.352 and `claude-opus-5-5`:
