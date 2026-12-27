@@ -15,7 +15,7 @@ import { githubPrListing, type GithubPrListing } from './github-pr-listing.ts';
 import { hostShell, prOf } from './host-shell.ts';
 import { bitbucketPrConversation, githubPrConversation, hostWithConversation } from './pr-conversation.ts';
 import { bitbucketPrsOfCommit, githubPrsOfCommit, hostWithPrsOfCommit } from './prs-of-commit.ts';
-import { bitbucketCiWorkflows, githubCiWorkflows, hostWithCiWorkflows } from './host-ci-workflows.ts';
+import { bitbucketCiWorkflows, gitCiWorkflows, githubCiWorkflows, hostWithCiWorkflows } from './host-ci-workflows.ts';
 import { bitbucketProtection, githubProtection, type HostProtection } from './host-protection.ts';
 import { recordHostReads } from './process-host-reads.ts';
 
@@ -150,7 +150,9 @@ export const hostWithListing = (
  * the reason says so. `api` is the GitHub client and is null on Bitbucket.
  * The client reports its rate-limit observations to the shell `Host`'s
  * `observe`. An in-process composition is recorded for the repository, so
- * `hostForReads` answers it to an adapter that builds its own `Host`. It never
+ * `hostForReads` answers it to an adapter that builds its own `Host`. Where
+ * the shell is kept, `ciWorkflows` fetches the branch it is asked for and reads it from git
+ * through {@link gitCiWorkflows}. It never
  * rejects: an `origin` that cannot be read builds a client with no slug.
  *
  * @param context - where the scripts and the repository are.
@@ -165,9 +167,10 @@ export const hostReadsFor = async (
 ): Promise<HostReads> => {
   const env = options.env ?? process.env;
   const shell = options.shell ?? hostShell(context);
+  const kept = hostWithCiWorkflows(shell, gitCiWorkflows(context, basis.backend));
   const reading = { ...basis, override: env[HOST_TRANSPORT_ENV], inProcessBackends: IN_PROCESS_BACKENDS, shellCi: [] };
   const early = shellReasonOf(reading);
-  if (early !== null) return { choice: { transport: 'shell', reason: early, tokenSource: null }, api: null, host: shell };
+  if (early !== null) return { choice: { transport: 'shell', reason: early, tokenSource: null }, api: null, host: kept };
   const originOf =
     options.origin ??
     (async (): Promise<string | null> => {
@@ -182,7 +185,7 @@ export const hostReadsFor = async (
     });
     const source = await bitbucket.credentialSource();
     const picked = hostTransportOf({ ...reading, tokenSource: source, noCredential: BITBUCKET_NO_CREDENTIAL });
-    if (picked.transport === 'shell') return { choice: picked, api: null, host: shell };
+    if (picked.transport === 'shell') return { choice: picked, api: null, host: kept };
     const host = hostWithCiWorkflows(
       hostWithPrsOfCommit(
         hostWithConversation(
@@ -198,7 +201,7 @@ export const hostReadsFor = async (
   }
   const api = (options.client ?? githubApi)({ origin: await originOf(), env, observe: (observed) => shell.observe(observed) });
   const choice = hostTransportOf({ ...reading, tokenSource: await api.tokenSource() });
-  if (choice.transport === 'shell') return { choice, api: null, host: shell };
+  if (choice.transport === 'shell') return { choice, api: null, host: kept };
   const host = hostWithCiWorkflows(
     hostWithPrsOfCommit(
       hostWithConversation(hostWithListing(shell, githubPrListing(api), {}, githubProtection(api)), githubPrConversation(api)),

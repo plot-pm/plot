@@ -1,12 +1,17 @@
-import { answered, failed } from '../../port-result.ts';
+import { answered, failed, unaskable } from '../../port-result.ts';
 import type { PortResult } from '../../port-result.ts';
 import type { Host, HostRefusal } from '../../ports/host.ts';
+import type { Refs } from '../../ports/refs.ts';
+import type { Trees } from '../../ports/trees.ts';
+import { refsGit } from '../refs/refs-git.ts';
+import type { ShellContext } from '../scripts.ts';
+import { treesGit } from '../trees/trees-git.ts';
 import type { BitbucketApi } from './bitbucket-api.ts';
 import type { GithubApi } from './github-api.ts';
 
-/** The in-process read of the CI workflow files on one branch. */
+/** A read of the CI workflow files on one branch. */
 export interface HostCiWorkflows {
-  /** The workflow file paths on a branch, `[]` where the host answered and holds none; `failed` where it did not answer. */
+  /** The workflow file paths on a branch, `[]` where the read answered and found none; `failed` or `unaskable` where it did not answer. */
   ciWorkflows(branch: string): Promise<PortResult<readonly string[]>>;
   /** The refusal of the last call, or null where it answered. */
   lastRefusal(): HostRefusal | null;
@@ -14,6 +19,9 @@ export interface HostCiWorkflows {
 
 /** The Bitbucket Pipelines file at the root of a branch. */
 const BITBUCKET_PIPELINES = 'bitbucket-pipelines.yml';
+
+/** The GitHub Actions workflow directory. */
+const GITHUB_WORKFLOWS = '.github/workflows';
 
 /** A value read as an object, or an empty one. */
 const record = (value: unknown): Record<string, unknown> =>
@@ -92,14 +100,78 @@ export const bitbucketCiWorkflows = (api: BitbucketApi): HostCiWorkflows => {
   };
 };
 
+/** The git reads {@link gitCiWorkflows} takes; each has a production default. */
+export interface GitCiWorkflowsReads {
+  /** Fetches into a checkout, as `Trees.fetch`. */
+  readonly fetch: Trees['fetch'];
+  /** Reads the fetched tree, as the `Refs` port. */
+  readonly refs: Pick<Refs, 'listBlobs' | 'entriesAt'>;
+}
+
 /**
- * The `Host` with `ciWorkflows` answered by an in-process reader.
+ * Reads the CI workflow files on a branch from git, for a `Host` that reaches
+ * the git host through the shell.
+ *
+ * Every call runs `git fetch -q origin +refs/heads/<branch>:refs/remotes/origin/<branch>`
+ * and then lists the tree at `refs/remotes/origin/<branch>`. On `github` it
+ * answers the `.yml` and `.yaml` blobs directly under `.github/workflows/`,
+ * sorted. On `bitbucket` it answers `['bitbucket-pipelines.yml']` where that
+ * file is at the root of the tree, else `[]`.
+ *
+ * A fetch that fails (such as a branch origin does not hold), a tree that does
+ * not read, and a branch name that is empty, starts with `-` or holds `:` each
+ * read `failed`. A backend word other than `github` or `bitbucket`, or none,
+ * reads `unaskable` and runs no git command.
+ *
+ * @param context - the repository to read in.
+ * @param backend - the git host backend word, or null where the probe did not answer.
+ * @param reads - the fetch and the tree reads.
+ * @returns the reader.
+ */
+export const gitCiWorkflows = (
+  context: ShellContext,
+  backend: string | null,
+  reads: GitCiWorkflowsReads = {
+    fetch: (path, branch) => treesGit(context).fetch(path, branch),
+    refs: refsGit(context),
+  },
+): HostCiWorkflows => {
+  let refusal: HostRefusal | null = null;
+  return {
+    ciWorkflows: async (branch) => {
+      refusal = null;
+      if (backend !== 'github' && backend !== 'bitbucket') return unaskable();
+      if (branch === '' || branch.startsWith('-') || branch.includes(':')) return failed();
+      const ref = `refs/remotes/origin/${branch}`;
+      const fetched = await reads.fetch(context.repoRoot, `+refs/heads/${branch}:${ref}`);
+      if (!fetched.ok) {
+        refusal = { kind: 'failed', said: `git fetch origin ${branch} did not complete` };
+        return failed();
+      }
+      if (backend === 'bitbucket') {
+        const entries = await reads.refs.entriesAt(ref, [BITBUCKET_PIPELINES]);
+        if (!entries.ok) return failed();
+        return answered(entries.value[BITBUCKET_PIPELINES] ? [BITBUCKET_PIPELINES] : []);
+      }
+      const blobs = await reads.refs.listBlobs(ref, GITHUB_WORKFLOWS);
+      if (!blobs.ok) return failed();
+      const files = blobs.value
+        .map((blob) => blob.path)
+        .filter((path) => path.startsWith(`${GITHUB_WORKFLOWS}/`) && !path.slice(GITHUB_WORKFLOWS.length + 1).includes('/') && /\.ya?ml$/.test(path));
+      return answered(files.sort());
+    },
+    lastRefusal: () => refusal,
+  };
+};
+
+/**
+ * The `Host` with `ciWorkflows` answered by a reader.
  *
  * `lastRefusal` reports the reader's refusal after a workflow read and the
  * host's after any other call.
  *
  * @param host - the composed `Host`.
- * @param reader - the in-process reader.
+ * @param reader - the reader: an in-process one, or {@link gitCiWorkflows}.
  * @returns the `Host` with the read replaced.
  */
 export const hostWithCiWorkflows = (host: Host, reader: HostCiWorkflows): Host => {
