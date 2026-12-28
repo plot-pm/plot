@@ -4,13 +4,13 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** bug
 - **Issue:** #4434
 - **Review:** pr
 - **Impl:** own branches
 - **Shape:** I — one script pair and its shared reader, `evals/path/release-check.ts`, `evals/path/record.ts` and `evals/path/lib/results.ts`; nobody special
-- **Approved:**
+- **Approved:** 2026-12-28, Jan Wloka, plan-PR #4435 merged
 - **Started:**
 - **Delivered:**
 
