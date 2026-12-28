@@ -1,7 +1,7 @@
 // The path eval's results file, `evals/path-results.md`: its fall rule, its
-// path skills, a reader of its row sets, and the basis on which to list the
-// commits after a row set. `record.ts` writes the file and `release-check.ts`
-// reads it.
+// path skills, a reader of its row sets, the row set a release check reads
+// after, and the basis on which to list the commits after a row set.
+// `record.ts` writes the file and `release-check.ts` reads it.
 import { spawnSync } from 'node:child_process';
 
 /** The rule `record.ts` applies, quoted verbatim in the results file's header. */
@@ -69,6 +69,24 @@ export const previousRow = (sets: RowSet[], name: string) => {
   }
   return undefined;
 };
+
+/**
+ * Why a row set is no baseline for the changes after it: `run failed` where a
+ * `- Run: failed` line holds a reason, `no case measured` where no row has
+ * runs, and undefined where it is a baseline.
+ */
+export const noBaseline = (set: RowSet): 'run failed' | 'no case measured' | undefined => {
+  if (set.failed !== undefined) return 'run failed';
+  if (!set.rows.some((r) => r.runs > 0)) return 'no case measured';
+  return undefined;
+};
+
+/**
+ * The newest row set that has no `failed` reason and at least one row with
+ * runs, or undefined where no row set is one. The rule is per row set: a row
+ * set where one case ran is a baseline for every path skill.
+ */
+export const lastBaseline = (sets: RowSet[]): RowSet | undefined => [...sets].reverse().find((set) => noBaseline(set) === undefined);
 
 /** How a reader lists the changes after a row set: a commit range, or commit dates with the reason. */
 export type ChangeBasis = { range: string } | { dates: string; reason: string } | { error: string };
