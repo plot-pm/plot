@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Issue:** #4434
 - **Review:** pr
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-28, Jan Wloka, plan-PR #4435 merged
 - **Started:** 2026-12-28, Jan Wloka, `bug/the-path-release-check-skips-an-empty-baseline`
 - **Delivered:** 2026-12-28
+- **Released:** 2026-12-28, v3.3.1
 
 ## Changelog
 

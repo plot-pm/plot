@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** the-path-and-the-bookings-hold
 - **Issue:** #4362
@@ -15,6 +15,7 @@
 - **Approved:** 2026-12-23, Jan Wloka, plan-PR #4386 merged
 - **Started:** 2026-12-23, Jan Wloka, `bug/a-same-branch-plan-is-read-on-its-branch`
 - **Delivered:** 2026-12-24
+- **Released:** 2026-12-28, v3.3.1
 
 ## Changelog
 

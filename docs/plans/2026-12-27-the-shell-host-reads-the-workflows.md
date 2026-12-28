@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Issue:** #4424
 - **Review:** pr
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-27, Jan Wloka, plan-PR #4427 merged
 - **Started:** 2026-12-27, Jan Wloka, `bug/the-shell-host-reads-the-workflows`
 - **Delivered:** 2026-12-27
+- **Released:** 2026-12-28, v3.3.1
 
 ## Changelog
 

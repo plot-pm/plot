@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** feature
 - **Sprint:** the-path-and-the-bookings-hold
 - **Issue:** #4409
@@ -15,6 +15,7 @@
 - **Approved:** 2026-12-23, Jan Wloka, plan-PR #4410 merged
 - **Started:** 2026-12-23, Jan Wloka, `feature/the-sprint-filter-offers-a-planned-sprint`
 - **Delivered:** 2026-12-23
+- **Released:** 2026-12-28, v3.3.1
 
 ## Changelog
 

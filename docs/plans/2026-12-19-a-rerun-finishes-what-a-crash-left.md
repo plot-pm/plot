@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Sprint:** the-path-and-the-bookings-hold
 - **Review:** pr
@@ -16,6 +16,7 @@
 - **Started:** 2026-12-23, Jan Wloka, `bug/a-rerun-finishes-what-a-crash-left`
 - **Started:** 2026-12-24, Jan Wloka, `docs/the-docs-say-what-a-hold-promises`
 - **Delivered:** 2026-12-25
+- **Released:** 2026-12-28, v3.3.1
 
 ## Changelog
 
