@@ -1,0 +1,1 @@
+../2026-12-28-the-path-release-check-reads-each-skills-baseline.md
