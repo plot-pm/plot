@@ -12,16 +12,19 @@
 // with `not measured` where the three-run evaluation measured none. The row
 // set names the commit the first run measured in a `- Commit:` line, and the
 // rerun's commit as well where it differs; a run-wide failure the command
-// reports is written as a `- Run: failed` line. A confirmed fall opens one
-// issue through `plot-host.sh issue-open` with the `ai-generated` label, which
-// lists the path-skill commits in `<commit>..HEAD` from the previous row's
-// commit, or by commit date where that row names no commit `HEAD` reaches. It
-// exits 0 whether or not a rate fell, and 2 where the eval command wrote no
-// result.
+// reports is written as a `- Run: failed` line. A run-wide failure confirms no
+// fall: after a failed three-run evaluation no case reruns, and a case whose
+// five-run rerun failed opens no issue; the Fall text says `not confirmed`.
+// A confirmed fall opens one issue through `plot-host.sh issue-open` with the
+// `ai-generated` label, which lists the path-skill commits in `<commit>..HEAD`
+// from the previous row's commit, or by commit date where that row names no
+// commit `HEAD` reaches. Where `git log` fails, the issue holds the failure in
+// place of the list. It exits 0 whether or not a rate fell, and 2 where the
+// eval command wrote no result.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { FALL_RULE, HEADER, PATH_SKILLS, changeBasis, fell, previousRow, readRowSets } from './lib/results.ts';
 
@@ -110,8 +113,9 @@ const skillCommits = (at: string, commit: string | undefined) => {
   const heading = 'range' in basis
     ? `Path-skill commits in ${basis.range}:`
     : `Path-skill commits since ${at}, by commit date, because the row set ${basis.reason}:`;
-  const text = execFileSync('git', ['-C', repo, 'log', ...which, '--format=%h %cs %s', '--', ...PATH_SKILLS.map((s) => `skills/${s}/`)], { encoding: 'utf8' }).trim();
-  return { heading, text };
+  const log = spawnSync('git', ['-C', repo, 'log', ...which, '--format=%h %cs %s', '--', ...PATH_SKILLS.map((s) => `skills/${s}/`)], { encoding: 'utf8' });
+  if (log.status !== 0) return { heading, text: `\`git log\` failed: ${(log.stderr ?? '').trim() || `exit ${log.status}`}`, failed: true };
+  return { heading, text: log.stdout.trim() };
 };
 
 for (const c of first.cases) {
@@ -126,6 +130,11 @@ for (const c of first.cases) {
     lines.push({ name: c.name, ...three, fall: '' });
     continue;
   }
+  if (first.runFailure !== undefined) {
+    lines.push({ name: c.name, ...three, fall: `fell from ${rate(previous)} to ${rate(three)}; run failed, not confirmed` });
+    falls.push(`fell: ${c.name} from ${rate(previous)} (${previous.at}) to ${rate(three)}; the run failed, so no rerun ran: not confirmed, no issue opened because the run failed`);
+    continue;
+  }
   const rerun = evaluate(c.name, 5, 1);
   cost += rerun.costUsd;
   seconds += rerun.durationSeconds ?? 0;
@@ -135,6 +144,11 @@ for (const c of first.cases) {
   if (five.runs === 0) {
     lines.push({ name: c.name, ...three, fall: `fell from ${rate(previous)} to ${rate(three)}; rerun not measured` });
     falls.push(`fell: ${c.name} from ${rate(previous)} (${previous.at}) to ${rate(three)}; the five-run rerun measured no run: not confirmed, no issue opened`);
+    continue;
+  }
+  if (rerun.runFailure !== undefined) {
+    lines.push({ name: c.name, ...five, fall: `fell from ${rate(previous)} to ${rate(three)}; rerun ${rate(five)}, rerun failed, not confirmed` });
+    falls.push(`fell: ${c.name} from ${rate(previous)} (${previous.at}) to ${rate(three)}; the five-run rerun scored ${rate(five)} and failed: not confirmed, no issue opened because the run failed`);
     continue;
   }
   const confirmed = fell(five.passed, five.runs, previousRate);
@@ -155,7 +169,7 @@ for (const c of first.cases) {
         '',
         commits.heading,
         '',
-        commits.text === '' ? '(none)' : commits.text.split('\n').map((l) => `- ${l}`).join('\n'),
+        commits.failed === true ? commits.text : commits.text === '' ? '(none)' : commits.text.split('\n').map((l) => `- ${l}`).join('\n'),
       ].join('\n'),
     });
   }

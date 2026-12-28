@@ -221,7 +221,7 @@ test('path release check: a row set with no commit compares commit dates, says s
     const res = check(box.dir, results);
     assert.equal(res.status, 0, res.stderr);
     assert.deepEqual(namedSkills(res.stdout), ['plot-idea']);
-    assert.deepEqual(fallbackLines(res.stdout), [`plot-path-release-check: the last row set ${ROW_SET_AT} names no commit; compared commit dates`]);
+    assert.deepEqual(fallbackLines(res.stdout), [`plot-path-release-check: the baseline row set ${ROW_SET_AT} names no commit; compared commit dates`]);
   } finally {
     box.done();
   }
@@ -289,7 +289,7 @@ test('path release check: a commit the clone does not hold falls back to dates a
     fs.writeFileSync(results, resultsWith([['idea', '3/3']], [`- Commit: ${missing}`]));
     const res = check(box.dir, results);
     assert.equal(res.status, 0, res.stderr);
-    assert.deepEqual(fallbackLines(res.stdout), [`plot-path-release-check: the last row set ${ROW_SET_AT} names commit ${missing}, which is not in this clone; compared commit dates`]);
+    assert.deepEqual(fallbackLines(res.stdout), [`plot-path-release-check: the baseline row set ${ROW_SET_AT} names commit ${missing}, which is not in this clone; compared commit dates`]);
     assert.deepEqual(namedSkills(res.stdout), ['plot-idea']);
   } finally {
     box.done();
@@ -309,7 +309,7 @@ test('path release check: a commit on a squashed side branch that HEAD does not 
     fs.writeFileSync(results, resultsWith([['idea', '3/3']], [`- Commit: ${measured}`]));
     const res = check(box.dir, results);
     assert.equal(res.status, 0, res.stderr);
-    assert.deepEqual(fallbackLines(res.stdout), [`plot-path-release-check: the last row set ${ROW_SET_AT} names commit ${measured}, which is not reached from HEAD; compared commit dates`]);
+    assert.deepEqual(fallbackLines(res.stdout), [`plot-path-release-check: the baseline row set ${ROW_SET_AT} names commit ${measured}, which is not reached from HEAD; compared commit dates`]);
     assert.deepEqual(namedSkills(res.stdout), []);
   } finally {
     box.done();
@@ -441,5 +441,146 @@ test('path record: the three-run ceiling follows the number of case directories'
   } finally {
     box.done();
     fs.rmSync(copy, { recursive: true, force: true });
+  }
+});
+
+test('path release check: a last row set with a Run: failed line is no baseline, and the check reads after the row set before it', () => {
+  const box = sandbox();
+  try {
+    const measured = git(box.dir, ['rev-parse', 'HEAD']).trim();
+    commitAt(box.dir, 'skills/plot-idea/SKILL.md', 'new\n', '2026-12-21T00:00:00Z');
+    const failedAt = '2026-12-22T10:00:00Z';
+    const results = path.join(box.dir, 'path-results.md');
+    fs.writeFileSync(results, `${resultsWith([['idea', '3/3']], [`- Commit: ${measured}`])}\n${rowSetAt(failedAt, [['idea', '3/3']], [`- Commit: ${git(box.dir, ['rev-parse', 'HEAD']).trim()}`, '- Run: failed — the run left untracked paths in the repository: stray.txt'])}`);
+    const res = check(box.dir, results);
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(namedSkills(res.stdout), ['plot-idea']);
+    assert.deepEqual(fallbackLines(res.stdout), [`plot-path-release-check: the row set ${failedAt} is no baseline (run failed); read changes after ${ROW_SET_AT}`]);
+    assert.match(res.stdout, new RegExp(`^plot-idea: .* after the baseline row set ${ROW_SET_AT} \\(commit ${measured}\\)`, 'm'));
+  } finally {
+    box.done();
+  }
+});
+
+test('path release check: a last row set where no case was measured is no baseline, and names the reason', () => {
+  const box = sandbox();
+  try {
+    const measured = git(box.dir, ['rev-parse', 'HEAD']).trim();
+    commitAt(box.dir, 'skills/plot-approve/SKILL.md', 'new\n', '2026-12-21T00:00:00Z');
+    const emptyAt = '2026-12-22T10:00:00Z';
+    const results = path.join(box.dir, 'path-results.md');
+    const unmeasured = `## ${emptyAt}\n\n- Commit: ${git(box.dir, ['rev-parse', 'HEAD']).trim()}\n\n| Case | Pass rate | Runs | Fall |\n|---|---|---|---|\n| \`approve\` | — | 0 | not measured |\n`;
+    fs.writeFileSync(results, `${resultsWith([['approve', '3/3']], [`- Commit: ${measured}`])}\n${unmeasured}`);
+    const res = check(box.dir, results);
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(namedSkills(res.stdout), ['plot-approve']);
+    assert.deepEqual(fallbackLines(res.stdout), [`plot-path-release-check: the row set ${emptyAt} is no baseline (no case measured); read changes after ${ROW_SET_AT}`]);
+  } finally {
+    box.done();
+  }
+});
+
+test('path release check: with only failed row sets every skip line reads from the start of history and every path skill with a commit is named', () => {
+  const box = sandbox();
+  try {
+    commitAt(box.dir, 'skills/plot-init/SKILL.md', 'old\n', '2026-12-10T00:00:00Z');
+    commitAt(box.dir, 'skills/plot-board/SKILL.md', 'old\n', '2026-12-11T00:00:00Z');
+    const head = git(box.dir, ['rev-parse', 'HEAD']).trim();
+    const secondAt = '2026-12-22T10:00:00Z';
+    const failed = ['- Run: failed — the run left untracked paths in the repository: stray.txt'];
+    const results = path.join(box.dir, 'path-results.md');
+    fs.writeFileSync(results, `${resultsWith([['init', '3/3']], [`- Commit: ${head}`, ...failed])}\n${rowSetAt(secondAt, [['init', '3/3']], [`- Commit: ${head}`, ...failed])}`);
+    const res = check(box.dir, results);
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(fallbackLines(res.stdout), [
+      `plot-path-release-check: the row set ${ROW_SET_AT} is no baseline (run failed); read changes from the start of history`,
+      `plot-path-release-check: the row set ${secondAt} is no baseline (run failed); read changes from the start of history`,
+    ]);
+    assert.deepEqual(namedSkills(res.stdout), ['plot-init', 'plot-board']);
+    assert.match(res.stdout, /^plot-init: .* after no row set,/m);
+  } finally {
+    box.done();
+  }
+});
+
+test('path record: a failed three-run evaluation with a case that fell runs no rerun, opens no issue, and writes run failed, not confirmed', () => {
+  const box = sandbox();
+  const host = stubHost('process.stdout.write("https://github.com/o/r/issues/9\\n")');
+  try {
+    const stub = stubEval(box.dir, { '* 3': { idea: [true, false, false] }, 'idea 5': { idea: [false, false, false, false, false] } }, { '* 3': { runFailure: { untracked: ['stray.txt'] } } });
+    const results = path.join(box.dir, 'path-results.md');
+    fs.writeFileSync(results, resultsWith([['idea', '3/3']]));
+    const res = record(box.dir, stub.script, results, host);
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(runsOf(stub), ['* 3'], 'the eval runs once: no rerun after a failed run');
+    const set = lastRowSet(fs.readFileSync(results, 'utf8'));
+    assert.match(set, /^- Run: failed — the run left untracked paths in the repository: stray\.txt$/m);
+    assert.match(set, /^\| `idea` \| 1\/3 \| 3 \| fell from 3\/3 to 1\/3; run failed, not confirmed \|$/m);
+    assert.match(res.stdout, /^fell: idea .* no issue opened because the run failed$/m);
+    assert.deepEqual(host.calls().filter((c) => c.includes('issue')), []);
+  } finally {
+    box.done();
+    fs.rmSync(host.dir, { recursive: true, force: true });
+  }
+});
+
+test('path record: a five-run rerun that fails as a whole opens no issue even where its count confirms the fall', () => {
+  const box = sandbox();
+  const host = stubHost('process.stdout.write("https://github.com/o/r/issues/9\\n")');
+  try {
+    const stub = stubEval(box.dir, { '* 3': { idea: [true, false, false] }, 'idea 5': { idea: [true, false, false, false, false] } }, { 'idea 5': { runFailure: { untracked: ['stray.txt'] } } });
+    const results = path.join(box.dir, 'path-results.md');
+    fs.writeFileSync(results, resultsWith([['idea', '3/3']]));
+    const res = record(box.dir, stub.script, results, host);
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(runsOf(stub), ['* 3', 'idea 5']);
+    const set = lastRowSet(fs.readFileSync(results, 'utf8'));
+    assert.match(set, /^\| `idea` \| 1\/5 \| 5 \| fell from 3\/3 to 1\/3; rerun 1\/5, rerun failed, not confirmed \|$/m);
+    assert.match(set, /^- Run: failed — the run left untracked paths in the repository: stray\.txt$/m);
+    assert.match(res.stdout, /^fell: idea .* no issue opened because the run failed$/m);
+    assert.deepEqual(host.calls().filter((c) => c.includes('issue')), []);
+  } finally {
+    box.done();
+    fs.rmSync(host.dir, { recursive: true, force: true });
+  }
+});
+
+test('path record: a failed rerun that measured no run of the case writes rerun not measured with the three-run count', () => {
+  const box = sandbox();
+  const host = stubHost();
+  try {
+    const stub = stubEval(box.dir, { '* 3': { idea: [true, false, false] }, 'idea 5': {} }, { 'idea 5': { runFailure: { untracked: ['stray.txt'] } } });
+    const results = path.join(box.dir, 'path-results.md');
+    fs.writeFileSync(results, resultsWith([['idea', '3/3']]));
+    const res = record(box.dir, stub.script, results, host);
+    assert.equal(res.status, 0, res.stderr);
+    assert.match(lastRowSet(fs.readFileSync(results, 'utf8')), /^\| `idea` \| 1\/3 \| 3 \| fell from 3\/3 to 1\/3; rerun not measured \|$/m);
+    assert.deepEqual(host.calls().filter((c) => c.includes('issue')), []);
+  } finally {
+    box.done();
+    fs.rmSync(host.dir, { recursive: true, force: true });
+  }
+});
+
+test('path record: a git log that fails while the issue is written still writes the row set and puts the failure in the issue body', () => {
+  const box = sandbox();
+  const host = stubHost('process.stdout.write("https://github.com/o/r/issues/9\\n")');
+  try {
+    // A git on PATH that fails `log` and passes every other command to the real git.
+    const realGit = execFileSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+    fs.writeFileSync(path.join(host.dir, 'git'), `#!/usr/bin/env bash\nfor a in "$@"; do [ "$a" = log ] && { echo 'fatal: stubbed log failure' >&2; exit 128; }; done\nexec ${JSON.stringify(realGit)} "$@"\n`);
+    fs.chmodSync(path.join(host.dir, 'git'), 0o755);
+    const stub = stubEval(box.dir, { '* 3': { idea: [true, false, false] }, 'idea 5': { idea: [true, false, false, false, false] } });
+    const results = path.join(box.dir, 'path-results.md');
+    fs.writeFileSync(results, resultsWith([['idea', '3/3']]));
+    const res = record(box.dir, stub.script, results, host);
+    assert.equal(res.status, 0, res.stderr);
+    assert.match(lastRowSet(fs.readFileSync(results, 'utf8')), /^\| `idea` \| 1\/5 \| 5 \| fell from 3\/3 to 1\/3; rerun 1\/5, confirmed \|$/m);
+    const log = host.calls().join('\n');
+    assert.equal(log.match(/^gh issue create /gm)?.length, 1, log);
+    assert.match(log, /`git log` failed: fatal: stubbed log failure/);
+  } finally {
+    box.done();
+    fs.rmSync(host.dir, { recursive: true, force: true });
   }
 });

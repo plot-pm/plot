@@ -6,7 +6,4 @@ The path eval records the commit each run measured in a `- Commit:` line, and `n
 
 <!--
 plan: docs/plans/2026-12-27-the-path-eval-reads-the-measured-commit.md
-bumps:
-  skills:
-    plot: patch
 -->
