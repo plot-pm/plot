@@ -8,6 +8,7 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { stubHost } from '../e2e/helpers.ts';
+import { caseSkills } from '../../evals/path/lib/results.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const RECORD = path.join(ROOT, 'evals', 'path', 'record.ts');
@@ -19,7 +20,20 @@ const ROW_SET_AT = '2026-12-20T10:00:00Z';
 const git = (cwd: string, args: string[], env: NodeJS.ProcessEnv = {}) =>
   execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, ...env } });
 
-/** A git repository with one commit, removed by the returned `done`. */
+/** The case directories `sandbox()` writes under `evals/path`, one per path skill. */
+const SANDBOX_CASES = ['init', 'idea', 'approve', 'implement', 'board'];
+
+/** A `case.yaml` in the shipped layout whose `execution.prompt` is `prompt`, quoted where `quoted`, and whose system prompt names another command. */
+const caseYaml = (name: string, prompt: string, quoted: boolean) =>
+  `schema_version: "1.0"\nname: ${name}\nexecution:\n  max_turns: 60\n  append_system_prompt: >-\n    Begin every question with the command, for example \`[/plot-deliver] Which ...?\`.\n  prompt: ${quoted ? `"${prompt}"` : prompt}\ngraders:\n  - name: x\n`;
+
+/** Writes `<dir>/evals/path/<name>/case.yaml` with `prompt` as its execution prompt. */
+const writeCase = (dir: string, name: string, prompt: string, quoted = false) => {
+  fs.mkdirSync(path.join(dir, 'evals', 'path', name), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'evals', 'path', name, 'case.yaml'), caseYaml(name, prompt, quoted));
+};
+
+/** A git repository with one commit that holds one case per path skill under `evals/path`, removed by the returned `done`. */
 const sandbox = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-path-record-'));
   git(dir, ['init', '-q', '-b', 'main']);
@@ -27,6 +41,7 @@ const sandbox = () => {
   git(dir, ['config', 'user.email', 'test@example.com']);
   git(dir, ['config', 'commit.gpgsign', 'false']);
   fs.writeFileSync(path.join(dir, 'README.md'), 'sandbox\n');
+  for (const name of SANDBOX_CASES) writeCase(dir, name, `/plot-${name}`, name === 'idea' || name === 'board');
   git(dir, ['add', '.']);
   git(dir, ['commit', '-q', '-m', 'init'], { GIT_AUTHOR_DATE: '2026-12-01T00:00:00Z', GIT_COMMITTER_DATE: '2026-12-01T00:00:00Z' });
   return { dir, done: () => fs.rmSync(dir, { recursive: true, force: true }) };
@@ -207,6 +222,9 @@ const check = (dir: string, results: string) =>
 /** The path skills a release check output names, in order. */
 const namedSkills = (stdout: string) => stdout.split('\n').filter((l) => /^plot-[a-z]+: /.test(l)).map((l) => l.split(':')[0]);
 
+/** Rows that measure every sandbox case. */
+const ALL_CASES: [string, string][] = SANDBOX_CASES.map((name) => [name, '3/3']);
+
 /** The fallback lines a release check output holds. */
 const fallbackLines = (stdout: string) => stdout.split('\n').filter((l) => l.startsWith('plot-path-release-check: '));
 
@@ -217,7 +235,7 @@ test('path release check: a row set with no commit compares commit dates, says s
     commitAt(box.dir, 'skills/plot-idea/SKILL.md', 'new\n', '2026-12-21T00:00:00Z');
     commitAt(box.dir, 'skills/plot-deliver/SKILL.md', 'not a path skill\n', '2026-12-21T00:00:00Z');
     const results = path.join(box.dir, 'path-results.md');
-    fs.writeFileSync(results, resultsWith([['idea', '3/3']]));
+    fs.writeFileSync(results, resultsWith(ALL_CASES));
     const res = check(box.dir, results);
     assert.equal(res.status, 0, res.stderr);
     assert.deepEqual(namedSkills(res.stdout), ['plot-idea']);
@@ -306,7 +324,7 @@ test('path release check: a commit on a squashed side branch that HEAD does not 
     for (const skill of ['plot-init', 'plot-idea', 'plot-approve', 'plot-implement', 'plot-board']) commitAt(box.dir, `skills/${skill}/SKILL.md`, 'old\n', '2026-12-10T00:00:00Z');
     commitAt(box.dir, 'notes.md', 'side\n', '2026-12-21T00:00:00Z');
     const results = path.join(box.dir, 'path-results.md');
-    fs.writeFileSync(results, resultsWith([['idea', '3/3']], [`- Commit: ${measured}`]));
+    fs.writeFileSync(results, resultsWith(ALL_CASES, [`- Commit: ${measured}`]));
     const res = check(box.dir, results);
     assert.equal(res.status, 0, res.stderr);
     assert.deepEqual(fallbackLines(res.stdout), [`plot-path-release-check: the baseline row set ${ROW_SET_AT} names commit ${measured}, which is not reached from HEAD; compared commit dates`]);
@@ -455,8 +473,8 @@ test('path release check: a last row set with a Run: failed line is no baseline,
     const res = check(box.dir, results);
     assert.equal(res.status, 0, res.stderr);
     assert.deepEqual(namedSkills(res.stdout), ['plot-idea']);
-    assert.deepEqual(fallbackLines(res.stdout), [`plot-path-release-check: the row set ${failedAt} is no baseline (run failed); read changes after ${ROW_SET_AT}`]);
-    assert.match(res.stdout, new RegExp(`^plot-idea: .* after the baseline row set ${ROW_SET_AT} \\(commit ${measured}\\)`, 'm'));
+    assert.deepEqual(fallbackLines(res.stdout), [`plot-path-release-check: the row set ${failedAt} is no baseline (run failed)`]);
+    assert.match(res.stdout, new RegExp(`^plot-idea: .* after the baseline row set ${ROW_SET_AT} \\(commit ${measured}\\) for idea, newest `, 'm'));
   } finally {
     box.done();
   }
@@ -474,13 +492,13 @@ test('path release check: a last row set where no case was measured is no baseli
     const res = check(box.dir, results);
     assert.equal(res.status, 0, res.stderr);
     assert.deepEqual(namedSkills(res.stdout), ['plot-approve']);
-    assert.deepEqual(fallbackLines(res.stdout), [`plot-path-release-check: the row set ${emptyAt} is no baseline (no case measured); read changes after ${ROW_SET_AT}`]);
+    assert.deepEqual(fallbackLines(res.stdout), [`plot-path-release-check: the row set ${emptyAt} is no baseline (no case measured)`]);
   } finally {
     box.done();
   }
 });
 
-test('path release check: with only failed row sets every skip line reads from the start of history and every path skill with a commit is named', () => {
+test('path release check: with only failed row sets every skip line prints, every path skill with a commit is named, and each reads after no baseline row set', () => {
   const box = sandbox();
   try {
     commitAt(box.dir, 'skills/plot-init/SKILL.md', 'old\n', '2026-12-10T00:00:00Z');
@@ -493,14 +511,178 @@ test('path release check: with only failed row sets every skip line reads from t
     const res = check(box.dir, results);
     assert.equal(res.status, 0, res.stderr);
     assert.deepEqual(fallbackLines(res.stdout), [
-      `plot-path-release-check: the row set ${ROW_SET_AT} is no baseline (run failed); read changes from the start of history`,
-      `plot-path-release-check: the row set ${secondAt} is no baseline (run failed); read changes from the start of history`,
+      `plot-path-release-check: the row set ${ROW_SET_AT} is no baseline (run failed)`,
+      `plot-path-release-check: the row set ${secondAt} is no baseline (run failed)`,
     ]);
     assert.deepEqual(namedSkills(res.stdout), ['plot-init', 'plot-board']);
-    assert.match(res.stdout, /^plot-init: .* after no row set,/m);
+    assert.match(res.stdout, /^plot-init: .* after no baseline row set,/m);
   } finally {
     box.done();
   }
+});
+
+/** The skill line a release check output holds for `skill`. */
+const skillLine = (stdout: string, skill: string) => stdout.split('\n').find((l) => l.startsWith(`${skill}: `)) ?? '';
+
+test('path release check: a newer row set that measured only init does not hide a plot-idea change made before it', () => {
+  const box = sandbox();
+  try {
+    const a = git(box.dir, ['rev-parse', 'HEAD']).trim();
+    commitAt(box.dir, 'skills/plot-idea/SKILL.md', 'new\n', '2026-12-21T00:00:00Z');
+    const b = git(box.dir, ['rev-parse', 'HEAD']).trim();
+    const bAt = '2026-12-22T10:00:00Z';
+    const results = path.join(box.dir, 'path-results.md');
+    fs.writeFileSync(results, `${resultsWith(ALL_CASES, [`- Commit: ${a}`])}\n${rowSetAt(bAt, [['init', '3/3']], [`- Commit: ${b}`])}`);
+    const res = check(box.dir, results);
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(namedSkills(res.stdout), ['plot-idea']);
+    assert.match(skillLine(res.stdout, 'plot-idea'), new RegExp(`after the baseline row set ${ROW_SET_AT} \\(commit ${a}\\) for idea, newest `));
+    assert.deepEqual(fallbackLines(res.stdout), []);
+  } finally {
+    box.done();
+  }
+});
+
+test('path release check: row sets A (all), B (init only) and C (failed) print one skip line for C, plot-idea after A and plot-init after B', () => {
+  const box = sandbox();
+  try {
+    const a = git(box.dir, ['rev-parse', 'HEAD']).trim();
+    commitAt(box.dir, 'skills/plot-idea/SKILL.md', 'idea\n', '2026-12-21T00:00:00Z');
+    const b = git(box.dir, ['rev-parse', 'HEAD']).trim();
+    commitAt(box.dir, 'skills/plot-init/SKILL.md', 'init\n', '2026-12-23T00:00:00Z');
+    const bAt = '2026-12-22T10:00:00Z';
+    const cAt = '2026-12-24T10:00:00Z';
+    const results = path.join(box.dir, 'path-results.md');
+    fs.writeFileSync(
+      results,
+      `${resultsWith(ALL_CASES, [`- Commit: ${a}`])}\n${rowSetAt(bAt, [['init', '3/3']], [`- Commit: ${b}`])}\n${rowSetAt(cAt, [['init', '3/3']], [`- Commit: ${git(box.dir, ['rev-parse', 'HEAD']).trim()}`, '- Run: failed — the run left untracked paths in the repository: stray.txt'])}`,
+    );
+    const res = check(box.dir, results);
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(fallbackLines(res.stdout), [`plot-path-release-check: the row set ${cAt} is no baseline (run failed)`]);
+    assert.deepEqual(namedSkills(res.stdout), ['plot-init', 'plot-idea']);
+    assert.match(skillLine(res.stdout, 'plot-idea'), new RegExp(`after the baseline row set ${ROW_SET_AT} \\(commit ${a}\\) for idea, `));
+    assert.match(skillLine(res.stdout, 'plot-init'), new RegExp(`after the baseline row set ${bAt} \\(commit ${b}\\) for init, `));
+  } finally {
+    box.done();
+  }
+});
+
+test('path release check: a row set that is a valid measurement and no skill\'s baseline gets no skip line', () => {
+  const box = sandbox();
+  try {
+    const a = git(box.dir, ['rev-parse', 'HEAD']).trim();
+    commitAt(box.dir, 'skills/plot-idea/SKILL.md', 'idea\n', '2026-12-21T00:00:00Z');
+    const head = git(box.dir, ['rev-parse', 'HEAD']).trim();
+    const results = path.join(box.dir, 'path-results.md');
+    fs.writeFileSync(
+      results,
+      `${resultsWith(ALL_CASES, [`- Commit: ${a}`])}\n${rowSetAt('2026-12-22T10:00:00Z', [['init', '3/3']], [`- Commit: ${head}`])}\n${rowSetAt('2026-12-23T10:00:00Z', [['init', '3/3']], [`- Commit: ${head}`])}`,
+    );
+    const res = check(box.dir, results);
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(fallbackLines(res.stdout), []);
+    assert.doesNotMatch(res.stdout, /undefined/);
+    assert.deepEqual(namedSkills(res.stdout), ['plot-idea']);
+  } finally {
+    box.done();
+  }
+});
+
+test('path release check: a failed row set older than the only baseline prints its skip line where plot-idea has no baseline', () => {
+  const box = sandbox();
+  try {
+    const head = git(box.dir, ['rev-parse', 'HEAD']).trim();
+    commitAt(box.dir, 'skills/plot-idea/SKILL.md', 'idea\n', '2026-12-10T00:00:00Z');
+    const results = path.join(box.dir, 'path-results.md');
+    const laterAt = '2026-12-22T10:00:00Z';
+    fs.writeFileSync(
+      results,
+      `${resultsWith([['idea', '3/3']], [`- Commit: ${head}`, '- Run: failed — the run left untracked paths in the repository: stray.txt'])}\n${rowSetAt(laterAt, [['init', '3/3']], [`- Commit: ${git(box.dir, ['rev-parse', 'HEAD']).trim()}`])}`,
+    );
+    const res = check(box.dir, results);
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(fallbackLines(res.stdout), [`plot-path-release-check: the row set ${ROW_SET_AT} is no baseline (run failed)`]);
+    assert.deepEqual(namedSkills(res.stdout), ['plot-idea']);
+    assert.match(skillLine(res.stdout, 'plot-idea'), / after no baseline row set, newest /);
+  } finally {
+    box.done();
+  }
+});
+
+test('path release check: a row set that measured only a case whose prompt names no path skill is no baseline, and the case gets its line', () => {
+  const box = sandbox();
+  try {
+    writeCase(box.dir, 'deliver', '/plot-deliver tally-sorted');
+    git(box.dir, ['add', '.']);
+    git(box.dir, ['commit', '-q', '-m', 'deliver case'], { GIT_AUTHOR_DATE: '2026-12-02T00:00:00Z', GIT_COMMITTER_DATE: '2026-12-02T00:00:00Z' });
+    const head = git(box.dir, ['rev-parse', 'HEAD']).trim();
+    const results = path.join(box.dir, 'path-results.md');
+    fs.writeFileSync(results, resultsWith([['deliver', '3/3']], [`- Commit: ${head}`]));
+    const res = check(box.dir, results);
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(fallbackLines(res.stdout), [
+      'plot-path-release-check: the case deliver names no path skill in its prompt; it is no baseline for any skill',
+      `plot-path-release-check: the row set ${ROW_SET_AT} is no baseline (no path skill measured)`,
+    ]);
+  } finally {
+    box.done();
+  }
+});
+
+test('path release check: with no row set the skill line ends after no row set', () => {
+  const box = sandbox();
+  try {
+    commitAt(box.dir, 'skills/plot-init/SKILL.md', 'old\n', '2026-12-10T00:00:00Z');
+    const res = check(box.dir, path.join(box.dir, 'path-results.md'));
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(fallbackLines(res.stdout), []);
+    assert.match(skillLine(res.stdout, 'plot-init'), / after no row set, newest /);
+  } finally {
+    box.done();
+  }
+});
+
+test('path release check: a repository with no case.yaml under evals/path exits 2 and names the directory', () => {
+  const box = sandbox();
+  try {
+    fs.rmSync(path.join(box.dir, 'evals'), { recursive: true, force: true });
+    const res = check(box.dir, path.join(box.dir, 'path-results.md'));
+    assert.equal(res.status, 2, res.stdout);
+    assert.equal(res.stderr.trim(), `plot-path-release-check: no case.yaml under ${path.join(box.dir, 'evals', 'path')}`);
+  } finally {
+    box.done();
+  }
+});
+
+test('path release check: two skills on one dateless baseline print the date-fallback line once', () => {
+  const box = sandbox();
+  try {
+    commitAt(box.dir, 'skills/plot-idea/SKILL.md', 'idea\n', '2026-12-21T00:00:00Z');
+    commitAt(box.dir, 'skills/plot-board/SKILL.md', 'board\n', '2026-12-21T01:00:00Z');
+    const results = path.join(box.dir, 'path-results.md');
+    fs.writeFileSync(results, resultsWith(ALL_CASES));
+    const res = check(box.dir, results);
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(namedSkills(res.stdout), ['plot-idea', 'plot-board']);
+    assert.deepEqual(fallbackLines(res.stdout), [`plot-path-release-check: the baseline row set ${ROW_SET_AT} names no commit; compared commit dates`]);
+    assert.match(skillLine(res.stdout, 'plot-board'), new RegExp(`after the baseline row set ${ROW_SET_AT} for board, newest `));
+  } finally {
+    box.done();
+  }
+});
+
+test('path release check: caseSkills maps the shipped cases to the skills their prompts run', () => {
+  assert.deepEqual(Object.fromEntries(caseSkills(path.join(ROOT, 'evals', 'path'))), {
+    approve: 'plot-approve',
+    board: 'plot-board',
+    idea: 'plot-idea',
+    implement: 'plot-implement',
+    init: 'plot-init',
+    node22: 'plot-init',
+    'reused-name': 'plot-idea',
+    'second-install': 'plot-board',
+  });
 });
 
 test('path record: a failed three-run evaluation with a case that fell runs no rerun, opens no issue, and writes run failed, not confirmed', () => {

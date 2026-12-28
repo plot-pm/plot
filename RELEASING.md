@@ -48,7 +48,7 @@ Before you merge a release PR, run the path eval check:
 node evals/path/release-check.ts
 ```
 
-It names each path skill (`plot-init`, `plot-idea`, `plot-approve`, `plot-implement`, `plot-board`) whose `SKILL.md` changed after the last row set in `evals/path-results.md`, and prints nothing when none changed. Where it names a skill, run `node evals/path/record.ts`, which appends a row set, and commit that row set. A rate that fell opens an issue and does not hold the release. Walk the path by hand once per minor release, in addition to the check.
+It names each path skill (`plot-init`, `plot-idea`, `plot-approve`, `plot-implement`, `plot-board`) whose `SKILL.md` changed after that skill's baseline row set in `evals/path-results.md`, the newest row set that measured one of the skill's cases, and prints nothing when none changed. Where it names a skill, run `node evals/path/record.ts`, which appends a row set, and commit that row set. A rate that fell opens an issue and does not hold the release. Walk the path by hand once per minor release, in addition to the check.
 
 On push to `main`:
 
