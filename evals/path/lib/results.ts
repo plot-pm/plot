@@ -1,7 +1,10 @@
 // The path eval's results file, `evals/path-results.md`: its fall rule, its
-// path skills, a reader of its row sets, the row set a release check reads
-// after, and the basis on which to list the commits after a row set.
+// path skills, the path skill each case runs, a reader of its row sets, each
+// skill's baseline row set, and the basis on which to list the commits after a
+// row set.
 // `record.ts` writes the file and `release-check.ts` reads it.
+import fs from 'node:fs';
+import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 /** The rule `record.ts` applies, quoted verbatim in the results file's header. */
@@ -71,22 +74,66 @@ export const previousRow = (sets: RowSet[], name: string) => {
 };
 
 /**
- * Why a row set is no baseline for the changes after it: `run failed` where a
- * `- Run: failed` line holds a reason, `no case measured` where no row has
- * runs, and undefined where it is a baseline.
+ * The path skill each case under `evalDir` runs, by case name in name order:
+ * the first `/plot-<name>` token of the `execution.prompt` value in
+ * `<case>/case.yaml` where `PATH_SKILLS` names `plot-<name>`, or undefined
+ * where the prompt names none. It reads only the `prompt:` key at the first
+ * indent under `execution:`, its value bare or in double quotes, and ignores
+ * every other key. A directory with no `case.yaml` is no case.
  */
-export const noBaseline = (set: RowSet): 'run failed' | 'no case measured' | undefined => {
+export const caseSkills = (evalDir: string): Map<string, string | undefined> => {
+  const map = new Map<string, string | undefined>();
+  const names = fs.existsSync(evalDir) ? fs.readdirSync(evalDir).filter((d) => fs.existsSync(path.join(evalDir, d, 'case.yaml'))).sort() : [];
+  for (const name of names) map.set(name, promptSkill(executionPrompt(fs.readFileSync(path.join(evalDir, name, 'case.yaml'), 'utf8'))));
+  return map;
+};
+
+/** The `execution.prompt` value of a `case.yaml` text, unquoted, or undefined where it holds none. */
+const executionPrompt = (text: string): string | undefined => {
+  const lines = text.split('\n');
+  const start = lines.indexOf('execution:');
+  if (start < 0) return undefined;
+  let indent: string | undefined;
+  for (const line of lines.slice(start + 1)) {
+    if (line.trim() === '') continue;
+    const lead = /^ */.exec(line)?.[0] ?? '';
+    if (lead === '') return undefined;
+    indent ??= lead;
+    if (lead !== indent) continue;
+    const prompt = /^prompt:\s*(.*)$/.exec(line.slice(lead.length));
+    if (prompt) {
+      const value = (prompt[1] ?? '').trim();
+      return /^"(.*)"$/.exec(value)?.[1] ?? value;
+    }
+  }
+  return undefined;
+};
+
+/** The first `plot-<name>` in `PATH_SKILLS` that `prompt` names as `/plot-<name>`. */
+const promptSkill = (prompt: string | undefined): string | undefined =>
+  [...(prompt ?? '').matchAll(/(?:^|\s)\/(plot-[a-z0-9-]+)/g)].map((m) => m[1] ?? '').find((skill) => PATH_SKILLS.includes(skill));
+
+/**
+ * Why a row set is no baseline for any path skill: `run failed` where a
+ * `- Run: failed` line holds a reason, `no case measured` where no row has
+ * runs, `no path skill measured` where every row with runs names a case that
+ * `cases` maps to no path skill, and undefined where it is a baseline for one.
+ */
+export const noBaseline = (set: RowSet, cases: Map<string, string | undefined>): 'run failed' | 'no case measured' | 'no path skill measured' | undefined => {
   if (set.failed !== undefined) return 'run failed';
-  if (!set.rows.some((r) => r.runs > 0)) return 'no case measured';
+  const measured = set.rows.filter((r) => r.runs > 0);
+  if (measured.length === 0) return 'no case measured';
+  if (!measured.some((r) => cases.get(r.name) !== undefined)) return 'no path skill measured';
   return undefined;
 };
 
 /**
- * The newest row set that has no `failed` reason and at least one row with
- * runs, or undefined where no row set is one. The rule is per row set: a row
- * set where one case ran is a baseline for every path skill.
+ * A path skill's baseline: the newest row set that has no `failed` reason and
+ * a row with runs for one of `cases`, the cases that run the skill, or
+ * undefined where no row set is one.
  */
-export const lastBaseline = (sets: RowSet[]): RowSet | undefined => [...sets].reverse().find((set) => noBaseline(set) === undefined);
+export const skillBaseline = (sets: RowSet[], cases: string[]): RowSet | undefined =>
+  [...sets].reverse().find((set) => set.failed === undefined && set.rows.some((r) => r.runs > 0 && cases.includes(r.name)));
 
 /** How a reader lists the changes after a row set: a commit range, or commit dates with the reason. */
 export type ChangeBasis = { range: string } | { dates: string; reason: string } | { error: string };

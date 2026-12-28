@@ -409,7 +409,7 @@ This cross-check is the primary value of `/plot-release` — verifying that rele
 
 The remaining mechanics — updating `CHANGELOG.md`, bumping the version, tagging, pushing — belong to **the project's own release process**, not to `plot-release`. Plot's job ended with the cross-check in step 3.
 
-**Plot's own repository holds a path eval check.** Where `evals/path/release-check.ts` exists, run `node evals/path/release-check.ts` before the hand-off. It names each path skill whose `SKILL.md` changed after the last row set in `evals/path-results.md`, and prints nothing when none changed. Print each line it names, and tell the operator to run `node evals/path/record.ts` and commit its row set. The check holds nothing: no release reads a rate. The manual path measurement stays, once per minor release. `RELEASING.md` § Pipeline holds the full rule.
+**Plot's own repository holds a path eval check.** Where `evals/path/release-check.ts` exists, run `node evals/path/release-check.ts` before the hand-off. It names each path skill whose `SKILL.md` changed after that skill's baseline row set in `evals/path-results.md`, the newest row set that measured one of the skill's cases, and prints nothing when none changed. Print each line it names, and tell the operator to run `node evals/path/record.ts` and commit its row set. The check holds nothing: no release reads a rate. The manual path measurement stays, once per minor release. `RELEASING.md` § Pipeline holds the full rule.
 
 Different projects release differently: some use changesets (`pnpm exec changeset version` + a "Version Packages" PR), some run a CI release workflow triggered by a tag, some do it manually. `plot-release` is a participant in that flow, not the driver.
 
