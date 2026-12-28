@@ -7,16 +7,23 @@
 // case at three runs, then once more at five runs for each case that fell
 // against its previous row, by `FALL_RULE` in `lib/results.ts`. It reads each
 // run's verdict, the run's cost and its wall time from the command's `--json`
-// result, and writes one row per case: the rerun's count where a rerun ran.
-// A confirmed fall opens one issue through `plot-host.sh issue-open` with the
-// `ai-generated` label. It exits 0 whether or not a rate fell, and 2 where the
-// eval command wrote no result.
+// result, and writes one row per case: the rerun's count where a rerun ran,
+// the three-run count where the rerun measured no run of the case, and no rate
+// with `not measured` where the three-run evaluation measured none. The row
+// set names the commit the first run measured in a `- Commit:` line, and the
+// rerun's commit as well where it differs; a run-wide failure the command
+// reports is written as a `- Run: failed` line. A confirmed fall opens one
+// issue through `plot-host.sh issue-open` with the `ai-generated` label, which
+// lists the path-skill commits in `<commit>..HEAD` from the previous row's
+// commit, or by commit date where that row names no commit `HEAD` reaches. It
+// exits 0 whether or not a rate fell, and 2 where the eval command wrote no
+// result.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { FALL_RULE, HEADER, PATH_SKILLS, fell, previousRow, readRowSets } from './lib/results.ts';
+import { FALL_RULE, HEADER, PATH_SKILLS, changeBasis, fell, previousRow, readRowSets } from './lib/results.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const flag = (name: string, fallback: string) => {
@@ -42,7 +49,13 @@ const USD_PER_RUN = 1;
 const caseCount = fs.readdirSync(here).filter((d) => fs.existsSync(path.join(here, d, 'case.yaml'))).length;
 
 type EvalRun = { passed: boolean };
-type EvalResult = { costUsd: number; durationSeconds?: number; cases: { name: string; arms: { with: EvalRun[] } }[] };
+type EvalResult = {
+  costUsd: number;
+  durationSeconds?: number;
+  commit?: string;
+  runFailure?: { untracked?: string[] };
+  cases: { name: string; arms: { with: EvalRun[] } }[];
+};
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'plot-eval-record-'));
 let calls = 0;
@@ -71,18 +84,42 @@ const sets = readRowSets(existing);
 const first = evaluate('*', 3, Math.max(caseCount, 1));
 let cost = first.costUsd;
 let seconds = first.durationSeconds ?? 0;
+const rerunCommits: string[] = [];
+const failures: string[] = [];
+
+/** Collects what one eval result says about the run as a whole. */
+const note = (result: EvalResult) => {
+  if (result.runFailure !== undefined) failures.push(`the run left untracked paths in the repository: ${(result.runFailure.untracked ?? []).join(', ')}`);
+};
+note(first);
 
 type Line = { name: string; passed: number; runs: number; fall: string };
 const lines: Line[] = [];
 const falls: string[] = [];
 const issues: { name: string; title: string; body: string }[] = [];
 
-/** The path-skill commits after `since`, one `<hash> <date> <subject>` per line. */
-const skillCommits = (since: string) =>
-  execFileSync('git', ['-C', repo, 'log', `--since=${since}`, '--format=%h %cs %s', '--', ...PATH_SKILLS.map((s) => `skills/${s}/`)], { encoding: 'utf8' }).trim();
+/**
+ * The path-skill commits after the row set taken at `at` that names `commit`,
+ * one `<hash> <date> <subject>` per line, and the heading that says how they
+ * were read.
+ */
+const skillCommits = (at: string, commit: string | undefined) => {
+  const basis = changeBasis(repo, at, commit);
+  if ('error' in basis) return { heading: `Path-skill commits: not read, because ${basis.error}`, text: '(not read)' };
+  const which = 'range' in basis ? [basis.range] : [`--since=${basis.dates}`];
+  const heading = 'range' in basis
+    ? `Path-skill commits in ${basis.range}:`
+    : `Path-skill commits since ${at}, by commit date, because the row set ${basis.reason}:`;
+  const text = execFileSync('git', ['-C', repo, 'log', ...which, '--format=%h %cs %s', '--', ...PATH_SKILLS.map((s) => `skills/${s}/`)], { encoding: 'utf8' }).trim();
+  return { heading, text };
+};
 
 for (const c of first.cases) {
   const three = count(c.arms.with);
+  if (three.runs === 0) {
+    lines.push({ name: c.name, ...three, fall: 'not measured' });
+    continue;
+  }
   const previous = previousRow(sets, c.name);
   const previousRate = previous ? previous.passed / previous.runs : undefined;
   if (previous === undefined || previousRate === undefined || !fell(three.passed, three.runs, previousRate)) {
@@ -92,13 +129,20 @@ for (const c of first.cases) {
   const rerun = evaluate(c.name, 5, 1);
   cost += rerun.costUsd;
   seconds += rerun.durationSeconds ?? 0;
+  note(rerun);
+  if (rerun.commit !== undefined && rerun.commit !== first.commit && !rerunCommits.includes(rerun.commit)) rerunCommits.push(rerun.commit);
   const five = count(rerun.cases.find((r) => r.name === c.name)?.arms.with ?? []);
+  if (five.runs === 0) {
+    lines.push({ name: c.name, ...three, fall: `fell from ${rate(previous)} to ${rate(three)}; rerun not measured` });
+    falls.push(`fell: ${c.name} from ${rate(previous)} (${previous.at}) to ${rate(three)}; the five-run rerun measured no run: not confirmed, no issue opened`);
+    continue;
+  }
   const confirmed = fell(five.passed, five.runs, previousRate);
   const word = confirmed ? 'confirmed' : 'not confirmed';
   lines.push({ name: c.name, ...five, fall: `fell from ${rate(previous)} to ${rate(three)}; rerun ${rate(five)}, ${word}` });
   falls.push(`fell: ${c.name} from ${rate(previous)} (${previous.at}) to ${rate(three)}; the five-run rerun scored ${rate(five)}: ${confirmed ? 'confirmed' : 'not confirmed, no issue opened'}`);
   if (confirmed) {
-    const commits = skillCommits(previous.at);
+    const commits = skillCommits(previous.at, previous.commit);
     issues.push({
       name: c.name,
       title: `Path eval: ${c.name} fell from ${rate(previous)} to ${rate(five)}`,
@@ -109,9 +153,9 @@ for (const c of first.cases) {
         `- Three-run rate: ${rate(three)}, row set ${at}`,
         `- Five-run rerun: ${rate(five)}`,
         '',
-        `Path-skill commits since ${previous.at}:`,
+        commits.heading,
         '',
-        commits === '' ? '(none)' : commits.split('\n').map((l) => `- ${l}`).join('\n'),
+        commits.text === '' ? '(none)' : commits.text.split('\n').map((l) => `- ${l}`).join('\n'),
       ].join('\n'),
     });
   }
@@ -128,17 +172,20 @@ const rowSet = [
   '',
   `- Cost: $${cost.toFixed(2)}`,
   `- Wall time: ${Math.round(seconds)} s`,
+  ...(first.commit === undefined ? [] : [`- Commit: ${first.commit}${rerunCommits.length === 0 ? '' : `; rerun ${rerunCommits.join(', ')}`}`]),
+  ...(failures.length === 0 ? [] : [`- Run: failed — ${failures.join('; ')}`]),
   realHostLine,
   '',
   '| Case | Pass rate | Runs | Fall |',
   '|---|---|---|---|',
-  ...lines.map((l) => `| \`${l.name}\` | ${rate(l)} | ${l.runs} |${l.fall === '' ? ' ' : ` ${l.fall} `}|`),
+  ...lines.map((l) => `| \`${l.name}\` | ${l.runs === 0 ? '—' : rate(l)} | ${l.runs} |${l.fall === '' ? ' ' : ` ${l.fall} `}|`),
   '',
 ].join('\n');
 fs.writeFileSync(resultsFile, `${existing === '' ? HEADER : existing.replace(/\n*$/, '\n\n')}${rowSet}`);
 fs.rmSync(scratch, { recursive: true, force: true });
 
-for (const l of lines) console.log(`${l.name}: ${rate(l)}`);
+for (const l of lines) console.log(`${l.name}: ${l.runs === 0 ? 'not measured' : rate(l)}`);
+for (const f of failures) console.log(`run failed: ${f}`);
 for (const f of falls) console.log(f);
 
 // The issue goes to the declared tracker. With none declared on a GitHub

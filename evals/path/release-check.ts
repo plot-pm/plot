@@ -5,13 +5,17 @@
 //   node evals/path/release-check.ts [--results <file>] [--repo <dir>]
 //
 // It prints one line per changed skill and nothing where no path skill
-// changed. It reads the commit dates of `HEAD`'s history, and no rate. It
-// exits 0 in both cases, and 2 where the history cannot be read.
+// changed. Where the last row set names the commit its first run measured, it
+// reads the commits in `<commit>..HEAD`, whatever their dates. Where the row
+// set names no commit, or names one the clone does not hold or `HEAD` does not
+// reach, it prints one line with the reason and compares commit dates with the
+// row set's timestamp. It reads no rate. It exits 0 in every such case, and 2
+// where the history cannot be read.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { PATH_SKILLS, readRowSets } from './lib/results.ts';
+import { PATH_SKILLS, changeBasis, readRowSets } from './lib/results.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const flag = (name: string, fallback: string) => {
@@ -27,18 +31,27 @@ if (process.argv.includes('--help')) {
 const repo = path.resolve(flag('--repo', path.resolve(here, '..', '..')));
 const resultsFile = path.resolve(flag('--results', path.join(repo, 'evals', 'path-results.md')));
 const sets = fs.existsSync(resultsFile) ? readRowSets(fs.readFileSync(resultsFile, 'utf8')) : [];
-const last = sets.at(-1)?.at;
-const lastMs = last === undefined ? Number.NEGATIVE_INFINITY : Date.parse(last);
+const last = sets.at(-1);
+const basis = last === undefined ? undefined : changeBasis(repo, last.at, last.commit);
+if (basis !== undefined && 'error' in basis) {
+  console.error(`plot-path-release-check: ${basis.error}`);
+  process.exit(2);
+}
+if (basis !== undefined && 'dates' in basis) console.log(`plot-path-release-check: the last row set ${basis.dates} ${basis.reason}; compared commit dates`);
+const range = basis !== undefined && 'range' in basis ? basis.range : undefined;
+const lastMs = last === undefined ? Number.NEGATIVE_INFINITY : Date.parse(last.at);
 
 for (const skill of PATH_SKILLS) {
   const file = `skills/${skill}/SKILL.md`;
-  const log = spawnSync('git', ['-C', repo, 'log', '--format=%h %cI', 'HEAD', '--', file], { encoding: 'utf8' });
+  const log = spawnSync('git', ['-C', repo, 'log', '--format=%h %cI', range ?? 'HEAD', '--', file], { encoding: 'utf8' });
   if (log.status !== 0) {
     console.error(`plot-path-release-check: git log failed for ${file}: ${log.stderr.trim()}`);
     process.exit(2);
   }
-  const after = log.stdout.split('\n').filter(Boolean).map((l) => l.split(' ')).filter(([, date]) => Date.parse(date ?? '') > lastMs);
+  const lines = log.stdout.split('\n').filter(Boolean).map((l) => l.split(' '));
+  const after = range === undefined ? lines.filter(([, date]) => Date.parse(date ?? '') > lastMs) : lines;
   if (after.length === 0) continue;
   const [hash, date] = after[0] ?? [];
-  console.log(`${skill}: ${file} changed in ${after.length} commit(s) after ${last === undefined ? 'no row set' : `the last row set ${last}`}, newest ${hash} ${date}; run node evals/path/record.ts`);
+  const since = last === undefined ? 'no row set' : `the last row set ${last.at}${range === undefined ? '' : ` (commit ${last.commit})`}`;
+  console.log(`${skill}: ${file} changed in ${after.length} commit(s) after ${since}, newest ${hash} ${date}; run node evals/path/record.ts`);
 }
