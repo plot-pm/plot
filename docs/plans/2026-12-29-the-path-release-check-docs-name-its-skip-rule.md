@@ -9,7 +9,7 @@
 - **Issue:** #4444
 - **Review:** pr
 - **Impl:** own branches
-- **Shape:** I — one script's comment, its README and one printed line, `evals/path/release-check.ts` and `evals/path/README.md`; nobody special
+- **Shape:** I — one script's comment and one printed line, one function's doc comment and the README, `evals/path/release-check.ts`, `evals/path/lib/results.ts` and `evals/path/README.md`; nobody special
 - **Approved:**
 
 ## Changelog
@@ -51,3 +51,4 @@ The automatic review of #4442 (slice *The release check reads each skill's basel
 
 - 2026-12-29: planned at jwloka's request from #4444, finding F3 of the review of #4442. The plan keeps the code's skip rule and changes the docs, with one slice, Type bug, a plan PR and Draft; jwloka can change any of these in the plan PR.
 - 2026-12-29: the hand review of #4445 found HIGH 0, MEDIUM 1, LOW 2. The plan now fixes the doc comment of `noBaseline` (`lib/results.ts:117-120`) and adds its wording to the grep, and leaves the README sentence about the case line as it is.
+- 2026-12-29: the second hand review of #4445 found HIGH 0, MEDIUM 0, LOW 1. The `Shape:` line now names `evals/path/lib/results.ts`.
