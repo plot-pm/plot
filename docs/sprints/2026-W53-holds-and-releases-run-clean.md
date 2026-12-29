@@ -22,7 +22,7 @@ The 3.3.1 and 3.3.2 releases each showed the same three faults. The approve flow
      checkbox. Strike a reference — `~~[<plan-slug>]~~` — to mark an item that
      left the sprint; the plan's own state then says whether it was withdrawn. -->
 
-- [ ] [the-approve-flow-refuses-a-held-plan-pr] The approve flow refuses a held plan PR (#4421) <!-- pr: #4447, branch: bug/the-approve-flow-refuses-a-held-plan-pr -->
+- [x] [the-approve-flow-refuses-a-held-plan-pr] The approve flow refuses a held plan PR (#4421) <!-- pr: #4447, branch: bug/the-approve-flow-refuses-a-held-plan-pr -->
 
 ### Should Have
 

@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** holds-and-releases-run-clean
 - **Issue:** #4421
@@ -13,6 +13,7 @@
 - **Shape:** I — one domain workflow and its entry, `packages/domain/src/workflows/approve.ts` and `packages/board/src/server/entry/approve.ts`; nobody special
 - **Approved:** 2026-12-29, Jan Wloka, plan-PR #4447 merged
 - **Started:** 2026-12-29, Jan Wloka, `bug/the-approve-flow-refuses-a-held-plan-pr`
+- **Delivered:** 2026-12-29
 
 ## Changelog
 
