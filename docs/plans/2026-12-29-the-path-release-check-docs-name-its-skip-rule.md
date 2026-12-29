@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Delivered
+- **State:** Released
 - **Type:** bug
 - **Issue:** #4444
 - **Review:** pr
@@ -13,6 +13,7 @@
 - **Approved:** 2026-12-29, Jan Wloka, plan-PR #4445 merged
 - **Started:** 2026-12-29, Jan Wloka, `bug/the-path-release-check-docs-name-its-skip-rule`
 - **Delivered:** 2026-12-29
+- **Released:** 2026-12-29, v3.3.2
 
 ## Changelog
 
