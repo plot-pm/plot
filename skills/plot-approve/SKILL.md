@@ -278,7 +278,7 @@ commit landed but branch protection was waived, and it names the rules
 stepped over and the checks that did not run. Nothing needs undoing —
 but a missing CI run must not be a mystery later.
 
-**On a refusal (exit 1), report the script's own words and stop.** It refuses a plan that is not Draft, a `Review:` it cannot act on, a PR that is closed or absent, and a plan that two open PRs both change (naming the differing copy). A draft PR is not a refusal. Do not work around a refusal.
+**On a refusal (exit 1), report the script's own words and stop.** It refuses a plan that is not Draft, a `Review:` it cannot act on, a PR that is closed or absent, and a plan that two open PRs both change (naming the differing copy). It refuses an open plan PR that a person holds as `person-hold`, naming who holds it, since when and why, and a hold record that cannot be read as `pr-hold-unreadable`. Both refuse before the PR is marked ready, merged or written to, and name the lift: `plot-ask.mjs pr-hold-lift <pr>`, or the board's Lift control. A draft PR is not a refusal. Do not work around a refusal.
 
 **Under `Shape gates` (`on`, `disagree` or `all`) the script also refuses a plan by its shape**, before it reads any PR and before the review channel, so `--who` lifts none of these. It refuses `shape-gates-unrecognised`, `shape-juror-ambiguous`, `shape-juror-unreadable` and `shape-h` first. Then it reads the plan's letter (the author's, or the juror's where the author names none) and the `<!-- shape: X -->` slice letters on the branch lines, and refuses the first of:
 
@@ -410,6 +410,7 @@ The phase stays Design, and no `Approved:` record is written. Carry the script's
 - `review-human` — `--who` is missing or empty.
 - `reviewer-undeclared` — `People` does not declare the handle.
 - `pr-closed`, `pr-absent` or `pr-ambiguous` — the plan PR is closed, missing, or not the only open PR that changes the plan file.
+- `person-hold` or `pr-hold-unreadable` — a person holds the open plan PR, or its hold record cannot be read. Nothing is merged or written. Lift the hold with `plot-ask.mjs pr-hold-lift <pr>`, or the board's Lift control, then re-run.
 - `pr-merge-unnamed` — a merge on the default branch added the plan file, and the host named no PR for it. The refusal names the merge commit and one of three causes. Where the host stated why it had no answer by commit, the refusal prints that reason, and it asks for a host credential only where the reason says none is set; for a Bitbucket HTTP 202 it says a later run answers. Where the host stated no reason, it says the host could only search the newest 100 merged PRs. Where the listing held the PR and the host's answer for it was not MERGED at that merge, it names the PR and what the host answered.
 - `slice-on-plan-branch` — a slice names the plan PR's head branch, so the plan PR's merge reads as that slice landing. The refusal names the branch and the PR; rename the slice's branch in the plan and re-run.
 - `pr-copies-differ`, `pr-head-unheld`, `pr-carries-no-plan` or `checkout-copy-differs` — a rival PR carries a different copy of the plan file, git does not hold the named PR's head, the named PR's head does not change the plan file, or the checkout's copy differs from the plan PR's head.

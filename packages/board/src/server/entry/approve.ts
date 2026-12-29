@@ -9,6 +9,9 @@ import type { PlanRecord } from '@plot-pm/domain/ports/plan-store';
 import { approve, approveSpike, isRefusal, type Precondition, type TransitionPlan } from '@plot-pm/domain/transitions/plan';
 import { approve as approveWorkflow, approveSpike as approveSpikeWorkflow, type ApproveReadings, type ApproveRefusal, type ApproveShape, type UnnamedMerge } from '@plot-pm/domain/workflows/approve';
 import { planStateOf } from '@plot-pm/domain/entities/plan';
+import type { PrHoldReading } from '@plot-pm/domain/entities/pr-hold-person';
+import type { PrHoldPersonStore } from '@plot-pm/domain/ports/pr-hold-person';
+import { prHoldPersonIn, stateHomeFor } from '../state-home.ts';
 import { spikeOf } from '@plot-pm/domain/rules/spike';
 import { slicesPushedOf } from '@plot-pm/domain/rules/spike-confirm';
 import { flipFrontMatterPhase, flipStatusValue, insertStatusRecord, replaceStatusRecord } from '@plot-pm/domain/rules/plan-record-edit';
@@ -168,7 +171,26 @@ export interface Context {
   refs: Refs;
   scripts: Scripts;
   trees: Trees;
+  /** The PR hold store; absent reads the state home every worktree of the clone shares. */
+  prHold?: PrHoldPersonStore;
 }
+
+/**
+ * The person's hold record of one plan PR, read once before the workflow runs.
+ *
+ * @param ctx - the entry's context; its `prHold` store, else the shared state home's.
+ * @param pr - the PR's number; 0 where the host named none.
+ * @returns the reading; `absent` for PR 0; `'unaskable'` where the store failed or threw.
+ */
+const prHoldOf = async (ctx: Context, pr: number): Promise<PrHoldReading | 'unaskable'> => {
+  if (pr <= 0) return { kind: 'absent' };
+  try {
+    const read = await (ctx.prHold ?? prHoldPersonIn(stateHomeFor({ repoRoot: ctx.repoRoot }))).read(pr);
+    return read.ok ? read.value : 'unaskable';
+  } catch {
+    return 'unaskable';
+  }
+};
 
 /** The directories the approval reads and writes, as `## Plot Config` names them. */
 interface Dirs {
@@ -634,6 +656,9 @@ const refusalText = (reason: ApproveRefusal, detail: string, c: RefusalContext):
       return `${detail}\n  Nothing was merged and the phase is unchanged.`;
     case 'checkout-copy-differs':
       return `${detail}\n  Push or discard the local edits, then re-run. Nothing was merged and the phase is unchanged.`;
+    case 'person-hold':
+    case 'pr-hold-unreadable':
+      return `${detail}\n  Lift the hold with plot-ask.mjs pr-hold-lift ${c.prNumber}, or the board's Lift control, then re-run. Nothing was merged and the phase is unchanged.`;
   }
 };
 
@@ -1484,11 +1509,12 @@ export const perform = async (ctx: Context, args: Args, write: Printer, warn: Pr
     sprint,
     sprintFile: '',
     approvedRecord: plan?.approvedRaw ?? '',
-    pr: inSessionPr !== undefined ? { number: inSessionPr.number, state: 'MERGED', draft: false, branch: inSessionPr.branch } : {
+    pr: inSessionPr !== undefined ? { number: inSessionPr.number, state: 'MERGED', draft: false, hold: { kind: 'absent' }, branch: inSessionPr.branch } : {
       // The domain's reading names no PR with 0, and its state says which.
       number: pr.number ?? 0,
       state: pr.state === 'MERGED' || pr.state === 'OPEN' || pr.state === 'CLOSED' ? pr.state : 'NONE',
       draft: pr.draft,
+      hold: await prHoldOf(ctx, pr.number ?? 0),
       branch: prBranch,
       rivals: prRivals,
       carried,
