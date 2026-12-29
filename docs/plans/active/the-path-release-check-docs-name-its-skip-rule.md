@@ -1,0 +1,1 @@
+../2026-12-29-the-path-release-check-docs-name-its-skip-rule.md
