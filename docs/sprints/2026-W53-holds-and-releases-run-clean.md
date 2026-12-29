@@ -27,9 +27,9 @@ The 3.3.1 and 3.3.2 releases each showed the same three faults. The approve flow
 ### Should Have
 
 - [ ] [#4441](https://github.com/plot-pm/plot/issues/4441) The Release run after a release booking does not publish the board again
-- [ ] [#4439](https://github.com/plot-pm/plot/issues/4439) A release run changes no old changelog line
 - [ ] [#4417](https://github.com/plot-pm/plot/issues/4417) The reconcile scan ends in a time a person waits for
 - [ ] [#4416](https://github.com/plot-pm/plot/issues/4416) `/plot-init` states what happens to the files it writes
+- [ ] [a-release-keeps-old-changelog-lines] A release keeps old changelog lines (#4439) <!-- pr: #4449, branch: bug/a-release-keeps-old-changelog-lines -->
 
 ### Could Have
 
@@ -51,6 +51,7 @@ The 3.3.1 and 3.3.2 releases each showed the same three faults. The approve flow
 
 - 2026-12-29: tiers agreed with jwloka from the triage of the 9 open issues. Each item names its issue; the plan for it joins through `plot-sprint-member.mjs` once the plan exists.
 - 2026-12-29: the Must item for #4421 now names its plan `the-approve-flow-refuses-a-held-plan-pr` (plan PR #4447); the issue line it replaces is removed.
+- 2026-12-30: the Should item for #4439 now names its plan `a-release-keeps-old-changelog-lines` (plan PR #4449); the issue line it replaces is removed.
 
 ### Scope Changes
 
