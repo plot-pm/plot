@@ -22,7 +22,7 @@ The 3.3.1 and 3.3.2 releases each showed the same three faults. The approve flow
      checkbox. Strike a reference — `~~[<plan-slug>]~~` — to mark an item that
      left the sprint; the plan's own state then says whether it was withdrawn. -->
 
-- [ ] [#4421](https://github.com/plot-pm/plot/issues/4421) The approve flow refuses a plan PR that a person holds
+- [ ] [the-approve-flow-refuses-a-held-plan-pr] The approve flow refuses a held plan PR (#4421) <!-- pr: #4447, branch: bug/the-approve-flow-refuses-a-held-plan-pr -->
 
 ### Should Have
 
@@ -50,6 +50,7 @@ The 3.3.1 and 3.3.2 releases each showed the same three faults. The approve flow
 ## Notes
 
 - 2026-12-29: tiers agreed with jwloka from the triage of the 9 open issues. Each item names its issue; the plan for it joins through `plot-sprint-member.mjs` once the plan exists.
+- 2026-12-29: the Must item for #4421 now names its plan `the-approve-flow-refuses-a-held-plan-pr` (plan PR #4447); the issue line it replaces is removed.
 
 ### Scope Changes
 
