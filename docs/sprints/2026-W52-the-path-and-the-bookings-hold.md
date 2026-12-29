@@ -4,7 +4,8 @@
 
 ## Status
 
-- **State:** Committed
+- **State:** Closed
+- **Actual End:** 2026-12-29
 - **Start:** 2026-12-29
 - **End:** 2027-01-11
 - **Owner:** jwloka
@@ -38,10 +39,20 @@ The 3.2.0 sprint made the one-person path work and measured it twice (`docs/inte
 
 <!-- Filled during /plot-sprint close: What went well / What could improve / Action items -->
 
+### Metrics
+
+- **Must-haves completed:** 1/1
+- **Should-haves completed:** 2/2
+- **Could-haves completed:** 1/1
+- **Deferred items:** 0
+- **Scope changes during sprint:** 0
+- **Duration:** planned 14 days, actual 1 day
+
 ## Notes
 
 - 2026-12-21: scope agreed with jwloka. Must: the path evals (#4383). Should: one plan for #4327, #4328 and #4329, one plan for #4361 and #4362. Could: #4339, and the crash reruns plan (#4322). The plans join through `plot-sprint-member.mjs` once each is approved.
 - 2026-12-23: the booking fixes (#4327, #4328, #4329), the local checks (#4361) and the deny rules (#4339) shipped in 3.3.0 with the sprint `path-to-release`. The goal now names the path alone. Scope agreed with jwloka: Must #4383 (plan PR #4383), Should #4386 and #4409, Could #4322 (plan PR #4322).
+- 2026-12-28: the four plans of this sprint shipped in 3.3.1 (release PR #4413, tag v3.3.1), not in the 3.4.0 the Release line names. 3.4.0 was not cut.
 
 ### Scope Changes
 
