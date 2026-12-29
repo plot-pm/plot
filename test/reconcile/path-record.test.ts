@@ -622,7 +622,7 @@ test('path release check: a row set that measured only a case whose prompt names
     const res = check(box.dir, results);
     assert.equal(res.status, 0, res.stderr);
     assert.deepEqual(fallbackLines(res.stdout), [
-      'plot-path-release-check: the case deliver names no path skill in its prompt; it is no baseline for any skill',
+      'plot-path-release-check: the case deliver names no path skill in its prompt; it measures no path skill',
       `plot-path-release-check: the row set ${ROW_SET_AT} is no baseline (no path skill measured)`,
     ]);
   } finally {

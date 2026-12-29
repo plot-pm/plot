@@ -9,9 +9,11 @@
 // prints one line for a case whose prompt names no path skill. A skill's
 // baseline row set is the newest one with no `- Run: failed` line and a row
 // with runs for one of that skill's cases (`skillBaseline`). It prints one line
-// with the reason for each row set that is a baseline for no skill and newer
-// than the oldest skill baseline, or for every such row set where a skill has
-// no baseline. It prints one line per changed skill, naming its baseline row
+// with the reason for each row set that is no baseline because its run failed,
+// it measured no case, or it measured no path skill (`noBaseline`): each such
+// row set newer than the oldest skill baseline, or every such row set where a
+// skill has no baseline. A valid row set that is no skill's baseline gets no
+// line. It prints one line per changed skill, naming its baseline row
 // set and the skill's cases that ran in it, and nothing where no path skill
 // changed. A skill with no baseline reads every commit. Where a baseline row
 // set names the commit its first run measured, it reads the commits in
@@ -48,7 +50,7 @@ if (cases.size === 0) {
 const sets = fs.existsSync(resultsFile) ? readRowSets(fs.readFileSync(resultsFile, 'utf8')) : [];
 
 for (const [name, skill] of cases) {
-  if (skill === undefined) console.log(`plot-path-release-check: the case ${name} names no path skill in its prompt; it is no baseline for any skill`);
+  if (skill === undefined) console.log(`plot-path-release-check: the case ${name} names no path skill in its prompt; it measures no path skill`);
 }
 
 const skillCases = (skill: string) => [...cases].filter(([, s]) => s === skill).map(([name]) => name);
