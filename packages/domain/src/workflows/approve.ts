@@ -557,7 +557,8 @@ export const approve = (
   // Step 2 — the PR. Skipped entirely under `same branch`, where merging here
   // would land an unfinished implementation on the default branch.
   if (!inSession && !sameBranch && readings.pr.state !== 'MERGED') {
-    const held = readings.pr.state === 'OPEN' ? planPrHeld(slug, readings.pr) : undefined;
+    // The state is OPEN here: CLOSED and NONE refused above.
+    const held = planPrHeld(slug, readings.pr);
     if (held !== undefined) return no(held.reason, held.detail);
     // Ready BEFORE merge, because the reverse cannot exist: a draft PR is not
     // mergeable on either host.
@@ -798,7 +799,8 @@ export const approveSpike = (
   const writes: Write[] = [];
   let carried: readonly string[] = [];
   if (!inSession && !sameBranch && readings.pr.state !== 'MERGED') {
-    const held = readings.pr.state === 'OPEN' ? planPrHeld(slug, readings.pr) : undefined;
+    // The state is OPEN here: CLOSED and NONE refused above.
+    const held = planPrHeld(slug, readings.pr);
     if (held !== undefined) return no(held.reason, held.detail);
     if (readings.pr.draft) writes.push({ kind: 'pr-ready', pr: readings.pr.number });
     writes.push({ kind: 'pr-merge', pr: readings.pr.number, deleteBranch: true });

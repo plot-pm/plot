@@ -8,10 +8,16 @@ import type { PortResult } from '@plot-pm/domain';
 import type { PlanStore } from '@plot-pm/domain/ports/plan-store';
 import type { Scripts } from '@plot-pm/domain/ports/scripts';
 import type { Trees } from '@plot-pm/domain/ports/trees';
+import type { PrHoldPersonStore } from '@plot-pm/domain/ports/pr-hold-person';
 import { perform, Refused, shapeReadingFrom, type Context } from '../../src/server/entry/approve.ts';
 import type { PushLock } from '../../src/server/entry/ladder.ts';
 
 const answered = <T>(value: T): PortResult<T> => ({ ok: true, value });
+/** A PR hold store that holds no record: `/repo` has no state home to read. */
+const noHold: PrHoldPersonStore = {
+  read: async () => answered({ kind: 'absent' }),
+  write: async () => answered(undefined),
+};
 const HEAD = 'a'.repeat(40);
 const SLUG = 'a-plan';
 const FILE = `docs/plans/active/${SLUG}.md`;
@@ -70,6 +76,7 @@ const sameBranchTreesStub = (staged: string[][]): Trees => ({
 /** A fixture `Context` whose plan-PR lookup resolves on the FIRST ask (`idea/<slug>`): the named PR's head is git-held at `HEAD` and carries `REAL_FILE`. */
 const ctxFor = (statuses: CommitStatusWrite[], calls: string[][]): Context => ({
   repoRoot: '/repo',
+  prHold: noHold,
   scriptDir: '/repo/skills/plot/scripts',
   host: hostFixture({
     prs: [{
@@ -91,6 +98,34 @@ const ctxFor = (statuses: CommitStatusWrite[], calls: string[][]): Context => ({
 });
 
 describe('approve perform — plan-PR merge ordering', () => {
+  it('refuses a held plan PR before plot/review and pr-merge', async () => {
+    const statuses: CommitStatusWrite[] = [];
+    const calls: string[][] = [];
+    const ctx = ctxFor(statuses, calls);
+    ctx.prHold = {
+      ...noHold,
+      read: async () => answered({ kind: 'record', record: { v: 1, pr: 42, act: 'hold', at: '2026-12-29T09:00:00Z', by: 'jwloka', reason: '' } }),
+    };
+
+    const run = perform(ctx, { dryRun: false, spike: false, who: 'jwloka', slug: SLUG }, () => {}, () => {});
+    await expect(run).rejects.toThrow(/is held by jwloka since 2026-12-29T09:00:00Z\n  Lift the hold with plot-ask\.mjs pr-hold-lift 42/);
+    expect(statuses).toHaveLength(0);
+    expect(calls.some((args) => args[0] === 'pr-merge' || args[0] === 'pr-ready')).toBe(false);
+  });
+
+  it('refuses pr-hold-unreadable where the hold store fails or throws', async () => {
+    for (const read of [async () => ({ ok: false as const, why: 'failed' as const }), async () => { throw new Error('EACCES'); }]) {
+      const statuses: CommitStatusWrite[] = [];
+      const calls: string[][] = [];
+      const ctx = ctxFor(statuses, calls);
+      ctx.prHold = { ...noHold, read };
+
+      const run = perform(ctx, { dryRun: false, spike: false, who: 'jwloka', slug: SLUG }, () => {}, () => {});
+      await expect(run).rejects.toThrow(/the hold record of the plan PR for 'a-plan' \(#42\) could not be read/);
+      expect(calls.some((args) => args[0] === 'pr-merge')).toBe(false);
+    }
+  });
+
   it('writes plot/review on the PR head, naming the merged PR', async () => {
     const statuses: CommitStatusWrite[] = [];
     const calls: string[][] = [];
@@ -202,6 +237,7 @@ describe('approve perform — sprint annotation by sprintOfPlan, not by director
   /** The `Impl: same branch` path: no merge, so `applyLocalWrites` runs on `ctx.repoRoot` directly and reaches `annotateSprint`. */
   const ctxSameBranch = (files: Record<string, string>, staged: string[][]): Context => ({
     repoRoot: '/repo',
+    prHold: noHold,
     scriptDir: '/repo/skills/plot/scripts',
     host: hostFixture({
       prs: [{
@@ -257,6 +293,7 @@ describe('approve perform — an in-session approval of a sprint member records 
 
   const ctxInSession = (files: Record<string, string>): Context & { lock: PushLock } => ({
     repoRoot: '/repo',
+    prHold: noHold,
     scriptDir: '/repo/skills/plot/scripts',
     host: hostFixture({ prs: [], commitStatuses: [] }),
     planStore: bookedAt(planStoreFixture({
@@ -314,6 +351,7 @@ describe('approve perform — a refused open-PR listing is reported as a host re
   /** A plan in the checkout (the idea-worktree shape): `findPlanFile` resolves it locally, so `perform` never reads `origin/<main>`. */
   const ctxInCheckout = (calls: string[][]): Context => ({
     repoRoot: '/repo',
+    prHold: noHold,
     scriptDir: '/repo/skills/plot/scripts',
     host: hostRefusingOpenList(),
     planStore: planStoreFixture({
@@ -349,6 +387,7 @@ describe('approve perform — a refused open-PR listing is reported as a host re
   /** A plan not in the checkout (the default-branch shape): `findPlanFile` finds nothing locally, so `remotePlanOf` reads `origin/<main>` and, finding no plan there, lists the open PRs — where the refusal fires. */
   const ctxDefaultBranch = (calls: string[][]): Context => ({
     repoRoot: '/repo',
+    prHold: noHold,
     scriptDir: '/repo/skills/plot/scripts',
     host: hostRefusingOpenList(),
     planStore: planStoreFixture({ files: {} }),
@@ -387,6 +426,7 @@ describe('approve perform — a refused open-PR listing is reported as a host re
     const calls: string[][] = [];
     const ctx: Context = {
       repoRoot: '/repo',
+      prHold: noHold,
       scriptDir: '/repo/skills/plot/scripts',
       host: hostRefusingOpenList(),
       planStore: planStoreFixture({
@@ -444,6 +484,7 @@ describe('approve perform — a plan found only on an open PR (the Bitbucket pla
   /** A plan not in the checkout and not on the default branch, found only on the head of an open PR whose host-reported `headSha` is a short (12-hex) sha — the shape a Bitbucket `pr-list` row names. */
   const ctxOpenPrOnly = (calls: string[][]): Context => ({
     repoRoot: '/repo',
+    prHold: noHold,
     scriptDir: '/repo/skills/plot/scripts',
     host: hostFixture({
       prs: [{
@@ -488,6 +529,7 @@ describe('approve perform — an open PR the host named with no head commit is n
   /** A plan not in the checkout and not on the default branch; the only open PR is own-repo but carries no `headSha` — the shape that previously made `openPrsOf` drop it and report "no plan found". */
   const ctxUnreadOpenPr = (calls: string[][]): Context => ({
     repoRoot: '/repo',
+    prHold: noHold,
     scriptDir: '/repo/skills/plot/scripts',
     host: hostFixture({
       prs: [{
@@ -571,6 +613,7 @@ describe('approve perform — a plan the default branch holds, found by its addi
   /** A plan in the checkout at its real path, which the default branch also holds, added by `MERGE` (or a squash where `squash`). */
   const ctxOnMain = (host: Host, impl: string, opts: { squash?: boolean; onMain?: boolean; review?: string } = {}): Context => ({
     repoRoot: '/repo',
+    prHold: noHold,
     scriptDir: '/repo/skills/plot/scripts',
     host,
     planStore: onMainStore(planRecord({ file: REAL_FILE, phase: 'draft', review: opts.review ?? 'pr', impl, branches: ['feature/one'] })),
