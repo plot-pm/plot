@@ -34,7 +34,7 @@ const ready = (over: Partial<ApproveReadings> = {}): ApproveReadings => ({
   sprint: '',
   sprintFile: '',
   approvedRecord: '',
-  pr: { number: 42, state: 'OPEN', draft: false, branch: 'idea/a-plan' },
+  pr: { number: 42, state: 'OPEN', draft: false, hold: { kind: 'absent' as const }, branch: 'idea/a-plan' },
   shape: { gates: 'off' },
   ...over,
 });
@@ -169,18 +169,18 @@ describe('approve — the refusals, each without a repository', () => {
   });
 
   it('refuses a closed plan PR', () => {
-    const out = approve(ready({ pr: { number: 42, state: 'CLOSED', draft: false, branch: 'idea/a-plan' } }), on());
+    const out = approve(ready({ pr: { number: 42, state: 'CLOSED', draft: false, hold: { kind: 'absent' as const }, branch: 'idea/a-plan' } }), on());
     expect(refused(out) && out.reason).toBe('pr-closed');
   });
 
   it('refuses when the host holds no PR for the branch', () => {
-    const out = approve(ready({ pr: { number: 0, state: 'NONE', draft: false, branch: 'idea/a-plan' } }), on());
+    const out = approve(ready({ pr: { number: 0, state: 'NONE', draft: false, hold: { kind: 'absent' as const }, branch: 'idea/a-plan' } }), on());
     expect(refused(out) && out.reason).toBe('pr-absent');
   });
 
   it('refuses pr-merge-unnamed ahead of pr-absent where a merge added the plan and the host named no PR', () => {
     const out = approve(ready({
-      pr: { number: 0, state: 'NONE', draft: false, branch: 'idea/a-plan', unnamedMerge: { sha: '1d814d0a1', via: 'commit' } },
+      pr: { number: 0, state: 'NONE', draft: false, hold: { kind: 'absent' as const }, branch: 'idea/a-plan', unnamedMerge: { sha: '1d814d0a1', via: 'commit' } },
     }), on());
     expect(refused(out) && out.reason).toBe('pr-merge-unnamed');
     expect(refused(out) && out.detail).toContain('1d814d0a1');
@@ -202,7 +202,7 @@ describe('approve — a decision names every write', () => {
   });
 
   it('takes a draft PR out of draft BEFORE merging — the reverse cannot exist', () => {
-    const out = approve(ready({ pr: { number: 42, state: 'OPEN', draft: true, branch: 'idea/a-plan' } }), on());
+    const out = approve(ready({ pr: { number: 42, state: 'OPEN', draft: true, hold: { kind: 'absent' as const }, branch: 'idea/a-plan' } }), on());
     expect(decided(out) && kinds(out.writes).slice(0, 2)).toEqual(['pr-ready', 'pr-merge']);
   });
 
@@ -290,7 +290,7 @@ describe('approve — same branch, and the idempotent case', () => {
   });
 
   it('does not re-merge a PR the host already merged', () => {
-    const out = approve(ready({ pr: { number: 42, state: 'MERGED', draft: false, branch: 'idea/a-plan' } }), on());
+    const out = approve(ready({ pr: { number: 42, state: 'MERGED', draft: false, hold: { kind: 'absent' as const }, branch: 'idea/a-plan' } }), on());
     expect(decided(out) && kinds(out.writes)).not.toContain('pr-merge');
   });
 
@@ -300,7 +300,7 @@ describe('approve — same branch, and the idempotent case', () => {
         phase: 'approved',
         branches: [],
         approvedRecord: '2026-08-29, Jan Wloka, plan-PR #42 merged',
-        pr: { number: 42, state: 'MERGED', draft: false, branch: 'idea/a-plan' },
+        pr: { number: 42, state: 'MERGED', draft: false, hold: { kind: 'absent' as const }, branch: 'idea/a-plan' },
       }),
       on(),
     );
@@ -313,7 +313,7 @@ describe('approve — same branch, and the idempotent case', () => {
       ready({
         phase: 'approved',
         approvedRecord: '2026-08-29, Jan Wloka, plan-PR #42 merged',
-        pr: { number: 42, state: 'MERGED', draft: false, branch: 'idea/a-plan' },
+        pr: { number: 42, state: 'MERGED', draft: false, hold: { kind: 'absent' as const }, branch: 'idea/a-plan' },
       }),
       on(),
     );
@@ -337,7 +337,7 @@ describe('approve — same branch, and the idempotent case', () => {
     const out = approve(
       ready({
         review: 'in-session',
-        pr: { number: 0, state: 'NONE', draft: false, branch: 'bug/a-plan' },
+        pr: { number: 0, state: 'NONE', draft: false, hold: { kind: 'absent' as const }, branch: 'bug/a-plan' },
       }),
       on({ who: 'jwloka', channel: 'in-session' }),
     );
@@ -356,7 +356,7 @@ describe('approve — same branch, and the idempotent case', () => {
     const out = approve(
       ready({
         review: 'in-session',
-        pr: { number: 7, state: 'OPEN', draft: true, branch: 'bug/a-plan' },
+        pr: { number: 7, state: 'OPEN', draft: true, hold: { kind: 'absent' as const }, branch: 'bug/a-plan' },
       }),
       on({ who: 'jwloka', channel: 'in-session' }),
     );
@@ -369,7 +369,7 @@ describe('approve — same branch, and the idempotent case', () => {
     const out = approve(
       ready({
         review: 'in-session',
-        pr: { number: 7, state: 'CLOSED', draft: false, branch: 'bug/a-plan' },
+        pr: { number: 7, state: 'CLOSED', draft: false, hold: { kind: 'absent' as const }, branch: 'bug/a-plan' },
       }),
       on({ who: 'jwloka', channel: 'in-session' }),
     );
@@ -407,7 +407,7 @@ describe('the two approve rules agree about a reviewer', () => {
     const workflow = approve(
       ready({
         review,
-        pr: { number: 0, state: 'NONE', draft: false, branch: 'bug/a-plan' },
+        pr: { number: 0, state: 'NONE', draft: false, hold: { kind: 'absent' as const }, branch: 'bug/a-plan' },
       }),
       { on: '2026-08-30', who, channel: 'in-session', people },
     );
@@ -435,6 +435,7 @@ describe('approve — a batch PR carrying several plans', () => {
     number: 1608,
     state: 'OPEN' as const,
     draft: true,
+    hold: { kind: 'absent' as const },
     branch: 'idea/batch-plot-works-in-five-phases',
     carried: ['docs/plans/2026-10-12-the-board-has-three-tabs.md'],
   };
@@ -489,17 +490,17 @@ describe('approve — a batch PR carrying several plans', () => {
 
 describe('approve — the plan-pr rule\'s own refusal passes through', () => {
   it('refuses pr-head-unheld ahead of plan-not-found', () => {
-    const out = approve(ready({ file: '', pr: { number: 6, state: 'OPEN', draft: true, branch: 'idea/a-plan', refused: 'pr-head-unheld' } }), on());
+    const out = approve(ready({ file: '', pr: { number: 6, state: 'OPEN', draft: true, hold: { kind: 'absent' as const }, branch: 'idea/a-plan', refused: 'pr-head-unheld' } }), on());
     expect(refused(out) && out.reason).toBe('pr-head-unheld');
   });
 
   it('refuses pr-carries-no-plan ahead of plan-not-found', () => {
-    const out = approve(ready({ file: '', pr: { number: 6, state: 'OPEN', draft: true, branch: 'idea/a-plan', refused: 'pr-carries-no-plan' } }), on());
+    const out = approve(ready({ file: '', pr: { number: 6, state: 'OPEN', draft: true, hold: { kind: 'absent' as const }, branch: 'idea/a-plan', refused: 'pr-carries-no-plan' } }), on());
     expect(refused(out) && out.reason).toBe('pr-carries-no-plan');
   });
 
   it('refuses pr-closed ahead of plan-not-found when a CLOSED named PR carries no file', () => {
-    const out = approve(ready({ file: '', pr: { number: 6, state: 'CLOSED', draft: false, branch: 'idea/a-plan' } }), on());
+    const out = approve(ready({ file: '', pr: { number: 6, state: 'CLOSED', draft: false, hold: { kind: 'absent' as const }, branch: 'idea/a-plan' } }), on());
     expect(refused(out) && out.reason).toBe('pr-closed');
   });
 });
@@ -507,7 +508,7 @@ describe('approve — the plan-pr rule\'s own refusal passes through', () => {
 describe('approve — a checkout copy that differs from the PR head', () => {
   it('refuses checkout-copy-differs rather than approving either copy', () => {
     const out = approve(
-      ready({ pr: { number: 42, state: 'OPEN', draft: false, branch: 'idea/a-plan', copies: { checkout: 'local text', head: 'pr text' } } }),
+      ready({ pr: { number: 42, state: 'OPEN', draft: false, hold: { kind: 'absent' as const }, branch: 'idea/a-plan', copies: { checkout: 'local text', head: 'pr text' } } }),
       on(),
     );
     expect(refused(out) && out.reason).toBe('checkout-copy-differs');
@@ -516,7 +517,7 @@ describe('approve — a checkout copy that differs from the PR head', () => {
 
   it('decides where the checkout copy and the PR head agree', () => {
     const out = approve(
-      ready({ pr: { number: 42, state: 'OPEN', draft: false, branch: 'idea/a-plan', copies: { checkout: 'same text', head: 'same text' } } }),
+      ready({ pr: { number: 42, state: 'OPEN', draft: false, hold: { kind: 'absent' as const }, branch: 'idea/a-plan', copies: { checkout: 'same text', head: 'same text' } } }),
       on(),
     );
     expect(decided(out)).toBe(true);
@@ -538,7 +539,7 @@ describe('approve — the person arm of a Design plan', () => {
   });
 
   it('still refuses with no reviewer after the plan PR merged', () => {
-    const out = approve(design({ pr: { number: 42, state: 'MERGED', draft: false, branch: 'idea/a-plan' } }), on({ who: '' }));
+    const out = approve(design({ pr: { number: 42, state: 'MERGED', draft: false, hold: { kind: 'absent' as const }, branch: 'idea/a-plan' } }), on({ who: '' }));
     expect(refused(out) && out.reason).toBe('review-human');
   });
 
@@ -582,7 +583,7 @@ describe('approve — the person arm of a Design plan', () => {
 });
 
 describe('approve — a slice on the plan PR\'s own branch', () => {
-  const merged = { number: 42, state: 'MERGED' as const, draft: false, branch: 'feature/one' };
+  const merged = { number: 42, state: 'MERGED' as const, draft: false, hold: { kind: 'absent' as const }, branch: 'feature/one' };
   const detail = "slice feature/one is the plan PR's head branch (#42); its merge reads as this slice landing.";
 
   it('refuses a slice on the merged plan PR\'s branch, with no writes', () => {
@@ -598,7 +599,7 @@ describe('approve — a slice on the plan PR\'s own branch', () => {
   });
 
   it('passes a plan whose slices name another branch than the plan PR\'s', () => {
-    const out = approve(ready({ pr: { ...merged, branch: 'docs/a-plan' } }), on());
+    const out = approve(ready({ pr: { ...merged, hold: { kind: 'absent' as const }, branch: 'docs/a-plan' } }), on());
     expect(decided(out)).toBe(true);
   });
 
@@ -624,7 +625,7 @@ describe('approve — a slice on the plan PR\'s own branch', () => {
 
   it('approves an in-session plan whose commit answer was unaskable, which leaves the branch unnamed', () => {
     const out = approve(
-      ready({ review: 'in-session', pr: { number: 0, state: 'NONE', draft: false, branch: '' } }),
+      ready({ review: 'in-session', pr: { number: 0, state: 'NONE', draft: false, hold: { kind: 'absent' as const }, branch: '' } }),
       on(),
     );
     expect(decided(out)).toBe(true);
@@ -678,7 +679,7 @@ describe('approve — the shape reading', () => {
     const out = approve(
       ready({
         shape: { gates: 'disagree', reading: { author: 'V', juror: { juror: 'ambiguous', round: 2, files }, slices: [] } },
-        pr: { number: 42, state: 'CLOSED', draft: false, branch: 'idea/a-plan' },
+        pr: { number: 42, state: 'CLOSED', draft: false, hold: { kind: 'absent' as const }, branch: 'idea/a-plan' },
       }),
       on(),
     );
@@ -707,7 +708,7 @@ describe('approve — the shape reading', () => {
     const out = approve(
       ready({
         shape: { gates: 'unrecognised', word: 'yes' },
-        pr: { number: 42, state: 'NONE', draft: false, branch: 'idea/a-plan' },
+        pr: { number: 42, state: 'NONE', draft: false, hold: { kind: 'absent' as const }, branch: 'idea/a-plan' },
       }),
       on(),
     );
@@ -823,7 +824,7 @@ describe('approve — the shape reading', () => {
 
     it('refuses shape-h before any PR reading and writes nothing', () => {
       const out = approve(
-        ready({ shape: pair('H', 'V'), pr: { number: 42, state: 'NONE', draft: false, branch: 'idea/a-plan' } }),
+        ready({ shape: pair('H', 'V'), pr: { number: 42, state: 'NONE', draft: false, hold: { kind: 'absent' as const }, branch: 'idea/a-plan' } }),
         on(),
       );
       expect(refused(out) && out.reason).toBe('shape-h');
@@ -932,7 +933,7 @@ describe('approve — the shape reading', () => {
     it('refuses a slice letter before any PR reading, writes nothing, and a declared who does not lift it', () => {
       const out = approve(
         shaped(lettered('disagree', 'V', [undefined, 'A']), {
-          pr: { number: 42, state: 'NONE', draft: false, branch: 'idea/a-plan' },
+          pr: { number: 42, state: 'NONE', draft: false, hold: { kind: 'absent' as const }, branch: 'idea/a-plan' },
         }),
         on({ who: 'eins78' }),
       );
@@ -992,7 +993,7 @@ describe('approve — an O plan names its domain expert and examples', () => {
   const shaped = (gates: 'on' | 'disagree' | 'all', r: ShapeReading, over: Partial<ApproveReadings> = {}) =>
     ready({ branches: r.slices.length > 0 ? r.slices.map((s) => s.branch) : ['feature/one', 'feature/two'], shape: { gates, reading: r, head: '1a2b3c4d5e' }, ...over });
   /** A PR reading that refuses on read, so a refusal before the PR proves no PR was read. */
-  const unread = { pr: { number: 42, state: 'NONE' as const, draft: false, branch: 'idea/a-plan' } };
+  const unread = { pr: { number: 42, state: 'NONE' as const, draft: false, hold: { kind: 'absent' as const }, branch: 'idea/a-plan' } };
 
   it('refuses shape-o-expert-unnamed for an O plan under all with a declared who and no expert', () => {
     const out = approve(shaped('all', reading('O', 'O', { expert: '', examples: true })), on());
@@ -1080,3 +1081,64 @@ describe('approve — an O plan names its domain expert and examples', () => {
   });
 });
 
+
+describe('approve — a person holds the plan PR', () => {
+  const held = (reason = 'waiting on the review') => ({
+    kind: 'record' as const,
+    record: { v: 1 as const, pr: 42, act: 'hold' as const, at: '2026-12-29T09:00:00Z', by: 'jwloka', reason },
+  });
+  const openPr = (hold: ApproveReadings['pr']['hold'], draft = false): ApproveReadings['pr'] => ({
+    number: 42,
+    state: 'OPEN',
+    draft,
+    hold,
+    branch: 'idea/a-plan',
+  });
+
+  it('refuses person-hold for a held draft PR before any write, pr-ready included', () => {
+    const out = approve(ready({ pr: openPr(held(), true) }), on());
+    expect(refused(out) && out.reason).toBe('person-hold');
+    expect(refused(out) && out.detail).toBe(
+      "the plan PR for 'a-plan' (#42) is held by jwloka since 2026-12-29T09:00:00Z: waiting on the review",
+    );
+    expect(decided(out)).toBe(false);
+  });
+
+  it('ends the detail at the time where the hold names no reason', () => {
+    const out = approve(ready({ pr: openPr(held('')) }), on());
+    expect(refused(out) && out.detail).toBe("the plan PR for 'a-plan' (#42) is held by jwloka since 2026-12-29T09:00:00Z");
+  });
+
+  it('refuses pr-hold-unreadable for a record that does not read', () => {
+    const out = approve(ready({ pr: openPr({ kind: 'unreadable' }) }), on());
+    expect(refused(out) && out.reason).toBe('pr-hold-unreadable');
+    expect(refused(out) && out.detail).toContain('does not read');
+  });
+
+  it('refuses pr-hold-unreadable where the store did not read: no answer is not "no hold"', () => {
+    const out = approve(ready({ pr: openPr('unaskable') }), on());
+    expect(refused(out) && out.reason).toBe('pr-hold-unreadable');
+    expect(refused(out) && out.detail).toContain('could not be read');
+  });
+
+  it('merges a PR whose last act is a lift', () => {
+    const lifted = { kind: 'record' as const, record: { ...held().record, act: 'lift' as const, reason: '' } };
+    const out = approve(ready({ pr: openPr(lifted) }), on());
+    expect(decided(out) && kinds(out.writes)).toContain('pr-merge');
+  });
+
+  it('approves an already merged plan PR whatever its hold record says', () => {
+    const out = approve(ready({ pr: { ...openPr(held()), state: 'MERGED' } }), on());
+    expect(decided(out) && kinds(out.writes)).toContain('plan-phase');
+    expect(decided(out) && kinds(out.writes)).not.toContain('pr-merge');
+  });
+
+  it('approves an in-session plan and a same-branch plan whatever the record says', () => {
+    for (const hold of [held(), 'unaskable' as const]) {
+      const inSession = approve(ready({ review: 'in-session', pr: { ...openPr(hold), state: 'MERGED' } }), on());
+      expect(decided(inSession)).toBe(true);
+      const sameBranch = approve(ready({ impl: 'same-branch', pr: openPr(hold) }), on());
+      expect(decided(sameBranch)).toBe(true);
+    }
+  });
+});

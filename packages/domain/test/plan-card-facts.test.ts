@@ -607,7 +607,7 @@ describe('planCardFacts: the shape stops Approve', () => {
     const readings = (shape: ApproveShape, branches: readonly string[]): ApproveReadings => ({
       slug: 'x', file: 'docs/plans/2026-11-01-x.md', parsed: true, phase: 'draft', review: 'pr', impl: 'own-branches',
       branches, sprint: '', sprintFile: '', approvedRecord: '',
-      pr: { number: 42, state: 'OPEN', draft: false, branch: 'idea/x' }, shape,
+      pr: { number: 42, state: 'OPEN', draft: false, hold: { kind: 'absent' as const }, branch: 'idea/x' }, shape,
     });
     for (const [name, shape, branches] of table) {
       it(name, () => {
