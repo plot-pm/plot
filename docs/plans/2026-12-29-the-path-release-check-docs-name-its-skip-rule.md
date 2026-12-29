@@ -4,13 +4,13 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** bug
 - **Issue:** #4444
 - **Review:** pr
 - **Impl:** own branches
 - **Shape:** I — one script's comment and one printed line, one function's doc comment and the README, `evals/path/release-check.ts`, `evals/path/lib/results.ts` and `evals/path/README.md`; nobody special
-- **Approved:**
+- **Approved:** 2026-12-29, Jan Wloka, plan-PR #4445 merged
 
 ## Changelog
 
