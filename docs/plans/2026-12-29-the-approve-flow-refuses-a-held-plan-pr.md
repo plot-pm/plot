@@ -4,13 +4,13 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** bug
 - **Issue:** #4421
 - **Review:** pr
 - **Impl:** own branches
 - **Shape:** I — one domain workflow and its entry, `packages/domain/src/workflows/approve.ts` and `packages/board/src/server/entry/approve.ts`; nobody special
-- **Approved:**
+- **Approved:** 2026-12-29, Jan Wloka, plan-PR #4447 merged
 
 ## Changelog
 
