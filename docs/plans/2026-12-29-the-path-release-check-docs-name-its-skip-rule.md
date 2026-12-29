@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Issue:** #4444
 - **Review:** pr
@@ -12,6 +12,7 @@
 - **Shape:** I — one script's comment and one printed line, one function's doc comment and the README, `evals/path/release-check.ts`, `evals/path/lib/results.ts` and `evals/path/README.md`; nobody special
 - **Approved:** 2026-12-29, Jan Wloka, plan-PR #4445 merged
 - **Started:** 2026-12-29, Jan Wloka, `bug/the-path-release-check-docs-name-its-skip-rule`
+- **Delivered:** 2026-12-29
 
 ## Changelog
 
