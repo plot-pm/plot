@@ -34,7 +34,7 @@ const readings = (over: Partial<ApproveReadings> = {}): ApproveReadings => ({
   sprintFile: '',
   approvedRecord: '',
   spikeApprovedRecord: '',
-  pr: { number: 42, state: 'OPEN', draft: false, branch: 'idea/a-plan' },
+  pr: { number: 42, state: 'OPEN', draft: false, hold: { kind: 'absent' as const }, branch: 'idea/a-plan' },
   shape: { gates: 'off' },
   ...over,
 });
@@ -59,7 +59,7 @@ describe('approveSpike — the writes', () => {
   });
 
   it('merges nothing for an in-session plan or a merged PR', () => {
-    for (const over of [{ review: 'in-session' }, { pr: { number: 42, state: 'MERGED' as const, draft: false, branch: 'idea/a-plan' } }]) {
+    for (const over of [{ review: 'in-session' }, { pr: { number: 42, state: 'MERGED' as const, draft: false, hold: { kind: 'absent' as const }, branch: 'idea/a-plan' } }]) {
       const out = approveSpike(readings(over), input());
       expect(decided(out) && out.writes.map((w) => w.kind)).toEqual(['plan-record', 'hold-clear', 'commit', 'push']);
     }
@@ -78,7 +78,7 @@ describe('approveSpike — the writes', () => {
   });
 
   it('marks a draft PR ready before it merges', () => {
-    const out = approveSpike(readings({ pr: { number: 42, state: 'OPEN', draft: true, branch: 'idea/a-plan' } }), input());
+    const out = approveSpike(readings({ pr: { number: 42, state: 'OPEN', draft: true, hold: { kind: 'absent' as const }, branch: 'idea/a-plan' } }), input());
     expect(decided(out) && out.writes.map((w) => w.kind).slice(0, 2)).toEqual(['pr-ready', 'pr-merge']);
   });
 });
@@ -136,46 +136,46 @@ describe('approveSpike — the refusals', () => {
   });
 
   it('refuses a closed or absent PR and a rival PR', () => {
-    expect(reason(readings({ pr: { number: 42, state: 'CLOSED', draft: false, branch: 'x' } }))).toBe('pr-closed');
-    expect(reason(readings({ pr: { number: 0, state: 'NONE', draft: false, branch: 'x' } }))).toBe('pr-absent');
-    expect(reason(readings({ pr: { number: 0, state: 'NONE', draft: false, branch: 'x', unnamedMerge: { sha: 'm', via: 'list', cause: { cause: 'not-in-listing' } } } }))).toBe('pr-merge-unnamed');
+    expect(reason(readings({ pr: { number: 42, state: 'CLOSED', draft: false, hold: { kind: 'absent' as const }, branch: 'x' } }))).toBe('pr-closed');
+    expect(reason(readings({ pr: { number: 0, state: 'NONE', draft: false, hold: { kind: 'absent' as const }, branch: 'x' } }))).toBe('pr-absent');
+    expect(reason(readings({ pr: { number: 0, state: 'NONE', draft: false, hold: { kind: 'absent' as const }, branch: 'x', unnamedMerge: { sha: 'm', via: 'list', cause: { cause: 'not-in-listing' } } } }))).toBe('pr-merge-unnamed');
     const rival = { number: 43, file: 'docs/plans/2026-10-12-a-plan.md', blob: 'riv' };
-    expect(reason(readings({ pr: { number: 42, state: 'OPEN', draft: false, branch: 'x', rivals: [rival] } }))).toBe('pr-ambiguous');
+    expect(reason(readings({ pr: { number: 42, state: 'OPEN', draft: false, hold: { kind: 'absent' as const }, branch: 'x', rivals: [rival] } }))).toBe('pr-ambiguous');
   });
 
   it('approves the spike through a merged plan PR the commit answer named', () => {
-    const out = approveSpike(readings({ pr: { number: 3478, state: 'MERGED', draft: false, branch: 'docs/a-plan', route: 'merged' } }), input({ channel: 'plan-PR #3478 merged' }));
+    const out = approveSpike(readings({ pr: { number: 3478, state: 'MERGED', draft: false, hold: { kind: 'absent' as const }, branch: 'docs/a-plan', route: 'merged' } }), input({ channel: 'plan-PR #3478 merged' }));
     expect(decided(out)).toBe(true);
     expect(decided(out) && out.detail.spike).toBe('feature/spike');
   });
 
   it('refuses the plan-pr rule\'s own refusal ahead of plan-not-found', () => {
     expect(
-      reason(readings({ file: '', pr: { number: 6, state: 'OPEN', draft: true, branch: 'x', refused: 'pr-head-unheld' } })),
+      reason(readings({ file: '', pr: { number: 6, state: 'OPEN', draft: true, hold: { kind: 'absent' as const }, branch: 'x', refused: 'pr-head-unheld' } })),
     ).toBe('pr-head-unheld');
     expect(
-      reason(readings({ file: '', pr: { number: 6, state: 'OPEN', draft: true, branch: 'x', refused: 'pr-carries-no-plan' } })),
+      reason(readings({ file: '', pr: { number: 6, state: 'OPEN', draft: true, hold: { kind: 'absent' as const }, branch: 'x', refused: 'pr-carries-no-plan' } })),
     ).toBe('pr-carries-no-plan');
   });
 
   it('refuses pr-closed ahead of plan-not-found when a CLOSED named PR carries no file', () => {
-    expect(reason(readings({ file: '', pr: { number: 6, state: 'CLOSED', draft: false, branch: 'x' } }))).toBe('pr-closed');
+    expect(reason(readings({ file: '', pr: { number: 6, state: 'CLOSED', draft: false, hold: { kind: 'absent' as const }, branch: 'x' } }))).toBe('pr-closed');
   });
 
   it('refuses pr-copies-differ on the named route, and proceeds on an identical blob', () => {
     const rival = { number: 43, file: 'docs/plans/2026-10-12-a-plan.md', blob: 'other' };
-    const differing = readings({ pr: { number: 42, state: 'OPEN', draft: false, branch: 'x', route: 'named' as const, blob: 'same', rivals: [rival] } });
+    const differing = readings({ pr: { number: 42, state: 'OPEN', draft: false, hold: { kind: 'absent' as const }, branch: 'x', route: 'named' as const, blob: 'same', rivals: [rival] } });
     expect(reason(differing)).toBe('pr-copies-differ');
     const identical = readings({
-      pr: { number: 42, state: 'OPEN', draft: false, branch: 'x', route: 'named' as const, blob: 'same', rivals: [{ ...rival, blob: 'same' }] },
+      pr: { number: 42, state: 'OPEN', draft: false, hold: { kind: 'absent' as const }, branch: 'x', route: 'named' as const, blob: 'same', rivals: [{ ...rival, blob: 'same' }] },
     });
     expect(reason(identical)).toBe('decided');
   });
 
   it('refuses checkout-copy-differs, and proceeds where the checkout agrees with the PR head', () => {
-    const differing = readings({ pr: { number: 42, state: 'OPEN', draft: false, branch: 'x', copies: { checkout: 'local', head: 'remote' } } });
+    const differing = readings({ pr: { number: 42, state: 'OPEN', draft: false, hold: { kind: 'absent' as const }, branch: 'x', copies: { checkout: 'local', head: 'remote' } } });
     expect(reason(differing)).toBe('checkout-copy-differs');
-    const same = readings({ pr: { number: 42, state: 'OPEN', draft: false, branch: 'x', copies: { checkout: 'same', head: 'same' } } });
+    const same = readings({ pr: { number: 42, state: 'OPEN', draft: false, hold: { kind: 'absent' as const }, branch: 'x', copies: { checkout: 'same', head: 'same' } } });
     expect(reason(same)).toBe('decided');
   });
 
@@ -349,5 +349,36 @@ describe('the controller gate and the card', () => {
     expect(cardControls({ ...base, spikeApproved: 'x, y, z' }).approveSpike).toBe(true);
     expect(cardControls({ ...base, slices: [SPIKE[1], SPIKE[0]] }).approveSpike).toBe(false);
     expect(cardControls({ ...base, slices: [] }).approveSpike).toBe(false);
+  });
+});
+
+describe('approveSpike — a person holds the plan PR', () => {
+  const record = { v: 1 as const, pr: 42, act: 'hold' as const, at: '2026-12-29T09:00:00Z', by: 'jwloka', reason: 'not yet' };
+  const pr = (hold: ApproveReadings['pr']['hold'], state: 'OPEN' | 'MERGED' = 'OPEN'): ApproveReadings['pr'] => ({
+    number: 42,
+    state,
+    draft: true,
+    hold,
+    branch: 'idea/a-plan',
+  });
+
+  it('refuses person-hold under Review: pr before any write', () => {
+    const out = approveSpike(readings({ pr: pr({ kind: 'record', record }) }), input());
+    expect(refused(out) && out.reason).toBe('person-hold');
+    expect(refused(out) && out.detail).toBe("the plan PR for 'a-plan' (#42) is held by jwloka since 2026-12-29T09:00:00Z: not yet");
+  });
+
+  it('refuses pr-hold-unreadable for an unreadable record and for a store that did not read', () => {
+    for (const hold of [{ kind: 'unreadable' as const }, 'unaskable' as const]) {
+      const out = approveSpike(readings({ pr: pr(hold) }), input());
+      expect(refused(out) && out.reason).toBe('pr-hold-unreadable');
+    }
+  });
+
+  it('approves where the merge is not planned: a merged PR, in session, the same branch', () => {
+    const hold = { kind: 'record' as const, record };
+    expect(decided(approveSpike(readings({ pr: pr(hold, 'MERGED') }), input()))).toBe(true);
+    expect(decided(approveSpike(readings({ review: 'in-session', pr: pr(hold, 'MERGED') }), input()))).toBe(true);
+    expect(decided(approveSpike(readings({ impl: 'same-branch', pr: pr(hold) }), input()))).toBe(true);
   });
 });

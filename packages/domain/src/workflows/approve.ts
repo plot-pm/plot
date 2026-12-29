@@ -6,6 +6,8 @@ import { HOLD_FILE } from '../rules/state-sync.ts';
 import { approveSpike as approveSpikeTransition } from '../transitions/plan.ts';
 import { confirmRefusal, type ConfirmReading } from '../rules/spike-confirm.ts';
 import type { PlanPrUnnamedCause } from '../rules/plan-pr.ts';
+import type { PrHoldReading } from '../entities/pr-hold-person.ts';
+import { prPersonHold } from '../rules/pr-hold-person.ts';
 import {
   unnamedBranchDetail,
   unnamedBranches,
@@ -52,6 +54,8 @@ export type ApproveRefusal =
   | 'pr-copies-differ'
   | 'pr-head-unheld'
   | 'pr-carries-no-plan'
+  | 'person-hold'
+  | 'pr-hold-unreadable'
   | 'checkout-copy-differs';
 
 export type { ApproveShape };
@@ -133,6 +137,12 @@ export interface ApprovePrReading {
   /** The branch the PR belongs to. */
   branch: string;
   /**
+   * The person's hold record of the PR, read from the PR hold store;
+   * `'unaskable'` where the store did not read. Judged only where the
+   * workflow would merge the PR.
+   */
+  hold: PrHoldReading | 'unaskable';
+  /**
    * The other open PRs that also add or change the plan file, each with its
    * own plan file path and the git blob ID of its copy there.
    *
@@ -182,6 +192,42 @@ export type UnnamedMerge =
  */
 const unnamedMergeDetail = (sha: string, file: string): string =>
   `the merge commit ${sha} added ${file}, and the host named no PR for it.`;
+
+/**
+ * The refusal for a held plan PR, or `undefined` where nothing holds it.
+ *
+ * A person's hold refuses `person-hold`. A record that does not read, and a
+ * store that did not read, refuse `pr-hold-unreadable`: a merge cannot be
+ * undone, so no answer is not "no hold".
+ *
+ * @param slug - the plan's slug.
+ * @param pr - the plan PR's reading.
+ * @returns the reason and detail, or `undefined` where the PR is not held.
+ */
+const planPrHeld = (
+  slug: string,
+  pr: ApprovePrReading,
+): { reason: 'person-hold' | 'pr-hold-unreadable'; detail: string } | undefined => {
+  if (pr.hold === 'unaskable') {
+    return {
+      reason: 'pr-hold-unreadable',
+      detail: `the hold record of the plan PR for '${slug}' (#${pr.number}) could not be read.`,
+    };
+  }
+  const hold = prPersonHold(pr.number, pr.hold);
+  if (!hold.holds) return undefined;
+  if (hold.word === 'pr-hold-unreadable') {
+    return {
+      reason: 'pr-hold-unreadable',
+      detail: `the hold record of the plan PR for '${slug}' (#${pr.number}) does not read.`,
+    };
+  }
+  const why = hold.reason === '' ? '' : `: ${hold.reason}`;
+  return {
+    reason: 'person-hold',
+    detail: `the plan PR for '${slug}' (#${pr.number}) is held by ${hold.by} since ${hold.since}${why}`,
+  };
+};
 
 /**
  * The slice branch that is also the plan PR's head branch, or `undefined`.
@@ -301,8 +347,10 @@ export interface ApproveDetail {
  *   `review-unrecognised`, `shape-o-expert-unnamed`,
  *   `shape-o-examples-absent`, `spike-unmerged`,
  *   `slices-unpushed`, `pr-closed`, `pr-merge-unnamed`, `pr-absent`,
- *   `slice-on-plan-branch`, `pr-ambiguous`, `pr-copies-differ`, `pr-head-unheld`, `pr-carries-no-plan` or
- *   `checkout-copy-differs`.
+ *   `slice-on-plan-branch`, `pr-ambiguous`, `pr-copies-differ`, `pr-head-unheld`, `pr-carries-no-plan`,
+ *   `person-hold`, `pr-hold-unreadable` or `checkout-copy-differs`. A hold is
+ *   judged only for an open plan PR the decision would merge, before its first
+ *   write.
  */
 export const approve = (
   readings: ApproveReadings,
@@ -509,6 +557,8 @@ export const approve = (
   // Step 2 — the PR. Skipped entirely under `same branch`, where merging here
   // would land an unfinished implementation on the default branch.
   if (!inSession && !sameBranch && readings.pr.state !== 'MERGED') {
+    const held = readings.pr.state === 'OPEN' ? planPrHeld(slug, readings.pr) : undefined;
+    if (held !== undefined) return no(held.reason, held.detail);
     // Ready BEFORE merge, because the reverse cannot exist: a draft PR is not
     // mergeable on either host.
     if (readings.pr.draft) writes.push({ kind: 'pr-ready', pr: readings.pr.number });
@@ -645,8 +695,9 @@ const stagedPaths = (readings: ApproveReadings): string[] => {
  * @returns a decision naming every write, or a refusal: `plan-not-found`,
  *   `plan-unparseable`, `state-unreadable`, `state-wrong`, `spike-approved`,
  *   `spike-none`, `spike-not-first`, `review-unrecognised`, `review-human`,
- *   `reviewer-undeclared`, `pr-closed`, `pr-merge-unnamed`, `pr-absent` or
- *   `pr-ambiguous`.
+ *   `reviewer-undeclared`, `pr-closed`, `pr-merge-unnamed`, `pr-absent`,
+ *   `pr-ambiguous`, `person-hold` or `pr-hold-unreadable`. A hold is judged
+ *   only for an open plan PR the decision would merge, before its first write.
  */
 export const approveSpike = (
   readings: ApproveReadings,
@@ -747,6 +798,8 @@ export const approveSpike = (
   const writes: Write[] = [];
   let carried: readonly string[] = [];
   if (!inSession && !sameBranch && readings.pr.state !== 'MERGED') {
+    const held = readings.pr.state === 'OPEN' ? planPrHeld(slug, readings.pr) : undefined;
+    if (held !== undefined) return no(held.reason, held.detail);
     if (readings.pr.draft) writes.push({ kind: 'pr-ready', pr: readings.pr.number });
     writes.push({ kind: 'pr-merge', pr: readings.pr.number, deleteBranch: true });
     carried = readings.pr.carried ?? [];
