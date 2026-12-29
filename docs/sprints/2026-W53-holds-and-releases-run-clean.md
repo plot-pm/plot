@@ -1,0 +1,59 @@
+# Sprint: Holds and releases run clean
+
+> A person's hold stops every merge, and a release leaves a short diff and a green `main`.
+
+## Status
+
+- **State:** Planning
+- **Start:** 2026-12-30
+- **End:** 2027-01-12
+- **Owner:** jwloka
+- **Release:** 3.3.3
+
+## Sprint Goal
+
+The 3.3.1 and 3.3.2 releases each showed the same three faults. The approve flow merges a plan PR that a person holds (#4421), so a hold stops `plot-ask.mjs merge` and not the approve merge. Each release re-indents old changelog comment blocks (#4439): `changeset version` reformats the whole changelog with prettier 2.8.8, and 77 old lines changed in 3.3.2. The Release run on the booking commit can publish the board a second time and fail with E409 (#4441). This sprint closes those three, shortens the reconcile scan that every delivery waits for (#4417, 45 min on 2026-12-24, 12 min on 2026-12-29), and decides what `/plot-init` does with the files it writes (#4416). Every item is a fix, so the target is a patch release.
+
+### Must Have
+
+<!-- An item is `- [ ] <description>`. A leading `[<plan-slug>]` names the plan
+     it commits to, and only a plan slug is read as one: `- [ ] [#123](url) …`
+     names an issue, so it is an item with no plan and is scored on its
+     checkbox. Strike a reference — `~~[<plan-slug>]~~` — to mark an item that
+     left the sprint; the plan's own state then says whether it was withdrawn. -->
+
+- [ ] [#4421](https://github.com/plot-pm/plot/issues/4421) The approve flow refuses a plan PR that a person holds
+
+### Should Have
+
+- [ ] [#4441](https://github.com/plot-pm/plot/issues/4441) The Release run after a release booking does not publish the board again
+- [ ] [#4439](https://github.com/plot-pm/plot/issues/4439) A release run changes no old changelog line
+- [ ] [#4417](https://github.com/plot-pm/plot/issues/4417) The reconcile scan ends in a time a person waits for
+- [ ] [#4416](https://github.com/plot-pm/plot/issues/4416) `/plot-init` states what happens to the files it writes
+
+### Could Have
+
+- [ ] [#4431](https://github.com/plot-pm/plot/issues/4431) The git workflow reader names its refusal and refuses a `*` branch
+- [ ] [#4422](https://github.com/plot-pm/plot/issues/4422) The path eval's cost ceiling follows `--runs`, and an unprefixed question gets no `/plot-init` answer
+
+### Deferred
+
+<!-- Items moved here during sprint when they won't make the timebox -->
+
+- [ ] [#4425](https://github.com/plot-pm/plot/issues/4425) The path eval tests a held board port — needs a decision on the `claude plugin eval` sandbox first
+- [ ] [#4426](https://github.com/plot-pm/plot/issues/4426) The path eval tests a branch that requires a pull request — waits on #4416
+
+## Retrospective
+
+<!-- Filled during /plot-sprint close: What went well / What could improve / Action items -->
+
+## Notes
+
+- 2026-12-29: tiers agreed with jwloka from the triage of the 9 open issues. Each item names its issue; the plan for it joins through `plot-sprint-member.mjs` once the plan exists.
+
+### Scope Changes
+
+<!-- Log scope changes here: added/removed items, tier changes, with date and reason -->
+<!-- Format: - YYYY-MM-DD: Added/Moved/Removed [slug] reason -->
+
+<!-- Session log, decisions, links -->
