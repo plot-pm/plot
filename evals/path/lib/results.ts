@@ -114,10 +114,11 @@ const promptSkill = (prompt: string | undefined): string | undefined =>
   [...(prompt ?? '').matchAll(/(?:^|\s)\/(plot-[a-z0-9-]+)/g)].map((m) => m[1] ?? '').find((skill) => PATH_SKILLS.includes(skill));
 
 /**
- * Why a row set is no baseline for any path skill: `run failed` where a
- * `- Run: failed` line holds a reason, `no case measured` where no row has
- * runs, `no path skill measured` where every row with runs names a case that
- * `cases` maps to no path skill, and undefined where it is a baseline for one.
+ * Why a row set cannot be a baseline: `run failed` where a `- Run: failed`
+ * line holds a reason, `no case measured` where no row has runs, `no path
+ * skill measured` where every row with runs names a case that `cases` maps to
+ * no path skill, and undefined where the row set is a valid measurement,
+ * whether or not a newer row set replaces it as a skill's baseline.
  */
 export const noBaseline = (set: RowSet, cases: Map<string, string | undefined>): 'run failed' | 'no case measured' | 'no path skill measured' | undefined => {
   if (set.failed !== undefined) return 'run failed';
