@@ -4,12 +4,13 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** bug
 - **Issue:** #4441
 - **Review:** pr
 - **Impl:** own branches
 - **Shape:** I — the release script's publish step; nobody special
+- **Approved:** 2026-12-30, Jan Wloka, plan-PR #4454 merged
 
 ## Changelog
 
