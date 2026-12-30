@@ -12,6 +12,7 @@
 - **Shape:** I — two hot loops in one shell script; nobody special
 - **Approved:** 2026-12-30, Jan Wloka, plan-PR #4457 merged
 - **Started:** 2026-12-30, Jan Wloka, `bug/the-index-lookup-is-one-join`
+- **Started:** 2026-12-30, Jan Wloka, `bug/open-issues-are-read-in-one-list`
 
 ## Changelog
 
