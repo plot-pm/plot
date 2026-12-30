@@ -4,12 +4,13 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** bug
 - **Issue:** #4417
 - **Review:** pr
 - **Impl:** own branches
 - **Shape:** I — two hot loops in one shell script; nobody special
+- **Approved:** 2026-12-30, Jan Wloka, plan-PR #4457 merged
 
 ## Changelog
 
