@@ -78,7 +78,7 @@ The lookup came from `docs/plans/2026-09-17-the-index-is-read-once.md`, which re
 
 ### Index join
 
-- `bug/the-index-lookup-is-one-join` — section 1's pass reads each plan's index links from one `awk` join instead of a prefix removal over the index text per plan <!-- builds: the index join of plot-reconcile-scan.sh section 1 -->
+- `bug/the-index-lookup-is-one-join` — section 1's pass reads each plan's index links from one `awk` join instead of a prefix removal over the index text per plan <!-- builds: the index join of plot-reconcile-scan.sh section 1 --> → #4458
 
 ### Open issue list
 
