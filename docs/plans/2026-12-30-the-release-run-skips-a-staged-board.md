@@ -65,7 +65,7 @@ The release was complete, but run 52311166820 shows red on `main`. Every release
 
 ### Staged version skip
 
-- `bug/the-release-run-skips-a-staged-board` — move the board publish into `.dev/scripts/publish-board.sh`, skip on an E409 or E403 refusal for the same version, and test it with a stub `npm` <!-- builds: publish-board.sh, the board publish step of a release -->
+- `bug/the-release-run-skips-a-staged-board` — move the board publish into `.dev/scripts/publish-board.sh`, skip on an E409 or E403 refusal for the same version, and test it with a stub `npm` <!-- builds: publish-board.sh, the board publish step of a release --> → #4455
 
 ## Done when
 
