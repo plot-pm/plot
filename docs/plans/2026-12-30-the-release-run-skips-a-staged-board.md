@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** holds-and-releases-run-clean
 - **Issue:** #4441
@@ -13,6 +13,7 @@
 - **Shape:** I — the release script's publish step; nobody special
 - **Approved:** 2026-12-30, Jan Wloka, plan-PR #4454 merged
 - **Started:** 2026-12-30, Jan Wloka, `bug/the-release-run-skips-a-staged-board`
+- **Delivered:** 2026-12-30
 
 ## Changelog
 

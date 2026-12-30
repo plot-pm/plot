@@ -29,7 +29,7 @@ The 3.3.1 and 3.3.2 releases each showed the same three faults. The approve flow
 - [ ] [#4417](https://github.com/plot-pm/plot/issues/4417) The reconcile scan ends in a time a person waits for
 - [ ] [#4416](https://github.com/plot-pm/plot/issues/4416) `/plot-init` states what happens to the files it writes
 - [x] [a-release-keeps-old-changelog-lines] A release keeps old changelog lines (#4439) <!-- pr: #4449, branch: bug/a-release-keeps-old-changelog-lines -->
-- [ ] [the-release-run-skips-a-staged-board] The release run skips a staged board (#4441) <!-- pr: #4454, branch: bug/the-release-run-skips-a-staged-board -->
+- [x] [the-release-run-skips-a-staged-board] The release run skips a staged board (#4441) <!-- pr: #4454, branch: bug/the-release-run-skips-a-staged-board -->
 
 ### Could Have
 
