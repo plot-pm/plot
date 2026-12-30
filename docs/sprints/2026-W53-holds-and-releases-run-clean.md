@@ -29,7 +29,7 @@ The 3.3.1 and 3.3.2 releases each showed the same three faults. The approve flow
 - [ ] [#4441](https://github.com/plot-pm/plot/issues/4441) The Release run after a release booking does not publish the board again
 - [ ] [#4417](https://github.com/plot-pm/plot/issues/4417) The reconcile scan ends in a time a person waits for
 - [ ] [#4416](https://github.com/plot-pm/plot/issues/4416) `/plot-init` states what happens to the files it writes
-- [ ] [a-release-keeps-old-changelog-lines] A release keeps old changelog lines (#4439) <!-- pr: #4449, branch: bug/a-release-keeps-old-changelog-lines -->
+- [x] [a-release-keeps-old-changelog-lines] A release keeps old changelog lines (#4439) <!-- pr: #4449, branch: bug/a-release-keeps-old-changelog-lines -->
 
 ### Could Have
 

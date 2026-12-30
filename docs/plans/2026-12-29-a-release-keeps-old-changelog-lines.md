@@ -4,7 +4,7 @@
 
 ## Status
 
-- **State:** Approved
+- **State:** Delivered
 - **Type:** bug
 - **Sprint:** holds-and-releases-run-clean
 - **Issue:** #4439
@@ -13,6 +13,7 @@
 - **Shape:** I — one config key, one tidy step for the new changelog section and a one-time whitespace repair of two changelogs: `.changeset/config.json`, `package.json`, `scripts/tidy-changelog-head.ts`, `CHANGELOG.md`, `packages/board/CHANGELOG.md`, one test under `test/reconcile/` and one changeset; nobody special
 - **Approved:** 2026-12-30, Jan Wloka, plan-PR #4449 merged
 - **Started:** 2026-12-30, Jan Wloka, `bug/a-release-keeps-old-changelog-lines`
+- **Delivered:** 2026-12-30
 
 ## Changelog
 
