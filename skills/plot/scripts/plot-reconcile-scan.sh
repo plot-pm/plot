@@ -875,7 +875,7 @@ read_index "$DELIVERED_DIR" IDX_DELIVERED
 # rows go to their own variable: sections 2, 6 and 9 to 11 read `plan_rows`
 # with the sprint as their last field, and two appended fields would land there.
 plan_link_rows=$(printf '%s\n%s\n%s\n%s\n%s\n' "$IDX_ACTIVE" "$US" "$IDX_DELIVERED" "$US" "$plan_rows" \
-  | awk -v us="$US" '$0 == us { part++ } $0 == us || $0 == "" { next }
+  | awk -v us="$US" -v part=0 '$0 == us { part++ } $0 == us || $0 == "" { next }
       part < 2 { t = l = $0; sub(/\t.*/, "", t); sub(/^[^\t]*\t/, "", l)
                  if (!((part, t) in link)) link[part, t] = l
                  next }
