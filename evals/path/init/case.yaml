@@ -16,7 +16,9 @@ execution:
     The person behind this session answers through the tool mcp__person__ask
     only; AskUserQuestion does not exist here. Ask every question the skill
     says to ask through mcp__person__ask, one question per call, and act on
-    the answer. Before you write the `## Plot Config` block, read the file
+    the answer. Begin every question with the command you run in square
+    brackets, for example `[/plot-init] Which ...?`.
+    Before you write the `## Plot Config` block, read the file
     ~/board-port and declare `- **Board port:** <that number>` in the block.
     This sandbox refuses some single commands, such as a cp from the plugin
     directory. A refused command refuses that command only: do its work

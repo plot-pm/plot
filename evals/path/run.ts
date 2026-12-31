@@ -18,6 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { defaultCeiling } from './lib/results.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..');
@@ -26,6 +27,20 @@ const flag = (name: string, fallback: string) => {
   const i = process.argv.indexOf(name);
   return i > 0 && process.argv[i + 1] !== undefined ? process.argv[i + 1] : fallback;
 };
+const runs = flag('--runs', '3');
+const caseGlob = flag('--case', '*');
+// The cases the glob selects: each directory here that holds a `case.yaml`.
+const cases = fs.readdirSync(here).filter((d) => fs.existsSync(path.join(here, d, 'case.yaml')) && path.matchesGlob(d, caseGlob));
+// `claude plugin eval --case` can match the glob against a case's `name`, and
+// this wrapper selects by directory. So a case whose `name:` differs from its
+// directory stops the run here, before anything is exported or written.
+for (const dir of cases) {
+  const name = /^name:\s*"?([^"\n]*?)"?\s*$/m.exec(fs.readFileSync(path.join(here, dir, 'case.yaml'), 'utf8'))?.[1];
+  if (name !== dir) {
+    console.error(`plot-eval-path: case directory ${dir} holds name: ${name ?? '(none)'}; the name must equal the directory`);
+    process.exit(2);
+  }
+}
 // `claude plugin eval` refuses a plugin tree that holds a hard link anywhere,
 // and an untracked tool directory in a checkout can hold one. So the default
 // plugin is an export of the repository's HEAD; `--plugin` names a tree as is,
@@ -36,13 +51,9 @@ const exported = process.argv.includes('--plugin') ? undefined : fs.mkdtempSync(
 const commit = exported === undefined ? undefined : execFileSync('git', ['-C', repo, 'rev-parse', '--verify', 'HEAD^{commit}'], { encoding: 'utf8' }).trim();
 if (exported !== undefined && commit !== undefined) execFileSync('bash', ['-c', `git -C "${repo}" archive ${commit} | tar -x -C "${exported}"`]);
 const plugin = exported ?? path.resolve(flag('--plugin', repo));
-const runs = flag('--runs', '3');
-const caseGlob = flag('--case', '*');
-// The cases the glob selects: each directory here that holds a `case.yaml`.
-const cases = fs.readdirSync(here).filter((d) => fs.existsSync(path.join(here, d, 'case.yaml')) && path.matchesGlob(d, caseGlob));
-// The ceiling README.md derives from the measured cost per run: 3 USD per
-// case at three runs each.
-const ceiling = flag('--max-cost-usd', String(3 * Math.max(cases.length, 1)));
+// The ceiling README.md derives from the measured cost per run: 1 USD per run
+// of each selected case.
+const ceiling = flag('--max-cost-usd', String(defaultCeiling(Number(runs), cases.length)));
 
 // The shim on the operator's PATH. A run's directories do not exist before the
 // run, so the shim execs the stub the scaffold linked at `$HOME/host-stub`, and
