@@ -4,12 +4,13 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** bug
 - **Issue:** #4431
 - **Review:** pr
 - **Impl:** own branches
 - **Shape:** I — the three CI workflow readers (`gitCiWorkflows`, `githubCiWorkflows`, `bitbucketCiWorkflows`), the top-level read the git reader uses, and the hand merge's refusal text; nobody special
+- **Approved:** 2026-12-31, Jan Wloka, plan-PR #4460 merged
 
 ## Changelog
 
