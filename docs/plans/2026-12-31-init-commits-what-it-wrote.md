@@ -4,12 +4,13 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** bug
 - **Issue:** #4416
 - **Review:** pr
 - **Impl:** own branches
 - **Shape:** I — one command's writes and one commit step; nobody special
+- **Approved:** 2026-12-31, Jan Wloka, plan-PR #4459 merged
 
 ## Changelog
 
