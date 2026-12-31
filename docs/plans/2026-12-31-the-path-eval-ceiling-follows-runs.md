@@ -4,12 +4,13 @@
 
 ## Status
 
-- **State:** Draft
+- **State:** Approved
 - **Type:** bug
 - **Issue:** #4422
 - **Review:** pr
 - **Impl:** own branches
 - **Shape:** I — the path eval's wrapper, its scripted person and its README; nobody special
+- **Approved:** 2026-12-31, Jan Wloka, plan-PR #4463 merged
 
 ## Changelog
 
