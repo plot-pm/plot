@@ -33,10 +33,10 @@
 
 ### Approach
 
-- `[decision-the-ceiling-counts-runs]` `USD_PER_RUN = 1` moves from `record.ts:51` to a module under `evals/path/lib/` with a `defaultCeiling(runs, cases)` arrow that returns `USD_PER_RUN * runs * max(cases, 1)`. `run.ts` uses it for the default `--max-cost-usd`, and `record.ts` uses the same constant. At `--runs 3` the default stays 3 USD per case. An explicit `--max-cost-usd` still wins. `README.md:107` states the default as 1 USD per run of each selected case and gives the five-case, three-run figure (15 USD) and the five-run figure (25 USD).
+- `[decision-the-ceiling-counts-runs]` `USD_PER_RUN = 1` moves from `record.ts:51` to `evals/path/lib/results.ts`, beside a `defaultCeiling(runs, cases)` arrow that returns `USD_PER_RUN * runs * max(cases, 1)`. `run.ts` uses it for the default `--max-cost-usd`, and `record.ts` uses the same constant. The home is `lib/results.ts` because `test/reconcile/path-record.test.ts:432-439` copies only `record.ts` and `lib/results.ts` into a temporary `evals/path/`, so a new module would not load there. At `--runs 3` the default stays 3 USD per case. An explicit `--max-cost-usd` still wins. `README.md:107` states the default as 1 USD per run of each selected case and gives the figures for all eight cases: 24 USD at three runs and 40 USD at five.
 - `[decision-every-case-names-its-command]` The `append_system_prompt` of `init/case.yaml` and `node22/case.yaml` gains the sentence the other cases carry, with `[/plot-init]` as the example. The persona's `/plot-init` section is headed `From [/plot-init]`, and the persona answers a question with no prefix with "Take the default." The persona's sentence that maps an unprefixed question to `/plot-init` is removed, and so is the README sentence at `:113` that says the same.
 - `[decision-the-readme-names-the-scaffold]` The implement row at `README.md:90` says that the `Started:` count fails because the skill leaves the template's placeholder, and that the scaffold's `recordApproval` adds the second `Approved:` line at that commit. The row's result, 0 of 3, stays.
-- `[decision-the-name-is-the-directory]` `run.ts` reads the `name:` line of each case it selects and exits 2 before it starts the harness where a `name` differs from its directory, naming both. It runs no session and spends nothing.
+- `[decision-the-name-is-the-directory]` `run.ts` reads the `name:` line of each case it selects and exits 2 where a `name` differs from its directory, naming both. The case list (`run.ts:42`) does not depend on the export, so it and the check move above the export of `HEAD` to a temporary directory (`run.ts:35-37`). A refusal then comes before the export, the shims under `~/.cache/plot-eval-path/bin` and the results directory, and leaves nothing behind. It runs no session and spends nothing.
 
 ### Kept behaviour
 
@@ -65,9 +65,9 @@
   - A test under `test/reconcile/` checks `defaultCeiling`: `(3, 1)` is 3, `(5, 1)` is 5, `(1, 1)` is 1, `(3, 5)` is 15 and `(3, 0)` is 3. Today `run.ts` gives 3 for `(5, 1)` and `(1, 1)`, and this catches it.
   - The same test reads every `evals/path/*/case.yaml`: its `name` equals its directory, and its `append_system_prompt` asks for the bracket prefix. Today `init` and `node22` do not ask, and this catches it.
   - The same test reads `mocks/person/_server.md`: it holds a `[/plot-init]` section and the line that answers an unprefixed question with "Take the default.", and no line maps an unprefixed question to `/plot-init`.
-  - `run.ts` with a case directory whose `name:` differs exits 2 and names both before it starts `claude plugin eval`.
-  - `record.ts` imports `USD_PER_RUN` from the shared module and declares no copy of its own.
-  - The README states the default ceiling per run, the implement row names the scaffold's second `Approved:` line, and the sentence at `:113` no longer says an unprefixed question comes from `/plot-init`.
+  - A test under `test/reconcile/` copies `run.ts` and its `lib/` into a temporary `evals/path/` with one case directory whose `name:` differs, runs it with `--plugin <dir>` and `HOME` and `TMPDIR` set to temporary directories, and checks that it exits 2, names both, and leaves no `evals/results/path-*` directory, no `.cache/plot-eval-path` under that `HOME` and no `plot-eval-path-*` entry under that `TMPDIR`.
+  - `record.ts` imports `USD_PER_RUN` from `lib/results.ts` and declares no copy of its own, and `path-record.test.ts` passes unchanged.
+  - The README states the default ceiling per run with the eight-case figures (24 USD and 40 USD), the implement row names the scaffold's second `Approved:` line, and the sentence at `:113` no longer says an unprefixed question comes from `/plot-init`.
   - One run each of `node evals/path/run.ts --case init --runs 1` and `--case node22 --runs 1` passes, and the PR body gives both results and costs. The prompt change reaches these two cases only.
 
 ## Notes
