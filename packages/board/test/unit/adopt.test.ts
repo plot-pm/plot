@@ -177,9 +177,9 @@ describe('requestFrom', () => {
 });
 
 describe('run', () => {
-  it('prints the decision and exits 0', () => {
+  it('prints the decision and exits 0', async () => {
     let out = '';
-    expect(run(request(), (s) => (out += s))).toBe(0);
+    expect(await run(request(), (s) => (out += s))).toBe(0);
     const decided = JSON.parse(out);
     expect(decided.outcome).toBe('decided');
     expect(decided.hub).toBe('CLAUDE.md');
@@ -187,20 +187,20 @@ describe('run', () => {
     expect(decided.keys.map((k: { key: string }) => k.key)).not.toContain('Worktree root');
   });
 
-  it('prints the worktree root and its ignore line where the answers name one', () => {
+  it('prints the worktree root and its ignore line where the answers name one', async () => {
     let out = '';
-    expect(run(request({ answers: { definitionOfDone: ['test'], worktreeRoot: 'trees' } }), (s) => (out += s))).toBe(0);
+    expect(await run(request({ answers: { definitionOfDone: ['test'], worktreeRoot: 'trees' } }), (s) => (out += s))).toBe(0);
     const decided = JSON.parse(out);
     expect(decided.keys.find((k: { key: string }) => k.key === 'Worktree root')?.value).toBe('trees');
     expect(decided.ignoreLines[0].line).toBe('trees/');
   });
 
-  it('prints the text that appends the ignore lines the repository’s .gitignore lacks', () => {
+  it('prints the text that appends the ignore lines the repository’s .gitignore lacks', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'plot-adopt-ignore-'));
     try {
       writeFileSync(join(dir, '.gitignore'), 'node_modules/\n.plot/state/\n');
       let out = '';
-      expect(run(request({ dryRun: true }), (s) => (out += s), null, dir)).toBe(0);
+      expect(await run(request({ dryRun: true }), (s) => (out += s), null, dir)).toBe(0);
       const append: string = JSON.parse(out).ignoreAppend;
       expect(append.split('\n').filter((l) => !l.startsWith('#') && l !== '')).toEqual(['.plot/logs/', '.plot/agents/']);
       expect(readFileSync(join(dir, '.gitignore'), 'utf8')).toBe('node_modules/\n.plot/state/\n');
@@ -209,13 +209,13 @@ describe('run', () => {
     }
   });
 
-  it('prints a refusal as JSON too, and exits 1', () => {
+  it('prints a refusal as JSON too, and exits 1', async () => {
     // THE REFUSAL'S JSON IS THE ANSWER, not only the stderr sentence: `unasked`
     // is what an unattended run turns into its `PLOT-UNASKED` lines, and a
     // caller scraping that list out of prose would be re-deriving what the rule
     // already answered.
     let out = '';
-    const code = run(
+    const code = await run(
       JSON.stringify({ report: { ...REPORT, has_plot_config: true }, answers: {} }),
       (s) => (out += s),
     );
@@ -226,33 +226,33 @@ describe('run', () => {
     expect(refused.detail).toContain('CLAUDE.md');
   });
 
-  it('names the brew install for a Bitbucket repository where no bb answers', () => {
+  it('names the brew install for a Bitbucket repository where no bb answers', async () => {
     let out = '';
     const report = { ...REPORT, git_host: 'bitbucket', bb_version_line: '', bb_paths: [], bb_brew_prefix: '' };
-    expect(run(request({ report }), (s) => (out += s))).toBe(0);
+    expect(await run(request({ report }), (s) => (out += s))).toBe(0);
     const gaps: string[] = JSON.parse(out).gaps;
     expect(gaps.filter((g) => g.includes('brew install quatico-solutions/tap/quatico-bb'))).toHaveLength(1);
   });
 
-  it('prints a GitHub adoption byte-identical to a probe that reports no bb fields', () => {
+  it('prints a GitHub adoption byte-identical to a probe that reports no bb fields', async () => {
     let before = '';
     let after = '';
-    run(request(), (s) => (before += s));
+    await run(request(), (s) => (before += s));
     const report = { ...REPORT, bb_version_line: '', bb_paths: [], bb_brew_prefix: '' };
-    run(request({ report }), (s) => (after += s));
+    await run(request({ report }), (s) => (after += s));
     expect(after).toBe(before);
     expect(after).not.toMatch(/\bbb\b/);
   });
 
-  it('exits 2 on input no operator can act on, and writes nothing', () => {
+  it('exits 2 on input no operator can act on, and writes nothing', async () => {
     let out = '';
-    expect(run('not json', (s) => (out += s))).toBe(2);
+    expect(await run('not json', (s) => (out += s))).toBe(2);
     expect(out).toBe('');
   });
 
-  it('names the missing answer as PLOT-UNASKED where no person is present', () => {
+  it('names the missing answer as PLOT-UNASKED where no person is present', async () => {
     let out = '';
-    const code = run(
+    const code = await run(
       JSON.stringify({ report: REPORT, answers: {}, unattended: true }),
       (s) => (out += s),
     );
@@ -337,21 +337,21 @@ describe('the person adopting', () => {
     expect(personFrom(['ada'])).toBeNull();
   });
 
-  it('writes People from the person read through the ports', () => {
+  it('writes People from the person read through the ports', async () => {
     let out = '';
     const request = JSON.stringify({ report: REPORT, answers: { definitionOfDone: ['test', 'lint'] }, unattended: false });
-    run(request, (s) => (out += s), { handle: 'ada', name: 'Ada Lovelace', why: '' });
+    await run(request, (s) => (out += s), { handle: 'ada', name: 'Ada Lovelace', why: '' });
     const keys = JSON.parse(out).keys as { key: string; value: string }[];
     expect(keys.find((k) => k.key === 'People')?.value).toBe('ada = Ada Lovelace');
   });
 
-  it('a person in the request wins over the one read, and an unread person writes no People', () => {
+  it('a person in the request wins over the one read, and an unread person writes no People', async () => {
     let out = '';
     const request = JSON.stringify({ report: REPORT, answers: { definitionOfDone: ['test', 'lint'] }, unattended: false, person: { handle: 'bob', name: 'Bob', why: '' } });
-    run(request, (s) => (out += s), { handle: 'ada', name: 'Ada', why: '' });
+    await run(request, (s) => (out += s), { handle: 'ada', name: 'Ada', why: '' });
     expect((JSON.parse(out).keys as { key: string; value: string }[]).find((k) => k.key === 'People')?.value).toBe('bob = Bob');
     out = '';
-    run(JSON.stringify({ report: REPORT, answers: { definitionOfDone: ['test', 'lint'] }, unattended: false }), (s) => (out += s));
+    await run(JSON.stringify({ report: REPORT, answers: { definitionOfDone: ['test', 'lint'] }, unattended: false }), (s) => (out += s));
     const decision = JSON.parse(out);
     expect(decision.keys.some((k: { key: string }) => k.key === 'People')).toBe(false);
     expect(decision.unasked[0]).toMatch(/^PLOT-UNASKED: .*the host login was not read/);
@@ -381,76 +381,76 @@ describe('run creates the agent settings file', () => {
     mkdirSync(join(root, '.plot'), { recursive: true });
     writeFileSync(settings(root), text);
   };
-  const runIn = (root: string, body: string): Record<string, unknown> => {
+  const runIn = async (root: string, body: string): Promise<Record<string, unknown>> => {
     let out = '';
-    expect(run(body, (s) => (out += s), null, root)).toBe(0);
+    expect(await run(body, (s) => (out += s), null, root)).toBe(0);
     return JSON.parse(out) as Record<string, unknown>;
   };
   /** The file #4333's `/plot-init` wrote, which carries no marker. */
   const unmarked = (): string => readFileSync(new URL('../../../domain/test/fixtures/agent-settings-4333.json', import.meta.url), 'utf8');
 
-  it('creates the file for the install in PLOT_SCRIPTS_DIR on yes and lists it as created', () => {
+  it('creates the file for the install in PLOT_SCRIPTS_DIR on yes and lists it as created', async () => {
     const root = repo();
-    expect(runIn(root, fromDisk()).created).toEqual(['.plot/agent-settings.json']);
+    expect((await runIn(root, fromDisk())).created).toEqual(['.plot/agent-settings.json']);
     expect(readFileSync(settings(root), 'utf8')).toBe(agentSettingsContent(DIR));
   });
 
-  it('creates nothing on a dry run', () => {
+  it('creates nothing on a dry run', async () => {
     const root = repo();
-    const decided = runIn(root, yes({ dryRun: true }));
+    const decided = await runIn(root, yes({ dryRun: true }));
     expect(decided.created).toEqual([]);
     expect(decided.files).toHaveLength(1);
     expect(existsSync(settings(root))).toBe(false);
   });
 
-  it('writes once when it runs twice on a fresh repository', () => {
+  it('writes once when it runs twice on a fresh repository', async () => {
     const root = repo();
-    expect(runIn(root, fromDisk()).created).toEqual(['.plot/agent-settings.json']);
-    const second = runIn(root, fromDisk());
+    expect((await runIn(root, fromDisk())).created).toEqual(['.plot/agent-settings.json']);
+    const second = await runIn(root, fromDisk());
     expect(second.created).toEqual([]);
     expect(second.files).toEqual([]);
     expect((second.gaps as string[]).some((g) => g.startsWith('Agent settings:'))).toBe(false);
   });
 
-  it('rewrites a file Plot wrote for another install', () => {
+  it('rewrites a file Plot wrote for another install', async () => {
     const root = repo();
     place(root, agentSettingsContent('/opt/plot/3.0.0/skills/plot/scripts'));
-    expect(runIn(root, fromDisk()).created).toEqual(['.plot/agent-settings.json']);
+    expect((await runIn(root, fromDisk())).created).toEqual(['.plot/agent-settings.json']);
     expect(readFileSync(settings(root), 'utf8')).toBe(agentSettingsContent(DIR));
   });
 
-  it('keeps a file with no marker, the #4333 file included, and names it in the gaps', () => {
+  it('keeps a file with no marker, the #4333 file included, and names it in the gaps', async () => {
     const root = repo();
     place(root, unmarked());
-    const decided = runIn(root, fromDisk());
+    const decided = await runIn(root, fromDisk());
     expect(decided.created).toEqual([]);
     expect((decided.gaps as string[]).some((g) => g.includes('carries no PLOT_AGENT_SETTINGS_WRITER marker, and is kept'))).toBe(true);
     expect(readFileSync(settings(root), 'utf8')).toBe(unmarked());
   });
 
-  it('keeps a file that does not parse, and names it in the gaps', () => {
+  it('keeps a file that does not parse, and names it in the gaps', async () => {
     const root = repo();
     place(root, '{ "permissions": ');
-    const decided = runIn(root, fromDisk());
+    const decided = await runIn(root, fromDisk());
     expect(decided.created).toEqual([]);
     expect((decided.gaps as string[]).some((g) => g.includes('does not parse as JSON, and is kept'))).toBe(true);
     expect(readFileSync(settings(root), 'utf8')).toBe('{ "permissions": ');
   });
 
-  it('keeps a file that changed after the reading, even where the reading was a file Plot wrote', () => {
+  it('keeps a file that changed after the reading, even where the reading was a file Plot wrote', async () => {
     const root = repo();
     place(root, '{"marker":true}\n');
-    const decided = runIn(root, yes({ agent: { scriptsDir: DIR, settings: agentSettingsContent('/opt/plot/3.0.0/skills/plot/scripts') } }));
+    const decided = await runIn(root, yes({ agent: { scriptsDir: DIR, settings: agentSettingsContent('/opt/plot/3.0.0/skills/plot/scripts') } }));
     expect(decided.created).toEqual([]);
     expect(readFileSync(settings(root), 'utf8')).toBe('{"marker":true}\n');
   });
 
-  it('keeps a file that appeared after the reading', () => {
+  it('keeps a file that appeared after the reading', async () => {
     const root = repo();
     mkdirSync(join(root, '.plot'));
     writeFileSync(settings(root), '{"marker":true}\n');
     let out = '';
-    expect(run(yes(), (s) => (out += s), null, root)).toBe(0);
+    expect(await run(yes(), (s) => (out += s), null, root)).toBe(0);
     expect(JSON.parse(out).created).toEqual([]);
     expect(readFileSync(settings(root), 'utf8')).toBe('{"marker":true}\n');
   });

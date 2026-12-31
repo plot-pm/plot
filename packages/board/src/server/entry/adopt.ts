@@ -18,9 +18,20 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { endEntry } from '@plot-pm/domain/adapters/entry-exit';
-import { hostShell, treesGit, type ShellContext } from '@plot-pm/domain/adapters';
+import { adoptionGit, adoptionSnapshotFile, hostShell, stateHomeAt, treesGit, type ShellContext } from '@plot-pm/domain/adapters';
 import type { Host } from '@plot-pm/domain/ports/host';
 import type { Trees } from '@plot-pm/domain/ports/trees';
+import type { AdoptionSnapshotStore, AdoptionTree } from '@plot-pm/domain/ports/adoption-tree';
+import { ADOPTION_SNAPSHOT_VERSION } from '@plot-pm/domain/entities/adoption-snapshot';
+import {
+  adoptionCommitRefusal,
+  porcelainPaths,
+  sortAdoption,
+  type AdoptionCommitRefusal,
+  type AdoptionSort,
+} from '@plot-pm/domain/rules/adoption-commit';
+import { answered, failed, type PortResult } from '@plot-pm/domain';
+import { createHash } from 'node:crypto';
 
 /**
  * The `node` entry point `plot-write-config.sh` runs, once per adoption.
@@ -302,18 +313,24 @@ export const decide = (request: Request): AdoptionResult => {
  * `.gitignore` lacks, `''` where it lacks none; `plot-write-config.sh` appends
  * it after it writes the section.
  *
+ * A DECIDED ADOPTION THAT IS NOT A DRY RUN TAKES ITS SNAPSHOT FIRST, before
+ * `createFiles`, which is the first write of the whole adoption: a refusal and
+ * a dry run return before it and store nothing.
+ *
  * @param text the whole of stdin
  * @param write where the answer goes
  * @param person the person read through the ports, used where the request carries none
  * @param repoRoot the repository the files are created in
+ * @param snapshot stores the tree's reading before the first write; `null` stores none
  * @returns the process exit code — 0 decided, 1 refused, 2 unreadable input
  */
-export const run = (
+export const run = async (
   text: string,
   write: (s: string) => void = (s) => process.stdout.write(s),
   person: PersonReading | null = null,
   repoRoot: string = process.cwd(),
-): number => {
+  snapshot: (() => Promise<void>) | null = null,
+): Promise<number> => {
   let request: Request;
   try {
     request = requestFrom(text);
@@ -331,6 +348,7 @@ export const run = (
     process.stderr.write(`${result.reason}\t${result.detail}\n`);
     return 1;
   }
+  if (!request.dryRun && snapshot !== null) await snapshot();
   const created = request.dryRun ? [] : createFiles(repoRoot, result.files);
   const append = ignoreAppend(textOf(join(repoRoot, '.gitignore')), result.ignoreLines);
   write(`${JSON.stringify({ ...result, ignoreAppend: append, created })}\n`);
@@ -425,6 +443,136 @@ export const runRoles = (
   return 0;
 };
 
+/**
+ * Read the tree before the adoption's first write and store the reading.
+ *
+ * @param tree the repository's git
+ * @param store where the snapshot goes
+ * @returns nothing; `failed` where a read or the write breaks, and then no snapshot is stored
+ */
+export const takeSnapshot = async (tree: AdoptionTree, store: AdoptionSnapshotStore): Promise<PortResult<void>> => {
+  const status = await tree.status();
+  if (!status.ok) return status;
+  const hashes = await tree.hashes(porcelainPaths(status.value));
+  if (!hashes.ok) return hashes;
+  const head = await tree.head();
+  if (!head.ok) return head;
+  return store.write({ v: ADOPTION_SNAPSHOT_VERSION, head: head.value, status: status.value, hashes: { ...hashes.value } });
+};
+
+/**
+ * The snapshot store of the repository at a directory.
+ *
+ * @param repoRoot a directory inside the repository
+ * @returns the store under the repository's state home, or `null` where git names no state home
+ */
+export const snapshotStoreAt = async (repoRoot: string): Promise<AdoptionSnapshotStore | null> => {
+  const home = await stateHomeAt(repoRoot);
+  return 'home' in home ? adoptionSnapshotFile(home.home) : null;
+};
+
+/**
+ * The id of a `committed` list: the SHA-256 of its sorted paths, NUL-joined.
+ *
+ * @param committed the paths
+ * @returns the hex digest
+ */
+export const listIdOf = (committed: readonly string[]): string =>
+  createHash('sha256').update([...committed].sort().join('\0')).digest('hex');
+
+/** What `runCommit` reaches: the caller's mode, the repository's git and the snapshot store. */
+export interface CommitDeps {
+  /** Whether `PLOT_UNATTENDED=1` is set. */
+  readonly unattended: boolean;
+  /** The repository's git, made only once the caller is not unattended. */
+  readonly tree: () => AdoptionTree;
+  /** The snapshot store, `null` where the repository has no state home. */
+  readonly store: () => Promise<AdoptionSnapshotStore | null>;
+}
+
+/** The subject an adoption commit takes where the caller names none. */
+export const DEFAULT_ADOPTION_SUBJECT = 'Adopt Plot';
+
+/** One sentence per refusal, for the operator. */
+const REFUSAL_DETAIL: Record<AdoptionCommitRefusal, string> = {
+  unattended: 'an unattended run commits nothing; a person answers the commit question',
+  'no-record': 'no adoption snapshot is stored; plot-write-config.sh stores one before its first write',
+  'head-moved': 'HEAD is not the commit the snapshot recorded',
+  'nothing-to-commit': 'no path changed after the snapshot that the snapshot did not list',
+  'list-changed': 'the paths to commit differ from the list the person was shown',
+  'commit-failed': 'git commit failed',
+};
+
+/**
+ * Commit the paths an adoption wrote.
+ *
+ * ```
+ * node plot-adopt.mjs commit [--dry-run] [--expect <listId>] [--subject <text>]
+ * {"committed":[…],"sha":"…","branch":"main","left":[{"path":"CLAUDE.md","reason":"dirty-before"}],"listId":"…"}
+ * ```
+ *
+ * Refuses `unattended` before it reads anything, then `no-record`,
+ * `head-moved`, `nothing-to-commit`, `list-changed` and `commit-failed`. A
+ * refusal prints `reason` and `detail` with the lists it worked out, and
+ * commits nothing. `--dry-run` applies every refusal and prints the same line
+ * with no `sha`. Nothing is pushed.
+ *
+ * @param argv the arguments after `commit`
+ * @param deps the caller's mode, the repository's git and the snapshot store
+ * @param write where the answer goes
+ * @returns the process exit code — 0 committed or dry run, 1 refused, 2 unreadable arguments
+ */
+export const runCommit = async (
+  argv: readonly string[],
+  deps: CommitDeps,
+  write: (s: string) => void = (s) => process.stdout.write(s),
+): Promise<number> => {
+  let dryRun = false;
+  let expect: string | null = null;
+  let subject = DEFAULT_ADOPTION_SUBJECT;
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--dry-run') dryRun = true;
+    else if (argv[i] === '--expect' && argv[i + 1] !== undefined) expect = argv[++i]!;
+    else if (argv[i] === '--subject' && argv[i + 1] !== undefined && argv[i + 1] !== '') subject = argv[++i]!;
+    else {
+      process.stderr.write(`plot-adopt: unknown argument '${argv[i]}'\n`);
+      return 2;
+    }
+  }
+  const refuse = (reason: AdoptionCommitRefusal, extra: Record<string, unknown> = {}, detail = REFUSAL_DETAIL[reason]): number => {
+    write(`${JSON.stringify({ reason, detail, ...extra })}\n`);
+    process.stderr.write(`${reason}\t${detail}\n`);
+    return 1;
+  };
+  if (deps.unattended) return refuse('unattended');
+  const store = await deps.store();
+  const record = store === null ? answered(null) : await store.read();
+  if (!record.ok || record.value === null) return refuse('no-record');
+  const snapshot = record.value;
+  const tree = deps.tree();
+  const [head, status, branch] = await Promise.all([tree.head(), tree.status(), tree.branch()]);
+  if (!head.ok || !status.ok || !branch.ok) {
+    const why = [head, status, branch].map((r) => (r.ok ? '' : (r.reason ?? r.why))).find((w) => w !== '');
+    return refuse('commit-failed', {}, `git did not read the tree: ${why}`);
+  }
+  const now = porcelainPaths(status.value);
+  const hashes = await tree.hashes(now.filter((p) => Object.hasOwn(snapshot.hashes, p)));
+  if (!hashes.ok) return refuse('commit-failed', {}, `git did not hash the tree: ${hashes.reason ?? hashes.why}`);
+  const sort: AdoptionSort = sortAdoption(snapshot, now, hashes.value);
+  const listId = listIdOf(sort.committed);
+  const lists = { committed: sort.committed, branch: branch.value, left: sort.left, listId };
+  const refusal = adoptionCommitRefusal({ recordedHead: snapshot.head, head: head.value, sort, expect, listId });
+  if (refusal !== null) return refuse(refusal, lists);
+  if (dryRun) {
+    write(`${JSON.stringify(lists)}\n`);
+    return 0;
+  }
+  const commit = await tree.commit(sort.committed, subject);
+  if (!commit.ok) return refuse('commit-failed', lists, commit.reason ?? REFUSAL_DETAIL['commit-failed']);
+  write(`${JSON.stringify({ committed: sort.committed, sha: commit.value, branch: branch.value, left: sort.left, listId })}\n`);
+  return 0;
+};
+
 // Only when RUN, never when imported.
 //
 // `pathToFileURL` RATHER THAN A TEMPLATE, for the reason `verdicts.ts` records:
@@ -435,6 +583,15 @@ export const runRoles = (
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   if (process.argv[2] === 'roles') {
     void endEntry(runRoles(process.argv.slice(3)));
+  } else if (process.argv[2] === 'commit') {
+    const repoRoot = process.cwd();
+    void endEntry(
+      await runCommit(process.argv.slice(3), {
+        unattended: process.env.PLOT_UNATTENDED === '1',
+        tree: () => adoptionGit(repoRoot),
+        store: () => snapshotStoreAt(repoRoot),
+      }),
+    );
   } else {
     const chunks: Buffer[] = [];
     for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
@@ -443,6 +600,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
       scriptDir: process.env.PLOT_SCRIPTS_DIR ?? resolve(dirname(fileURLToPath(import.meta.url)), '..'),
     };
     const person = await readPerson(hostShell(context), treesGit(context), context.repoRoot);
-    void endEntry(run(Buffer.concat(chunks).toString('utf8'), undefined, person));
+    const snapshot = async (): Promise<void> => {
+      const store = await snapshotStoreAt(context.repoRoot);
+      const stored = store === null ? failed('no state home') : await takeSnapshot(adoptionGit(context.repoRoot), store);
+      if (!stored.ok) process.stderr.write(`plot-adopt: no adoption snapshot stored (${stored.reason ?? stored.why})\n`);
+    };
+    void endEntry(await run(Buffer.concat(chunks).toString('utf8'), undefined, person, context.repoRoot, snapshot));
   }
 }
