@@ -68,7 +68,7 @@ The guard at `:177` accepts any other name. A name that holds `*` turns `+refs/h
 
 ### Named workflow refusals
 
-- `bug/the-workflow-reader-names-its-refusal` — the CI workflow readers return the cause with every failed read, the git reader refuses a name that is not a ref name before it fetches, the hand merge shows the cause, and the `hand-merge-ports.ts` comment states the reader
+- `bug/the-workflow-reader-names-its-refusal` — the CI workflow readers return the cause with every failed read, the git reader refuses a name that is not a ref name before it fetches, the hand merge shows the cause, and the `hand-merge-ports.ts` comment states the reader → #4462
 
 ## Done when
 
