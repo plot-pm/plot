@@ -66,7 +66,7 @@ Decided with jwloka on 2026-12-31 from the two outcomes #4416 offers: init commi
 
 ### Adoption commit
 
-- `bug/init-commits-what-it-wrote` — `plot-write-config.sh` stores a status snapshot before its first write, and `plot-adopt.mjs commit` commits every path new since the snapshot on the skill's yes <!-- builds: the adoption snapshot, and the commit subcommand of plot-adopt.mjs -->
+- `bug/init-commits-what-it-wrote` — `plot-write-config.sh` stores a status snapshot before its first write, and `plot-adopt.mjs commit` commits every path new since the snapshot on the skill's yes <!-- builds: the adoption snapshot, and the commit subcommand of plot-adopt.mjs --> → #4461
 
 ### Init eval
 
