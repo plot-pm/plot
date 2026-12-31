@@ -31,7 +31,8 @@ export const checksWaitMsFrom = (value: string): number => {
  * The estate is the real one, whatever `PLOT_BOARD_MOCK` says: the merge reaches
  * the real host through `plot-host.sh`. The host is the composition
  * `hostReadsFor` builds over the estate's shell host, so `ciWorkflows` answers
- * in-process where a token resolves and `unaskable` where the shell reads.
+ * in-process where a host token resolves, and through `gitCiWorkflows` from the
+ * git checkout where the shell reads.
  *
  * @param opts - the board options the entry resolved.
  * @param caller - who is asking; read from `PLOT_UNATTENDED` where absent. A board

@@ -4,6 +4,7 @@ import type { Host, PrReviewReading } from '../ports/host.ts';
 import type { PrHoldPersonStore } from '../ports/pr-hold-person.ts';
 import type { Scripts } from '../ports/scripts.ts';
 import type { PortResult } from '../port-result.ts';
+import { unaskable } from '../port-result.ts';
 import { minHexLenFor } from '../adapters/host/min-hex-len.ts';
 import { checkedReview, reviewPasses } from '../rules/checked-review.ts';
 import { prPersonHold } from '../rules/pr-hold-person.ts';
@@ -89,6 +90,8 @@ export interface HandMergeReadings {
   readonly review?: PrReviewReading | 'unaskable';
   /** Whether the repository declares CI; absent reads as `unaskable`. */
   readonly ci?: CiDeclaration;
+  /** Why the read of the CI workflow files failed, where it failed with a reason. */
+  readonly ciUnread?: string;
 }
 
 /** What the caller asks for. */
@@ -146,6 +149,11 @@ const short = (sha: string | undefined): string => (sha === undefined || sha ===
  * verdict's `gate` is `host-protection`; failing and pending checks still
  * refuse. Otherwise `gate` is `checks`.
  *
+ * Where `readings.ci` is `unaskable` and `readings.ciUnread` holds a reason,
+ * the `unaskable` refusal for no checks on the PR, and the one for no checks
+ * on a default branch head whose read answered, end with
+ * `The CI workflow read failed: <reason>.`
+ *
  * @param readings - the host's answers.
  * @param input - the PR, the head the caller read, and the sha floor.
  * @returns the PR's branch where the merge may run, else the first refusal.
@@ -179,12 +187,14 @@ export const handMerge = (readings: HandMergeReadings, input: HandMergeInput): H
   if (checks === 'pending') return no('checks-pending', `the checks of PR #${n} still run on ${short(head)}; nothing was merged.`);
   const noCi = readings.ci === 'undeclared' && input.release !== true;
   const lifted = noCi && checks === 'none';
+  const ciUnread = readings.ci === 'unaskable' && readings.ciUnread !== undefined && readings.ciUnread !== '' ? ` The CI workflow read failed: ${readings.ciUnread}.` : '';
   if (checks !== 'green' && !lifted) {
-    return no('unaskable', `the host reported no checks for PR #${n} ('${checks}'). No checks are not green; nothing was merged.`);
+    return no('unaskable', `the host reported no checks for PR #${n} ('${checks}'). No checks are not green; nothing was merged.${ciUnread}`);
   }
   const main = readings.defaultBranch;
-  if (main === 'unaskable' || (main.checks === 'none' && !noCi)) {
-    return no('unaskable', `the host reported no checks on the default branch head; nothing was merged.`);
+  if (main === 'unaskable') return no('unaskable', `the host reported no checks on the default branch head; nothing was merged.`);
+  if (main.checks === 'none' && !noCi) {
+    return no('unaskable', `the host reported no checks on the default branch head; nothing was merged.${ciUnread}`);
   }
   if (main.checks === 'failing') return no('default-branch-red', `the default branch head ${short(main.sha)} is red; nothing was merged.`);
   if (main.checks === 'pending') {
@@ -219,13 +229,14 @@ const branchHeadChecksOf = (stdout: string): BranchHeadChecks | 'unaskable' => {
  *
  * @param ports - the script port, with `config` for the `CI` key, and the host, with `ciWorkflows`.
  * @param withCi - whether to read the CI declaration.
- * @returns the head's checks and the declaration; without `withCi` the
+ * @returns the head's checks, the declaration and, where the workflow read
+ *   failed with a reason, that reason as `ciUnread`; without `withCi` the
  *   declaration is `unaskable`, and so is every reading where the default branch did not read.
  */
 const defaultBranchReadings = async (
   ports: { readonly scripts: Pick<Scripts, 'hostSaid'> & Partial<Pick<Scripts, 'config'>>; readonly host?: Pick<Host, 'ciWorkflows'> },
   withCi: boolean,
-): Promise<{ readonly checks: BranchHeadChecks | 'unaskable'; readonly ci: CiDeclaration }> => {
+): Promise<{ readonly checks: BranchHeadChecks | 'unaskable'; readonly ci: CiDeclaration; readonly ciUnread?: string }> => {
   const name = await ports.scripts.hostSaid(['default-branch']);
   const branch = name.answer === 'answered' ? name.stdout.trim() : '';
   if (branch === '') return { checks: 'unaskable', ci: 'unaskable' };
@@ -234,11 +245,13 @@ const defaultBranchReadings = async (
   const [checks, key, workflows] = await Promise.all([
     ports.scripts.hostSaid(['branch-checks', branch]),
     withCi && config !== undefined ? config('CI', '').then(asked) : Promise.resolve('unaskable' as const),
-    withCi && ciWorkflows !== undefined ? ciWorkflows(branch).then(asked) : Promise.resolve('unaskable' as const),
+    withCi && ciWorkflows !== undefined ? ciWorkflows(branch) : Promise.resolve(unaskable<readonly string[]>()),
   ]);
+  const ciUnread = !workflows.ok && workflows.why === 'failed' ? workflows.reason : undefined;
   return {
     checks: checks.answer === 'answered' ? branchHeadChecksOf(checks.stdout.trim()) : 'unaskable',
-    ci: ciDeclarationOf(key, workflows),
+    ci: ciDeclarationOf(key, asked(workflows)),
+    ...(ciUnread === undefined ? {} : { ciUnread }),
   };
 };
 
@@ -287,6 +300,7 @@ export const handMergeAt = async (
       prHold: asked(hold),
       defaultBranch: main.checks,
       ci: main.ci,
+      ...(main.ciUnread === undefined ? {} : { ciUnread: main.ciUnread }),
       reviewWriter,
       ...(review === undefined ? {} : { review }),
     },
