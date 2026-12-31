@@ -15,7 +15,7 @@
 
 - The path eval (`node evals/path/run.ts`) sets its default cost ceiling to 1 USD per run of each selected case, so `--runs 5` no longer stops partway and `--runs 1` no longer allows three times the need. The `/plot-init` cases now ask the scripted person with a `[/plot-init]` prefix, and the person answers a question with no prefix with "Take the default."
 
-<!-- Board impact: none. The change is under evals/path/ and one test under test/reconcile/; no plan format, template, helper script or docs/plans layout changes. -->
+<!-- Board impact: none. The change is under evals/path/ and one test file under test/reconcile/; no plan format, template, helper script or docs/plans layout changes. -->
 
 ## Motivation
 
@@ -62,10 +62,10 @@
 ## Done when
 
 - **Path eval fixes:**
-  - A test under `test/reconcile/` checks `defaultCeiling`: `(3, 1)` is 3, `(5, 1)` is 5, `(1, 1)` is 1, `(3, 5)` is 15 and `(3, 0)` is 3. Today `run.ts` gives 3 for `(5, 1)` and `(1, 1)`, and this catches it.
+  - One test file under `test/reconcile/` holds every check in this list except the paid runs. It checks `defaultCeiling`: `(3, 1)` is 3, `(5, 1)` is 5, `(1, 1)` is 1, `(3, 5)` is 15 and `(3, 0)` is 3. Today `run.ts` gives 3 for `(5, 1)` and `(1, 1)`, and this catches it.
   - The same test reads every `evals/path/*/case.yaml`: its `name` equals its directory, and its `append_system_prompt` asks for the bracket prefix. Today `init` and `node22` do not ask, and this catches it.
   - The same test reads `mocks/person/_server.md`: it holds a `[/plot-init]` section and the line that answers an unprefixed question with "Take the default.", and no line maps an unprefixed question to `/plot-init`.
-  - A test under `test/reconcile/` copies `run.ts` and its `lib/` into a temporary `evals/path/` with one case directory whose `name:` differs, runs it with `--plugin <dir>` and `HOME` and `TMPDIR` set to temporary directories, and checks that it exits 2, names both, and leaves no `evals/results/path-*` directory, no `.cache/plot-eval-path` under that `HOME` and no `plot-eval-path-*` entry under that `TMPDIR`.
+  - The same test copies `run.ts` and its `lib/` into `evals/path/` under a temporary directory that is not a git repository, with one case directory whose `name:` differs. It runs that copy without `--plugin`, with `HOME` and `TMPDIR` set to temporary directories, and checks that it exits 2 and names both, and that it leaves no `plot-eval-path-*` entry under that `TMPDIR`, no `.cache/plot-eval-path` under that `HOME` and no `evals/results/path-*` directory. A check placed below the export (`run.ts:35-37`) reaches `git rev-parse` in a directory that is not a repository, so the run throws, exits with a code other than 2, and the test fails.
   - `record.ts` imports `USD_PER_RUN` from `lib/results.ts` and declares no copy of its own, and `path-record.test.ts` passes unchanged.
   - The README states the default ceiling per run with the eight-case figures (24 USD and 40 USD), the implement row names the scaffold's second `Approved:` line, and the sentence at `:113` no longer says an unprefixed question comes from `/plot-init`.
   - One run each of `node evals/path/run.ts --case init --runs 1` and `--case node22 --runs 1` passes, and the PR body gives both results and costs. The prompt change reaches these two cases only.
