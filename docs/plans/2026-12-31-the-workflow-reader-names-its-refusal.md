@@ -9,7 +9,7 @@
 - **Issue:** #4431
 - **Review:** pr
 - **Impl:** own branches
-- **Shape:** I — the two CI workflow readers, the top-level read they share, and the hand merge's refusal text; nobody special
+- **Shape:** I — the three CI workflow readers (`gitCiWorkflows`, `githubCiWorkflows`, `bitbucketCiWorkflows`), the top-level read the git reader uses, and the hand merge's refusal text; nobody special
 
 ## Changelog
 
@@ -27,7 +27,7 @@
 - the Bitbucket tree read, where `reads.refs.entriesAt` fails (`:186`);
 - the GitHub tree read, where `reads.refs.listBlobs` fails (`:190`).
 
-`refsAtTopLevel` (`:122-139`) answers `failed()` through both tree reads where the checkout's top level reads empty (`:128`), so that failure also ends with no refusal. The in-process `githubCiWorkflows` has the same gap twice: it returns `failed()` with no refusal where the origin has no slug (`:47`) and where the reply body is not a list (`:59`). `bitbucketCiWorkflows` records the host's refusal on its one failure path (`:96`).
+`refsAtTopLevel` (`:122-139`) answers `failed()` through both tree reads where the checkout's top level reads empty (`:128`), so that failure also ends with no refusal. The in-process `githubCiWorkflows` has the same gap twice: it returns `failed()` with no refusal where the origin has no slug (`:47`) and where the reply body is not a list (`:59`). `bitbucketCiWorkflows` records the host's refusal on its one failure path (`:96`), and returns `failed()` with no reason there.
 
 No caller shows a person any of these causes. The one caller of `ciWorkflows` is `defaultBranchReadings` (`packages/domain/src/workflows/hand-merge.ts:237`), which maps every failure to `'unaskable'` through `asked` (`:204`) and never reads `lastRefusal()`; `HandMergePorts.host` (`:119`) does not hold it. Where a PR has no checks and the CI declaration reads `unaskable`, `handMerge` refuses with "the host reported no checks for PR #N ('none')" (`:183`), and the person cannot tell that a failed workflow read, not the host's checks, decided it.
 
@@ -46,7 +46,7 @@ The guard at `:177` accepts any other name. A name that holds `*` turns `+refs/h
 
 ### Kept behaviour
 
-- A workflow read that succeeds answers the same sorted list as today, for all three readers (`host-ci-workflows.ts`); the existing tests in `packages/domain/test/host-ci-workflows-git.test.ts` keep passing unchanged.
+- A workflow read that succeeds answers the same sorted list as today, for all three readers (`host-ci-workflows.ts`); the success-path tests in `packages/domain/test/host-ci-workflows-git.test.ts` keep passing unchanged. Three failure tests compare the result exactly with `toEqual({ ok: false, why: 'failed' })` and must change, because the result now carries a `reason`: `:183` (a branch origin does not hold), `:190` (a failed fetch) and `:222` (the names `''`, `-main` and `main:other`). Each moves to `toMatchObject({ ok: false, why: 'failed' })` or also asserts the new `reason`.
 - `githubCiWorkflows` reads a 404 `Not Found` as no workflow files (`:54`).
 - A failed fetch refuses with `git fetch origin <branch> did not complete` (`:181`), and a branch origin does not hold reads `failed` (`host-ci-workflows-git.test.ts:180`).
 - A backend word other than `github` or `bitbucket`, and a `null` backend, read `unaskable` and run no git command (`host-ci-workflows-git.test.ts:197`).
@@ -73,6 +73,7 @@ The guard at `:177` accepts any other name. A name that holds `*` turns `+refs/h
   - With injected reads, an `entriesAt` failure on `bitbucket` and a `listBlobs` failure on `github` each read `failed` with a `reason`, and `lastRefusal()` returns `{ kind: 'failed' }` with a `said` that names the tree read and the ref. Today both return `null`, and this catches it.
   - A `gitCiWorkflows` built with its default reads in a bare clone (`git clone --bare`), where the fetch succeeds and `git rev-parse --show-toplevel` fails, reads `failed`, and `lastRefusal().said` names the missing top level. This reaches `refsAtTopLevel`, which injected tree reads skip.
   - `githubCiWorkflows` with an origin that has no slug, and with a contents reply that is an object, each read `failed` with a `reason` and a refusal. Today both return `null`.
+  - `bitbucketCiWorkflows` with a request the host refuses reads `failed` with the host's `said` as its `reason`, and `lastRefusal()` returns that refusal. Today the result carries no `reason`.
   - The names `''`, `-x`, `a:b`, `ma*n`, `a..b`, `a b` and `x.lock` each read `failed`, set a refusal that quotes the name, and run no fetch (the injected `fetch` records no call). Today `ma*n` reaches the fetch, and this catches it.
   - A real clone, where origin then gains a new commit on `main` and on `maint` that the clone has not fetched: `ciWorkflows('ma*')` leaves `refs/remotes/origin/main` and `refs/remotes/origin/maint` at their old commits. Today the glob refspec moves both, and this catches it.
   - A read that refuses and then a read that succeeds on the same reader: `lastRefusal()` is `null` after the second.
@@ -84,3 +85,4 @@ The guard at `:177` accepts any other name. A name that holds `*` turns `+refs/h
 
 - 2026-12-31: plan written for #4431. The note in #4431 about `refsAtTopLevel` keeping its first answer is kept as it is.
 - 2026-12-31: hand review on `9fe4d3b` (H0 M2 L2): no caller read the refusal, so the hand merge now shows the cause; `githubCiWorkflows` has the same two gaps and is fixed in this slice; the `*` test needs origin ahead of the clone; a test reaches `refsAtTopLevel` through the default reads.
+- 2026-12-31: hand review on `dbb3413` (H0 M1 L1): three exact failure assertions in the git reader tests change with the new `reason`; the Shape line and a Done-when criterion now name `bitbucketCiWorkflows`.
