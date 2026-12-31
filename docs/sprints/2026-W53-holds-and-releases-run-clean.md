@@ -26,10 +26,10 @@ The 3.3.1 and 3.3.2 releases each showed the same three faults. The approve flow
 
 ### Should Have
 
-- [ ] [#4416](https://github.com/plot-pm/plot/issues/4416) `/plot-init` states what happens to the files it writes
 - [x] [a-release-keeps-old-changelog-lines] A release keeps old changelog lines (#4439) <!-- pr: #4449, branch: bug/a-release-keeps-old-changelog-lines -->
 - [x] [the-release-run-skips-a-staged-board] The release run skips a staged board (#4441) <!-- pr: #4454, branch: bug/the-release-run-skips-a-staged-board -->
 - [ ] [the-reconcile-scan-ends-in-minutes] The reconcile scan ends in minutes (#4417) <!-- pr: #4457, branch: bug/open-issues-are-read-in-one-list -->
+- [ ] [init-commits-what-it-wrote] Init commits what it wrote (#4416) <!-- pr: #4459, branch: bug/init-commits-what-it-wrote -->
 
 ### Could Have
 
@@ -54,6 +54,7 @@ The 3.3.1 and 3.3.2 releases each showed the same three faults. The approve flow
 - 2026-12-30: the Should item for #4439 now names its plan `a-release-keeps-old-changelog-lines` (plan PR #4449); the issue line it replaces is removed.
 - 2026-12-30: the Should item for #4441 now names its plan `the-release-run-skips-a-staged-board` (plan PR #4454); the issue line it replaces is removed.
 - 2026-12-30: the Should item for #4417 now names its plan `the-reconcile-scan-ends-in-minutes` (plan PR #4457); the issue line it replaces is removed.
+- 2026-12-31: the Should item for #4416 now names its plan `init-commits-what-it-wrote` (plan PR #4459); the issue line it replaces is removed.
 
 ### Scope Changes
 
