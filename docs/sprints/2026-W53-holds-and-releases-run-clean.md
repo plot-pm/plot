@@ -33,8 +33,8 @@ The 3.3.1 and 3.3.2 releases each showed the same three faults. The approve flow
 
 ### Could Have
 
-- [ ] [#4431](https://github.com/plot-pm/plot/issues/4431) The git workflow reader names its refusal and refuses a `*` branch
 - [ ] [#4422](https://github.com/plot-pm/plot/issues/4422) The path eval's cost ceiling follows `--runs`, and an unprefixed question gets no `/plot-init` answer
+- [ ] [the-workflow-reader-names-its-refusal] The workflow reader names its refusal (#4431) <!-- pr: #4460, branch: bug/the-workflow-reader-names-its-refusal -->
 
 ### Deferred
 
@@ -55,6 +55,7 @@ The 3.3.1 and 3.3.2 releases each showed the same three faults. The approve flow
 - 2026-12-30: the Should item for #4441 now names its plan `the-release-run-skips-a-staged-board` (plan PR #4454); the issue line it replaces is removed.
 - 2026-12-30: the Should item for #4417 now names its plan `the-reconcile-scan-ends-in-minutes` (plan PR #4457); the issue line it replaces is removed.
 - 2026-12-31: the Should item for #4416 now names its plan `init-commits-what-it-wrote` (plan PR #4459); the issue line it replaces is removed.
+- 2026-12-31: the Could item for #4431 now names its plan `the-workflow-reader-names-its-refusal` (plan PR #4460); the issue line it replaces is removed.
 
 ### Scope Changes
 

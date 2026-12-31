@@ -6,6 +6,7 @@
 
 - **State:** Approved
 - **Type:** bug
+- **Sprint:** holds-and-releases-run-clean
 - **Issue:** #4431
 - **Review:** pr
 - **Impl:** own branches
