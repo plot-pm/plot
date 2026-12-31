@@ -18,7 +18,7 @@ import {
   sortAdoption,
   type AdoptionSort,
 } from '../src/rules/adoption-commit.ts';
-import { adoptionGit, adoptionSnapshotFile, adoptionSnapshotPath } from '../src/adapters/adoption/adoption-git.ts';
+import { adoptionGit, adoptionSnapshotFile, adoptionSnapshotPath } from '../src/adapters/adoption-tree/adoption-tree-git.ts';
 import type { StateHome } from '../src/entities/state-home.ts';
 
 const snapshot = (hashes: Record<string, string | null>, head: string | null = 'abc'): AdoptionSnapshot => ({

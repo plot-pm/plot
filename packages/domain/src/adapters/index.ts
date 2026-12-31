@@ -70,7 +70,7 @@ export { passkeyFile, passkeyPath } from './passkey/passkey-file.ts';
 
 // THE ADOPTION'S GIT AND ITS SNAPSHOT FILE. `plot-adopt.mjs` reads the tree
 // before its first write and commits the difference on `commit`.
-export { adoptionGit, adoptionSnapshotFile, adoptionSnapshotPath } from './adoption/adoption-git.ts';
+export { adoptionGit, adoptionSnapshotFile, adoptionSnapshotPath } from './adoption-tree/adoption-tree-git.ts';
 
 export { stateHomeAtSync } from './main-checkout.ts';
 export { stateHomeAt } from './state-home/state-home-git.ts';
