@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Shape:** I — the path eval's wrapper, its scripted person and its README; nobody special
 - **Approved:** 2026-12-31, Jan Wloka, plan-PR #4463 merged
+- **Started:** 2027-01-01, Jan Wloka, `bug/the-path-eval-ceiling-follows-runs`
 
 ## Changelog
 
