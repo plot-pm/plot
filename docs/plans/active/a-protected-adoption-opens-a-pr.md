@@ -1,0 +1,1 @@
+../2027-01-01-a-protected-adoption-opens-a-pr.md
