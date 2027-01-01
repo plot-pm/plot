@@ -1,11 +1,17 @@
-// The path eval's results file, `evals/path-results.md`: its fall rule, its
-// path skills, the path skill each case runs, a reader of its row sets, each
-// skill's baseline row set, and the basis on which to list the commits after a
-// row set.
+// The path eval's cost ceiling per run, and its results file,
+// `evals/path-results.md`: its fall rule, its path skills, the path skill each
+// case runs, a reader of its row sets, each skill's baseline row set, and the
+// basis on which to list the commits after a row set.
 // `record.ts` writes the file and `release-check.ts` reads it.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+
+/** The cost ceiling per run of one case, in USD, that `evals/path/README.md` derives from the highest measured run. */
+export const USD_PER_RUN = 1;
+
+/** The default `--max-cost-usd` of `run.ts`: `USD_PER_RUN` per run of each selected case, counting at least one case. */
+export const defaultCeiling = (runs: number, cases: number) => USD_PER_RUN * runs * Math.max(cases, 1);
 
 /** The rule `record.ts` applies, quoted verbatim in the results file's header. */
 export const FALL_RULE =

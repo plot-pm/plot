@@ -16,7 +16,7 @@
 
 ## Changelog
 
-- The path eval (`node evals/path/run.ts`) sets its default cost ceiling to 1 USD per run of each selected case, so `--runs 5` no longer stops partway and `--runs 1` no longer allows three times the need. The `/plot-init` cases now ask the scripted person with a `[/plot-init]` prefix, and the person answers a question with no prefix with "Take the default."
+- The path eval (`node evals/path/run.ts`) sets its default cost ceiling to 1 USD per run of each selected case, so `--runs 5` no longer stops partway and `--runs 1` no longer allows three times the need. The `/plot-init` cases now ask the scripted person with a `[/plot-init]` prefix, and the person answers a question with no prefix with "Take the default." `node evals/path/run.ts` exits 2 and names the case where a case's `name:` differs from its directory.
 
 <!-- Board impact: none. The change is under evals/path/ and one test file under test/reconcile/; no plan format, template, helper script or docs/plans layout changes. -->
 

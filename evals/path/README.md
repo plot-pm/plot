@@ -87,7 +87,7 @@ The rows below measure the four later cases on 2026-12-24. A row against `main` 
 | init | 3 runs against `main`, in the same run set | 3 of 3 pass | $0.69, $0.76, $0.74 | $2.19 |
 | idea | 3 runs against `f74e085f6` | 0 of 3 pass: the slice line sits under no `### ` heading | $0.45, $0.48, $0.48 | $1.41 |
 | approve | 3 runs against `6b7614b3b` | 0 of 3 pass: the template's `Approved:` placeholder stays beside the record | $0.30, $0.31, $0.29 | $0.90 |
-| implement | 3 runs against `6b7614b3b` | 0 of 3 pass: the template's `Started:` and `Approved:` placeholders stay beside the records | $0.41, $0.38, $0.42 | $1.21 |
+| implement | 3 runs against `6b7614b3b` | 0 of 3 pass: the `Started:` count fails because the skill leaves the template's `Started:` placeholder beside the record; the `Approved:` count fails because the scaffold's `recordApproval` adds a second `Approved:` line beside the template's placeholder | $0.41, $0.38, $0.42 | $1.21 |
 
 The fixture rows below were measured on 2026-12-27 with `claude-opus-5-5`, against the export of this branch's `HEAD`, whose skills are those of `main`. The five cases above were measured again in the same session, because the wrapper's `node` shim runs in every case:
 
@@ -104,13 +104,13 @@ The fixture rows below were measured on 2026-12-27 with `claude-opus-5-5`, again
 
 No fixture runs above the default ceiling: its highest measured run is $0.77, and three such runs cost $2.31, below the 3 USD per case.
 
-The highest measured cost of one run is $0.89. The default ceiling is `--max-cost-usd 3`: three runs at $0.89 cost $2.67, and with `-j 2` the third run starts after two runs have spent at most $1.78. The ceiling covers one run set, so without `--max-cost-usd` the wrapper sets 3 USD for each case the `--case` glob selects. A run of all five cases at three runs each gets 15 USD; it measured $6.57, and three runs of each case at its highest measured cost come to $7.20.
+The highest measured cost of one run is $0.89. Without `--max-cost-usd`, the wrapper sets the ceiling to 1 USD per run of each case the `--case` glob selects (`defaultCeiling` in `lib/results.ts`): one case at three runs gets 3 USD, and three runs at $0.89 cost $2.67; with `-j 2` the third run starts after two runs have spent at most $1.78. A run of all eight cases gets 24 USD at three runs each and 40 USD at five. A run of the first five cases at three runs each measured $6.57, and three runs of each of those cases at its highest measured cost come to $7.20.
 
 ## Scripted person
 
 The person is an agent mock, `mocks/person/_server.md`. The harness serves it as the MCP tool `mcp__person__ask`. The session asks it a question and gets a one-line answer from its persona. The case's `append_system_prompt` tells the session to ask every question through that tool.
 
-One persona serves every case, so the persona keys its answers by command. Each case's `append_system_prompt` tells the session to begin every question with the command in square brackets, for example `[/plot-idea]`, and the persona has one section per command. A question with no prefix is one from `/plot-init`, whose case predates the scheme.
+One persona serves every case, so the persona keys its answers by command. Each case's `append_system_prompt` tells the session to begin every question with the command in square brackets, for example `[/plot-idea]`, and the persona has one section per command. The persona answers a question with no prefix with "Take the default."
 
 The other two channels do not work. `AskUserQuestion` does not exist in the eval child, and `ToolSearch` finds no such tool. `context.history_file` replays a transcript and scores only the next turn.
 

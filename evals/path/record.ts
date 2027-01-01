@@ -26,7 +26,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { FALL_RULE, HEADER, PATH_SKILLS, changeBasis, fell, previousRow, readRowSets } from './lib/results.ts';
+import { FALL_RULE, HEADER, PATH_SKILLS, USD_PER_RUN, changeBasis, fell, previousRow, readRowSets } from './lib/results.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const flag = (name: string, fallback: string) => {
@@ -46,9 +46,6 @@ const resultsFile = path.resolve(flag('--results', path.join(repo, 'evals', 'pat
 const realHostVar = 'PLOT_PATH_EVAL_REAL_HOST_REPO';
 const hostScript = path.resolve(here, '..', '..', 'skills', 'plot', 'scripts', 'plot-host.sh');
 
-// The ceiling `evals/path/README.md` derives: 3 USD per case at three runs,
-// so 5 USD per case at five.
-const USD_PER_RUN = 1;
 const caseCount = fs.readdirSync(here).filter((d) => fs.existsSync(path.join(here, d, 'case.yaml'))).length;
 
 type EvalRun = { passed: boolean };
@@ -66,6 +63,8 @@ let calls = 0;
 /** Runs the eval command over `caseGlob` at `runs` runs and returns its `--json` result. */
 const evaluate = (caseGlob: string, runs: number, cases: number): EvalResult => {
   const json = path.join(scratch, `result-${++calls}.json`);
+  // The ceiling `evals/path/README.md` derives: 3 USD per case at three runs,
+  // so 5 USD per case at five.
   const ceiling = String(USD_PER_RUN * runs * cases);
   spawnSync(process.execPath, [evalScript, '--runs', String(runs), '--case', caseGlob, '--max-cost-usd', ceiling, '--json', json], { cwd: repo, stdio: 'inherit' });
   if (!fs.existsSync(json)) {
