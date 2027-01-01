@@ -35,6 +35,21 @@ let tmp: string, repo: string, report: string, forkLog: string;
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd });
 
+// A shim directory ahead of the real PATH. Every call to one of the shimmed
+// commands appends a line to `log`, then execs the real binary, so the scan
+// behaves identically and the count is exact.
+const makeShim = (shimDir: string, log: string) => {
+  fs.mkdirSync(shimDir, { recursive: true });
+  for (const cmd of ['readlink', 'basename', 'awk']) {
+    const real = execFileSync('bash', ['-lc', `command -v ${cmd} || true`],
+      { encoding: 'utf8' }).trim().split('\n').filter((p) => p && !p.startsWith(shimDir))[0];
+    if (!real) continue;
+    fs.writeFileSync(path.join(shimDir, cmd),
+      `#!/bin/sh\necho "${cmd} $*" >> "${log}"\nexec ${real} "$@"\n`);
+    fs.chmodSync(path.join(shimDir, cmd), 0o755);
+  }
+};
+
 const plan = (slug: string, _date: string, state: string) =>
   `# ${slug}\n\n## Status\n\n- **State:** ${state}\n- **Type:** feature\n\n`
   + `## Slices\n\n### One (Branch: feature/${slug})\n\n- \`feature/${slug}\` — work\n`;
@@ -118,16 +133,8 @@ before(() => {
   // site, which is what makes it a gate on the whole sweep rather than on one
   // function.
   const shimDir = path.join(tmp, 'shim');
-  fs.mkdirSync(shimDir, { recursive: true });
   forkLog = path.join(tmp, 'forks.log');
-  for (const cmd of ['readlink', 'basename']) {
-    const real = execFileSync('bash', ['-lc', `command -v ${cmd} || true`],
-      { encoding: 'utf8' }).trim().split('\n').filter((p) => p && !p.startsWith(shimDir))[0];
-    if (!real) continue;
-    fs.writeFileSync(path.join(shimDir, cmd),
-      `#!/bin/sh\necho "${cmd} $*" >> "${forkLog}"\nexec ${real} "$@"\n`);
-    fs.chmodSync(path.join(shimDir, cmd), 0o755);
-  }
+  makeShim(shimDir, forkLog);
 
   report = execFileSync('bash', [scan, '--offline'], {
     encoding: 'utf8',
@@ -278,4 +285,172 @@ test('index: an absent index directory produces no error and no finding', () => 
   assert.match(out, /^summary: /m, `the sweep completes:\n${out}`);
   assert.doesNotMatch(out, /No such file or directory/,
     `a missing index directory is silent, not an error:\n${out}`);
+});
+
+// --- The index join -------------------------------------------------------
+// Section 1 takes each plan's `active/` and `delivered/` link from one `awk`
+// join run before its loop. A per-plan search over the index text grows with
+// the square of the match position: 4.9 s for entry 941 of an 83,737-byte
+// delivered index, measured 2026-12-30.
+
+const CONFIG = '## Plot Config\n\n- **Plan directory:** plans/\n- **Active index:** plans/active/\n'
+  + '- **Delivered index:** plans/delivered/\n- **Sprint directory:** sprints/\n';
+
+// A plan file with an optional `Sprint:` field.
+const sprintPlan = (slug: string, state: string, sprint: string | null) =>
+  `# ${slug}\n\n## Status\n\n- **State:** ${state}\n- **Type:** feature\n`
+  + (sprint === null ? '' : `- **Sprint:** ${sprint}\n`)
+  + `\n## Slices\n\n### One (Branch: feature/${slug})\n\n- \`feature/${slug}\` — work\n`;
+
+// A committed and pushed repository under `tmp` with the given files and
+// symlinks. Each link is [link path, target], relative to the repository.
+const fixture = (name: string, files: Record<string, string>, links: [string, string][]) => {
+  const origin = path.join(tmp, `${name}.git`);
+  const dir = path.join(tmp, name);
+  git(tmp, 'init', '--bare', '-q', '-b', 'main', origin);
+  git(tmp, 'clone', '-q', origin, dir);
+  git(dir, 'config', 'user.email', 'test@example.invalid');
+  git(dir, 'config', 'user.name', 'Plot Test');
+  git(dir, 'config', 'commit.gpgsign', 'false');
+  fs.writeFileSync(path.join(dir, 'CLAUDE.md'), CONFIG);
+  fs.mkdirSync(path.join(dir, 'plans', 'active'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'plans', 'delivered'), { recursive: true });
+  for (const [rel, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), content);
+  }
+  for (const [link, target] of links) fs.symlinkSync(target, path.join(dir, link));
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-qm', 'fixture');
+  git(dir, 'push', '-q', 'origin', 'main');
+  return dir;
+};
+
+// The text from one `== <n>.` heading to the next.
+const section = (out: string, n: string) => {
+  const start = out.indexOf(`== ${n}.`);
+  assert.ok(start >= 0, `section ${n} is in the report:\n${out}`);
+  const end = out.indexOf('\n== ', start + 1);
+  return out.slice(start, end < 0 ? undefined : end);
+};
+
+const sweep = (dir: string, env: NodeJS.ProcessEnv = process.env) =>
+  execFileSync('bash', [scan, '--offline'], { encoding: 'utf8', cwd: dir, env, maxBuffer: 64 * 1024 * 1024 });
+
+test('index join: 1200 plans in delivered/ — the first, the middle and the last are read', () => {
+  // An off-by-one in the join, or a join that stops early, loses one of the
+  // three Draft plans. Each is linked only from `delivered/`, so each must
+  // print its own drift row naming its own link.
+  const files: Record<string, string> = {};
+  const links: [string, string][] = [];
+  const drafts = new Set([1, 600, 1200]);
+  for (let i = 1; i <= 1200; i++) {
+    const slug = `p${String(i).padStart(4, '0')}`;
+    files[`plans/2026-03-01-${slug}.md`] = plan(slug, '2026-03-01', drafts.has(i) ? 'Draft' : 'Delivered');
+    links.push([`plans/delivered/${slug}.md`, `../2026-03-01-${slug}.md`]);
+  }
+  const out = sweep(fixture('scale', files, links));
+  const drift = section(out, '1');
+  for (const slug of ['p0001', 'p0600', 'p1200']) {
+    assert.match(drift,
+      new RegExp(`2026-03-01-${slug}\\.md — phase 'Draft' but symlink in plans/delivered/`),
+      `the Draft plan ${slug} is in drift:\n${drift}`);
+    assert.match(drift, new RegExp(`plans/delivered/${slug}\\.md`),
+      `the drift row names the link of ${slug}:\n${drift}`);
+  }
+  assert.equal((drift.match(/phase 'Draft' but symlink in/g) ?? []).length, 3,
+    `only the three Draft plans are in drift:\n${drift}`);
+  assert.doesNotMatch(section(out, '12'), /2026-03-01-p\d{4}\.md/,
+    'every plan is linked, so no plan reads as unlinked');
+});
+
+test('index join: the section 1 loop searches no index text', () => {
+  // A swap of `${s#*pat}` for `${s%%pat*}`, `case`, or `grep` over the index
+  // text stays quadratic or forks once per plan.
+  const src = fs.readFileSync(scan, 'utf8');
+  const start = src.indexOf('while IFS="$US" read -r f st raw_phase');
+  const end = src.indexOf('done <<< "$plan_link_rows"', start);
+  assert.ok(start >= 0 && end > start, 'the section 1 loop reads the joined rows');
+  const loop = src.slice(start, end);
+  for (const banned of ['${IDX_ACTIVE#', '${IDX_DELIVERED#', '${IDX_ACTIVE%', '${IDX_DELIVERED%',
+    'case "$IDX_ACTIVE"', 'case "$IDX_DELIVERED"', '"$IDX_ACTIVE"', '"$IDX_DELIVERED"']) {
+    assert.ok(!loop.includes(banned), `the section 1 loop holds no ${banned}`);
+  }
+});
+
+test('index join: 2N plans start as many awk processes as N', () => {
+  // Other sections start `awk` per `active/` link and per sprint member, so
+  // the count is compared, not fixed. The N extra plans are linked only in
+  // `delivered/`, belong to no sprint and name no branch with a ref: an `awk`
+  // started once per plan shows as a difference.
+  const awks = (name: string, n: number) => {
+    const files: Record<string, string> = {
+      'plans/2026-04-01-live.md': plan('live', '2026-04-01', 'Approved'),
+    };
+    const links: [string, string][] = [['plans/active/live.md', '../2026-04-01-live.md']];
+    for (let i = 1; i <= n; i++) {
+      const slug = `d${String(i).padStart(3, '0')}`;
+      files[`plans/2026-04-02-${slug}.md`] = plan(slug, '2026-04-02', 'Delivered');
+      links.push([`plans/delivered/${slug}.md`, `../2026-04-02-${slug}.md`]);
+    }
+    const dir = fixture(name, files, links);
+    const log = path.join(tmp, `${name}.forks.log`);
+    const shim = path.join(tmp, `${name}-shim`);
+    sweep(dir, { ...process.env, PATH: `${shim}${path.delimiter}${process.env.PATH}` });
+    return fs.readFileSync(log, 'utf8').split('\n').filter((l) => l.startsWith('awk ')).length;
+  };
+  makeShim(path.join(tmp, 'n-shim'), path.join(tmp, 'n.forks.log'));
+  makeShim(path.join(tmp, '2n-shim'), path.join(tmp, '2n.forks.log'));
+  const n = awks('n', 8);
+  const twoN = awks('2n', 16);
+  assert.ok(n > 0, 'the shim sees the join');
+  assert.equal(twoN, n, `awk count over 2N plans (${twoN}) equals the count over N plans (${n})`);
+});
+
+test('index join: plans with a Sprint: field and links in both indexes keep their sprint findings', () => {
+  // Appending the two link fields to `plan_rows` would land them in the last
+  // field of the loops that read it, and the sprint map would read a sprint
+  // name that is not the plan's own. Every plan here is linked from both
+  // indexes, so a plan whose Sprint: agrees with its sprint stays silent in
+  // section 11 only if the join leaves `plan_rows` as it is.
+  const slugs = ['agrees', 'unset', 'other', 'shipped'];
+  const files: Record<string, string> = {
+    'plans/2026-05-01-agrees.md': sprintPlan('agrees', 'Approved', 's-one'),
+    'plans/2026-05-02-unset.md': sprintPlan('unset', 'Approved', null),
+    'plans/2026-05-03-other.md': sprintPlan('other', 'Approved', 's-two'),
+    'plans/2026-05-04-shipped.md': sprintPlan('shipped', 'Delivered', 's-one'),
+    'sprints/2026-W05-s-one.md': '# Sprint: S One\n\n## Status\n\n- **Phase:** Active\n\n### Must Have\n\n'
+      + slugs.map((s) => `- [ ] [${s}] item\n`).join('') + '- [ ] [no-such-plan] item\n',
+  };
+  const links: [string, string][] = [];
+  slugs.forEach((s, i) => {
+    links.push([`plans/active/${s}.md`, `../2026-05-0${i + 1}-${s}.md`]);
+    links.push([`plans/delivered/${s}.md`, `../2026-05-0${i + 1}-${s}.md`]);
+  });
+  const dir = fixture('sprints', files, links);
+  // Section 2: the branch of an Approved plan is merged into main.
+  git(dir, 'checkout', '-qb', 'feature/agrees');
+  fs.writeFileSync(path.join(dir, 'work.txt'), 'work\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-qm', 'work');
+  git(dir, 'push', '-q', 'origin', 'feature/agrees');
+  git(dir, 'checkout', '-q', 'main');
+  git(dir, 'merge', '-q', '--ff-only', 'feature/agrees');
+  git(dir, 'push', '-q', 'origin', 'main');
+
+  const out = sweep(dir);
+  assert.match(section(out, '2'), /2026-05-01-agrees\.md — impl branch merged to main, plan still Approved/,
+    `section 2 names the merged Approved plan:\n${section(out, '2')}`);
+  assert.match(section(out, '6'), /2026-05-04-shipped\.md — delivered, but no PR annotation/,
+    `section 6 names the Delivered plan:\n${section(out, '6')}`);
+  const nine = section(out, '9');
+  assert.match(nine, /2026-W05-s-one → \[no-such-plan\] — sprint member names no plan/, nine);
+  assert.equal((nine.match(/sprint member names no plan/g) ?? []).length, 1, nine);
+  const ten = section(out, '10');
+  assert.match(ten, /unset — listed by sprint 's-one' but plan has no Sprint: field/, ten);
+  assert.equal((ten.match(/listed by sprint/g) ?? []).length, 1, ten);
+  const eleven = section(out, '11');
+  assert.match(eleven, /other — listed by sprint 's-one' but plan Sprint: says 's-two'$/m, eleven);
+  assert.equal((eleven.match(/listed by sprint/g) ?? []).length, 1,
+    `only the plan naming another sprint is a mismatch:\n${eleven}`);
 });

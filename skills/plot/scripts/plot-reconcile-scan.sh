@@ -824,14 +824,8 @@ contained_in_open_pr() { # $1=branch → PR number, or empty
 # parse, rather than misbehaving. `test/reconcile/mergequeue.test.ts` gates
 # this and its own comment names the trap: CI runs bash 5, so no fixture
 # catches it. The index is therefore one newline-delimited string per
-# directory, "\n<target>\t<link>" per entry, read with parameter expansion.
-#
-# FIRST MATCH WINS FOR FREE, and that is why this shape is the right one rather
-# than a workaround. `${s#*"$needle"}` strips to the FIRST occurrence, so the
-# earliest link recorded for a target is the one returned — the rule an
-# associative index had to enforce with an explicit "only if unset" guard is
-# structural here, the same way matching `*" -> "*` gives the `[ -L ]` test for
-# free. Three plans on this estate carry two links each within `delivered/`.
+# directory, "\n<target>\t<link>" per entry, joined to the plan rows by one
+# `awk` below, which keeps the first link per target.
 
 IDX_ACTIVE=""                 # "\n<target>\t<link>" per link, in ls order
 IDX_DELIVERED=""
@@ -872,11 +866,20 @@ $target	$link"
 read_index "$ACTIVE_DIR"    IDX_ACTIVE
 read_index "$DELIVERED_DIR" IDX_DELIVERED
 
-# The lookup is written INLINE at its one call site rather than wrapped in a
-# function here. A function returning a value in bash must echo it, and the
-# caller must then use `$(...)` — which is a fork, once per plan, which is the
-# whole defect this replaces. The three lines it would have saved are not worth
-# reintroducing 297 processes.
+# ONE JOIN, BEFORE THE LOOP. Each plan row gains two more US-separated fields:
+# its `active/` link and its `delivered/` link, empty where none. A per-plan
+# search over the index text costs time that grows with the square of the match
+# position: `${IDX_DELIVERED#*"$needle"}` measured 4.9 s for entry 941 of an
+# 83,737-byte index on 2026-12-30. `awk` reads both indexes and the rows once.
+# The first link in `ls` order wins, as in the walk this replaced. The joined
+# rows go to their own variable: sections 2, 6 and 9 to 11 read `plan_rows`
+# with the sprint as their last field, and two appended fields would land there.
+plan_link_rows=$(printf '%s\n%s\n%s\n%s\n%s\n' "$IDX_ACTIVE" "$US" "$IDX_DELIVERED" "$US" "$plan_rows" \
+  | awk -v us="$US" -v part=0 '$0 == us { part++ } $0 == us || $0 == "" { next }
+      part < 2 { t = l = $0; sub(/\t.*/, "", t); sub(/^[^\t]*\t/, "", l)
+                 if (!((part, t) in link)) link[part, t] = l
+                 next }
+      { f = $0; sub(us ".*", "", f); n = split(f, seg, "/"); print $0 us link[0, seg[n]] us link[1, seg[n]] }')
 
 n_drift=0; n_mnd=0; n_stale=0; n_att=0; n_conc=0; n_claims=0; n_unrel=0
 n_unsliced=0; n_prose=0; n_unplanned_members=0; n_sprint_unset=0; n_sprint_mismatch=0
@@ -894,28 +897,9 @@ drift_out=""
 attention_out=""
 index_out=""
 
-while IFS="$US" read -r f st raw_phase alt alt_raw _branches _prs _ptype _psprint; do
+while IFS="$US" read -r f st raw_phase alt alt_raw _branches _prs _ptype _psprint in_active in_delivered; do
   [ -n "$f" ] || continue
   base=${f##*/}   # not `basename` — that is one fork per plan, 297 per sweep
-
-  # Answered from the index read once above. No fork per plan, where this pair
-  # used to walk both directories and fork `readlink`+`sed` per link passed.
-  # Answered from the index read once above. INLINE, never `$(index_link ...)`:
-  # a command substitution is a fork, and one per plan is the 53.3 s shape the
-  # plan's Notes record as indistinguishable from the fast one by reading the
-  # diff. `${s#*"$needle"}` takes the FIRST match, which is the rule the walk
-  # this replaces followed by returning early.
-  _needle="
-$base	"
-  in_active=""; in_delivered=""
-  case "$IDX_ACTIVE" in *"$_needle"*)
-    _rest=${IDX_ACTIVE#*"$_needle"}; in_active=${_rest%%
-*} ;;
-  esac
-  case "$IDX_DELIVERED" in *"$_needle"*)
-    _rest=${IDX_DELIVERED#*"$_needle"}; in_delivered=${_rest%%
-*} ;;
-  esac
 
   # --- A file with no phase field is NOT A PLAN, and says so at convenience
   # level rather than counting as attention.
@@ -1031,7 +1015,7 @@ $base	"
       draft|approved) emit_drift "phase '$raw_phase' but symlink in $DELIVERED_DIR/" "$in_delivered" "$ACTIVE_DIR" ;;
     esac
   fi
-done <<< "$plan_rows"
+done <<< "$plan_link_rows"
 
 # --- Dangling index symlinks → attention (the severity the unlinked plan lost)
 #
