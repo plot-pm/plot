@@ -41,7 +41,7 @@ The 3.3.1 and 3.3.2 releases each showed the same three faults. The approve flow
 <!-- Items moved here during sprint when they won't make the timebox -->
 
 - [ ] [#4425](https://github.com/plot-pm/plot/issues/4425) The path eval tests a held board port — needs a decision on the `claude plugin eval` sandbox first
-- [ ] [#4426](https://github.com/plot-pm/plot/issues/4426) The path eval tests a branch that requires a pull request — waits on #4416
+- [ ] [a-protected-adoption-opens-a-pr] A protected adoption opens a pull request (#4426) <!-- pr: #4465, branch: bug/a-protected-adoption-opens-a-pr -->
 
 ## Retrospective
 
@@ -57,6 +57,7 @@ The 3.3.1 and 3.3.2 releases each showed the same three faults. The approve flow
 - 2026-12-31: the Should item for #4416 now names its plan `init-commits-what-it-wrote` (plan PR #4459); the issue line it replaces is removed.
 - 2026-12-31: the Could item for #4431 now names its plan `the-workflow-reader-names-its-refusal` (plan PR #4460); the issue line it replaces is removed.
 - 2027-01-01: the Could item for #4422 now names its plan `the-path-eval-ceiling-follows-runs` (plan PR #4463); the issue line it replaces is removed.
+- 2027-01-01: the Deferred item for #4426 now names its plan `a-protected-adoption-opens-a-pr` (plan PR #4465); the issue line it replaces is removed. The item stays Deferred, because its slices wait on the two slices of #4416.
 
 ### Scope Changes
 
