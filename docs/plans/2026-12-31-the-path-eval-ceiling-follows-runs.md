@@ -60,7 +60,7 @@
 
 ### Path eval fixes
 
-- `bug/the-path-eval-ceiling-follows-runs` — the default ceiling counts the runs, the init cases prefix their questions, the persona defaults an unprefixed question, the README names the scaffold, and the wrapper refuses a case whose name is not its directory <!-- builds: defaultCeiling, the path eval's default cost ceiling -->
+- `bug/the-path-eval-ceiling-follows-runs` — the default ceiling counts the runs, the init cases prefix their questions, the persona defaults an unprefixed question, the README names the scaffold, and the wrapper refuses a case whose name is not its directory <!-- builds: defaultCeiling, the path eval's default cost ceiling --> → #4464
 
 ## Done when
 
