@@ -70,7 +70,7 @@ Decided with jwloka on 2027-01-01 from the options the issue leaves open: init o
 
 ### Shell protection read
 
-- `bug/the-shell-reads-branch-protection` — `plot-host.sh branch-restrictions` and `host-shell.ts` answer the protection read on the shell transport, and the probe reads `PLOT_HOST` for a local-path origin <!-- builds: the branch-restrictions op of plot-host.sh -->
+- `bug/the-shell-reads-branch-protection` — `plot-host.sh branch-restrictions` and `host-shell.ts` answer the protection read on the shell transport, and the probe reads `PLOT_HOST` for a local-path origin <!-- builds: the branch-restrictions op of plot-host.sh --> → #4467
 
 ### Protected adoption
 
