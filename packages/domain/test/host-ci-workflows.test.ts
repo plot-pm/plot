@@ -60,7 +60,45 @@ describe('githubCiWorkflows', () => {
   });
 });
 
+describe('githubCiWorkflows names every failure', () => {
+  it('reads failed with a reason and a refusal for an origin with no slug', async () => {
+    const { reader, paths } = github({ ok: true, reply: reply(200, []) }, null);
+    expect(await reader.ciWorkflows('main')).toEqual({ ok: false, why: 'failed', reason: 'the origin has no repository slug' });
+    expect(reader.lastRefusal()).toEqual({ kind: 'failed', said: 'the origin has no repository slug' });
+    expect(paths).toEqual([]);
+  });
+
+  it('reads failed with a reason and a refusal for a contents reply that is an object', async () => {
+    const { reader } = github({ ok: true, reply: reply(200, { type: 'file' }) });
+    const said = 'the contents reply for .github/workflows at main was not a list';
+    expect(await reader.ciWorkflows('main')).toEqual({ ok: false, why: 'failed', reason: said });
+    expect(reader.lastRefusal()).toEqual({ kind: 'failed', said });
+  });
+
+  it("reads a refused request as failed with the host's said", async () => {
+    const { reader } = github({ ok: false, refusal, reply: null });
+    expect(await reader.ciWorkflows('main')).toEqual({ ok: false, why: 'failed', reason: 'HTTP 502' });
+    expect(reader.lastRefusal()).toEqual(refusal);
+  });
+
+  it('clears the refusal on the next read that answers', async () => {
+    let answer: unknown = { ok: true, reply: reply(200, {}) };
+    const reader = githubCiWorkflows({ origin: { host: 'github.com', slug: 'o/r' }, request: async () => answer } as never);
+    await reader.ciWorkflows('main');
+    expect(reader.lastRefusal()).not.toBeNull();
+    answer = { ok: true, reply: reply(200, []) };
+    expect(await reader.ciWorkflows('main')).toEqual({ ok: true, value: [] });
+    expect(reader.lastRefusal()).toBeNull();
+  });
+});
+
 describe('bitbucketCiWorkflows', () => {
+  it("reads a refused request as failed with the host's said as its reason", async () => {
+    const { reader } = bitbucket({ ok: false, refusal, reply: null });
+    expect(await reader.ciWorkflows('main')).toEqual({ ok: false, why: 'failed', reason: 'HTTP 502' });
+    expect(reader.lastRefusal()).toEqual(refusal);
+  });
+
   it('reads bitbucket-pipelines.yml on the branch', async () => {
     const { reader, paths } = bitbucket({ ok: true, reply: reply(200, { path: 'bitbucket-pipelines.yml' }) });
     expect(await reader.ciWorkflows('main')).toEqual({ ok: true, value: ['bitbucket-pipelines.yml'] });

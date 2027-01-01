@@ -6,13 +6,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { BitbucketApi } from '../src/adapters/host/bitbucket-api.ts';
 import type { GithubApi } from '../src/adapters/host/github-api.ts';
-import { gitCiWorkflows } from '../src/adapters/host/host-ci-workflows.ts';
+import { gitCiWorkflows, type GitCiWorkflowsReads } from '../src/adapters/host/host-ci-workflows.ts';
 import { hostFixture } from '../src/adapters/host/host-fixture.ts';
 import { hostReadsFor } from '../src/adapters/host/host-reads.ts';
 import type { Pr } from '../src/entities/pr.ts';
 import type { Host } from '../src/ports/host.ts';
 import type { HostAnswer } from '../src/ports/scripts.ts';
-import { unaskable } from '../src/port-result.ts';
+import { answered, failed, unaskable } from '../src/port-result.ts';
 import { handMergeAt, type HandMergePorts } from '../src/workflows/hand-merge.ts';
 import { tempDirs } from './fixtures/temp-dirs.ts';
 
@@ -180,15 +180,15 @@ describe('the git read keeps the refusal where it cannot answer', () => {
   it('reads failed for a branch origin does not hold', async () => {
     const { clone } = sandbox({});
     const host = await shellHostIn(clone, 'github');
-    expect(await host.ciWorkflows('no-such-branch')).toEqual({ ok: false, why: 'failed' });
+    expect(await host.ciWorkflows('no-such-branch')).toEqual({ ok: false, why: 'failed', reason: 'git fetch origin no-such-branch did not complete' });
   });
 
   it('reads failed where the fetch fails, even with a stale ref that holds no workflow', async () => {
     const { clone } = sandbox({});
     git(clone, 'remote', 'set-url', 'origin', path.join(clone, 'gone.git'));
     const host = await shellHostIn(clone, 'github');
-    expect(await host.ciWorkflows('main')).toEqual({ ok: false, why: 'failed' });
-    expect(host.lastRefusal()).toMatchObject({ kind: 'failed' });
+    expect(await host.ciWorkflows('main')).toEqual({ ok: false, why: 'failed', reason: 'git fetch origin main did not complete' });
+    expect(host.lastRefusal()).toEqual({ kind: 'failed', said: 'git fetch origin main did not complete' });
     const { out, merges } = await mergeOver(host);
     expect(out).toMatchObject({ merged: false });
     expect(merges).toEqual([]);
@@ -219,7 +219,105 @@ describe('the git read keeps the refusal where it cannot answer', () => {
   it.each([[''], ['-main'], ['main:other']])('reads failed for the branch name %j', async (branch) => {
     const { clone } = sandbox({});
     const host = await shellHostIn(clone, 'github');
-    expect(await host.ciWorkflows(branch)).toEqual({ ok: false, why: 'failed' });
+    expect(await host.ciWorkflows(branch)).toMatchObject({ ok: false, why: 'failed' });
+  });
+});
+
+/** A git reader over injected reads that records every call. */
+const injected = (backend: string, overrides: Partial<{ fetch: GitCiWorkflowsReads['fetch']; listBlobs: GitCiWorkflowsReads['refs']['listBlobs']; entriesAt: GitCiWorkflowsReads['refs']['entriesAt'] }> = {}) => {
+  const ran: string[] = [];
+  const reader = gitCiWorkflows(contextOf('/nonexistent'), backend, {
+    fetch: async (...args) => {
+      ran.push('fetch');
+      return overrides.fetch ? overrides.fetch(...args) : answered(undefined);
+    },
+    refs: {
+      listBlobs: async (...args) => {
+        ran.push('listBlobs');
+        return overrides.listBlobs ? overrides.listBlobs(...args) : answered([]);
+      },
+      entriesAt: async (...args) => {
+        ran.push('entriesAt');
+        return overrides.entriesAt ? overrides.entriesAt(...args) : answered({});
+      },
+    },
+  });
+  return { reader, ran };
+};
+
+describe('every failed git read names its cause', () => {
+  it('names the tree read and the ref where entriesAt fails on bitbucket', async () => {
+    const { reader } = injected('bitbucket', { entriesAt: async () => failed('ls-tree exited 128') });
+    const out = await reader.ciWorkflows('main');
+    expect(out).toMatchObject({ ok: false, why: 'failed' });
+    const refusal = reader.lastRefusal();
+    expect(refusal).toMatchObject({ kind: 'failed' });
+    expect(refusal?.said).toContain('refs/remotes/origin/main');
+    expect(refusal?.said).toContain('bitbucket-pipelines.yml');
+    expect(refusal?.said).toContain('ls-tree exited 128');
+    expect(out).toEqual({ ok: false, why: 'failed', reason: refusal?.said });
+  });
+
+  it('names the tree read and the ref where listBlobs fails on github', async () => {
+    const { reader } = injected('github', { listBlobs: async () => failed() });
+    const out = await reader.ciWorkflows('main');
+    expect(reader.lastRefusal()).toEqual({ kind: 'failed', said: 'the tree read of .github/workflows at refs/remotes/origin/main failed' });
+    expect(out).toEqual({ ok: false, why: 'failed', reason: 'the tree read of .github/workflows at refs/remotes/origin/main failed' });
+  });
+
+  it.each([[''], ['-x'], ['a:b'], ['ma*n'], ['a..b'], ['a b'], ['x.lock']])('refuses the branch name %j before any fetch, quoting it', async (branch) => {
+    const { reader, ran } = injected('github');
+    const out = await reader.ciWorkflows(branch);
+    const said = `the branch name '${branch}' is not a ref name`;
+    expect(out).toEqual({ ok: false, why: 'failed', reason: said });
+    expect(reader.lastRefusal()).toEqual({ kind: 'failed', said });
+    expect(ran).toEqual([]);
+  });
+
+  it('clears the refusal on the next read that answers', async () => {
+    const { reader } = injected('github');
+    await reader.ciWorkflows('ma*n');
+    expect(reader.lastRefusal()).not.toBeNull();
+    expect(await reader.ciWorkflows('main')).toEqual({ ok: true, value: [] });
+    expect(reader.lastRefusal()).toBeNull();
+  });
+
+  it('names the missing top level in a bare clone, where the fetch succeeds', async () => {
+    const { clone } = sandbox({});
+    const bare = path.join(path.dirname(clone), 'bare.git');
+    git(path.dirname(clone), 'clone', '-q', '--bare', path.join(path.dirname(clone), 'origin.git'), bare);
+    const reader = gitCiWorkflows(contextOf(bare), 'github');
+    expect(await reader.ciWorkflows('main')).toEqual({
+      ok: false,
+      why: 'failed',
+      reason: 'the tree read of .github/workflows at refs/remotes/origin/main failed: the checkout has no top level',
+    });
+    expect(reader.lastRefusal()?.said).toContain('the checkout has no top level');
+    expect(git(bare, 'rev-parse', 'refs/remotes/origin/main')).toMatch(/^[0-9a-f]{40}$/);
+  });
+
+  it("leaves the remote-tracking refs where they were for the name 'ma*'", async () => {
+    const { clone, writer } = sandbox({});
+    git(writer, 'push', '-q', 'origin', 'main:maint');
+    git(clone, 'fetch', '-q', 'origin');
+    const before = { main: git(clone, 'rev-parse', 'refs/remotes/origin/main'), maint: git(clone, 'rev-parse', 'refs/remotes/origin/maint') };
+    pushFiles(writer, { 'next.md': 'next\n' });
+    git(writer, 'push', '-q', 'origin', 'main:maint');
+    expect(git(writer, 'rev-parse', 'HEAD')).not.toBe(before.main);
+    const reader = gitCiWorkflows(contextOf(clone), 'github');
+    expect(await reader.ciWorkflows('ma*')).toMatchObject({ ok: false, why: 'failed' });
+    expect(git(clone, 'rev-parse', 'refs/remotes/origin/main')).toBe(before.main);
+    expect(git(clone, 'rev-parse', 'refs/remotes/origin/maint')).toBe(before.maint);
+  });
+});
+
+describe('handMergeAt carries the failed workflow read into the refusal', () => {
+  it("passes the reason of failed('x') as ciUnread", async () => {
+    const host: Host = { ...hostFixture({}), ciWorkflows: async () => failed('x') };
+    const { out, merges } = await mergeOver(host);
+    expect(out).toMatchObject({ merged: false, reason: 'unaskable' });
+    expect(out.merged ? '' : out.detail).toContain('The CI workflow read failed: x.');
+    expect(merges).toEqual([]);
   });
 });
 

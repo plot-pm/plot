@@ -3,6 +3,7 @@ import type { PortResult } from '../../port-result.ts';
 import type { Host, HostRefusal } from '../../ports/host.ts';
 import type { Refs } from '../../ports/refs.ts';
 import type { Trees } from '../../ports/trees.ts';
+import { isRefName } from '../../rules/ref-files.ts';
 import { refsGit } from '../refs/refs-git.ts';
 import type { ShellContext } from '../scripts.ts';
 import { treesGit } from '../trees/trees-git.ts';
@@ -33,7 +34,9 @@ const record = (value: unknown): Record<string, unknown> =>
  *
  * A 404 whose message is `Not Found` reads as no workflow directory, so `[]`.
  * Any other 404 (such as a ref the host does not know), a refused request, a
- * repository with no slug and a body that is not a list each read `failed`.
+ * repository with no slug and a body that is not a list each read `failed`,
+ * with a `reason` that names the cause and a refusal of kind `failed` that
+ * says the same; a refused request carries the host's refusal and its `said`.
  *
  * @param api - the in-process GitHub client.
  * @returns the reader; the `.yml` and `.yaml` file paths, sorted.
@@ -43,8 +46,12 @@ export const githubCiWorkflows = (api: GithubApi): HostCiWorkflows => {
   return {
     ciWorkflows: async (branch) => {
       refusal = null;
+      const refuse = (said: string): PortResult<readonly string[]> => {
+        refusal = { kind: 'failed', said };
+        return failed(said);
+      };
       const slug = api.origin.slug;
-      if (slug === null) return failed();
+      if (slug === null) return refuse('the origin has no repository slug');
       const answer = await api.request({
         method: 'GET',
         path: `/repos/${slug}/contents/.github/workflows?ref=${encodeURIComponent(branch)}`,
@@ -53,10 +60,10 @@ export const githubCiWorkflows = (api: GithubApi): HostCiWorkflows => {
       if (!answer.ok) {
         if (answer.reply !== null && answer.reply.status === 404 && record(answer.reply.body).message === 'Not Found') return answered([]);
         refusal = answer.refusal;
-        return failed();
+        return failed(answer.refusal.said);
       }
       const body = answer.reply.body;
-      if (!Array.isArray(body)) return failed();
+      if (!Array.isArray(body)) return refuse(`the contents reply for ${GITHUB_WORKFLOWS} at ${branch} was not a list`);
       const files = body
         .map(record)
         .filter((entry) => entry.type === 'file' && typeof entry.path === 'string' && /\.ya?ml$/.test(entry.path))
@@ -73,7 +80,7 @@ export const githubCiWorkflows = (api: GithubApi): HostCiWorkflows => {
  *
  * A 404 whose message names no such file reads as no pipeline, so `[]`. Any
  * other 404 (such as a branch the host does not know) and a refused request
- * each read `failed`.
+ * each read `failed`, with the host's `said` as the `reason`.
  *
  * @param api - the in-process Bitbucket client.
  * @returns the reader; `['bitbucket-pipelines.yml']` where the file exists, else `[]`.
@@ -94,7 +101,7 @@ export const bitbucketCiWorkflows = (api: BitbucketApi): HostCiWorkflows => {
         return answered([]);
       }
       refusal = answer.refusal;
-      return failed();
+      return failed(answer.refusal.said);
     },
     lastRefusal: () => refusal,
   };
@@ -113,8 +120,9 @@ export interface GitCiWorkflowsReads {
  * top level: `ls-tree` reads a path against the directory it runs in, so a
  * read from a subdirectory would list `<subdir>/.github/workflows`.
  *
- * A top level that git does not name reads as that answer, `failed` or
- * `unaskable`.
+ * A top level that git does not name, or names empty, reads `failed` with the
+ * reason `the checkout has no top level`. The first answer holds for the life
+ * of the reads, a failure included.
  *
  * @param context - the repository to read in, at its top level or below it.
  * @returns the tree reads.
@@ -123,9 +131,8 @@ const refsAtTopLevel = (context: ShellContext): Pick<Refs, 'listBlobs' | 'entrie
   let top: Promise<PortResult<Pick<Refs, 'listBlobs' | 'entriesAt'>>> | undefined;
   const atTop = () =>
     (top ??= refsGit(context).repoRoot().then((root): PortResult<Pick<Refs, 'listBlobs' | 'entriesAt'>> => {
-      if (!root.ok) return root;
-      const path = root.value.trim();
-      return path === '' ? failed() : answered(refsGit({ ...context, repoRoot: path }));
+      const path = root.ok ? root.value.trim() : '';
+      return path === '' ? failed('the checkout has no top level') : answered(refsGit({ ...context, repoRoot: path }));
     }));
   return {
     listBlobs: async (ref, dir) => {
@@ -152,9 +159,11 @@ const refsAtTopLevel = (context: ShellContext): Pick<Refs, 'listBlobs' | 'entrie
  * file is at the root of the tree, else `[]`.
  *
  * A fetch that fails (such as a branch origin does not hold), a tree that does
- * not read, and a branch name that is empty, starts with `-` or holds `:` each
- * read `failed`. A backend word other than `github` or `bitbucket`, or none,
- * reads `unaskable` and runs no git command.
+ * not read, and a branch name that starts with `-` or that `refs/heads/<name>`
+ * does not make a ref name each read `failed`, with a `reason` that names the
+ * cause and a refusal of kind `failed` that says the same. A refused name runs
+ * no git command. A backend word other than `github` or `bitbucket`, or none,
+ * reads `unaskable` with no reason, sets no refusal and runs no git command.
  *
  * @param context - the repository to read in.
  * @param backend - the git host backend word, or null where the probe did not answer.
@@ -174,20 +183,22 @@ export const gitCiWorkflows = (
     ciWorkflows: async (branch) => {
       refusal = null;
       if (backend !== 'github' && backend !== 'bitbucket') return unaskable();
-      if (branch === '' || branch.startsWith('-') || branch.includes(':')) return failed();
+      const refuse = (said: string): PortResult<readonly string[]> => {
+        refusal = { kind: 'failed', said };
+        return failed(said);
+      };
+      const because = (reason: string | undefined): string => (reason === undefined || reason === '' ? '' : `: ${reason}`);
+      if (branch.startsWith('-') || !isRefName(`refs/heads/${branch}`)) return refuse(`the branch name '${branch}' is not a ref name`);
       const ref = `refs/remotes/origin/${branch}`;
       const fetched = await reads.fetch(context.repoRoot, `+refs/heads/${branch}:${ref}`);
-      if (!fetched.ok) {
-        refusal = { kind: 'failed', said: `git fetch origin ${branch} did not complete` };
-        return failed();
-      }
+      if (!fetched.ok) return refuse(`git fetch origin ${branch} did not complete`);
       if (backend === 'bitbucket') {
         const entries = await reads.refs.entriesAt(ref, [BITBUCKET_PIPELINES]);
-        if (!entries.ok) return failed();
+        if (!entries.ok) return refuse(`the tree read of ${BITBUCKET_PIPELINES} at ${ref} failed${because(entries.reason)}`);
         return answered(entries.value[BITBUCKET_PIPELINES] ? [BITBUCKET_PIPELINES] : []);
       }
       const blobs = await reads.refs.listBlobs(ref, GITHUB_WORKFLOWS);
-      if (!blobs.ok) return failed();
+      if (!blobs.ok) return refuse(`the tree read of ${GITHUB_WORKFLOWS} at ${ref} failed${because(blobs.reason)}`);
       const files = blobs.value
         .map((blob) => blob.path)
         .filter((path) => path.startsWith(`${GITHUB_WORKFLOWS}/`) && !path.slice(GITHUB_WORKFLOWS.length + 1).includes('/') && /\.ya?ml$/.test(path));

@@ -441,3 +441,45 @@ describe('hostProtectionLine', () => {
     expect(line).toContain("the host's protection was the gate");
   });
 });
+
+describe('handMerge names a failed CI workflow read', () => {
+  const SENTENCE = 'The CI workflow read failed: git fetch origin main did not complete.';
+  const readings = (over: Partial<HandMergeReadings>): HandMergeReadings => ({
+    caller: 'person',
+    pr: openPr(),
+    prHold: { kind: 'absent' },
+    defaultBranch: { sha: MAIN, checks: 'green' },
+    reviewWriter: '',
+    ci: 'unaskable',
+    ciUnread: 'git fetch origin main did not complete',
+    ...over,
+  });
+  const input = { pr: 7, sha: HEAD, minHexLen: 7 };
+  const detailOf = (over: Partial<HandMergeReadings>): string => {
+    const verdict = handMerge(readings(over), input);
+    expect(verdict).toMatchObject({ merge: false, reason: 'unaskable' });
+    return verdict.merge ? '' : verdict.detail;
+  };
+
+  it('appends the reason to the refusal of a PR with no checks', () => {
+    const detail = detailOf({ pr: openPr({ ciChecks: 'none', checks: 'none' }) });
+    expect(detail).toContain('the host reported no checks for PR #7');
+    expect(detail).toContain(SENTENCE);
+  });
+
+  it('adds no sentence where the CI declaration reads declared', () => {
+    const detail = detailOf({ pr: openPr({ ciChecks: 'none', checks: 'none' }), ci: 'declared' });
+    expect(detail).toBe("the host reported no checks for PR #7 ('none'). No checks are not green; nothing was merged.");
+  });
+
+  it('appends the reason where the default branch read answered with no checks', () => {
+    const detail = detailOf({ defaultBranch: { sha: MAIN, checks: 'none' } });
+    expect(detail).toContain('the host reported no checks on the default branch head');
+    expect(detail).toContain(SENTENCE);
+  });
+
+  it('adds no sentence where the default branch read itself did not answer', () => {
+    const detail = detailOf({ defaultBranch: 'unaskable' });
+    expect(detail).toBe('the host reported no checks on the default branch head; nothing was merged.');
+  });
+});
