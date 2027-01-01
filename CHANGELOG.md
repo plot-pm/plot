@@ -1,5 +1,30 @@
 # plot — entries before 2026-08-30 may show a bare comment marker instead of a description ([why](#a-note-on-entries-before-2026-08-30))
 
+## 3.3.3
+
+### Patch Changes
+
+- [#4452](https://github.com/plot-pm/plot/pull/4452) [`c3f1c31`](https://github.com/plot-pm/plot/commit/c3f1c319c0c2c80743b4c9f499411231331f66d4) Thanks [@jwloka](https://github.com/jwloka)! - A release run no longer re-indents the old comment blocks in the changelogs. Changesets runs no prettier pass, `scripts/tidy-changelog-head.ts` tidies only the new section, and the 26 comment blocks that had drifted up to 118 spaces deep sit at their list item's indent again.
+
+  <!--
+  plan: docs/plans/2026-12-29-a-release-keeps-old-changelog-lines.md
+  -->
+
+- [#4448](https://github.com/plot-pm/plot/pull/4448) [`722fbe9`](https://github.com/plot-pm/plot/commit/722fbe91f00d52937dec8ebb2abe5121a68f991f) Thanks [@jwloka](https://github.com/jwloka)! - The approve flow refuses a plan PR that a person holds as `person-hold`, and a hold record it cannot read as `pr-hold-unreadable`, before it marks the PR ready, merges it or writes the approval. The refusal names the lift command.
+
+  <!--
+  plan: docs/plans/2026-12-29-the-approve-flow-refuses-a-held-plan-pr.md
+  bumps:
+    skills:
+      plot-approve: patch
+  -->
+
+- [#4455](https://github.com/plot-pm/plot/pull/4455) [`ecbeb49`](https://github.com/plot-pm/plot/commit/ecbeb497e4ad8e994f1ae8a24d925ca0dd8423ca) Thanks [@jwloka](https://github.com/jwloka)! - The release run no longer fails when npm refuses to publish a board version it already holds. `.dev/scripts/publish-board.sh` now publishes `@plot-pm/board`, prints npm's output, and skips where npm refuses with E409 (staged) or E403 (published) for the board's own version; every other failure exits with npm's code.
+
+  <!--
+  plan: docs/plans/2026-12-30-the-release-run-skips-a-staged-board.md
+  -->
+
 ## 3.3.2
 
 ### Patch Changes
