@@ -12,6 +12,7 @@
 - **Impl:** own branches
 - **Shape:** A — the host adapter's shell transport, the adoption commit and the eval fixture; a technology expert
 - **Approved:** 2027-01-01, Jan Wloka, plan-PR #4465 merged
+- **Started:** 2027-01-01, Jan Wloka, `bug/the-shell-reads-branch-protection`
 
 ## Changelog
 
