@@ -235,9 +235,7 @@ if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
     action_script="${1:-}"; action_subject="${2:-}"; shift 2 2>/dev/null || true
     action_reason="$*"
     if [ -z "$action_script" ] || [ -z "$action_subject" ] || [ -z "$action_reason" ]; then
-      echo "plot-state-receipt: --unowned-action needs an action, a subject and a reason." >&2
-      echo "  usage: plot-state-receipt.sh --unowned-action <approve|deliver|release|restart> <subject> <reason>" >&2
-      echo "  The reason is required because each use names a routing gap, and a gap nobody wrote down is one nobody closes. Where the controller command exists, it is the route and this is not needed." >&2
+      printf '%s\n' "plot-state-receipt: --unowned-action needs an action, a subject and a reason." "  usage: plot-state-receipt.sh --unowned-action <approve|deliver|release|restart> <subject> <reason>" "  The reason is required because each use names a routing gap, and a gap nobody wrote down is one nobody closes. Where the controller command exists, it is the route and this is not needed." >&2
       exit 2
     fi
     # The action word, or the script name — an operator reaching for this has
@@ -251,8 +249,7 @@ if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
       release)                   action_script="release" ;;
       restart)                   action_script="restart" ;;
       *)
-        echo "plot-state-receipt: '$action_script' is not a controller-owned action." >&2
-        echo "  The four are: approve, deliver, release, restart." >&2
+        printf '%s\n' "plot-state-receipt: '$action_script' is not a controller-owned action." "  The four are: approve, deliver, release, restart." >&2
         exit 2
         ;;
     esac
@@ -271,21 +268,14 @@ if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
   fi
 
   if [ "${1:-}" != "--unowned" ]; then
-    echo "usage: plot-state-receipt.sh --unowned <path> <value> <reason>" >&2
-    echo "       plot-state-receipt.sh --unowned-action <approve|deliver> <slug> <reason>" >&2
-    echo "The named escape for a lifecycle write with no owning script:" >&2
-    echo "  /plot-approve under 'Review: in-session' or 'Review: ballot'" >&2
-    echo "  /plot-release writing 'State: Released'" >&2
-    echo "--unowned-action is the other layer: a controller-owned action run with no controller command, where it cannot run." >&2
-    echo "Every other State: write has a command that owns it. Use that command." >&2
+    printf '%s\n' "usage: plot-state-receipt.sh --unowned <path> <value> <reason>" "       plot-state-receipt.sh --unowned-action <approve|deliver> <slug> <reason>" "The named escape for a lifecycle write with no owning script:" "  /plot-approve under 'Review: in-session' or 'Review: ballot'" "  /plot-release writing 'State: Released'" "--unowned-action is the other layer: a controller-owned action run with no controller command, where it cannot run." "Every other State: write has a command that owns it. Use that command." >&2
     exit 2
   fi
   shift
   unowned_path="${1:-}"; unowned_value="${2:-}"; shift 2 2>/dev/null || true
   unowned_reason="$*"
   if [ -z "$unowned_path" ] || [ -z "$unowned_value" ] || [ -z "$unowned_reason" ]; then
-    echo "plot-state-receipt: --unowned needs a path, a value and a reason." >&2
-    echo "  The reason is required because each use names a routing gap, and a gap nobody wrote down is one nobody closes." >&2
+    printf '%s\n' "plot-state-receipt: --unowned needs a path, a value and a reason." "  The reason is required because each use names a routing gap, and a gap nobody wrote down is one nobody closes." >&2
     exit 2
   fi
   # A '#' path names a field key (`Spike approved`, `Issue <key>`, `admitted
