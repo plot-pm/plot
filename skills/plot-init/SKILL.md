@@ -40,6 +40,7 @@ and changes nothing.
 | 2b. State branch | Mid | One script call, JSON out. Wording the proposal and the delete offer is judgment; every decision — restricted, unverified, non-branch warning — is `proposeStateBranch`'s, and an unverified answer is never read as unrestricted |
 | 4. Offer extensions | Mid | Deciding what the repo actually needs |
 | 5. Verify and summarise | Small | Read back what landed |
+| 5. Commit the adoption | Small | One dry run, one question and one command call. Which paths go to `committed` and `left` is `sortAdoption`'s, and whether the commit may run is `adoptionCommitRefusal`'s; naming the paths that differ on `list-changed` is a comparison of two lists |
 | 6. Offer the board | Small | One question and one script call: `plot-board-offer.mjs` probes, starts and proves the board. What the answer calls for, when a start is broken and whether another checkout's board holds the port are `boardOfferAction`'s, `boardStartVerdict`'s and `heldByAnotherCheckout`'s |
 
 > **User interaction:** Use `AskUserQuestion` (Claude Code) / `ask_question` (Cursor).
@@ -705,6 +706,8 @@ touch docs/plans/active/.gitkeep docs/plans/delivered/.gitkeep
 `null` there means there was no hub doc to sample, which is not the same
 reading as English — leave the template's wording alone.
 
+**Copy the template only where `.plot/templates/plan.md` is absent, and adapt only a copy made in this run.** An existing template is the repository's own file: leave it as it is. An edit to it would also put it in the `left` list of step 5's commit rather than in the commit.
+
 **The agent commands are asked once, and written only on a yes.** The board's Create plan runs `/plot-idea` through `Idea command`, Start work runs `/plot-implement <slug>` through `Implement command`, Create story reads `Story command`, and Interrogate reads `Interrogate command`. With no key, each button refuses and names the key. `Brief command`, `Verify command` and `Design command` are read by an installed extension. Ask the person once, before the write, for all seven: *May the board start a Claude Code session?* The default is no. Run the command with `--dry-run` first and show the person the values it would write:
 
 ```
@@ -906,6 +909,44 @@ convenience, nothing else; the whole lifecycle works with plain git.
 It should echo the configured value — that proves the config parses, which is
 the one thing worth checking mechanically.
 
+**Commit what init wrote.** `plot-write-config.sh` stored a snapshot of `git status` and a content hash per listed path in `.plot/state/adoption.json` before its first write. The commit takes the difference from that snapshot, so it holds every path that steps 3 and 4 wrote, whoever wrote it, and no writer has to name its paths. First run the dry run:
+
+```bash
+node ../plot/scripts/board/plot-adopt.mjs commit --dry-run
+```
+
+It prints one JSON line, `{committed, branch, left, listId}`, and commits nothing:
+
+- `committed` holds each path that is new or changed now and that the snapshot did not list.
+- `left` holds each path that was already dirty before the snapshot and whose content changed after it, with the reason `dirty-before`: for example the person's own uncommitted edit in `CLAUDE.md` that the config section was appended to, or an edited `.claude/settings.json` that step 4 merged into. Such a file holds the person's work and Plot's work together, so the commit leaves it out.
+- A path that was dirty before the snapshot and did not change after it is in neither list, and the summary does not name it. An ignored path is in neither list.
+
+**On a refusal, ask no question.** The dry run applies the commit's refusals and exits 1 with `{reason, detail, …}`: `unattended`, `no-record` (no snapshot, for example after a refused write), `head-moved` (a commit was made after the snapshot), and `nothing-to-commit` (no path to commit, also where every changed path is in `left`). Name the refusal in the summary, name each `left` path with `git add <path> && git commit`, and continue to step 6.
+
+**Otherwise ask once**, with yes as the default, and show the `committed` list:
+
+> Commit these files Plot wrote?
+
+On a yes, run the commit with the dry run's `listId`. The subject is `chore: adopt Plot` where step 2 found conventional commits, otherwise `Adopt Plot`:
+
+```bash
+node ../plot/scripts/board/plot-adopt.mjs commit --expect <listId> --subject "chore: adopt Plot"
+```
+
+It stages the `committed` paths and runs `git commit -- <paths>`, so a change the person staged on another path stays staged and out of the commit. It prints `{committed, sha, branch, left, listId}`. Name the branch and the commit in the summary. **Nothing is pushed:** the default branch can be protected, and the push is the person's, by a PR or otherwise.
+
+Where the commit refuses, nothing is committed and every file stays where it is:
+
+- `list-changed`: a path changed after the dry run, for example a file saved while the question was open. The refusal prints the current `committed` list. Compare it with the dry run's list and name each path that differs.
+- `commit-failed`: `git commit` exited non-zero, for example where a commit hook refused the subject. `detail` holds git's first error line. Report it.
+- `head-moved` and `nothing-to-commit`, as above.
+
+On a no, commit nothing, and name each `committed` path with the one command that commits them: `git add <paths> && git commit`.
+
+In every case, the summary names each `left` path with `git add <path> && git commit`.
+
+> **Unattended (`PLOT_UNATTENDED=1`):** step 2 already stopped before any write, so init does not reach this question. The command itself refuses `unattended` before it reads anything.
+
 Then orient (Principle 11): what exists now, what falls out next, and why.
 
 > Plot is set up. `docs/plans/` is empty and that is the normal starting
@@ -965,6 +1006,7 @@ node ../plot/scripts/board/plot-board-offer.mjs --answer yes   # or --answer no
   add and where, then continue.
 - **Never invent a Definition of Done.** The probe finds candidates; only a
   human knows which gate a merge.
+- **Never commit the adoption without a yes, and never push it.** Step 5 asks once and commits only the paths the dry run showed. A `git add -A` commits the person's own edits with Plot's files.
 - **Never start the board without a yes.** Step 6 asks once; unattended, the entry prints the step's unasked line and starts nothing.
 - **Never invent a `People` handle.** A login that does not read writes no entry, and the gap is reported.
 - **Never write an agent command without a yes, and never with `bypassPermissions`.** Step 3 asks once and the default is no; unattended, nothing is written and the unasked line is printed. `acceptEdits` with the allow and deny lists in `.plot/agent-settings.json` is the only mode init writes.
