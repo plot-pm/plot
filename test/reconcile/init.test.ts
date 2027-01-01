@@ -52,6 +52,23 @@ test('detect: reports the git host from the origin URL', () => {
   assert.equal(probe(none).git_host, '');
 });
 
+test('detect: PLOT_HOST names the host only where origin names none', () => {
+  // A stub `gh` that answers nothing keeps the default-branch question off the network.
+  const bin = fs.mkdtempSync(path.join(tmp, 'bin-'));
+  fs.writeFileSync(path.join(bin, 'gh'), '#!/usr/bin/env bash\nexit 1\n');
+  fs.chmodSync(path.join(bin, 'gh'), 0o755);
+  const { PLOT_HOST: _unset, ...base } = process.env;
+  const env = (host?: string) => ({ ...base, PATH: `${bin}:${base.PATH}`, ...(host === undefined ? {} : { PLOT_HOST: host }) });
+  const local = repoWith({ 'a.txt': 'x' }, { remote: repoWith({ 'b.txt': 'y' }) });
+  assert.equal(probe(local, env('github')).git_host, 'github');
+  assert.equal(probe(local, env()).git_host, '');
+  assert.equal(probe(local, env('gitlab')).git_host, '', 'a word plot-host.sh cannot drive names no host');
+  const gh = repoWith({ 'a.txt': 'x' }, { remote: 'git@github.com:acme/thing.git' });
+  assert.equal(probe(gh, env('bitbucket')).git_host, 'github');
+  const selfhosted = repoWith({ 'a.txt': 'x' }, { remote: 'https://git.example.com/team/x.git' });
+  assert.equal(probe(selfhosted, env('github')).git_host, '', 'a URL naming a host keeps deciding');
+});
+
 test('detect: finds Definition-of-Done candidates in package.json scripts', () => {
   const r = repoWith({
     'package.json': JSON.stringify({

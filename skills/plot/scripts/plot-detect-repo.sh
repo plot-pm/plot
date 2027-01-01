@@ -16,7 +16,7 @@
 # and /plot-init asks.
 #
 # Fields:
-#   git_host          github | bitbucket | "" (from origin's URL)
+#   git_host          github | bitbucket | "" (from origin's URL, else `PLOT_HOST` where origin names no host)
 #   default_branch    from origin/HEAD, else the current branch, else "" — the
 #                     LOCAL reading, unchanged
 #   host_default_branch what the host calls its default branch, asked through
@@ -70,7 +70,7 @@ top_prefix() { grep -noE '\b[A-Z][A-Z0-9]+-[0-9]+' | awk -F'[:-]' 'length($2) <=
 git rev-parse --git-dir >/dev/null 2>&1 || { echo '{"error":"not a git repository"}'; exit 1; }
 
 # --- git host -----------------------------------------------------------
-host=""
+host=""; named=""
 url=$(git remote get-url origin 2>/dev/null || true)
 # Anchored to the host position: `*bitbucket.*` matched
 # git.mybitbucket.internal.example.com, and `*github.com*` matched
@@ -85,7 +85,12 @@ url=$(git remote get-url origin 2>/dev/null || true)
 case "$url" in
   git@github.com:*|https://github.com/*|ssh://git@github.com/*)       host=github ;;
   git@bitbucket.org:*|https://bitbucket.org/*|ssh://git@bitbucket.org/*|git@ssh.bitbucket.org:*|ssh://git@ssh.bitbucket.org/*|ssh://git@ssh.bitbucket.org:*/*|ssh://git@altssh.bitbucket.org/*|ssh://git@altssh.bitbucket.org:*/*) host=bitbucket ;;
+  file://*) ;;
+  *://*|*:*) named=1 ;;
 esac
+# `PLOT_HOST` fills `git_host` only where origin names no host: a local path, a
+# `file://` URL or no origin. A URL that names a host keeps deciding.
+[ -n "$host$named" ] || case "${PLOT_HOST:-}" in github|bitbucket) host="$PLOT_HOST" ;; esac
 
 # --- default branch -----------------------------------------------------
 # TWO READINGS OF ONE FACT, REPORTED SIDE BY SIDE AND NEVER COMPARED.

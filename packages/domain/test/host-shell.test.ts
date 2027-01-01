@@ -348,6 +348,24 @@ describe('a host that answers', () => {
   });
 });
 
+describe('branchRestrictions', () => {
+  it('maps each exit of branch-restrictions to its answer', async () => {
+    expect(await hostShell(hostThat('echo protected')).branchRestrictions('main')).toEqual({ ok: true, value: ['protected'] });
+    expect(await hostShell(hostThat('exit 0')).branchRestrictions('main')).toEqual({ ok: true, value: [] });
+    expect(await hostShell(hostThat('exit 3')).branchRestrictions('main')).toEqual({ ok: false, why: 'failed' });
+    expect(await hostShell(hostThat('exit 4')).branchRestrictions('main')).toEqual({ ok: false, why: 'unaskable' });
+  });
+
+  it('reads a word it does not know as failed, never as unprotected', async () => {
+    expect(await hostShell(hostThat('echo null')).branchRestrictions('main')).toEqual({ ok: false, why: 'failed' });
+  });
+
+  it('names the branch to the script', async () => {
+    const answer = await hostShell(hostThat('[ "$1 $2" = "branch-restrictions release/2" ] && echo protected')).branchRestrictions('release/2');
+    expect(answer).toEqual({ ok: true, value: ['protected'] });
+  });
+});
+
 describe('commitStatus', () => {
   const write = {
     sha: 'abc123',

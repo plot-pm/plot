@@ -60,9 +60,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
     repoRoot: process.cwd(),
     scriptDir: process.env.PLOT_SCRIPTS_DIR ?? path.resolve(here, '..'),
   };
-  // THE PROTECTION READ IS IN-PROCESS: the shell has no op for it, so only the
-  // composed reads answer it, and a repository that keeps the shell reads
-  // `unaskable`, which the rule says as `unverified`.
+  // The composed reads answer protection in-process where a credential
+  // resolves; a repository that keeps the shell asks `plot-host.sh
+  // branch-restrictions`, which answers `unaskable` on Bitbucket, and the rule
+  // says that as `unverified`.
   const shell = hostShell(context);
   const backend = await shell.backend();
   const ci = await scriptsShell(context).config('CI', '');
