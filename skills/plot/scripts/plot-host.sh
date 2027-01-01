@@ -3305,11 +3305,11 @@ case "$op" in
     fi ;;
 
   branch-restrictions)
-    br="${1:?branch-restrictions needs a branch}"
-    [ "$be" = "github" ] || { echo "plot-host: branch-restrictions has no $be arm; the read is in-process" >&2; exit 4; }
+    # Bitbucket's restriction walk is in-process only (`host-protection.ts`), so its arm has no answer.
+    [ "$be" = github ] || exit 4
     slug="$(gh_origin_slug)" || die3 "branch-restrictions: the origin remote names no owner/repo"
     # `booleans` passes only a boolean, and `jq -e` exits 4 on no output, so `{}`, `null` and a failed `gh` exit 3 and never read as unprotected.
-    r="$(gh api "repos/$slug/branches/$(url_encode "$br")" | jq -er '.protected | booleans | if . then "protected" else "" end')" || die3 "branch-restrictions: the read failed"
+    r="$(gh api "repos/$slug/branches/$(url_encode "${1:?branch-restrictions needs a branch}")" | jq -er '.protected | booleans | if . then "protected" else "" end')" || die3 "branch-restrictions: the read failed"
     printf '%s' "${r:+$r$'\n'}" ;;
 
   pr-create)

@@ -70,7 +70,7 @@ top_prefix() { grep -noE '\b[A-Z][A-Z0-9]+-[0-9]+' | awk -F'[:-]' 'length($2) <=
 git rev-parse --git-dir >/dev/null 2>&1 || { echo '{"error":"not a git repository"}'; exit 1; }
 
 # --- git host -----------------------------------------------------------
-host=""; named=""
+host=""
 url=$(git remote get-url origin 2>/dev/null || true)
 # Anchored to the host position: `*bitbucket.*` matched
 # git.mybitbucket.internal.example.com, and `*github.com*` matched
@@ -85,12 +85,13 @@ url=$(git remote get-url origin 2>/dev/null || true)
 case "$url" in
   git@github.com:*|https://github.com/*|ssh://git@github.com/*)       host=github ;;
   git@bitbucket.org:*|https://bitbucket.org/*|ssh://git@bitbucket.org/*|git@ssh.bitbucket.org:*|ssh://git@ssh.bitbucket.org/*|ssh://git@ssh.bitbucket.org:*/*|ssh://git@altssh.bitbucket.org/*|ssh://git@altssh.bitbucket.org:*/*) host=bitbucket ;;
-  file://*) ;;
-  *://*|*:*) named=1 ;;
 esac
 # `PLOT_HOST` fills `git_host` only where origin names no host: a local path, a
-# `file://` URL or no origin. A URL that names a host keeps deciding.
-[ -n "$host$named" ] || case "${PLOT_HOST:-}" in github|bitbucket) host="$PLOT_HOST" ;; esac
+# `file://` URL or no origin. Every URL that names a host holds a `:`, and keeps deciding.
+case "${url#file://}" in
+  *:*) ;;
+  *) case "${PLOT_HOST:-}" in github|bitbucket) host="$PLOT_HOST" ;; esac ;;
+esac
 
 # --- default branch -----------------------------------------------------
 # TWO READINGS OF ONE FACT, REPORTED SIDE BY SIDE AND NEVER COMPARED.
