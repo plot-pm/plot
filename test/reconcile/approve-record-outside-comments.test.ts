@@ -181,7 +181,7 @@ test('the Approved record lands where the parser reads it, not in the template c
 
 test('the record sits before the template comment, so a reader finds it with the others', () => {
   const { text } = approveAndRead(fromShippedTemplate());
-  const record = text.indexOf('- **Approved:** 2026');
+  const record = text.search(/- \*\*Approved:\*\* \d{4}-/);
   const comment = text.indexOf('<!-- Transition records');
   assert.ok(record > 0, 'no Approved line was written at all');
   assert.ok(comment > 0, 'the template comment vanished — this test is asserting nothing');
@@ -224,7 +224,7 @@ test('a comment block AFTER the live list items still gets the record in the rig
     + '- **Approved:** <date>, <who>, <channel>\n-->\n'
     + '\n## Branches\n\n### Wave one\n- `feature/alpha` — the first\n');
   assert.notEqual(parsed.approved_raw, '', 'the record is invisible to the parser');
-  const record = text.indexOf('- **Approved:** 2026');
+  const record = text.search(/- \*\*Approved:\*\* \d{4}-/);
   const comment = text.indexOf('<!-- Transition records');
   assert.ok(record < comment, 'the record landed inside or below the comment');
 });

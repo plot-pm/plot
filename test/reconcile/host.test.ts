@@ -1391,6 +1391,54 @@ test('host: pr-body github exits non-zero with the host\'s words when the PATCH 
   assert.match(res.stderr, /Not Found/);
 });
 
+// `branch-restrictions` answers the protection read on the shell transport.
+// An absent or non-boolean `protected` exits 3, because reading it as
+// unprotected would let an adoption commit onto a protected default branch.
+for (const [reply, code, stdout] of [
+  ['{"protected":true}', 0, 'protected\n'],
+  ['{"protected":false}', 0, ''],
+  ['{}', 3, ''],
+  ['{"protected":null}', 3, ''],
+  ['{"protected":"true"}', 3, ''],
+] as const) {
+  test(`host: branch-restrictions github reads ${reply} as exit ${code} and ${JSON.stringify(stdout)}`, () => {
+    const stubs = makeStubs({ ghJson: reply });
+    const res = runAllowFail(['branch-restrictions', 'main'], { env: { PLOT_HOST: 'github' }, stubs });
+    assert.equal(res.code, code, res.stderr);
+    assert.equal(res.stdout, stdout);
+    assert.deepEqual(argvOf(stubs.ghArgv), ['api', `repos/${originSlug}/branches/main`]);
+  });
+}
+
+test('host: branch-restrictions github exits 3 where gh fails', () => {
+  const stubs = makeStubs({ ghFail: 'gh: Not Found (HTTP 404)' });
+  const res = runAllowFail(['branch-restrictions', 'main'], { env: { PLOT_HOST: 'github' }, stubs });
+  assert.equal(res.code, 3);
+  assert.equal(res.stdout, '');
+});
+
+test('host: branch-restrictions bitbucket exits 4 and calls no CLI', () => {
+  const stubs = makeStubs();
+  const res = runAllowFail(['branch-restrictions', 'main'], { env: { PLOT_HOST: 'bitbucket' }, stubs });
+  assert.equal(res.code, 4);
+  assert.equal(res.stdout, '');
+  assert.ok(!existsSync(stubs.ghArgv) && !existsSync(stubs.bbArgv), 'no host CLI may run on bitbucket');
+});
+
+// The shipped entry reads protection on the shell transport through this op,
+// so a repository with no host token still gets the `State branch` proposal.
+test('host: plot-state-branch.mjs on the shell transport reads a protected default branch as restricted', () => {
+  const stubs = makeStubs({ ghJson: '{"protected":true}' });
+  const entry = path.join(here, '..', '..', 'skills', 'plot', 'scripts', 'board', 'plot-state-branch.mjs');
+  const res = spawnSync('node', [entry, '--default', 'main'], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${stubs.dir}:${process.env.PATH}`, ...budgetEnvFor(stubs), PLOT_HOST: 'github', PLOT_HOST_TRANSPORT: 'shell' },
+  });
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(JSON.parse(res.stdout).state, 'restricted');
+  assert.deepEqual(argvOf(stubs.ghArgv), ['api', `repos/${originSlug}/branches/main`]);
+});
+
 test('host: pr-body bitbucket maps to bb pr edit --body', () => {
   const stubs = makeStubs();
   run(['pr-body', '4', '--body', 'new text'], { env: { PLOT_HOST: 'bitbucket' }, stubs });

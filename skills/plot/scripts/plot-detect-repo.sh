@@ -16,7 +16,7 @@
 # and /plot-init asks.
 #
 # Fields:
-#   git_host          github | bitbucket | "" (from origin's URL)
+#   git_host          github | bitbucket | "" (from origin's URL, else `PLOT_HOST` where origin names no host)
 #   default_branch    from origin/HEAD, else the current branch, else "" — the
 #                     LOCAL reading, unchanged
 #   host_default_branch what the host calls its default branch, asked through
@@ -85,6 +85,12 @@ url=$(git remote get-url origin 2>/dev/null || true)
 case "$url" in
   git@github.com:*|https://github.com/*|ssh://git@github.com/*)       host=github ;;
   git@bitbucket.org:*|https://bitbucket.org/*|ssh://git@bitbucket.org/*|git@ssh.bitbucket.org:*|ssh://git@ssh.bitbucket.org/*|ssh://git@ssh.bitbucket.org:*/*|ssh://git@altssh.bitbucket.org/*|ssh://git@altssh.bitbucket.org:*/*) host=bitbucket ;;
+esac
+# `PLOT_HOST` fills `git_host` only where origin names no host: a local path, a
+# `file://` URL or no origin. Every URL that names a host holds a `:`, and keeps deciding.
+case "${url#file://}" in
+  *:*) ;;
+  *) case "${PLOT_HOST:-}" in github|bitbucket) host="$PLOT_HOST" ;; esac ;;
 esac
 
 # --- default branch -----------------------------------------------------

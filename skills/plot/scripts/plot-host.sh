@@ -113,6 +113,7 @@
 #                                 `pr-merge-commit` runs. EXIT 3 is the question
 #                                 failing.
 #   branch-checks <branch>         one JSON line `{"sha","checks"}`: the branch head the host names and its CI checks (`green|pending|failing|none`), without `plot/main` and `plot/review`. EXIT 3 is the read failing.
+#   branch-restrictions <branch>   prints `protected` where GitHub's `GET repos/<slug>/branches/<branch>` answers `protected: true`, and nothing where it answers `false`. EXIT 3 where the reply has no boolean `protected`, the origin names no slug, or `gh` fails; an absent field is never `false`. EXIT 4 on Bitbucket, whose restriction walk is in-process only.
 #   pr-review <number>             one JSON line `{"sha","state","description","time","bypass","statuses"}`:
 #                                 the PR's head sha, the newest `plot/review`
 #                                 status on it from ANY writer
@@ -2100,7 +2101,7 @@ gh_route() { # $1=op → graphql|rest
   case "${1:-}" in
     # REST-only: no GraphQL route exists to choose, so nothing is consulted. The
     # `pr-merged` family reads REST through `gh_head_prs`, at one page per 100 PRs.
-    limit|pr-create|pr-body|pr-merged|pr-merge-commit|pr-merge-dest|pr-merged-heads)
+    limit|branch-restrictions|pr-create|pr-body|pr-merged|pr-merge-commit|pr-merge-dest|pr-merged-heads)
       printf 'rest\n'
       ;;
     # Both transports implemented — the ops where the reasons apply.
@@ -3302,6 +3303,14 @@ case "$op" in
         && jq -c --arg sha "$sha" "$CHECKS_OF"'{sha: $sha, checks: colour_of([.[] | select(.key | IN("plot/main", "plot/review") | not) | {state: ({SUCCESSFUL: "SUCCESS", INPROGRESS: "PENDING"}[.state] // "FAILURE")}])}' <<<"$st" \
         || die3 "branch-checks: the read failed"
     fi ;;
+
+  branch-restrictions)
+    # Bitbucket's restriction walk is in-process only (`host-protection.ts`), so its arm has no answer.
+    [ "$be" = github ] || exit 4
+    slug="$(gh_origin_slug)" || die3 "branch-restrictions: the origin remote names no owner/repo"
+    # `booleans` passes only a boolean, and `jq -e` exits 4 on no output, so `{}`, `null` and a failed `gh` exit 3 and never read as unprotected.
+    r="$(gh api "repos/$slug/branches/$(url_encode "${1:?branch-restrictions needs a branch}")" | jq -er '.protected | booleans | if . then "protected" else "" end')" || die3 "branch-restrictions: the read failed"
+    printf '%s' "${r:+$r$'\n'}" ;;
 
   pr-create)
     pr_text_args pr-create "$@"

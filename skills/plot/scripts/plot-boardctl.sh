@@ -521,10 +521,7 @@ if [ "$mode" = "stop" ]; then
   fi
 
   if [ -z "$rec" ]; then
-    echo "plot-boardctl: refusing — pid $lp holds port $port, but this repository recorded no board" >&2
-    echo "  Something is serving that port and /plot-board did not start it. It may be" >&2
-    echo "  another checkout's board, or one started by hand." >&2
-    echo "  Ask it whose it is: /plot-board --status" >&2
+    printf '%s\n' "plot-boardctl: refusing — pid $lp holds port $port, but this repository recorded no board" "  Something is serving that port and /plot-board did not start it. It may be" "  another checkout's board, or one started by hand." "  Ask it whose it is: /plot-board --status" >&2
     exit 1
   fi
 
@@ -541,10 +538,7 @@ if [ "$mode" = "stop" ]; then
   fi
 
   if [ -z "$lp" ]; then
-    echo "plot-boardctl: refusing — pid $rec is running, but nothing is listening on port $port" >&2
-    echo "  The recorded process is alive and is not serving this port, so stopping it" >&2
-    echo "  would end a process whose identity is unproven." >&2
-    echo "  Look at it: ps -p $rec -o command=" >&2
+    printf '%s\n' "plot-boardctl: refusing — pid $rec is running, but nothing is listening on port $port" "  The recorded process is alive and is not serving this port, so stopping it" "  would end a process whose identity is unproven." "  Look at it: ps -p $rec -o command=" >&2
     exit 1
   fi
 
@@ -552,12 +546,7 @@ if [ "$mode" = "stop" ]; then
   # `node --watch` supervises the child that binds, so equality alone would
   # refuse every healthy board this command starts.
   if ! descends_from "$lp" "$rec"; then
-    echo "plot-boardctl: refusing — the pidfile and the port name different trees" >&2
-    echo "  pidfile: $rec (running)" >&2
-    echo "  port $port: pid $lp, which does not descend from $rec" >&2
-    echo "  Two boards are involved, or the pid was recycled. Stopping either on this" >&2
-    echo "  evidence would be a guess." >&2
-    echo "  Look at both: ps -p $rec,$lp -o pid=,ppid=,command=" >&2
+    printf '%s\n' "plot-boardctl: refusing — the pidfile and the port name different trees" "  pidfile: $rec (running)" "  port $port: pid $lp, which does not descend from $rec" "  Two boards are involved, or the pid was recycled. Stopping either on this" "  evidence would be a guess." "  Look at both: ps -p $rec,$lp -o pid=,ppid=,command=" >&2
     exit 1
   fi
 

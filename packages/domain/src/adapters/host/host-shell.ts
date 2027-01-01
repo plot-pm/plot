@@ -672,10 +672,15 @@ export const hostShell = (
       return resultOf(run, asText);
     },
 
-    // THE SHELL HAS NO PROTECTION OP. The read is in-process (`host-protection.ts`),
-    // and a host composed without it cannot be asked: `unaskable`, never an
-    // empty list.
-    branchRestrictions: async (): Promise<PortResult<readonly string[]>> => unaskable(),
+    // `plot-host.sh branch-restrictions` prints `protected` or nothing on exit 0,
+    // exits 4 on a backend with no shell read (Bitbucket), and 3 on a reply
+    // with no boolean `protected`.
+    branchRestrictions: (branch: string): Promise<PortResult<readonly string[]>> =>
+      ask(['branch-restrictions', branch], (stdout) => {
+        const word = stdout.trim();
+        if (word !== 'protected' && word !== '') throw new Error(`branch-restrictions printed ${JSON.stringify(word)}`);
+        return word === '' ? [] : ['protected'];
+      }),
     // The shell has no workflow read: `hostReadsFor` composes the in-process
     // one where a credential resolves, and the git read where it keeps the shell.
     ciWorkflows: async (): Promise<PortResult<readonly string[]>> => unaskable(),
